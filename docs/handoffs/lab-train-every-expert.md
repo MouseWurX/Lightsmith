@@ -71,12 +71,14 @@ family is "Not yet trainable" and no whole-model plan starts. Shape:
 ## What is left
 
 1. The owner checks it in the app (Lab > Forge).
-2. Models: write `forge/train-support.json` and teach the Forge to rent several cards for a `full` `train_teacher`
-   (and to read `cards`/`gpus`). Lamplight ask A6 (GGUF to Hugging Face tensor maps) is the related piece for families
-   the Forge can't fetch as safetensors.
-3. Runs larger than one machine (more than 8 cards, for example a 1T model) are refused until the Forge can spread a
-   run over machines.
+2. The first rented whole-model run, started by the owner's press, is the test of the multi-card path (PR 83:
+   forge.mjs rents `train_teacher.cards` cards; `heal.py --spread` lays the model over them). Unproven in our lab, as
+   we have yet to test.
+3. Runs larger than one machine (more than 8 cards, for example gpt-oss-120b or a 1T model) are refused until the Forge
+   can spread a run over machines.
 4. The local Fine-tuning page (Build > Fine-tuning) doesn't show the family table yet.
+5. The Forge is Lightsmith's now (owner, 7 Dec); `model-lab/forge/train-support.json` is kept here. Models still says
+   which training science fits a family.
 
 ## Code map
 
@@ -87,4 +89,5 @@ family is "Not yet trainable" and no whole-model plan starts. Shape:
 - `pages/lab/src/tools/forge.rs` (`families_table`), `pages/lab/src/tools/forge/form.rs` (`Train`, `train_ui`,
   `need_ui`), `pages/lab/src/tools/forge/source.rs` (sends arch, modelType, paramsB): listed in
   [pages/lab/MAP.md](../../pages/lab/MAP.md).
+- Forge kit (PR 83): `model-lab/forge/forge.mjs` (`CARD_COUNT`, `PLAN_GPUS`), `model-lab/forge/pod/run.sh` (train_teacher heal call), `pod/heal.py` (`--spread`), `pod/lora.py` (`attach(spread=)`), `model-lab/forge/train-support.json`.
 - Tests: `brain/src/lab_train.rs` (unit), `pages/lab/tests/train.rs`.

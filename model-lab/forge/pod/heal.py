@@ -128,6 +128,7 @@ def main():
     ap.add_argument("--onpolicy-frac", type=float, default=0.0); ap.add_argument("--onpolicy-teacher", default=None)
     ap.add_argument("--router", default="trainable", choices=["trainable", "frozen"])
     ap.add_argument("--route-report", action="store_true"); ap.add_argument("--route-lessons", type=int, default=40)
+    ap.add_argument("--spread", action="store_true", help="lay the model over every card on this machine (Lightsmith, 7 Dec 2026: training every weight of a model too big for one card); one card: no change")
     ap.add_argument("--onpolicy-new", type=int, default=256); ap.add_argument("--onpolicy-temp", type=float, default=1.0); ap.add_argument("--onpolicy-top", type=int, default=32)
     a = ap.parse_args()
     if a.onpolicy_frac > 0 and not a.onpolicy_teacher: ap.error("--onpolicy-frac needs --onpolicy-teacher <the teacher's folder>")
@@ -140,7 +141,23 @@ def main():
     pref = P.build(tok, a.pref, a.max_len) if a.pref else None
     if pref is not None and not (pref["pairs"]["train"] or pref["kto"]["train"]): print("preference folder has nothing to train on: off"); pref = None
     t0 = time.time()
-    model = FAM.load(a.model, dev)
+    spread = bool(a.spread and dev == "cuda" and torch.cuda.device_count() > 1)
+    if spread:
+        # Weights take about a third of what training every weight needs (bf16 weights and gradients, 8-bit AdamW, headroom),
+        # so each card is filled to that share; the first card holds a little less for the words and the scores.
+        # Each card also gets at least an even share of the weights (their files, BF16; MXFP4 experts unpack to about 4x),
+        # so the whole model always lands on the cards and never spills to the processor.
+        share = float(os.environ.get("FORGE_SPREAD_SHARE", "0.3"))
+        n = torch.cuda.device_count()
+        size = sum(os.path.getsize(os.path.join(a.model, f)) for f in os.listdir(a.model) if f.endswith(".safetensors"))
+        if FAM.is_mxfp4(FAM.read_config(a.model)): size *= 3.5
+        even = 1.15 * size / n
+        mm = {i: f"{max(1, int(max(torch.cuda.get_device_properties(i).total_memory * share * (0.8 if i == 0 else 1.0), even) / 2**30))}GiB" for i in range(n)}
+        print(f"spreading the model over {n} cards ({', '.join(f'{k}: {v}' for k, v in mm.items())} of weights each)", flush=True)
+        model = FAM.load(a.model, "auto", max_memory=mm)
+    else:
+        if a.spread: print("--spread: this machine has one card, so the model stays on it", flush=True)
+        model = FAM.load(a.model, dev)
     print(f"brain family: {FAM.family(a.model)}", flush=True)
     model.config.use_cache = False
     print(f"model loaded in {time.time() - t0:.0f}s, {(torch.cuda.memory_allocated() / 1e9) if dev == "cuda" else 0:.1f} GB")
@@ -160,7 +177,7 @@ def main():
     if a.eval_only:
         os.makedirs(os.path.dirname(rp) or ".", exist_ok=True); json.dump(report, open(rp, "w"), indent=1); return
 
-    params = L.attach(model, r=a.r, experts=a.experts, r_experts=a.r_experts, router=a.router == "trainable")
+    params = L.attach(model, r=a.r, experts=a.experts, r_experts=a.r_experts, router=a.router == "trainable", spread=spread)
     # the router's own low rate: Qwen's mlp.gate, and GPT-OSS's mlp.router with its bias (16 Nov: before, GPT-OSS's fell into the main group)
     router = [p for _, p in L.router_params(model)]
     # 16 Nov gate: a trainable router must have every router tensor in the low-rate group, or the heal stops before

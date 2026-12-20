@@ -61,6 +61,16 @@ fn the_train_box_is_off_until_ticked_then_sends_its_answers() {
 }
 
 #[test]
+fn the_purchase_card_says_how_many_cards() {
+    let mut h = harness(false);
+    h.brain.on("POST", "/api/lab/forge/card", json!({ "id": "big", "brains": [], "quants": "Q4_K_M", "cards": ["NVIDIA H200"], "hours": 20, "dollars": 220, "volume": 0, "problems": [],
+        "train": { "name": "35Bob", "experts": "full", "family": "qwen3.5", "hours": 13.5, "cards": 2, "card": "141", "memory_gb": 252 } }));
+    h.with(|t, n| t.show_card(n, "big"));
+    assert_eq!(h.tool.buy["train"]["cards"], 2);
+    h.frame();
+}
+
+#[test]
 fn a_looked_up_model_sends_its_size_and_kind() {
     let mut h = harness(false);
     h.tool.form.brain_pick = "source".into();

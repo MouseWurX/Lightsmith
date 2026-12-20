@@ -229,7 +229,7 @@ def router_count_expected(model):
         elif hasattr(layer.mlp, "experts") and hasattr(layer.mlp, "gate"): n += 1
     return n
 
-def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_experts=8):
+def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_experts=8, spread=False):
     """Freeze everything, then add trainable parts. Returns the list of trainable parameters.
     router=False (16 Nov 2026, heal.py/grpo.py --router frozen) keeps the router exactly as it came in, so the keep list
     and the experts it was chosen for stay valid. Either way the router runs in float32: a BF16 router can tie close
@@ -266,10 +266,17 @@ def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_ex
             g.forward = types.MethodType(router_forward, g)
     params = [p for p in model.parameters() if p.requires_grad]
     dev = next(iter(lm.embed_tokens.parameters())).device
-    for p in params:
-        if p.device != dev: p.data = p.data.to(dev)
-    bad = [n for n, p in model.named_parameters() if p.device != dev]
-    if bad: raise RuntimeError(f"{len(bad)} weights are not on {dev}, e.g. {bad[0]}")
+    if spread:
+        # Lightsmith, 7 Dec 2026 (heal.py --spread): the model is laid over several cards on purpose, so every weight stays
+        # on its own card and the new parts were made beside it. Only report where they are.
+        on = {}
+        for p in model.parameters(): on[str(p.device)] = on.get(str(p.device), 0) + p.numel()
+        print("spread over the cards: " + ", ".join(f"{d} {n / 1e9:.1f}B" for d, n in sorted(on.items())), flush=True)
+    else:
+        for p in params:
+            if p.device != dev: p.data = p.data.to(dev)
+        bad = [n for n, p in model.named_parameters() if p.device != dev]
+        if bad: raise RuntimeError(f"{len(bad)} weights are not on {dev}, e.g. {bad[0]}")
     print(f"lora: {n} linear layers, experts={experts}, router={'trainable' if router else 'frozen'}, grouped_mm={use_gmm}; "
           f"{sum(p.numel() for p in params) / 1e6:.1f}M trainable of {sum(p.numel() for p in model.parameters()) / 1e9:.2f}B")
     return params
