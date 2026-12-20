@@ -263,7 +263,12 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         max_ctx: None,
         meaning_groups: Vec::new(),
         recalled: String::new(),
-        machine: None,
+        // A case with stand-in service keys (cloud helpers) has a computer whose environment holds them.
+        machine: case.get("keys").and_then(Value::as_object).map(|k| {
+            let mut m = lightsmith_brain::Machine::test();
+            m.env.extend(k.iter().map(|(n, v)| (n.clone(), v.as_str().unwrap_or("").to_string())));
+            m
+        }),
     };
     let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into(), offset: None };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();

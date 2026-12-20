@@ -157,6 +157,8 @@ impl Script<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let err = text.starts_with("Error:");
+        // ask_cloud's answer ends the turn, unless the card said no or the call failed (tools.js endsTurn).
+        let ends_turn = name == "ask_cloud" && !err && !text.starts_with("The user said no");
         Ok(Ran {
             action: Some(guards::Action::new(name, &args, ok.unwrap_or(true) && !err, &text)),
             seen: (!err).then(|| text.clone()),
@@ -164,7 +166,7 @@ impl Script<'_> {
             ok,
             hinted: false,
             whole: true,
-            ends_turn: false,
+            ends_turn,
         })
     }
 }

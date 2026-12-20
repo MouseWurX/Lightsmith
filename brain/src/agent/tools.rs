@@ -328,11 +328,12 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !offer_needed(env) {
         add(&["offer_setup"]);
     }
-    // cloud.js cloudHelpers needs the computer's keys; check_settings refuses cloudHelpers, and the older list here.
-    if cfg.get("cloud").and_then(Value::as_array).is_some_and(|l| l.iter().any(|c| js::truthy(c.get("enabled")))) {
-        return unsupported("cloud helpers in the older list (cfg.cloud)");
+    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs). Rented brains are refused by
+    // check_settings, so hire_brain stays off.
+    if super::cloud_helpers::helpers(env).is_empty() {
+        add(&["ask_cloud"]);
     }
-    add(&["ask_cloud", "hire_brain"]);
+    add(&["hire_brain"]);
     if free_on(cfg) {
         add(&["ask_together"]);
     }

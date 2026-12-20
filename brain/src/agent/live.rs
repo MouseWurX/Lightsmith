@@ -3375,7 +3375,8 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
+        let cloud = name == "ask_cloud";
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || cloud;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3409,6 +3410,8 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if cloud {
+                super::cloud_helpers::check(&super::cloud_helpers::helpers(&env), &args).map(|text| Some(file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
                 super::files_hand::undo_check(&env, &args).map(|(text, diff)| Some(file_tools::Need { text, diff: Some(diff) }))
             } else if run_hand {
@@ -3450,7 +3453,8 @@ impl Live<'_> {
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) {
+            // A cloud helper costs money and sends the text out: its card shows even then (Bob's alwaysAsk).
+            if free_on(&env.cfg) && !cloud {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -3521,6 +3525,7 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "ask_cloud" => self.ask_cloud(&env, &args),
             "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;
@@ -3651,7 +3656,24 @@ impl Live<'_> {
             }
         }
         // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
-        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn: false })
+        // ask_cloud's answer was shown already and ends the turn (endsTurn), unless it failed (thrown in Node).
+        let ends_turn = cloud && ok;
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn })
+    }
+
+    /// tools.js ask_cloud run: the job goes to the helper, its answer into the chat under a line naming it.
+    fn ask_cloud(&mut self, env: &Env, args: &Value) -> Result<String, String> {
+        let Some(c) = super::cloud_helpers::pick(&super::cloud_helpers::helpers(env), args) else { return Err("That cloud helper isn't switched on.".into()) };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return Err("this copy of the app has no connection to the internet set up.".into()) };
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let task = match args.get("task") {
+            Some(Value::String(s)) => s.clone(),
+            None | Some(Value::Null) => "undefined".into(),
+            Some(v) => v.to_string(),
+        };
+        let a = super::cloud_helpers::ask(fetch.as_ref(), &c, &task, &key(&c.key), self.stop)?;
+        self.emit(json!({ "type": "token", "text": super::cloud_helpers::shown(&c, &a) }));
+        Ok(a.text)
     }
 }
 

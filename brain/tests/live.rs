@@ -289,6 +289,10 @@ impl lightsmith_brain::outside::Fetch for FakeWeb {
         let body = page["body"].as_str().unwrap_or("").as_bytes().to_vec();
         Ok(lightsmith_brain::outside::Opened { status: page.get("status").and_then(Value::as_u64).unwrap_or(200) as u16, headers, body: Box::new(std::io::Cursor::new(body)) })
     }
+    /// A POST (a cloud helper's request) is answered and logged the same way; its body isn't compared.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], _body: &[u8], cut: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        self.open(method, url, headers, cut)
+    }
 }
 
 /// LibreOffice as the recording saw it (fake-pc.mjs's office log, `officeRan`): each job must be the one Bob sent, in
@@ -814,6 +818,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         }
     }
+    // Stand-in service keys (never real ones) for a case with a cloud helper: in the environment, as Bob got them.
+    let keys: std::collections::BTreeMap<String, String> = case.get("keys").and_then(Value::as_object).into_iter().flatten().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect();
+    machine.env.extend(keys.clone());
     // An Office Hand case finds "LibreOffice" at a stand-in file; its jobs are replayed (FakeOffice).
     if case.get("officeRan").is_some() {
         let soffice = root.join("soffice");
@@ -841,6 +848,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let web = Arc::new(FakeWeb { pages: case.get("web").cloned().unwrap_or(json!({})), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
     if case.get("web").is_some() {
         desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+    }
+    if !keys.is_empty() {
+        desk.set_web_keys(Arc::new(move |k: &str| keys.get(k).cloned().unwrap_or_default()));
     }
     if let Some(ran) = case.get("officeRan") {
         let ran: Value = serde_json::from_str(&serde_json::to_string(ran).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();

@@ -27,6 +27,7 @@ its own switch said.
 | Skills (`skills`) | brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
 | Look up knowledge (`knowledgeLookup`) | brain/src/knowledge.rs | Stays off: waiting on a benchmark result, and needs a library pulled first. |
 | Cloud brains (`cloudBrains`) | brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |
+| Cloud helpers (`cloudHelpers.<service>.enabled`) | brain/src/agent/cloud_helpers.rs | Stays off: each use sends the job to a company's servers and costs money. Each use also shows a card, even with Skip approvals on. |
 | RunPod serverless | brain/src/serverless.rs | Stays off: spends money. Its page now opens (group on), and the service switch still guards spending. |
 | Brain cube (`LIGHTSMITH_CUBE`) | quick/src/cube.rs | Stays off: costs about 9% of a core while writing, unmeasured on home computers. |
 | Routines added from a plugin start paused | Node's routine import (Bob's) | Turns on with the Rust brain cut-over; Node is Bob's and is not changed here. Routines that send email or post outside stay paused. |

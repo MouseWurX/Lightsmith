@@ -13,6 +13,7 @@
 
 pub mod bigint;
 pub mod calc;
+pub mod cloud_helpers;
 pub mod compare;
 pub mod data;
 pub mod doc_text;
@@ -259,7 +260,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
         (set("/defaultProject"), "a main project"),
-        (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
