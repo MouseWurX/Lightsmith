@@ -1,0 +1,46 @@
+{
+ "_": "Which engines run which ggml tensor types, for the model cards Release staging writes (brain/src/lab_stage.rs). Edit by hand, with a source for every row. status: shipped = the engine build Lightsmith ships and checks defines the type; claimed = the engine says so (source given); unknown = not checked yet. Nothing here is a speed or quality claim. Keep untested rows as unknown: the card prints them as unproven in our lab, as we have yet to test.",
+ "engines": [
+  {
+   "id": "llamacpp",
+   "name": "llama.cpp",
+   "build": "b12359",
+   "url": "https://github.com/ggml-org/llama.cpp",
+   "status": "shipped",
+   "basis": "The llama.cpp build Lightsmith ships and checks. Its ggml defines every tensor type named in this card.",
+   "placement": "Keeps the input word table in system memory; the layers and the output layer go to the graphics card as offloading allows."
+  },
+  {
+   "id": "lamplight",
+   "name": "Lamplight",
+   "build": "lamplight-50b12359",
+   "url": "https://github.com/MouseWurX/lamplight",
+   "status": "shipped",
+   "basis": "Lightsmith's engine: llama.cpp b12359 with Lamplight's own patches, listed in its repository.",
+   "placement": "As llama.cpp."
+  },
+  {
+   "id": "lmstudio",
+   "name": "LM Studio",
+   "build": "",
+   "url": "https://lmstudio.ai",
+   "status": "unknown",
+   "basis": "Runs GGUF through its own llama.cpp runtime; which types depends on that runtime's version.",
+   "placement": ""
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama",
+   "build": "",
+   "url": "https://ollama.com",
+   "status": "unknown",
+   "basis": "Runs GGUF through its own ggml build; which types depends on its version.",
+   "placement": ""
+  }
+ ],
+ "types": {
+  "_": "Per-type exceptions to the engine rows above: { \"TYPE\": { \"needs\": \"what an engine must have\", \"engines\": { \"id\": { \"status\": ..., \"basis\": ..., \"url\": ... } } } }. Empty until a type needs more than the shipped build.",
+  "entries": {}
+ },
+ "kernels": "Kernel support per backend (CUDA, Vulkan, Metal, CPU) is not listed here yet; a type an engine defines may still run slowly or fall back to the CPU on some backends."
+}

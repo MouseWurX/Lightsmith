@@ -12,6 +12,7 @@ pub mod senses;
 pub mod console;
 pub mod protocol;
 pub mod steps;
+pub mod stage;
 pub mod evals;
 pub mod judge;
 pub mod ladder;
@@ -43,6 +44,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(console::Console::default()),
         Box::new(protocol::Protocol::default()),
         Box::new(steps::Steps::default()),
+        Box::new(stage::Stage::default()),
         Box::new(evals::Evals::default()),
         Box::new(judge::Judge::default()),
         Box::new(ladder::Ladder::default()),
