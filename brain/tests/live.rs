@@ -701,9 +701,41 @@ const NEWER_BOB: &[(&str, &str, &str)] = &[(
 
 // ---- one recording -------------------------------------------------------------------------------------------------
 
+/// A step's size ("chars") counts its tool result, so where Lightsmith words a result differently (agent/house.rs)
+/// the size moves by the same amount: each step is matched to its tool's result in the turn's saved chat, in order.
+fn steps_as_lightsmith(case: &Value) -> Value {
+    let len16 = |s: &str| s.encode_utf16().count() as i64;
+    let mut case = case.clone();
+    for turn in case["turns"].as_array_mut().into_iter().flatten() {
+        let results: Vec<(String, i64)> = turn["saved"].as_array().into_iter().flatten().filter(|m| m["role"] == "tool").map(|m| {
+            let t = m["content"].as_str().unwrap_or("");
+            (m["tool_name"].as_str().unwrap_or("").to_string(), len16(&lightsmith_brain::agent::house::as_lightsmith(t)) - len16(t))
+        }).collect();
+        let shift = |list: &mut Value| {
+            let mut at = 0;
+            for st in list.as_array_mut().into_iter().flatten() {
+                let Some(k) = results[at..].iter().position(|(n, _)| st["tool"] == n.as_str()) else { continue };
+                if let Some(c) = st["chars"].as_i64() {
+                    st["chars"] = json!(c + results[at + k].1);
+                }
+                at += k + 1;
+            }
+        };
+        for e in turn["events"].as_array_mut().into_iter().flatten().filter(|e| e["type"] == "steps") {
+            shift(&mut e["list"]);
+        }
+        for m in turn["saved"].as_array_mut().into_iter().flatten() {
+            if m.get("steps").is_some() {
+                shift(&mut m["steps"]);
+            }
+        }
+    }
+    case
+}
+
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
-    let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
+    let case = lightsmith_brain::agent::house::value_as_lightsmith(&steps_as_lightsmith(&read(file)));
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
     // newer Bob says them.
@@ -765,11 +797,14 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
         // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
         let root_s = root.display().to_string();
-        let text = match body.as_str() {
-            Some(t) => t.replace("<HOME>", &root_s),
-            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        // { base64 } alone is a binary file (a picture), written as its bytes, as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body.as_str()) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Some(t)) => t.replace("<HOME>", &root_s).into_bytes(),
+            (None, None) => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
         };
-        std::fs::write(&f, text).unwrap();
+        std::fs::write(&f, bytes).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();

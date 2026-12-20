@@ -42,6 +42,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
+    ("security-hand", "the Security Hand reads and cleans files in folders on the computer, and its card's rows carry their paths"),
     ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
@@ -105,11 +106,14 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        let text = match body {
-            Value::String(s) => s.clone(),
-            v => serde_json::to_string_pretty(v).unwrap(),
+        // { base64 } alone is a binary file (a picture), as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Value::String(s)) => s.clone().into_bytes(),
+            (None, v) => serde_json::to_string_pretty(v).unwrap().into_bytes(),
         };
-        std::fs::write(f, text).unwrap();
+        std::fs::write(f, bytes).unwrap();
     }
     let file = root.join("config.json");
     std::fs::write(&file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();

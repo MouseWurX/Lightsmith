@@ -49,6 +49,14 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("Bobby Tables, second look: ", "Second look: "),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
+    // security_hand.rs verdict: the verdict in words, without Bob's status mark (the marks on each line are in
+    // line_patterns).
+    ("\u{26D4} Looks dangerous.", "Looks dangerous."),
+    ("\u{26A0} Be careful: some warning signs.", "Be careful: some warning signs."),
+    ("\u{2139} A few things worth knowing, nothing alarming.", "A few things worth knowing, nothing alarming."),
+    ("\u{2713} Nothing alarming found.", "Nothing alarming found."),
+    // security_hand.rs GUIDE (security-guide.js phishing): the chat, not Bob by name.
+    ("paste them to Bob to check SPF/DKIM/DMARC", "paste them into the chat to check SPF/DKIM/DMARC"),
 ];
 
 /// Bob's persona flavour, edited out of the system prompt (handoffs issue 16, items 1 and 6): (Bob's template text,
@@ -123,6 +131,10 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
+            // security_hand.rs mark: a sign or hidden detail at the start of a line says its level in words.
+            (r"(?m)^\x{26D4} ", "Danger: "),
+            (r"(?m)^\x{26A0} ", "Warning: "),
+            (r"(?m)^\x{2139} ", "Note: "),
         ].into_iter().map(|(p, r)| (regex::Regex::new(p).expect("line pattern"), r)).collect()
     })
 }

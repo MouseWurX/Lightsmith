@@ -3257,7 +3257,10 @@ impl Live<'_> {
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
         let mcp_hand = name == "mcp_use";
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand;
+        let security_hand = matches!(name.as_str(), "defender_scan" | "strip_metadata");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand;
+        // The Security Hand's cleaning plan, made by its check and done as it was shown (ctx.stripPlan).
+        let mut security_plan: Option<super::security_hand::Plan> = None;
         // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
         let mut mcp_pick: Option<String> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
@@ -3298,6 +3301,13 @@ impl Live<'_> {
                     mcp_pick = Some(c.tool);
                     extra = c.extra;
                     Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if security_hand {
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &|_| {} };
+                super::security_hand::check(&env, ox.as_ref().map_err(|e| e.clone())?, &ways, &name, &args).map(|(p, text, x)| {
+                    security_plan = p;
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
                 })
             } else if schedules_hand {
                 super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
@@ -3340,6 +3350,7 @@ impl Live<'_> {
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
+                "defender_scan" | "strip_metadata" => Some("security".to_string()),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3460,6 +3471,16 @@ impl Live<'_> {
                 self.made_now = saved;
                 text
             }),
+            n if super::security_hand::TOOLS.contains(&n) => {
+                let ox = ox.as_ref().map_err(|e| e.clone())?;
+                let status = |t: &str| self.emit(json!({ "type": "status", "text": t }));
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &status };
+                let picked = self.rows.borrow_mut().take();
+                let mut made = Vec::new();
+                let r = super::security_hand::run(&env, ox, &ways, n, &args, security_plan.take(), picked.as_deref(), &mut made);
+                self.made_now = made;
+                r
+            }
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
