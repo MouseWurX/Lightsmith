@@ -342,8 +342,9 @@ fn requests_match_node_byte_for_byte() {
         }
     }
     eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
-    if dir.starts_with(std::env::temp_dir()) {
-        let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
+    // A live recording is thrown away; the golden files never are, even in a checkout under the temp folder.
+    if dir.starts_with(std::env::temp_dir()) && dir != Path::new(HERE).join("tests/golden/prompts") {
+        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
