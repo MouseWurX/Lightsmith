@@ -82,7 +82,9 @@ pub fn one_writer<T>(file: &Path, f: impl FnOnce() -> T) -> T {
                 let (pid, at) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
                 now - at >= STALE_MS || (pid > 0 && pid != i64::from(me) && !crate::forge_run::alive(pid as u32))
             }
-            Err(_) => true,
+            // Gone between the two looks: try to take it again, never remove what another just made.
+            Err(_) if now - start < WAIT_MS => continue,
+            Err(_) => break,
         };
         if stale {
             let _ = std::fs::remove_file(&lock);
