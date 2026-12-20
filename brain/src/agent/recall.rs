@@ -390,7 +390,8 @@ pub fn until_tag(cfg: &Value, keep: &str, today: &str) -> String {
 /// projectOfPath: the project whose folder holds this file (the deepest one), or "".
 fn project_of_path(cfg: &Value, file: &str) -> String {
     let p = std::path::Path::new(file);
-    if !(p.is_absolute() || jsre::test(r"^[A-Za-z]:[\\/]", "", file)) {
+    // path.isAbsolute: a rooted path (/x or \x) counts on Windows too.
+    if !(p.is_absolute() || file.starts_with(['/', '\\']) || jsre::test(r"^[A-Za-z]:[\\/]", "", file)) {
         return String::new();
     }
     let mut best = (String::new(), -1i64);
