@@ -5,7 +5,7 @@ Bob 4ac3ae6. Before this, calling any of them stopped the turn with "not ported 
 
 ## Where it is in the code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): receipts.rs, parts3d.rs, workshop_list.rs, model3d.rs;
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): receipts.rs, parts3d.rs, workshop_list.rs, workshop_run.rs, model3d.rs;
   live.rs `make_3d_part`, `make_3d_model`, `Desk::set_box`; run_tools.rs (workshop_list, discord_mod, summaries);
   flow.rs `mend_calls` (NOT_OFFERED); house.rs (wording pairs).
 - setup.rs `find_openscad`, `model3d_ready` (now crate-visible).
@@ -20,6 +20,10 @@ Bob 4ac3ae6. Before this, calling any of them stopped the turn with "not ported 
   temp folder with no environment keys, two-minute limit, Stop ends it. STL and recipe go in the painter folder, on
   the made list and into the 3D viewer. No OpenSCAD: the download card (offer_setup openscad).
 - **workshop_list** (workshop.js listWorkflows): ComfyUI "Export (API)" files in inn/workshop, sorted by name.
+- **workshop_run** (brain-making.js runWorkshop, workshop.js runWorkflow; workshop_run.rs): reference pictures found
+  by making.rs pick_refs, the card freed first, the prompt (with the eyes' looks), negative, Load Image uploads and
+  new seeds filled in, ComfyUI on 127.0.0.1 polled until done (Stop interrupts it), results copied into the painter
+  folder and shown in the chat.
 - **make_3d_model** (model3d.js): the picture must be inside the painter folder or the inn; TRELLIS.2 runs through
   Bob's runner (bob-trellis.py, beside Bob's app) in the 3D workshop's Python, offline. Not set up: the set-up card.
 - **discord_mod**: Lightsmith doesn't run the Discord bot, so the tool answers that Keep order is off, or, when both
@@ -29,13 +33,14 @@ Bob 4ac3ae6. Before this, calling any of them stopped the turn with "not ported 
 
 ## Tests
 
-Recorded against Bob 4ac3ae6: receipt-sheet, receipt-off, part-3d, workshop-list, model-3d, discord-mod-off.
+Recorded against Bob 4ac3ae6: receipt-sheet, receipt-off, part-3d, workshop-list, workshop-run, model-3d,
+discord-mod-off.
 `cargo test -p lightsmith-brain --test prompts --test live` passes; unit tests in each new file.
 
 ## Not done, and why
 
-- **workshop_run** waits on PR 135 (making.rs pick_refs, find_picture and the GPU gate); the coordinator asked for it
-  after 135 merges, built on those pieces.
+- workshop_run's run against a real ComfyUI is untested (the recording covers a missing workflow, ComfyUI not
+  running and a missing reference).
 - **The Discord bot** (discord-mod.js engine, Discord gateway) is not ported. It sends data out, so it stays off.
 - A computer with no locked box (no Bob before) can't save receipts: Lightsmith never makes a box yet.
 - OpenSCAD and TRELLIS.2 runs are unit-tested with fakes only. Not yet checked in the app (needs OpenSCAD installed,
@@ -43,4 +48,4 @@ Recorded against Bob 4ac3ae6: receipt-sheet, receipt-off, part-3d, workshop-list
 
 ## Next step
 
-Port workshop_run after PR 135 merges; then check make_3d_part on npc with OpenSCAD.
+Check make_3d_part (OpenSCAD) and workshop_run (ComfyUI) on npc in the app.

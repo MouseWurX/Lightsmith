@@ -2872,6 +2872,13 @@ impl Live<'_> {
             wants_edit: self.wants_edit.0,
             edit_from: self.wants_edit.1.clone(),
         };
+        if name == "workshop_run" {
+            let r = super::workshop_run::run(&mk, args)?;
+            for ev in caught.take() {
+                self.media_note(&ev, name);
+            }
+            return Ok(r);
+        }
         let made = super::making::run(&mk, name, args)?;
         for ev in caught.take() {
             self.media_note(&ev, name);
@@ -3856,7 +3863,7 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
-            n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
+            n if super::making::MAKE_TOOLS.contains(&n) || n == "workshop_run" => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

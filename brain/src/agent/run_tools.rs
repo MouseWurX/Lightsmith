@@ -128,6 +128,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "workshop_list" => "workshop: list".into(),
+        "workshop_run" => format!("workshop: {}", tpl(args.get("workflow"))),
         // discord-mod.js: `Discord keep order: ${actionOf(action)}${id ? ` ${id}` : ''}`.
         "discord_mod" => {
             let a = js::string_or_empty(args.get("action")).trim().to_lowercase();

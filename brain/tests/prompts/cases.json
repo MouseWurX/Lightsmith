@@ -7564,6 +7564,83 @@
           "content": "Keep order is off."
         }
       ]
+    },
+    "workshop-run": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "workshop": {
+          "enabled": true,
+          "port": 18188
+        }
+      },
+      "files": {
+        "inn/workshop/portrait with face fix.json": {
+          "1": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+              "text": "a cat"
+            },
+            "_meta": {
+              "title": "positive"
+            }
+          },
+          "3": {
+            "class_type": "SaveImage",
+            "inputs": {}
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Use my portrait workflow for a knight in silver armour.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "landscape",
+                "prompt": "a knight"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight in silver armour"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight",
+                "reference": "Nobody"
+              }
+            }
+          ]
+        },
+        {
+          "content": "ComfyUI isn't running."
+        }
+      ]
     }
   }
 }

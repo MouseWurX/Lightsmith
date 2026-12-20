@@ -38,6 +38,7 @@ pub mod model3d;
 pub mod parts3d;
 pub mod receipts;
 pub mod workshop_list;
+pub mod workshop_run;
 pub mod prompt;
 pub mod remote;
 pub mod request;
