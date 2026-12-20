@@ -497,8 +497,13 @@ impl Groups {
         if let Some(g) = env.meaning_groups.first() {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
-        let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let set = tool_set(family);
+        // "Send all tools" (allToolsOn): every group is loaded from the start, so every usable tool goes out and
+        // use_tools isn't needed. (Node sends them in the tools' own order; here they come in group order.)
+        let every = on(&env.cfg, "/allTools");
+        let loaded: Vec<String> = all.iter().filter(|g| every || jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
+        // tool-sets.js toolSetsOn: toolSets false (or false for this family) uses Bob's own wording, hiding nothing.
+        let fam_off = family.is_some_and(|f| env.cfg.pointer(&format!("/toolSets/{f}")) == Some(&Value::Bool(false)));
+        let set = if env.cfg.get("toolSets") == Some(&Value::Bool(false)) || fam_off { ToolSet { hide: &[], words: &[], sticky: None } } else { tool_set(family) };
         let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
@@ -678,11 +683,10 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
 
 /// tool_schemas with a family's own wording for some tools (tool-sets.js inSet: only the description changes).
 pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Built<Vec<Value>> {
-    let who = who(&env.cfg);
-    // Node fills the name into the JSON text as it is: a quote or backslash in it would break the schema there.
-    if who.contains(['"', '\\']) || who.chars().any(|c| c < ' ') {
-        return unsupported("a user name with a quote, backslash or control character in it");
-    }
+    // Node fills the name into the JSON text as it is, so a quote or backslash in it breaks the schema there. Here it
+    // goes in escaped, like the home folder (a deliberate difference).
+    let who = serde_json::to_string(&who(&env.cfg)).expect("a string serializes");
+    let who = &who[1..who.len() - 1];
     let home = serde_json::to_string(&env.home_dir).expect("a string serializes");
     let home = &home[1..home.len() - 1];
     names
@@ -692,7 +696,7 @@ pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Bui
             if let Some((_, line)) = words.iter().find(|(k, _)| k == n) {
                 s["function"]["description"] = json!(line);
             }
-            let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
+            let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", who).replace("{{HOME}}", home);
             let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
             // run_code goes out word for word as the lesson contract writes it, untidied.
             Ok(if *n == "run_code" { filled } else { tidy_schema(&filled) })

@@ -45,9 +45,23 @@ pub fn low_ctx(cfg: &Value) -> u64 {
     cfg.pointer("/sessionCtx/normal").and_then(Value::as_u64).filter(|n| crate::status::CTX_CHOICES.contains(&(*n as i64))).unwrap_or(LOW_CTX)
 }
 
-/// The chat brain's size: what `status::model_for` gives the main brain, else LOW_CTX.
+/// The chat brain's size: a size picked for it by hand (picked_ctx), else what `status::model_for` gives the main
+/// brain, else LOW_CTX.
 pub fn chat_ctx(cfg: &Value) -> u64 {
-    crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok()).filter(|c| *c > 0).unwrap_or(LOW_CTX)
+    let model = cfg.pointer("/models/bob").and_then(Value::as_str).unwrap_or("");
+    picked_ctx(cfg, model).unwrap_or_else(|| crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok()).filter(|c| *c > 0).unwrap_or(LOW_CTX))
+}
+
+/// model-ctx.js pickedCtx: the chat memory size picked for this brain by hand (Settings, Brains, or the Lab's context
+/// picker, with brainCtxOn), which wins for every step that brain runs, so one load serves them all. A stretched size
+/// (Long memory, past what the brain was made for) isn't used: the brain's own length isn't read here, so it loads at
+/// Lightsmith's usual size (unproven in our lab, as we have yet to test long memory).
+pub fn picked_ctx(cfg: &Value, model: &str) -> Option<u64> {
+    if !is_true(cfg, "/brainCtxOn") || model.is_empty() {
+        return None;
+    }
+    let v = cfg.get("brainCtx")?.get(model)?.as_i64()?;
+    crate::status::CTX_CHOICES.contains(&v).then_some(v as u64)
 }
 /// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
 const SOLO_CALLS: usize = 96;
@@ -641,7 +655,7 @@ impl Turn<'_> {
     fn model(&self) -> Built<String> {
         match self.env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Some(m) => Ok(m.to_string()),
-            None => unsupported("no brain in the main slot (Node says so in the chat)"),
+            None => super::stop_plainly("No brain is picked for chat yet. Pick one in Settings, Brains, then send the message again."),
         }
     }
 
@@ -814,6 +828,8 @@ impl Turn<'_> {
             _ => (Think::High, None),
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
+        // brain-asking.js: a size picked for this brain wins, for every step on it.
+        let asked_ctx = picked_ctx(&env.cfg, &model).or(asked_ctx);
         ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
@@ -824,7 +840,14 @@ impl Turn<'_> {
         if !skill.is_empty() {
             base_note = format!("{base_note}\n\n{skill}");
         }
-        let max_steps = left.map(|l| l.max(2));
+        // brain.js: no step limit, except cfg.stepCap (tests only, never set by the app) and what a Max job has left.
+        let cap = self.env.cfg.get("stepCap").and_then(Value::as_f64).filter(|c| *c > 0.0).map(|c| c as usize);
+        let mut max_steps = match (cap, left) {
+            (c, Some(l)) => Some(c.map_or(l, |c| c.min(l)).max(2)),
+            (c, None) => c,
+        };
+        // loop-guard.js extraSteps: still finding new things at the last step gives two more steps, once a turn.
+        let mut extra_given = false;
         let plan_step = self.solo && phase == Phase::Plan;
         let mut step: isize = 0;
         loop {
@@ -850,7 +873,17 @@ impl Turn<'_> {
             }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
             if max_steps.is_some_and(|m| step + 1 >= m as isize) && tool_ran && !ctx.no_tools {
-                return unsupported("the last step of a capped run (a few extra steps once a turn, then no tools)");
+                let p = &ctx.progress;
+                if !extra_given && p.stale == 0 && p.errors == 0 && !p.trail.is_empty() {
+                    extra_given = true;
+                    max_steps = max_steps.map(|m| m + 2);
+                } else {
+                    // brain-run-on.js: the last step: no more tools, so the answer is made from what was found.
+                    ctx.no_tools = true;
+                    ctx.last_round = true;
+                    let m = max_steps.unwrap_or(0);
+                    self.driver.event(json!({ "type": "announce", "text": format!("(I stopped using tools: this chat's {m}-step limit was reached. Here's what I have.)") }));
+                }
             }
             let groups = ctx.groups.clone().expect("groups are set");
             let mut tools = if ctx.no_tools || ctx.quiet { Vec::new() } else { groups.front_desk_tools(env)? };
@@ -896,7 +929,7 @@ impl Turn<'_> {
             }
             messages.extend(meanwhile_near(view, &note_text));
             self.driver.quiet(ctx.quiet);
-            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp") }, false);
             self.driver.quiet(false);
             let mut reply = reply?;
             // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
@@ -1669,7 +1702,7 @@ impl Turn<'_> {
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg) }, true);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp") }, true);
         self.driver.hat_end(reply.is_ok());
         let reply = reply?;
         if calls_of(&reply).is_some() {

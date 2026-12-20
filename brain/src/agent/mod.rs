@@ -62,7 +62,7 @@ const PLAIN: char = '\u{1}';
 
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0.strip_prefix(PLAIN) {
+        match self.0.strip_prefix(PLAIN).or_else(|| self.0.strip_prefix(THROWN)) {
             Some(text) => f.write_str(text),
             None => write!(f, "not ported yet: {}", self.0),
         }
@@ -107,6 +107,15 @@ pub fn zone_offset(zone: &str, machine: Option<&crate::Machine>, ms: i64) -> Bui
         Some(m) => Ok((m.local_offset)(ms)),
         None => unsupported(format!("the clock in the {zone} time zone with no computer to read it from")),
     }
+}
+
+/// Marks an `Unsupported` that is really the tool's own error, as Node throws it: `run_tools::run` hands it back to the
+/// brain as the tool's error ("Error: ...") instead of stopping the turn.
+pub(crate) const THROWN: char = '\u{2}';
+
+/// The tool fails with `text` as its error (a file system error, say); the turn goes on.
+pub(crate) fn thrown<T>(text: impl Into<String>) -> Built<T> {
+    Err(Unsupported(format!("{THROWN}{}", text.into())))
 }
 
 pub(crate) fn unsupported<T>(why: impl Into<String>) -> Built<T> {
@@ -248,15 +257,13 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
     let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
         (set("/session") && cfg["session"] != "normal", "a session other than Normal"),
-        (on("/quickOnCpu"), "Quick answers on CPU"),
-        (set("/laptopMode"), "Laptop mode"),
-        (on("/brainCtxOn"), "a chat memory size picked for a brain"),
+        (on("/quickOnCpu") && !crate::status::model_for(cfg, "bob").0.is_empty() && crate::status::model_for(cfg, "bob").1, "Quick answers on CPU"),
+        // Laptop mode changes nothing until the battery watch says the computer is on battery (engine-extras.js
+        // laptopSaving); the battery watch isn't ported, so the chat runs as plugged in.
         // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
         // memory a Low step and the wake load the brain with (flow::low_ctx).
-        (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
-        (on("/allTools"), "Send all tools"),
+        // Session brains only answer in sessions other than Normal (refused above) or with Quick answers on CPU.
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
-        (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
@@ -291,14 +298,10 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/share/borrow/on"), "Borrow a brain"),
         (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
         (set("/loopHelpOn"), "loop helpers switched on for tests"),
-        (set("/llamacpp/testSeed"), "a test seed"),
-        (set("/llamacpp/sampling") || set("/llamacpp/toolTemp"), "sampling set by hand"),
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         (set("/llamacpp/templates"), "a chat template picked by hand"),
-        (set("/stepCap"), "a test step cap"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
         (set("/hands/held"), "the Hands kill switch"),
-        (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
     for (ok, what) in rows {
         if *ok {
@@ -355,6 +358,30 @@ mod file_error_tests {
         assert_eq!(super::run_tools::sys_err(&e, "stat", std::path::Path::new("/a/b.txt")), "ENOENT: no such file or directory, stat '/a/b.txt'");
         let e = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         assert_eq!(super::run_tools::sys_err(&e, "scandir", std::path::Path::new("/root")), "EACCES: permission denied, scandir '/root'");
+    }
+
+    /// Dec 20: a file that can't be written is the tool's error, not a stopped turn.
+    #[test]
+    fn a_file_that_cannot_be_written_is_a_thrown_error() {
+        let d = std::env::temp_dir().join(format!("ls-thrown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("plain"), b"x").unwrap();
+        let e = super::run_tools::save(&d.join("plain").join("inside.txt"), "hi").unwrap_err();
+        assert!(e.0.starts_with(super::THROWN));
+        assert!(e.to_string().starts_with("ENOTDIR: not a directory, open ") || e.to_string().starts_with("E"), "{e}");
+        assert!(!e.to_string().contains("not ported"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn engine_failures_are_sorted_as_node_sorts_them() {
+        use super::live::{fail_kind, FailKind};
+        assert_eq!(fail_kind("llama-server returned 503: Loading model"), Some(FailKind::Busy));
+        assert_eq!(fail_kind("CUDA error: out of memory"), Some(FailKind::Memory));
+        assert_eq!(fail_kind("terminated: the reply stopped before its end mark"), Some(FailKind::Dropped));
+        assert_eq!(fail_kind("llama-server returned 500: Invalid input batch."), Some(FailKind::State));
+        assert_eq!(fail_kind("llama-server returned 400: the request exceeds the context size"), None);
     }
 }
 

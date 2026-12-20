@@ -1002,7 +1002,8 @@ impl Desk {
         let desk = Desk::new(Setup {
             env: Box::new(move || {
                 let cfg = crate::config::load(&home, &machine);
-                let Some(free) = (machine.free_mem)() else { return unsupported("the free memory on this system (it could not be read)") };
+                // Node's os.freemem always answers; when this system's reading fails, half the memory is taken as free.
+                let free = (machine.free_mem)().unwrap_or_else(|| machine.total_mem.unwrap_or(0) / 2);
                 let caps = crate::setup::capabilities(&cfg, &machine);
                 let c = |k: &str| caps.get(k) == Some(&Value::Bool(true));
                 let can = super::Can { hearing: c("hearing"), pictures: c("pictures"), video: c("video"), edits: c("edits"), voice: c("voice"), music: c("music"), sfx: c("sfx"), workshop: c("workshop") };
@@ -1702,7 +1703,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), timed_out: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2270,6 +2271,8 @@ struct Live<'a> {
     said: std::cell::RefCell<String>,
     /// brain.denyNote: the reason typed on a card's Deny, and when, for Remember a "no".
     deny_note: std::cell::RefCell<Option<(String, i64)>>,
+    /// Item 196: the last card timed out with nobody answering (not a no).
+    timed_out: std::cell::Cell<bool>,
     /// ctx.receipt: what this job changed, ran and read, for the receipt under its answer.
     receipt: Vec<Value>,
     /// Plan before big jobs (plan.js): this job's plan card and its safety net.
@@ -2369,9 +2372,10 @@ impl Live<'_> {
                         break Answer::No;
                     }
                     if from.elapsed() > APPROVAL_TIMEOUT {
-                        (self.forget)(&id);
-                        self.desk.set_state("thinking", "", None, None);
-                        return unsupported("a card nobody answered in 10 minutes (the job waits in Tasks for the OK)");
+                        // Item 196: nobody answered in time. That isn't a no: the step says so and the turn ends.
+                        // Node also parks the job in Tasks for a later OK; Lightsmith doesn't park it yet.
+                        self.timed_out.set(true);
+                        break Answer::No;
                     }
                 }
             }
@@ -2918,13 +2922,19 @@ impl Driver for Live<'_> {
         };
         // When the first words arrived, for a reply's speed when the engine gives no times (speed.rs).
         let first_seen: std::cell::Cell<Option<std::time::Instant>> = std::cell::Cell::new(None);
+        // How many characters are on screen from this reply, so a retry can take them back (token-undo).
+        let shown: std::cell::Cell<usize> = std::cell::Cell::new(0);
+        let show = |t: &str| {
+            shown.set(shown.get() + t.chars().count());
+            emit(json!({ "type": "token", "text": t }));
+        };
         let mut on = |d: &str| {
             if first_seen.get().is_none() {
                 first_seen.set(Some(std::time::Instant::now()));
             }
             content.push_str(d);
             if !tools_on {
-                emit(json!({ "type": "token", "text": d }));
+                show(d);
             } else {
                 match held {
                     None => {
@@ -2934,11 +2944,11 @@ impl Driver for Live<'_> {
                                 held = Some(true);
                             } else {
                                 held = Some(false);
-                                emit(json!({ "type": "token", "text": content }));
+                                show(&content);
                             }
                         }
                     }
-                    Some(false) => emit(json!({ "type": "token", "text": d })),
+                    Some(false) => show(d),
                     Some(true) => {}
                 }
             }
@@ -2972,10 +2982,56 @@ impl Driver for Live<'_> {
         };
         // llamacpp.js: the template refused a system note mid-chat, so the notes are folded in from now on and the
         // request is sent once more.
+        let mut fold = fold;
         if let (None, false, Err(Fail::Server(why))) = (&cloud, fold, &got) {
             if super::request::mid_system_refused(why) {
                 self.desk.inner.no_mid_system.lock().unwrap().insert(model.clone());
+                fold = true;
                 got = stream::chat_seen(self.link.port(), &folded(body), &self.link.wait(), self.stop, &mut on, &mut on_think);
+            }
+        }
+        if cloud.is_none() {
+            let resend = |on: &mut dyn FnMut(&str), on_think: &mut dyn FnMut(&str)| {
+                let text = if fold { folded(body) } else { serde_json::to_string(body).unwrap_or_default() };
+                stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, on, on_think)
+            };
+            // brain-asking.js chatRetry: a busy engine (503, 429, still loading) is asked again twice, 1.5 s then 3 s apart.
+            let mut busy = 0;
+            while busy < 2 {
+                let Err(Fail::Server(why)) = &got else { break };
+                if fail_kind(why) != Some(FailKind::Busy) || !pause_ms(1500 << busy, self.stop) {
+                    break;
+                }
+                busy += 1;
+                got = resend(&mut on, &mut on_think);
+            }
+            // A reply that stopped before its end mark, an engine lost mid-reply, or one out of memory or out of step:
+            // the brain is loaded again (from fresh for memory and out of step) and asked once more. What was already
+            // on screen is taken back first, so nothing shows twice.
+            let kind = match &got {
+                Ok(g) if !g.done && g.finish.is_empty() => Some(FailKind::Dropped),
+                Err(Fail::Lost(_)) => Some(FailKind::Dropped),
+                Err(Fail::Server(why)) => fail_kind(why).filter(|k| *k != FailKind::Busy),
+                _ => None,
+            };
+            if let Some(kind) = kind {
+                emit(json!({ "type": "retry-note", "text": "The model stopped mid-reply. Loading it again and continuing." }));
+                if shown.get() > 0 {
+                    emit(json!({ "type": "token-undo", "chars": shown.get() }));
+                    shown.set(0);
+                }
+                if kind != FailKind::Dropped {
+                    self.link.unload_all();
+                }
+                if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
+                    return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+                }
+                got = resend(&mut on, &mut on_think);
+                if let Ok(g) = &got {
+                    if !g.done && g.finish.is_empty() {
+                        return super::stop_plainly(format!("The brain {model} stopped mid-reply twice. Try again, or pick another brain."));
+                    }
+                }
             }
         }
         let ended = std::time::Instant::now();
@@ -2993,8 +3049,8 @@ impl Driver for Live<'_> {
             // A cloud brain's failure is something the person can act on (a key, the service's limits): said as it is.
             Err(Fail::Lost(why) | Fail::Server(why)) if cloud.is_some() => return super::stop_plainly(format!("The cloud brain didn't answer: {why}")),
             Err(Fail::Stopped) => return unsupported("Stopped."),
-            Err(Fail::Lost(why)) => return unsupported(format!("an engine that was lost mid-reply ({why}; Node loads it again and asks once more)")),
-            Err(Fail::Server(why)) => return unsupported(format!("an error from the engine ({why})")),
+            Err(Fail::Lost(why)) => return super::stop_plainly(format!("The brain {model} stopped answering: {why}")),
+            Err(Fail::Server(why)) => return super::stop_plainly(format!("The engine refused the request: {why}")),
         };
         // A call written as text (llamacpp.js textCalls, as Bob PR 489 hardened it): run it as a real call. A held reply
         // that holds none is shown now.
@@ -3014,7 +3070,7 @@ impl Driver for Live<'_> {
             emit(json!({ "type": "token", "text": got.content }));
         }
         if !got.done && got.finish.is_empty() {
-            return unsupported("a reply that stopped before its end mark (Node loads the brain again and asks once more)");
+            return super::stop_plainly(format!("The brain {model} stopped mid-reply. Try again, or pick another brain."));
         }
         // The request's speed, from what the engine already sent and the two clocks above: costs nothing extra.
         let seen_ms = first_seen.get().map(|f| f.duration_since(asked_at).as_secs_f64() * 1000.0);
@@ -3467,6 +3523,10 @@ impl Live<'_> {
             Err(m) if super::files_hand::folder_refused(&m) => format!("Error: {m}{}", self.offer_folder(&env, &args)),
             Err(m) => format!("Error: {m}"),
         };
+        if self.timed_out.take() {
+            let mins = APPROVAL_TIMEOUT.as_secs() / 60;
+            text = format!("Not done: nobody answered the card in {mins} minutes (it timed out; {who} didn't say no). Say so in one line and stop.");
+        }
         // verify.js afterTool: a saved file is read back.
         let (ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
         if let Some(t) = replaced {
@@ -3476,7 +3536,7 @@ impl Live<'_> {
         if let (Some((k, t)), true, false) = (read_key, ok, read_again) {
             self.reads.insert(k, t);
         }
-        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
+        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.") || text.starts_with("Not done: nobody answered the card");
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && !text.starts_with("Error:") {
@@ -3557,6 +3617,51 @@ fn keep_speed_history(cfg: &Value, speeds: &[super::speed::Request], now_ms: i64
         rows = super::speed::log_row(rows, &today, &r.model, "", t.write_tps().unwrap_or(f64::NAN), &oldest);
     }
     let _ = std::fs::write(&path, serde_json::to_string(&rows).unwrap_or_default());
+}
+
+
+/// retry.js engineFailKind: what an engine error means for asking again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailKind {
+    /// 503, 429 or still loading: there but not ready, asked again without a reload.
+    Busy,
+    /// Out of memory: loaded again from fresh.
+    Memory,
+    /// The connection dropped: loaded again.
+    Dropped,
+    /// The engine's reading of the chat is out of step: started fresh.
+    State,
+}
+
+pub(crate) fn fail_kind(why: &str) -> Option<FailKind> {
+    use std::sync::LazyLock;
+    static BUSY: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)\b(?:503|429)\b|service unavailable|too many requests|server (?:is )?busy|no (?:free |available )?slots? (?:is )?(?:available|free)|slot unavailable|loading model|model is (?:still )?loading|still loading").unwrap());
+    static MEMORY: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)out of memory|\bOOM\b|failed to allocate|cudaMalloc|ErrorOutOfDeviceMemory|OutOfDeviceMemory|insufficient memory|not enough memory|alloc(?:ation)? failed|unable to allocate").unwrap());
+    static DROPPED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)ECONNRESET|ECONNREFUSED|EPIPE|socket hang up|fetch failed|terminated|other side closed|stopped mid-answer|UND_ERR_SOCKET|connection (?:was )?(?:reset|closed|lost)").unwrap());
+    static STATE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)invalid input batch|compute error").unwrap());
+    if BUSY.is_match(why) {
+        Some(FailKind::Busy)
+    } else if MEMORY.is_match(why) {
+        Some(FailKind::Memory)
+    } else if DROPPED.is_match(why) {
+        Some(FailKind::Dropped)
+    } else if STATE.is_match(why) {
+        Some(FailKind::State)
+    } else {
+        None
+    }
+}
+
+/// Waits `ms`, or less if Stop is pressed. False when stopped.
+fn pause_ms(ms: u64, stop: &std::sync::atomic::AtomicBool) -> bool {
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < end {
+        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    true
 }
 
 #[cfg(test)]

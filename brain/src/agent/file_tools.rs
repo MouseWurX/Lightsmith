@@ -328,8 +328,11 @@ fn backup(c: &Ctx, file: &Path) -> Built<()> {
     let name = jsre::replace(r"[:\\/]+", "g", &file.display().to_string(), "_");
     let n = name.chars().count();
     let name: String = name.chars().skip(n.saturating_sub(180)).collect();
-    if std::fs::copy(file, unique_path(&dir.join(name))).is_err() {
-        return unsupported("a backup that can't be written (Node's error names the system's code)");
+    let to = unique_path(&dir.join(name));
+    if let Err(e) = std::fs::copy(file, &to) {
+        // Node: "EACCES: permission denied, copyfile 'from' -> 'to'".
+        let words = super::run_tools::sys_err(&e, "copyfile", file);
+        return super::thrown(format!("{words} -> '{}'", to.display()));
     }
     Ok(())
 }
@@ -384,11 +387,13 @@ pub fn file_before(args: &Value) -> Option<(PathBuf, String)> {
 }
 
 /// verify.js afterTool for the two tools that save: the file read back. Some(text) when the check replaces the tool's
-/// answer (it failed); the bool is whether it worked. Retries are refused by name.
+/// answer (it failed); the bool is whether it worked. Node's one automatic retry isn't made: the brain reads the error.
 pub fn after_tool(name: &str, args: &Value, text: &str, before: Option<&(PathBuf, String)>) -> Built<(bool, Option<String>)> {
     let file_in = |src: &str| jsre::first(src, "m", text).and_then(|m| m.get(1).cloned().flatten()).map(|(_, s)| js::trim(&s).to_string()).filter(|s| !s.is_empty());
     if js::trim(text).is_empty() {
-        return unsupported("a tool that gave back nothing (verify.js tries it once more)");
+        // verify.js fail(..., { retry: true, text }). Lightsmith doesn't run it a second time by itself: the brain reads
+        // the error and can call it again (a deliberate difference; the turn goes on instead of stopping).
+        return Ok((false, Some(format!("Error: {name} gave back nothing at all, so the app can't tell whether it ran. Don't say it worked."))));
     }
     if text.starts_with("Error:") || jsre::test(r"^The user said no\b", "", text) {
         return Ok((!text.starts_with("Error:"), None));
@@ -396,9 +401,12 @@ pub fn after_tool(name: &str, args: &Value, text: &str, before: Option<&(PathBuf
     match name {
         "write_file" => {
             let file = file_in(r"^Saved (.+?)\.?$").unwrap_or_else(|| text_of(args.get("path")));
-            let Ok(body) = std::fs::read(&file) else { return unsupported("a saved file that isn't there after saving (verify.js tries it once more)") };
-            if body != text_of(args.get("content")).as_bytes() {
-                return unsupported("a saved file that doesn't hold what was written (verify.js tries it once more)");
+            let Ok(body) = std::fs::read(&file) else {
+                return Ok((false, Some(format!("Error: the app looked for {file} after saving, and it isn't there. Nothing was saved. Don't say it was."))));
+            };
+            let want = text_of(args.get("content"));
+            if body != want.as_bytes() {
+                return Ok((false, Some(format!("Error: {file} is there, but what's in it isn't what was written ({} bytes on disk, {} sent). (Checked by the app.)", body.len(), want.len()))));
             }
             Ok((true, None))
         }
@@ -600,13 +608,44 @@ fn allowed_file(env: &Env, file: &Path) -> Built<bool> {
     Ok(js::resolve(file) != js::resolve(&cfg_path(env, "agentDir").join("inn").join("bob").join("settings.json")))
 }
 
+/// config.js outputDirs: where made files are saved, now and before (painterDir, defaultPainterDir, saveDir,
+/// saveDirsUsed), each once.
+fn output_dirs(env: &Env) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = ["painterDir", "defaultPainterDir", "saveDir"].iter().map(|k| cfg_path(env, k)).collect();
+    all.extend(cfg_list(env, "saveDirsUsed"));
+    let mut seen = std::collections::HashSet::new();
+    all.into_iter().filter(|d| !d.as_os_str().is_empty()).filter(|d| seen.insert(d.display().to_string().to_lowercase().replace('\\', "/"))).collect()
+}
+
+/// files.js resolveMention: a path, an inn/ path under the agent folder, or a bare name of a made file (the first
+/// output folder that has it, else the painter folder).
+fn resolve_mention(env: &Env, p: &str) -> Option<PathBuf> {
+    let s = jsre::replace(r#"^["'`]+|["'`.,;:!?)]+$"#, "g", js::trim(p), "");
+    if s.is_empty() || s.chars().count() > 1000 || s.contains('\0') {
+        return None;
+    }
+    let find = |name: &str| -> PathBuf {
+        let base = Path::new(name).file_name().map(|b| b.to_os_string()).unwrap_or_default();
+        output_dirs(env).into_iter().map(|d| d.join(&base)).find(|f| f.exists()).unwrap_or_else(|| cfg_path(env, "painterDir").join(&base))
+    };
+    let file = if let Some(rest) = s.strip_prefix("/images/") {
+        let name = rest.split('?').next().unwrap_or("");
+        find(&jsre::replace(r"%20", "g", name, " "))
+    } else if jsre::test(r"^inn[\\/]", "i", &s) {
+        cfg_path(env, "agentDir").join(format!("inn{}", &s[3..]))
+    } else if !js::is_abs(&s) && !jsre::test(r"^[a-zA-Z]:[\\/]", "", &s) {
+        find(&s)
+    } else {
+        PathBuf::from(&s)
+    };
+    let sep = std::path::MAIN_SEPARATOR.to_string();
+    Some(js::resolve(Path::new(&jsre::replace(r"[\\/]", "g", &file.display().to_string(), &sep))))
+}
+
 /// files.js describe for an absolute path, with made.js kindOf: what the chat shows for a file. None when it isn't
 /// there or isn't allowed.
 fn describe(env: &Env, p: &str) -> Built<Option<Value>> {
-    if !js::is_abs(p) {
-        return unsupported("a file named without its full path (files.js resolveMention looks in Bob's output folders)");
-    }
-    let file = js::resolve(Path::new(p));
+    let Some(file) = resolve_mention(env, p) else { return Ok(None) };
     if !allowed_file(env, &file)? {
         return Ok(None);
     }
@@ -853,5 +892,44 @@ mod tests {
         assert_eq!(apply_edits("first\nsecond", &[("first".into(), "one".into()), ("second".into(), "two".into())]).unwrap(), "one\ntwo");
         assert_eq!(uri_component("/tmp/a b.txt"), "%2Ftmp%2Fa%20b.txt");
         assert_eq!(made_paths("write_file", "Saved /tmp/x/list.txt."), vec!["/tmp/x/list.txt".to_string()]);
+    }
+
+    /// Dec 20: a check after saving that fails goes back to the brain as an error; the turn goes on.
+    #[test]
+    fn a_failed_check_after_saving_is_an_error_for_the_brain() {
+        let (ok, t) = after_tool("write_file", &json!({ "path": "/x/y.txt", "content": "hi" }), "", None).unwrap();
+        assert!(!ok);
+        assert_eq!(t.unwrap(), "Error: write_file gave back nothing at all, so the app can't tell whether it ran. Don't say it worked.");
+        let d = std::env::temp_dir().join(format!("ls-after-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("a.txt");
+        let fs_ = f.display().to_string();
+        let (ok, t) = after_tool("write_file", &json!({ "path": fs_, "content": "hi" }), &format!("Saved {fs_}."), None).unwrap();
+        assert!(!ok && t.unwrap().contains("isn't there"));
+        std::fs::write(&f, "hello").unwrap();
+        let (ok, t) = after_tool("write_file", &json!({ "path": fs_, "content": "hi" }), &format!("Saved {fs_}."), None).unwrap();
+        assert!(!ok && t.unwrap().contains("(5 bytes on disk, 2 sent)"));
+        std::fs::write(&f, "hi").unwrap();
+        assert_eq!(after_tool("write_file", &json!({ "path": fs_, "content": "hi" }), &format!("Saved {fs_}."), None).unwrap(), (true, None));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// files.js resolveMention: a bare name is looked for in the output folders, then the painter folder.
+    #[test]
+    fn a_bare_file_name_is_found_in_the_output_folders() {
+        let d = std::env::temp_dir().join(format!("ls-mention-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (paint, save) = (d.join("paint"), d.join("save"));
+        std::fs::create_dir_all(&paint).unwrap();
+        std::fs::create_dir_all(&save).unwrap();
+        std::fs::write(save.join("cat.png"), b"x").unwrap();
+        let cfg = json!({ "painterDir": paint, "saveDir": save, "agentDir": d });
+        let env = Env { home: crate::Home::new(PathBuf::from("/none/config.json"), None, &cfg), cfg, os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+        assert_eq!(resolve_mention(&env, "\"cat.png\"."), Some(js::resolve(&save.join("cat.png"))));
+        assert_eq!(resolve_mention(&env, "dog.png"), Some(js::resolve(&paint.join("dog.png"))));
+        assert_eq!(resolve_mention(&env, "inn/bob/x.md"), Some(js::resolve(&d.join("inn").join("bob").join("x.md"))));
+        assert_eq!(resolve_mention(&env, ""), None);
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

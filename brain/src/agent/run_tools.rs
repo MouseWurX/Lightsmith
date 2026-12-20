@@ -163,6 +163,13 @@ pub struct Ctx<'a> {
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
 /// that isn't ported yet is Unsupported.
 pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
+    match run_one(c, name, args) {
+        Err(super::Unsupported(s)) if s.starts_with(super::THROWN) => Ok(Err(s[super::THROWN.len_utf8()..].to_string())),
+        r => r,
+    }
+}
+
+fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
         "list_folder" => list_folder(c, args),
@@ -380,7 +387,7 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     let buf = match std::fs::read(&file) {
         Ok(b) => b,
-        Err(_) => return unsupported("read_file on a file that can't be read"),
+        Err(e) => return Ok(Err(sys_err(&e, "open", &file))),
     };
     let ext = crate::recycle::parse_name(&file).1.trim_start_matches('.').to_lowercase();
     // doc-text.js DOC_EXT and OLD_EXT.
@@ -846,9 +853,9 @@ pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     }
     let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
     super::turn_changes::before_change(file);
-    if std::fs::write(&tmp, text).is_err() || std::fs::rename(&tmp, file).is_err() {
+    if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file)) {
         let _ = std::fs::remove_file(&tmp);
-        return unsupported("a file that can't be written (Node's error names the system's code)");
+        return super::thrown(sys_err(&e, "open", file));
     }
     super::turn_changes::after_change(file);
     Ok(())
