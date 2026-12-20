@@ -1002,7 +1002,10 @@ fn rust_answers_as_node_does() {
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
-            if let Some(d) = first_difference(want, &got, "") {
+            // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
+            // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
+            let want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            if let Some(d) = first_difference(&want_m, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }
         }
