@@ -7016,6 +7016,74 @@
           "content": "OpenSCAD isn't installed yet; the card below gets it."
         }
       ]
+    },
+    "workshop-list": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "workshop": {
+          "enabled": true
+        }
+      },
+      "files": {
+        "inn/workshop/portrait with face fix.json": {
+          "1": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+              "text": "a cat"
+            },
+            "_meta": {
+              "title": "positive"
+            }
+          },
+          "2": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "x.png"
+            }
+          },
+          "3": {
+            "class_type": "SaveImage",
+            "inputs": {}
+          }
+        },
+        "inn/workshop/old save.json": {
+          "nodes": [
+            1
+          ],
+          "links": [
+            1
+          ]
+        },
+        "inn/workshop/upscale.json": {
+          "1": {
+            "class_type": "SaveVideo",
+            "inputs": {}
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Which ComfyUI workflows do I have?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_list",
+              "name": "workshop_list",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Three workflows."
+        }
+      ]
     }
   }
 }

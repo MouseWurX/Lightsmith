@@ -35,6 +35,7 @@ pub mod live;
 pub mod pictures;
 pub mod parts3d;
 pub mod receipts;
+pub mod workshop_list;
 pub mod prompt;
 pub mod remote;
 pub mod request;

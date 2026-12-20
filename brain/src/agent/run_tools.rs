@@ -127,6 +127,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        "workshop_list" => "workshop: list".into(),
         // parts3d.js: `3D part: ${String(title || 'part').slice(0, 60)}`.
         "make_3d_part" => format!("3D part: {}", js::slice(&if js::truthy(args.get("title")) { tpl(args.get("title")) } else { "part".into() }, 60)),
         // receipts.js: `add receipt: ${String(shop || '').slice(0, 40)} ${total || ''}`, else `spending sheet: ${action}`.
@@ -179,6 +180,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
