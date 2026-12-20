@@ -66,15 +66,23 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 ## Panel
 
 `panel.ps1` serves a page at http://127.0.0.1:8791 on the desktop (this PC only; `panel_port` in `queue-config.json`). The
-runner starts it. It shows:
+runner starts it. Top to bottom:
 
-- The queue state: running, paused (by whom, when) or runner not running. Pause stops new jobs from starting; running
-  jobs carry on. Resume removes the pause flag. A pause from the panel is recorded as `owner_name` from the config.
-- This PC: graphics card use, RAM, the GPU lock holder (with Release), and every process using the GPU or the most RAM,
-  queued or not, with Stop (ends that process and everything it started; Windows' own processes and the runner are
-  refused).
-- Each job's project, thread, time entered, input (command, folder, needs, time, go) and its output, live while it
-  runs. Stop a running job, move a waiting job to the front, cancel it.
+- Header: the queue state (running, paused by whom and when, or runner not running) and Pause/Resume. Pause stops new
+  jobs from starting; running jobs carry on. A pause from the panel is recorded as `owner_name` from the config.
+- At a glance: GPU busy, graphics memory, RAM and disk, each with a bar; RAM and disk bars mark the floor the queue
+  keeps free. GPU, graphics memory and RAM carry a 10-minute line chart (kept by the page itself while it is open).
+- Running (time used against the estimate and the limit, with Stop) and Queued (position, and why each job waits).
+- Using the GPU or the most RAM: the GPU lock holder (Release) and the biggest processes, queued or not, with Stop
+  (ends that process and everything it started; Windows' own processes and the runner are refused). Six shown, the rest
+  on "Show all".
+- Finished: a strip with one block per finished job (red for failed or stopped), then a list five to a page, with
+  tabs for All, Failed, and Refused or cancelled.
+- Click any job for its card: state, the actions it allows (stop, move to front, cancel, copy command), its input
+  (command, folder, needs, time, go, why it waits) and its output, live while it runs.
+
+Anything that ends work (Stop, Cancel, Release lock) takes two presses. The page reads `panel.html` on every visit, so
+a new page shows on reload; changes to `panel.ps1` need the panel process restarted (the runner starts it again).
 
 Pause by hand: write `paused` in the queue folder as `{"by": "...", "at": "...", "from": "..."}`. Delete it to resume.
 
