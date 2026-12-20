@@ -1334,3 +1334,103 @@ fn one_brain_loads_the_brain_once() {
     let (loads, _) = run(false);
     assert!(loads >= 2, "One brain off: the brain loads again after the Medium job (Bob's way), got {loads}");
 }
+
+/// Learn how-tos (howtos.rs): a job that went well is offered as a how-to only when the same kind of job goes well
+/// again (Bob offered after the first), the card's Save keeps it in general words, and the next close request gets it
+/// back in the turn note as "use it only if it fits".
+#[test]
+fn a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits() {
+    let root = short_temp().join(format!("ls-howto-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["userName"] = json!("Sam");
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    cfg["howtos"] = json!(true);
+    cfg["hands"] = json!({ "free": true });
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    std::fs::write(home_dir.join("inn/plan.md"), "Plant tomatoes after May 20.").unwrap();
+    std::fs::write(home_dir.join("inn/beans.md"), "Beans go in early June.").unwrap();
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let call = |id: &str, name: &str, args: Value| json!({ "tool_calls": [{ "id": id, "name": name, "arguments": args }] });
+    let inn = home_dir.join("inn").display().to_string();
+    let job = |n: &str| {
+        vec![
+            call(&format!("l{n}"), "list_folder", json!({ "path": inn })),
+            call(&format!("a{n}"), "read_file", json!({ "path": "plan.md" })),
+            call(&format!("b{n}"), "read_file", json!({ "path": "beans.md" })),
+            json!({ "content": "Tomatoes after May 20, beans in early June." }),
+        ]
+    };
+    let mut replies = job("1");
+    replies.extend(job("2"));
+    replies.push(json!({ "content": "A poem about rain." }));
+    replies.extend(job("3"));
+    let m = mock(replies, clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    // One turn: (how-to cards offered, tools that ran). Other cards are allowed.
+    let run = |text: &str| -> (Vec<Value>, Vec<String>) {
+        let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+        let (mut offers, mut tools, mut done) = (Vec::new(), Vec::new(), false);
+        let until = Instant::now() + Duration::from_secs(60);
+        while !done && Instant::now() < until {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["type"] == "approval" {
+                if ev["howto"] == json!(true) {
+                    offers.push(ev.clone());
+                } else {
+                    desk.approve(&json!({ "id": ev["id"], "allow": true }));
+                }
+            }
+            if ev["type"] == "tool" {
+                tools.push(format!("{}: {}", ev["name"].as_str().unwrap_or(""), ev["summary"].as_str().unwrap_or("")));
+            }
+            done = ev["type"] == "done" && ev["turnId"] == json!(id);
+        }
+        assert!(done, "the turn ends: {tools:?}");
+        let until = Instant::now() + Duration::from_secs(5);
+        while desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        (offers, tools)
+    };
+    let (offers, tools) = run("Sum up the garden notes in the inn folder");
+    assert_eq!(tools.len(), 3, "{tools:?}");
+    assert!(offers.is_empty(), "no card after the first job of its kind (Bob offered one here)");
+    let (offers, tools) = run("Sum up the garden notes in the inn folder for the spring");
+    let seen = std::fs::read_to_string(home.data_dir.join("howtos-seen.json")).unwrap_or_default();
+    assert_eq!(offers.len(), 1, "the same kind of job again: one card: {tools:?} {seen}");
+    let card = &offers[0];
+    assert_eq!(card["steps"], json!(["list the path", "read the file"]), "steps in general words, the same step on several files once");
+    let saved = desk.approve(&json!({ "id": card["id"], "allow": true, "note": "Garden notes" }));
+    assert_eq!(saved.body["saved"]["name"], json!("Garden notes"), "{}", saved.body);
+    // An unrelated request doesn't bring it back.
+    let (_, tools) = run("Write me a poem about rain");
+    assert!(!tools.iter().any(|t| t.starts_with("howto")), "{tools:?}");
+    // A close one does, as a note to use only if it fits.
+    let (offers, tools) = run("Sum up the garden notes in the inn folder for the summer");
+    assert_eq!(tools[0], "howto: Using the how-to \"Garden notes\"");
+    assert!(offers.is_empty(), "no new card for a job a how-to covers");
+    let log = m.log.lock().unwrap().join("\n");
+    assert_eq!(log.matches("Use it only if it fits what Sam asked now").count() >= 1, true);
+    let list = lightsmith_brain::agent::howtos::list(&home.data_dir, clock.load(Ordering::SeqCst));
+    assert_eq!(list[0]["used"], json!(1), "its tools ran, so it counts as used");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}

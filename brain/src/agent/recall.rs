@@ -23,7 +23,7 @@ pub fn recall_on(cfg: &Value) -> bool {
 }
 
 /// topics.js words: the words of a text worth matching.
-fn words(s: &str) -> Vec<String> {
+pub(crate) fn words(s: &str) -> Vec<String> {
     const STOP: &[&str] = &["the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "it", "this", "that", "be", "we", "i", "you", "my", "our", "at", "by", "from", "as", "are", "was", "what", "how", "about", "can", "do"];
     let mut out: Vec<String> = Vec::new();
     for w in norm_name(s).split(' ') {

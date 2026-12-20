@@ -33,6 +33,7 @@ pub mod recall;
 pub mod lab_tools;
 pub mod live;
 pub mod tool_learn;
+pub mod howtos;
 pub mod prompt;
 pub mod remote;
 pub mod request;
@@ -282,7 +283,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/docTools"), "Find in my documents"),
         (on("/parts3d"), "3D parts"),
         (on("/model3d"), "Pictures to 3D models"),
-        (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
         // More tools: the switches only change which tools are offered (tools.rs), except these three.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),

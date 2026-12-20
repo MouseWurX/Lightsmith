@@ -506,6 +506,8 @@ pub struct CardState {
     pub text: String,
     /// What was answered, once it was: "Allowed", "Denied: not now", "Red".
     pub answer: Option<String>,
+    /// When it came, to keep cards in order after a reload.
+    pub at: Instant,
 }
 
 fn ticks_of(rows: Option<&Value>) -> Vec<Tick> {
@@ -529,7 +531,7 @@ impl CardState {
             _ => vec![],
         };
         let step_rows = if kind == CardKind::Steps { ev["together"].as_array().into_iter().flatten().map(|it| ticks_of(it.get("plan"))).collect() } else { vec![] };
-        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None }
+        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None, at: Instant::now() }
     }
 
     pub fn id(&self) -> &str { s(&self.ev, "id") }
@@ -560,6 +562,11 @@ impl CardState {
         let reason = self.text.trim();
         if let Some(choice) = how.strip_prefix("pick:") {
             return (json!({ "id": id, "allow": true, "note": choice }), format!("You chose: {}", choice));
+        }
+        // A how-to card: Save keeps the steps under the name typed (or the one offered); Not now drops them.
+        if self.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) {
+            return if how == "no" { (json!({ "id": id, "allow": false }), "Not saved".into()) }
+                else { (json!({ "id": id, "allow": true, "note": reason }), format!("Saved as a how-to: {}", if reason.is_empty() { s(&self.ev, "name") } else { reason })) };
         }
         match (how, self.kind) {
             ("no", _) => {
@@ -877,6 +884,13 @@ impl Conversation {
             if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
         }
         close(&mut self.thinks, &turn, asked, end);
+        // A how-to card (save these steps?) isn't in the chat's history: it stays at the end after a reload, so the
+        // card that came as the job ended can still be answered.
+        let mut keep: Vec<&CardState> = self.cards.values().filter(|c| c.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) && (s(&c.ev, "sessionId").is_empty() || s(&c.ev, "sessionId") == self.chat.session)).collect();
+        keep.sort_by_key(|c| c.at);
+        for c in keep {
+            self.chat.msgs.push(Msg { kind: Kind::Card, text: s(&c.ev, "text").into(), turn: turn.clone(), card: Some(bob_talk::chat::Card { id: c.id().into(), choices: vec![], simple: true, answer: c.answer.clone() }) });
+        }
         // Later events carry new turn ids: none of these old ones are current.
         self.chat.turn.clear();
         self.chat.busy = false;
@@ -919,7 +933,9 @@ impl Conversation {
                     return true;
                 }
                 if !id.is_empty() { self.cards.insert(id.clone(), CardState::new(ev)); }
-                if let Some(th) = self.live_think(ev) {
+                // A how-to card (save these steps?) doesn't hold the job up, so the panel doesn't wait on it.
+                let howto = ev.get("howto").and_then(|x| x.as_bool()) == Some(true);
+                if let Some(th) = self.live_think(ev).filter(|_| !howto) {
                     th.needs += 1; th.needed = true;
                     let text = if s(ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(ev, "text") };
                     th.row(RowKind::Wait, &format!("Waiting for your approval: {}", text));
@@ -1003,7 +1019,7 @@ impl Conversation {
             // A card still open when its job ends (Stop, an error, the brain moving on) can't be answered any more:
             // close it so it doesn't stay lit and waiting in the chat.
             let turn = s(ev, "turnId");
-            for c in self.cards.values_mut().filter(|c| c.answer.is_none()) {
+            for c in self.cards.values_mut().filter(|c| c.answer.is_none() && c.ev.get("howto").and_then(|x| x.as_bool()) != Some(true)) {
                 let ct = s(&c.ev, "turnId");
                 if turn.is_empty() || ct.is_empty() || ct == turn { c.answer = Some(CLOSED.into()); }
             }
@@ -1322,6 +1338,25 @@ mod tests {
         assert_eq!(c.cards["a1"].answer.as_deref(), Some("Allowed"));
         c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
         assert!(c.thinks["t"].head(Instant::now(), false).ends_with("waited for you"));
+    }
+
+    #[test]
+    fn a_how_to_card_stays_after_the_job_ends_and_answers_with_its_name() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": "h1", "howto": true, "text": "Save these steps?", "steps": ["Reading the file"], "name": "Tidy notes", "button": "Save how-to" })),
+        ]);
+        assert_eq!(c.thinks["t"].needs, 0, "a how-to card doesn't hold the job up");
+        c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
+        assert_eq!(c.cards["h1"].answer, None, "still open after the job");
+        c.load_history(&json!([{ "role": "user", "content": "tidy" }, { "role": "assistant", "content": "Done." }]));
+        assert!(c.chat.msgs.iter().any(|m| m.card.as_ref().is_some_and(|k| k.id == "h1")), "kept through the reload");
+        let card = c.cards.get_mut("h1").unwrap();
+        assert_eq!(card.answer_body("yes"), (json!({ "id": "h1", "allow": true, "note": "" }), "Saved as a how-to: Tidy notes".into()));
+        card.text = "Notes".into();
+        assert_eq!(card.answer_body("yes").0["note"], json!("Notes"));
+        assert_eq!(card.answer_body("no"), (json!({ "id": "h1", "allow": false }), "Not saved".into()));
     }
 
     #[test]

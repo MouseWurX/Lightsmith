@@ -667,6 +667,9 @@ pub const ROUTES: &[Route] = &[
     // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
     // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
     Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/answer", handle: helpers::post_howtos_answer },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/edit", handle: helpers::post_howtos_edit },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/delete", handle: helpers::post_howtos_delete },
     Route { group: "helpers", method: "GET", path: "/api/own-kit", handle: helpers::get_own_kit },
     Route { group: "helpers", method: "GET", path: "/api/adventure/journey/trophies", handle: helpers::get_trophies },
     // Saved prompts and honesty scores (helpers.rs), cut-over: canPick is Bob's own window's file picker (Electron, in

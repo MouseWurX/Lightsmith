@@ -1490,6 +1490,13 @@ impl Desk {
         // A card with every OK of a job on it (together.js): the steps ticked.
         let items = body.get("items").and_then(Value::as_array).map(|a| a.iter().take(200).cloned().collect());
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
+        // A how-to card (howtos.rs): Save keeps the steps, with the name typed on the card; anything else drops them.
+        if super::howtos::is_offer(&id) {
+            let Ok(env) = (self.inner.setup.env)() else { return Reply::err(500, "The settings couldn't be read.") };
+            let out = super::howtos::answer(&env.home.data_dir, &id, body.get("allow") == Some(&Value::Bool(true)), &note, (self.inner.setup.now)(), new_uuid());
+            self.inner.bus.send(json!({ "type": "approval-result", "id": id, "allowed": out["saved"].is_object() }));
+            return Reply::ok(out);
+        }
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
         let ok = tx.is_some_and(|t| t.send((answer, note, items, rows)).is_ok());
         Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
@@ -1732,7 +1739,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), timed_out: Default::default(), tool_fails: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), timed_out: Default::default(), tool_fails: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, turn_text: job.text.clone() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -1743,8 +1750,20 @@ impl Desk {
                 clock.zone = env.zone();
                 clock.offset = Some(env.zone_offset(started)?);
             }
+            // Learn how-tos: a saved how-to that closely fits this request rides in the turn note (howtos.rs).
+            if super::howtos::on(&env.cfg) && !job.extra.contains_key("guest") {
+                if let Some(h) = super::howtos::find_match(&env.home.data_dir, &job.text, (s.now)()) {
+                    emit(json!({ "type": "tool", "name": "howto", "summary": super::howtos::using_line(&h) }));
+                    let note = super::howtos::prompt(&h, &super::who(&env.cfg));
+                    env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
+                    live.howto_used = Some(h);
+                }
+            }
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
+        if res.is_ok() && !stop.load(Ordering::SeqCst) {
+            live.howto_after(&job.session, &job.text, job.extra.contains_key("guest"));
+        }
         // brain-turns.js: notes the job never read are said, so they aren't lost.
         let left = self.take_notes(&job.id);
         if !left.is_empty() {
@@ -2356,6 +2375,11 @@ struct Live<'a> {
     cloud_said: bool,
     /// Each request to a brain this turn: what it read, wrote and how fast (speed.rs), for the reply's speed.
     speeds: Vec<super::speed::Request>,
+    /// Learn how-tos (howtos.rs): this turn's steps, and the how-to brought back for it.
+    howto_trail: Vec<super::howtos::Step>,
+    howto_used: Option<Value>,
+    howto_offered: bool,
+    turn_text: String,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -3313,6 +3337,47 @@ impl Live<'_> {
         })
     }
 
+    /// howtos.js save_howto: the person asked to keep the steps; a card shows them, and only its Save keeps them.
+    fn save_howto(&mut self, args: &Value) -> String {
+        let text = self.turn_text.clone();
+        let last = super::howtos::last_job(&self.session);
+        match super::howtos::save_tool(&self.howto_trail, last.as_ref(), &text) {
+            Ok((when, steps)) => {
+                let name = js::string_or_empty(args.get("name"));
+                let o = super::howtos::offer(new_uuid(), &self.session, &when, steps, &name, (self.now)());
+                self.howto_offered = true;
+                self.emit(super::howtos::card(&o));
+                super::howtos::SAVE_SAID.to_string()
+            }
+            Err(why) => why,
+        }
+    }
+
+    /// brain-turns.js howtoAfter: after a job went well, one card to keep its steps, when the same kind of job went well
+    /// before (howtos.rs). Not for a job from another Bob, nor when a how-to was used or offered this turn, nor when
+    /// one already covers it.
+    fn howto_after(&mut self, session: &str, text: &str, guest: bool) {
+        let Some(env) = self.env.clone() else { return };
+        if !super::howtos::on(&env.cfg) || guest {
+            return;
+        }
+        let now = (self.now)();
+        let data = &env.home.data_dir;
+        if let Some(h) = self.howto_used.take() {
+            let ran: Vec<String> = self.howto_trail.iter().filter(|s| !s.failed).map(|s| s.tool.clone()).collect();
+            super::howtos::after_use(data, &js::string_or_empty(h.get("id")), &ran, now);
+            return;
+        }
+        let Some(steps) = super::howtos::worth_offering(&self.howto_trail) else { return };
+        let when = super::howtos::general(text);
+        super::howtos::keep_last(session, &when, &steps);
+        if self.howto_offered || super::howtos::covered(data, text, now) || !super::howtos::seen_before(data, &when, &steps, now) {
+            return;
+        }
+        let o = super::howtos::offer(new_uuid(), session, &when, steps, "", now);
+        self.emit(super::howtos::card(&o));
+    }
+
     /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -3493,6 +3558,8 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "save_howto" => Ok(self.save_howto(&args)),
+            "my_howtos" => Ok(super::howtos::list_text(&env.home.data_dir, (self.now)())),
             "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;
@@ -3589,6 +3656,11 @@ impl Live<'_> {
         let action = guards::Action::new(&name, &args, ok || declined_now, &text);
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
         super::tool_learn::record_call(&env.cfg, &env.home.data_dir, &name, &args, &text, &mut self.tool_fails, (self.now)());
+        if super::howtos::on(&env.cfg) {
+            if let Some(st) = super::howtos::trail_step(&name, &summary, &text) {
+                self.howto_trail.push(st);
+            }
+        }
         if changes_things {
             self.desk.save_queue_now();
         }

@@ -380,3 +380,33 @@ mod tests {
         assert_eq!(base36(0), "0");
     }
 }
+
+/// POST /api/howtos/answer { id, save, name } (howtos-routes.js): a how-to card's answer, from the phone too.
+pub fn post_howtos_answer(b: &Brain, c: &Call) -> Reply {
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let id = js::string_or_empty(body.get("id"));
+    let save = body.get("save") == Some(&Value::Bool(true));
+    let name = body.get("name").and_then(Value::as_str).unwrap_or("");
+    Reply::ok(crate::agent::howtos::answer(&b.home.data_dir, &id, save, name, js::now_ms() as i64, crate::agent::live::new_uuid()))
+}
+
+/// POST /api/howtos/edit { id, name, when, steps } (howtos-routes.js): the person's own edit, on this computer only.
+pub fn post_howtos_edit(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "How-tos can only be changed on this computer.");
+    }
+    let body = c.body.clone().unwrap_or(Value::Null);
+    match crate::agent::howtos::edit(&b.home.data_dir, &js::string_or_empty(body.get("id")), &body, js::now_ms() as i64) {
+        Ok(r) => Reply::ok(json!({ "ok": true, "howto": r })),
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// POST /api/howtos/delete { id } (howtos-routes.js): to the Recently deleted shelf for 30 days, on this computer only.
+pub fn post_howtos_delete(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "How-tos can only be changed on this computer.");
+    }
+    let id = js::string_or_empty(c.body.as_ref().and_then(|v| v.get("id")));
+    Reply::ok(json!({ "ok": crate::agent::howtos::remove(&b.home.data_dir, &id, js::now_ms() as i64) }))
+}

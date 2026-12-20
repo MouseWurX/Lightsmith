@@ -165,3 +165,4 @@ Done in step 3b: the queue and one job at a time, streaming engine calls with th
 Time zone: Env::zone, Env::zone_offset and Env::day (mod.rs) give Bob's time zone for the clock line (flow.rs Clock.offset, zone_label), list_folder's file days and reminder times; zone.rs system_offset_ms reads the system's zone folder. Tests: agent::zone_tests.
 
 - `tool_learn.rs`: Learn from tool errors (tool-learn.js): what fixed a tool last time, on its description, and the scorecard in tool-learning.json.
+- `howtos.rs`: Learn how-tos (howtos.js), tightened: offered only for a repeated job, saved in general words, back only on a close match, rests after two misses; howtos.json and howtos-seen.json.

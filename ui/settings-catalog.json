@@ -2231,7 +2231,7 @@
       "section": "agent",
       "advanced": false,
       "label": "Learn procedures",
-      "description": "Offers to save the steps of a successful task as a reusable procedure.",
+      "description": "When the same kind of task works a second time, offers to save its steps as a reusable procedure.",
       "type": "switch",
       "default": false,
       "was": "Learn how-tos"
