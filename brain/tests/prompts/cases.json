@@ -6231,6 +6231,233 @@
         }
       ]
     },
+    "moot-review-slot": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b",
+          "reviewer": "qwen3.6:35b",
+          "tinker": "qwen3-coder:30b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        }
+      ]
+    },
+    "hat-tinker": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b",
+          "tinker": "qwen3-coder:30b"
+        }
+      },
+      "files": {
+        "inn/code/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
+      },
+      "turns": [
+        {
+          "text": "Why does add() in ~/inn/code/app.js give the wrong answer?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "ask_specialist",
+              "arguments": {
+                "hat": "tinker",
+                "task": "Find why add() in ~/inn/code/app.js gives the wrong answer."
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/code/app.js"
+              }
+            }
+          ]
+        },
+        {
+          "content": "add() subtracts: line 2 says `return a - b;`. Change it to `return a + b;`."
+        }
+      ]
+    },
+    "hat-ledger": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Make me a budget table for rent 1200, food 400 and transit 90.",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks. What's the total again?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "ask_specialist",
+              "arguments": {
+                "hat": "ledger",
+                "task": "A budget table: rent 1200, food 400, transit 90, with a total."
+              }
+            }
+          ]
+        },
+        {
+          "content": "| Item | Amount |\n|---|---|\n| Rent | 1200.00 |\n| Food | 400.00 |\n| Transit | 90.00 |\n| Total | 1690.00 |"
+        },
+        {
+          "content": "The total is 1690.00."
+        }
+      ]
+    },
+    "hat-scout-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Find me reviews of the new Framework laptop.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "ask_specialist",
+              "arguments": {
+                "hat": "scout",
+                "task": "Reviews of the new Framework laptop, with sources."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "hat-tinker-medium": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b",
+          "tinker": "qwen3-coder:30b"
+        }
+      },
+      "files": {
+        "inn/code/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
+      },
+      "turns": [
+        {
+          "text": "Why does add() in ~/inn/code/app.js give the wrong answer?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "ask_specialist",
+              "arguments": {
+                "hat": "tinker",
+                "task": "Find why add() in ~/inn/code/app.js gives the wrong answer."
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/code/app.js"
+              }
+            }
+          ]
+        },
+        {
+          "content": "add() subtracts: line 2 says `return a - b;`. Change it to `return a + b;`."
+        }
+      ]
+    },
+    "hat-tinker-read": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b"
+        }
+      },
+      "files": {
+        "inn/code/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
+      },
+      "turns": [
+        {
+          "text": "Look at ~/inn/code/app.js and fix add() for me.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/code/app.js"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "ask_specialist",
+              "arguments": {
+                "hat": "tinker",
+                "task": "Fix add() in ~/inn/code/app.js: it subtracts."
+              }
+            }
+          ]
+        },
+        {
+          "content": "Line 2 should be `return a + b;`. I can make that edit once you say so."
+        }
+      ]
+    },
     "calendar-file": {
       "settings": {
         "userName": "Sam",
