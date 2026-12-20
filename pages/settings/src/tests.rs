@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 401, "no setting is dropped (the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7)");
+    assert_eq!(w.keys.len(), 394, "no setting is dropped by mistake (the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -270,25 +270,24 @@ fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
 #[test]
 fn a_form_reads_fresh_edits_and_saves_through_the_route() {
     let mut w = wiring();
-    let calls = w.action("personality");
+    let calls = w.action("houseStyle");
     assert!(calls.contains(&Call::Get { route: "/api/settings".into() }));
     assert!(w.editor.is_none());
-    w.on_get("/api/settings", json!({ "personality": { "wit": 4 } }));
+    w.on_get("/api/settings", json!({ "houseStyle": { "music": { "style": "jazz" }, "images": { "style": "ink" } } }));
     let f = w.form.as_mut().unwrap();
-    assert_eq!(f.value["wit"], json!(4));
-    assert_eq!(f.value["puns"], json!(2), "a dial the brain left out shows its default");
+    assert_eq!(f.value["music"]["style"], json!("jazz"));
     assert!(f.note.is_none(), "loading is over");
-    f.value["puns"] = json!(0);
+    f.value["music"]["style"] = json!("chiptune");
     f.outcome = Some(true);
     let calls = w.form_drain();
-    assert!(matches!(&calls[0], Call::Post { tag, route, body } if tag == "form:personality" && route == "/api/settings" && body["personality"]["puns"] == json!(0) && body["personality"]["wit"] == json!(4)));
+    assert!(matches!(&calls[0], Call::Post { tag, route, body } if tag == "form:houseStyle" && route == "/api/settings" && body["houseStyle"]["music"]["style"] == json!("chiptune") && body["houseStyle"]["images"]["style"] == json!("ink")));
     // Refused: the form stays open and says why.
-    w.on_form("personality", Ok((400, json!({ "error": "That did not work" }))));
+    w.on_form("houseStyle", Ok((400, json!({ "error": "That did not work" }))));
     assert!(w.form.as_ref().unwrap().note.as_ref().unwrap().1.contains("That did not work"));
     // Kept: the form closes and the row says so.
-    let again = w.on_form("personality", Ok((200, json!({}))));
+    let again = w.on_form("houseStyle", Ok((200, json!({}))));
     assert!(w.form.is_none());
-    assert_eq!(w.screen.notes["personality"].1, "Saved.");
+    assert_eq!(w.screen.notes["houseStyle"].1, "Saved.");
     assert_eq!(again, vec![Call::Get { route: "/api/settings".into() }]);
 }
 

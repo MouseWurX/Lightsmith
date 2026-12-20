@@ -233,6 +233,55 @@ pub struct Ask<'a> {
     pub think: Think,
     /// Qwen's coding preset (the Tinker copy).
     pub coding: bool,
+    /// The engine serves one chat at a time (llamacpp.parallel is 1, the default): every request goes to slot 0, so
+    /// the prompt cache it holds is the one reused (Bob PR 489, see one_slot).
+    pub one_slot: bool,
+}
+
+/// Bob PR 489 (Milestone 6, llamacpp.js post): `id_slot: 0` while the engine runs one slot (llamacpp.parallel 1, the
+/// default; the engine launcher starts it with -np 1).
+pub fn one_slot(cfg: &Value) -> bool {
+    match cfg.pointer("/llamacpp/parallel") {
+        None | Some(Value::Null) => true,
+        v => crate::js::number(v) == 1.0,
+    }
+}
+
+/// system-notes.js MID_SYSTEM_REFUSED: the engine's error when a chat template takes a system message only first.
+pub fn mid_system_refused(why: &str) -> bool {
+    // The engine's error comes cut short ("...must be at the beginnin..."), so the start of the sentence is enough.
+    super::jsre::test(r"system message must be at|system message.{0,40}(only|first|begin)", "i", why)
+}
+
+/// system-notes.js foldSystem, on the request's messages: system messages before anything else are joined into the
+/// first; a later one becomes a user note ("[Note from the system] ..."), joined to a plain user message beside it so
+/// the roles still take turns. (Bob writes "Bob's own system".)
+pub fn fold_system(messages: &[Value]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut seen_other = false;
+    let text = |m: &Value| m.get("content").and_then(Value::as_str).unwrap_or("").to_string();
+    for m in messages {
+        if m["role"] == "system" && !seen_other {
+            if out.first().is_some_and(|f| f["role"] == "system") {
+                let joined = format!("{}\n\n{}", text(&out[0]), text(m));
+                out[0]["content"] = json!(joined.trim());
+            } else {
+                out.push(m.clone());
+            }
+            continue;
+        }
+        seen_other = true;
+        let msg = if m["role"] == "system" { json!({ "role": "user", "content": format!("[Note from the system] {}", text(m)) }) } else { m.clone() };
+        let plain = |x: &Value| x["role"] == "user" && x.get("content").is_some_and(Value::is_string);
+        match out.last_mut() {
+            Some(prev) if plain(prev) && plain(&msg) => {
+                let joined = format!("{}\n\n{}", text(prev), text(&msg));
+                prev["content"] = json!(joined);
+            }
+            _ => out.push(msg),
+        }
+    }
+    out
 }
 
 /// llamacpp.js post: the body, key by key.
@@ -244,6 +293,12 @@ pub fn body(ask: &Ask) -> Built<Value> {
         b.insert("tools".into(), Value::Array(ask.tools.iter().map(super::tools::tidy_schema).collect()));
     }
     b.insert("stream".into(), json!(true));
+    // Bob PR 489 (Milestone 6): the engine keeps and reuses the prompt it already read (cache_prompt), in the one slot
+    // it has. With the tools frozen in order and the prompt's start kept the same, only the new turn is read again.
+    b.insert("cache_prompt".into(), json!(true));
+    if ask.one_slot {
+        b.insert("id_slot".into(), json!(0));
+    }
     if let Some(ctx) = ask.loaded_ctx.filter(|c| *c > 0) {
         b.insert("max_tokens".into(), json!(ctx));
     }
@@ -289,7 +344,7 @@ mod qwen4_tests {
     fn every_qwen4_request_names_its_effort() {
         for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
             for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
-                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false }).expect("builds");
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true }).expect("builds");
                 let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
                 assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
                 assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");

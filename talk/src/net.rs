@@ -26,7 +26,7 @@ impl Bob {
             .post(&format!("{}{}", self.base, path))
             .header("x-bob", "1")
             .send_json(body)
-            .map_err(|_| "Can't reach Bob's brain. Is he still running?".to_string())?;
+            .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
         let ok = r.status().is_success();
         let v: Value = r.body_mut().read_json().unwrap_or(Value::Null);
         if ok { Ok(v) } else { Err(v.get("error").and_then(|e| e.as_str()).unwrap_or("Bob said no.").to_string()) }
@@ -36,7 +36,7 @@ impl Bob {
         let mut r = Self::agent(Some(Duration::from_secs(5)))
             .get(&format!("{}{}", self.base, path))
             .call()
-            .map_err(|_| "Can't reach Bob's brain. Is he still running?".to_string())?;
+            .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
         r.body_mut().read_json().map_err(|e| e.to_string())
     }
 

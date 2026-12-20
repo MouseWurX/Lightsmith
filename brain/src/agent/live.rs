@@ -29,11 +29,21 @@ use std::time::{Duration, Instant};
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
 /// The words a stopped turn ends with (brain-turns.js startTurn).
 const STOPPED_LINE: &str = "\n\n*(Stopped.)*";
-const SAID_NO: &str = "The user said no. Do not try again; say it is fine and ask what to do instead.";
-/// llamacpp.js TEXT_CALL_START: a reply that starts like a tool call written as text is held back.
-fn text_call_start(s: &str) -> bool {
-    s.starts_with('{') || s.starts_with("```") || s.starts_with("<tool_call>") || s.starts_with("<|")
+/// Bob PR 489 (Milestone 10): the note for a read already in the chat. Bob's named lines worked out from the file's size;
+/// this says only what is true.
+const READ_AGAIN: &str = "Already read above in this job, and the file hasn't changed since. Use what you read there.";
+
+/// read_file's key for repeats: the full path and the piece asked for, with the file's change time. None when the path
+/// can't be worked out (the tool says why itself).
+fn read_key(env: &super::Env, args: &Value) -> Option<(String, Option<std::time::SystemTime>)> {
+    let p = args.get("path").and_then(Value::as_str)?;
+    let file = run_tools::resolve_user_path(env, p).ok().map(|f| js::resolve(&f))?;
+    let t = std::fs::metadata(&file).ok()?.modified().ok();
+    let piece = |k: &str| args.get(k).map(|v| js::string(Some(v))).unwrap_or_default();
+    Some((format!("{}|{}|{}|{}", js::ps(&file), piece("line"), piece("part"), piece("find")), t))
 }
+
+const SAID_NO: &str = "The user said no. Do not try again; say it is fine and ask what to do instead.";
 
 /// Bob's own engine as the loop sees it (brain-loading.js ensureModel, llamacpp.js).
 pub trait Link: Send + Sync {
@@ -43,6 +53,11 @@ pub trait Link: Send + Sync {
     /// Whether `model` is loaded with `ctx` already (no load needed). A link that can't tell says yes.
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
+    }
+    /// One-line notes from the engine launcher for the chat (a load spilled past the card, and what was done), taken
+    /// once.
+    fn engine_notes(&self) -> Vec<String> {
+        Vec::new()
     }
     /// The brain the engine holds now and the chat memory it was loaded with, if one was asked for (llamacpp.js
     /// current and currentCtx). A link that can't tell says None, and a request sends the memory it asks for.
@@ -85,6 +100,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn engine_notes(&self) -> Vec<String> {
+        self.engines.main.take_notes()
     }
     fn unload_all(&self) {
         self.engines.main.stop();
@@ -272,6 +290,8 @@ pub struct Offer {
     pub plan: Option<Value>,
     pub job: Option<String>,
     pub at: i64,
+    /// The Add it card (folder-offer.js): the folder it adds to the Hands folders.
+    pub folder: Option<String>,
 }
 
 /// SetupOffers.add: cards older than a day go first.
@@ -283,7 +303,9 @@ fn add_offer(list: &Mutex<Vec<Offer>>, o: Offer) {
 
 /// What came back from an OK card: the answer, the words typed, and the steps ticked on a combined card (`items`, at
 /// most 200; None when the card was answered whole).
-type Said = (Answer, String, Option<Vec<Value>>);
+/// A card's answer: allowed or not, the note typed with it, the steps ticked on a combined card, and the rows ticked
+/// on a Files card (None when it was answered whole).
+type Said = (Answer, String, Option<Vec<Value>>, Option<Vec<String>>);
 
 /// An answer on an OK card (brain-asking.js answerApproval).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -687,6 +709,8 @@ struct State {
     worker: bool,
     /// Each delayed job's timer (stop-words.js delayTimers): a new count makes the old timer do nothing.
     delays: HashMap<String, u64>,
+    /// Jobs, Steer mid-job: notes typed in a running job's chat, waiting for its next step (meanwhile.js watch.notes).
+    notes: HashMap<String, Vec<String>>,
 }
 
 /// The desk's way to the web and the web state its tools share.
@@ -715,6 +739,17 @@ struct Inner {
     web_keys: Mutex<Option<super::web::KeyFn>>,
     /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
+    /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
+    outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
+    office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
+    /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
+    mem_project: Mutex<HashMap<String, String>>,
+    /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
+    look_cache: Mutex<super::job_helps::LookCache>,
+    /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
+    /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
+    no_mid_system: Mutex<std::collections::HashSet<String>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -726,7 +761,11 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None) }) };
+        // Jobs: a receipt's Undo lasts a week (server.js pruneReceipts at start).
+        if let Ok(env) = (setup.env)() {
+            super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
+        }
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -803,6 +842,16 @@ impl Desk {
     /// Node keeps it at module level; a fresh one in a test, as a fresh Node has).
     pub fn set_web(&self, fetch: Arc<dyn crate::outside::Fetch>, state: Arc<Mutex<super::web::State>>) {
         *self.inner.web.lock().unwrap() = Some((fetch, state));
+    }
+
+    /// The Office Hand's helpers (tests: a replay of Bob's recording). Without one, the real programs run.
+    pub fn set_office(&self, run: Arc<dyn super::office_hand::OfficeRun>) {
+        *self.inner.office.lock().unwrap() = Some(run);
+    }
+
+    /// The way to outside programs (the brain's in the app).
+    pub fn set_outside(&self, outside: Arc<dyn crate::outside::Outside>) {
+        *self.inner.outside.lock().unwrap() = Some(outside);
     }
 
     /// The keys for the backup search services.
@@ -966,6 +1015,7 @@ impl Desk {
         });
         desk.set_web(b.fetch.clone(), super::web::shared_state());
         desk.set_web_keys(super::web::brain_keys(b));
+        desk.set_outside(b.outside.clone());
         desk
     }
 
@@ -989,6 +1039,10 @@ impl Desk {
         // Nov 13: stop and wait words ("stop", "no no", "hold on", "wait 10 minutes", "go on"), as a whole short
         // message while a job of yours runs, waits or is paused: the app acts at once (stop-words.js).
         if let Some(r) = self.heed(&session, &text) {
+            return r;
+        }
+        // Jobs, Steer mid-job (job-helps.js steerNote): typed in the running job's own chat, it goes to the job.
+        if let Some(r) = self.steer(&session, &text) {
             return r;
         }
         let effort = body.get("effort").map(text_of).unwrap_or_else(|| "low".into());
@@ -1034,6 +1088,38 @@ impl Desk {
         let mut st = self.inner.st.lock().unwrap();
         self.save_queue(&mut st);
         self.start_worker(&mut st);
+    }
+
+    /// job-helps.js steerNote: with "Steer mid-job" on, a message typed in the chat of the job running now is a note it
+    /// reads before its next step, instead of a new job behind it. None when it isn't (three notes already waiting
+    /// make it wait its turn like any message).
+    fn steer(&self, session: &str, text: &str) -> Option<Reply> {
+        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
+        if !super::job_helps::on(&cfg, "steer") {
+            return None;
+        }
+        let mut st = self.inner.st.lock().unwrap();
+        let id = st.running.as_ref()?.0.clone();
+        st.queue.iter().find(|j| j.id == id && j.state == "working" && j.session == session)?;
+        let note = super::job_helps::clip(text, super::job_helps::NOTE_MAX);
+        let list = st.notes.entry(id).or_default();
+        if note.is_empty() || list.len() >= super::job_helps::NOTES_MAX {
+            return None;
+        }
+        list.push(note);
+        drop(st);
+        let line = super::job_helps::steer_line(text);
+        self.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": line }));
+        Some(Reply::ok(json!({ "jobId": null, "turnId": null, "ahead": 0, "answered": line, "steered": true })))
+    }
+
+    /// The notes waiting for a job's next step, taken once (meanwhile.js takeNotes).
+    fn take_notes(&self, id: &str) -> Vec<String> {
+        self.inner.st.lock().unwrap().notes.remove(id).unwrap_or_default()
+    }
+
+    fn notes_waiting(&self, id: &str) -> bool {
+        self.inner.st.lock().unwrap().notes.get(id).is_some_and(|n| !n.is_empty())
     }
 
     /// stop-words.js heedStopWord: a stop or wait word acted on at once, or None for a normal message.
@@ -1341,6 +1427,27 @@ impl Desk {
     }
 
     /// The running job's "Stop after this step" (job.stopAfter).
+    /// When the job started (job.startedAt).
+    fn started_of(&self, id: &str) -> Option<i64> {
+        self.inner.st.lock().unwrap().queue.iter().find(|j| j.id == id).and_then(|j| j.started_at)
+    }
+
+    /// job-helps.js stopAfterStep: "Stop after this step" pressed for the running job (`id` empty: whichever runs).
+    pub fn stop_after_step(&self, id: &str) -> bool {
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(run) = st.running.as_ref().map(|r| r.0.clone()) else { return false };
+        if !id.is_empty() && id != run {
+            return false;
+        }
+        match st.queue.iter_mut().find(|j| j.id == run && j.state == "working") {
+            Some(j) => {
+                j.stop_after = true;
+                true
+            }
+            None => false,
+        }
+    }
+
     fn stop_after_of(&self, id: &str) -> bool {
         self.inner.st.lock().unwrap().queue.iter().any(|j| j.id == id && j.stop_after)
     }
@@ -1363,14 +1470,13 @@ impl Desk {
             a if js::truthy(a) => Answer::Yes,
             _ => Answer::No,
         };
-        if body.get("rows").is_some_and(|v| !v.is_null()) {
-            return Reply::err(501, "not ported yet: cards with rows to tick (plans)");
-        }
+        // A Files card's ticked rows (brain-asking.js out.picked).
+        let rows = body.get("rows").and_then(Value::as_array).map(|a| super::files_hand::picked_of(a));
         // A card with every OK of a job on it (together.js): the steps ticked.
         let items = body.get("items").and_then(Value::as_array).map(|a| a.iter().take(200).cloned().collect());
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((answer, note, items, rows)).is_ok());
         Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
@@ -1596,12 +1702,24 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
-        let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
-        let res = env.and_then(|env| {
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
+        let res = env.and_then(|mut env| {
+            // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
+            env.recalled = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap());
             live.env = Some(env.clone());
+            // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
+            if env.machine.is_some() {
+                clock.zone = env.zone();
+                clock.offset = Some(env.zone_offset(started)?);
+            }
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
+        // brain-turns.js: notes the job never read are said, so they aren't lost.
+        let left = self.take_notes(&job.id);
+        if !left.is_empty() {
+            emit(json!({ "type": "announce", "text": super::job_helps::note_missed_line(&left) }));
+        }
         // run()'s finally: corrected answers tried again are marked replaced, each correction is a step in "How I got
         // here" (honesty-score.js), then which message the chat shows as the answer, and the rest marked as steps.
         mark_replaced(&mut msgs[base..]);
@@ -1642,7 +1760,7 @@ impl Desk {
                 let text = e.to_string();
                 emit(json!({ "type": "error", "text": text }));
                 if !msgs.last().is_some_and(|m| m["role"] == "assistant" && js::truthy(m.get("failed"))) {
-                    msgs.push(json!({ "role": "assistant", "content": "", "correction": format!("⚠ {}", js::slice(&text, 400)), "failed": true, "at": (s.now)() }));
+                    msgs.push(json!({ "role": "assistant", "content": "", "correction": js::slice(&text, 400), "failed": true, "at": (s.now)() }));
                 }
             }
         }
@@ -1782,6 +1900,28 @@ pub fn post_stop(b: &crate::Brain, _c: &crate::Call) -> Reply {
     b.desk().stop()
 }
 
+/// POST /api/stop-after { id } (job-helps.js stopAfterStep): the step running now finishes, then Bob answers.
+pub fn post_stop_after(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let id = c.body.as_ref().and_then(|v| v.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    Reply::ok(json!({ "ok": b.desk().stop_after_step(&id) }))
+}
+
+/// POST /api/jobs/undo { id } (server.js, Jobs): Undo one file change from a job receipt (the person's own click).
+pub fn post_jobs_undo(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let id = c.body.as_ref().and_then(|v| v.get("id")).map(text_of).unwrap_or_default();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    match super::job_helps::undo_receipt(&b.home.data_dir, &id, now) {
+        Ok(r) => {
+            let mut out = json!({ "ok": true });
+            for (k, v) in r.as_object().cloned().unwrap_or_default() {
+                out[k] = v;
+            }
+            Reply::ok(out)
+        }
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
 /// GET /api/turn-changes?session= (server.js, item 238): the messages in a chat whose turn has changes to undo.
 pub fn get_turn_changes(b: &crate::Brain, c: &crate::Call) -> Reply {
     let session = c.query.iter().find(|(k, _)| k == "session").map(|(_, v)| v.clone()).unwrap_or_else(|| "main".into());
@@ -1855,6 +1995,24 @@ pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
     if !yes {
         crate::logbook::log(&s.cfg, "setup", "Not now");
         return Reply::ok(json!({ "ok": true, "done": "none" }));
+    }
+    // The Add it card: the folder joins the Hands folders and the job carries on.
+    if let Some(folder) = o.folder {
+        let h = crate::hands::settings(&s.cfg);
+        let mut next = js::spread(Some(&h));
+        let mut list = h.get("folders").and_then(Value::as_array).cloned().unwrap_or_default();
+        list.push(json!(folder));
+        next.insert("folders".into(), Value::Array(list));
+        let next = crate::config::clean_hands(&Value::Object(next));
+        if s.save(&json!({ "hands": next })).is_ok() {
+            desk.broadcast(json!({ "type": "hands", "settings": next }));
+        }
+        crate::logbook::log(&s.cfg, "setup", &format!("added {folder} to the Hands folders (your click)"));
+        if let Some(job) = &o.job {
+            desk.carry_on_now(job, &format!("[Bob note, not from the user: the user added {folder} to your folders for this. Do what they asked.]"));
+        }
+        desk.broadcast(json!({ "type": "settings-changed" }));
+        return Reply::ok(json!({ "ok": true, "done": "folder", "folder": folder }));
     }
     let Some(sw) = o.sw else {
         return match o.plan {
@@ -2081,6 +2239,23 @@ fn load_line(model: &str, from: Option<&str>, secs: u64) -> String {
 
 // ---- the live driver -----------------------------------------------------------------------------------------------
 
+/// plan.js ctx.planShown, planNudged, planDeclined and planSteps.
+#[derive(Default)]
+struct PlanState {
+    shown: bool,
+    nudged: bool,
+    declined: bool,
+    steps: usize,
+}
+
+/// plan.js BIG_TOOLS: a clip, a song or a cloud helper is a big job on its own.
+const PLAN_BIG_TOOLS: [&str; 3] = ["make_video", "make_music", "ask_cloud"];
+
+/// A tool with a check of its own (Bob's tool.check): its OK can go on a combined card.
+fn has_ok_check(name: &str) -> bool {
+    file_tools::has_check(name) || matches!(name, "convert_file" | "office_make" | "office_edit")
+}
+
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
 struct Live<'a> {
     emit: &'a dyn Fn(Value),
@@ -2089,6 +2264,26 @@ struct Live<'a> {
     register: &'a dyn Fn(&str) -> Receiver<Said>,
     /// The steps ticked on the last combined card answered (None when it was answered whole).
     picks: std::cell::RefCell<Option<Vec<Value>>>,
+    /// The rows ticked on the last Files card answered (None when it was answered whole).
+    rows: std::cell::RefCell<Option<Vec<String>>>,
+    /// The words typed with the last card's answer (a change asked for on the plan card).
+    said: std::cell::RefCell<String>,
+    /// brain.denyNote: the reason typed on a card's Deny, and when, for Remember a "no".
+    deny_note: std::cell::RefCell<Option<(String, i64)>>,
+    /// ctx.receipt: what this job changed, ran and read, for the receipt under its answer.
+    receipt: Vec<Value>,
+    /// Plan before big jobs (plan.js): this job's plan card and its safety net.
+    plan: PlanState,
+    /// Time spent waiting on cards this turn (waitedFor): it doesn't count toward the job's time limit.
+    waited: std::cell::Cell<i64>,
+    /// The job time limit (job-helps.js ctx.timeEnds, ctx.timeUp).
+    time_ends: Option<i64>,
+    time_up: bool,
+    /// Things the last tool made that get a card in the chat besides the files its answer names (hands.js ctx.made).
+    made_now: Vec<String>,
+    /// Bob PR 489 (Milestone 10): the read_file reads of this job, each by its file and the part asked for, with the
+    /// file's change time, so the same read of an unchanged file isn't put in the chat twice.
+    reads: std::collections::HashMap<String, Option<std::time::SystemTime>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
@@ -2144,7 +2339,14 @@ impl Live<'_> {
 
     /// brain-asking.js approve: the card (its type and id are put in here) and the answer; Stop is a no.
     fn card(&self, card: Value) -> Built<Answer> {
+        self.card_as(card, false, None)
+    }
+
+    /// An OK card; on a plan card (brain-asking.js need.planCard) words typed with the answer mean "change it first",
+    /// so the card reads as not allowed.
+    fn card_as(&self, card: Value, plan: bool, deny_after: Option<Duration>) -> Built<Answer> {
         let id = new_uuid();
+        let waited_from = (self.now)();
         let rx = (self.register)(&id);
         let mut ordered = json!({ "type": "approval", "id": id });
         for (k, v) in card.as_object().cloned().unwrap_or_default() {
@@ -2155,13 +2357,15 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, _, picks)) => {
+                Ok((v, said, picks, rows)) => {
+                    *self.said.borrow_mut() = js::slice(&said, 500);
                     *self.picks.borrow_mut() = picks;
+                    *self.rows.borrow_mut() = rows;
                     break v;
                 }
                 Err(RecvTimeoutError::Disconnected) => break Answer::No,
                 Err(RecvTimeoutError::Timeout) => {
-                    if self.stop.load(Ordering::SeqCst) {
+                    if self.stop.load(Ordering::SeqCst) || deny_after.is_some_and(|d| from.elapsed() > d) {
                         break Answer::No;
                     }
                     if from.elapsed() > APPROVAL_TIMEOUT {
@@ -2173,6 +2377,11 @@ impl Live<'_> {
             }
         };
         (self.forget)(&id);
+        self.waited.set(self.waited.get() + ((self.now)() - waited_from).max(0));
+        if !allowed.allowed() && !js::trim(&self.said.borrow()).is_empty() {
+            *self.deny_note.borrow_mut() = Some((super::job_helps::clip(&self.said.borrow(), 200), (self.now)()));
+        }
+        let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
         Ok(allowed)
@@ -2206,7 +2415,7 @@ impl Live<'_> {
         let from = Instant::now();
         let said = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, note, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
+                Ok((v, note, _, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
                 Err(RecvTimeoutError::Disconnected) => break String::new(),
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
@@ -2227,6 +2436,105 @@ impl Live<'_> {
         let answer = self.card(card)?;
         let picks = self.picks.borrow_mut().take();
         Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
+    }
+
+    /// plan.js showPlan: the whole job on one card, with the OKs its steps need ticked on it. Returns what Bob is told,
+    /// or None for a plan the system put together that was allowed (the held calls then run).
+    fn show_plan(&mut self, env: &Env, goal: &str, time: &str, steps: &[(String, Value, String)], from_system: bool) -> Built<Option<String>> {
+        let who = super::who(&env.cfg);
+        let clip = |s: &str, n: usize| js::slice(js::trim(&js::squash_space(s)), n);
+        let asking = !free_on(&env.cfg);
+        let off = tools::off_tools(env)?;
+        let usable = |n: &str| has_ok_check(n) && !off.contains(n);
+        let (mut lines, mut items) = (Vec::new(), Vec::new());
+        for (i, (name, args, say)) in steps.iter().take(20).enumerate() {
+            let n = i + 1;
+            let tool = !name.is_empty() && name != "show_plan" && name != "ask_together" && tools::raw_schema(name).is_some();
+            let mut item = None;
+            if tool && asking {
+                item = together::gather(env, &[(name.clone(), args.clone(), say.clone())], &self.answers, &usable)?.pop();
+            }
+            let mut text = clip(say, 200);
+            if text.is_empty() && tool {
+                let sum = run_tools::summary(name, args).unwrap_or_else(|_| name.clone());
+                let mut c = sum.chars();
+                text = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
+            }
+            if !text.is_empty() {
+                lines.push(json!({ "n": n, "text": text, "ok": item.is_some() }));
+            }
+            if let Some(mut it) = item {
+                it.n = n;
+                items.push(it);
+            }
+        }
+        if lines.is_empty() {
+            return Ok(Some("Error: no steps given. List each step as { say } in plain words, adding tool and args for steps that need an OK.".into()));
+        }
+        let (goal, time) = (clip(goal, 200), clip(time, 60));
+        let text = if goal.is_empty() { "Bob's plan for this job".to_string() } else { format!("Bob's plan: {goal}") };
+        let mut card = json!({ "text": text, "allowAll": false, "hand": true });
+        if !items.is_empty() {
+            card["together"] = json!(items.iter().map(together::Item::card).collect::<Vec<_>>());
+        }
+        card["planCard"] = json!({ "goal": goal, "time": time, "steps": lines, "fromSystem": from_system });
+        let answer = self.card_as(card, true, None)?;
+        let note = js::trim(&self.said.borrow()).to_string();
+        let picks = self.picks.borrow_mut().take();
+        if !note.is_empty() {
+            self.plan.nudged = true;
+            return Ok(Some(format!("{who} wants a change before you start: \"{note}\". Nothing has been done. Make a new plan with that change and call show_plan again (or ask one short question if the change isn't clear).")));
+        }
+        if !answer.allowed() {
+            self.plan.declined = true;
+            return Ok(Some(format!("{who} said not now. Nothing has been done. Don't start this job or try another way; say that's fine and ask what they'd like instead.")));
+        }
+        self.plan.shown = true;
+        let mut skipped = String::new();
+        if !items.is_empty() {
+            let ok_ns = self.answers.keep(&items, true, picks.as_deref());
+            let no: Vec<String> = items.iter().filter(|i| !ok_ns.contains(&i.n)).map(|i| i.n.to_string()).collect();
+            if !no.is_empty() {
+                let one = no.len() == 1;
+                skipped = format!(" They unticked step{} {}: skip {}, and anything that needs {}, and don't try another way.", if one { "" } else { "s" }, no.join(", "), if one { "it" } else { "them" }, if one { "it" } else { "them" });
+            }
+        }
+        if from_system {
+            return Ok(None);
+        }
+        Ok(Some(format!("{who} said go ahead.{skipped} Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card.")))
+    }
+
+    /// plan.js showPlanTool's run.
+    fn show_plan_tool(&mut self, env: &Env, args: &Value) -> Built<String> {
+        if !super::is_true(&env.cfg, "/planFirst") {
+            return Ok("Plans are off, so just do the job.".into());
+        }
+        let steps: Vec<(String, Value, String)> = args
+            .get("steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|s| match s {
+                Value::String(t) => Some((String::new(), json!({}), t.clone())),
+                Value::Object(_) => {
+                    let name = s.get("tool").map(|v| js::string(Some(v))).unwrap_or_default();
+                    let say = s.get("say").map(|v| js::string(Some(v))).unwrap_or_default();
+                    if name.is_empty() && say.is_empty() {
+                        return None;
+                    }
+                    let a = match s.get("args").cloned().unwrap_or(Value::Null) {
+                        Value::String(t) => serde_json::from_str(&t).unwrap_or(json!({})),
+                        Value::Null => json!({}),
+                        v => v,
+                    };
+                    Some((name, a, say))
+                }
+                _ => None,
+            })
+            .collect();
+        let s = |k: &str| args.get(k).map(|v| js::string(Some(v))).unwrap_or_default();
+        Ok(self.show_plan(env, &s("goal"), &s("time"), &steps, false)?.unwrap_or_default())
     }
 
     /// together.js askTogetherTool's run.
@@ -2287,6 +2595,26 @@ impl Live<'_> {
         self.emit(ev);
     }
 
+    /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
+    /// The words go after the tool's error.
+    fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
+        let who = super::who(&env.cfg);
+        let Some((roots, never)) = super::files_hand::offer_roots(env) else { return String::new() };
+        let folder = super::files_hand::refused_folder(args, &roots, &never);
+        if folder.is_empty() {
+            return String::new();
+        }
+        let key = format!("folder:{}", folder.to_lowercase());
+        if self.offered.contains(&key) {
+            return format!(" The card to add {folder} is already under the chat. Don't try another way round.");
+        }
+        self.offered.push(key);
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: Some(folder.clone()) });
+        self.emit(json!({ "type": "offer-setup", "id": id, "need": "folder", "kind": "folder", "folder": folder, "where": "Settings, Hands", "carryOn": true }));
+        format!(" A card under the chat now asks {who} to add {folder} to your folders. Tell {who} in one line that this folder isn't on your list yet and one press adds it, then you carry on. Don't call offer_setup, and don't try another way round.")
+    }
+
     /// brain-setup-offers.js offerSetup for a setting (setup-offer.js switchFor). Things to download (NEEDS) aren't
     /// ported: the model shop isn't in Rust.
     fn offer_setup(&mut self, env: &Env, args: &Value) -> Built<Result<String, String>> {
@@ -2328,7 +2656,7 @@ impl Live<'_> {
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(what.clone());
-        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: None });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
@@ -2345,7 +2673,7 @@ impl Live<'_> {
         }
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(n.key.to_string());
-        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)(), folder: None });
         let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
         self.emit(json!({
             "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
@@ -2392,6 +2720,67 @@ impl Driver for Live<'_> {
         self.desk.stop_after_of(&self.job)
     }
 
+    fn take_notes(&mut self) -> Vec<String> {
+        self.desk.take_notes(&self.job)
+    }
+
+    fn notes_waiting(&self) -> bool {
+        self.desk.notes_waiting(&self.job)
+    }
+
+    /// job-helps.js timeCheck: the clock starts at the job's start; once the minutes are used, a card asks for more
+    /// (no answer in 2 minutes is a no). Time on cards doesn't count.
+    fn time_check(&mut self) -> Built<bool> {
+        let Some(env) = self.env.clone() else { return Ok(false) };
+        if !super::job_helps::on(&env.cfg, "timeLimit") || self.time_up {
+            return Ok(false);
+        }
+        let mins = super::job_helps::time_minutes(&env.cfg);
+        let now = || (self.now)() - self.waited.get();
+        let started = self.desk.started_of(&self.job).unwrap_or_else(now);
+        let ends = match self.time_ends {
+            Some(e) => e,
+            None => {
+                let e = started + mins * 60000;
+                self.time_ends = Some(e);
+                self.emit(json!({ "type": "job-clock", "startedAt": started, "endsAt": e }));
+                e
+            }
+        };
+        if now() < ends {
+            return Ok(false);
+        }
+        let more = self.card_as(json!({ "text": super::job_helps::time_ask(mins), "allowAll": false }), false, Some(Duration::from_secs(120)))?.allowed();
+        if more {
+            let e = (self.now)() - self.waited.get() + mins * 60000;
+            self.time_ends = Some(e);
+            self.emit(json!({ "type": "job-clock", "startedAt": started, "endsAt": e }));
+            return Ok(false);
+        }
+        self.time_up = true;
+        self.emit(json!({ "type": "job-clock", "done": true }));
+        Ok(true)
+    }
+
+    fn deny_note(&mut self) -> String {
+        match self.deny_note.borrow_mut().take() {
+            Some((t, at)) if (self.now)() - at < 60_000 => t,
+            _ => String::new(),
+        }
+    }
+    fn answered(&mut self) -> Option<Value> {
+        let env = self.env.clone();
+        let items: Vec<Value> = self.receipt.iter().take(40).cloned().collect();
+        let receipt = (env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt")) && !items.is_empty()).then(|| json!(items));
+        if let Some(r) = &receipt {
+            self.emit(json!({ "type": "receipt", "items": r }));
+        }
+        if self.time_ends.is_some() {
+            self.emit(json!({ "type": "job-clock", "done": true }));
+        }
+        receipt
+    }
+
     fn carry_on(&self) -> Option<String> {
         self.carry_on.clone()
     }
@@ -2417,10 +2806,10 @@ impl Driver for Live<'_> {
         self.desk.inner.sticky.lock().unwrap().iter().find(|(s, _)| *s == self.session).map(|(_, g)| g.groups()).unwrap_or_default()
     }
 
-    fn keep_groups(&mut self, used: &[String]) {
+    fn keep_groups(&mut self, used: &[String], turns: u32) {
         let mut all = self.desk.inner.sticky.lock().unwrap();
         let mut mine = all.iter().position(|(s, _)| *s == self.session).map(|i| all.remove(i).1).unwrap_or_default();
-        mine.keep(used);
+        mine.keep(used, turns);
         all.push((self.session.clone(), mine));
         if all.len() > 50 {
             all.remove(0);
@@ -2504,8 +2893,15 @@ impl Driver for Live<'_> {
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
-        if cloud.is_none() && self.link.ensure(&model, ctx, &mut said).is_err() {
-            return unsupported("a brain that didn't load (Node's load retries and fallback brain)");
+        if cloud.is_none() {
+            if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
+                // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
+                // fallback brain are not ported).
+                return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+            }
+            for note in self.link.engine_notes() {
+                (self.emit)(json!({ "type": "announce", "text": note }));
+            }
         }
         if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
@@ -2533,7 +2929,8 @@ impl Driver for Live<'_> {
                 match held {
                     None => {
                         if !js::trim(&content).is_empty() {
-                            if text_call_start(content.trim_start_matches(js::is_js_space)) {
+                            // Bob PR 489's looksLikeTextCall: also a short sentence followed by a call.
+                            if super::text_calls::looks_like_text_call(&content) {
                                 held = Some(true);
                             } else {
                                 held = Some(false);
@@ -2557,12 +2954,30 @@ impl Driver for Live<'_> {
             }
             emit(json!({ "type": "think", "who": who, "text": r }));
         };
-        let text = serde_json::to_string(body).unwrap_or_default();
+        // system-notes.js foldSystem: a brain whose template takes a system message only first gets the later notes
+        // as user notes.
+        let folded = |b: &Value| -> String {
+            let mut b = b.clone();
+            if let Some(m) = b.get("messages").and_then(Value::as_array) {
+                b["messages"] = Value::Array(super::request::fold_system(m));
+            }
+            serde_json::to_string(&b).unwrap_or_default()
+        };
+        let fold = cloud.is_none() && self.desk.inner.no_mid_system.lock().unwrap().contains(&model);
+        let text = if fold { folded(body) } else { serde_json::to_string(body).unwrap_or_default() };
         let asked_at = std::time::Instant::now();
-        let got = match &cloud {
+        let mut got = match &cloud {
             Some((r, fetch)) => super::remote::chat_seen(fetch.as_ref(), r, body, self.stop, &mut on, &mut on_think),
             None => stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
         };
+        // llamacpp.js: the template refused a system note mid-chat, so the notes are folded in from now on and the
+        // request is sent once more.
+        if let (None, false, Err(Fail::Server(why))) = (&cloud, fold, &got) {
+            if super::request::mid_system_refused(why) {
+                self.desk.inner.no_mid_system.lock().unwrap().insert(model.clone());
+                got = stream::chat_seen(self.link.port(), &folded(body), &self.link.wait(), self.stop, &mut on, &mut on_think);
+            }
+        }
         let ended = std::time::Instant::now();
         // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
         if crate::serverless::is_serverless(&model) {
@@ -2581,11 +2996,22 @@ impl Driver for Live<'_> {
             Err(Fail::Lost(why)) => return unsupported(format!("an engine that was lost mid-reply ({why}; Node loads it again and asks once more)")),
             Err(Fail::Server(why)) => return unsupported(format!("an error from the engine ({why})")),
         };
-        if held == Some(true) {
-            return unsupported("a reply that starts like a tool call written as text (llamacpp.js textCalls)");
-        }
-        if got.finish == "length" {
-            return unsupported("a reply cut at the length limit");
+        // A call written as text (llamacpp.js textCalls, as Bob PR 489 hardened it): run it as a real call. A held reply
+        // that holds none is shown now.
+        let mut got = got;
+        if got.calls.is_empty() && tools_on {
+            let names: std::collections::HashSet<String> = offered.iter().cloned().collect();
+            if let Some((calls, kept)) = super::text_calls::text_calls(&got.content, &names) {
+                got.calls = calls.into_iter().enumerate().map(|(i, (name, args))| (Some(format!("call_text_{i}")), name, args.to_string())).collect();
+                got.content = kept;
+            } else if held == Some(true) {
+                if got.content.contains("<|") {
+                    got.content = super::text_calls::clean_harmony(&got.content);
+                }
+                emit(json!({ "type": "token", "text": got.content }));
+            }
+        } else if held == Some(true) && !got.content.is_empty() {
+            emit(json!({ "type": "token", "text": got.content }));
         }
         if !got.done && got.finish.is_empty() {
             return unsupported("a reply that stopped before its end mark (Node loads the brain again and asks once more)");
@@ -2604,23 +3030,83 @@ impl Driver for Live<'_> {
         if !got.calls.is_empty() {
             let mut calls = Vec::new();
             for (id, name, raw) in &got.calls {
+                // loop-help.js repairJson: broken JSON is mended where that's sure; what can't be read goes to the
+                // call check as written, which sends it back with what's wrong.
                 let args: Value = if raw.is_empty() {
                     json!({})
                 } else {
                     match serde_json::from_str(raw) {
                         Ok(v) => v,
-                        Err(_) => return unsupported("a call whose arguments aren't JSON (loop-help.js mendCalls)"),
+                        Err(_) => super::guards::repair_json(raw).unwrap_or_else(|| Value::String(raw.clone())),
                     }
                 };
-                let Some(id) = id else { return unsupported("a call with no id from the engine (tool-kinds.js giveIds)") };
-                calls.push(json!({ "id": id, "function": { "name": name, "arguments": args } }));
+                // tool-kinds.js giveIds: a call the engine sent with no id gets one.
+                let id = id.clone().filter(|i| !i.is_empty()).unwrap_or_else(new_call_id);
+                let mut c = json!({ "id": id, "function": { "name": name, "arguments": args } });
+                // Item 210: a call cut off at the length limit never runs (the call check sends it back).
+                if got.finish == "length" {
+                    c["cut"] = json!(true);
+                }
+                calls.push(c);
             }
             msg["tool_calls"] = Value::Array(calls);
+        } else if got.finish == "length" {
+            // brain-prompting.js cutNote: the person is told the answer stopped at the length limit.
+            emit(json!({ "type": "correction", "text": super::guards::CUT_REPLY_NOTE }));
+            msg["correction"] = json!(super::guards::CUT_REPLY_NOTE);
         }
         Ok(msg)
     }
 
     /// brain-run-on.js askTogether: two or more calls in one reply that each need an OK go on one card first.
+    /// plan.js planGate: before a reply's calls run. A big job without a plan waits: Bob is asked for one first, and if
+    /// he still starts without one, the calls go on a plan card the system puts together. Some(text) = hold them all.
+    fn plan_gate(&mut self, calls: &[Value]) -> Built<Option<String>> {
+        let Some(env) = self.env.clone() else { return Ok(None) };
+        if !super::is_true(&env.cfg, "/planFirst") || self.plan.shown || calls.is_empty() {
+            return Ok(None);
+        }
+        let names: Vec<String> = calls.iter().map(|c| c.pointer("/function/name").map(|v| js::string(Some(v))).unwrap_or_default()).collect();
+        if names.iter().any(|n| n == "show_plan") {
+            return Ok(None);
+        }
+        let off = tools::off_tools(&env)?;
+        let usable = |n: &str| tools::raw_schema(n).is_some() && !off.contains(n);
+        let changing = names.iter().filter(|n| has_ok_check(n) && usable(n)).count();
+        let big = names.iter().any(|n| PLAN_BIG_TOOLS.contains(&n.as_str()) && usable(n)) || self.plan.steps + changing >= 3;
+        if !big {
+            self.plan.steps += changing;
+            return Ok(None);
+        }
+        let who = super::who(&env.cfg);
+        if self.plan.declined {
+            return Ok(Some(format!("(Not done: {who} said not now to this job's plan. Don't do it; ask what they'd like instead.)")));
+        }
+        if !self.plan.nudged {
+            self.plan.nudged = true;
+            return Ok(Some(format!("(Not done yet: \"Plan before big jobs\" is on and this is a big job. Call show_plan first with every step of the job, in order, then do them once {who} says go ahead.)")));
+        }
+        let steps: Vec<(String, Value, String)> = calls
+            .iter()
+            .filter_map(|c| {
+                let name = c.pointer("/function/name").map(|v| js::string(Some(v))).unwrap_or_default();
+                if tools::raw_schema(&name).is_none() || name == "ask_together" {
+                    return None;
+                }
+                let args = match c.pointer("/function/arguments").cloned().unwrap_or(Value::Null) {
+                    Value::String(t) => serde_json::from_str(&t).unwrap_or(json!({})),
+                    Value::Null => json!({}),
+                    v => v,
+                };
+                let sum = run_tools::summary(&name, &args).unwrap_or_else(|_| name.clone());
+                let mut ch = sum.chars();
+                let say = ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default();
+                Some((name, args, say))
+            })
+            .collect();
+        Ok(self.show_plan(&env, "", "", &steps, true)?.map(|said| format!("(Not done: {said})")))
+    }
+
     fn together(&mut self, calls: &[Value]) -> Built<()> {
         let Some(env) = self.env.clone() else { return Ok(()) };
         if free_on(&env.cfg) {
@@ -2740,11 +3226,17 @@ impl Live<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
-        let summary = run_tools::summary(&name, &args)?;
+        let mut summary = run_tools::summary(&name, &args)?;
         let who = super::who(&env.cfg);
         // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
         if self.strikes.blocked(&name) {
             return Ok(Ran { text: guards::struck_out(&name, &who, &self.strikes.last_error(&name)), ok: None, hinted: true, ..Default::default() });
+        }
+        // Jobs, Reuse look-ups (job-helps.js cachedLook): the same search or page within the hour is the saved answer.
+        let look_kept = matches!(name.as_str(), "web_search" | "fetch_page") && super::job_helps::on(&env.cfg, "lookupCache");
+        let look_hit = if look_kept { self.desk.inner.look_cache.lock().unwrap().get(&name, &args, (self.now)()) } else { None };
+        if let Some((_, at)) = &look_hit {
+            summary = format!("{summary} (from {})", super::job_helps::ago((self.now)() - at));
         }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         self.desk.note_step(&self.job, &summary);
@@ -2759,18 +3251,68 @@ impl Live<'_> {
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
-        let checked = file_tools::has_check(&name);
+        // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
+        let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
+        let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
+        let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
+        let outside_way = self.desk.inner.outside.lock().unwrap().clone();
+        let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
+        let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
+        let ox = super::office_hand::Ox::new(&env, (self.now)(), office_way, self.stop);
+        // The Files Hand's plan, made by its check and done as it was shown (hands.js ctx.handsPlan).
+        let mut hands_plan: Option<super::files_hand::Plan> = None;
+        // The Office Hand's plan, the same way (hands-office.js ctx.officePlan, officeMake, officeEdit).
+        let mut office_plan: Option<super::office_hand::Plan> = None;
         let after_outside = self.outside_read;
+        let mut extra = Value::Null;
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
-            let mut need = if checked {
-                match file_tools::check(&env, &name, &args)? {
-                    Ok(n) => n,
-                    // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
-                    // nothing saved, so the turn isn't marked changed.
-                    Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
+            let found = if !checked {
+                Ok(None)
+            } else if name == "file_hands" {
+                match super::files_hand::check(fx.as_ref().map_err(|e| e.clone())?, &args)? {
+                    Ok((p, text, x)) => {
+                        hands_plan = Some(p);
+                        extra = x;
+                        Ok(Some(file_tools::Need { text, diff: None }))
+                    }
+                    Err(e) => Err(e),
                 }
+            } else if office_hand {
+                match super::office_hand::check(ox.as_ref().map_err(|e| e.clone())?, &name, &args) {
+                    Ok((p, c)) => {
+                        office_plan = Some(p);
+                        Ok(c.map(|(text, x)| {
+                            extra = x;
+                            file_tools::Need { text, diff: None }
+                        }))
+                    }
+                    Err(e) => Err(e),
+                }
+            } else if name == "undo_files" {
+                super::files_hand::undo_check(&env, &args).map(|(text, diff)| Some(file_tools::Need { text, diff: Some(diff) }))
+            } else if run_hand {
+                let r = if name == "run_command" { super::hands_run::run_check(&env, &args)?.map(|(a, c)| Some(super::hands_run::card(&c, &a.cwd, args.get("why")))) } else { super::hands_run::recipe_check(&env, &args)? };
+                r.map(|c| {
+                    c.map(|(text, x)| {
+                        extra = x;
+                        file_tools::Need { text, diff: None }
+                    })
+                })
             } else {
-                None
+                file_tools::check(&env, &name, &args)?
+            };
+            let mut need = match found {
+                Ok(n) => n,
+                // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
+                // nothing saved, so the turn isn't marked changed.
+                Err(why) => {
+                    let mut text = format!("Error: {why}");
+                    if super::files_hand::folder_refused(&why) {
+                        text.push_str(&self.offer_folder(&env, &args));
+                    }
+                    return Ok(Ran { text, ok: Some(false), ..Default::default() });
+                }
             };
             if after_outside {
                 need = match need {
@@ -2779,13 +3321,23 @@ impl Live<'_> {
                     None => None,
                 };
             }
-            let group = file_tools::approval_group(&name);
+            let group: Option<String> = match name.as_str() {
+                "run_command" => Some(super::hands_run::approval_group(&args)),
+                "run_recipe" => Some(super::hands_run::recipe_group(&args)),
+                "file_hands" | "undo_files" => Some("files".to_string()),
+                "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                n => file_tools::approval_group(n).map(str::to_string),
+            };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
+            // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
             if free_on(&env.cfg) {
-                need = None;
+                if let Some(n) = need.take() {
+                    let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
+                    self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
+                }
             }
             if let Some(need) = need {
-                let all =group.is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
+                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
                 if !all {
                     let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
                     match earlier {
@@ -2802,12 +3354,15 @@ impl Live<'_> {
                                 card["diff"] = json!(d);
                             }
                             card["allowAll"] = json!(group.is_some());
+                            for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+                                card[k] = v;
+                            }
                             let answer = self.card(card)?;
                             if !answer.allowed() {
                                 return declined(self, SAID_NO);
                             }
                             if let (Answer::All, Some(g)) = (answer, group) {
-                                self.answers.all.push(g.to_string());
+                                self.answers.all.push(g);
                             }
                         }
                     }
@@ -2820,15 +3375,24 @@ impl Live<'_> {
         if changes_things {
             self.desk.save_queue_now();
         }
-        let today = run_tools::ymd((self.now)());
+        let today = env.day((self.now)())?;
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
+        // Jobs, the job receipt: what a file held, for its Undo.
+        let receipt_before = super::job_helps::receipt_before(&env.cfg, &env.home_dir, &name, &args);
         // The tool's own events (make_chart's diagram), caught to be kept with the answer and then sent on.
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
         let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch) };
+        // Bob PR 489 (Milestone 10): the same read of a file that hasn't changed since answers a short note. Lightsmith
+        // keys it on everything that picks the piece (line, part, find), where Bob's key left part and find out and so
+        // answered the note for the next part of the same file.
+        let read_key = (name == "read_file").then(|| read_key(&env, &args)).flatten();
+        let read_again = read_key.as_ref().is_some_and(|(k, t)| self.reads.get(k) == Some(t));
         let ran = match name.as_str() {
+            "read_file" if read_again => Ok(READ_AGAIN.to_string()),
             "ask_user" => self.ask_user(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
+            "show_plan" => Ok(self.show_plan_tool(&env, &args)?),
             "show_made" => {
                 let (text, items) = file_tools::show_made(&env, &args, (self.now)())?;
                 if !items.is_empty() {
@@ -2837,8 +3401,51 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "file_hands" => {
+                let fx = fx.as_ref().map_err(|e| e.clone())?;
+                let plan = match hands_plan.take() {
+                    Some(p) => Ok(p),
+                    None => super::files_hand::plan(fx, &args)?,
+                };
+                let picked = self.rows.borrow_mut().take();
+                let mut made = Vec::new();
+                let r = plan.and_then(|p| super::files_hand::run(fx, &p, picked.as_deref(), &|ev| self.emit(ev), &mut made));
+                self.made_now = made;
+                r
+            }
+            "undo_files" => super::files_hand::undo_run(fx.as_ref().map_err(|e| e.clone())?, &args),
+            "convert_file" | "office_make" | "office_edit" | "office_read" => {
+                let ox = ox.as_ref().map_err(|e| e.clone())?;
+                let mut made = Vec::new();
+                let r = match name.as_str() {
+                    "office_read" => super::office_hand::run_read(ox, &args),
+                    n => {
+                        let plan = match office_plan.take() {
+                            Some(p) => Ok(p),
+                            None => match n {
+                                "convert_file" => super::office_hand::plan_convert(ox, &args),
+                                "office_make" => super::office_hand::plan_make(ox, &args),
+                                _ => super::office_hand::plan_edit(ox, &args),
+                            },
+                        };
+                        let picked = self.rows.borrow_mut().take();
+                        plan.and_then(|p| match n {
+                            "convert_file" => super::office_hand::run_convert(ox, &p, &args, picked.as_deref(), &mut made),
+                            "office_make" => super::office_hand::run_make(ox, &p, &mut made),
+                            _ => super::office_hand::run_edit(ox, &p, &mut made),
+                        })
+                    }
+                };
+                self.made_now = made;
+                r
+            }
+            "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
-            "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            "web_search" | "fetch_page" => match &look_hit {
+                Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
+                None => self.web(&env, &name, &args)?,
+            },
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
             // refused, as the model may name a tool it saw in lessons.
             n if super::lab_tools::is_lab_tool(n) => {
@@ -2856,6 +3463,8 @@ impl Live<'_> {
         }
         let mut text = match ran {
             Ok(t) => t,
+            // Nov 18: a path outside the ticked folders puts the Add it card under the chat.
+            Err(m) if super::files_hand::folder_refused(&m) => format!("Error: {m}{}", self.offer_folder(&env, &args)),
             Err(m) => format!("Error: {m}"),
         };
         // verify.js afterTool: a saved file is read back.
@@ -2864,13 +3473,23 @@ impl Live<'_> {
             text = t;
         }
         let ok = ok_checked && !text.starts_with("Error:");
+        if let (Some((k, t)), true, false) = (read_key, ok, read_again) {
+            self.reads.insert(k, t);
+        }
         let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && !text.starts_with("Error:") {
-            text = run_tools::mark_outside(&name, &text);
+            // A kept look-up holds its marks already (job-helps.js keepLook keeps the marked text).
+            if look_hit.is_none() {
+                text = run_tools::mark_outside(&name, &text);
+            }
             self.outside_read = true;
         }
+        if look_kept && look_hit.is_none() && ok {
+            self.desk.inner.look_cache.lock().unwrap().put(&name, &args, &text, (self.now)());
+        }
+        super::job_helps::receipt_after(&env.cfg, &env.home.data_dir, &name, &args, &summary, &text, receipt_before.as_ref(), &mut self.receipt, (self.now)(), &new_uuid);
         let action = guards::Action::new(&name, &args, ok || declined_now, &text);
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
         if changes_things {
@@ -2888,11 +3507,21 @@ impl Live<'_> {
         if !shown.is_empty() {
             step["brain"] = json!(js::slice(&brain_label(&shown), 80));
         }
-        self.trace.push(step);
+        // A kept look-up is no step in "How I got here" (Node's traceStep is in runToolNow, which it skips).
+        if look_hit.is_none() {
+            self.trace.push(step);
+        }
         // Files the tool saved: on the Made by Bob list, and a card in the chat.
+        let mut paths = std::mem::take(&mut self.made_now);
         if ok {
             let mut items = Vec::new();
             for p in file_tools::made_paths(&name, &text) {
+                if !paths.contains(&p) {
+                    paths.push(p);
+                }
+            }
+            paths.truncate(6);
+            for p in paths {
                 if let Some(it) = file_tools::made_add(&env, &p, &name, &self.session, (self.now)())? {
                     items.push(it);
                 }
@@ -2901,7 +3530,8 @@ impl Live<'_> {
                 self.made(items, false);
             }
         }
-        Ok(Ran { text, ok: Some(ok), hinted, whole: false, action: Some(action), seen })
+        // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen })
     }
 }
 
@@ -3016,6 +3646,40 @@ mod tests {
     }
 
     #[test]
+    fn a_message_in_the_running_jobs_chat_steers_it() {
+        let root = std::env::temp_dir().join(format!("ls-steer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "timeZone": "UTC", "jobHelps": { "steer": true } });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: Arc::new(FixedLink { port: 9, wait: Wait::default() }),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        // No job running: a message is a new job as always.
+        assert!(desk.steer("main", "keep it short").is_none());
+        {
+            let mut st = desk.inner.st.lock().unwrap();
+            st.queue.push(Job { id: "j1".into(), session: "main".into(), state: "working".into(), ..Job::default() });
+            st.running = Some(("j1".into(), Arc::new(AtomicBool::new(false))));
+        }
+        assert!(desk.steer("other", "keep it short").is_none());
+        let r = desk.steer("main", "keep it short").unwrap();
+        assert_eq!(r.body["answered"], "Got it. I'll read this before my next step: \"keep it short\"");
+        assert!(desk.steer("main", "and in French").is_some() && desk.steer("main", "with a table").is_some());
+        // A fourth waits its turn like any message.
+        assert!(desk.steer("main", "one more").is_none());
+        assert!(desk.notes_waiting("j1"));
+        assert_eq!(desk.take_notes("j1"), vec!["keep it short", "and in French", "with a table"]);
+        assert!(!desk.notes_waiting("j1") && desk.take_notes("j1").is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn download_ready_reads_the_list_as_node_does() {
         let mut j = Job { after: Some(json!({ "id": "b", "ids": ["a", "b"], "name": "A and B" })), state: "waiting".into(), ..Job::default() };
         let l = |a: &str, b: &str| vec![("a".to_string(), a.to_string()), ("b".to_string(), b.to_string())];
@@ -3067,4 +3731,24 @@ mod tests {
         assert!(!super::free_on(&json!({ "hands": { "enabled": true } })));
         assert!(!super::free_on(&json!({})));
     }
+}
+
+/// tool-kinds.js newCallId: "call_" plus the time, a count and four random letters or digits, in base 36.
+fn new_call_id() -> String {
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let b36 = |mut v: u64| {
+        let mut s = Vec::new();
+        loop {
+            s.push(char::from_digit((v % 36) as u32, 36).unwrap());
+            v /= 36;
+            if v == 0 {
+                break;
+            }
+        }
+        s.into_iter().rev().collect::<String>()
+    };
+    let r: String = random_bytes(4).iter().map(|x| char::from_digit(u32::from(*x) % 36, 36).unwrap_or('0')).collect();
+    format!("call_{}{}{r}", b36(ms), b36(n))
 }

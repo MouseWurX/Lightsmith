@@ -273,20 +273,8 @@ pub fn weak_answer(text: &str) -> bool {
     n < 40 || leak.is_match(t) || verdict.is_match(t) || (call.is_match(t) && n < 400) || (n < 200 && filler.is_match(t))
 }
 
-/// clan.js copyName for the reviewer, read only: the name on the clan roll, or on a roll with no copies yet the first
-/// name of the pool. Node writes the name it picks to the roll; this never writes.
-pub fn reviewer_name(env: &Env) -> Built<String> {
-    let roll = crate::home::read_json(&env.home.data_dir.join("clan.json"));
-    let copies = roll.as_ref().and_then(|r| r.get("copies")).and_then(Value::as_array).cloned().unwrap_or_default();
-    if let Some(c) = copies.iter().find(|c| c["key"] == "reviewer") {
-        return match c.get("name").and_then(Value::as_str) {
-            Some(n) => Ok(n.to_string()),
-            None => unsupported("a reviewer on the clan roll with no name"),
-        };
-    }
-    if copies.is_empty() {
-        Ok("Bobby Tables".into())
-    } else {
-        unsupported("naming a new reviewer copy when the clan roll already has other copies")
-    }
+/// The reviewer's name: a plain role name. Bob's clan.js gives each copy a pun name from a roll (clan.json); Lightsmith
+/// doesn't (handoffs issue 16, item 5), so the roll is never read.
+pub fn reviewer_name(_env: &Env) -> Built<String> {
+    Ok("Review".into())
 }

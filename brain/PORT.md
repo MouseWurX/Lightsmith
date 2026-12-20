@@ -1754,9 +1754,10 @@ here counts, serves or switches. Node behaviour kept:
   every 0.4 s with a connect timeout until it says ready, Node's codes and words for an old build, a load error, an
   empty start, a death while loading and the load limit; stopped on any failure).
 
-## Running it (off by default)
+## Running it
 
-`LIGHTSMITH_CORE=1` makes the window start Node on a port of its own (BOB_PORT) and bob-core on Bob's usual port in
+The window starts the front door by default (`LIGHTSMITH_CORE=0` turns it off; so does linked device access, which
+needs Node on the usual port), with the groups Node has no routes for (`app/src/host.rs` `RUST_GROUPS`). It starts Node on a port of its own (BOB_PORT) and bob-core on Bob's usual port in
 front of it, with `--brain-own-port` (Node trusts only its own port as "this computer", so bob-core passes Host,
 Origin and Referer on with Node's port, and Location back). Add groups with `BOB_CORE_RUST`, for example
 `BOB_CORE_RUST=chats`. While it is on, phones and other computers with remote access reach Node on the inner port.
