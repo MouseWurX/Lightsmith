@@ -32,6 +32,7 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod pictures;
 pub mod prompt;
 pub mod remote;
 pub mod request;
@@ -265,14 +266,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Sort and rename, Run programs and scripts, and Office documents"),
-        (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
-        (on("/receipts"), "Receipt tracker"),
-        (on("/discord/enabled"), "Discord"),
         (on("/docTools"), "Find in my documents"),
-        (on("/parts3d"), "3D parts"),
-        (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
         // More tools: the switches only change which tools are offered (tools.rs), except these three.

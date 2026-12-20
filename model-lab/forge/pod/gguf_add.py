@@ -8,6 +8,7 @@ and checked by sha256. New tensors are written at the type given (F32, F16, BF16
 
 The copying follows llama.cpp's gguf-py scripts/gguf_new_metadata.py (MIT), copy_with_new_metadata.
 """
+import gc
 import hashlib
 
 import numpy as np
@@ -62,12 +63,38 @@ def add(src, dst, keys=None, tensors=None, drop_keys=(), drop_tensors=()):
     w.write_header_to_file()
     w.write_kv_data_to_file()
     w.write_ti_data_to_file()
-    for t in old:
-        w.write_tensor_data(t.data, tensor_endianess=r.endianess)
+    # The old tensors are copied from the file in 64 MB pieces, not through the reader's memory map: on Windows a
+    # mapped 30 GB student counts whole in the process's working set and held the npc queue's RAM (run 10, 17 Dec).
+    with open(src, "rb") as fh:
+        for t in old:
+            _copy_tensor(w, fh, int(t.data_offset), int(t.n_bytes))
+    del r, old
+    gc.collect()
     for _, a, _ in new:
         w.write_tensor_data(a)
     w.close()
     return check_same(src, dst, skip=set(drop_tensors))
+
+
+def _copy_tensor(w, fh, offset, nbytes):
+    """GGUFWriter.write_tensor_data for bytes read from a file: pads, copies in pieces, pads (same layout)."""
+    import gguf
+
+    fid = next(i for i, ts in enumerate(w.tensors) if len(ts) > 0)
+    fout = w.fout[fid]
+    ti = w.tensors[fid].pop(next(iter(w.tensors[fid])))
+    assert ti.nbytes == nbytes
+    w.write_padding(fout, fout.tell())
+    fh.seek(offset)
+    left = nbytes
+    while left:
+        b = fh.read(min(left, 64 << 20))
+        if not b:
+            raise SystemExit("The source file ended inside a tensor.")
+        fout.write(b)
+        left -= len(b)
+    w.write_padding(fout, nbytes)
+    w.state = gguf.gguf_writer.WriterState.WEIGHTS
 
 
 def tensor_sha(path):
@@ -75,19 +102,22 @@ def tensor_sha(path):
     import gguf
 
     r = gguf.GGUFReader(path)
+    spans = [(t.name, int(t.data_offset), int(t.n_bytes)) for t in r.tensors]
+    del r
+    gc.collect()
     out = {}
     with open(path, "rb") as f:
-        for t in r.tensors:
-            f.seek(t.data_offset)
+        for name, off, n in spans:
+            f.seek(off)
             h = hashlib.sha256()
-            left = int(t.n_bytes)
+            left = n
             while left:
                 b = f.read(min(left, 64 << 20))
                 if not b:
                     break
                 h.update(b)
                 left -= len(b)
-            out[t.name] = h.hexdigest()
+            out[name] = h.hexdigest()
     return out
 
 
@@ -110,7 +140,8 @@ def set_tensor(path, name, arr, ty):
     if len(data) != int(t.n_bytes):
         raise SystemExit(f"{name} is {t.n_bytes} bytes; the new value is {len(data)}.")
     off = t.data_offset
-    del r
+    del r, t
+    gc.collect()
     with open(path, "r+b") as f:
         f.seek(off)
         f.write(data)

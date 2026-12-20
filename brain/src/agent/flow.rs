@@ -9,6 +9,7 @@
 // per-step notes (Max's step notes, "Where we are") go at the tail.
 
 use super::hats::{self, looks_right};
+use super::pictures;
 use super::{chats, facts, guards, jsre, run_tools};
 use crate::js;
 use std::collections::HashMap;
@@ -227,6 +228,23 @@ pub trait Driver {
     }
     /// The user's message is going into the chat (Node gives it a time and an id and says "asked").
     fn asked(&mut self, _user: &mut Value) {}
+    /// The pictures attached to this job's message: their entries on the reference shelf (brain-turns.js pics).
+    fn pics(&self) -> Vec<Value> {
+        Vec::new()
+    }
+    /// A picture's bytes as base64 (refs.js base64), or None when its file is gone.
+    fn pic_base64(&self, _r: &Value) -> Option<String> {
+        None
+    }
+    /// The eyes brain is describing the picture named (None: done): its load line names its slot, and the status line
+    /// says which picture it looks at.
+    fn looking(&mut self, _name: Option<&str>) {}
+    /// The eyes brain saw a picture: its words are kept on the shelf (refs.js setSeen).
+    fn seen(&mut self, _id: &str, _text: &str) {}
+    /// Whether a brain can see pictures (llamacpp.js hasVision: a picture reader and vision not switched off).
+    fn sees(&self, _model: &str) -> bool {
+        false
+    }
     /// A reply with words in it is in the chat: Node gives it an id and a time and says "said" (the window's bubble).
     fn said(&mut self, _msg: &mut Value) {}
     /// An event the loop says on the events stream (a correction, a token, an announce, "stuck").
@@ -368,6 +386,11 @@ pub struct Turn<'a> {
     facts: Option<Facts>,
     /// The first message of the chat the requests send: the ones before it were left out to fit the chat memory.
     view_from: usize,
+    /// Pictures attached to the message (their shelf entries) and the lines they add to it (ctx.pics, ctx.picNote).
+    pics: Vec<Value>,
+    pic_note: String,
+    /// The message asks to change a picture attached now or one from a moment ago (ctx.wantsEdit).
+    wants_edit: bool,
 }
 
 /// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
@@ -487,7 +510,7 @@ struct Ctx {
 }
 
 impl Ctx {
-    fn new(text: &str, no_tools: bool) -> Ctx {
+    fn new(text: &str, no_tools: bool, pics: bool) -> Ctx {
         Ctx {
             groups: None,
             no_tools,
@@ -518,7 +541,7 @@ impl Ctx {
             alt_tried: false,
             bounced: HashMap::new(),
             trail: guards::TrailSay::default(),
-            expect: guards::expect_from(text),
+            expect: guards::expect_from(text, pics),
             steps_asked: Vec::new(),
             actions: Vec::new(),
             seen: Vec::new(),
@@ -627,7 +650,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0 };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -684,7 +707,8 @@ fn check_env(env: &Env) -> Built<()> {
     let models = env.cfg.get("models").and_then(Value::as_object);
     if let Some(m) = models {
         for (k, v) in m {
-            if !JOB_SLOTS.contains(&k.as_str()) && v.as_str().is_some_and(|s| !s.is_empty()) {
+            // The eyes slot describes attached pictures (pictures.rs, Turn::look).
+            if !JOB_SLOTS.contains(&k.as_str()) && k != "eyes" && v.as_str().is_some_and(|s| !s.is_empty()) {
                 return unsupported(format!("a brain in the {k} slot"));
             }
         }
@@ -754,6 +778,40 @@ impl Turn<'_> {
         Ok(())
     }
 
+    /// brain-turns.js look: each attached picture's line for the message. The eyes brain (models.eyes), when set,
+    /// describes a picture it hasn't seen yet, once (kept on the shelf); a picture with no description goes to the
+    /// chat brain itself (the returned base64 pictures).
+    fn look(&mut self, pics: &[Value]) -> Built<(String, Vec<String>)> {
+        let eyes = self.env.cfg.pointer("/models/eyes").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let mut notes = Vec::new();
+        let mut direct = Vec::new();
+        for r in pics {
+            let mut seen = js::string_or_empty(r.get("seen"));
+            if seen.is_empty() {
+                if let Some(eyes) = &eyes {
+                    let pic = self.driver.pic_base64(r).unwrap_or_default();
+                    let messages = [json!({ "role": "user", "content": pictures::EYES_ASK, "images": [pic] })];
+                    self.driver.quiet(true);
+                    self.driver.looking(Some(&js::string(r.get("name"))));
+                    let reply = self.send(&Ask { model: eyes, messages: &messages, tools: &[], loaded_ctx: None, think: Think::Own, coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
+                    self.driver.quiet(false);
+                    self.driver.looking(None);
+                    seen = js::trim(reply?["content"].as_str().unwrap_or("")).to_string();
+                    if !seen.is_empty() {
+                        self.driver.seen(&js::string(r.get("id")), &seen);
+                    }
+                }
+            }
+            if seen.is_empty() {
+                if let Some(b) = self.driver.pic_base64(r) {
+                    direct.push(b);
+                }
+            }
+            notes.push(pictures::pic_note(r, &seen));
+        }
+        Ok((notes.join("\n"), direct))
+    }
+
     /// Sends one request and returns the answer.
     fn send(&mut self, ask: &Ask, review: bool) -> Built<Value> {
         let b = request::body(ask)?;
@@ -777,10 +835,37 @@ impl Turn<'_> {
         } else {
             prompt::settle_old(&mut self.msgs);
             let mut user = json!({ "role": "user", "content": self.text });
+            // 1.5.94: a picture edit in plain English ("make her hair red"): the picture attached now, or else the
+            // newest one in this chat (attached or made a moment ago).
+            let pics = self.driver.pics();
+            let recent = if pics.is_empty() {
+                let inn = self.env.home.inn_dir.clone();
+                let env = self.env;
+                pictures::recent_picture(&self.msgs, &|id| crate::refs::find(&inn, id).map(|r| js::string(r.get("name"))), &|n| pictures::find_painted(env, n))
+            } else {
+                None
+            };
+            self.wants_edit = pictures::wants_picture_edit(&self.text, !pics.is_empty(), recent.is_some());
+            if !pics.is_empty() {
+                let (note, images) = self.look(&pics)?;
+                user["content"] = json!(format!("{}\n\n{note}", self.text));
+                user["refs"] = json!(pics.iter().map(|r| r.get("id").cloned().unwrap_or(Value::Null)).collect::<Vec<_>>());
+                user["text"] = json!(self.text);
+                if !images.is_empty() {
+                    user["images"] = json!(images);
+                }
+                self.pic_note = note;
+            }
+            self.pics = pics;
+            if self.wants_edit {
+                let names: Vec<String> = if self.pics.is_empty() { recent.into_iter().collect() } else { self.pics.iter().map(|r| js::string(r.get("name"))).collect() };
+                user["content"] = json!(format!("{}\n\n{}", js::string(user.get("content")), pictures::edit_hint(&names)));
+                user["text"] = json!(self.text);
+            }
             // 1.5.38: carrying on after a pause or a restart, the brain is told which steps already finished (the chat
             // shows only the user's own words).
             if let Some(note) = self.driver.carry_on() {
-                user["content"] = json!(format!("{}\n\n{note}", self.text));
+                user["content"] = json!(format!("{}\n\n{note}", js::string(user.get("content"))));
                 user["text"] = json!(self.text);
             }
             self.driver.asked(&mut user);
@@ -805,7 +890,8 @@ impl Turn<'_> {
             let w = who(&self.env.cfg);
             self.msgs.push(hidden(&format!("{w} pasted the text into the message itself: answer from it. File names, settings and paths inside it are part of that text, not things to open, unless {w} asks you to open them.")));
         }
-        let mut ctx = Ctx::new(&self.text, no_tools);
+        // A later part of the job (again) carries no pictures (brain-turns.js passes them to the first run only).
+        let mut ctx = Ctx::new(&self.text, no_tools, !again && !self.pics.is_empty());
         // Item 171: the last action that finished before Bob was closed (or the job paused), asked for again first
         // thing, hands back its result instead of running twice.
         if let Some((name, args, text)) = super::handoff::last_finished(&self.driver.before()) {
@@ -881,6 +967,10 @@ impl Turn<'_> {
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
         ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
+        // 1.5.94: an edit needs make_image at hand (added only where this computer has the pictures group).
+        if self.wants_edit {
+            ctx.groups.as_mut().expect("groups are set").add("pictures");
+        }
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let mut base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
@@ -1773,11 +1863,18 @@ impl Turn<'_> {
         if h != prompt::Hat::Reviewer && self.effort.careful() {
             sys.push_str(&format!("\n\n{}", prompt::effort_prompt(self.effort).replace("{{USER}}", &who)));
         }
-        let packet = hats::handoff(env, &self.msgs, &self.text)?;
+        let pic_names: Vec<String> = self.pics.iter().map(|r| js::string(r.get("name"))).collect();
+        let packet = hats::handoff(env, &self.msgs, &self.text, &pic_names)?;
         // Skills (Lightsmith's own, off by default): the hat's skill goes at the end of its job.
         let skill = crate::skills::job_note(&env.cfg, &env.home, hat);
         let job = if skill.is_empty() { task.to_string() } else { format!("{task}\n\n{skill}") };
-        let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{job}") })];
+        let pic_note = if self.pic_note.is_empty() { String::new() } else { format!("\n\n{}", self.pic_note) };
+        let mut user = json!({ "role": "user", "content": format!("{packet}## The job\n{job}{pic_note}") });
+        // Raw pictures only go to a brain that can see; any brain still gets the eyes' descriptions above.
+        if !self.pics.is_empty() && self.driver.sees(model) {
+            user["images"] = json!(self.pics.iter().filter_map(|r| self.driver.pic_base64(r)).collect::<Vec<_>>());
+        }
+        let mut messages = vec![json!({ "role": "system", "content": sys }), user];
         let tools = tools::hat_tools(env, hat)?;
         self.driver.event(json!({ "type": "hat", "hat": hat, "label": h.label(), "copy": copy }));
         self.driver.hat_start(task);
@@ -1913,11 +2010,18 @@ impl Turn<'_> {
         let copy = hats::reviewer_name(env)?;
         let now = self.clock.text()?;
         let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy)), None, Some(prompt::Hat::Reviewer))?;
-        let packet = hats::handoff(env, &self.msgs, &self.text)?;
+        let pic_names: Vec<String> = self.pics.iter().map(|r| js::string(r.get("name"))).collect();
+        let packet = hats::handoff(env, &self.msgs, &self.text, &pic_names)?;
         // Skills (Lightsmith's own, off by default): the reviewer's skill goes at the end of its job.
         let skill = crate::skills::job_note(&env.cfg, &env.home, "reviewer");
         let job = if skill.is_empty() { task.to_string() } else { format!("{task}\n\n{skill}") };
-        let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{job}") })];
+        let pic_note = if self.pic_note.is_empty() { String::new() } else { format!("\n\n{}", self.pic_note) };
+        let mut user = json!({ "role": "user", "content": format!("{packet}## The job\n{job}{pic_note}") });
+        // Raw pictures only go to a brain that can see; any brain still gets the eyes' descriptions above.
+        if !self.pics.is_empty() && self.driver.sees(&model) {
+            user["images"] = json!(self.pics.iter().filter_map(|r| self.driver.pic_base64(r)).collect::<Vec<_>>());
+        }
+        let mut messages = vec![json!({ "role": "system", "content": sys }), user];
         let tools = if no_tools { Vec::new() } else { tools::reviewer_tools(env, self.solo)? };
         // brain-hats.js runHat: the copy's line in the chat, quiet when the review brain still has to load (its load
         // line says it all, live.rs review_load_line).
@@ -1980,7 +2084,7 @@ impl Turn<'_> {
         while i < max_fix && !res.0 && !res.1 && changed_code && !self.driver.stopped() {
             let copy = prompt::Hat::Tinker.label();
             self.say(&format!("\n\n---\n**{copy}, fixing:**\n\n"));
-            let mut ctx = Ctx::new(&self.text, false);
+            let mut ctx = Ctx::new(&self.text, false, false);
             let fixed = self.run_hat(&mut ctx, "tinker", &hats::fix_task(&res.2))?;
             self.msgs.push(json!({ "role": "assistant", "content": fixed, "moot": "fix" }));
             rounds.push(MootRound::Fixed(copy));
