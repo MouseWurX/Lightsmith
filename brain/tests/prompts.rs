@@ -25,6 +25,13 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-shelf", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-attached", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
@@ -43,6 +50,11 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
+    ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
+    ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
+    ("pins-recall", "pinned messages are read by the live desk at each message (brain-chats.js recall)"),
+    ("quick-notes-auto", "Auto notes are read by the live desk at each message (brain-chats.js recall)"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
@@ -55,7 +67,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-compact", "Sum up and carry on asks the housekeeping brain outside a turn (POST /api/chat/compact)"),
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
-    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),    ("packs-hand", "the packs' line in the Hands prompt reads the packs' folder and approvals in the live desk's home"),
+    ("maker-hand", "make_tool asks a reviewer brain from inside the tool, and runs the new tool in the sandbox on the computer"),
 ];
 
 fn read(p: &Path) -> Value {
@@ -337,10 +350,13 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
-            let history = chats[i].as_array().cloned().unwrap_or_default();
-            script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Bob's chats, in Lightsmith's wording (agent/house.rs), as the requests are compared.
+            let lw = |v: Option<&Value>| lightsmith_brain::agent::house::value_as_lightsmith(v.unwrap_or(&Value::Null)).as_array().cloned().unwrap_or_default();
+            let history = lw(chats.get(i));
+            script.results = lw(chats.get(i + 1));
             // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
-            script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool"));
+            let carried: Vec<Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").collect();
+            script.results.extend(lw(Some(&Value::Array(carried))));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());

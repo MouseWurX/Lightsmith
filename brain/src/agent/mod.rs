@@ -30,13 +30,19 @@ pub mod hats;
 pub mod house;
 pub mod job_helps;
 pub mod jsre;
+pub mod notes;
 pub mod recall;
 pub mod lab_tools;
+pub mod maker_hand;
+pub mod packs_hand;
 pub mod live;
+pub mod making;
 pub mod pictures;
 pub mod prompt;
 pub mod remote;
 pub mod request;
+pub mod routines_hand;
+pub mod sandbox;
 pub mod run_code;
 pub mod run_tools;
 pub mod speed;
@@ -135,6 +141,14 @@ impl Os {
             "win32" | "win" => Os::Win,
             "darwin" | "mac" => Os::Mac,
             _ => Os::Linux,
+        }
+    }
+    /// hands-settings.js handsOs: 'win', 'mac' or 'linux'.
+    pub fn key(self) -> &'static str {
+        match self {
+            Os::Win => "win",
+            Os::Mac => "mac",
+            Os::Linux => "linux",
         }
     }
     /// computerWord.
@@ -273,14 +287,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/docTools"), "Find in my documents"),
         (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
-        // More tools: the switches only change which tools are offered (tools.rs), except these three.
+        // More tools: the switches only change which tools are offered (tools.rs), except these two.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
-        (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
-        (on("/memoryRecall") && on("/memoryWhere"), "Per-project memories (memory-more.js whereOn)"),
-        (on("/memoryExpiry"), "Expiring memories"),
-        (on("/pinMessages"), "Pin messages"),
-        (on("/smartNotes"), "Auto notes"),
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
         (on("/netReview"), "Review by my other Bobs"),

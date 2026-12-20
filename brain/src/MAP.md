@@ -67,8 +67,11 @@ Lightsmith's own, not part of Bob. The model's `lookup` tool searches an install
 | `library_get.rs` | Filling the library: readers (text, Markdown, reStructuredText, HTML, CNXML, EPUB, PDF, course zips with their PDFs, Kiwix ZIM, CODATA, PubChem elements, benchmark CSV/JSON rows), the sources the app can get (`../data/knowledge-sources.json`: subject packs, MIT OCW for Engineering), downloads with curl, background jobs; GET /api/knowledge/sources, POST .../sources/get, POST /api/knowledge/packs/folder |
 | `zip.rs` `read_entry` | One file's bytes straight from a zip (EPUB pages, docs in source zips) |
 | `zip.rs` `collect`, `write_zip` | Writing a zip (the chat's Files Hand, agent/files_hand.rs): files in name order, folders kept when empty, entries over 64 bytes deflated |
+| `hands.rs` `post_packs`, `post_mytools`, `post_sandbox` | The Tools page's clicks on tool packs (add from a folder or .zip, switch, remove, Show code), on the Maker's tools (switch, Recently deleted, Show code) and Check the sandbox (hands-routes.js) |
 | `recycle.rs` `recycle_with` | Throwing things away without a Brain (the Files Hand): the computer and the way to PowerShell passed in |
 | `data/office-uno.py` | Bob's LibreOffice helper (the same file, credited in the commit), built into the chat's Office Hand (agent/office_hand.rs) and written beside the office profile when a job runs |
+| `painter_run.rs` | One picture or clip from stable-diffusion.cpp: sd-server through its native API (img_gen, vid_gen, the job poll, cancel, the file saved), sd-cli as the fallback (painter.js paint), progress and Stop; `paint` is the front door the chat's make_image and make_video use (agent/making.rs). Handoff: [../../docs/handoffs/making-tools.md](../../docs/handoffs/making-tools.md) |
+| `data/bob-audio.py` | Bob's sound-effect helper (AudioLDM 2; the same file, credited in the commit), written to the audio workshop when make_sound runs |
 | `library_embed.rs` | Search by meaning: an `Embedder` trait (Lamplight's /v1/embeddings in the app, started by `engine::Engines::start_embed` on the processor), a pack's vectors in `<pack>/meaning/` (signed bytes, length 1), nearest pieces, reciprocal rank fusion with keyword search (`search`, what every lookup calls), `knowledgeEmbedModel` (blank is off); POST /api/knowledge/packs/meaning |
 | `library_facts.rs` | Structured facts from a pack: a brain (the `ask` closure) reads each passage and writes thing, property, value, unit entries with their source; disagreements are kept and flagged; output is the `<pack>-facts` pack plus `facts.jsonl` and `conflicts.jsonl`. POST /api/knowledge/packs/facts runs it on the rented serverless endpoint (`serverless::job_target`), thinking off, a 200-passage trial or all |
 | `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
@@ -158,3 +161,16 @@ Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false s
 | `file_index/mod.rs` | The settings (`plan`), the background thread (`Service`, `shared`, `start_if_on`), the route (`get_route`) and the find_files tool (`tool`, `tool_on`) |
 | `file_index/index.rs`, `fuzzy.rs` | The index and its search: fuzzy match, typos, ranking |
 | `file_index/walk.rs`, `store.rs` | Walking the folders (only changed ones after the first walk) and the copy kept on disk |
+
+## Reminders, memory and notes (`reminders.rs`, `saving.rs`, `housekeeping.rs`, `agent/notes.rs`, `agent/recall.rs`)
+
+| Where | What |
+|---|---|
+| `reminders.rs` | The reminder timer (every 15 s, started in `lib.rs` `desk()`): due reminders become a `reminder` event (title, time, repeat, urgent, quiet), repeating ones move on to their next time (`next_repeat`: daily, weekdays, weekly, monthly, yearly), all under the one-writer lock so two brain programs never pop the same reminder |
+| `saving.rs` `one_writer` | The lock Bob's saving.js uses (`<file>.lock`, "pid ms", taken over when stale or its program is gone) |
+| `agent/run_tools.rs` | The `reminders` tool (repeats, urgent), `remember` (forget, keep until a day), `list_folder` (sort by newest or biggest), quick notes on `notice_board` |
+| `agent/notes.rs` | Quick notes and Auto notes (notes.js): note, find, take away, the notes that fit a message |
+| `agent/recall.rs` | What each message carries: pinned messages, memories that fit (per project when Per-project memories is on), Auto notes, and expired memories left out |
+| `housekeeping.rs` `drop_expired_memories`, `hk_brain.rs` | Expiring memories: lines past their day leave the memory file on the idle tick, after a backup |
+
+The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).

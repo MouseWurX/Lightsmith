@@ -69,6 +69,17 @@ fn tpl(v: Option<&Value>) -> String {
 /// Each tool's summary (the 🔧 line in the chat and its step in "How I got here").
 pub fn summary(name: &str, args: &Value) -> Built<String> {
     Ok(match name {
+        // notes.js: note, notes and unnote are Quick notes on the board.
+        "notice_board" if matches!(arg(args, "action").and_then(Value::as_str), Some("note" | "notes" | "unnote")) => {
+            let given = match args.get("content") { Some(Value::Null) | None => args.get("text"), c => c };
+            let text = if js::truthy(given) { tpl(given) } else { String::new() };
+            match arg(args, "action").and_then(Value::as_str) {
+                Some("note") => format!("{}: {}", if js::truthy(args.get("noticed")) { "noticed and noted" } else { "note" }, js::slice(&text, 80)),
+                Some("unnote") => format!("take away note {}", tpl(args.get("number"))),
+                _ if js::truthy(args.get("content")) => format!("find notes: {text}"),
+                _ => "list notes".into(),
+            }
+        }
         "notice_board" => format!("notice board: {}", tpl(arg(args, "action"))),
         "remember" => {
             let action = arg(args, "action").and_then(Value::as_str);
@@ -122,6 +133,16 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
         "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // selftools.js: the Maker's tools.
+        "make_tool" => format!("making a tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "use_my_tool" => format!("using his own tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "my_tools" => format!("his own tools: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // toolpacks.js: the packs' tools.
+        "pack_tools" => if js::truthy(args.get("pack")) { format!("Looking at the {} pack", tpl(args.get("pack"))) } else { "Listing tool packs".into() },
+        "use_pack_tool" => js::slice(&format!("{}: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("tool")) { tpl(args.get("tool")) } else { "?".into() }), 100),
+        "pack_job" => js::slice(&format!("{} job: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("job")) { tpl(args.get("job")) } else { "?".into() }), 100),
+        // hands-routines.js: `routines: ${action}${id ? ` ${id}` : ''}`.
+        "routines" => format!("routines: {}{}", tpl(args.get("action")), if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
@@ -146,6 +167,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
+        n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -160,6 +182,8 @@ pub struct Ctx<'a> {
     pub web: Option<&'a super::web::Web>,
     /// ctx.emit: the chat's events (make_chart's diagram). None where nobody reads them, as in a routine.
     pub emit: Option<&'a dyn Fn(Value)>,
+    /// brain.notesProject: the project or topic the chat is on, for an Auto note's #tag ("" for none).
+    pub notes_project: String,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -471,6 +495,17 @@ pub(crate) fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
     Some((primary, tertiary))
 }
 
+/// The order fs.readdirSync gives a folder's names in, which list_folder's newest and biggest keep for ties: libuv
+/// sorts them byte by byte (strcmp) on Linux and Mac; Windows gives NTFS's own order, names compared in capitals.
+pub(crate) fn folder_order(a: &str, b: &str) -> std::cmp::Ordering {
+    if cfg!(windows) {
+        let up = |s: &str| s.chars().flat_map(char::to_uppercase).collect::<String>();
+        up(a).cmp(&up(b)).then_with(|| a.cmp(b))
+    } else {
+        a.as_bytes().cmp(b.as_bytes())
+    }
+}
+
 struct Row {
     name: String,
     folder: bool,
@@ -478,16 +513,30 @@ struct Row {
     at: i64,
 }
 
-/// tools.js listRows with the default order (by name).
-fn list_rows(env: &Env, rows: Vec<Row>, max: usize) -> Built<String> {
-    let mut keyed = Vec::new();
-    for r in rows {
-        let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
-        keyed.push((k, r));
+/// tools.js listRows: folders by name; files by name, newest first or biggest first. By name (or no sort) the folders
+/// come first, otherwise the files. Ties keep the order the rows came in (JavaScript's sort is stable), which is the
+/// folder's own order (`folder_order`).
+fn list_rows(env: &Env, rows: Vec<Row>, sort: Option<&Value>, max: usize) -> Built<String> {
+    let by_name = |rows: Vec<Row>| -> Built<Vec<Row>> {
+        let mut keyed = Vec::new();
+        for r in rows {
+            let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
+            keyed.push((k, r));
+        }
+        keyed.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(keyed.into_iter().map(|(_, r)| r).collect())
+    };
+    let s = sort.and_then(Value::as_str);
+    let (folders, mut files): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| r.folder);
+    let folders = by_name(folders)?;
+    match s {
+        Some("newest") => files.sort_by(|a, b| b.at.cmp(&a.at)),
+        Some("biggest") => files.sort_by(|a, b| b.size.cmp(&a.size)),
+        _ => files = by_name(files)?,
     }
-    keyed.sort_by(|a, b| a.0.cmp(&b.0));
-    let (folders, files): (Vec<_>, Vec<_>) = keyed.into_iter().map(|(_, r)| r).partition(|r| r.folder);
-    let all: Vec<Row> = folders.into_iter().chain(files).collect();
+    // sort === 'name' || !sort
+    let folders_first = s == Some("name") || !js::truthy(sort);
+    let all: Vec<Row> = if folders_first { folders.into_iter().chain(files).collect() } else { files.into_iter().chain(folders).collect() };
     let shown: Vec<String> = all
         .iter()
         .take(max)
@@ -525,9 +574,6 @@ pub fn ymd(ms: i64) -> String {
 
 fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "sort").and_then(Value::as_str).is_some_and(|s| s == "newest" || s == "biggest") {
-        return unsupported("list_folder sorted by newest or biggest (ties keep the folder's own order)");
-    }
     let dir = match args.get("path").and_then(Value::as_str).ok_or_else(|| "A full file path is needed.".to_string()).and_then(|p| resolve_user_path(env, p)) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -546,7 +592,9 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Err(e) => return Ok(Err(sys_err(&e, "scandir", &dir))),
     };
     let mut rows = Vec::new();
-    for e in read.flatten() {
+    let mut ents: Vec<std::fs::DirEntry> = read.flatten().collect();
+    ents.sort_by(|a, b| folder_order(&a.file_name().to_string_lossy(), &b.file_name().to_string_lossy()));
+    for e in ents {
         let name = e.file_name().to_string_lossy().to_string();
         let folder = e.file_type().is_ok_and(|t| t.is_dir());
         if is_sensitive(env, &dir.join(&name))? {
@@ -561,7 +609,7 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
         rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
     }
-    Ok(Ok(list_rows(c.env, rows, LIST_MAX)?))
+    Ok(Ok(list_rows(c.env, rows, arg(args, "sort"), LIST_MAX)?))
 }
 
 /// The notice board's item words (tools.js itemOf).
@@ -675,8 +723,9 @@ pub fn shape_board(old_text: &str, content: &str, day: &str) -> String {
 fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let file = PathBuf::from(cfg_str(c.env, "noticeBoard"));
     let action = arg(args, "action").and_then(Value::as_str).unwrap_or("");
+    // notes.js withNotes: with Quick notes on, note, notes and unnote are the quick notes.
     if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
-        return unsupported("quick notes on the notice board (notes.js withNotes)");
+        return super::notes::run(c, args);
     }
     if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
         return unsupported("a locked notice board (Lock my chats and memory)");
@@ -859,10 +908,11 @@ pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
 fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
     let action = arg(args, "action").and_then(Value::as_str);
+    let forget_on = super::self_help::tool_on(&env.cfg, "forgetMemory");
     if matches!(action, Some("forget" | "remove" | "delete")) {
-        return unsupported("remember with action forget");
+        return forget(c, args, forget_on);
     }
-    for (on, what) in [("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
+    for (on, what) in [("/memorySources", "where each memory came from")] {
         if super::truthy(env.cfg.pointer(on)) {
             return unsupported(what);
         }
@@ -870,6 +920,15 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let fact = arg(args, "fact").map(|f| tpl(Some(f))).unwrap_or_default();
     if fact.is_empty() {
         return Ok(Err("Nothing to remember.".into()));
+    }
+    // Nov 16 read: "forget budget" became remember with the budget line as both fact and replaces, which only saves it
+    // again.
+    if forget_on {
+        if let Some(r) = arg(args, "replaces").filter(|r| js::truthy(Some(r))) {
+            if js::trim(&jsre::replace(r"^\s*-\s*", "", &tpl(Some(r)), "")).to_lowercase() == js::trim(&fact).to_lowercase() {
+                return Ok(Err("fact and replaces are the same line, so that would only save it again; nothing was removed. To forget a memory line, call remember with action forget.".into()));
+            }
+        }
     }
     if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
         return unsupported("a locked memory file (Lock my chats and memory)");
@@ -894,7 +953,10 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let recall = super::recall::recall_on(&env.cfg);
     let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| tpl(Some(p))).unwrap_or_default();
     let dated = format!("{clean} ({})", c.today);
-    let line = format!("- {}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
+    // Expiring memories (memory-more.js untilTag): "remember this for the week" keeps the line until a day.
+    let keep = arg(args, "keep").filter(|k| js::truthy(Some(k))).map(|k| tpl(Some(k))).unwrap_or_default();
+    let until = super::recall::until_tag(&env.cfg, &keep, &c.today);
+    let line = format!("- {}{until}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");
@@ -914,6 +976,7 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         }
         super::turn_changes::after_change(&file);
     }
+    let till = jsre::first(r"\d{4}-\d{2}-\d{2}", "", &until).and_then(|m| m.first().cloned().flatten()).map(|(_, d)| format!(" I'll stop reading it after {d}.")).unwrap_or_default();
     let gone = if dropped { " The earlier line it corrects is gone." } else { "" };
     let note = if clash.is_empty() {
         String::new()
@@ -921,7 +984,87 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         format!(" This may disagree with what I remembered before: {}. Ask {} which is right. If the new one is, call remember again with the same fact and replaces set to the old line, word for word. If both are true, leave them.", clash.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join("; "), super::who(&env.cfg))
     };
     let done = if recall && !project.is_empty() { format!("Remembered, in the {} memory bank.", js::trim(&project.replace(['[', ']'], ""))) } else { "Remembered.".into() };
-    Ok(Ok(format!("{done}{gone}{note}")))
+    Ok(Ok(format!("{done}{till}{gone}{note}")))
+}
+
+/// tool-gaps.js memoryMatches: the memory lines the words point at. Word for word first, then the phrase inside a
+/// line, then every meaningful word inside a line. Each with its place among the file's lines.
+fn memory_matches(text: &str, said: &str) -> Vec<(usize, String)> {
+    const STOP: &[&str] = &["the", "a", "an", "about", "my", "your", "that", "this", "memory", "memories", "entry", "line", "note", "fact", "topic", "remembered", "remember", "forget", "delete", "remove", "please", "of", "on", "for", "to", "i", "me", "it", "what", "you", "thing", "stuff", "called", "named"];
+    let squash = |t: &str| {
+        let t = jsre::replace("[‘’]", "g", &t.to_lowercase(), "'");
+        let t = jsre::replace(r"[^\p{L}\p{N}' ]+", "gu", &t, " ");
+        js::trim(&jsre::replace(r"\s+", "g", &t, " ")).to_string()
+    };
+    let len = |t: &str| t.encode_utf16().count();
+    let fact_text = super::recall::fact_text;
+    let lines: Vec<&str> = text.split('\n').collect();
+    let want = jsre::replace(r"^\s*[-*]\s*", "", said, "");
+    let want = js::trim(&jsre::replace("^[\"'“]|[\"'”]$", "g", &want, "")).to_string();
+    let items: Vec<(usize, String, String)> = lines.iter().enumerate().map(|(at, raw)| (at, raw.to_string(), fact_text(raw))).filter(|(_, raw, fact)| jsre::test(r"^\s*[-*]\s", "", raw) && len(fact) > 1).collect();
+    if want.is_empty() {
+        return Vec::new();
+    }
+    let pick = |f: &dyn Fn(&(usize, String, String)) -> bool| items.iter().filter(|i| f(i)).map(|(at, raw, _)| (*at, raw.clone())).collect::<Vec<_>>();
+    let exact = pick(&|(_, raw, fact)| squash(fact) == squash(&fact_text(&want)) || js::trim(raw) == want);
+    if !exact.is_empty() {
+        return exact;
+    }
+    let phrase = squash(&fact_text(&want));
+    let inside = if len(&phrase) >= 3 { pick(&|(_, _, fact)| squash(fact).contains(&phrase)) } else { Vec::new() };
+    if !inside.is_empty() {
+        return inside;
+    }
+    let ws: Vec<String> = squash(&want).split(' ').filter(|w| len(w) > 1 && !STOP.contains(w)).map(str::to_string).collect();
+    if ws.is_empty() {
+        return Vec::new();
+    }
+    pick(&|(_, _, fact)| {
+        let f = format!(" {} ", squash(fact));
+        ws.iter().all(|w| f.contains(&format!(" {w} ")) || f.contains(&format!(" {w}s ")) || (len(w) >= 5 && f.contains(w.as_str())))
+    })
+}
+
+/// tools.js remember with action forget (More tools, "Let Bob forget one memory"): one memory line out, kept in
+/// forgotten-memories.md in the data folder with the day, so it can be put back by hand. Nothing removed always says
+/// so, in words a reply can't read as "done".
+fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
+    let env = c.env;
+    if !on {
+        return Ok(Err("Forget a memory is off. It can be turned on in Settings, Tools, Forget a memory. Nothing was removed; say so.".into()));
+    }
+    let Some(said) = arg(args, "fact").filter(|f| js::truthy(Some(f))).map(|f| tpl(Some(f))) else {
+        return Ok(Err("Which memory? Give the line, or the words the user used for it.".into()));
+    };
+    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
+        return unsupported("a locked memory file (Lock my chats and memory)");
+    }
+    let file = PathBuf::from(cfg_str(env, "memoryFile"));
+    let who = super::who(&env.cfg);
+    crate::saving::one_writer(&file, || {
+        let before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+        let before = before.replace("\r\n", "\n");
+        let matches = memory_matches(&before, &said);
+        let fact_text = super::recall::fact_text;
+        if matches.len() == 1 {
+            let (at, gone) = &matches[0];
+            let mut lines: Vec<&str> = before.split('\n').collect();
+            lines.remove(*at);
+            save(&file, &lines.join("\n"))?;
+            let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
+            if let Some(d) = kept.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let line = format!("{} [forgotten: {}]\n", js::trim(gone), c.today);
+            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&kept).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+            return Ok(Ok(format!("Forgot this memory line: \"{}\". It's out of my memory now (a copy is kept in forgotten-memories.md in my own folder, in case {who} wants it back).", fact_text(gone))));
+        }
+        if matches.is_empty() {
+            return Ok(Err(format!("Nothing in memory matches \"{}\", so nothing was removed. Tell the user that plainly; don't say it's gone. (A chat topic is forget_topic.)", js::slice(&said, 80))));
+        }
+        let shown: Vec<String> = matches.iter().take(6).map(|(_, raw)| format!("\"{}\"", fact_text(raw))).collect();
+        Ok(Ok(format!("Nothing removed yet: {} memory lines match \"{said}\": {}. Ask {who} which one, then call remember with action forget and that line word for word.", matches.len(), shown.join("; "))))
+    })
 }
 
 /// memory-clash.js keyWords: a line's words of three letters or more, less the dates, tags and common words.
@@ -998,24 +1141,6 @@ fn reminder_time(time: &str, date: &str) -> String {
     }
 }
 
-/// A wall-clock time read as if it were UTC, in milliseconds (the reminders tool takes off the zone's offset).
-fn utc_epoch(local: &str) -> Option<i64> {
-    let m = jsre::first(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})", "", local)?;
-    let n = |i: usize| m[i].clone().map(|x| x.1).unwrap_or_default().parse::<i64>().unwrap_or(0);
-    let (y, mo, d, h, mi) = (n(1), n(2), n(3), n(4), n(5));
-    // Date.UTC rolls a month or day out of range over; the days from civil handle a month from 1 to 12.
-    if !(1..=12).contains(&mo) {
-        return None;
-    }
-    let (y2, m2) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
-    let era = y2.div_euclid(400);
-    let yoe = y2 - era * 400;
-    let doy = (153 * m2 + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + h) * 60 + mi) * 60_000)
-}
-
 /// Math.random().toString(36).slice(2, 8): six letters and digits.
 fn reminder_id() -> String {
     let b = super::live::random_bytes(6);
@@ -1024,17 +1149,13 @@ fn reminder_id() -> String {
 
 fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if super::is_true(&env.cfg, "/moreTools/repeatReminders") {
-        return unsupported("repeating reminders (Let reminders repeat)");
-    }
-    let file = PathBuf::from(cfg_str(env, "dataDir")).join("reminders.json");
+    // More tools, "Let reminders repeat": an `every` field, read as saved (cfg.moreTools?.repeatReminders === true).
+    let rep_on = env.cfg.pointer("/moreTools/repeatReminders") == Some(&Value::Bool(true));
+    let file = crate::reminders::file(&PathBuf::from(cfg_str(env, "dataDir")));
     let load = || -> Built<Vec<Value>> {
-        match std::fs::read(&file) {
-            Err(_) => Ok(Vec::new()),
-            Ok(b) => match serde_json::from_str::<Value>(String::from_utf8_lossy(&b).trim_start_matches('\u{feff}')) {
-                Ok(Value::Array(a)) => Ok(a),
-                _ => unsupported("a reminders file that won't read (saving.js sets it aside)"),
-            },
+        match crate::reminders::load(&file) {
+            Some(a) => Ok(a),
+            None => unsupported("a reminders file that won't read (saving.js sets it aside)"),
         }
     };
     let store = |list: &[Value]| save(&file, &super::file_tools::json_spaced(&Value::Array(list.to_vec()), 2));
@@ -1052,32 +1173,53 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             if time.is_empty() {
                 return Ok(Err("No time given. A to-do with no set time goes on the notice board (notice_board, action add). For a reminder, give time as local YYYY-MM-DDTHH:mm.".into()));
             }
-            let Some(wall) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
-            // zonedToEpoch: the wall-clock time in Bob's time zone, its offset taken twice so a change of clocks
-            // between the guess and the answer still lands on the right hour.
-            let guess = wall - env.zone_offset(wall)? * 60_000;
-            let at = wall - env.zone_offset(guess)? * 60_000;
+            if crate::reminders::utc_epoch(&time).is_none() {
+                return Ok(Err("Time must look like 2026-11-01T15:30".into()));
+            }
+            // zonedToEpoch in Bob's time zone. Its offset can only fail with no computer (a recording outside UTC).
+            let zoned = |local: &str| -> Built<i64> {
+                let wall = crate::reminders::utc_epoch(local).unwrap_or(0);
+                let guess = wall - env.zone_offset(wall)? * 60_000;
+                Ok(wall - env.zone_offset(guess)? * 60_000)
+            };
+            let at = zoned(&time)?;
             if at < c.now - 60_000 {
                 return Ok(Err("That time has already passed.".into()));
             }
-            if arg(args, "every").is_some_and(|e| js::truthy(Some(e))) {
-                return Ok(Err("Repeating reminders are off. They're in Settings, How Bob works, 🧰 More tools: \"Let reminders repeat\". Set a one-off one, and say so.".into()));
+            let every = arg(args, "every").filter(|e| js::truthy(Some(e)));
+            let rep = every.and_then(Value::as_str).filter(|e| rep_on && crate::reminders::REPEATS.contains(e)).map(str::to_string);
+            if every.is_some() && rep.is_none() && !rep_on {
+                return Ok(Err("Repeating reminders are off. They can be turned on in Settings, Tools, Repeating reminders. Set a one-off one, and say so.".into()));
             }
             let urgent = matches!(args.get("urgent"), Some(Value::Bool(true))) || args.get("urgent").and_then(Value::as_str) == Some("true");
             let mut r = json!({ "id": reminder_id(), "at": at, "local": time, "text": js::slice(&text, 300) });
+            if let Some(e) = &rep {
+                r["every"] = json!(e);
+            }
             if urgent {
                 r["urgent"] = json!(true);
             }
-            let mut list = load()?;
-            list.push(r.clone());
-            store(&list)?;
-            Ok(Ok(format!("Reminder {} set for {}{}: {}", r["id"].as_str().unwrap_or(""), time, if urgent { " (urgent)" } else { "" }, r["text"].as_str().unwrap_or(""))))
+            // A weekday or weekend reminder starts on the first such day from the time asked.
+            if let Some(e) = &rep {
+                let first = crate::reminders::first_repeat(&time, e).unwrap_or_else(|| time.clone());
+                r["at"] = json!(zoned(&first)?);
+                r["local"] = json!(first);
+            }
+            // Item 231: read, change and save as one step, so a reminder added by another program isn't lost.
+            crate::saving::one_writer(&file, || -> Built<()> {
+                let mut list = load()?;
+                list.push(r.clone());
+                store(&list)
+            })?;
+            Ok(Ok(format!("Reminder {} set for {}{}{}: {}", r["id"].as_str().unwrap_or(""), r["local"].as_str().unwrap_or(""), rep.as_ref().map(|e| format!(", then every {e}")).unwrap_or_default(), if urgent { " (urgent)" } else { "" }, r["text"].as_str().unwrap_or(""))))
         }
         Some("cancel") => {
             let plain = |x: &str| js::trim(&jsre::replace(r"[\s -⁯]+", "g", &x.to_lowercase(), " ")).to_string();
             let id = s("id");
-            let mut list = load()?;
             let str_of = |r: &Value, k: &str| r.get(k).map(|v| tpl(Some(v))).unwrap_or_default();
+            // Item 231: the pick and the save are one step (another program may be changing the list).
+            let gone = crate::saving::one_writer(&file, || -> Built<Option<Value>> {
+            let mut list = load()?;
             let mut at = list.iter().position(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()) && args.get("id").is_some_and(Value::is_string));
             if at.is_none() && plain(&id).chars().count() >= 4 {
                 let said = plain(&id);
@@ -1094,9 +1236,12 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
                     at = Some(hits[0]);
                 }
             }
-            let Some(i) = at else { return Ok(Err("No reminder with that id or those words. Call reminders with action list to see the ids.".into())) };
+            let Some(i) = at else { return Ok(None) };
             let gone = list.remove(i);
             store(&list)?;
+            Ok(Some(gone))
+            })?;
+            let Some(gone) = gone else { return Ok(Err("No reminder with that id or those words. Call reminders with action list to see the ids.".into())) };
             Ok(Ok(format!("Cancelled reminder {} ({}): {}", str_of(&gone, "id"), str_of(&gone, "local"), str_of(&gone, "text"))))
         }
         _ => {

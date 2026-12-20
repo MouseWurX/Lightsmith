@@ -148,6 +148,25 @@ fn backup_memory(b: &Brain, cfg: &Value) {
     }
 }
 
+/// housekeeping.js dropExpiredMemories ("Expiring memories"): the lines whose [until: day] has passed leave the memory
+/// file, a copy of the old file going to the Recycle Bin first. Bob already stopped reading them that day; this only
+/// keeps the file tidy. How many went.
+pub fn drop_expired_memories(b: &Brain, cfg: &Value, today: &str) -> usize {
+    if !crate::agent::recall::expiry_on(cfg) {
+        return 0;
+    }
+    let Some(text) = read_memory(cfg) else { return 0 };
+    let (kept, gone) = crate::agent::recall::drop_expired(&text, today);
+    if gone.is_empty() {
+        return 0;
+    }
+    backup_memory(b, cfg);
+    write_memory(cfg, &kept, "");
+    let n = gone.len();
+    crate::logbook::log(cfg, "housekeeping", &format!("{n} memor{} ran out and left the memory file", if n == 1 { "y" } else { "ies" }));
+    n
+}
+
 // ---- Forgetting a topic ------------------------------------------------------------------------------------------
 
 fn find_topic(b: &Brain, id: &str) -> Option<Value> {
