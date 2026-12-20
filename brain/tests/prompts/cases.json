@@ -6456,6 +6456,55 @@
           "content": "The script is dangerous: it hides a download-and-run command. The email is a fake from a look-alike address. The clean copy is beach-clean.jpg, without the GPS or camera details."
         }
       ]
+    },
+    "apps-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "apps": {
+            "on": true
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Open a terminal app for me.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "open_app",
+              "arguments": {
+                "name": "Terminal"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I can't open Terminal: terminals are off limits to the Apps hand. Commands go through the Run Hand instead."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "app_look",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "All right, I won't look at your windows."
+        }
+      ]
     }
   }
 }

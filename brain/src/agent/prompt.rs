@@ -158,7 +158,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &super::hands_run::hands_prompt(env, hat.is_some())?;
     }
     if let Some(groups) = desk {
-        // brain-words.js realPcPrompt: the Apps hand's own reason it is off (refused by check_settings when on).
+        // brain-words.js realPcPrompt: the Apps hand's words to drive while it is on, else its own reason it is off.
         let pc = if cfg.get("userName").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { words::REAL_PC_HANDS_OFF } else { words::REAL_PC_HANDS_OFF_NO_NAME };
         let os = match env.os {
             super::Os::Win => "win",
@@ -166,7 +166,13 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
             super::Os::Linux => "linux",
         };
         let off_text = if pc == words::REAL_PC_HANDS_OFF { "Hands are off in Settings. {{WHO}} can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." } else { "Hands are off in Settings. The user can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." };
-        prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
+        if crate::hands::hand_on(cfg, "apps", os) {
+            // The Apps Hand on: the same first part, then the words to drive (apps_hand.rs real_pc_on).
+            let base = pc.split(" Driving apps").next().unwrap_or(pc);
+            prompt += &fill(&super::apps_hand::real_pc_on(base, &super::who(cfg), super::tools::free_on(cfg)));
+        } else {
+            prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
+        }
         prompt += &groups.toolbox_prompt();
     }
     // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).

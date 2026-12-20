@@ -25,6 +25,7 @@ pub mod handoff;
 pub mod files_hand;
 pub mod office_hand;
 pub mod mcp_hand;
+pub mod apps_hand;
 pub mod hands_run;
 pub mod hats;
 pub mod house;
