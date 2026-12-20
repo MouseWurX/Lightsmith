@@ -630,8 +630,9 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
                 let mut f = f.clone();
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock, mcp-servers.json the time an app's tools were
+                // read (Date.now, not the frozen clock): kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "mcp-servers.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -785,7 +786,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
+    // A connected-app case starts its app (a Node script) the same way.
+    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.pointer("/settings/hands/mcp/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);

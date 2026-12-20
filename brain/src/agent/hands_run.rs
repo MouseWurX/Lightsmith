@@ -5,7 +5,7 @@
 // first 5,000 and the last 20,000 characters (cap_output), and on Windows the Visual Studio 2022 CMake and MSBuild
 // folders are put on PATH for a run (vs_paths).
 //
-// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs) and "Work without asking". Another Hand switched on, "Allow this here for today"
+// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs), the Connected apps Hand (mcp_hand.rs) and "Work without asking". Another Hand switched on, "Allow this here for today"
 // and commands kept off the internet (Strict offline commands, No internet) are refused by name (mod.rs
 // check_settings), so nothing runs in a way Node wouldn't.
 
@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The Hands this port runs. Any other one switched on is refused by name (mod.rs check_settings).
-pub const PORTED: &[&str] = &["files", "run", "office", "schedules"];
+pub const PORTED: &[&str] = &["files", "run", "office", "schedules", "mcp"];
 
 /// hands-run.js MAX_OUT: characters of output kept while it runs (the chat gets all of it live).
 const MAX_OUT: usize = 400_000;
@@ -110,11 +110,12 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     if hat {
         return Ok(format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}"));
     }
-    // The Sort, Security, browser, connected apps, tool packs and own tools parts are empty while only the Files, Run
-    // and Office Hands are on (refused above otherwise).
+    // The Sort, Security, browser, tool packs and own tools parts are empty while only the ported Hands
+    // are on (refused above otherwise).
     let files = super::files_hand::prompt_part(env)?;
     let office = super::office_hand::prompt_part(env)?;
-    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{office}{ask_line}{real_line}{off_line}"))
+    let mcp = super::mcp_hand::prompt_part(cfg, os);
+    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{office}{mcp}{ask_line}{real_line}{off_line}"))
 }
 
 /// hands.js limitsLine: the hard limits the user switched off, by their Settings names.

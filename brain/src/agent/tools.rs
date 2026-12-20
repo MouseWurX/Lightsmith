@@ -443,16 +443,20 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
         if g.tools.is_empty() {
             continue;
         }
-        // The made tools, the connected apps and the tool packs are named in their groups (selftools.js makerWords,
-        // mcp.js mcpWords, toolpacks.js packsWords); only empty lists are ported.
+        // The made tools and the tool packs are named in their groups (selftools.js makerWords, toolpacks.js
+        // packsWords); only empty lists are ported. The connected apps are named in theirs (mcp_hand.rs group_words).
         let listed = match g.id.as_str() {
             "maker" => !crate::hands::list_tools(cfg, false).is_empty(),
-            "mcp" => !crate::hands::load_servers(cfg).is_empty(),
             "packs" => !crate::hands::packs(cfg).is_empty(),
             _ => false,
         };
         if listed {
             return unsupported(format!("the {} group with things in its list (their names go in its words)", g.id));
+        }
+        if g.id == "mcp" {
+            let (what, words) = super::mcp_hand::group_words(cfg);
+            g.what = what;
+            g.words = (words, "i".into());
         }
         if g.id == "pictures" {
             let named: Vec<&str> = g.tools.iter().filter_map(|n| PICTURE_WHAT.iter().find(|p| p.0 == n).map(|p| p.0)).collect();

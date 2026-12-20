@@ -3256,7 +3256,10 @@ impl Live<'_> {
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand;
+        let mcp_hand = name == "mcp_use";
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand;
+        // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
+        let mut mcp_pick: Option<String> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3290,6 +3293,12 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if mcp_hand {
+                super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
+                    mcp_pick = Some(c.tool);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
             } else if schedules_hand {
                 super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
@@ -3330,6 +3339,7 @@ impl Live<'_> {
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
+                "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3446,6 +3456,10 @@ impl Live<'_> {
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
+            n if super::mcp_hand::TOOLS.contains(&n) => super::mcp_hand::run(&env, n, &args, self.stop, mcp_pick.take(), (self.now)())?.map(|(text, saved)| {
+                self.made_now = saved;
+                text
+            }),
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
