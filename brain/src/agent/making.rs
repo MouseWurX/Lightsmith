@@ -1082,10 +1082,12 @@ mod tests {
     #[test]
     fn save_to_points_where_node_does() {
         let cfg = json!({ "innDir": "/inn" });
-        assert_eq!(where_to(&cfg, "~/Pictures/logo.png", "a.png", "/home/u"), Some(PathBuf::from("/home/u/Pictures/logo.png")));
-        assert_eq!(where_to(&cfg, "logo.png", "a.png", "/home/u"), Some(PathBuf::from("/inn/documents/logo.png")));
-        assert_eq!(where_to(&cfg, "Pictures/", "a.png", "/home/u"), Some(PathBuf::from("/home/u/Pictures/a.png")));
-        assert_eq!(where_to(&cfg, "/tmp/out", "a.png", "/home/u"), Some(PathBuf::from("/tmp/out/a.png")));
+        // A whole path as path.resolve writes it on this system (Windows puts the drive in front).
+        let at = |p: &str| Some(js::resolve(Path::new(p)));
+        assert_eq!(where_to(&cfg, "~/Pictures/logo.png", "a.png", "/home/u"), at("/home/u/Pictures/logo.png"));
+        assert_eq!(where_to(&cfg, "logo.png", "a.png", "/home/u"), at("/inn/documents/logo.png"));
+        assert_eq!(where_to(&cfg, "Pictures/", "a.png", "/home/u"), at("/home/u/Pictures/a.png"));
+        assert_eq!(where_to(&cfg, "/tmp/out", "a.png", "/home/u"), at("/tmp/out/a.png"));
         assert_eq!(where_to(&cfg, " ", "a.png", "/home/u"), None);
     }
 
