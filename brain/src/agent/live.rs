@@ -3222,6 +3222,15 @@ impl Live<'_> {
     }
 
     /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
+    /// hands-apps.js onEvent "stopped": the user took back the mouse during this job, so the chat says so and the
+    /// job's "Allow the rest" for apps ends (apps_hand.rs refuses the rest of the job itself).
+    fn apps_took_back(&mut self) {
+        if let Some(why) = super::apps_hand::took_back(&self.job) {
+            self.answers.all.retain(|g| !g.starts_with("apps-"));
+            self.emit(json!({ "type": "apps-stopped", "why": why }));
+        }
+    }
+
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -3257,7 +3266,10 @@ impl Live<'_> {
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
         let mcp_hand = name == "mcp_use";
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand;
+        let apps_hand = super::apps_hand::TOOLS.contains(&name.as_str());
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || apps_hand;
+        // What the Apps Hand's check found, for its run (hands-apps.js ctx.appsOpen, appsWindow, appsTarget...).
+        let mut apps_pick: Option<super::apps_hand::Picked> = None;
         // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
         let mut mcp_pick: Option<String> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
@@ -3299,6 +3311,15 @@ impl Live<'_> {
                     extra = c.extra;
                     Some(file_tools::Need { text: c.text, diff: None })
                 })
+            } else if apps_hand {
+                let turn_text = self.desk.inner.st.lock().unwrap().queue.iter().find(|j| j.id == self.job).map(|j| j.text.clone()).unwrap_or_default();
+                let r = super::apps_hand::check(&env, &name, &args, self.stop, &self.job, &turn_text, (self.now)())?.map(|c| {
+                    apps_pick = Some(c.picked);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                });
+                self.apps_took_back();
+                r
             } else if schedules_hand {
                 super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
@@ -3340,6 +3361,7 @@ impl Live<'_> {
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
+                n if apps_hand => Some(super::apps_hand::approval_group(n, &args)),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3460,6 +3482,17 @@ impl Live<'_> {
                 self.made_now = saved;
                 text
             }),
+            n if apps_hand => {
+                let streak = self.answers.all.contains(&super::apps_hand::approval_group("app_act", &args));
+                let r = super::apps_hand::run(&env, n, &args, self.stop, &self.job, apps_pick.take(), streak, (self.now)())?.map(|(text, events)| {
+                    for ev in events {
+                        self.emit(ev);
+                    }
+                    text
+                });
+                self.apps_took_back();
+                r
+            }
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

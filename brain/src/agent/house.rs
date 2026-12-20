@@ -47,6 +47,14 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),
+    // apps_hand.rs: the Apps Hand's words without Bob's persona; the card says what is in control.
+    ("can send things off your replicant matrix (your computer)", "can send things off this computer"),
+    ("That's Bob's own window. Bob never clicks his own buttons.", "That's Lightsmith's own window. It never clicks its own buttons."),
+    ("A red bar shows while Bob drives; move the mouse or press Esc to stop him.", "A red bar shows while Lightsmith is in control; move the mouse or press Esc to stop it."),
+    (" so Bob's eyes brain can answer: ", " so a vision model can answer: "),
+    ("your eyes brain answers from a picture", "a vision model answers from a picture"),
+    ("no eyes brain is in its slot (Settings, Brains, \"Seeing pictures\"), so Bob can't check his work by looking; ", "no model is picked for \"Seeing pictures\" (Settings, Models), so the result can't be checked by looking; "),
+    (" can equip a vision brain there", " can pick a vision model there"),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
 ];

@@ -5,7 +5,7 @@
 // first 5,000 and the last 20,000 characters (cap_output), and on Windows the Visual Studio 2022 CMake and MSBuild
 // folders are put on PATH for a run (vs_paths).
 //
-// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs), the Connected apps Hand (mcp_hand.rs) and "Work without asking". Another Hand switched on, "Allow this here for today"
+// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs), the Connected apps Hand (mcp_hand.rs), the Open and use apps Hand (apps_hand.rs; no part of its own in the Hands line) and "Work without asking". Another Hand switched on, "Allow this here for today"
 // and commands kept off the internet (Strict offline commands, No internet) are refused by name (mod.rs
 // check_settings), so nothing runs in a way Node wouldn't.
 
@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The Hands this port runs. Any other one switched on is refused by name (mod.rs check_settings).
-pub const PORTED: &[&str] = &["files", "run", "office", "schedules", "mcp"];
+pub const PORTED: &[&str] = &["files", "run", "office", "schedules", "mcp", "apps"];
 
 /// hands-run.js MAX_OUT: characters of output kept while it runs (the chat gets all of it live).
 const MAX_OUT: usize = 400_000;
