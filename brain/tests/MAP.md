@@ -6,7 +6,7 @@ against fakes on this computer, never the internet or the real machine.
 | File | What it checks |
 |---|---|
 | `parity.rs` | Every API answer equals Bob's Node brain on the same home folder (`homes/`, `golden/`). |
-| `prompts.rs` | Every request the agent sends to the model server, rebuilt from a recorded chat, byte for byte (`prompts/cases.json`, `golden/prompts/`). Also the chat memory tests: `a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk`, `a_turn_too_big_for_its_memory_sets_old_results_aside`. |
+| `prompts.rs` | Every request the agent sends to the model server, rebuilt from a recorded chat, byte for byte (`prompts/cases.json`, `golden/prompts/`). Also the chat memory tests: `a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk`, `a_turn_too_big_for_its_memory_sets_old_results_aside`. Recorded tool results and saved chats get Lightsmith's wording (agent/house.rs) before replay. |
 | `live.rs` | The live chat loop (`agent::live`) against the same recordings: requests, events, saved chats, the older file, Undo records. Deliberate differences from Node: `deliberate` (thinking on Max), `CHUNK_TRIM` (chat trimmed in chunks). |
 | `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
 | `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
