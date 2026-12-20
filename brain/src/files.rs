@@ -48,7 +48,7 @@ pub fn encode_uri_component(s: &str) -> String {
 }
 
 /// decodeURIComponent, or None where Node throws "URI malformed".
-fn decode_uri_component(s: &str) -> Option<String> {
+pub(crate) fn decode_uri_component(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -93,7 +93,7 @@ fn norm(m: &Machine, p: &str) -> String {
 }
 
 /// config.js findOutput: the first output folder that has a file of that name, else the painter's folder.
-fn find_output(cfg: &Value, m: &Machine, name: &str) -> PathBuf {
+pub(crate) fn find_output(cfg: &Value, m: &Machine, name: &str) -> PathBuf {
     let base = basename(name);
     for d in output_dirs(cfg, m) {
         let f = Path::new(&d).join(&base);

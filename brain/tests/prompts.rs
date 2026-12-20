@@ -110,10 +110,41 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
         };
         std::fs::write(f, text).unwrap();
     }
+    // Pictures seeded from base64 (pictures on the reference shelf).
+    for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
+        let f = home.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, from_base64(b64.as_str().unwrap_or(""))).unwrap();
+    }
     let file = root.join("config.json");
     std::fs::write(&file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
     let h = Home::new(file, Some(home), &cfg);
     (cfg, h)
+}
+
+/// Standard base64 back to bytes (a seeded picture).
+fn from_base64(s: &str) -> Vec<u8> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let bits: Vec<u8> = s.bytes().filter_map(val).collect();
+    let mut out = Vec::new();
+    for c in bits.chunks(4) {
+        let n = c.iter().enumerate().fold(0u32, |a, (i, v)| a | (*v as u32) << (18 - 6 * i));
+        out.push((n >> 16) as u8);
+        if c.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if c.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    out
 }
 
 /// Where two request bodies first differ, for the failure message.
@@ -148,9 +179,25 @@ struct Replay<'a, 's> {
     stopped: bool,
     /// The chat's tool groups kept from its last messages, through the case's turns.
     sticky: &'a mut flow::Sticky,
+    /// The pictures attached to the turn's message (ids on the shelf), the shelf's folder, and the brains that see.
+    refs: Vec<Value>,
+    inn: PathBuf,
+    vision: Vec<String>,
 }
 
 impl Driver for Replay<'_, '_> {
+    fn pics(&self) -> Vec<Value> {
+        lightsmith_brain::agent::pictures::pics_of(&self.inn, &self.refs)
+    }
+    fn pic_base64(&self, r: &Value) -> Option<String> {
+        lightsmith_brain::refs::base64_of(&self.inn, r)
+    }
+    fn seen(&mut self, id: &str, text: &str) {
+        lightsmith_brain::refs::set_seen(&self.inn, id, text);
+    }
+    fn sees(&self, model: &str) -> bool {
+        self.vision.iter().any(|m| m == model)
+    }
     fn sticky(&self) -> Vec<String> {
         self.sticky.groups()
     }
@@ -238,9 +285,18 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         }
         // Every brain slot runs Qwen 4 (a Review slot brain too), so each step is checked for its effort.
         if let Some(m) = case["settings"]["models"].as_object_mut() {
-            for v in m.values_mut() {
-                if v.as_str().is_some_and(|s| !s.is_empty()) {
+            for (k, v) in m.iter_mut() {
+                // The eyes brain stays as recorded: its request is compared byte for byte.
+                if k != "eyes" && v.as_str().is_some_and(|s| !s.is_empty()) {
                     *v = Value::from("qwen4-35b-a3b");
+                }
+            }
+        }
+        // A brain that sees pictures is the same brain under its new name.
+        if let Some(v) = case.get_mut("vision").and_then(Value::as_array_mut) {
+            for m in v.iter_mut() {
+                if m.as_str() == Some(model.as_str()) {
+                    *m = Value::from("qwen4-35b-a3b");
                 }
             }
         }
@@ -259,7 +315,8 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         home_dir: "<HOME>/home".into(),
         ram_total: 32 << 30,
         ram_free: 20 << 30,
-        can: Can::default(),
+        // The workshop is usable when it is switched on (setup.rs capabilities), as on the recording's computer.
+        can: Can { workshop: case.pointer("/settings/workshop/enabled") == Some(&Value::Bool(true)), ..Can::default() },
         max_ctx: None,
         meaning_groups: Vec::new(),
         recalled: String::new(),
@@ -285,7 +342,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
             script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool"));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
-            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());
             match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
                 Ok(()) => {}
@@ -295,8 +352,16 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
-                let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                let Some(g) = sent.get(k) else { if std::env::var("LS_DEBUG").is_ok() { for x in &sent { eprintln!("SENT {} tools {}: {}", x["model"], x["tools"].as_array().map_or(0, Vec::len), x["messages"].as_array().unwrap().iter().skip(1).map(|m| format!("{}: {}", m["role"], m["content"].to_string().chars().take(160).collect::<String>())).collect::<Vec<_>>().join("\n   ")); } } return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
                 let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                // The eyes brain's request (another brain, not the chat brain) is compared as it is.
+                if qwen4 && g["model"] != "qwen4-35b-a3b" {
+                    if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
+                        return Err(format!("{name} turn {i}, request {k}: {}", first_difference(w, g)));
+                    }
+                    matched += 1;
+                    continue;
+                }
                 if qwen4 {
                     qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     matched += 1;
@@ -308,6 +373,10 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
                     continue;
                 }
                 if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
+                    if std::env::var("LS_DEBUG").is_ok() {
+                        let names = |v: &Value| v["tools"].as_array().map(|a| a.iter().map(|t| t["function"]["name"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>()).unwrap_or_default();
+                        eprintln!("TOOLS want {:?}\n      got  {:?}", names(w), names(g));
+                    }
                     return Err(format!("{name} turn {i}, request {k}: {}", first_difference(w, g)));
                 }
                 matched += 1;
@@ -461,13 +530,13 @@ fn unported_settings_and_groups_are_refused() {
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
-    // The job slots run (the Coding slot set by the first-run setup no longer stops every turn); Seeing pictures waits
-    // for pictures sent to the brain.
+    // The job slots run (the Coding slot set by the first-run setup no longer stops every turn), and so does Seeing
+    // pictures.
     let mut slots = cfg.clone();
     slots["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "tinker": "qwen3-coder:30b", "reviewer": "qwen3.6:35b", "ledger": "a", "scout": "b", "painter": "c", "housekeeping": "d" });
     assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
     slots["models"]["eyes"] = Value::from("gemma4:e4b");
-    assert_eq!(run(&env(slots), "Hello Bob"), Err("not ported yet: a brain in the eyes slot".into()));
+    assert_eq!(run(&env(slots), "Hello Bob"), Ok(1));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
