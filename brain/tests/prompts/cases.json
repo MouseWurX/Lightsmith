@@ -6861,6 +6861,415 @@
         }
       ]
     },
+    "make-image": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "turns": [
+        {
+          "text": "Draw me a picture of a red fox in the snow",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "a red fox standing in fresh snow, soft winter light"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is your fox."
+        }
+      ]
+    },
+    "make-image-save": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "turns": [
+        {
+          "text": "Make a logo of a lighthouse and save it as lighthouse.png",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "simple flat logo of a lighthouse, two colours",
+                "save_to": "lighthouse.png"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved the lighthouse logo as lighthouse.png in your documents."
+        }
+      ]
+    },
+    "make-video": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": {
+              "diffusionModel": "<HOME>/home/painter-models/wan.gguf",
+              "vae": "<HOME>/home/painter-models/wan-vae.safetensors",
+              "steps": 10
+            },
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE",
+        "painter-models/wan.gguf": "GGUF",
+        "painter-models/wan-vae.safetensors": "VAE"
+      },
+      "turns": [
+        {
+          "text": "Make a short clip of waves rolling onto a beach",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_clip",
+              "name": "make_video",
+              "arguments": {
+                "prompt": "waves rolling onto a sandy beach, slow pan",
+                "seconds": 2
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is the clip."
+        }
+      ]
+    },
+    "make-sound": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "audio": {
+          "python": "<NODE>",
+          "script": "<FAKE>/fake-sfx.mjs"
+        }
+      },
+      "turns": [
+        {
+          "text": "Make a sound effect of a creaking door",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_sfx",
+              "name": "make_sound",
+              "arguments": {
+                "prompt": "heavy wooden door creaking open",
+                "seconds": 3
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is the creaking door."
+        }
+      ]
+    },
+    "make-music": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "audio": {
+          "aceUrl": "<ACE>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Write me a short instrumental song about rain",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_song",
+              "name": "make_music",
+              "arguments": {
+                "prompt": "lo-fi, calm, piano, rain sounds, 80 bpm",
+                "seconds": 20,
+                "title": "Rain on the Window"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is Rain on the Window, a calm lo-fi piece."
+        }
+      ]
+    },
+    "make-image-shelf": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "inn/references/refs.json": [
+          {
+            "id": "a1b2c3d4",
+            "name": "Chat picture 2026-03-14 06:20",
+            "kind": "chat",
+            "notes": "",
+            "file": "a1b2c3d4.png",
+            "added": "2026-03-14",
+            "width": 1,
+            "height": 1,
+            "turn": 1
+          },
+          {
+            "id": "e5f6a7b8",
+            "name": "Mia",
+            "kind": "character",
+            "notes": "red scarf, always smiling",
+            "file": "e5f6a7b8.jpg",
+            "added": "2026-03-10",
+            "width": 1,
+            "height": 1,
+            "turn": 1,
+            "seen": "A girl with short black hair and a red scarf, drawn in a soft watercolour style."
+          }
+        ],
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "pictures": {
+        "inn/references/a1b2c3d4.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "inn/references/e5f6a7b8.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+      },
+      "turns": [
+        {
+          "text": "Paint Mia walking on a beach",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "Mia walking on a sandy beach at sunset",
+                "reference": [
+                  "Mia"
+                ],
+                "mode": "start_from"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is Mia on the beach."
+        }
+      ]
+    },
+    "make-image-attached": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "vision": [
+        "qwen3.6:27b"
+      ],
+      "hardware": {
+        "freeGB": 500
+      },
+      "files": {
+        "inn/references/refs.json": [
+          {
+            "id": "a1b2c3d4",
+            "name": "Chat picture 2026-03-14 06:20",
+            "kind": "chat",
+            "notes": "",
+            "file": "a1b2c3d4.png",
+            "added": "2026-03-14",
+            "width": 1,
+            "height": 1,
+            "turn": 1
+          },
+          {
+            "id": "e5f6a7b8",
+            "name": "Mia",
+            "kind": "character",
+            "notes": "red scarf, always smiling",
+            "file": "e5f6a7b8.jpg",
+            "added": "2026-03-10",
+            "width": 1,
+            "height": 1,
+            "turn": 1,
+            "seen": "A girl with short black hair and a red scarf, drawn in a soft watercolour style."
+          }
+        ],
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "pictures": {
+        "inn/references/a1b2c3d4.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "inn/references/e5f6a7b8.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+      },
+      "turns": [
+        {
+          "text": "Make this picture brighter",
+          "effort": "low",
+          "refs": [
+            "a1b2c3d4"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "make it brighter"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I need a picture editor for that."
+        }
+      ]
+    },
     "reminders-repeat": {
       "settings": {
         "userName": "Sam",

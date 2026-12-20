@@ -33,6 +33,7 @@ pub mod notes;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod making;
 pub mod pictures;
 pub mod prompt;
 pub mod remote;
