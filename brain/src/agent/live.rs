@@ -745,6 +745,8 @@ struct Inner {
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
     mem_project: Mutex<HashMap<String, String>>,
+    /// brain.notesProject: the project or topic the last message was on, for an Auto note's #tag (recall.rs).
+    notes_project: Mutex<String>,
     /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
     look_cache: Mutex<super::job_helps::LookCache>,
     /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
@@ -765,7 +767,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1705,14 +1707,18 @@ impl Desk {
         let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
-            // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
-            env.recalled = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap());
-            live.env = Some(env.clone());
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
             if env.machine.is_some() {
                 clock.zone = env.zone();
                 clock.offset = Some(env.zone_offset(started)?);
             }
+            // brain-chats.js recall: the pinned messages, the chat's summary, the topic notes, the memory lines and the
+            // quick notes that fit, in the turn note.
+            let today = clock.today_if(super::recall::expiry_on(&env.cfg))?;
+            let (recalled, notes_project) = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today);
+            env.recalled = recalled;
+            *self.inner.notes_project.lock().unwrap() = notes_project;
+            live.env = Some(env.clone());
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         // brain-turns.js: notes the job never read are said, so they aren't lost.
@@ -3382,7 +3388,8 @@ impl Live<'_> {
         // The tool's own events (make_chart's diagram), caught to be kept with the answer and then sent on.
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
-        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch) };
+        let notes_project = self.desk.inner.notes_project.lock().unwrap().clone();
+        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch), notes_project };
         // Bob PR 489 (Milestone 10): the same read of a file that hasn't changed since answers a short note. Lightsmith
         // keys it on everything that picks the piece (line, part, find), where Bob's key left part and find out and so
         // answered the note for the next part of the same file.
@@ -3458,6 +3465,14 @@ impl Live<'_> {
             }
             _ => run_tools::run(&ctx, &name, &args)?,
         };
+        // Per-project memories (brain-chats.js noteWhereWorking): a tool that worked on a file in one project's folder
+        // makes that the chat's project, so its memory bank comes back on the next message.
+        if super::recall::where_on(&env.cfg) && !self.session.is_empty() {
+            let p = super::recall::project_of_call(&env.cfg, &args);
+            if !p.is_empty() {
+                self.desk.inner.mem_project.lock().unwrap().insert(self.session.clone(), p);
+            }
+        }
         for ev in caught.take() {
             self.media_event(ev, &name);
         }

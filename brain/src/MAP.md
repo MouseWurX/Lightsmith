@@ -158,3 +158,16 @@ Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false s
 | `file_index/mod.rs` | The settings (`plan`), the background thread (`Service`, `shared`, `start_if_on`), the route (`get_route`) and the find_files tool (`tool`, `tool_on`) |
 | `file_index/index.rs`, `fuzzy.rs` | The index and its search: fuzzy match, typos, ranking |
 | `file_index/walk.rs`, `store.rs` | Walking the folders (only changed ones after the first walk) and the copy kept on disk |
+
+## Reminders, memory and notes (`reminders.rs`, `saving.rs`, `housekeeping.rs`, `agent/notes.rs`, `agent/recall.rs`)
+
+| Where | What |
+|---|---|
+| `reminders.rs` | The reminder timer (every 15 s, started in `lib.rs` `desk()`): due reminders become a `reminder` event (title, time, repeat, urgent, quiet), repeating ones move on to their next time (`next_repeat`: daily, weekdays, weekly, monthly, yearly), all under the one-writer lock so two brain programs never pop the same reminder |
+| `saving.rs` `one_writer` | The lock Bob's saving.js uses (`<file>.lock`, "pid ms", taken over when stale or its program is gone) |
+| `agent/run_tools.rs` | The `reminders` tool (repeats, urgent), `remember` (forget, keep until a day), `list_folder` (sort by newest or biggest), quick notes on `notice_board` |
+| `agent/notes.rs` | Quick notes and Auto notes (notes.js): note, find, take away, the notes that fit a message |
+| `agent/recall.rs` | What each message carries: pinned messages, memories that fit (per project when Per-project memories is on), Auto notes, and expired memories left out |
+| `housekeeping.rs` `drop_expired_memories`, `hk_brain.rs` | Expiring memories: lines past their day leave the memory file on the idle tick, after a backup |
+
+The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).

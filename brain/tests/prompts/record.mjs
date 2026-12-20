@@ -72,7 +72,8 @@ async function recordCase(name, c) {
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
-    const cfg = { ...example, ...(c.settings || {}) };
+    // <HOME> in a setting (a project's folder) is the temp folder too.
+    const cfg = { ...example, ...JSON.parse(JSON.stringify(c.settings || {}).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1))) };
     cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
     fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
     const home = path.join(tmp, 'home');
@@ -84,7 +85,8 @@ async function recordCase(name, c) {
       fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
-      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
+      // fileTimes: a day of its own for one file (list_folder sorted by newest).
+      const at = new Date(Date.parse(c.fileTimes?.[rel] || c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');

@@ -1220,7 +1220,7 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
     // free-page searches; its signal is never aborted.
     let mut web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
     web.key = crate::agent::web::brain_keys(b);
-    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None };
+    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None, notes_project: String::new() };
     let mut text = match run_tools::run(&ctx, name, args) {
         Ok(Ok(t)) => t,
         Ok(Err(m)) => format!("Error: {m}"),

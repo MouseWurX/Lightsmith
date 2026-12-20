@@ -34,6 +34,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
@@ -130,6 +131,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
 | `core/src/proxy.rs` | Streams every other request to the brain and back. |
+| `core/src/relay.rs` | While the Rust agent answers /api/events, passes Node's reminder events on to the window. |
 | `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
 
 ## Brain (`brain/`)

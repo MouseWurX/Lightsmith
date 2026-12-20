@@ -43,6 +43,11 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
+    ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
+    ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
+    ("pins-recall", "pinned messages are read by the live desk at each message (brain-chats.js recall)"),
+    ("quick-notes-auto", "Auto notes are read by the live desk at each message (brain-chats.js recall)"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
@@ -268,8 +273,10 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
-            let history = chats[i].as_array().cloned().unwrap_or_default();
-            script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Bob's chats, in Lightsmith's wording (agent/house.rs), as the requests are compared.
+            let lw = |v: Option<&Value>| lightsmith_brain::agent::house::value_as_lightsmith(v.unwrap_or(&Value::Null)).as_array().cloned().unwrap_or_default();
+            let history = lw(chats.get(i));
+            script.results = lw(chats.get(i + 1));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
             let (mut msgs, mut sent) = (history, Vec::new());

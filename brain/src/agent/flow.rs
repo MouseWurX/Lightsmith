@@ -81,6 +81,20 @@ impl Clock {
         let ms = self.start_ms + self.step_ms * self.sent;
         Ok(format!("{} ({})", en_ca(ms + off * 60_000), zone_label(&self.zone, off)))
     }
+
+    /// tools.js today: YYYY-MM-DD in Bob's time zone now, when `want` (a setting that reads the day is on); "" otherwise,
+    /// so a recorded clock outside UTC is only refused where the day is needed.
+    pub fn today_if(&self, want: bool) -> Built<String> {
+        if !want {
+            return Ok(String::new());
+        }
+        let off = match self.offset {
+            Some(o) => o,
+            None if crate::days::utcish(&self.zone) => 0,
+            None => return unsupported(format!("the clock in the {} time zone with no computer to read it from", self.zone)),
+        };
+        Ok(super::run_tools::ymd(self.start_ms + self.step_ms * self.sent + off * 60_000))
+    }
 }
 
 /// The zone as the clock line names it. A computer whose zone has no name Lightsmith can read (Windows reports none,
@@ -871,7 +885,7 @@ impl Turn<'_> {
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
-            let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
+            let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?;
             // Bob stopped with "more than this brain can hold" once a chat outgrew the memory; Lightsmith leaves the
             // oldest exchanges out instead, in one chunk (fit_memory).
             let memory = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
@@ -1652,7 +1666,7 @@ impl Turn<'_> {
         let model = self.model()?;
         let copy = hats::reviewer_name(env)?;
         let now = self.clock.text()?;
-        let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy)), None, Some(prompt::Hat::Reviewer))?;
+        let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy), &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), None, Some(prompt::Hat::Reviewer))?;
         let packet = hats::handoff(env, &self.msgs, &self.text)?;
         // Skills (Lightsmith's own, off by default): the reviewer's skill goes at the end of its job.
         let skill = crate::skills::job_note(&env.cfg, &env.home, "reviewer");

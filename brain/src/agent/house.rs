@@ -35,6 +35,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("The calculator is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob use a calculator\".", "The calculator is off. It can be turned on in Settings, Tools, Calculator."),
     ("Comparing files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob compare files\".", "Compare files is off. It can be turned on in Settings, Tools, Compare files."),
     ("Asking questions of data files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob ask questions of data files\".", "Query data files is off. It can be turned on in Settings, Tools, Query data files."),
+    ("Repeating reminders are off. They're in Settings, How Bob works, \u{1F9F0} More tools: \"Let reminders repeat\". Set a one-off one, and say so.", "Repeating reminders are off. They can be turned on in Settings, Tools, Repeating reminders. Set a one-off one, and say so."),
+    ("Forgetting one memory line is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob forget one memory\". Nothing was removed; say so.", "Forget a memory is off. It can be turned on in Settings, Tools, Forget a memory. Nothing was removed; say so."),
+    // notes.js (Auto notes): the line the model ends its reply with carries no emoji (schema and tool result).
+    ("end your reply with \"\u{1F4DD} Noted: ", "end your reply with \"Noted: "),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
