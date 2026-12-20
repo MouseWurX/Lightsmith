@@ -24,7 +24,7 @@ pub const JOB: &str = "extract-facts";
 
 /// The fixed part of every passage's prompt: the reply's format, which `parse` depends on. The rules come from the
 /// job's skill; fixed text first and the passage last, so a server's prompt cache can reuse the start.
-pub const FORMAT: &str = "You extract facts from reference text for a lookup table. Read the passage and write one JSON object per line, nothing else:\n{\"thing\": \"...\", \"property\": \"...\", \"value\": \"...\", \"unit\": \"...\"}\nRules:\n";
+pub const FORMAT: &str = "You extract facts from reference text for a lookup table. Read the passage and write one JSON object per line, nothing else:\n{\"thing\": \"...\", \"property\": \"...\", \"value\": \"...\", \"unit\": \"...\", \"scope\": \"...\"}\nRules:\n";
 
 /// The rules: your own extract-facts skill when skills are on and you have one, else the built-in one.
 pub fn rules(cfg: &Value, home: &crate::Home) -> String {
@@ -47,16 +47,32 @@ pub struct Entry {
     pub pack: String,
     pub piece: String,
     pub source: String,
+    /// When the fact holds, if only sometimes ("at sea level", "for steel under 400 C"); "" when it always does.
+    pub scope: String,
+    /// Its passage's quality score (passage_quality), 0 to 1; under 0.7 lookup shows it as low confidence.
+    pub quality: f64,
+}
+
+impl Default for Entry {
+    fn default() -> Self {
+        Entry { thing: String::new(), property: String::new(), value: String::new(), unit: String::new(), pack: String::new(), piece: String::new(), source: String::new(), scope: String::new(), quality: 1.0 }
+    }
 }
 
 impl Entry {
     pub fn to_json(&self) -> Value {
-        json!({ "thing": self.thing, "property": self.property, "value": self.value, "unit": self.unit, "pack": self.pack, "piece": self.piece, "source": self.source })
+        json!({ "thing": self.thing, "property": self.property, "value": self.value, "unit": self.unit, "scope": self.scope, "quality": self.quality, "pack": self.pack, "piece": self.piece, "source": self.source })
     }
-    /// The line lookup finds: "Thing: property = value unit".
+    /// The entry a saved line holds; a line from before scope and quality reads as always true and full quality.
+    pub fn from_json(v: &Value) -> Entry {
+        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        Entry { thing: s("thing"), property: s("property"), value: s("value"), unit: s("unit"), pack: s("pack"), piece: s("piece"), source: s("source"), scope: s("scope"), quality: v.get("quality").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) }
+    }
+    /// The line lookup finds: "Thing: property = value unit (scope)".
     pub fn line(&self) -> String {
         let v = if self.unit.is_empty() { self.value.clone() } else { format!("{} {}", self.value, self.unit) };
-        format!("{}: {} = {}", self.thing, self.property, v)
+        let prop = if self.scope.is_empty() { self.property.clone() } else { format!("{} ({})", self.property, self.scope) };
+        format!("{}: {prop} = {v}{}", self.thing, crate::passage_quality::low_note(self.quality))
     }
 }
 
@@ -80,7 +96,7 @@ pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
         }
         let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
         let g = |k: &str, max: usize| clean(&match &v[k] { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), _ => String::new() }, max);
-        let e = Entry { thing: g("thing", 160), property: g("property", 80), value: g("value", 200), unit: g("unit", 40), pack: pack.into(), piece: piece.into(), source: source.into() };
+        let e = Entry { thing: g("thing", 160), property: g("property", 80), value: g("value", 200), unit: g("unit", 40), scope: g("scope", 160), pack: pack.into(), piece: piece.into(), source: source.into(), ..Entry::default() };
         if e.thing.is_empty() || e.property.is_empty() || e.value.is_empty() {
             continue;
         }
@@ -92,9 +108,11 @@ pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
     out
 }
 
-/// The key two entries share when they are about the same thing and property (case and spacing ignored).
+/// The key two entries share when they are about the same thing and property (case and spacing ignored). A scope
+/// goes with the property, so "boiling point" at sea level and on a mountain never count as a disagreement.
 pub fn key(e: &Entry) -> (String, String) {
-    (e.thing.to_lowercase(), e.property.to_lowercase())
+    let p = e.property.to_lowercase();
+    (e.thing.to_lowercase(), if e.scope.trim().is_empty() { p } else { format!("{p} ({})", e.scope.trim().to_lowercase()) })
 }
 
 /// A value as compared: numbers as numbers (so 9.81 and 9.810 agree), else lower-case text, with its unit.
@@ -128,6 +146,101 @@ pub struct Done {
     pub entries: usize,
     pub conflicts: usize,
     pub failed: usize,
+    /// Facts left out (made up, or not standing alone), each with its reason in the pack's rejects.jsonl.
+    pub rejected: usize,
+}
+
+/// Each passage's quality score (passage_quality; a title marked "(OCR)" came from a page read again by OCR).
+fn qualities(pieces: &[(String, String, String, String)]) -> Vec<f64> {
+    pieces.iter().map(|(_, title, text, _)| crate::passage_quality::passage_quality(text, title.contains("(OCR)"))).collect()
+}
+
+/// A thing that can't stand alone: a pronoun, or a document label ("Chapter 3", "Exercise 7.4.7(a)", "Summary").
+fn bad_thing() -> &'static regex::Regex {
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    R.get_or_init(|| regex::Regex::new(r"(?i)^(?:it|this|that|these|those|they|them|he|she|its|their|here|there|the\s+(?:above|below|following|former|latter|same|book|chapter|section|paper|table|figure|example|exercise|theorem|lemma|proposition|corollary)|(?:this|that|these|those)\s+\S.*|(?:chapter|section|part|appendix|unit|lecture|exercise|example|problem|figure|table|theorem|lemma|corollary|proposition|remark|equation)\s+[a-z0-9.]+(?:\([a-z0-9]+\))?(?:\s*[:\-–].*)?|\d+(?:\.\d+)+\s+\S.*|introduction|overview|summary|conclusions?|background|preface|foreword|abstract|discussion|methods?|results?|preliminaries|notation|review)$").expect("a fixed pattern"))
+}
+
+const QUOTE_STOP: &[&str] = &["a", "an", "the", "of", "in", "on", "at", "to", "for", "and", "or", "is", "are", "was", "were", "be", "by", "with", "what", "which", "who", "whom", "whose", "how", "when", "where", "why", "does", "do", "did", "define", "from", "as", "that", "this", "it", "its", "true", "false", "yes", "no", "none", "null", "all", "any", "each", "every", "some", "many", "most", "few", "more", "less", "other", "another", "such", "same", "different", "only", "both", "either", "neither", "not", "never", "always", "often", "usually", "if", "then", "else", "while", "since", "until", "before", "after", "during", "between", "under", "over", "into", "onto", "out", "up", "down", "off", "about", "against", "through", "per", "via", "than", "so", "but", "yet", "nor", "also", "too", "very", "just", "still", "even", "here", "there"];
+
+fn numbers_in(s: &str) -> Vec<String> {
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let r = R.get_or_init(|| regex::Regex::new(r"(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?").expect("a fixed pattern"));
+    r.find_iter(s).map(|m| m.as_str().to_string()).collect()
+}
+
+fn canon(n: &str) -> (String, String) {
+    let raw = n.replace(',', "").to_lowercase();
+    let c = raw.parse::<f64>().ok().filter(|x| x.is_finite()).map(|x| format!("{x}")).unwrap_or_else(|| raw.clone());
+    (raw, c)
+}
+
+/// Why a fact would be made up, or "" when it is fine: it must stand alone, and every number and capitalised name in
+/// it must be in the passage (Bob's quote check, PR 493). A model filling in a year or a name from memory is caught.
+pub fn check_fact(e: &Entry, text: &str, head: &str) -> String {
+    if e.thing.trim().is_empty() || e.value.trim().is_empty() {
+        return "empty thing or value".into();
+    }
+    let v = e.value.trim().to_lowercase();
+    if bad_thing().is_match(e.thing.trim()) || ["it", "this", "that", "these", "those", "same", "above", "below", "see above", "see below"].contains(&v.as_str()) {
+        return "does not stand alone (a pronoun, or a chapter, section or exercise label as its thing)".into();
+    }
+    let hay = format!("{head}\n{text}");
+    let mut nums = std::collections::HashSet::new();
+    for n in numbers_in(&hay) {
+        let (raw, c) = canon(&n);
+        nums.insert(raw);
+        nums.insert(c);
+    }
+    let mut words = std::collections::HashSet::new();
+    for w in hay.split(|c: char| !(c.is_alphabetic() || c == '\'' || c == '\u{2019}')).filter(|w| !w.is_empty()) {
+        let w = w.to_lowercase();
+        words.insert(w.trim_end_matches("'s").trim_end_matches("\u{2019}s").to_string());
+        words.insert(w);
+    }
+    let mut missing: Vec<String> = Vec::new();
+    for field in [&e.thing, &e.property, &e.value, &e.scope] {
+        for n in numbers_in(field) {
+            let (raw, c) = canon(&n);
+            if !nums.contains(&raw) && !nums.contains(&c) {
+                missing.push(n);
+            }
+        }
+        for (i, w) in field.split(|c: char| !(c.is_alphabetic() || c == '\'' || c == '\u{2019}')).filter(|w| !w.is_empty()).enumerate() {
+            // A name: a capital and at least one more letter ("Shannon", "NASA").
+            if !(w.chars().next().is_some_and(char::is_uppercase) && w.chars().count() >= 2) {
+                continue;
+            }
+            let base = w.to_lowercase().trim_end_matches("'s").trim_end_matches("\u{2019}s").to_string();
+            if base.chars().count() < 2 || (QUOTE_STOP.contains(&base.as_str()) && (i == 0 || w != w.to_uppercase())) {
+                continue;
+            }
+            if !words.contains(&base) {
+                missing.push(w.to_string());
+            }
+        }
+    }
+    if missing.is_empty() {
+        return String::new();
+    }
+    missing.dedup();
+    format!("not in the passage: {}", missing.into_iter().take(6).collect::<Vec<_>>().join(", "))
+}
+
+/// The facts of one passage's reply, each carrying that passage's quality; facts that fail `check_fact` go to
+/// `rejects` with the reason instead (the pack's rejects.jsonl), so a rule that loses good facts can be seen.
+fn read_reply(reply: &str, src: &Pack, id: &str, title: &str, text: &str, source: &str, quality: f64, rejects: &mut Vec<Value>) -> Vec<Entry> {
+    let mut out = Vec::new();
+    for mut e in parse(reply, &src.id, id, source) {
+        let why = check_fact(&e, text, title);
+        if why.is_empty() {
+            e.quality = quality;
+            out.push(e);
+        } else {
+            rejects.push(json!({ "piece": id, "fact": e.to_json(), "reason": why }));
+        }
+    }
+    out
 }
 
 /// Reads `pieces` of pack `src` with `ask`, then builds the facts pack `<src>-facts` in `lib` and writes its
@@ -135,18 +248,20 @@ pub struct Done {
 pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
     let mut all = Vec::new();
     let mut d = Done::default();
+    let q = qualities(pieces);
+    let mut rejects = Vec::new();
     for (i, (id, title, text, source)) in pieces.iter().enumerate() {
         if stop() {
             return Err("stopped".into());
         }
         match ask(&prompt_for(rules, title, text)) {
-            Ok(r) => all.extend(parse(&r, &src.id, id, source)),
+            Ok(r) => all.extend(read_reply(&r, src, id, title, text, source, q[i], &mut rejects)),
             Err(_) => d.failed += 1,
         }
         d.passages += 1;
         progress(i + 1, pieces.len());
     }
-    finish(lib, src, all, d, today)
+    finish(lib, src, all, d, rejects, today)
 }
 
 /// Reads passages `slots` at a time (a server started with that many slots answers them side by side); entries keep
@@ -166,6 +281,8 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
             None => todo.push(i),
         }
     }
+    let q = qualities(pieces);
+    let rejects_of: Vec<std::sync::Mutex<Vec<Value>>> = pieces.iter().map(|_| std::sync::Mutex::new(Vec::new())).collect();
     let skipped = pieces.len() - todo.len();
     done.store(skipped, Ordering::SeqCst);
     let file = checkpoint.and_then(|c| std::fs::OpenOptions::new().create(true).append(true).open(c).ok()).map(std::sync::Mutex::new);
@@ -179,7 +296,9 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
                 let (id, title, text, source) = &pieces[i];
                 match ask(&prompt_for(rules, title, text)) {
                     Ok(r) => {
-                        let got = parse(&r, &src.id, id, source);
+                        let mut rj = Vec::new();
+                        let got = read_reply(&r, src, id, title, text, source, q[i], &mut rj);
+                        *rejects_of[i].lock().unwrap_or_else(|e| e.into_inner()) = rj;
                         if let Some(f) = &file {
                             use std::io::Write;
                             let line = json!({ "piece": id, "entries": got.iter().map(Entry::to_json).collect::<Vec<_>>() }).to_string() + "\n";
@@ -201,7 +320,9 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
     let d = Done { passages: done.into_inner(), failed: failed.into_inner(), ..Done::default() };
     drop(file);
     let all: Vec<Entry> = out.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
-    finish(lib, src, all, d, today)
+    // Rejects of passages read in an earlier run of a resumed job are not kept; those passages' facts are.
+    let rejects: Vec<Value> = rejects_of.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
+    finish(lib, src, all, d, rejects, today)
 }
 
 /// Where a passage came from, as its facts record it: the pack's source and the passage's title ("Wikipedia:
@@ -223,10 +344,7 @@ pub fn read_checkpoint(path: &Path) -> std::collections::HashMap<String, Vec<Ent
     let mut out = std::collections::HashMap::new();
     for v in text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
         let Some(id) = v["piece"].as_str() else { continue };
-        let entries = v["entries"].as_array().into_iter().flatten().filter_map(|e| {
-            let s = |k: &str| e[k].as_str().unwrap_or("").to_string();
-            Some(Entry { thing: s("thing"), property: s("property"), value: s("value"), unit: s("unit"), pack: s("pack"), piece: s("piece"), source: s("source") })
-        });
+        let entries = v["entries"].as_array().into_iter().flatten().map(Entry::from_json);
         out.insert(id.to_string(), entries.collect());
     }
     out
@@ -247,8 +365,9 @@ pub const SLOTS: usize = 4;
 pub(crate) const SLOT_CTX: u64 = 4096;
 
 /// Writes the facts pack, its jsonl files and Lightwell's rows for it.
-fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, today: &str) -> Result<Done, String> {
+fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, rejects: Vec<Value>, today: &str) -> Result<Done, String> {
     let bad = conflicts(&all);
+    d.rejected = rejects.len();
     d.entries = all.len();
     d.conflicts = bad.len();
     let disputed: std::collections::HashSet<(String, String)> = bad.iter().filter_map(|g| g.first().map(key)).collect();
@@ -267,6 +386,7 @@ fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, today: &str) -> 
     let jl = |v: Vec<Value>| v.into_iter().map(|x| x.to_string() + "\n").collect::<String>();
     std::fs::write(dir.join("facts.jsonl"), jl(all.iter().map(Entry::to_json).collect())).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("conflicts.jsonl"), jl(bad.iter().map(|g| json!(g.iter().map(Entry::to_json).collect::<Vec<_>>())).collect())).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("rejects.jsonl"), jl(rejects)).map_err(|e| e.to_string())?;
     // Lightwell picks the new file up now rather than at the next question; a failure here only delays that.
     let _ = crate::lightwell::sync(lib);
     Ok(d)
@@ -481,6 +601,18 @@ fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize)
     let ask = |p: &str| ask_local(port, p, &flag);
     let progress = |n: usize, of: usize| crate::library_get::say(id, "busy", &format!("Pulling out facts on this computer, {slots} at a time: passage {n} of {of}."));
     let cp = checkpoint_of(lib, id);
+    // Before a whole pack (not a resumed one), the brain must read the golden set right; a brain that misreads
+    // would fill the pack with wrong facts.
+    if all && !cp.exists() {
+        crate::library_get::say(id, "busy", "Checking this brain reads facts right before it reads the whole pack");
+        let s = crate::facts_fidelity::check(&h.rules, &ask);
+        if !s.passes() && !stopped() {
+            drop(srv);
+            stops().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+            crate::library_get::say(id, "failed", &format!("This brain read {} of {} known facts right ({:.0}%, {} wrong), under the {:.0}% bar, so the pack was not read. Pick a stronger brain under Read with.", s.found, s.expected, s.fidelity() * 100.0, s.wrong, crate::facts_fidelity::GATE * 100.0));
+            return;
+        }
+    }
     let r = extract_parallel(lib, src, &h.rules, &pieces, all.then_some(cp.as_path()), slots, &ask, &today, &progress, &stopped);
     drop(srv);
     stops().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
@@ -492,7 +624,8 @@ fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize)
             if all && d.failed == 0 {
                 let _ = std::fs::remove_file(&cp);
             }
-            crate::library_get::say(id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
+            let rejected = if d.rejected > 0 { format!(" {} facts were left out as not in their passage; see rejects.jsonl in the facts pack.", d.rejected) } else { String::new() };
+            crate::library_get::say(id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}{rejected}", d.entries, d.passages, d.conflicts, src.name));
         }
         Err(e) if stopped() => {
             let kept = read_checkpoint(&cp).len();
@@ -579,7 +712,7 @@ mod tests {
     use super::*;
 
     fn e(thing: &str, prop: &str, value: &str, unit: &str, piece: &str) -> Entry {
-        Entry { thing: thing.into(), property: prop.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: piece.into(), source: "s".into() }
+        Entry { thing: thing.into(), property: prop.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: piece.into(), source: "s".into(), ..Entry::default() }
     }
 
     #[test]
@@ -692,14 +825,16 @@ mod tests {
         let mut ask = |p: &str| -> Result<String, String> {
             assert!(p.starts_with(FORMAT), "the fixed format comes first");
             assert!(p.contains("Never add what you know"), "the skill's rules follow");
-            if p.contains("RCC cures in 28 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"28\",\"unit\":\"days\"}".into()) }
+            // The second fact's 40 is in no passage: a made-up fact, left out and logged.
+            if p.contains("RCC cures in 28 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"28\",\"unit\":\"days\"}\n{\"thing\":\"RCC\",\"property\":\"strength\",\"value\":\"40\",\"unit\":\"MPa\"}".into()) }
             else if p.contains("RCC cure time is 25 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"25\",\"unit\":\"days\"}".into()) }
             else { Err("the brain didn't answer".into()) }
         };
         let mut seen = 0;
         let rules = crate::skills::all_built_in().into_iter().find(|s| s.name == "extract-facts").unwrap().body;
         let d = extract(&lib, &src, &rules, &pieces, &mut ask, "2026-12-07", &mut |n, _| seen = n, &|| false).unwrap();
-        assert_eq!(d, Done { passages: 3, entries: 2, conflicts: 1, failed: 1 });
+        assert_eq!(d, Done { passages: 3, entries: 2, conflicts: 1, failed: 1, rejected: 1 });
+        assert!(std::fs::read_to_string(lib.join("civil-facts").join("rejects.jsonl")).unwrap().contains("not in the passage: 40"), "the made-up fact is logged with its reason");
         assert_eq!(seen, 3);
         let dir = lib.join("civil-facts");
         assert_eq!(std::fs::read_to_string(dir.join("facts.jsonl")).unwrap().lines().count(), 2);

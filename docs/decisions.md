@@ -96,3 +96,10 @@ which one it replaces. Format: date, decision, why.
   with 4 slots (at most 8) and reads 4 passages side by side; the pack comes out in passage order, the same as one at
   a time. The reading brain can be any brain on this computer, not only the main one, so a small and a large brain
   can be compared on the same passages. Speed gain unproven in our lab, as we have yet to test (the npc trial).
+- **2026-12-20. Facts carry a scope and a quality score; made-up facts are left out and logged.** Ported from Bob
+  PR 493 (handoff 47). Each passage is checked for text a reader got wrong (garbled, stripped maths, orphan fragments,
+  superscript soup) and scored; its facts keep the score, and lookup marks facts under 0.7 as low confidence instead
+  of hiding them. A fact must stand alone and every number and name in it must be in its passage, or it goes to
+  rejects.jsonl with the reason. Scope says when a fact holds, so facts for different conditions don't look like
+  conflicts. Lightsmith adds an automatic golden check (a brain must read 23 known facts 90% right before a whole
+  pack). On by default. Thresholds are Bob's, unproven in our lab, as we have yet to test.
