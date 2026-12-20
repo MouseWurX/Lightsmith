@@ -7084,6 +7084,41 @@
           "content": "Three workflows."
         }
       ]
+    },
+    "model-3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "model3d": true
+      },
+      "turns": [
+        {
+          "text": "Turn my cat toy picture into a 3D model.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_m",
+              "name": "make_3d_model",
+              "arguments": {
+                "picture": "cat toy.png",
+                "title": "Cat toy"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The 3D workshop needs setting up first."
+        }
+      ],
+      "hardware": {
+        "freeGB": 500
+      }
     }
   }
 }

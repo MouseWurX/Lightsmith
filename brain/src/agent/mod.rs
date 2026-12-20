@@ -33,6 +33,7 @@ pub mod recall;
 pub mod lab_tools;
 pub mod live;
 pub mod pictures;
+pub mod model3d;
 pub mod parts3d;
 pub mod receipts;
 pub mod workshop_list;

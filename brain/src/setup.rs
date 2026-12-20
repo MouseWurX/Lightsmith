@@ -114,7 +114,7 @@ pub(crate) fn tts_ready(cfg: &Value, m: &Machine) -> bool {
 }
 
 /// model3d.js model3dReady.
-fn model3d_ready(cfg: &Value, m: &Machine) -> bool {
+pub(crate) fn model3d_ready(cfg: &Value, m: &Machine) -> bool {
     let shop = agent_dir(cfg).join("3d-workshop");
     let models = match cfg["bobModelsDir"].as_str().filter(|s| !s.is_empty()) {
         Some(d) => PathBuf::from(d).join("3d"),

@@ -2739,6 +2739,76 @@ impl Live<'_> {
         Ok(Ok(parts3d::made_words(&t, &part, who, &stl_file, &scad_file)))
     }
 
+    /// model3d.js model3dTool run: the 3D workshop ready (or its set-up offered), the picture found in the app's own
+    /// folders, TRELLIS.2 run through Bob's runner, the GLB put on the made list and shown in the 3D viewer.
+    fn make_3d_model(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::model3d;
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_model without the computer's details") };
+        if !crate::setup::model3d_ready(&env.cfg, &m) {
+            return self.offer_setup(env, &json!({ "what": "model3d" }));
+        }
+        let picture = js::string_or_empty(args.get("picture"));
+        let Some(img) = model3d::find_picture(&env.cfg, &picture) else {
+            return Ok(Ok(format!("Error: I can't find the picture \"{}\" in my folders. Use the exact file name of a picture you made or the user attached, or make one first.", js::slice(&picture, 120))));
+        };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_model with no painter folder set");
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, out) = model3d::out_for(std::path::Path::new(&dir), title.as_deref(), &img, (self.now)() as f64, &rand);
+        let best = args.get("quality").and_then(Value::as_str) == Some("best");
+        let (shop, models) = model3d::dirs(&env.cfg);
+        let seed = random_bytes(4).iter().fold(0u32, |a, b| (a << 8) | u32::from(*b)) % 0x7fff_ffff + 1;
+        let input = model3d::job(&img, &out, &models, &shop.join("trellis2"), best, seed);
+        let python = js::ps(&crate::setup::venv_python(&m, &shop.join("venv")));
+        let runner = match env.cfg.get("model3dScript").filter(|v| js::truthy(Some(v))) {
+            Some(r) => js::string(Some(r)),
+            None => js::ps(&crate::voice_run::unpacked(&m).join("model3d").join("bob-trellis.py")),
+        };
+        let mut penv = m.env.clone();
+        for (k, v) in [("PYTHONUNBUFFERED", "1"), ("HF_HUB_OFFLINE", "1"), ("TRANSFORMERS_OFFLINE", "1")] {
+            penv.insert(k.into(), v.into());
+        }
+        let started = (self.now)();
+        let cut = crate::outside::Cut::new();
+        let stop = self.stop;
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let mut made: Option<String> = None;
+        let desk = self.desk;
+        let ran = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+            });
+            let r = model3d::run(&python, &runner, &input, &penv, &cut, &mut |l| match model3d::read_line(l) {
+                Some(model3d::Said::Progress(n, total, words)) => desk.set_state("painting", &format!("3D workshop: {words} ({n}/{total})"), None, None),
+                Some(model3d::Said::Done(f)) => made = Some(f),
+                _ => {}
+            });
+            done.store(true, Ordering::SeqCst);
+            r
+        });
+        if let Err(e) = ran {
+            return Ok(Ok(format!("Error: {e}")));
+        }
+        let Some(file) = made.filter(|f| std::path::Path::new(f).exists()) else { return Ok(Ok("Error: The 3D workshop finished without a model.".into())) };
+        let name = std::path::Path::new(&file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &file, "make_3d_model", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": file })], true);
+        let secs = (((self.now)() - started) as f64 / 1000.0).round() as u64;
+        let kb = std::fs::metadata(&file).map(|m| (m.len() as f64 / 1024.0).round() as u64).unwrap_or(0);
+        Ok(Ok(model3d::made_words(&t, &img, secs, kb, best, who, &file)))
+    }
+
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
     fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
@@ -3643,6 +3713,7 @@ impl Live<'_> {
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
             "make_3d_part" => self.make_3d_part(&env, &args, &who)?,
+            "make_3d_model" => self.make_3d_model(&env, &args, &who)?,
             "spending_sheet" => {
                 let locked = self.desk.inner.locked.lock().unwrap().clone();
                 let bx = locked.map(|f| f()).unwrap_or_else(|| Arc::new(crate::secret_box::LockedBox::closed("", false)));
