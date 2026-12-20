@@ -13,6 +13,7 @@
 
 pub mod bigint;
 pub mod calc;
+pub mod calendar;
 pub mod compare;
 pub mod data;
 pub mod doc_text;
@@ -32,6 +33,9 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod mail_manage;
+pub mod mail_read;
+pub mod mail_safe;
 pub mod prompt;
 pub mod remote;
 pub mod request;

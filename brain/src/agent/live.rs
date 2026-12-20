@@ -741,6 +741,8 @@ struct Inner {
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The way to a mail server (mail_read.rs real_connect); tests set a scripted one.
+    mail: Mutex<Option<super::mail_read::Connect>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
@@ -765,7 +767,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), mail: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -852,6 +854,11 @@ impl Desk {
     /// The way to outside programs (the brain's in the app).
     pub fn set_outside(&self, outside: Arc<dyn crate::outside::Outside>) {
         *self.inner.outside.lock().unwrap() = Some(outside);
+    }
+
+    /// The way read_email and manage_email reach a mail server (the real one is TLS on the network).
+    pub fn set_mail(&self, connect: super::mail_read::Connect) {
+        *self.inner.mail.lock().unwrap() = Some(connect);
     }
 
     /// The keys for the backup search services.
@@ -1702,7 +1709,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2298,6 +2305,8 @@ struct Live<'a> {
     cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
+    /// The chat holds e-mail (mail-guard.js mailInChat): the mail lock is on for the rest of the job.
+    mail_read: bool,
     /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
     loaded: Vec<String>,
     ask_id: Option<String>,
@@ -3130,7 +3139,11 @@ impl Driver for Live<'_> {
 
     /// brain-tool-runs.js runTool: every save the tool makes is tied to this turn (Undo takes the whole turn back), and
     /// the window hears the turn changed something.
-    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Ran> {
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran> {
+        // mail-guard.js mailInChat: e-mail anywhere in the chat's tool results locks it.
+        if !self.mail_read && msgs.iter().any(|m| m["role"] == "tool" && m["content"].as_str().is_some_and(super::mail_safe::holds_mail)) {
+            self.mail_read = true;
+        }
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let scope = match (&self.env, &self.ask_id) {
             (Some(env), Some(ask)) => Some(turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)())),
@@ -3194,6 +3207,51 @@ impl Live<'_> {
         Ok((r, fetch))
     }
 
+    /// What read_email and manage_email need: the settings, the app password from the locked store (read only when a
+    /// mail server is reached), and the way to the server.
+    fn mail(&self, env: &Env) -> super::mail_read::Mail {
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let connect = self.desk.inner.mail.lock().unwrap().clone().unwrap_or_else(super::mail_read::real_connect);
+        super::mail_read::Mail { cfg: env.cfg.clone(), password: Arc::new(move || key("BOB_EMAIL_PASSWORD")), connect, now: (self.now)(), data_dir: env.home.data_dir.clone() }
+    }
+
+    /// read_calendar: files on this computer, and calendar links through the desk's way to the web (Stop cuts a read
+    /// under way).
+    fn calendar(&self, env: &Env, args: &Value) -> Built<Result<String, String>> {
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let fetch = self.desk.inner.web.lock().unwrap().clone().map(|(f, _)| f);
+        let user_zone = env.zone();
+        let off = |z: &str, ms: i64| -> i64 {
+            if z == user_zone {
+                return env.zone_offset(ms).unwrap_or(0) * 60_000;
+            }
+            if crate::days::utcish(z) {
+                return 0;
+            }
+            // A zone this system can't read (Windows has no zone folder): the person's own zone stands in.
+            crate::zone::system_offset_ms(z, ms).unwrap_or_else(|| env.zone_offset(ms).unwrap_or(0) * 60_000)
+        };
+        let cut = crate::outside::Cut::new();
+        let k = |n: &str| key(n);
+        let cx = super::calendar::Cal { cfg: &env.cfg, on: super::self_help::tool_on(&env.cfg, "calendar"), now: (self.now)(), zone: user_zone.clone(), off: &off, key: &k, fetch: fetch.as_deref(), cut: cut.clone() };
+        let stop: &AtomicBool = self.stop;
+        let done = AtomicBool::new(false);
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let r = super::calendar::run(&cx, args);
+            done.store(true, Ordering::SeqCst);
+            r
+        })
+    }
+
     /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
     fn web(&self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
         let Some((fetch, state)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported(format!("running the {name} tool without a way to the web")) };
@@ -3250,6 +3308,19 @@ impl Live<'_> {
             }
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
+        // The mail lock (mail-guard.js): in a chat that holds e-mail, only the safe tools run, and the ones that change
+        // something always show a card first, with the reason, whatever else is set.
+        let mail_card = match self.mail_read.then(|| super::mail_safe::mail_gate(&name, run_tools::is_look(&name))).flatten() {
+            Some(Err(refused)) => return Ok(Ran { text: refused, ok: None, hinted: true, ..Default::default() }),
+            Some(Ok(())) => true,
+            None => false,
+        };
+        // Organize email: every change shows its card (alwaysAsk); the sort plan is a card of its own (ownCard).
+        let email_change = name == "manage_email" && args.get("action").and_then(Value::as_str) != Some("sort");
+        let email_sort = name == "manage_email" && !email_change;
+        let mail_way = matches!(name.as_str(), "read_email" | "manage_email").then(|| self.mail(&env));
+        let email_on = super::self_help::tool_on(&env.cfg, "email");
+        let tidy_on = email_on && super::self_help::tool_on(&env.cfg, "emailTidy");
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
         // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
@@ -3266,8 +3337,10 @@ impl Live<'_> {
         let mut office_plan: Option<super::office_hand::Plan> = None;
         let after_outside = self.outside_read;
         let mut extra = Value::Null;
-        if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
-            let found = if !checked {
+        if checked || email_change || (mail_card && !email_sort) || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
+            let found = if email_change {
+                super::mail_manage::check(mail_way.as_ref().unwrap(), &args, tidy_on).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
+            } else if !checked {
                 Ok(None)
             } else if name == "file_hands" {
                 match super::files_hand::check(fx.as_ref().map_err(|e| e.clone())?, &args)? {
@@ -3321,25 +3394,34 @@ impl Live<'_> {
                     None => None,
                 };
             }
+            if mail_card {
+                need = Some(match need {
+                    Some(n) => file_tools::Need { text: format!("{}{}", n.text, super::mail_safe::MAIL_CARD_NOTE), diff: n.diff },
+                    None => file_tools::Need { text: format!("{summary}{}", super::mail_safe::MAIL_CARD_NOTE), diff: None },
+                });
+            }
+            // A card nothing skips: mail changes, and anything in a chat that holds e-mail.
+            let always = mail_card || email_change;
             let group: Option<String> = match name.as_str() {
                 "run_command" => Some(super::hands_run::approval_group(&args)),
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                "manage_email" => Some("email".to_string()),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) {
+            if free_on(&env.cfg) && !always {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
                 }
             }
             if let Some(need) = need {
-                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
+                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside && !mail_card;
                 if !all {
-                    let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
+                    let earlier = if self.answers.any() && !mail_card { self.answers.take(&name, &args, &need) } else { None };
                     match earlier {
                         Some(together::Earlier::No) => return declined(self, "The user said no to this on the card. Do not try again; say it is fine and ask what to do instead."),
                         Some(together::Earlier::Ok) => self.emit(json!({ "type": "allowed-earlier", "text": need.text })),
@@ -3441,6 +3523,20 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "read_email" => super::mail_read::run(mail_way.as_ref().unwrap(), &args, email_on),
+            "manage_email" if email_sort => {
+                if !tidy_on {
+                    Ok(super::mail_manage::OFF.to_string())
+                } else {
+                    let m = mail_way.as_ref().unwrap();
+                    super::mail_manage::sort_plan(m, &args, &who, &mut |card| {
+                        let answer = self.card_as(card, true, None).map_err(|e| e.0)?;
+                        Ok(super::mail_manage::SortAnswer { allow: answer.allowed(), note: self.said.borrow().clone(), picked: self.rows.borrow_mut().take() })
+                    })
+                }
+            }
+            "manage_email" => super::mail_manage::run(mail_way.as_ref().unwrap(), &args, tidy_on),
+            "read_calendar" => self.calendar(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
@@ -3475,6 +3571,9 @@ impl Live<'_> {
         let ok = ok_checked && !text.starts_with("Error:");
         if let (Some((k, t)), true, false) = (read_key, ok, read_again) {
             self.reads.insert(k, t);
+        }
+        if super::mail_safe::holds_mail(&text) {
+            self.mail_read = true;
         }
         let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
         // Items 186-188: the turn's results in full, for the answer's checks.

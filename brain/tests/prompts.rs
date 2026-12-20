@@ -36,6 +36,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("calendar-file", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
+    ("calendar-odd", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
     ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
     ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
     ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
@@ -120,7 +122,10 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
 fn first_difference(want: &Value, got: &Value) -> String {
     for key in ["model", "tools", "stream", "max_tokens", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty", "chat_template_kwargs"] {
         if want.get(key) != got.get(key) {
-            return format!("{key}: want {}, got {}", want.get(key).map(|v| v.to_string()).unwrap_or("-".into()).chars().take(300).collect::<String>(), got.get(key).map(|v| v.to_string()).unwrap_or("-".into()).chars().take(300).collect::<String>());
+            // Where the two first part, as for the messages below (a tools list is long).
+            let (a, b) = (want.get(key).map(|v| v.to_string()).unwrap_or("-".into()), got.get(key).map(|v| v.to_string()).unwrap_or("-".into()));
+            let from = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count().saturating_sub(80);
+            return format!("{key}: want …{}, got …{}", a.chars().skip(from).take(300).collect::<String>(), b.chars().skip(from).take(300).collect::<String>());
         }
     }
     let (w, g) = (want["messages"].as_array().cloned().unwrap_or_default(), got["messages"].as_array().cloned().unwrap_or_default());
