@@ -174,3 +174,5 @@ then the Wikipedia science sets.
   check before whole runs (`facts_fidelity.rs`). Item 7 rename sweep: [docs/knowledge-pipeline.md](../knowledge-pipeline.md).
   Plugin knowledge files (TACCO ships, mining) become Lightwell rows on sync (`lightwell::plugin_entries`). Not ported:
   Bob's page check by a person, OCR. Not checked in the app.
+
+- 20 Dec (later): TACCO gains `knowledge/items.jsonl`, 1,135 ship components, weapons, mining heads and modules, gadgets and armour (patch 4.10.3) from the Star Citizen Wiki API v2 `/api/v2/items`, with UEX-reported shop prices and dates. Read through the built-in browser at 20 s a page (the cloud is refused by that host). Lightwell turns them into table rows on sync. Next: crafting, missions, cross-checks against erkul and cstone, and a 5.0 refresh once the API moves.

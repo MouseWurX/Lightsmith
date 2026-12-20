@@ -186,7 +186,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
 /// and other sentences ride on the row before them ("Full crew: 1. A single pilot can fly it." stays one row). The
 /// thing is the title without its brackets, so "Avenger Titan" is an exact hit. A patch goes in the scope.
 pub fn plugin_entries(f: &crate::knowledge::Fact, pack: &str) -> Vec<Entry> {
-    let (thing, maker) = match (f.title.find(" ("), f.title.ends_with(')')) {
+    let (thing, maker) = match (f.title.rfind(" ("), f.title.ends_with(')')) {
         (Some(i), true) => (f.title[..i].trim().to_string(), f.title[i + 2..f.title.len() - 1].trim().to_string()),
         _ => (f.title.trim().to_string(), String::new()),
     };
