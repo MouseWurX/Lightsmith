@@ -78,6 +78,21 @@ runner starts it. It shows:
 
 Pause by hand: write `paused` in the queue folder as `{"by": "...", "at": "...", "from": "..."}`. Delete it to resume.
 
+## Gaming
+
+While Star Citizen or the RSI Launcher runs (`game_processes` in `queue-config.json`), the queue frees the desktop:
+
+- Nothing new starts. The panel and `status.txt` say "paused for gaming" and since when.
+- Running GPU jobs, and any job needing `game_stop_ram_gb` (8) GB of RAM or more, are stopped and put back at the
+  front of the queue with the same go. Their log says so, and the job file counts it in `game_stops`.
+- `game_hook`, if set, runs with `pause` when the game opens and `resume` when it closes, for example to save and
+  restore a sandbox VM. Its output goes to `logs\game-hook.log`.
+- The queue resumes once the game programs have stayed closed for `game_close_seconds` (60), so a launcher that
+  restarts itself doesn't resume it. The runner checks the running programs at every pass and keeps no remembered
+  state, so a launcher that closes and reopens, or a runner restart mid-game, can't leave it thinking it is already paused.
+
+Set `game_processes` to `[]` to turn this off. A hand pause (`paused` file) works as before and is kept separate.
+
 ## Folders and files
 
 | Path | What |
@@ -92,7 +107,8 @@ Pause by hand: write `paused` in the queue folder as `{"by": "...", "at": "...",
 | `status.txt` | Plain status for a phone: GPU lock, free RAM, running, next (with why each waits), done. |
 | `status.json` | The same, for scripts. |
 | `paused` | Present while the queue is paused: who, when, from where. |
-| `queue-config.json` | `lock_path`, `reserve_ram_gb`, `reserve_disk_gb`, `refuse_paths`, `keep_done`, `owner_name`, `panel_port`. |
+| `queue-config.json` | `lock_path`, `reserve_ram_gb`, `reserve_disk_gb`, `refuse_paths`, `keep_done`, `owner_name`, `panel_port`, `game_processes`, `game_close_seconds`, `game_stop_ram_gb`, `game_hook`. |
+| `logs\game-hook.log` | Output of `game_hook` at each game open and close. |
 
 Times are the desktop's local time with their offset.
 

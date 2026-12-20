@@ -79,7 +79,9 @@ function Api-State {
     }
     $pauseInfo = $null
     $pp = Join-Path $QueueDir 'paused'
+    # The runner pauses itself while a game runs (no paused file then); its status says so.
     if (Test-Path -LiteralPath $pp) { try { $pauseInfo = (Read-Text $pp) | ConvertFrom-Json } catch { $pauseInfo = [ordered]@{ by = 'unknown'; at = ''; from = '' } } }
+    elseif ($status -and $status.PSObject.Properties['paused'] -and $status.paused) { $pauseInfo = $status.paused }
     return [ordered]@{ paused = $pauseInfo; runner_alive = $runnerAlive; status = $status; rejected = $rejected }
 }
 

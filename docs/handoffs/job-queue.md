@@ -49,6 +49,17 @@ after its job ends, RAM wait with reason, GPU waits on a foreign lock and leaves
 runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on the desktop and a tiny CPU job queued.
 Result on the desktop, Dec 7: all 22 checks pass (after adding heartbeat, bump and the 3 GB floor). Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
 
+## Gaming (Dec 20, handoffs issue 93)
+
+The owner wants the desktop free whenever he plays. On Dec 20 jobs kept running while he needed RAM and graphics
+memory: the outside game watch thought it was "already paused" after the launcher closed and reopened, and it didn't
+know about the queue at all. The runner now watches for itself (`Check-Game`): while Star Citizen or the RSI Launcher
+runs, nothing new starts, running GPU jobs and jobs needing 8 GB+ are stopped and put back at the front (same go,
+`game_stops` counted), `game_hook` runs with pause/resume (for Models' sandbox VM save), and the queue resumes 60 s after
+the game programs close. The state comes from the running programs at every pass, never a remembered flag. The panel
+shows "Paused by gaming (...)". test.ps1 adds 8 checks with a fake game (a renamed copy of ping that the test starts).
+Not yet checked on the desktop: needs the runner restarted there (the owner's typed go), then a real game launch.
+
 ## Left to do
 
 - No starvation guard: a big job that never fits can be passed by smaller ones. Add one if it bites.
