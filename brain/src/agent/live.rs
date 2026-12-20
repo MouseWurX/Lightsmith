@@ -3043,8 +3043,11 @@ impl Driver for Live<'_> {
             if loaded_now {
                 self.desk.set_state("thinking", "", Some(json!(model)), None);
             }
-            let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
-            self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            // A quiet review (the Maker's, selftools.js chatOnce) wears no hat, so there is no "on it" line.
+            if !self.quiet {
+                let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
+                self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            }
         }
         let offered: Vec<String> = body.get("tools").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         let tools_on = !offered.is_empty();
