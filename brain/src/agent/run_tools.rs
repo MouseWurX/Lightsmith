@@ -143,6 +143,9 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             };
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
+        "schedule_job" => format!("schedule: {}", tpl(args.get("name"))),
+        "list_schedules" => "list schedules".into(),
+        "change_schedule" => format!("schedule {}: {}", tpl(args.get("id")), tpl(args.get("action"))),
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })

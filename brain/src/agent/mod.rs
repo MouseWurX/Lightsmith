@@ -37,6 +37,7 @@ pub mod remote;
 pub mod request;
 pub mod run_code;
 pub mod run_tools;
+pub mod schedules_hand;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
@@ -236,9 +237,9 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// A Hand other than the ported ones is switched on.
-fn hands_run_only_not(cfg: &Value) -> bool {
-    tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))))
+/// The first Hand switched on that isn't ported yet, by its label.
+fn hand_not_ported(cfg: &Value) -> Option<String> {
+    tools::data()["hands"].as_object().and_then(|h| h.iter().find(|(id, _)| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))).map(|(_, x)| x["label"].as_str().unwrap_or("").to_string()))
 }
 
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
@@ -263,7 +264,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/rentals"), "rented brains"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
         (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
         (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
@@ -300,6 +300,11 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
+    if on("/hands/enabled") {
+        if let Some(label) = hand_not_ported(cfg) {
+            return unsupported(format!("the {label} Hand"));
+        }
+    }
     for (ok, what) in rows {
         if *ok {
             return unsupported(*what);

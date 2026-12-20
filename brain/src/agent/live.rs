@@ -3255,7 +3255,8 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
+        let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3289,6 +3290,8 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if schedules_hand {
+                super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
                 super::files_hand::undo_check(&env, &args).map(|(text, diff)| Some(file_tools::Need { text, diff: Some(diff) }))
             } else if run_hand {
@@ -3326,6 +3329,7 @@ impl Live<'_> {
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3441,6 +3445,7 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

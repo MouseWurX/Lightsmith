@@ -109,6 +109,7 @@ pub mod outside;
 pub mod place;
 pub mod releases;
 pub mod saving;
+pub mod schedules;
 pub mod secret_box;
 pub mod settings;
 pub mod settings_undo;
@@ -330,6 +331,15 @@ impl Brain {
             let _ = std::thread::Builder::new().name("fade-sweep".into()).spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chat_writes::sweep_all(&twin, js::now_ms());
+            });
+            // server.js startSchedules: the Schedules Hand's clock, a second after start (catch-ups) and once a minute.
+            let (twin, d2) = (self.twin(), desk.clone());
+            let _ = std::thread::Builder::new().name("schedules".into()).spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                loop {
+                    agent::schedules_hand::tick(&d2, &twin.cfg(), &twin.machine, js::now_ms());
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                }
             });
             desk
         })
@@ -751,6 +761,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
     Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
+    // The Schedules Hand's list in Settings (hands-schedules.js schedulesRoute): the person's click is the OK.
+    Route { group: "agent", method: "GET", path: "/api/hands/schedules", handle: agent::schedules_hand::get_route },
+    Route { group: "agent", method: "POST", path: "/api/hands/schedules", handle: agent::schedules_hand::post_route },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
     Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
     Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },

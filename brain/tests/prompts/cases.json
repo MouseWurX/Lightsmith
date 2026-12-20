@@ -6230,6 +6230,77 @@
           "content": "The boiler service is on 3 March."
         }
       ]
+    },
+    "schedules-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "schedules": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "inn/bob/schedules.json": "{\n  \"version\": 1,\n  \"schedules\": [\n    {\n      \"id\": \"a1b2c3d4\",\n      \"name\": \"Back up notes\",\n      \"job\": {\n        \"kind\": \"chat\",\n        \"task\": \"Copy my notes folder to the backup drive.\"\n      },\n      \"when\": {\n        \"type\": \"daily\",\n        \"at\": \"18:00\"\n      },\n      \"enabled\": true,\n      \"createdAt\": \"2026-03-01T10:00:00.000Z\",\n      \"enabledAt\": \"2026-03-01T10:00:00.000Z\",\n      \"lastRun\": \"2026-03-13T18:00:00.000Z\",\n      \"lastResult\": {\n        \"ok\": true,\n        \"note\": \"started in the Schedules chat (1234abcd)\",\n        \"at\": \"2026-03-13T18:00:00.000Z\"\n      },\n      \"runs\": 12\n    }\n  ]\n}"
+      },
+      "turns": [
+        {
+          "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_schedules",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "change_schedule",
+              "arguments": {
+                "id": "a1b2c3d4",
+                "action": "off"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "schedule_job",
+              "arguments": {
+                "name": "Check Downloads",
+                "task": "Check my Downloads folder for new files and tell me what is new.",
+                "type": "weekly",
+                "at": "08:00",
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00."
+        }
+      ]
     }
   }
 }

@@ -442,7 +442,7 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
     let mut sort_hand = run_hand.clone();
     sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Run programs and scripts, and Office documents".into()));
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: the Sort and rename Hand".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
