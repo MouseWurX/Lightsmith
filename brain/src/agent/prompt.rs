@@ -196,7 +196,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands and a rented brain in its slot are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);

@@ -6602,6 +6602,52 @@
           ]
         }
       ]
+    },
+    "rentals-borrow-idle": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "rentals": {
+          "enabled": {
+            "runpod": true
+          },
+          "list": [
+            {
+              "id": "bigbrain1",
+              "service": "runpod",
+              "name": "Big brain",
+              "model": "Qwen/Qwen3-235B",
+              "card": "A100"
+            }
+          ],
+          "current": ""
+        },
+        "share": {
+          "borrow": {
+            "on": true,
+            "bobs": [
+              {
+                "name": "Laptop",
+                "address": "192.0.2.10"
+              }
+            ],
+            "when": "gaming"
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "What is 7 times 8?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "56."
+        }
+      ]
     }
   }
 }
