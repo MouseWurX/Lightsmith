@@ -627,7 +627,8 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
         .into_iter()
         .flatten()
         .map(|r| {
-            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
+            // Bob names its reviewer copy in clan.json the first time it asks one; Lightsmith's reviewer has no name to keep.
+            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().is_some_and(|n| n.ends_with("/clan.json"))).map(|f| {
                 let mut f = f.clone();
                 // A routine's run is saved under the clock and a random id, and the routines' state holds times:
                 // named and kept as "set".
@@ -797,7 +798,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
+    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH.
+    let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
+    if ["run", "maker", "packs"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);

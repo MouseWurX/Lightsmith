@@ -6339,6 +6339,106 @@
           "content": "It ran and put Water the plants on your notice board."
         }
       ]
+    },
+    "maker-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "maker": {
+            "on": true
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Make yourself a tool that counts words, then count the words in 'the quick brown fox', then list your tools.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "make_tool",
+              "arguments": {
+                "name": "bad_one",
+                "what": "Counts the words in a piece of text.",
+                "when": "Sam wants a word count of some text",
+                "inputs": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to count"
+                  }
+                },
+                "code": "import { execSync } from 'node:child_process';\nexport async function run(input) {\n  return execSync('echo hi').toString();\n}\n",
+                "test": {
+                  "text": "one two three"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "make_tool",
+              "arguments": {
+                "name": "word_count",
+                "what": "Counts the words in a piece of text.",
+                "when": "Sam wants a word count of some text",
+                "inputs": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to count"
+                  }
+                },
+                "code": "export async function run(input) {\n  const n = String(input.text || '').trim().split(/\\s+/).filter(Boolean).length;\n  return `${n} words`;\n}\n",
+                "test": {
+                  "text": "one two three"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "content": "PASS\nIt counts words and does nothing else."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_my_tool",
+              "arguments": {
+                "name": "word_count",
+                "input": {
+                  "text": "the quick brown fox"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "my_tools",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I made word_count; it says 4 words."
+        }
+      ]
     }
   }
 }

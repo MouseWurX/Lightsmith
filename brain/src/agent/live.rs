@@ -2698,6 +2698,25 @@ impl Live<'_> {
     }
 }
 
+/// The Maker's reviewer and events, through this chat's engine link.
+impl super::maker_hand::Talk for Live<'_> {
+    fn emit(&mut self, ev: Value) {
+        Live::emit(self, ev);
+    }
+    fn review(&mut self, model: &str, system: &str, user: &str) -> Built<Result<String, String>> {
+        let env = self.env.clone();
+        let one_slot = env.as_ref().is_some_and(|e| super::request::one_slot(&e.cfg));
+        let messages = [json!({ "role": "system", "content": system }), json!({ "role": "user", "content": user })];
+        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, one_slot })?;
+        // selftools.js reviews with chatOnce: nothing of the review streams into the chat.
+        let was = std::mem::replace(&mut self.quiet, true);
+        let reply = Driver::reply(self, &body, true);
+        self.quiet = was;
+        let reply = reply?;
+        Ok(Ok(reply["content"].as_str().unwrap_or("").to_string()))
+    }
+}
+
 impl Driver for Live<'_> {
     fn groups_now(&mut self, loaded: &[String]) {
         self.loaded = loaded.to_vec();
@@ -3263,7 +3282,13 @@ impl Live<'_> {
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines";
+        let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker;
+        let maker_machine = if maker { Some(env.machine.clone().map_or_else(|| unsupported("the Maker Hand without the computer's details"), Ok)?) } else { None };
+        let stop_ref: &AtomicBool = self.stop;
+        let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
+        // make_tool's checked draft, added after the OK (selftools.js ctx.toolDraft).
+        let mut maker_draft: Option<super::maker_hand::Draft> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3297,6 +3322,24 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if name == "make_tool" {
+                match super::maker_hand::make_check(mx.as_ref().expect("maker"), &args, self)? {
+                    Ok((d, text, x)) => {
+                        maker_draft = Some(d);
+                        extra = x;
+                        Ok(Some(file_tools::Need { text, diff: None }))
+                    }
+                    Err(e) => Err(e),
+                }
+            } else if name == "use_my_tool" {
+                super::maker_hand::use_check(&env, &args).map(|c| {
+                    c.map(|(text, x)| {
+                        extra = x;
+                        file_tools::Need { text, diff: None }
+                    })
+                })
+            } else if name == "my_tools" {
+                super::maker_hand::mine_check(&env, &args).map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "routines" {
                 super::routines_hand::check(routines_way.as_deref(), &env, &args)?.map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
@@ -3336,6 +3379,7 @@ impl Live<'_> {
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                "use_my_tool" => Some(super::maker_hand::use_group(&args)),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3452,6 +3496,17 @@ impl Live<'_> {
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "routines" => super::routines_hand::run(routines_way.as_deref(), &env, &args),
+            "make_tool" => {
+                let fetch: Arc<dyn crate::outside::Fetch> = self.desk.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone()).unwrap_or_else(|| Arc::new(crate::outside::Curl));
+                let mut caught = Vec::new();
+                let r = super::maker_hand::make_run(mx.as_ref().expect("maker"), maker_draft.take(), fetch.as_ref(), outside_way.as_deref(), &mut |ev| caught.push(ev));
+                for ev in caught {
+                    self.emit(ev);
+                }
+                r
+            }
+            "use_my_tool" => super::maker_hand::use_run(mx.as_ref().expect("maker"), &args),
+            "my_tools" => super::maker_hand::mine_run(mx.as_ref().expect("maker"), &args),
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

@@ -120,6 +120,10 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
         "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // selftools.js: the Maker's tools.
+        "make_tool" => format!("making a tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "use_my_tool" => format!("using his own tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "my_tools" => format!("his own tools: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
         // hands-routines.js: `routines: ${action}${id ? ` ${id}` : ''}`.
         "routines" => format!("routines: {}{}", tpl(args.get("action")), if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),

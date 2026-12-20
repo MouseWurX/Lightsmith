@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The Hands this port runs. Any other one switched on is refused by name (mod.rs check_settings).
-pub const PORTED: &[&str] = &["files", "run", "office", "routines"];
+pub const PORTED: &[&str] = &["files", "run", "office", "routines", "maker"];
 
 /// hands-run.js MAX_OUT: characters of output kept while it runs (the chat gets all of it live).
 const MAX_OUT: usize = 400_000;
@@ -114,7 +114,8 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     // and Office Hands are on (refused above otherwise).
     let files = super::files_hand::prompt_part(env)?;
     let office = super::office_hand::prompt_part(env)?;
-    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{office}{ask_line}{real_line}{off_line}"))
+    let maker = super::maker_hand::prompt_part(env);
+    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{office}{maker}{ask_line}{real_line}{off_line}"))
 }
 
 /// hands.js limitsLine: the hard limits the user switched off, by their Settings names.
