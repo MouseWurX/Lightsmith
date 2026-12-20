@@ -22,4 +22,5 @@ against fakes on this computer, never the internet or the real machine.
 | `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
-cases), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).
+cases; a case can seed `pictures` from base64, give brains a picture reader with `vision`, and attach shelf pictures to
+a turn with `refs`), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).

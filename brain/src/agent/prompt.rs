@@ -255,8 +255,11 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         }
     }
     // The reference shelf (refs.js describe) is only read for picture work.
-    if desk_on && shelf_has_pictures(env) {
-        return unsupported("the reference picture shelf");
+    if desk_on {
+        let shelf = crate::refs::describe(&env.home.inn_dir);
+        if !shelf.is_empty() {
+            prompt += &format!("\n\n{shelf}");
+        }
     }
     // Switches Bob may offer that are off (setup-offer.js switchesOff), less Web search, which has its own line.
     if desk_on && tools::offer_needed(env) {
@@ -326,11 +329,6 @@ pub(crate) fn mentions_word(line: &str, phrase: &str) -> bool {
 }
 
 /// refs.js describe() has something to say: a saved reference picture that isn't only from a chat.
-fn shelf_has_pictures(env: &Env) -> bool {
-    let index = env.home.inn_dir.join("references").join("refs.json");
-    crate::home::read_json(&index).and_then(|v| v.as_array().cloned()).is_some_and(|list| list.iter().any(|r| r.get("kind").and_then(Value::as_str) != Some("chat")))
-}
-
 /// brain-words.js realState: the "Right now" line. `turn` is the chat's user message count (the cat shows up on
 /// turns 7, 27, 47 ..., with a moment picked by the real clock; flow.rs refuses those turns).
 pub fn real_state(env: &Env, model: &str, session: &str, waiting: usize) -> String {

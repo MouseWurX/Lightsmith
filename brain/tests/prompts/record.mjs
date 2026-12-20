@@ -23,6 +23,9 @@
 // for an event of type waitFor when given, and keeps the files named in look as they are afterwards (looked). With
 // offer, the body's id is the last Set it up card's; with follow, the last job runs again and its "done" is waited for.
 //
+// A case with pictures: files seeded from base64 (pictures on the reference shelf, inn/references); a turn with refs
+// attaches those shelf pictures to its message (POST /api/chat refs); vision: the brains that have a picture reader.
+//
 // A case with web: the pages a fake web answers with (fake-pc.mjs), so the web tools never reach the internet; every
 // request Bob sent there is kept, in order, as webAsked ([method, address, headers]).
 //
@@ -55,13 +58,16 @@ function scrub(v, root) {
 
 // A model in an Ollama-style models folder (as Bob's test/run-llamacpp-test.js makes them): Bob's engine finds the file
 // there and starts the fake server on it.
-function addModel(models, name, hex) {
+// eyes: the model also has a picture reader (a projector layer, as Ollama keeps a vision model's mmproj).
+function addModel(models, name, hex, eyes = false) {
   const [n, tag] = name.split(':');
   const dir = path.join(models, 'manifests', 'registry.ollama.ai', 'library', n);
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(path.join(models, 'blobs'), { recursive: true });
   fs.writeFileSync(path.join(models, 'blobs', `sha256-${hex}`), 'GGUF');
-  fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers: [{ mediaType: 'application/vnd.ollama.image.model', digest: `sha256:${hex}` }] }));
+  const layers = [{ mediaType: 'application/vnd.ollama.image.model', digest: `sha256:${hex}` }];
+  if (eyes) { fs.writeFileSync(path.join(models, 'blobs', `sha256-${hex}ee`), 'GGUF'); layers.push({ mediaType: 'application/vnd.ollama.image.projector', digest: `sha256:${hex}ee` }); }
+  fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers }));
 }
 
 async function recordCase(name, c) {
@@ -69,7 +75,7 @@ async function recordCase(name, c) {
   try {
     const models = path.join(tmp, 'models');
     const brains = [...new Set(Object.values(c.settings?.models || {}).filter(Boolean))];
-    brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
+    brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`, (c.vision || []).includes(m)));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
     const cfg = { ...example, ...(c.settings || {}) };
@@ -86,6 +92,14 @@ async function recordCase(name, c) {
       fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
+      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
+      fs.utimesSync(f, at, at);
+    }
+    // pictures: files seeded from base64 (a picture on the reference shelf), dated as the other seeded files.
+    for (const [rel, b64] of Object.entries(c.pictures || {})) {
+      const f = path.join(home, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, Buffer.from(b64, 'base64'));
       const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
@@ -186,7 +200,7 @@ async function recordCase(name, c) {
           else if (t.queue) reply = await act({ queue: t.queue }, lastId);
           id = lastId;
         } else {
-          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort'].includes(k))) });
+          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort', 'refs'].includes(k))) });
           const body = await r.json();
           id = body.turnId;
           // A message the app acted on itself (stop and wait words): no job, no turn. Its answer is kept.
@@ -251,9 +265,10 @@ async function recordCase(name, c) {
       if (JSON.stringify(body) !== raw) throw new Error(`${name}: request ${i + 1} doesn't write back to the same bytes`);
       return { turn: firstRequest.filter((n) => n <= i).length - 1, body };
     });
-    // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden), so ids and
+    // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden) and the pictures
+    // a message attached (refs: shelf ids, the same every run), so ids and
     // times, which change every run, stay out of the golden file.
-    const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
+    const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step', 'refs'].includes(k)));
     // homeLen: the temp folder's length, so a replay can use a home of the same length (a step's size counts its text).
     const webAsked = c.web && fs.existsSync(webLog) ? fs.readFileSync(webLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
     // officeRan: each LibreOffice job in order (fake-pc.mjs), so a replay answers the same without LibreOffice.
