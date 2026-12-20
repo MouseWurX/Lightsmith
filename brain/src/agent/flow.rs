@@ -194,6 +194,10 @@ pub trait Driver {
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
     /// The tool groups the turn has just before a call runs (ctx.loaded: use_tools says what it adds against them).
     fn groups_now(&mut self, _loaded: &[String]) {}
+    /// What the turn has painted so far (brain-making.js ctx.painted), for the quick hand-back.
+    fn painted(&self) -> super::making::Painted {
+        super::making::Painted::default()
+    }
     /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
     /// plan.js planGate: Some(text) holds every call of the reply (each gets the text back).
     fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
@@ -1599,6 +1603,16 @@ impl Turn<'_> {
                 self.msgs.push(hidden(&guards::wrap_note(why, &who)));
                 self.driver.event(json!({ "type": "announce", "text": guards::loud_line(why) }));
             }
+        }
+        // 1.5.20: a picture or clip that was all the user asked for is shown with a short line, instead of loading the
+        // brain back onto the card just to say "here it is" (brain-words.js quickHandBack).
+        if let Some(quick) = super::making::quick_hand_back(&self.env.cfg, &self.driver.painted(), &calls, ctx.expect.as_ref(), &self.text) {
+            let said = !js::trim(self.msgs[last]["content"].as_str().unwrap_or("")).is_empty();
+            self.driver.event(json!({ "type": "token", "text": format!("{}{quick}", if said { "\n\n" } else { "" }) }));
+            self.msgs.push(json!({ "role": "assistant", "content": quick }));
+            let ri = Some(self.msgs.len() - 1);
+            self.check_turn(ctx, &ri, false, false);
+            return Ok(Next::Done);
         }
         self.driver.event(json!({ "type": "token", "text": "\n\n" }));
         Ok(Next::Again)

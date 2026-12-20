@@ -25,6 +25,11 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),

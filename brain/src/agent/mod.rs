@@ -32,6 +32,7 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod making;
 pub mod prompt;
 pub mod remote;
 pub mod request;

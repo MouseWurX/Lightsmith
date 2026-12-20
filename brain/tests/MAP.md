@@ -22,4 +22,6 @@ against fakes on this computer, never the internet or the real machine.
 | `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
-cases), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).
+cases; `fake-sd.mjs` and `fake-sfx.mjs` stand in for sd-cli and the sound helper, and the recorder serves a stand-in
+ACE-Step API, for the make-image, make-video, make-sound and make-music cases; live.rs `FakeMaker` and `fake_ace` play
+the same), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).
