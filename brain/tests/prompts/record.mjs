@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -70,16 +71,44 @@ function addModel(models, name, hex, eyes = false) {
   fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers }));
 }
 
+// A stand-in ACE-Step API (acestep-api): /release_task starts task "song-1", /query_result says it is done with one
+// file, and that file is a tiny WAV. The same answers as tests/live.rs's fake_ace.
+const TINY_WAV = Buffer.from('RIFF\x24\x00\x00\x00WAVEfmt ', 'latin1'); // a WAV's first 16 bytes is all a test needs
+function fakeAce() {
+  return new Promise((ok) => {
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => { body += d; });
+      req.on('end', () => {
+        const json = (v) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
+        if (req.method === 'POST' && req.url === '/release_task') return json({ data: { task_id: 'song-1', status: 'queued' }, code: 200, error: null });
+        if (req.method === 'POST' && req.url === '/query_result') return json({ data: [{ task_id: 'song-1', status: 1, result: JSON.stringify([{ file: '/v1/audio?path=song-1.wav' }]) }], code: 200, error: null });
+        if (req.method === 'GET' && req.url.startsWith('/v1/audio')) { res.writeHead(200, { 'content-type': 'audio/wav' }); return res.end(TINY_WAV); }
+        res.writeHead(404); res.end();
+      });
+    });
+    server.listen(0, '127.0.0.1', () => ok({ server, url: `http://127.0.0.1:${server.address().port}` }));
+  });
+}
+
 async function recordCase(name, c) {
+  let ace = null;
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ls-prompts-')));
   try {
     const models = path.join(tmp, 'models');
-    const brains = [...new Set(Object.values(c.settings?.models || {}).filter(Boolean))];
+    // Settings may name <HOME> (the temp folder), <NODE> (this Node) and <FAKE> (this folder, for the stand-in
+    // painter and sound programs: fake-sd.mjs, fake-sfx.mjs), so a case can run a "program" on any system.
+    const esc = (p) => JSON.stringify(p).slice(1, -1);
+    // <ACE>: a stand-in ACE-Step music server on this computer (fakeAce below), for a case that makes a song.
+    const aceAt = JSON.stringify(c.settings || {}).includes('<ACE>') ? await fakeAce() : null;
+    if (aceAt) ace = aceAt.server;
+    const settings = JSON.parse(JSON.stringify(c.settings || {}).split('<ACE>').join(aceAt?.url || '').split('<HOME>').join(esc(tmp)).split('<NODE>').join(esc(process.execPath)).split('<FAKE>').join(esc(here)));
+    const brains = [...new Set(Object.values(settings.models || {}).filter(Boolean))];
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`, (c.vision || []).includes(m)));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
-    const cfg = { ...example, ...(c.settings || {}) };
-    cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
+    const cfg = { ...example, ...settings };
+    cfg.llamacpp = { ...example.llamacpp, ...(settings.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
     fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
     const home = path.join(tmp, 'home');
     fs.mkdirSync(path.join(home, 'inn', 'bob'), { recursive: true });
@@ -275,6 +304,7 @@ async function recordCase(name, c) {
     fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
     console.log(`${name}: ${requests.length} request(s)`);
   } finally {
+    ace?.close();
     await sleep(100);
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
   }

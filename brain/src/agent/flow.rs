@@ -198,6 +198,12 @@ pub trait Driver {
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
     /// The tool groups the turn has just before a call runs (ctx.loaded: use_tools says what it adds against them).
     fn groups_now(&mut self, _loaded: &[String]) {}
+    /// What the turn has painted so far (brain-making.js ctx.painted), for the quick hand-back.
+    /// The message asks to change a picture (ctx.wantsEdit), and the one from a moment ago it means (ctx.editFrom).
+    fn editing(&mut self, _wants: bool, _from: Option<String>) {}
+    fn painted(&self) -> super::making::Painted {
+        super::making::Painted::default()
+    }
     /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
     /// plan.js planGate: Some(text) holds every call of the reply (each gets the text back).
     fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
@@ -842,6 +848,7 @@ impl Turn<'_> {
                 self.pic_note = note;
             }
             self.pics = pics;
+            self.driver.editing(self.wants_edit, if self.wants_edit && self.pics.is_empty() { recent.clone() } else { None });
             if self.wants_edit {
                 let names: Vec<String> = if self.pics.is_empty() { recent.into_iter().collect() } else { self.pics.iter().map(|r| js::string(r.get("name"))).collect() };
                 user["content"] = json!(format!("{}\n\n{}", js::string(user.get("content")), pictures::edit_hint(&names)));
@@ -1767,6 +1774,16 @@ impl Turn<'_> {
             let ri = Some(self.msgs.len() - 1);
             self.check_turn(ctx, &ri, false, false);
             self.after_answer(ctx, &ri);
+            return Ok(Next::Done);
+        }
+        // 1.5.20: a picture or clip that was all the user asked for is shown with a short line, instead of loading the
+        // brain back onto the card just to say "here it is" (brain-words.js quickHandBack).
+        if let Some(quick) = super::making::quick_hand_back(&self.env.cfg, &self.driver.painted(), &calls, ctx.expect.as_ref(), &self.text) {
+            let said = !js::trim(self.msgs[last]["content"].as_str().unwrap_or("")).is_empty();
+            self.driver.event(json!({ "type": "token", "text": format!("{}{quick}", if said { "\n\n" } else { "" }) }));
+            self.msgs.push(json!({ "role": "assistant", "content": quick }));
+            let ri = Some(self.msgs.len() - 1);
+            self.check_turn(ctx, &ri, false, false);
             return Ok(Next::Done);
         }
         self.driver.event(json!({ "type": "token", "text": "\n\n" }));
