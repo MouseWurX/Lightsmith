@@ -96,3 +96,10 @@ which one it replaces. Format: date, decision, why.
   with 4 slots (at most 8) and reads 4 passages side by side; the pack comes out in passage order, the same as one at
   a time. The reading brain can be any brain on this computer, not only the main one, so a small and a large brain
   can be compared on the same passages. Speed gain unproven in our lab, as we have yet to test (the npc trial).
+- **2026-12-20. Lightwell links are a table, and lookup serves facts in four tiers.** The owner asked to finish
+  serving facts and linking them. Links are rows (`names`, `mentions`, and `given` from a pack's own `links.jsonl`),
+  rebuilt when any pack changes, so a link into a pack that isn't installed simply never wakes, and either end's pack
+  switched off puts it to sleep. Order: exact hits that match the question, then facts that word and meaning search
+  found, then links from both (1 hop, 2 at most, each still matching), then the named things' other facts, 8 lines at
+  most. The last tier moved behind links because one thing with many unrelated properties would otherwise fill all 8
+  lines before the fact the question needs.

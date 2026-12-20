@@ -384,9 +384,19 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
         }
     }
-    if !library.is_empty() {
+    // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
+    let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    if !lines.is_empty() {
+        out.push_str("From Lightwell (facts, best first):\n");
+        for (i, h) in lines.iter().enumerate() {
+            let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
+            let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
+            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+        }
+    }
+    if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
-        for (i, h) in library.iter().enumerate() {
+        for (i, h) in passages.iter().enumerate() {
             let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
