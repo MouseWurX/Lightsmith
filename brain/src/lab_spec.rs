@@ -40,7 +40,7 @@ pub struct Setting {
     pub id: String,
     pub label: String,
     pub hint: String,
-    /// "number", "share" (0 to 1, shown as a percentage), "choice" or "switch".
+    /// "number", "share" (0 to 1, shown as a percentage), "choice", "switch" or "path" (a file on this machine).
     pub kind: String,
     pub min: f64,
     pub max: f64,
@@ -103,6 +103,7 @@ impl Spec {
                 "share" => "share",
                 "choice" => "choice",
                 "switch" => "switch",
+                "path" => "path",
                 k => return Err(format!("The {id} spec's setting {sid} has a kind the Lab doesn't know: {k}.")),
             };
             let (min, max) = if kind == "share" { (number(s, "min", 0.0), number(s, "max", 1.0)) } else { (number(s, "min", f64::MIN), number(s, "max", f64::MAX)) };
@@ -112,6 +113,7 @@ impl Spec {
             }
             let default = match kind {
                 "switch" => json!(get(s, "default") == Some(&json!(true))),
+                "path" => json!(text(s, "default")),
                 "choice" => get(s, "default").filter(|d| choices.iter().any(|c| json!(c.0) == **d)).cloned().unwrap_or_else(|| json!(choices[0].0)),
                 _ => js::num(number(s, "default", if min > f64::MIN { min } else { 0.0 }).clamp(min, max)),
             };
@@ -150,6 +152,7 @@ impl Spec {
                     _ => s.default.clone(),
                 },
                 "choice" => g.filter(|x| s.choices.iter().any(|c| json!(c.0) == **x)).cloned().unwrap_or_else(|| s.default.clone()),
+                "path" => g.and_then(Value::as_str).map(|x| json!(x.trim())).unwrap_or_else(|| s.default.clone()),
                 _ => match g.and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|t| t.trim().parse().ok()))) {
                     Some(n) if n.is_finite() => js::num(n.clamp(s.min, s.max)),
                     _ => s.default.clone(),
@@ -478,9 +481,11 @@ mod tests {
             { "id": "wikiShare", "kind": "share", "default": 0.25, "max": 0.5 },
             { "id": "steps", "kind": "number", "min": 10, "max": 1000, "default": 200 },
             { "id": "ref", "kind": "choice", "choices": [{ "id": "bf16", "label": "BF16" }, { "id": "q8_0", "label": "Q8_0" }] },
-            { "id": "cuts", "kind": "switch", "default": true }
+            { "id": "cuts", "kind": "switch", "default": true },
+            { "id": "dev", "kind": "path" }
         ] }));
-        let c = sp.clean(Some(&json!({ "wikiShare": 0.9, "steps": "5", "ref": "q4", "cuts": false })));
+        let c = sp.clean(Some(&json!({ "wikiShare": 0.9, "steps": "5", "ref": "q4", "cuts": false, "dev": " /x/dev.jsonl " })));
+        assert_eq!(c["dev"], json!("/x/dev.jsonl"));
         assert_eq!(c["wikiShare"], json!(0.5));
         assert_eq!(c["steps"], json!(10));
         assert_eq!(c["ref"], json!("bf16"));
@@ -489,6 +494,7 @@ mod tests {
         assert_eq!(d["wikiShare"], json!(0.25));
         assert_eq!(d["steps"], json!(200));
         assert_eq!(d["cuts"], json!(true));
+        assert_eq!(d["dev"], json!(""));
     }
 
     #[test]
