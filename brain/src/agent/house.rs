@@ -37,6 +37,11 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("Asking questions of data files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob ask questions of data files\".", "Query data files is off. It can be turned on in Settings, Tools, Query data files."),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
+    // my_docs.rs: "this computer", never "replicant matrix".
+    ("I may read on this replicant matrix (no Documents", "I may read on this computer (no Documents"),
+    // data.rs check: the card before a database file is opened says what happens, not who.
+    ("Bob wants to open the database ", "Opening the database "),
+    (" Database files can hold saved passwords, so Bob asks first.", " Database files can hold saved passwords, so this asks first."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
     ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
     ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),

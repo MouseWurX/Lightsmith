@@ -94,7 +94,9 @@ fn recordings() -> PathBuf {
 /// A home like the recorder's: config.example.json with the case's settings, and the case's files.
 fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    if let (Some(c), Some(s)) = (cfg.as_object_mut(), case.get("settings").and_then(Value::as_object)) {
+    // <HOME> in the settings is the temp folder, as record.mjs writes it.
+    let settings = case.get("settings").map(|s| serde_json::from_str::<Value>(&s.to_string().replace("<HOME>", serde_json::to_string(&root.display().to_string()).unwrap().trim_matches('"'))).unwrap());
+    if let (Some(c), Some(s)) = (cfg.as_object_mut(), settings.as_ref().and_then(Value::as_object)) {
         for (k, v) in s {
             c.insert(k.clone(), v.clone());
         }
@@ -104,6 +106,10 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        if let Some(hex) = hex_file(body) {
+            std::fs::write(f, hex).unwrap();
+            continue;
+        }
         let text = match body {
             Value::String(s) => s.clone(),
             v => serde_json::to_string_pretty(v).unwrap(),
@@ -609,4 +615,11 @@ fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_
     let job = sent[1]["messages"][1]["content"].as_str().unwrap();
     assert!(job.contains("## The job\n") && job.ends_with(&skills::job_note(&on, &home, "reviewer")), "{job}");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A seeded file given as { "hex": "..." }: its bytes (record.mjs writes them as they are).
+fn hex_file(body: &Value) -> Option<Vec<u8>> {
+    let o = body.as_object().filter(|o| o.len() == 1)?;
+    let h = o.get("hex")?.as_str()?;
+    Some((0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect())
 }

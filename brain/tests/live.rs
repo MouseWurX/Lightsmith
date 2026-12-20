@@ -743,7 +743,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+    // <HOME> in the settings is the temp folder, as record.mjs writes it.
+    let settings = case.get("settings").map(|s| serde_json::from_str::<Value>(&s.to_string().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap());
+    for (k, v) in settings.as_ref().and_then(Value::as_object).into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
     let models = root.join("models");
@@ -764,11 +766,15 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
         // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
         let root_s = root.display().to_string();
-        let text = match body.as_str() {
-            Some(t) => t.replace("<HOME>", &root_s),
-            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        // { hex }: a file of bytes (a document, a database), as record.mjs writes it.
+        let bytes: Vec<u8> = match body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("hex")).and_then(Value::as_str) {
+            Some(h) => (0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect(),
+            None => match body.as_str() {
+                Some(t) => t.replace("<HOME>", &root_s).into_bytes(),
+                None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
+            },
         };
-        std::fs::write(&f, text).unwrap();
+        std::fs::write(&f, bytes).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();

@@ -13,6 +13,7 @@
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+// A seeded file given as { "hex": "..." } is written as those bytes (a Word file, a PDF, a SQLite database).
 // <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
@@ -72,7 +73,8 @@ async function recordCase(name, c) {
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
-    const cfg = { ...example, ...(c.settings || {}) };
+    // <HOME> in the settings (a folder the case names, such as readRoots) is the temp folder too.
+    const cfg = { ...example, ...JSON.parse(JSON.stringify(c.settings || {}).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1))) };
     cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
     fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
     const home = path.join(tmp, 'home');
@@ -81,7 +83,9 @@ async function recordCase(name, c) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
       // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
-      fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
+      // { hex }: a file of bytes (a document, a database), written as they are.
+      if (body && typeof body === 'object' && typeof body.hex === 'string' && Object.keys(body).length === 1) fs.writeFileSync(f, Buffer.from(body.hex, 'hex'));
+      else fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
       const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));

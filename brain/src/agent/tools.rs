@@ -372,10 +372,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !on(cfg, "/howtos") {
         add(&["save_howto", "my_howtos"]);
     }
-    if on(cfg, "/selfWork/enabled") {
-        return unsupported("Work on repositories (its code copies are read from the disk)");
+    // self-work.js: work_on_repo only with Work on repositories on and a code copy made (inn/own-code/<id>/.git).
+    if !(on(cfg, "/selfWork/enabled") && !ready_repos(cfg).is_empty()) {
+        add(&["work_on_repo"]);
     }
-    add(&["work_on_repo"]);
     for sw in data()["more"].as_array().expect("more") {
         if !tool_on(cfg, sw["key"].as_str().unwrap_or("")) {
             off.extend(strs(&sw["tools"]));
@@ -409,6 +409,24 @@ fn not_set_up(env: &Env, tool: &str) -> bool {
     }
 }
 
+/// self-work.js readyRepos: the repositories (Bob's own first) that have a code copy to work on.
+pub fn ready_repos(cfg: &Value) -> Vec<(String, String)> {
+    let Some(m) = cfg.as_object() else { return Vec::new() };
+    let Some(inn) = cfg.get("innDir").and_then(Value::as_str).filter(|s| !s.is_empty()) else { return Vec::new() };
+    crate::config::repos_of(m).into_iter().filter(|(id, _)| std::path::Path::new(inn).join("own-code").join(id).join(".git").exists()).collect()
+}
+
+/// self-work.js selfWorkWords: the group's words, plus the names of the user's repositories (3 letters or more).
+fn self_work_words(cfg: &Value, base: (String, String)) -> (String, String) {
+    let names: Vec<String> = crate::config::clean_repos(cfg.pointer("/selfWork/repos")).iter().filter_map(|r| r["name"].as_str()).filter(|n| js::len16(n) >= 3).map(|n| {
+        n.chars().map(|c| if ".*+?^${}()|[]\\".contains(c) { format!("\\{c}") } else { c.to_string() }).collect::<String>()
+    }).collect();
+    if names.is_empty() {
+        return base;
+    }
+    (format!("{}|\\b(?:{})\\b", base.0, names.join("|")), "i".into())
+}
+
 /// toolbox.js groupsFor: the groups with at least one tool Bob can use here, in Node's order.
 fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
     let usable = |n: &str| raw_schema(n).is_some() && !off.contains(n);
@@ -419,6 +437,12 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
         .expect("groups")
         .iter()
         .map(|g| Group { id: g["id"].as_str().unwrap_or("").into(), what: g["what"].as_str().unwrap_or("").into(), tools: strs(&g["tools"]), words: (g["words"]["source"].as_str().unwrap_or("").into(), g["words"]["flags"].as_str().unwrap_or("").into()) })
+        .map(|mut g| {
+            if g.id == "selfwork" {
+                g.words = self_work_words(&env.cfg, g.words.clone());
+            }
+            g
+        })
         .collect();
     // A shared tool (Undo) goes with this Hand's group while its own Hand is off.
     for (id, h) in hands {

@@ -31,6 +31,7 @@ pub mod job_helps;
 pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
+pub mod my_docs;
 pub mod live;
 pub mod prompt;
 pub mod remote;
@@ -258,7 +259,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
-        (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
@@ -271,11 +271,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),
         (on("/discord/enabled"), "Discord"),
-        (on("/docTools"), "Find in my documents"),
         (on("/parts3d"), "3D parts"),
         (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),
-        (on("/selfWork/enabled"), "Work on repositories"),
         // More tools: the switches only change which tools are offered (tools.rs), except these three.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
         (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
