@@ -6372,6 +6372,41 @@
           "content": "Added the cube Box (size 2) in Fake Studio."
         }
       ]
+    },
+    "browser-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "browser": {
+            "on": true
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Open example.com in your browser and tell me what the page says.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "browser_read",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "I couldn't use the browser here, so I can't say what example.com shows. I can read it as text with fetch_page if you like."
+        }
+      ]
     }
   }
 }

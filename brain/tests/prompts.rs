@@ -42,6 +42,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
+    ("browser-hand", "the Browser Hand's answer is Lightsmith's own (the computer's browser, none on the recording's computer), so the live replay runs the tool"),
     ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),

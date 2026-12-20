@@ -1482,6 +1482,8 @@ impl Desk {
 
     /// POST /api/stop: the running job stops. { stopped }.
     pub fn stop(&self) -> Reply {
+        // Stop everything stops the Browser Hand's browser too (Bob: hands.js track).
+        super::browser_hand::close_browser();
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
@@ -3257,7 +3259,8 @@ impl Live<'_> {
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
         let mcp_hand = name == "mcp_use";
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand;
+        let browser_hand = matches!(name.as_str(), "browser_open" | "browser_act");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || browser_hand;
         // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
         let mut mcp_pick: Option<String> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
@@ -3296,6 +3299,11 @@ impl Live<'_> {
             } else if mcp_hand {
                 super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
                     mcp_pick = Some(c.tool);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if browser_hand {
+                super::browser_hand::check(&env, &name, &args, self.stop, (self.now)())?.map(|c| {
                     extra = c.extra;
                     Some(file_tools::Need { text: c.text, diff: None })
                 })
@@ -3340,6 +3348,7 @@ impl Live<'_> {
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
+                "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3460,6 +3469,8 @@ impl Live<'_> {
                 self.made_now = saved;
                 text
             }),
+            // The Browser Hand: a picture of the page goes out as the chat's image event (caught like the others).
+            n if super::browser_hand::TOOLS.contains(&n) => super::browser_hand::run(&env, n, &args, self.stop, (self.now)(), &catch)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
