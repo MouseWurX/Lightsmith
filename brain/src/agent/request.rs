@@ -206,10 +206,19 @@ pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
             }
             out.push(Value::Object(t));
         } else {
-            if m.get("images").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-                return unsupported("pictures sent to the brain");
+            // Pictures go as OpenAI image parts (the engine needs the brain's picture reader, mmproj, for these).
+            match m.get("images").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+                Some(pics) => {
+                    let mut parts = vec![json!({ "type": "text", "text": content_or_empty(m) })];
+                    for b in pics {
+                        let b = crate::js::string(Some(b));
+                        let ty = if b.starts_with("iVBOR") { "png" } else if b.starts_with("/9j") { "jpeg" } else { "webp" };
+                        parts.push(json!({ "type": "image_url", "image_url": { "url": format!("data:image/{ty};base64,{b}") } }));
+                    }
+                    out.push(json!({ "role": role, "content": parts }));
+                }
+                None => out.push(json!({ "role": role, "content": content_or_empty(m) })),
             }
-            out.push(json!({ "role": role, "content": content_or_empty(m) }));
         }
     }
     Ok(out)
