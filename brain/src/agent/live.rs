@@ -2219,6 +2219,33 @@ pub fn brain_label(model: &str) -> String {
     format!("Brain ({})", nice.unwrap_or_else(|| model.strip_suffix(":latest").unwrap_or(model).to_string()))
 }
 
+/// brain-words.js loadLine for the reviewer (who 'reviewer'), with one brain on the engine at a time: a load, or a
+/// swap. Lightsmith's wording: no moot, no pun name, and no tip about "Reviewer beside main brain", which isn't ported
+/// (house.rs line patterns map Bob's line to this).
+fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
+    let unit = if secs == 1 { "second" } else { "seconds" };
+    let now = review_label(model);
+    match from {
+        None => format!("Second look: loading the {now}, about {secs} {unit}."),
+        Some(f) => {
+            let old = lower_first(&brain_label(f));
+            let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
+            format!("Second look: the {old} steps out and the {now} comes in, about {secs} {unit}.")
+        }
+    }
+}
+
+/// brain-loading.js brainLabel for the Review slot, lower-cased as the load line says it: "review brain (name)".
+fn review_label(model: &str) -> String {
+    let b = brain_label(model);
+    format!("review brain {}", b.strip_prefix("Brain ").unwrap_or(&b))
+}
+
+fn lower_first(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
 /// brain-words.js loadLine for the main brain: a load into an empty engine, or a swap.
 fn load_line(model: &str, from: Option<&str>, secs: u64) -> String {
     let lc = |t: String| {
@@ -2857,7 +2884,7 @@ impl Driver for Live<'_> {
     fn hat_start(&mut self, task: &str) {
         let step = json!({ "hat": "reviewer", "label": "Review", "copy": self.copy, "task": js::slice(task, 140), "state": "in progress", "at": (self.now)() });
         self.desk.hat_step(&self.job, Some(step), None);
-        self.desk.set_state("busy", &format!("{} is on it (Review)", self.copy), None, None);
+        // The "on it" status comes once its brain is in (wearHat: ensureModel, then setState busy), in `reply`.
     }
 
     fn hat_end(&mut self, ok: bool) {
@@ -2878,22 +2905,23 @@ impl Driver for Live<'_> {
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
         let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
-        if review {
-            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
-            if cloud.is_none() && !self.link.loaded(&model, ctx) {
-                return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
-            }
-        } else {
+        if !review {
             self.model = model.clone();
         }
         let desk = self.desk;
-        let mut said = |secs: u64, from: Option<String>| {
-            let line = load_line(&model, from.as_deref(), secs);
+        // brain-hats.js: a review brain that still has to load has its own load line (the hat line went out quiet).
+        let said = |secs: u64, from: Option<String>| {
+            let line = if review { review_load_line(&model, from.as_deref(), secs) } else { load_line(&model, from.as_deref(), secs) };
             (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
+        let mut loaded_now = false;
         if cloud.is_none() {
+            let mut said = |secs: u64, from: Option<String>| {
+                loaded_now = true;
+                said(secs, from)
+            };
             if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
                 // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
                 // fallback brain are not ported).
@@ -2905,6 +2933,12 @@ impl Driver for Live<'_> {
         }
         if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
+        } else {
+            // brain-loading.js ensureModel ends a load on "thinking"; then wearHat says the copy is on it.
+            if loaded_now {
+                self.desk.set_state("thinking", "", Some(json!(model)), None);
+            }
+            self.desk.set_state("busy", &format!("{} is on it (Review)", self.copy), Some(json!(model)), None);
         }
         let offered: Vec<String> = body.get("tools").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         let tools_on = !offered.is_empty();
@@ -3151,8 +3185,10 @@ impl Live<'_> {
     /// Where a cloud brain answers and the way to the web to reach it, or why it can't be used (said plainly). The
     /// first request of a turn on a cloud brain says where the chat is going (cloud_brains.rs where_line).
     fn cloud_remote(&mut self, model: &str, review: bool) -> Built<(super::remote::Remote, Arc<dyn crate::outside::Fetch>)> {
-        let Some(env) = self.env.clone() else { return unsupported("a cloud brain without the settings") };
-        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported("a cloud brain without a way to the web") };
+        // The app's desk always has both (Desk::for_brain); a desk built without them says so plainly instead of
+        // stopping the turn as unported.
+        let Some(env) = self.env.clone() else { return super::stop_plainly("The cloud brain can't be used: the settings weren't read for this job.") };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return super::stop_plainly("The cloud brain can't be used: this copy of the app has no connection to the internet set up.") };
         let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
         if crate::serverless::is_serverless(model) {
             // A rented Lamplight endpoint (serverless.rs): woken before the first request of the turn, which can take

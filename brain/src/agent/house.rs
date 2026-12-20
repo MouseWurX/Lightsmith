@@ -119,6 +119,12 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             // moot.js mootOpening, and the cat moment it adds every third turn.
             (r"\x{1F6F0} Bob calls a moot in The Idle Process\. He drafts on the big brain \(([^)\n]*)\), then [^\n]*? checks it \(([^)\n]*)\)((?:, and for code also checks the research and the plan before anything changes)?)\. Slower, more careful\.(?: [^\n]*\.)?",
              "Second look: a draft on $1, then a review on $2$3. Slower, more careful."),
+            // brain-words.js loadLine for the reviewer (live.rs review_load_line): no moot, no pun name, no tip about
+            // "Reviewer beside main brain".
+            (r#"\x{1F6F0} Moot: [^\n]*? checks the answer\. My ([^\n]*?) steps out and the ([^\n]*?) comes in, about (\d+ seconds?)\.(?: \(To keep both loaded, turn on "Reviewer beside main brain" in Settings, Brains\.\))?"#,
+             "Second look: the $1 steps out and the $2 comes in, about $3."),
+            (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
+             "Second look: loading the $1, about $2."),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.

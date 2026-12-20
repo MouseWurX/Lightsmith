@@ -446,6 +446,13 @@ fn unported_settings_and_groups_are_refused() {
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
+    // The job slots run (the Coding slot set by the first-run setup no longer stops every turn); Seeing pictures waits
+    // for pictures sent to the brain.
+    let mut slots = cfg.clone();
+    slots["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "tinker": "qwen3-coder:30b", "reviewer": "qwen3.6:35b", "ledger": "a", "scout": "b", "painter": "c", "housekeeping": "d" });
+    assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
+    slots["models"]["eyes"] = Value::from("gemma4:e4b");
+    assert_eq!(run(&env(slots), "Hello Bob"), Err("not ported yet: a brain in the eyes slot".into()));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

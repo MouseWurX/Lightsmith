@@ -610,15 +610,33 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     done
 }
 
+/// The brain slots a turn can run with (Settings, Models).
+pub const JOB_SLOTS: &[&str] = &["bob", "tinker", "ledger", "scout", "painter", "reviewer", "housekeeping"];
+
+/// moot.js reviewBrain: the brain that checks. The Review slot, else the main brain (which then checks its own work);
+/// with One brain or Effort on one brain, always the main brain. (Deep thinking, a session brain, is refused by
+/// check_settings.)
+pub fn review_model(cfg: &Value) -> Option<String> {
+    let main = cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty());
+    let own = cfg.pointer("/models/reviewer").and_then(Value::as_str).filter(|s| !s.is_empty());
+    if js::truthy(cfg.get("oneBrain")) || is_true(cfg, "/soloEffort") {
+        return main.map(str::to_string);
+    }
+    own.or(main).map(str::to_string)
+}
+
 /// What about the computer and the brain this slice can't build for yet.
 fn check_env(env: &Env) -> Built<()> {
     if env.max_ctx.is_some() {
         return unsupported("a brain file that says its own context length (fitCtx)");
     }
+    // The job slots (Settings, Models): the main brain, the specialists' (sessions.js modelFor), the Review brain
+    // (moot.js reviewBrain) and Housekeeping, which no chat turn uses. Seeing pictures (eyes) waits for pictures sent
+    // to the brain.
     let models = env.cfg.get("models").and_then(Value::as_object);
     if let Some(m) = models {
         for (k, v) in m {
-            if k != "bob" && v.as_str().is_some_and(|s| !s.is_empty()) {
+            if !JOB_SLOTS.contains(&k.as_str()) && v.as_str().is_some_and(|s| !s.is_empty()) {
                 return unsupported(format!("a brain in the {k} slot"));
             }
         }
@@ -1649,7 +1667,10 @@ impl Turn<'_> {
     fn reviewer(&mut self, task: &str, think: Think, max_steps: Option<usize>, no_tools: bool) -> Built<String> {
         let env = self.env;
         let who = who(&env.cfg);
-        let model = self.model()?;
+        let model = match review_model(&env.cfg) {
+            Some(m) => m,
+            None => self.model()?,
+        };
         let copy = hats::reviewer_name(env)?;
         let now = self.clock.text()?;
         let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy)), None, Some(prompt::Hat::Reviewer))?;
@@ -1665,9 +1686,14 @@ impl Turn<'_> {
         if max_steps == Some(1) {
             messages.push(json!({ "role": "system", "content": words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) }));
         }
-        // brain-hats.js runHat: the copy's line in the chat. (`quiet` when the review brain still has to load: a live
-        // turn refuses that load, see live.rs.)
-        self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
+        // brain-hats.js runHat: the copy's line in the chat, quiet when the review brain still has to load (its load
+        // line says it all, live.rs review_load_line).
+        let quiet = !self.driver.holds(&model);
+        let mut hat = json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy });
+        if quiet {
+            hat["quiet"] = json!(true);
+        }
+        self.driver.event(hat);
         self.driver.hat_start(task);
         let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg) }, true);
         self.driver.hat_end(reply.is_ok());
@@ -1972,9 +1998,10 @@ fn moot_minutes(rev: &str, text: &str) -> String {
 fn moot_opening(env: &Env, effort: Effort, base: usize) -> Built<String> {
     let rev = hats::reviewer_name(env)?;
     let model = env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the main brain");
+    let review = review_model(&env.cfg).unwrap_or_else(|| model.to_string());
     let _ = (rev, base);
     let extra = if effort == Effort::Extreme { ", and for code also checks the research and the plan before anything changes" } else { "" };
-    Ok(format!("Second look: a draft on {model}, then a review on {model}{extra}. Slower, more careful."))
+    Ok(format!("Second look: a draft on {model}, then a review on {review}{extra}. Slower, more careful."))
 }
 
 /// solo-effort.js soloOpening.
