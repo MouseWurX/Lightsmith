@@ -11,6 +11,9 @@
 //   lab_filter.rs), its never-train mark (the NEVER-TRAIN
 //   file the Lab already writes), and how many runs used it to train, to heal, or otherwise.
 //
+// - `models`: each model the runs started from, with its provenance before it reached the Lab (lab_provenance.rs):
+//   what its own file says, the model safety check, and the saved Hugging Face look-up, if one was made.
+//
 // No file paths leave this route: models and sets are named by file or folder name only.
 
 use crate::js::{self, truthy};
@@ -131,6 +134,20 @@ fn sets_now(cfg: &Value) -> (Vec<Value>, BTreeMap<String, SetNow>) {
     (sets, by)
 }
 
+/// The path of the model a run started from, as its record wrote it: the first parent-kind input, else a setting.
+pub fn parent_path(r: &Value) -> Option<String> {
+    let inputs = r.get("inputs").and_then(Value::as_array);
+    inputs
+        .into_iter()
+        .flatten()
+        .find(|i| PARENT_KINDS.contains(&s(i, "kind")) && !s(i, "path").is_empty())
+        .map(|i| s(i, "path").to_string())
+        .or_else(|| {
+            let settings = r.get("settings")?;
+            PARENT_SETTINGS.iter().find_map(|k| settings.get(*k).and_then(Value::as_str).filter(|v| !v.is_empty())).map(str::to_string)
+        })
+}
+
 /// One run's lineage.
 fn run_lineage(r: &Value, sets: &BTreeMap<String, SetNow>, items: &[Value]) -> Value {
     let inputs = r.get("inputs").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -227,7 +244,9 @@ pub fn lineage(cfg: &Value) -> Value {
             by_run.insert(id.into(), run_lineage(r, &now, &items));
         }
     }
-    json!({ "runs": by_run, "sets": ledger(&sets, &now, &runs), "splitRule": SPLIT_RULE })
+    // Where each model the runs started from came from before it reached the Lab (lab_provenance.rs).
+    let models = crate::lab_provenance::models(cfg, &runs);
+    json!({ "runs": by_run, "sets": ledger(&sets, &now, &runs), "splitRule": SPLIT_RULE, "models": models })
 }
 
 /// GET /api/lab/lineage.

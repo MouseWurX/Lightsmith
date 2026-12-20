@@ -506,6 +506,29 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
     o
 }
 
+/// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
+fn lightsmith_model_ids() -> Vec<String> {
+    let c: Value = serde_json::from_str(include_str!("../data/catalog.json")).expect("catalog.json is valid");
+    c["models"].as_array().into_iter().flatten().filter(|m| m["lightsmith"] == json!(true)).filter_map(|m| m["id"].as_str().map(String::from)).collect()
+}
+
+/// Leaves Lightsmith's own catalogue entries out of a Rust answer, wherever a list carries them by id, so the rest is
+/// compared with Bob's answer as before.
+fn drop_lightsmith_models(v: &mut Value) {
+    let ids = lightsmith_model_ids();
+    fn walk(v: &mut Value, ids: &[String]) {
+        match v {
+            Value::Array(a) => {
+                a.retain(|x| !x.get("id").and_then(Value::as_str).is_some_and(|id| ids.iter().any(|i| i == id)));
+                a.iter_mut().for_each(|x| walk(x, ids));
+            }
+            Value::Object(o) => o.values_mut().for_each(|x| walk(x, ids)),
+            _ => {}
+        }
+    }
+    walk(v, &ids);
+}
+
 fn rust_got(r: Reply) -> Got {
     let content_type = r.content_type().to_string();
     let bytes = r.body_bytes();
@@ -975,10 +998,14 @@ fn rust_answers_as_node_does() {
             compared += 1;
             let path_only = path.split('?').next().unwrap();
             let mut got = answer_value(rust_got(r), &t.0, path_only, ignore, masks, w);
+            drop_lightsmith_models(&mut got);
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
-            if let Some(d) = first_difference(want, &got, "") {
+            // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
+            // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
+            let want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            if let Some(d) = first_difference(&want_m, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }
         }

@@ -164,7 +164,7 @@ Each folder keeps a `MAP.md` beside its code, one line per file:
 [chat](pages/chat/MAP.md), [files](pages/files/MAP.md), [lab](pages/lab/MAP.md), [models](pages/models/MAP.md),
 [tools](pages/tools/MAP.md), [help](pages/help/MAP.md), [plugins](pages/plugins/MAP.md),
 [settings](pages/settings/MAP.md), [model-lab](model-lab/MAP.md), [RunPod worker](cloud/runpod-worker/MAP.md),
-[job queue](tools/npc-queue/MAP.md).
+[job queue](tools/job-queue/MAP.md).
 
 ## Contributing
 

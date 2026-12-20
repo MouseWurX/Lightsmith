@@ -1,4 +1,4 @@
-// bob-core (Dec 2 2026, off by default; app/light/README.md): Bob's front door in Rust, step 3 of moving Bob to Rust.
+// bob-core (Dec 2 2026, off by default; README.md): Bob's front door in Rust, step 3 of moving Bob to Rust.
 // It serves Bob's local address and passes every request it doesn't answer itself straight to the Node brain
 // (src/server.js) on another port, streamed both ways (proxy.rs). Pieces move over one at a time as rows in the route
 // table (routes.rs), each behind its own switch with a twin test; Node leaves last. The plugin host starts here too
@@ -43,7 +43,7 @@ pub struct Options {
     pub agent_engine: Option<u16>,
 }
 
-const HELP: &str = "bob-core: Bob's front door (off by default; app/light/README.md)
+const HELP: &str = "bob-core: Bob's front door (off by default; README.md)
   --listen PORT   Bob's address, 127.0.0.1:PORT (BOB_CORE_LISTEN, default 7777; 0 = any free port)
   --brain PORT    the Node brain's port on 127.0.0.1 (BOB_CORE_BRAIN, default 7778)
   --home DIR      Bob's home folder, for plugins (BOB_AGENT_DIR)
@@ -151,6 +151,8 @@ async fn serve(opts: Options) -> std::io::Result<()> {
                 b.agent_engine = opts.agent_engine;
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
+                // Instant file search keeps its index in the background while its setting is on.
+                lightsmith_brain::file_index::start_if_on(&b);
                 Some(b)
             }
             Err(e) if !opts.rust.is_empty() => return Err(std::io::Error::other(format!("--rust needs Bob's home: {e}"))),

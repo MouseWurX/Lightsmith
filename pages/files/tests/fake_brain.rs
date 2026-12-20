@@ -82,11 +82,18 @@ fn start(dir: &Path) -> Fake {
         ("harbour", png(320, 200, [30, 40, 90], [235, 150, 80])),
         ("logo", png(200, 200, [224, 168, 78], [40, 30, 20])),
     ]);
+    // Instant file search's index: a few names in the test folder, matched by the letters in order.
+    let index: Arc<Vec<(String, String, bool)>> = Arc::new(vec![
+        (p("quarterly-summary.md"), "quarterly-summary.md".into(), false),
+        (p("build.ps1"), "build.ps1".into(), false),
+        (dir.to_string_lossy().to_string(), dir.file_name().unwrap().to_string_lossy().to_string(), true),
+        (p("harbour-at-dusk.png"), "harbour-at-dusk.png".into(), false),
+    ]);
     let seen2 = seen.clone();
     std::thread::spawn(move || {
         for s in l.incoming() {
             let Ok(mut s) = s else { continue };
-            let (seen, refs, pics) = (seen2.clone(), refs.clone(), pics.clone());
+            let (seen, refs, pics, index) = (seen2.clone(), refs.clone(), pics.clone(), index.clone());
             let made = made.clone();
             std::thread::spawn(move || {
                 let mut r = BufReader::new(s.try_clone().unwrap());
@@ -110,6 +117,14 @@ fn start(dir: &Path) -> Fake {
                 let pic = |k: &str| pics.iter().find(|x| x.0 == k).map(|x| x.1.clone());
                 match (method.as_str(), path.as_str()) {
                     ("GET", "/api/made") => json_reply(&mut s, 200, &made),
+                    ("GET", "/api/core/find-files") => {
+                        let q = query(&target, "q").to_lowercase();
+                        let fits = |name: &str| { let mut it = name.to_lowercase().into_bytes().into_iter(); q.bytes().filter(|b| *b != b' ').all(|c| it.any(|x| x == c)) };
+                        let results: Vec<Value> = if q.trim().is_empty() { vec![] } else {
+                            index.iter().filter(|(_, n, _)| fits(n)).map(|(path, name, folder)| json!({ "path": path, "name": name, "folder": folder, "size": 4210, "changed": now - 3_600_000 })).collect()
+                        };
+                        json_reply(&mut s, 200, &json!({ "index": { "on": true, "building": false, "rows": 48213, "builtAt": now - 60_000 }, "results": results, "matched": results.len(), "typos": false }))
+                    }
                     ("GET", "/api/refs") => {
                         let l: Vec<Value> = refs.lock().unwrap().iter().map(|r| { let mut r = r.clone(); r["url"] = json!(format!("/refs/{}", r["file"].as_str().unwrap())); r }).collect();
                         json_reply(&mut s, 200, &Value::Array(l))
@@ -390,4 +405,55 @@ fn a_brain_that_is_not_running_says_so() {
     let mut w = Window::new(port, Arc::new(Recorder::default()));
     w.until("the failure", |p| matches!(p.made_load, Load::Failed(_)) && matches!(p.refs_load, Load::Failed(_)));
     assert_eq!(w.page.made_load, Load::Failed("Can't reach the brain. Check that it is running.".into()));
+}
+
+#[test]
+fn this_computer_finds_files_by_name_as_you_type() {
+    let dir = home("computer");
+    let fake = start(&dir.0);
+    let shell = Arc::new(Recorder::default());
+    let mut w = Window::new(fake.port, shell.clone());
+    w.page.tab = Tab::Computer;
+    // With nothing typed, the index is asked once for its status line.
+    w.until("the index status", |p| p.index.is_some());
+    assert_eq!(w.page.index.as_ref().unwrap().line(now_ms()), "48,213 files and folders indexed, updated 1 min ago.");
+    assert!(w.page.found.is_empty());
+
+    // Typing waits for a pause, then asks with the letters typed (typos and gaps are the index's job).
+    w.page.find_query = "qrtsum".into();
+    w.page.find_typed = Some(Instant::now());
+    w.frame();
+    assert!(w.page.find_pending());
+    w.until("the matches", |p| p.found_load == Load::Ready && p.found.len() == 1);
+    assert_eq!(w.page.found[0].name, "quarterly-summary.md");
+    assert!(fake.seen.lock().unwrap().gets.iter().any(|g| g.starts_with("/api/core/find-files?") && g.contains("q=qrtsum")));
+
+    // Open a document; a script is only shown in its folder; a folder opens.
+    let doc = w.page.found[0].path.clone();
+    w.page.found_sel = Some(doc.clone());
+    w.page.open_found(false);
+    w.page.find_query = "build".into();
+    w.page.find_typed = None;
+    w.until("the script", |p| p.found.first().is_some_and(|f| f.name == "build.ps1"));
+    let script = w.page.found[0].path.clone();
+    w.page.found_sel = Some(script.clone());
+    w.page.open_found(false);
+    assert_eq!(*shell.calls.lock().unwrap(), vec![(false, PathBuf::from(&doc)), (true, PathBuf::from(&script))]);
+    // The same rule for Find anything (Ctrl+K).
+    lightsmith_page_files::open_found_path(shell.as_ref(), &dir.0.to_string_lossy(), true).unwrap();
+    assert_eq!(shell.calls.lock().unwrap().last().unwrap(), &(false, dir.0.clone()));
+    assert!(lightsmith_page_files::open_found_path(shell.as_ref(), &dir.0.join("gone.txt").to_string_lossy(), false).is_err());
+
+    if let Ok(d) = std::env::var("LIGHTSMITH_SHOT_DIR") {
+        let d = PathBuf::from(d);
+        std::fs::create_dir_all(&d).unwrap();
+        w.page.find_query = "s".into();
+        w.page.find_typed = None;
+        w.until("every match", |p| p.found_load == Load::Ready && p.found.len() >= 4);
+        w.page.found_sel = Some(doc.clone());
+        w.page.notice = None;
+        w.settle();
+        w.picture(egui::vec2(1100.0, 640.0), false, &d.join("files-computer-dark.png"));
+        w.picture(egui::vec2(1100.0, 640.0), true, &d.join("files-computer-light.png"));
+    }
 }

@@ -28,6 +28,9 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   other packs (up to `n`) follow; facts packs' own search hits are served only as fact lines, never twice.
 - **The model sees** "From Lightwell (facts, best first):" with one line each, "(linked from X)" on linked lines and
   the source with its tree place, before "From the knowledge library:" passages.
+- **Plugin facts once**: installed plugins' facts (TACCO's ships) are rows in packs `plugin-<id>` (the knowledge
+  store thread's import). When Lightwell serves a ship's lines, the lookup tool leaves that ship's plugin shelf entry
+  out, so the model gets it once.
 - **Checking it**: GET /api/knowledge/lightwell gives `links` (waking now), `crossPack`, `nodeLinks` (the busiest
   links between tree nodes two levels deep), and with `?thing=Name` that thing's facts and links.
 - On by default: lookup is on (`knowledgeLookup`), links and hops need no setting. No new setting.
@@ -38,8 +41,7 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
 
 - Check in the app with a real facts pack (techniques pack on npc, or TACCO's facts once the knowledge store thread
   imports plugin facts as `plugin-<id>` packs): ask a question that needs one hop and read the tool answer.
-- The knowledge store thread adds `scope` and `quality` columns to facts and imports plugin facts; this branch takes
-  that in when PR 116's branch moves.
+- Built on PR 116's branch (main merged, Bob PR 493 port, plugin facts import, 20 Dec); merge into it, then main.
 - Not built: two-hop as a per-question choice (the model asking for more), a "creative" mode with longer hops (an
   idea, not approved).
 

@@ -29,3 +29,6 @@ lightsmith-page-models = { path = "../pages/models" }
 lightsmith-page-tools = { path = "../pages/tools" }
 lightsmith-page-files = { path = "../pages/files" }
 lightsmith-page-help = { path = "../pages/help" }
+
+[dev-dependencies]
+lightsmith-brain = { path = "../brain" }

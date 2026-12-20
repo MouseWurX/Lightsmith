@@ -72,20 +72,42 @@ fn cfg_path(env: &Env, k: &str) -> PathBuf {
 
 /// The limits both file tools share, before anything else: secrets, scripts outside a project, read-only folders, and
 /// only inside the folders Bob may read.
+/// Bob PR 489's order (tools.js check): read-only first, so the clearer reason is said, then secrets, scripts, and only
+/// inside the write folders (the read folders and the extra write folders). A .py inside an extra write folder is
+/// allowed even where scripts aren't.
 fn may_change(env: &Env, file: &Path, script_msg: &str, outside: &str) -> Built<Result<(), String>> {
+    let py = py_ok(env, file);
+    if inside_any(&read_only_roots(env), file) && !py {
+        return Ok(Err(format!("{} is in a read-only project.", file.display())));
+    }
     if run_tools::is_sensitive(env, file)? {
         return Ok(Err(run_tools::SECRET_MSG.into()));
     }
-    if BLOCKED_EXT.contains(&ext_of(file).as_str()) && !project_of(env, file) {
+    if BLOCKED_EXT.contains(&ext_of(file).as_str()) && !project_of(env, file) && !py {
         return Ok(Err(script_msg.into()));
     }
-    if inside_any(&read_only_roots(env), file) {
-        return Ok(Err(format!("{} is in a read-only project.", file.display())));
-    }
-    if !inside_any(&cfg_list(env, "readRoots"), file) {
+    if !inside_any(&write_roots(env), file) && !py {
         return Ok(Err(outside.to_string()));
     }
     Ok(Ok(()))
+}
+
+/// Bob PR 489 (tools.js writeRoots): where write_file and edit_file may land, the read folders and the extra write
+/// folders (settings.json "extraWriteRoots").
+pub fn write_roots(env: &Env) -> Vec<PathBuf> {
+    let mut out = cfg_list(env, "readRoots");
+    for r in run_tools::extra_write_roots(env) {
+        if !out.contains(&r) {
+            out.push(r);
+        }
+    }
+    out
+}
+
+/// Bob PR 489 (tools.js pyOk): a Python script inside an extra write folder. Bob also opens his own work folders;
+/// Lightsmith doesn't, so it never writes into its own program.
+fn py_ok(env: &Env, file: &Path) -> bool {
+    ext_of(file) == ".py" && inside_any(&run_tools::extra_write_roots(env), file)
 }
 
 fn utf8(b: &[u8]) -> String {
@@ -137,19 +159,61 @@ fn edit_list(args: &Value) -> Vec<(String, String)> {
     list
 }
 
+/// tools.js looseFind (Bob, Dec 6; in Bob PR 489's tree): a brain copies text with plain line breaks from a file with
+/// Windows ones, or drops spaces at line ends, so the exact text never matched however often it re-read the file.
+/// When the exact text isn't there, the same lines with the file's own line breaks count, then the lines ignoring
+/// spaces and tabs at their ends. (how many places, the text found at the first, the file's line break)
+fn loose_find(out: &str, find: &str) -> Option<(usize, String, &'static str)> {
+    let crlf = out.contains("\r\n");
+    let eol = if crlf { "\r\n" } else { "\n" };
+    if crlf {
+        let f = regex::Regex::new(r"\r?\n").expect("a fixed pattern").replace_all(find, "\r\n").into_owned();
+        let n = out.matches(f.as_str()).count();
+        if n > 0 {
+            return Some((n, f, eol));
+        }
+    }
+    let lines: Vec<String> = find.replace('\r', "").split('\n').map(|l| l.trim_end_matches([' ', '\t']).to_string()).collect();
+    if lines.len() < 2 && !find.ends_with([' ', '\t']) {
+        return None;
+    }
+    let re = regex::Regex::new(&lines.iter().map(|l| regex::escape(l)).collect::<Vec<_>>().join("[ \\t]*\\r?\\n")).ok()?;
+    let hits: Vec<regex::Match> = re.find_iter(out).collect();
+    hits.first().map(|h| (hits.len(), h.as_str().to_string(), eol))
+}
+
+/// tools.js missHint: where the find text's first line is, so the next read goes straight there.
+fn miss_hint(out: &str, find: &str) -> String {
+    let Some(first) = find.replace('\r', "").split('\n').map(|l| l.trim().to_string()).find(|l| !l.is_empty()) else { return String::new() };
+    let lines: Vec<&str> = regex::Regex::new(r"\r?\n").expect("a fixed pattern").split(out).collect();
+    match lines.iter().position(|l| l.trim() == first) {
+        None => " Its first line isn't in the file either: read the file again (use find to jump to it) and copy the text exactly.".into(),
+        Some(at) => format!(" Its first line is at line {}, but the lines after it are different: read lines {} to {} again and copy them exactly.", at + 1, at + 1, at + find.split('\n').count() + 2),
+    }
+}
+
 /// tools.js applyEdits: each change in turn on the text the earlier ones left; the reason when one doesn't fit.
 fn apply_edits(body: &str, edits: &[(String, String)]) -> Result<String, String> {
     let mut out = body.to_string();
     for (i, (find, replace)) in edits.iter().enumerate() {
         let which = if edits.len() > 1 { format!(" (change {} of {}; nothing was changed)", i + 1, edits.len()) } else { String::new() };
-        let count = if find.is_empty() { 0 } else { out.matches(find.as_str()).count() };
+        let (mut at, mut with) = (find.clone(), replace.clone());
+        let mut count = if find.is_empty() { 0 } else { out.matches(find.as_str()).count() };
+        if count == 0 && !find.is_empty() {
+            if let Some((n, hit, eol)) = loose_find(&out, find) {
+                count = n;
+                at = hit;
+                with = regex::Regex::new(r"\r?\n").expect("a fixed pattern").replace_all(replace, eol).into_owned();
+            }
+        }
         if count == 0 {
-            return Err(format!("The find text isn't in the file{which}. Read the file again and copy the text exactly."));
+            let hint = if find.is_empty() { " Read the file again and copy the text exactly.".to_string() } else { miss_hint(&out, find) };
+            return Err(format!("The find text isn't in the file{which}.{hint}"));
         }
         if count > 1 {
             return Err(format!("The find text appears {count} times{which}. Include more surrounding lines so it is unique."));
         }
-        out = out.replacen(find.as_str(), replace, 1);
+        out = out.replacen(at.as_str(), &with, 1);
     }
     Ok(out)
 }
@@ -176,7 +240,7 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
                 Ok(f) => f,
                 Err(e) => return Ok(Err(e)),
             };
-            let roots = cfg_list(env, "readRoots").iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join("; ");
+            let roots = write_roots(env).iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join("; ");
             if let Err(e) = may_change(env, &file, "I don't write program or script files that could be run.", &format!("I'm not allowed to write in that folder. Allowed: {roots}"))? {
                 return Ok(Err(e));
             }
@@ -217,7 +281,7 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
             let edits = edit_list(args);
             let body = match std::fs::read(&file) {
                 Ok(b) => utf8(&b),
-                Err(_) => return unsupported("edit_file on a file that can't be read (Node's error names the system's code)"),
+                Err(e) => return Ok(Err(run_tools::sys_err(&e, "open", &file))),
             };
             if let Err(e) = apply_edits(&body, &edits) {
                 return Ok(Err(e));
@@ -291,7 +355,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             let edits = edit_list(args);
             let body = match std::fs::read(&file) {
                 Ok(b) => utf8(&b),
-                Err(_) => return unsupported("edit_file on a file that went away after its card"),
+                Err(e) => return Ok(Err(run_tools::sys_err(&e, "open", &file))),
             };
             let out = match apply_edits(&body, &edits) {
                 Ok(o) => o,
@@ -444,8 +508,8 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             return Ok(());
         }
         let Ok(read) = std::fs::read_dir(dir) else { return Ok(()) };
-        // Node walks in the order the system lists a folder, which no two computers need agree on; sorted here, and a
-        // search whose answer would depend on that order is refused below.
+        // Node walks in the order the system lists a folder, which no two computers need agree on; sorted by name here,
+        // so the same folder always gives the same list.
         let mut entries: Vec<std::fs::DirEntry> = read.flatten().collect();
         entries.sort_by_key(|e| e.file_name());
         for e in entries {
@@ -489,12 +553,10 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     for r in &roots {
         walk(env, r, &mut hits, &mut scanned, &want, matches.as_ref())?;
     }
+    // Lightsmith: at the cap, a line says the list stopped there, so the model narrows the search instead of taking
+    // the first 60 as all of them (Bob says nothing).
     if hits.len() >= 60 {
-        return unsupported("search_files up to its 60-match cap (the order a folder is listed in decides which come first)");
-    }
-    let files: std::collections::HashSet<&str> = hits.iter().filter_map(|h| h.rsplitn(3, ':').nth(2)).collect();
-    if files.len() > 1 {
-        return unsupported("search_files with hits in more than one file (Node lists them in the order the system lists each folder)");
+        return Ok(Ok(format!("{}\n(Stopped at 60 matches. Narrow it with files or a smaller folder to see the rest.)", hits.join("\n"))));
     }
     Ok(if hits.is_empty() { Ok(format!("No matches in {scanned} files.")) } else { Ok(hits.join("\n")) })
 }
@@ -770,6 +832,16 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_find_text_across_windows_line_breaks_and_line_end_spaces() {
+        let win = "fn a() {\r\n    x();  \r\n}\r\n";
+        let e = |f: &str, r: &str| vec![(f.to_string(), r.to_string())];
+        assert_eq!(apply_edits(win, &e("    x();  \n}", "    y();\n}")), Ok("fn a() {\r\n    y();\r\n}\r\n".into()));
+        assert_eq!(apply_edits(win, &e("fn a() {\n    x();\n}", "z")), Ok("z\r\n".into()));
+        assert_eq!(apply_edits("a\nb\nc\n", &e("b\nd", "q")), Err("The find text isn't in the file. Its first line is at line 2, but the lines after it are different: read lines 2 to 5 again and copy them exactly.".into()));
+        assert_eq!(apply_edits("a\n", &e("zz", "q")), Err("The find text isn't in the file. Its first line isn't in the file either: read the file again (use find to jump to it) and copy the text exactly.".into()));
+    }
 
     #[test]
     fn changes_read_like_nodes() {

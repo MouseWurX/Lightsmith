@@ -68,7 +68,8 @@ fn open(lib: &Path) -> Result<Connection, String> {
          CREATE TABLE IF NOT EXISTS facts (
              pack TEXT NOT NULL, thing TEXT NOT NULL, thing_key TEXT NOT NULL, property TEXT NOT NULL,
              prop_key TEXT NOT NULL, value TEXT NOT NULL, value_key TEXT NOT NULL, unit TEXT NOT NULL,
-             path TEXT NOT NULL, source TEXT NOT NULL, piece TEXT NOT NULL, disputed INTEGER NOT NULL);
+             path TEXT NOT NULL, source TEXT NOT NULL, piece TEXT NOT NULL, disputed INTEGER NOT NULL,
+             scope TEXT NOT NULL DEFAULT '', quality REAL NOT NULL DEFAULT 1.0);
          CREATE INDEX IF NOT EXISTS facts_thing ON facts(thing_key);
          CREATE INDEX IF NOT EXISTS facts_value ON facts(value_key);
          CREATE INDEX IF NOT EXISTS facts_pack ON facts(pack);
@@ -81,6 +82,14 @@ fn open(lib: &Path) -> Result<Connection, String> {
          CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);",
     )
     .map_err(|e| e.to_string())?;
+    // A database made before scope and quality gets the columns; its old rows read as always true, full quality.
+    for col in ["scope TEXT NOT NULL DEFAULT ''", "quality REAL NOT NULL DEFAULT 1.0"] {
+        let name = col.split(' ').next().unwrap_or("");
+        let has = c.prepare("SELECT 1 FROM pragma_table_info('facts') WHERE name = ?1").and_then(|mut q| q.exists(params![name])).unwrap_or(true);
+        if !has {
+            c.execute_batch(&format!("ALTER TABLE facts ADD COLUMN {col}")).map_err(|e| e.to_string())?;
+        }
+    }
     Ok(c)
 }
 
@@ -91,8 +100,7 @@ fn stamp(file: &Path) -> Option<String> {
 }
 
 pub fn entry_of(v: &Value) -> Option<Entry> {
-    let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let e = Entry { thing: s("thing"), property: s("property"), value: s("value"), unit: s("unit"), pack: s("pack"), piece: s("piece"), source: s("source") };
+    let e = Entry::from_json(v);
     (!e.thing.trim().is_empty() && !e.property.trim().is_empty() && !e.value.trim().is_empty()).then_some(e)
 }
 
@@ -104,12 +112,12 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
     tx.execute("DELETE FROM facts WHERE pack = ?1", params![pack]).map_err(|e| e.to_string())?;
     {
         let mut ins = tx
-            .prepare("INSERT INTO facts (pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")
+            .prepare("INSERT INTO facts (pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)")
             .map_err(|e| e.to_string())?;
         for (i, e) in entries.iter().enumerate() {
             let d = disputed.contains(&crate::library_facts::key(e));
             let path = paths.get(i).map(|p| p.trim()).filter(|p| !p.is_empty()).map(str::to_string).unwrap_or_else(|| tree_path(topic, &e.source));
-            ins.execute(params![pack, e.thing.trim(), key_of(&e.thing), e.property.trim(), key_of(&e.property), e.value.trim(), key_of(&e.value), e.unit.trim(), path, e.source, e.piece, d])
+            ins.execute(params![pack, e.thing.trim(), key_of(&e.thing), e.property.trim(), key_of(&e.property), e.value.trim(), key_of(&e.value), e.unit.trim(), path, e.source, e.piece, d, e.scope.trim(), e.quality])
                 .map_err(|e| e.to_string())?;
         }
     }
@@ -143,6 +151,41 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         let topic = p.name.strip_suffix(": facts").unwrap_or(&p.name).to_string();
         put(&mut c, &p.id, &topic, &st, &entries, &paths)?;
     }
+    // Installed plugins' own facts (TACCO's ships) as table rows too, so a lookup hits "Avenger Titan: cargo" exactly.
+    if let Some(dir) = lib.parent().map(|a| a.join("plugins")) {
+        let shelf = crate::knowledge::shelf(&dir);
+        let mut by: std::collections::BTreeMap<String, Vec<&crate::knowledge::Fact>> = Default::default();
+        for f in &shelf.facts {
+            by.entry(f.plugin.clone()).or_default().push(f);
+        }
+        for (plugin, facts) in by {
+            let id = format!("plugin-{plugin}");
+            let st = {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                for f in &facts {
+                    (&f.id, &f.title, &f.text, &f.patch, &f.source).hash(&mut h);
+                }
+                format!("plugin:{:x}", h.finish())
+            };
+            seen.insert(id.clone());
+            if have.get(&id) == Some(&st) {
+                continue;
+            }
+            let name = shelf.plugins.iter().find(|p| p.0 == plugin).map(|p| p.1.clone()).unwrap_or_else(|| plugin.clone());
+            let mut entries = Vec::new();
+            let mut paths = Vec::new();
+            for f in facts {
+                for e in plugin_entries(f, &id) {
+                    let mut ch = f.topic.chars();
+                    let topic = ch.next().map(|c| format!(" > {}{}", c.to_uppercase(), ch.as_str())).unwrap_or_default();
+                    paths.push(format!("{name}{topic}"));
+                    entries.push(e);
+                }
+            }
+            put(&mut c, &id, &name, &st, &entries, &paths)?;
+        }
+    }
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
@@ -153,6 +196,58 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         relink(&mut c, lib)?;
     }
     Ok(c)
+}
+
+/// A plugin fact as table rows. Its text is written as sentences, most of them "Property: value." ("Cargo: 8 SCU.");
+/// each of those is a row. The first sentence is the description, the maker in the title's brackets is "made by",
+/// and other sentences ride on the row before them ("Full crew: 1. A single pilot can fly it." stays one row). The
+/// thing is the title without its brackets, so "Avenger Titan" is an exact hit. A patch goes in the scope.
+pub fn plugin_entries(f: &crate::knowledge::Fact, pack: &str) -> Vec<Entry> {
+    let (thing, maker) = plugin_thing(&f.title);
+    if thing.is_empty() {
+        return Vec::new();
+    }
+    plugin_rows(f, pack, thing, maker)
+}
+
+/// A plugin fact's thing and maker from its title: "Avenger Titan (Aegis Dynamics)" is the Avenger Titan, made by
+/// Aegis Dynamics.
+pub fn plugin_thing(title: &str) -> (String, String) {
+    match (title.find(" ("), title.ends_with(')')) {
+        (Some(i), true) => (title[..i].trim().to_string(), title[i + 2..title.len() - 1].trim().to_string()),
+        _ => (title.trim().to_string(), String::new()),
+    }
+}
+
+fn plugin_rows(f: &crate::knowledge::Fact, pack: &str, thing: String, maker: String) -> Vec<Entry> {
+    let scope = if f.patch.is_empty() { String::new() } else { format!("patch {}", f.patch) };
+    let row = |property: &str, value: &str| Entry { thing: thing.clone(), property: property.into(), value: value.into(), scope: scope.clone(), pack: pack.into(), piece: f.id.clone(), source: f.source.clone(), ..Entry::default() };
+    // Sentences: a full stop then a space and a capital letter (so "0.6 SCU" and "1,425 m/s" stay whole).
+    let t: Vec<char> = f.text.chars().collect();
+    let mut sentences = Vec::new();
+    let mut start = 0;
+    for i in 0..t.len() {
+        if t[i] == '.' && i + 2 < t.len() && t[i + 1] == ' ' && t[i + 2].is_uppercase() {
+            sentences.push(t[start..i].iter().collect::<String>());
+            start = i + 2;
+        }
+    }
+    sentences.push(t[start..].iter().collect::<String>().trim_end_matches('.').to_string());
+    let mut out: Vec<Entry> = Vec::new();
+    if !maker.is_empty() {
+        out.push(row("made by", &maker));
+    }
+    for (n, s) in sentences.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).enumerate() {
+        match s.split_once(": ") {
+            Some((p, v)) if !p.is_empty() && p.len() <= 60 && !v.trim().is_empty() => out.push(row(p.trim(), v.trim())),
+            _ if n == 0 => out.push(row("description", s)),
+            _ => match out.last_mut() {
+                Some(last) if last.property != "made by" => last.value = format!("{}. {s}", last.value),
+                _ => out.push(row("note", s)),
+            },
+        }
+    }
+    out
 }
 
 /// The tree's nodes as they stand, down to `depth` levels, with how many facts sit under each; most used first.
@@ -339,6 +434,9 @@ pub struct Row {
     pub source: String,
     pub piece: String,
     pub disputed: bool,
+    /// When the fact holds ("" when always) and its passage's quality, 0 to 1.
+    pub scope: String,
+    pub quality: f64,
     /// How lookup reached it: "exact", "found" (word or meaning search) or "linked from <thing>".
     pub via: String,
 }
@@ -346,12 +444,13 @@ pub struct Row {
 impl Row {
     pub fn line(&self) -> String {
         let v = if self.unit.is_empty() { self.value.clone() } else { format!("{} {}", self.value, self.unit) };
+        let prop = if self.scope.is_empty() { self.property.clone() } else { format!("{} ({})", self.property, self.scope) };
         let note = if self.disputed { " (sources disagree on this; check the others)" } else { "" };
-        format!("{}: {} = {v}{note}", self.thing, self.property)
+        format!("{}: {prop} = {v}{}{note}", self.thing, crate::passage_quality::low_note(self.quality))
     }
 }
 
-const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed";
+const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality";
 
 fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
@@ -375,6 +474,8 @@ fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Res
                     source: r.get(10)?,
                     piece: r.get(11)?,
                     disputed: r.get::<_, i64>(12)? != 0,
+                    scope: r.get(13)?,
+                    quality: r.get(14)?,
                     via: String::new(),
                 })
             })
@@ -626,8 +727,46 @@ pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
 mod tests {
     use super::*;
 
+    #[test]
+    fn plugin_facts_become_rows_with_the_crew_rule_kept_whole() {
+        let f = crate::knowledge::Fact { plugin: "star-citizen".into(), id: "ship-aegs-avenger-titan".into(), topic: "ships".into(), title: "Avenger Titan (Aegis Dynamics)".into(), text: "The Avenger Titan is a small light freight ship made by Aegis Dynamics. Career: Transporter. Full crew: 1. A single pilot can fly it. Cargo: 8 SCU. Quantum fuel: 0.6 SCU. Speed: 262 m/s in SCM, 1,425 m/s at most.".into(), patch: "4.10.3".into(), source: "https://api.star-citizen.wiki".into(), licence: String::new() };
+        let rows = plugin_entries(&f, "plugin-star-citizen");
+        let line = |p: &str| rows.iter().find(|e| e.property == p).map(|e| e.value.clone()).unwrap_or_default();
+        assert!(rows.iter().all(|e| e.thing == "Avenger Titan" && e.scope == "patch 4.10.3"));
+        assert_eq!(line("made by"), "Aegis Dynamics");
+        assert_eq!(line("Full crew"), "1. A single pilot can fly it");
+        assert_eq!(line("Cargo"), "8 SCU");
+        assert_eq!(line("Quantum fuel"), "0.6 SCU");
+        assert_eq!(line("Speed"), "262 m/s in SCM, 1,425 m/s at most");
+        assert!(line("description").starts_with("The Avenger Titan is"));
+    }
+
+    #[test]
+    fn installed_plugin_facts_land_in_the_table() {
+        let home = std::env::temp_dir().join(format!("lw-plugin-{}-{}", std::process::id(), line!()));
+        let _ = std::fs::remove_dir_all(&home);
+        let sc = home.join("plugins").join("star-citizen");
+        std::fs::create_dir_all(sc.join("knowledge")).unwrap();
+        std::fs::write(sc.join("plugin.json"), serde_json::json!({ "id": "star-citizen", "name": "TACCO for Star Citizen", "version": "1.0.0", "permissions": [], "pages": [], "knowledge": ["knowledge/ships.jsonl"] }).to_string()).unwrap();
+        std::fs::write(sc.join("knowledge/ships.jsonl"), r#"{"id":"c2","topic":"ships","title":"C2 Hercules (Crusader Industries)","text":"The C2 Hercules is a large freight ship. Cargo: 696 SCU.","patch":"4.10.3","source":"wiki"}"#).unwrap();
+        let lib = home.join("knowledge");
+        std::fs::create_dir_all(&lib).unwrap();
+        let c = sync(&lib).unwrap();
+        let hits = lookup(&c, &|_| true, "C2 Hercules cargo", 1, 8).unwrap();
+        assert_eq!(hits.first().map(|h| h.0.line()), Some("C2 Hercules: Cargo (patch 4.10.3) = 696 SCU".to_string()));
+        assert_eq!(hits[0].0.path, "TACCO for Star Citizen > Ships");
+        drop(c);
+        // The lookup tool gives the ship once: as Lightwell's lines, not again from the plugin shelf.
+        let shelf = crate::knowledge::shelf(&home.join("plugins"));
+        let found = search(&lib, &serde_json::json!({}), "C2 Hercules cargo", 5);
+        let a = crate::knowledge::tool_answer(&shelf, &crate::knowledge::Shelf::default(), &found, "C2 Hercules cargo");
+        assert!(a.starts_with("From Lightwell (facts, best first):\n1. C2 Hercules: Cargo (patch 4.10.3) = 696 SCU."), "{a}");
+        assert!(!a.contains("From installed knowledge"), "{a}");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
     fn e(thing: &str, property: &str, value: &str, unit: &str, source: &str) -> Entry {
-        Entry { thing: thing.into(), property: property.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: "p-1".into(), source: source.into() }
+        Entry { thing: thing.into(), property: property.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: "p-1".into(), source: source.into(), ..Entry::default() }
     }
 
     fn dir() -> std::path::PathBuf {

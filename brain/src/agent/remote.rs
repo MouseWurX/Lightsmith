@@ -163,6 +163,11 @@ fn each_line(body: &mut dyn Read, stop: &AtomicBool, on_line: &mut dyn FnMut(&st
 /// Sends `body` (built for the local engine) to the remote brain and reads the reply, handing each piece of content
 /// to `on_content` as it comes. Stop is noticed within a tenth of a second and cuts the request.
 pub fn chat(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_content: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    chat_seen(fetch, r, body, stop, on_content, &mut |_| {})
+}
+
+/// `chat`, and each piece of the service's reasoning handed to `on_reasoning` as it comes.
+pub fn chat_seen(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
     if !r.base.starts_with("https://") {
         return Err(Fail::Server(format!("{} has an address that isn't https, so nothing was sent", r.name)));
     }
@@ -196,7 +201,7 @@ pub fn chat(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_c
             let mut out = Streamed::default();
             let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
             let mut on_line = |line: &str| {
-                sse_line(line, &mut out, &mut calls, on_content).map_err(|f| match f {
+                sse_line(line, &mut out, &mut calls, on_content, on_reasoning).map_err(|f| match f {
                     Fail::Server(w) => Fail::Server(format!("{}: {}", r.name, scrub(w.strip_prefix("llama-server: ").unwrap_or(&w), &r.key))),
                     other => other,
                 })
@@ -321,9 +326,10 @@ mod tests {
         ]
         .join("\n\n");
         let web = FakeWeb { status: 200, answer, asked: Mutex::new(vec![]) };
-        let mut shown = String::new();
-        let got = chat(&web, &remote(Style::Gemini), &local_body(Some("off"), false), &AtomicBool::new(false), &mut |c| shown.push_str(c)).unwrap();
+        let (mut shown, mut thought) = (String::new(), String::new());
+        let got = chat_seen(&web, &remote(Style::Gemini), &local_body(Some("off"), false), &AtomicBool::new(false), &mut |c| shown.push_str(c), &mut |r| thought.push_str(r)).unwrap();
         assert_eq!((got.content.as_str(), shown.as_str()), ("Hello", "Hello"));
+        assert_eq!((got.reasoning.as_str(), thought.as_str()), ("thinking...", "thinking..."), "reasoning is handed on apart from the answer");
         assert_eq!(got.calls, vec![(Some("call_0".into()), "web_search".into(), "{\"q\":\"x\"}".into())]);
         assert!(got.done);
         assert_eq!(got.finish, "tool_calls");

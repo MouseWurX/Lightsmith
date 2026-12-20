@@ -25,6 +25,7 @@ The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the r
 | POST `/api/own-models/inspect`, `/api/own-models`, `/api/own-models/remove` | Add or remove a model file |
 | POST `/api/catalog/latest` | Check for new models |
 | event `downloads` | Live download rows |
+| event `settings-changed`, and coming back to the front (`on_front`) | Everything read again, so a key pasted or Cloud brains turned on in Settings shows at once |
 
 ## Touches outside the crate
 

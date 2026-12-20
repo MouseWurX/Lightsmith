@@ -299,6 +299,14 @@ fn pictures_of_the_page() {
         w.page.conv.on_event(&serde_json::json!({ "type": "chat-fill", "sessionId": "main", "used": 21000, "ctx": 32768 }));
         // The speed readout beside it, as a reply's reply-speed leaves it.
         w.page.conv.on_event(&serde_json::json!({ "type": "reply-speed", "sessionId": "main", "speed": { "total": { "requests": 1, "reported": 1, "writeTps": 52.3, "readTps": 2140.0, "wallMs": 6100.0 }, "requests": [] } }));
+        // Jobs: a receipt under the earlier answer, the time bar and Stop after this step.
+        w.page.conv.receipts.insert(1, lightsmith_page_chat::model::parse_receipt(&serde_json::json!([
+            { "kind": "page", "what": "Read", "url": "https://docs.example/build" },
+            { "kind": "file", "what": "Edited", "path": "C:\\work\\app\\build.rs", "undo": "abc123def456" },
+            { "kind": "command", "what": "Ran", "text": "cargo build" } ])));
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        w.page.conv.clock = Some((now - 240_000, now + 360_000));
+        w.page.soft_stop = true;
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
     }
 }

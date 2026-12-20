@@ -6,7 +6,7 @@
     "text": "wikitext-2 raw test, wiki.test.raw (same file as kld.md)",
     "ctx": 2048,
     "chunks": 4,
-    "chunks_note": "Set from the npc test of 7 Dec 2026 (quick-check.md, 'How well it ranks'). llama-perplexity's --kl-divergence pass ignores --chunks and uses every chunk in the reference file, so the quick reference is its own small file: make it with --chunks 4, or cut it from a full 32-chunk reference with quick-check.mjs --slice.",
+    "chunks_note": "Set from the desktop test of 7 Dec 2026 (quick-check.md, 'How well it ranks'). llama-perplexity's --kl-divergence pass ignores --chunks and uses every chunk in the reference file, so the quick reference is its own small file: make it with --chunks 4, or cut it from a full 32-chunk reference with quick-check.mjs --slice.",
     "noise_factor": 2,
     "min_margin_share": 0.1
   },

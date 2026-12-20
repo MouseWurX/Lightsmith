@@ -56,13 +56,22 @@ pub struct Streamed {
     pub timings: Option<Value>,
     /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
     pub logprobs: Vec<Value>,
+    /// The model's reasoning, kept apart from the answer (`delta.reasoning_content`, or `delta.reasoning` from some
+    /// services). Never part of `content`.
+    pub reasoning: String,
 }
 
 /// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
 pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    chat_seen(port, body, wait, stop, on_content, &mut |_| {})
+}
+
+/// `chat`, and each piece of the model's reasoning handed to `on_reasoning` as it comes (the chat's reasoning panel
+/// shows it live).
+pub fn chat_seen(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
     let mut out = Streamed::default();
     let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
-    let (status, text) = events(port, "/v1/chat/completions", body, wait, stop, &mut |line| sse_line(line, &mut out, &mut calls, on_content))?;
+    let (status, text) = events(port, "/v1/chat/completions", body, wait, stop, &mut |line| sse_line(line, &mut out, &mut calls, on_content, on_reasoning))?;
     if status != 200 {
         return Err(Fail::Server(format!("llama-server returned {status}: {}", crate::js::slice(&text, 300))));
     }
@@ -152,7 +161,7 @@ pub fn events(port: u16, path: &str, body: &str, wait: &Wait, stop: &AtomicBool,
 }
 
 /// One line of the stream (readStream's inner loop).
-pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, String, String)>, on_content: &mut dyn FnMut(&str)) -> Result<(), Fail> {
+pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, String, String)>, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<(), Fail> {
     let Some(data) = line.strip_prefix("data:") else { return Ok(()) };
     let data = data.trim();
     if data == "[DONE]" {
@@ -173,6 +182,10 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
         out.logprobs.extend(l.iter().cloned());
     }
     let d = ev.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+    if let Some(r) = ["reasoning_content", "reasoning"].iter().find_map(|k| d.get(*k).and_then(Value::as_str)).filter(|r| !r.is_empty()) {
+        out.reasoning.push_str(r);
+        on_reasoning(r);
+    }
     if let Some(c) = d.get("content").and_then(Value::as_str).filter(|c| !c.is_empty()) {
         out.content.push_str(c);
         on_content(c);

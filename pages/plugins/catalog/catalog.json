@@ -74,8 +74,8 @@
       "files": [
         {
           "path": "knowledge/ships.jsonl",
-          "sha256": "060f7e06b7191c96672787f8f4923e9d952d3ebdcb372040b8711d081c5d24a4",
-          "size": 123180,
+          "sha256": "f93a1d73ca81ef56f4054bed0f0a402fc1865aed94acdebbde6cf332ab08eef9",
+          "size": 130124,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
         },
         {

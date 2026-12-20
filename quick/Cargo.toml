@@ -2,7 +2,7 @@
 name = "bob-quick"
 version = "0.1.0"
 edition = "2021"
-description = "Bob's quick view: his chat and ask box drawn in Rust, with no web engine (off by default; app/light/README.md)"
+description = "Bob's quick view: his chat and ask box drawn in Rust, with no web engine (off by default; README.md)"
 license = "GPL-3.0-only"
 
 [dependencies]

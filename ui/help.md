@@ -176,6 +176,19 @@ Files has two tabs.
 Mention a reference's name in chat to generate images or video from it. Each reference has notes for the details to keep, such as clothing or colours.
 See also: #chat
 
+## Instant file search {#file-search}
+words: find files by name everything locate index search fuzzy typo where is a file lost
+Instant file search lets you and the assistant find files and folders by name in milliseconds, even with typos or letters left out. It is on by default; you can switch it off in Settings, Tools.
+
+- **What it covers**: your home folder, or the folders you pick in Folders to index, plus every readable folder. Hidden folders, program caches and temporary files are left out, and you can add more in Folders to leave out.
+- **Where you search**: press Ctrl+K and type part of a name; matching files show under pages and settings. Files, This computer, lists every match with Open, Show in folder and Copy path. Programs and scripts are never started from a search; use Show in folder.
+- **What the assistant sees**: only files in its readable folders, never files that hold keys or passwords.
+- **How it stays current**: the first index takes from seconds to a few minutes, depending on the number of files. After that, only folders that changed are read again, every two minutes, and the index is kept on disk so a restart doesn't start over.
+- **Privacy**: the index stays on this computer. Switching the setting off deletes it.
+
+It finds names, not text inside files.
+See also: #tools, #privacy
+
 ## Models {#models}
 words: download catalog fit gguf default model roles role sets hugging face token add a model file this computer memory
 Models has three tabs.

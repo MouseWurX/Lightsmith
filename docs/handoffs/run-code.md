@@ -53,8 +53,8 @@ Lean is not guarded. Unproven in our lab, as we have yet to test it as a securit
 
 ## Next step
 
-1. A person turns on Code sandbox on npc and asks for a sum, a short script and a Lean proof in chat.
-2. Lean on npc: first call downloads Mathlib's cache (several GB); check it finishes and later calls are quick.
+1. A person turns on Code sandbox on the desktop and asks for a sum, a short script and a Lean proof in chat.
+2. Lean on the desktop: first call downloads Mathlib's cache (several GB); check it finishes and later calls are quick.
 
 ## Code map locations
 

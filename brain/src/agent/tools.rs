@@ -14,7 +14,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-fn data() -> &'static Value {
+pub(crate) fn data() -> &'static Value {
     static D: OnceLock<Value> = OnceLock::new();
     D.get_or_init(|| serde_json::from_str(include_str!("toolbox.json")).expect("toolbox.json is valid JSON"))
 }
@@ -24,6 +24,12 @@ fn data() -> &'static Value {
 fn run_code_schema() -> &'static Value {
     static S: OnceLock<Value> = OnceLock::new();
     S.get_or_init(|| serde_json::from_str(include_str!("run_code.json")).expect("run_code.json is valid JSON"))
+}
+
+/// find_files' schema: Lightsmith's own tool (Instant file search, file_index), so not in the generated toolbox.json.
+fn find_files_schema() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(include_str!("find_files.json")).expect("find_files.json is valid JSON"))
 }
 
 fn strs(v: &Value) -> Vec<String> {
@@ -53,6 +59,9 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     if name == "run_code" {
         return Some(run_code_schema());
     }
+    if name == "find_files" {
+        return Some(find_files_schema());
+    }
     let d = data();
     if os != Os::Win {
         if let Some(s) = d["bySystem"][os_key(os)].get(name) {
@@ -60,6 +69,22 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
         }
     }
     d["schemas"].get(name)
+}
+
+/// Every tool name the toolbox holds, plus Lightsmith's own (for loop-help.js nearName).
+pub fn all_names() -> Vec<String> {
+    let mut n: Vec<String> = data()["schemas"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    for extra in ["run_code", "find_files", "lookup", crate::skills::TOOL] {
+        if !n.iter().any(|x| x == extra) {
+            n.push(extra.to_string());
+        }
+    }
+    for l in super::lab_tools::NAMES {
+        if !n.iter().any(|x| x == l) {
+            n.push(l.to_string());
+        }
+    }
+    n
 }
 
 /// A tool's schema on Windows, as Bob's source writes it ({{USER}} and {{HOME}} still in).
@@ -229,13 +254,32 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
     Ok(Some(s))
 }
 
-/// A brain family's tool set (tool-sets.js): every Qwen family uses the same tool wording less two helpers. Qwen 4
-/// (Dec 7 2026) takes the Qwen set: its tool calls are read by the engine in the same forms.
-pub fn family_hides(family: Option<&str>) -> Built<&'static [&'static str]> {
+/// A brain family's tool set (tool-sets.js): the tools it doesn't get, tools worded for it, and how many of the
+/// chat's next messages an added group stays for (None: toolbox.js STICKY_TURNS).
+pub struct ToolSet {
+    pub hide: &'static [&'static str],
+    pub words: &'static [(&'static str, &'static str)],
+    pub sticky: Option<u32>,
+}
+
+/// tool-sets.js SETS. Every Qwen family uses Bob's wording less two helpers; Qwen 4 (Dec 7 2026) takes the Qwen set,
+/// as its tool calls are read by the engine in the same forms. GPT-OSS keeps Bob's wording but for list_folder and
+/// search_files, leaves out ask_specialist and mcp_tools, and keeps an added group one message.
+///
+/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) and the specialist hats aren't
+/// ported, so pick_session and ask_specialist would be tools that can't work. Until they are, every family leaves
+/// them out, as Qwen does in Bob; tests/prompts.rs `without_unported_helpers` takes them out of Node's requests too.
+pub fn tool_set(family: Option<&str>) -> ToolSet {
     match family {
-        Some("qwen4" | "qwen3" | "qwen3.5" | "qwen3-coder" | "qwen2.5") => Ok(&["ask_specialist", "pick_session"]),
-        Some(f) => unsupported(format!("the tool wording for the {f} brain family")),
-        None => unsupported("the tool wording for a brain of no known family"),
+        Some("gpt-oss") => ToolSet {
+            hide: &["ask_specialist", "mcp_tools", "pick_session"],
+            words: &[
+                ("list_folder", "List the files in a folder. Home is {{HOME}}. Words inside files: search_files."),
+                ("search_files", "Find words inside {{USER}}'s files: projects, or a folder. Gives file and line. A folder's files: list_folder."),
+            ],
+            sticky: Some(1),
+        },
+        _ => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
     }
 }
 
@@ -431,11 +475,15 @@ pub struct Groups {
     all: Vec<Group>,
     off: BTreeSet<String>,
     hide: &'static [&'static str],
+    /// The family's own wording for some tools (tool-sets.js inSet).
+    words: &'static [(&'static str, &'static str)],
     plan: bool,
     /// Lightsmith's Lab tools are offered at the front desk ("Lab tools in chat" on, `with_lab`).
     lab: bool,
     /// Lightsmith's run_code is offered at the front desk (Code sandbox on, `with_run_code`).
     run_code: bool,
+    /// Lightsmith's find_files is offered after list_folder (Instant file search on, the default; `with_find_files`).
+    find_files: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -450,7 +498,8 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, loaded };
+        let set = tool_set(family);
+        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -477,6 +526,13 @@ impl Groups {
             self.loaded.retain(|id| self.all.iter().any(|g| &g.id == id));
             self.off.insert("run_in_sandbox".into());
         }
+        self
+    }
+    /// Lightsmith's own: with Instant file search on (the default; `fileSearch: false` turns it off), find_files is
+    /// offered right after list_folder. With it off, nothing changes. Kept apart from `start` for the same reason as
+    /// `with_run_code`.
+    pub fn with_find_files(mut self, env: &Env) -> Groups {
+        self.find_files = crate::file_index::is_on(&env.cfg);
         self
     }
     /// The groups this computer has, in Node's order.
@@ -515,6 +571,9 @@ impl Groups {
         if tool == "run_code" {
             return self.run_code;
         }
+        if tool == "find_files" {
+            return self.find_files;
+        }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
@@ -529,6 +588,10 @@ impl Groups {
     /// tool that asks on a card of its own is there, show_plan with Plan before big jobs.
     fn front_names(&self) -> Vec<String> {
         let mut names: Vec<String> = core();
+        if self.find_files {
+            let at = names.iter().position(|n| n == "list_folder").map_or(names.len(), |i| i + 1);
+            names.insert(at, "find_files".into());
+        }
         if self.lab {
             names.extend(super::lab_tools::NAMES.iter().map(|n| n.to_string()));
         }
@@ -555,7 +618,7 @@ impl Groups {
     pub fn front_desk_tools(&self, env: &Env) -> Built<Vec<Value>> {
         let names: Vec<String> = self.front_names().into_iter().filter(|n| n != "use_tools" && self.usable(n) && !self.hides(n)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut list = tool_schemas(env, &refs)?;
+        let mut list = tool_schemas_in(env, &refs, self.words)?;
         let open = self.missing();
         if !open.is_empty() {
             list.push(tidy_schema(&json!({
@@ -610,6 +673,11 @@ pub fn use_tools_summary(group: Option<&Value>) -> String {
 
 /// brain-prompting.js toolSchemas: each tool's schema with the user's name and the home folder filled in, tidied.
 pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
+    tool_schemas_in(env, names, &[])
+}
+
+/// tool_schemas with a family's own wording for some tools (tool-sets.js inSet: only the description changes).
+pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Built<Vec<Value>> {
     let who = who(&env.cfg);
     // Node fills the name into the JSON text as it is: a quote or backslash in it would break the schema there.
     if who.contains(['"', '\\']) || who.chars().any(|c| c < ' ') {
@@ -620,7 +688,10 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
     names
         .iter()
         .map(|n| {
-            let Some(s) = schema_for(env, n)? else { return unsupported(format!("the {n} tool's schema")) };
+            let Some(mut s) = schema_for(env, n)? else { return unsupported(format!("the {n} tool's schema")) };
+            if let Some((_, line)) = words.iter().find(|(k, _)| k == n) {
+                s["function"]["description"] = json!(line);
+            }
             let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
             let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
             // run_code goes out word for word as the lesson contract writes it, untidied.
@@ -829,6 +900,32 @@ mod tests {
     }
 
     #[test]
+    fn instant_file_search_offers_find_files_after_list_folder() {
+        let g = golden();
+        let home = g["home"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!("ls-toolbox-ff-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let case = g["cases"].as_array().unwrap().iter().find(|c| c["name"] == "switches").unwrap();
+        let mut env = env_of(case, home, &root);
+        let names = |env: &Env| -> Vec<String> {
+            let gs = Groups::start(env, "", Some("qwen3"), &[]).unwrap().with_find_files(env);
+            gs.front_desk_tools(env).unwrap().iter().map(|s| s["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        env.cfg["fileSearch"] = json!(false);
+        let off = names(&env);
+        assert!(!off.iter().any(|n| n == "find_files"));
+        env.cfg.as_object_mut().unwrap().remove("fileSearch");
+        let on = names(&env);
+        let at = on.iter().position(|n| n == "list_folder").unwrap();
+        assert_eq!(on[at + 1], "find_files");
+        let mut rest = on.clone();
+        rest.remove(at + 1);
+        assert_eq!(rest, off, "nothing else changes");
+        assert!(super::super::run_tools::is_look("find_files") && look_only("find_files"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn lab_tools_in_chat_offers_the_lab_tools_after_the_core() {
         let g = golden();
         let home = g["home"].as_str().unwrap();
@@ -905,26 +1002,34 @@ mod tests {
 /// default (8 Dec 2026), but a home with no facts and no packs gets no tool, so its requests stay Bob's. Worked out
 /// once per run with the rest of the list.
 pub fn lookup_tool(env: &Env) -> Option<Value> {
-    if !crate::knowledge::tool_on(&env.cfg) {
-        return None;
-    }
+    // A plugin's own facts (TACCO's ships) are looked up whenever the plugin is installed: the quiz showed the gain
+    // (6/100 alone, 99/100 with lookup, Dec 8). The switch adds the library, Topics and older chat.
+    let all = crate::knowledge::tool_on(&env.cfg);
     let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
-    let past = crate::knowledge::past_shelf(&env.home.data_dir);
-    let packs = crate::library::names_on(&crate::library::dir(&env.home), &env.cfg);
+    let past = if all { crate::knowledge::past_shelf(&env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
+    let packs = if all { crate::library::names_on(&crate::library::dir(&env.home), &env.cfg) } else { Vec::new() };
+    // On by default, but a home with no facts and no packs gets no tool (its requests stay Bob's) unless the switch
+    // was set on by hand.
     let set_on = env.cfg.get(crate::knowledge::SWITCH) == Some(&Value::Bool(true));
     if shelf.facts.is_empty() && packs.is_empty() && (!set_on || past.facts.is_empty()) {
         return None;
     }
     let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
-    let mut what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    let mut parts: Vec<String> = Vec::new();
     if !packs.is_empty() {
-        what = format!("reference knowledge (packs: {}), {what}", packs.join(", "));
+        parts.push(format!("reference knowledge (packs: {})", packs.join(", ")));
+    }
+    if !names.is_empty() {
+        parts.push(format!("facts installed with these plugins ({})", names.join(", ")));
+    }
+    if all {
+        parts.push("what was said in earlier chats and Topics that are no longer in view".into());
     }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {
             "name": "lookup",
-            "description": format!("Look up {what}what was said in earlier chats and Topics that are no longer in view. Use it before answering about those subjects or about past decisions. Say which game patch a fact is for. If it finds nothing, say you don't know."),
+            "description": format!("Look up {}. Use it before answering about those subjects{}. Say which game patch a fact is for. If it finds nothing, say you don't know.", parts.join(", and "), if all { " or about past decisions" } else { "" }),
             "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } }, "required": ["query"] }
         }
     })))

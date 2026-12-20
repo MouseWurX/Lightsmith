@@ -108,10 +108,25 @@ pub fn node_for(exe_dir: &Path, root: &Path, env_node: Option<PathBuf>, windows:
     (PathBuf::from(node), false)
 }
 
-/// The front door (bob-core, with the Rust brain's routes) in front of Node: LIGHTSMITH_CORE=1. Off by default.
+/// The front door (bob-core, with the Rust brain's routes) in front of Node. On by default; LIGHTSMITH_CORE=0 turns
+/// it off. Without it the window talks to Node alone, and Node answers nothing for the pages Bob never had.
 /// Node then listens on a port of its own (BOB_PORT), bob-core takes Bob's usual port, and the window talks to bob-core.
 /// While it is on, phones and other computers with remote access reach Node on that inner port, not the usual one.
-pub fn front_door_on(v: Option<&str>) -> bool { v == Some("1") }
+pub fn front_door_on(v: Option<&str>) -> bool { v.map(str::trim) != Some("0") }
+
+/// The route groups the Rust brain answers by default: the ones Bob's Node brain has no routes for at all (the Lab's
+/// Quality dials and lesson filter, the knowledge library, RunPod serverless), so the pages built on them work and
+/// nothing Node answers changes hands. BOB_CORE_RUST, when set, names the groups instead.
+/// Phone and other-computer access ("Linked device access") as Bob's brain reads it from config.json: on with a
+/// passcode of 6 or more characters. bob-core listens on this computer only, so while it is on the front door stays
+/// off and the brain keeps the usual port, or phones would lose their way in.
+pub fn phone_access_on(config: Option<&str>) -> bool {
+    let Some(v) = config.and_then(|c| serde_json::from_str::<Value>(c.trim_start_matches('\u{feff}')).ok()) else { return false };
+    let r = &v["remote"];
+    r["enabled"].as_bool() == Some(true) && r["passcode"].as_str().is_some_and(|p| p.chars().count() >= 6)
+}
+
+pub const RUST_GROUPS: &str = "knowledge,lab-dials,lab-filter,serverless";
 
 /// What to do with a line from the brain while the front door is on.
 #[derive(Debug, PartialEq)]
@@ -134,10 +149,13 @@ pub fn front(m: &Value) -> Front {
 }
 
 /// bob-core's command line: the usual port in front, the brain's own port behind, Bob's home for the Rust routes.
-pub fn core_args(public: u16, inner: u16, home: Option<&str>) -> Vec<String> {
+pub fn core_args(public: u16, inner: u16, home: Option<&str>, rust_env: Option<&str>) -> Vec<String> {
     let mut a = vec!["--listen".to_string(), public.to_string(), "--brain".into(), inner.to_string(), "--brain-own-port".into()];
     if let Some(h) = home.filter(|h| !h.is_empty()) {
         a.extend(["--home".into(), h.to_string()]);
+        // The groups need the home; without one bob-core runs as a plain front door. BOB_CORE_RUST, if set, reaches
+        // bob-core through its environment instead.
+        if rust_env.is_none() { a.extend(["--rust".into(), RUST_GROUPS.into()]); }
     }
     a
 }
@@ -168,7 +186,7 @@ fn start_core(host: &Host, exe_dir: &Path, public: u16, inner: u16) -> u16 {
     let core = exe_dir.join(format!("bob-core{}", std::env::consts::EXE_SUFFIX));
     let home = brain_home(inner);
     let mut cmd = Command::new(&core);
-    cmd.args(core_args(public, inner, home.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    cmd.args(core_args(public, inner, home.as_deref(), std::env::var("BOB_CORE_RUST").ok().as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
     no_data_out::apply(&mut cmd);
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
@@ -249,7 +267,13 @@ pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send +
     // Bob's brain passes its environment to what it starts (npm, MCP servers, coding agents), so the switches reach them too.
     no_data_out::apply(&mut cmd);
     // The front door: the brain gets a port of its own and bob-core takes the usual one (front_door_on).
-    let inner = if front_door_on(std::env::var("LIGHTSMITH_CORE").ok().as_deref()) { free_port() } else { None };
+    let config = std::env::var("BOB_CONFIG").ok().filter(|c| !c.is_empty()).map(PathBuf::from).unwrap_or_else(|| root.join("config.json"));
+    let phones = phone_access_on(std::fs::read_to_string(&config).ok().as_deref());
+    let door = front_door_on(std::env::var("LIGHTSMITH_CORE").ok().as_deref());
+    if door && phones {
+        eprintln!("Lightsmith: linked device access is on, so the Rust brain's pages (Quality dials, lesson filter, knowledge library, serverless) are off this run; bob-core would block phones");
+    }
+    let inner = if door && !phones { free_port() } else { None };
     if let Some(p) = inner { cmd.env("BOB_PORT", p.to_string()); }
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
@@ -314,10 +338,33 @@ mod tests {
     }
 
     #[test]
-    fn the_front_door_is_off_unless_asked_for() {
-        assert!(!front_door_on(None));
-        assert!(!front_door_on(Some("true")));
+    fn the_front_door_is_on_unless_turned_off() {
+        assert!(front_door_on(None));
         assert!(front_door_on(Some("1")));
+        assert!(!front_door_on(Some("0")));
+        assert!(!front_door_on(Some(" 0 ")));
+    }
+
+    #[test]
+    fn phone_access_keeps_the_usual_port() {
+        assert!(phone_access_on(Some(r#"{"remote":{"enabled":true,"passcode":"123456"}}"#)));
+        assert!(phone_access_on(Some("\u{feff}{\"remote\":{\"enabled\":true,\"passcode\":\"bx1:abcdef\"}}")));
+        assert!(!phone_access_on(Some(r#"{"remote":{"enabled":true,"passcode":"123"}}"#)));
+        assert!(!phone_access_on(Some(r#"{"remote":{"enabled":false,"passcode":"123456"}}"#)));
+        assert!(!phone_access_on(Some("{}")));
+        assert!(!phone_access_on(Some("not json")));
+        assert!(!phone_access_on(None));
+    }
+
+    #[test]
+    fn the_rust_brain_answers_only_groups_node_has_no_routes_for() {
+        let known = lightsmith_brain::groups();
+        for g in RUST_GROUPS.split(',') {
+            assert!(known.contains(&g), "{g} is not a route group");
+            for r in lightsmith_brain::ROUTES.iter().filter(|r| r.group == g) {
+                assert!(r.path.starts_with("/api/"), "{}", r.path);
+            }
+        }
     }
 
     #[test]
@@ -328,8 +375,9 @@ mod tests {
         assert_eq!(front(&json!({"do":"ready","port":7777})), Front::StartCore(7777));
         assert_eq!(front(&json!({"do":"message","port":7777})), Front::Pass);
         assert_eq!(front(&json!({"do":"ready"})), Front::Pass);
-        assert_eq!(core_args(7777, 50123, Some("/h")), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h"]);
-        assert_eq!(core_args(7777, 50123, Some("")), ["--listen", "7777", "--brain", "50123", "--brain-own-port"]);
+        assert_eq!(core_args(7777, 50123, Some("/h"), None), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h", "--rust", RUST_GROUPS]);
+        assert_eq!(core_args(7777, 50123, Some("/h"), Some("all")), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h"]);
+        assert_eq!(core_args(7777, 50123, Some(""), None), ["--listen", "7777", "--brain", "50123", "--brain-own-port"]);
     }
 
     #[test]

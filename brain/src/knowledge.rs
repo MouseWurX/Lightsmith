@@ -370,7 +370,9 @@ pub fn tool_on(cfg: &Value) -> bool {
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
 /// short numbered lines; or a plain "nothing found".
 pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit], query: &str) -> String {
-    let facts = shelf.lookup(query, None, 5);
+    // A plugin fact Lightwell already serves as table lines (pack "plugin-<id>", same thing) is not given twice.
+    let served: std::collections::HashSet<(String, String)> = library.iter().filter(|h| crate::lightwell::is_fact(h)).map(|h| (h.pack.clone(), crate::lightwell::key_of(&h.fact.title))).collect();
+    let facts: Vec<_> = shelf.lookup(query, None, 5).into_iter().filter(|(f, _)| !served.contains(&(format!("plugin-{}", f.plugin), crate::lightwell::key_of(&crate::lightwell::plugin_thing(&f.title).0)))).collect();
     let mine = past.lookup(query, None, 3);
     if facts.is_empty() && mine.is_empty() && library.is_empty() {
         return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
@@ -522,7 +524,7 @@ mod tests {
     }
 
     #[test]
-    fn the_model_gets_the_tool_unless_off_and_only_with_facts_installed() {
+    fn plugin_facts_need_no_switch_and_the_switch_adds_the_past() {
         use crate::agent::{run_tools, tools, Can, Env, Os};
         let dir = std::env::temp_dir().join(format!("lightsmith-knowledge-tool-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -534,9 +536,15 @@ mod tests {
         std::fs::create_dir_all(sc.join("knowledge")).unwrap();
         std::fs::write(sc.join("plugin.json"), json!({ "id": "star-citizen", "name": "TACCO for Star Citizen", "version": "1.0.0", "permissions": [], "pages": [], "knowledge": ["knowledge/facts.jsonl"] }).to_string()).unwrap();
         std::fs::write(sc.join("knowledge/facts.jsonl"), r#"{"id":"c2","title":"Crusader C2 Hercules","text":"Heavy cargo ship. Cargo 696 SCU.","patch":"4.3"}"#).unwrap();
-        assert!(tools::lookup_tool(&env(json!({ "knowledgeLookup": false }))).is_none(), "installed, but off");
-        assert!(tools::lookup_tool(&env(json!({}))).is_some(), "on by default");
+        let plain = tools::lookup_tool(&env(json!({ "knowledgeLookup": false }))).expect("a plugin's own facts need no switch");
+        let words = plain["function"]["description"].as_str().unwrap();
+        assert!(words.contains("TACCO for Star Citizen") && !words.contains("earlier chats"), "{words}");
+        let e0 = env(json!({ "knowledgeLookup": false }));
+        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None };
+        assert!(run_tools::run(&c0, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap().contains("696 SCU"));
+        assert!(tools::lookup_tool(&env(json!({}))).unwrap()["function"]["description"].as_str().unwrap().contains("earlier chats"), "the switch is on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
+        assert!(t["function"]["description"].as_str().unwrap().contains("earlier chats"));
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));
         let e = env(on);

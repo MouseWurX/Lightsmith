@@ -74,7 +74,7 @@ pub fn entry_of_line(line: &str, source: &str) -> Option<Entry> {
         Some((n, u)) if n.replace([',', '.', '-'], "").chars().all(|c| c.is_ascii_digit()) && !n.is_empty() && !u.contains(' ') => (n.to_string(), u.to_string()),
         _ => (value.to_string(), String::new()),
     };
-    let e = Entry { thing: thing.trim().into(), property: property.trim().into(), value, unit, pack: String::new(), piece: String::new(), source: source.into() };
+    let e = Entry { thing: thing.trim().into(), property: property.trim().into(), value, unit, pack: String::new(), piece: String::new(), source: source.into(), ..Entry::default() };
     (!e.thing.is_empty() && !e.property.is_empty() && !e.value.is_empty()).then_some(e)
 }
 
@@ -133,6 +133,8 @@ pub fn merge(all: Vec<Entry>) -> (Vec<Entry>, usize) {
         let k = (crate::lightwell::key_of(&t), crate::lightwell::key_of(&p), crate::library_facts::norm(&e));
         match by.get_mut(&k) {
             Some(kept) => {
+                // A fact seen in several places is as good as its best copy.
+                kept.quality = kept.quality.max(e.quality);
                 if !e.source.is_empty() && !kept.source.split("; ").any(|s| s == e.source) {
                     kept.source = if kept.source.is_empty() { e.source } else { format!("{}; {}", kept.source, e.source) };
                 }
@@ -436,7 +438,7 @@ mod tests {
     use super::*;
 
     fn e(thing: &str, property: &str, value: &str, source: &str) -> Entry {
-        Entry { thing: thing.into(), property: property.into(), value: value.into(), unit: String::new(), pack: String::new(), piece: String::new(), source: source.into() }
+        Entry { thing: thing.into(), property: property.into(), value: value.into(), unit: String::new(), pack: String::new(), piece: String::new(), source: source.into(), ..Entry::default() }
     }
 
     #[test]

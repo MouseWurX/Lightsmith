@@ -22,7 +22,7 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
    questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
    GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
 4. **Container harness** for SWE-bench Verified and Terminal-Bench: each task in Docker with Lightsmith's agent loop
-   on a Lamplight model. npc needs Docker Desktop.
+   on a Lamplight model. the desktop needs Docker Desktop.
 
 ## What part 1 built
 
@@ -102,13 +102,13 @@ the app downloads them on your computer for your own use and never redistributes
 
 - `brain/src/library_embed.rs`; setting `knowledgeEmbedModel` ("Search by meaning", Tools, advanced, blank = off).
 - Library panel: each pack shows "Build meaning index" once a model is named; progress runs as the pack's job.
-  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be an npc queue job (a curl to the
+  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be a job queue job (a curl to the
   app's local address).
 - Engine: `Engines.embed` (tag `-embed`, port `embedPort` else the main port plus two, files
   `llama-server-embed.*`), `Opts.embed` adds `--embedding`. Always on the processor for now: unproven in our lab, as
   we have yet to test, whether a small model on the card is worth the memory it takes from the brain.
 - Speed: brute-force dot products over signed bytes. About 400,000 pieces of 384 numbers is 150 MB in memory per
-  pack; fine on npc, but untested.
+  pack; fine on the desktop, but untested.
 - Not yet checked: any real embedding model on Lamplight, the lift on any benchmark (run Benchmarks with and without
   lookup, once with meaning search and once without).
 
@@ -167,6 +167,10 @@ then the Wikipedia science sets.
   Lightwell's nodes; conflicts flagged; output `<name>-facts` with `path` per fact plus `report.json`; Lightwell's
   tree takes `path` from facts.jsonl when present. Resumable; Pause, Resume, Stop. Tests with a fake brain (4). The
   owner tests it on his own unsorted knowledge; not run on his data from here. Not checked in the app.
-- Knowledge pipeline correction (13 Dec, handoff 47): Bob builds items 1 to 6 and writes the pipeline doc. Lightsmith
-  ports Bob's finished version and does the rename sweep from item 7 then. Nothing of it is in the repo yet; a first
-  Lightsmith draft of the code is in the project's files (knowledge-library/wip/pipeline-corrections.diff).
+- Knowledge pipeline correction (20 Dec, the owner's "finish it tonight"): Bob PR 493 ported. Passage quality
+  (`brain/src/passage_quality.rs`, Bob's four checks and score; facts under 0.7 show as low confidence), rules v2 in the
+  extract-facts skill (`scope`, skip damaged maths, copy exactly, no labels as things), `check_fact` (stand alone,
+  numbers and names must be in the passage) with rejects.jsonl, `scope` and `quality` in Lightwell, golden 90% brain
+  check before whole runs (`facts_fidelity.rs`). Item 7 rename sweep: [docs/knowledge-pipeline.md](../knowledge-pipeline.md).
+  Plugin knowledge files (TACCO ships, mining) become Lightwell rows on sync (`lightwell::plugin_entries`). Not ported:
+  Bob's page check by a person, OCR. Not checked in the app.

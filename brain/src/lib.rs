@@ -21,6 +21,7 @@ pub mod history;
 pub mod config;
 pub mod days;
 pub mod everyday;
+pub mod file_index;
 pub mod files;
 pub mod forge;
 pub mod forge_ways;
@@ -47,9 +48,11 @@ pub mod library_get;
 pub mod lab_bench_import;
 pub mod lab_harbor;
 pub mod library_embed;
+pub mod facts_fidelity;
 pub mod library_facts;
 pub mod lightwell;
 pub mod lightwell_sort;
+pub mod passage_quality;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -80,6 +83,8 @@ pub mod lab_pages;
 pub mod lab_plans;
 pub mod lab_quality;
 pub mod lab_quiz;
+pub mod lab_reap;
+pub mod lab_squeeze;
 pub mod lab_packs;
 pub mod lab_peek;
 pub mod lab_steps;
@@ -88,11 +93,13 @@ pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
+pub mod lab_provenance;
 pub mod lab_dials;
 pub mod lab_dials_run;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
+pub mod lab_table;
 pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
@@ -424,6 +431,8 @@ pub struct Route {
 pub const ROUTES: &[Route] = &[
     Route { group: "config", method: "GET", path: "/api/core/config", handle: core_config::get },
     Route { group: "config", method: "POST", path: "/api/core/config", handle: core_config::post },
+    // Instant file search (file_index): Lightsmith's own, so Node has no such route and nothing is shadowed.
+    Route { group: "find-files", method: "GET", path: "/api/core/find-files", handle: file_index::get_route },
     Route { group: "history", method: "GET", path: "/api/history", handle: history::get_history },
     Route { group: "chats", method: "GET", path: "/api/chats", handle: chats::get_chats },
     Route { group: "chats", method: "GET", path: "/api/topics", handle: chats::get_topics },
@@ -489,6 +498,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
     // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
     Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
+    // Model provenance: one Hugging Face look-up of public model cards when the person asks (lab_provenance.rs).
+    Route { group: "lab", method: "POST", path: "/api/lab/provenance/lookup", handle: lab_provenance::post_lookup },
     Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
@@ -549,6 +560,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/heal", handle: lab_heal::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/wicktrim", handle: lab_wicktrim::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable", handle: lab_table::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable/compare", handle: lab_table::compare_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
@@ -635,6 +648,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/heal/plan", handle: lab_heal::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/wicktrim/plan", handle: lab_wicktrim::plan_route },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/wordtable/plan", handle: lab_table::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
     // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek
@@ -745,6 +759,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
+    Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
+    Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
     Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
     Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },
@@ -799,7 +815,7 @@ pub const ROUTES: &[Route] = &[
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.
-pub const ALWAYS: &[&str] = &["config"];
+pub const ALWAYS: &[&str] = &["config", "find-files"];
 
 /// The groups that exist, for checking --rust.
 /// Cut-over groups with no routes of their own: background work that starts only when bob-core runs the group
