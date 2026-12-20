@@ -406,6 +406,14 @@ enum Next {
     Done,
 }
 
+/// brain-hats.js runHat's force for a capped hat run: at most this many steps, and old tool results cut down on a
+/// long memory (a repository job).
+#[derive(Debug, Clone, Copy, Default)]
+struct HatLimit {
+    max_steps: Option<usize>,
+    compact: bool,
+}
+
 /// One run of the loop's own record (brain-run-on.js ctx): the groups added, the checks done, the repeat guard and the
 /// progress guards, what ran.
 struct Ctx {
@@ -1516,6 +1524,7 @@ impl Turn<'_> {
                 let res = match early.remove(&i) {
                     Some(r) => r,
                     None if name == "ask_specialist" => self.ask_specialist(ctx, call)?,
+                    None if name == "work_on_repo" => self.work_on_repo(call)?,
                     None => self.run_tool(ctx, call)?,
                 };
                 if res.ends_turn {
@@ -1696,6 +1705,156 @@ impl Turn<'_> {
         Ok(Ran { action: Some(guards::Action::new("ask_specialist", &args, ok, &text)), seen: ok.then(|| text.clone()), text, ok: Some(ok), ends_turn: ok, ..Default::default() })
     }
 
+    /// work_on_repo (tools.js): a change to one of the user's repositories, made by the coding hat in the code copy as a
+    /// managed job (repo_work.rs). Its answer goes straight to the person and ends the turn; a check that fails before
+    /// the job starts is an error for the chat brain.
+    fn work_on_repo(&mut self, call: &Value) -> Built<Ran> {
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        self.driver.own_tool_start(call)?;
+        let text = match self.repo_job(&args)? {
+            Ok(t) => t,
+            Err(e) => format!("Error: {e}"),
+        };
+        let ok = !text.starts_with("Error:");
+        self.driver.own_tool_end(call, &text, ok);
+        Ok(Ran { action: Some(guards::Action::new("work_on_repo", &args, ok, &text)), seen: ok.then(|| text.clone()), text, ok: Some(ok), ends_turn: ok, ..Default::default() })
+    }
+
+    /// tools.js t.work_on_repo run: the checks, the brain, then self-work-plan.js runManaged. The inner Err is the
+    /// tool's own error message.
+    fn repo_job(&mut self, args: &Value) -> Built<Result<String, String>> {
+        use super::repo_work as rw;
+        let env = self.env;
+        let cfg = &env.cfg;
+        let user = who(cfg);
+        let where_ = "Settings, Agent, Work on repositories";
+        if cfg.pointer("/selfWork/enabled") != Some(&Value::Bool(true)) {
+            return Ok(Err(format!("Working on repositories is off. It's in {where_}.")));
+        }
+        let which = js::string_or_empty(args.get("repo"));
+        let Some(repo) = rw::repo_named(cfg, &which) else {
+            let names: Vec<String> = rw::repos_of(cfg).into_iter().map(|r| r.name).collect();
+            return Ok(Err(format!("There's no repository called \"{which}\". The list: {}. Add one in {where_}.", names.join(", "))));
+        };
+        if repo.own {
+            return unsupported("work_on_repo on the app's own code (repository \"Bob\")");
+        }
+        let inn = cfg.get("innDir").and_then(Value::as_str).unwrap_or("").to_string();
+        let dir = rw::code_copy_dir(&inn, &repo);
+        if inn.is_empty() || !std::path::Path::new(&dir).join(".git").exists() {
+            return Ok(Err(format!("There's no code copy of {} to work on yet. Press \"Make the code copy\" next to it in {where_}.", repo.name)));
+        }
+        let job = js::string_or_empty(args.get("job"));
+        if job.trim().is_empty() {
+            return Ok(Err("Say what to change.".into()));
+        }
+        let (pick, missing) = crate::settings::repo_job_brain(cfg);
+        let Some((model, model_name)) = pick else {
+            return Ok(Err(match missing {
+                Some(m) => format!("The model picked for these jobs, {m}, isn't downloaded yet. Get it in Models, or pick another in {where_}."),
+                None => format!("There's no model for this job on this computer yet. Pick one in {where_}, or get one in Models."),
+            }));
+        };
+        if cfg.pointer("/selfWork/helpers") == Some(&Value::Bool(true)) {
+            return unsupported("Other Bobs help on a repository job (Bob-Net helpers)");
+        }
+        let want = rw::self_ctx(cfg);
+        // The engine launcher fits the brain at this size or the most the computer holds; the line names the size asked.
+        let missing_note = missing.map(|m| format!(" ({m}, the one picked, isn't downloaded yet)")).unwrap_or_default();
+        self.driver.event(json!({ "type": "announce", "text": format!("Working on {} in the code copy at {dir}, on {model_name}{missing_note} with {} of memory (Long memory). Every change shows its card.", repo.name, crate::place::ctx_label(want)) }));
+        let run_on = tools::hand_on(env, "run");
+        if run_on {
+            // Node fetches its own Git (and Node.js for a repository with a package.json) when they're missing.
+            let need_node = std::path::Path::new(&dir).join("package.json").exists();
+            let found = |p: &str| env.machine.as_ref().is_some_and(|m| m.on_path(&if env.os == super::Os::Win { format!("{p}.exe") } else { p.to_string() }).is_some());
+            if !found("git") || (need_node && !found("node")) {
+                return unsupported("fetching Git or Node.js for a repository job when they aren't on the computer");
+            }
+        }
+        let iso = js::iso_time((self.clock.start_ms + self.clock.step_ms * self.clock.sent) as f64);
+        let saved = std::fs::read_to_string(std::path::Path::new(&inn).join("own-code").join(format!("{}.json", repo.id))).ok();
+        let base = rw::base_of(saved.as_deref());
+        let parts = rw::parts(&job, &repo, &dir, &rw::patch_dir(&inn, &repo), &base, &iso[..10], run_on, &user);
+        let file = rw::notes_file(&inn, &repo, &rw::job_id(&job, &iso));
+        Ok(Ok(self.run_managed(&repo, &job, &parts, run_on, &model, want, &file)?))
+    }
+
+    /// self-work-plan.js runManaged without helpers: setup, plan, each task from the notes, then the wrap-up.
+    #[allow(clippy::too_many_arguments)]
+    fn run_managed(&mut self, repo: &super::repo_work::Repo, job: &str, parts: &super::repo_work::Parts, run_on: bool, model: &str, want: u64, file: &str) -> Built<String> {
+        use super::repo_work as rw;
+        let mut tasks: Vec<rw::Task> = Vec::new();
+        let mut learned: Vec<String> = Vec::new();
+        let save = |tasks: &[rw::Task], learned: &[String]| {
+            let p = std::path::Path::new(file);
+            if let Some(d) = p.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let _ = std::fs::write(p, rw::notes_text(repo, job, tasks, learned));
+        };
+        if !parts.setup.is_empty() {
+            self.say("**Getting the code copy ready:**\n\n");
+            let t = self.repo_hat(&parts.setup, model, want, 10)?.0;
+            self.remember(&mut learned, rw::learned_from(0, "setup", "branch", &t, 800), model, want)?;
+            save(&tasks, &learned);
+        }
+        self.say("\n\n**Planning:**\n\n");
+        let plan = self.repo_hat(&rw::plan_task(&parts.brief), model, want, rw::TASK_STEPS)?.0;
+        tasks = rw::parse_tasks(&plan);
+        if tasks.is_empty() {
+            tasks.push(rw::Task { n: 1, kind: "edit".into(), title: "Do the whole job".into(), files: String::new(), state: "to do".into() });
+        }
+        let before_tasks = plan.split("TASKS").next().unwrap_or("").to_string();
+        self.remember(&mut learned, rw::learned_from(0, "plan", "the plan", &before_tasks, 3000), model, want)?;
+        save(&tasks, &learned);
+        let list: Vec<String> = tasks.iter().map(|t| format!("{}. {}", t.n, t.title)).collect();
+        self.driver.event(json!({ "type": "announce", "text": format!("Plan: {} task{}: {}. Notes: {file}", tasks.len(), if tasks.len() == 1 { "" } else { "s" }, list.join(" \u{b7} ")) }));
+        // Research first (no helpers here), then the rest in order.
+        let order: Vec<usize> = (0..tasks.len()).filter(|&i| tasks[i].kind == "research").chain((0..tasks.len()).filter(|&i| tasks[i].kind != "research")).collect();
+        let total = tasks.len();
+        for i in order {
+            if tasks[i].state == "done" {
+                continue;
+            }
+            tasks[i].state = "in progress".into();
+            save(&tasks, &learned);
+            let t = tasks[i].clone();
+            self.say(&format!("\n\n---\n**Task {} of {total} ({}): {}**\n\n", t.n, t.kind, t.title));
+            let brief = rw::task_brief(&parts.brief, &rw::notes_text(repo, job, &tasks, &learned), &t, run_on, rw::TASK_STEPS);
+            let (text, notes) = self.repo_hat(&brief, model, want, rw::TASK_STEPS)?;
+            tasks[i].state = "done".into();
+            let report = if notes.is_empty() { text } else { format!("{text}\n{notes}") };
+            self.remember(&mut learned, rw::learned_from(t.n, &t.kind, &t.title, &report, 2500), model, want)?;
+            save(&tasks, &learned);
+        }
+        self.say("\n\n---\n**Wrapping up:**\n\n");
+        let wrap = format!("{}\n\n## Where the job stands (your notes)\n{}", parts.wrap_up, rw::notes_text(repo, job, &tasks, &learned));
+        let fin = self.repo_hat(&wrap, model, want, 20)?.0;
+        self.remember(&mut learned, rw::learned_from(total + 1, "wrap-up", "commit, patch and report", &fin, 2500), model, want)?;
+        save(&tasks, &learned);
+        Ok(fin)
+    }
+
+    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory, and
+    /// at most `steps` steps. Returns what it wrote and what it did.
+    fn repo_hat(&mut self, task: &str, model: &str, want: u64, steps: usize) -> Built<(String, String)> {
+        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: Some(steps), compact: true })
+    }
+
+    /// runManaged remember: a line for the notes, shortened by the same brain (no tools) once they grow long.
+    fn remember(&mut self, learned: &mut Vec<String>, line: String, model: &str, want: u64) -> Built<()> {
+        use super::repo_work as rw;
+        learned.push(line);
+        if rw::needs_compress(learned, rw::NOTES_MAX) {
+            self.driver.event(json!({ "type": "announce", "text": "The notes for this job got long, so they are being shortened to what still matters." }));
+            let short = self.wear_hat(prompt::Hat::Tinker, &rw::compress_task(learned), model, Think::On, Some(want), HatLimit { max_steps: Some(1), compact: true })?.0;
+            if !short.is_empty() && js::len16(&short) < js::len16(&learned.join("\n")) {
+                *learned = vec![format!("- (Compressed notes) {}", short.trim())];
+            }
+        }
+        Ok(())
+    }
+
     /// brain-hats.js runHat for a specialist hat: the checks before it, its brain (sessions.js modelFor; moot.js
     /// hatBrain from Medium up), then its steps (`wear_hat`).
     fn run_hat(&mut self, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
@@ -1729,7 +1888,7 @@ impl Turn<'_> {
         };
         // A brain this turn already asked with a memory size keeps it (llamacpp.js currentCtx).
         let asked = self.sent.iter().rev().find(|b| b["model"].as_str() == Some(model.as_str())).map(|b| b.get("max_tokens").and_then(Value::as_u64)).unwrap_or(want);
-        let (text, notes) = self.wear_hat(h, task, &model, think, asked)?;
+        let (text, notes) = self.wear_hat(h, task, &model, think, asked, HatLimit::default())?;
         // The return trip (brain-hats.js ctx.hatNotes): the chat learns what the copy did.
         ctx.hat_notes = notes;
         Ok(text)
@@ -1737,7 +1896,7 @@ impl Turn<'_> {
 
     /// brain-hats.js wearHat: the copy's own system prompt (with the time it is now), the handoff and the job, then its
     /// steps with its own tools. Returns what it wrote; what it did is left in `self.hat_notes`.
-    fn wear_hat(&mut self, h: prompt::Hat, task: &str, model: &str, base_think: Think, asked: Option<u64>) -> Built<(String, String)> {
+    fn wear_hat(&mut self, h: prompt::Hat, task: &str, model: &str, base_think: Think, asked: Option<u64>, limit: HatLimit) -> Built<(String, String)> {
         let env = self.env;
         let who = who(&env.cfg);
         let hat = h.id();
@@ -1755,7 +1914,7 @@ impl Turn<'_> {
         let tools = tools::hat_tools(env, hat)?;
         self.driver.event(json!({ "type": "hat", "hat": hat, "label": h.label(), "copy": copy }));
         self.driver.hat_start(task);
-        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked);
+        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked, limit);
         self.driver.hat_end(done.is_ok());
         let (text, did) = done?;
         let notes = if did.is_empty() { String::new() } else { format!("[What {copy} ({}) did: {}]", h.label(), did[did.len().saturating_sub(12)..].join(" | ")) };
@@ -1764,7 +1923,7 @@ impl Turn<'_> {
 
     /// wearHat's steps: each reply, its calls mended or sent back, run, and their results handed back, until a reply
     /// with no calls. Returns what the copy wrote and one line per call it made.
-    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>) -> Built<(String, Vec<String>)> {
+    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>, limit: HatLimit) -> Built<(String, Vec<String>)> {
         let who = who(&self.env.cfg);
         let ask = self.text.clone();
         let mut fin = String::new();
@@ -1773,7 +1932,10 @@ impl Turn<'_> {
         let mut step = 0usize;
         loop {
             // hatView: the "where we are" note on a long job (the copy's own turn so far).
-            let note = prompt::on_track_note(&ask, &messages[1..], step, None, &who);
+            // A capped job (brain-hats.js maxSteps): its last step gets the last-step note and, after the first, no tools.
+            let at_last = limit.max_steps.is_some_and(|m| step + 1 == m);
+            let note = if at_last { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&ask, &messages[1..], step, limit.max_steps, &who) };
+            let tools: &[Value] = if at_last && step > 0 { &[] } else { tools };
             let mut view = messages.clone();
             if !note.is_empty() {
                 view.push(json!({ "role": "system", "content": note }));
@@ -1820,8 +1982,16 @@ impl Turn<'_> {
                 let flat = one_line(&text);
                 did.push(format!("{name}{}: {}", if where_.is_empty() { String::new() } else { format!(" {}", js::slice(&where_, 160)) }, js::slice(&flat, 240)));
             }
+            // A repository job on a long memory: older tool results are cut down before it overflows
+            // (self-work-plan.js compactMessages).
+            if limit.compact {
+                super::repo_work::compact_messages(messages, super::repo_work::chars_for(asked.unwrap_or(32768)));
+            }
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
             step += 1;
+            if limit.max_steps.is_some_and(|m| step >= m) {
+                break;
+            }
         }
         Ok((fin, did))
     }

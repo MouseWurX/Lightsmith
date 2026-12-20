@@ -55,7 +55,8 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
 /// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 /// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
-/// owner's rule is thinking on plan and review steps only. Such a request equals Node's in everything but the thinking
+/// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
+/// (work_on_repo). Such a request equals Node's in everything but the thinking
 /// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
@@ -64,7 +65,9 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
-    if !((solo_max || note_taker) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // A repository job's coding hat (work_on_repo): Node thinks on its every step; a step after tool results doesn't.
+    let repo_step = case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true)) && w.pointer("/messages").and_then(Value::as_array).and_then(|m| m.last()).is_some_and(|m| m["role"] == "tool");
+    if !((solo_max || note_taker || repo_step) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -375,7 +378,10 @@ impl Link for FakeLink {
         if same_brain(&l, model, ctx) {
             return Ok(());
         }
-        loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
+        // The same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing), and Node
+        // knows how long it took last time (engine.loadTimes: the fake loads in about a second).
+        let again = l.as_ref().is_some_and(|(m, _)| m == model);
+        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()).filter(|m| m != model));
         self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
         Ok(())
@@ -707,6 +713,11 @@ fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// (case, Bob's recorded words, Lightsmith's): Bob's bugs that Lightsmith fixes. self-work.js selfWorkParts and
+/// self-work-plan.js leave the {{USER}} marker unfilled in a repository job's texts; Lightsmith names the user.
+/// The Tasks panel keeps a job's first 140 characters, so the named user moves where that cut falls.
+const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[("repo-work", "{{USER}}", "Sam"), ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#)];
+
 /// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
 /// find text's first line is instead of only "read the file again".
 const NEWER_BOB: &[(&str, &str, &str)] = &[(
@@ -728,6 +739,11 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
     // newer Bob says them.
+    // Bob's bugs Lightsmith doesn't keep: the recorded words as Lightsmith says them.
+    let case = match LIGHTSMITH_FIXES.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
+        Some(t) => serde_json::from_str(&t).unwrap(),
+        None => case,
+    };
     let case = match NEWER_BOB.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
         Some(t) => serde_json::from_str(&t).unwrap(),
         None => case,

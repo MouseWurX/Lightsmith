@@ -56,6 +56,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("repo-work", "Bob leaves {{USER}} unfilled in a repository job's texts (self-work.js selfWorkParts); Lightsmith fills in the name"),
     ("moot-code-fix", "the coding hat's handoff lists the files named this turn, an edit result naming the real home folder among them"),
 ];
 

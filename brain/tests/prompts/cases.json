@@ -6786,6 +6786,72 @@
           "content": "Checked the file again: line 2 now reads `return a + b;`. I did not run it, so add(2, 3) giving 5 is from reading the code, not a run."
         }
       ]
+    },
+    "repo-work": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b",
+          "tinker": "qwen3-coder:30b"
+        },
+        "selfWork": {
+          "enabled": true,
+          "repos": [
+            {
+              "name": "Shed",
+              "source": "https://github.com/example/shed"
+            }
+          ]
+        }
+      },
+      "files": {
+        "inn/own-code/shed/.git/HEAD": "ref: refs/heads/main\n",
+        "inn/own-code/shed/README.md": "# Shed\nA small adding library.\n",
+        "inn/own-code/shed/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
+      },
+      "turns": [
+        {
+          "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+          "effort": "low",
+          "approve": "all"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_w",
+              "name": "work_on_repo",
+              "arguments": {
+                "repo": "Shed",
+                "job": "Make add() in app.js add instead of subtract."
+              }
+            }
+          ]
+        },
+        {
+          "content": "app.js holds add(), which returns a - b. One edit fixes it.\n\nTASKS\n1. [edit] Change add() to return a + b | files: app.js\nEND TASKS"
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/inn/own-code/shed/app.js",
+                "find": "return a - b;",
+                "replace": "return a + b;"
+              }
+            }
+          ]
+        },
+        {
+          "content": "app.js: add() now returns a + b."
+        },
+        {
+          "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off."
+        }
+      ]
     }
   }
 }

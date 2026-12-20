@@ -32,6 +32,7 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod my_docs;
+pub mod repo_work;
 pub mod live;
 pub mod prompt;
 pub mod remote;

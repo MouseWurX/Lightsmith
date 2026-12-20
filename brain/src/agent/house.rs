@@ -146,6 +146,10 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
              "Second look: loading the $1, about $2."),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
+            // flow.rs work_on_repo: the job's opening line, its plan and its notes, plainly.
+            (r"\x{1F527} Off to the workbench: ([^\n]*?), in the copy at ([^\n]*?) Every change shows its card\.", "Working on $1 in the code copy at $2 Every change shows its card."),
+            (r"^\x{1F4CB} (\d+ tasks?: )", "Plan: $1"),
+            (r"^\x{1F5DC} My notes for this job got long, so I'm squeezing them down to what still matters\.$", "The notes for this job got long, so they are being shortened to what still matters."),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
         ].into_iter().map(|(p, r)| (regex::Regex::new(p).expect("line pattern"), r)).collect()
