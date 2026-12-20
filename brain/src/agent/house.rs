@@ -47,6 +47,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),
+    // maker_hand.rs review_tool: the new tool's review in plain words.
+    ("\u{1F6F0} Bob calls a moot in The Idle Process: Bobby Tables reads the new tool ", "Review reads the new tool "),
+    ("\u{1F6F0} Moot over: Bobby Tables passed ", "Review passed "),
+    ("\u{1F6F0} Moot over: Bobby Tables said no to ", "Review said no to "),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
     // The other hats' copies go by their plain names too (clan.js FOUNDERS; prompt.rs Hat::label).

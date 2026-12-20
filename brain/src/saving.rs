@@ -28,6 +28,8 @@ pub fn save_file(file: &Path, text: &str) -> std::io::Result<()> {
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = file.with_file_name(format!("{name}.{}-{n}-ls.bob-tmp", std::process::id()));
+    // turn-changes.js watchSaves: every save inside a chat turn is one of the turn's changes, so Undo can take it back.
+    crate::agent::turn_changes::before_change(file);
     std::fs::write(&tmp, text)?;
     // Windows may hold the old file a moment (a virus scanner, the search indexer): copy over it then.
     if let Err(e) = std::fs::rename(&tmp, file) {
@@ -35,6 +37,7 @@ pub fn save_file(file: &Path, text: &str) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&tmp);
         copied.map_err(|_| e)?;
     }
+    crate::agent::turn_changes::after_change(file);
     Ok(())
 }
 

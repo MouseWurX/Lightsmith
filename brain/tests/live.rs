@@ -583,7 +583,7 @@ fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
         match v {
             Value::Object(m) => {
                 for (k, x) in m.iter_mut() {
-                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed"].contains(&k.as_str()) || (runs && k == "at");
+                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed", "lastUsed"].contains(&k.as_str()) || (runs && k == "at");
                     if stamped && x.as_f64().is_some_and(|n| n != 0.0) {
                         *x = json!(1);
                     } else if k == "id" && x.as_str().is_some_and(|s| s.starts_with("hk-") || (s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit()))) {
@@ -757,9 +757,21 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             // clan.json is Bob's roll of pun names for his copies, which Lightsmith doesn't keep (prompt.rs Hat::label).
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).map(|f| {
                 let mut f = f.clone();
+                // A routine's run is saved under the clock and a random id, and the routines' state holds times:
+                // named and kept as "set".
+                if let Some(at) = f["file"].as_str().and_then(|n| n.find("/routines/runs/")).filter(|_| f["after"].is_string()) {
+                    let dir = f["file"].as_str().unwrap()[..at].to_string();
+                    let rest = &f["file"].as_str().unwrap()[at..];
+                    let id = rest.trim_start_matches("/routines/runs/").split('/').next().unwrap_or("").to_string();
+                    f["file"] = json!(format!("{dir}/routines/runs/{id}/<run>.json"));
+                    f["after"] = json!("set");
+                }
+                if f["file"].as_str().is_some_and(|n| n.ends_with("/routines/state.json")) && f["after"].is_string() {
+                    f["after"] = json!("set");
+                }
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed): kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -965,7 +977,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
+    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH.
+    let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
+    if ["run", "maker", "packs"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);
@@ -1023,6 +1037,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
+    // The Routines Hand's runner on the recording's clock (its tool steps date the notice board by it).
+    let mut runner = lightsmith_brain::routine_run::Runner::new(&brain, lightsmith_brain::routine_run::real_deps());
+    let c3 = clock.clone();
+    runner.clock = Arc::new(move || c3.load(Ordering::SeqCst) as f64);
+    let _ = brain.routines.set(Arc::new(runner));
+    desk.set_routines(Arc::new(lightsmith_brain::agent::routines_hand::BrainRoutines(brain.twin())));
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
