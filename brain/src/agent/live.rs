@@ -1702,7 +1702,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), painted: Default::default(), turn_text: job.text.clone() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), painted: Default::default(), turn_text: job.text.clone() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2219,6 +2219,56 @@ pub fn brain_label(model: &str) -> String {
     format!("Brain ({})", nice.unwrap_or_else(|| model.strip_suffix(":latest").unwrap_or(model).to_string()))
 }
 
+/// brain-words.js loadLine for a specialist hat's brain (who = the hat): its slot's name before the brain's
+/// ("coding brain (Qwen3 Coder 30B)").
+fn load_line_as(model: &str, hat: &str, from: Option<&str>, secs: u64) -> String {
+    let unit = if secs == 1 { "second" } else { "seconds" };
+    let slot = match hat {
+        "tinker" => "Coding",
+        "ledger" => "Spreadsheets",
+        "scout" => "Research",
+        "painter" => "Prompt writer",
+        _ => return load_line(model, from, secs),
+    };
+    let b = brain_label(model);
+    let now = lower_first(&format!("{slot} brain {}", b.strip_prefix("Brain ").unwrap_or(&b)));
+    match from {
+        None => format!("Loading the {now}. Back in about {secs} {unit}."),
+        Some(f) => {
+            let old = lower_first(&brain_label(f));
+            let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
+            format!("Swapping brains: my {old} goes out and the {now} comes in. Back in about {secs} {unit}.")
+        }
+    }
+}
+
+/// brain-words.js loadLine for the reviewer (who 'reviewer'), with one brain on the engine at a time: a load, or a
+/// swap. Lightsmith's wording: no moot, no pun name, and no tip about "Reviewer beside main brain", which isn't ported
+/// (house.rs line patterns map Bob's line to this).
+fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
+    let unit = if secs == 1 { "second" } else { "seconds" };
+    let now = review_label(model);
+    match from {
+        None => format!("Second look: loading the {now}, about {secs} {unit}."),
+        Some(f) => {
+            let old = lower_first(&brain_label(f));
+            let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
+            format!("Second look: the {old} steps out and the {now} comes in, about {secs} {unit}.")
+        }
+    }
+}
+
+/// brain-loading.js brainLabel for the Review slot, lower-cased as the load line says it: "review brain (name)".
+fn review_label(model: &str) -> String {
+    let b = brain_label(model);
+    format!("review brain {}", b.strip_prefix("Brain ").unwrap_or(&b))
+}
+
+fn lower_first(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
 /// brain-words.js loadLine for the main brain: a load into an empty engine, or a swap.
 fn load_line(model: &str, from: Option<&str>, secs: u64) -> String {
     let lc = |t: String| {
@@ -2329,6 +2379,12 @@ struct Live<'a> {
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
+    /// The hat a copy is wearing now (its id and plain name, from its "hat" line), until it hands back.
+    hat: Option<(String, String)>,
+    /// When a tool the turn runs itself (ask_specialist) started, for its step in "How I got here".
+    own_started: Option<(Instant, String)>,
+    /// The change scope that was in place before that tool's own (turn_changes::enter).
+    own_scope: Option<Option<turn_changes::Scope>>,
     /// The job's record this run (handoff.js Ledger): each finished step, the one running, the files made.
     ledger: handoff::Ledger,
     /// Carrying on after a pause or a restart: the note and the steps already done (job.carryOn, job.before).
@@ -2912,6 +2968,7 @@ impl Driver for Live<'_> {
     fn event(&mut self, ev: Value) {
         if ev["type"] == "hat" {
             self.copy = ev["copy"].as_str().unwrap_or("").to_string();
+            self.hat = Some((ev["hat"].as_str().unwrap_or("reviewer").to_string(), ev["label"].as_str().unwrap_or("Review").to_string()));
         }
         if ev["type"] == "correction" {
             let text = ev["text"].as_str().unwrap_or("").to_string();
@@ -2944,14 +3001,58 @@ impl Driver for Live<'_> {
     }
 
     fn hat_start(&mut self, task: &str) {
-        let step = json!({ "hat": "reviewer", "label": "Review", "copy": self.copy, "task": js::slice(task, 140), "state": "in progress", "at": (self.now)() });
+        let (hat, label) = self.hat.clone().unwrap_or_else(|| ("reviewer".into(), "Review".into()));
+        let step = json!({ "hat": hat, "label": label, "copy": self.copy, "task": js::slice(task, 140), "state": "in progress", "at": (self.now)() });
         self.desk.hat_step(&self.job, Some(step), None);
-        self.desk.set_state("busy", &format!("{} is on it (Review)", self.copy), None, None);
+        // The "on it" status comes once its brain is in (wearHat: ensureModel, then setState busy), in `reply`.
     }
 
     fn hat_end(&mut self, ok: bool) {
         let state = if ok { "completed" } else if self.stopped() { "cancelled" } else { "failed" };
         self.desk.hat_step(&self.job, None, Some(state));
+        self.hat = None;
+    }
+
+    fn own_tool_start(&mut self, call: &Value) -> Built<()> {
+        let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        let summary = run_tools::summary(&name, &args)?;
+        self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
+        self.desk.note_step(&self.job, &summary);
+        self.own_started = Some((Instant::now(), summary));
+        // brain-tool-runs.js inChangeTurn: what the copy's run saves is part of this turn (Undo takes it back).
+        if let (Some(env), Some(ask)) = (&self.env, &self.ask_id) {
+            let scope = turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)());
+            self.own_scope = Some(turn_changes::enter(scope));
+        }
+        // handoff.js: a step that changes something is on the job's record (queue.json) before it runs, and after.
+        self.ledger.begin(&name, &args, (self.now)());
+        if handoff::side_effect(&name) {
+            self.desk.save_queue_now();
+        }
+        Ok(())
+    }
+
+    fn own_tool_end(&mut self, call: &Value, text: &str, ok: bool) {
+        let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
+        let (started, summary) = self.own_started.take().unwrap_or_else(|| (Instant::now(), name.to_string()));
+        let mut step = json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": started.elapsed().as_millis() as u64, "chars": js::len16(text) });
+        let shown = self.desk.inner.status.lock().unwrap()["model"].as_str().unwrap_or("").to_string();
+        if !shown.is_empty() {
+            step["brain"] = json!(js::slice(&brain_label(&shown), 80));
+        }
+        self.trace.push(step);
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        self.ledger.action(name, &args, ok, text, (self.now)());
+        if handoff::side_effect(name) {
+            self.desk.save_queue_now();
+        }
+        let changed = self.own_scope.take().map(turn_changes::leave).unwrap_or(0);
+        if changed > 0 {
+            if let Some(a) = &self.ask_id {
+                self.emit(json!({ "type": "turn-changed", "askId": a }));
+            }
+        }
     }
 
     fn pending(&self) -> Vec<String> {
@@ -2967,22 +3068,28 @@ impl Driver for Live<'_> {
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
         let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
-        if review {
-            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
-            if cloud.is_none() && !self.link.loaded(&model, ctx) {
-                return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
-            }
-        } else {
+        if !review {
             self.model = model.clone();
         }
         let desk = self.desk;
-        let mut said = |secs: u64, from: Option<String>| {
-            let line = load_line(&model, from.as_deref(), secs);
+        let hat_id = if review { Some(self.hat.as_ref().map(|h| h.0.clone()).unwrap_or_else(|| "reviewer".into())) } else { None };
+        // brain-hats.js: a review brain that still has to load has its own load line (the hat line went out quiet).
+        let said = |secs: u64, from: Option<String>| {
+            let line = match hat_id.as_deref() {
+                Some("reviewer") => review_load_line(&model, from.as_deref(), secs),
+                Some(h) if review => load_line_as(&model, h, from.as_deref(), secs),
+                _ => load_line(&model, from.as_deref(), secs),
+            };
             (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
+        let mut loaded_now = false;
         if cloud.is_none() {
+            let mut said = |secs: u64, from: Option<String>| {
+                loaded_now = true;
+                said(secs, from)
+            };
             if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
                 // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
                 // fallback brain are not ported).
@@ -2994,6 +3101,13 @@ impl Driver for Live<'_> {
         }
         if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
+        } else {
+            // brain-loading.js ensureModel ends a load on "thinking"; then wearHat says the copy is on it.
+            if loaded_now {
+                self.desk.set_state("thinking", "", Some(json!(model)), None);
+            }
+            let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
+            self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
         }
         let offered: Vec<String> = body.get("tools").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         let tools_on = !offered.is_empty();
@@ -3035,7 +3149,11 @@ impl Driver for Live<'_> {
         // The model's reasoning (Bob's thinking bubble, Dec 6 2026): a think-start once per reply, then each piece as a
         // think event, which the chat's reasoning panel shows as it grows. It is never part of the answer.
         let mut thought = false;
-        let who = if review { "reviewer" } else { "main" };
+        let who = match hat_id.as_deref() {
+            Some(h) => h.to_string(),
+            None => "main".to_string(),
+        };
+        let who = who.as_str();
         let mut on_think = |r: &str| {
             if !thought {
                 thought = true;
@@ -3240,8 +3358,10 @@ impl Live<'_> {
     /// Where a cloud brain answers and the way to the web to reach it, or why it can't be used (said plainly). The
     /// first request of a turn on a cloud brain says where the chat is going (cloud_brains.rs where_line).
     fn cloud_remote(&mut self, model: &str, review: bool) -> Built<(super::remote::Remote, Arc<dyn crate::outside::Fetch>)> {
-        let Some(env) = self.env.clone() else { return unsupported("a cloud brain without the settings") };
-        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported("a cloud brain without a way to the web") };
+        // The app's desk always has both (Desk::for_brain); a desk built without them says so plainly instead of
+        // stopping the turn as unported.
+        let Some(env) = self.env.clone() else { return super::stop_plainly("The cloud brain can't be used: the settings weren't read for this job.") };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return super::stop_plainly("The cloud brain can't be used: this copy of the app has no connection to the internet set up.") };
         let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
         if crate::serverless::is_serverless(model) {
             // A rented Lamplight endpoint (serverless.rs): woken before the first request of the turn, which can take
@@ -3621,7 +3741,7 @@ impl Live<'_> {
             }
         }
         // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
-        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen })
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn: false })
     }
 }
 
