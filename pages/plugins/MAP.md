@@ -59,6 +59,8 @@ event ends the timer. Focus lengths come from the page file's `data.focusMinutes
 
 ## Data kept outside the plugin folder
 
+TACCO's data note for players (what it reads, keeps and sends; support and privacy contact; independence line), linked from its description: `docs/tacco-data.md`.
+
 `<home>/plugin-data/<id>/` survives plugin updates: TACCO's `settings.json` and `recordings/session-NNN.jsonl`.
 Removing a plugin leaves it.
 

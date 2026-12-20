@@ -171,6 +171,11 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
   no automating gameplay, bots or prohibited macros, telemetry must never trigger an action, telemetry stays on the
   player's device, disclosure with a support and privacy contact, independence disclaimer). We use facts from the
   docs only and copy none of the SDK's code. Which TACCO features to keep is the owner's call (card in the thread).
+- **Notices** (owner, Dec 20): the plugin description now has the independence line and links the data note,
+  `docs/tacco-data.md` (what TACCO reads, keeps and sends, how to delete it, support and privacy via the repo's
+  Issues). Description and credits are capped at 300 characters each by `core/src/plugins.rs`, so the full note is
+  a doc. Open with the owner: splitting macros, wiggle and auto-run into their own plugin with no telemetry, and
+  whether speech on another computer keeps carrying callouts.
 - **Facts**: StarStrings' 5.0 update (build 13468618) lists the same RS numbers as 4.10.3 for all 26 ores, and adds
   Nyx I to several ores' locations. The wiki API still served 4.10.3 data on Dec 20. Every fact now carries `date`;
   `sc-knowledge.py --merge` checks wiki rows against the install's rows. A read-only device job

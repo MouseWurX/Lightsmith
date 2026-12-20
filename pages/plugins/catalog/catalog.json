@@ -70,7 +70,7 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview. Cockpit callouts from Star Citizen's telemetry, recorded and replayed. Says what a mining scan's RS number means. Installs StarStrings community text with the parts you pick, rebuilt for each game build. Ship facts for lookup. The game runs on Windows.",
+      "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
       "files": [
         {
           "path": "knowledge/ships.jsonl",
@@ -86,8 +86,8 @@
         },
         {
           "path": "plugin.json",
-          "sha256": "7365baf879a675a308ca3dabbb679a4c495a96667e8d3b63dcd47cc1073d8160",
-          "size": 771,
+          "sha256": "e622dd30ecb86e45671447717811fa79fc2bc853cfbaecb4b4c7dce6c2867584",
+          "size": 827,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -96,7 +96,7 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.1"
+      "version": "0.4.2"
     },
     {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",
