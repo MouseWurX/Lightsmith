@@ -111,6 +111,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("reminder: {}{time}{every}", tpl(arg(args, "action")))
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
+        "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
         "search_files" => super::file_tools::search_summary(args),

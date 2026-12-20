@@ -178,6 +178,7 @@ impl Script<'_> {
             ok,
             hinted: false,
             whole: true,
+            ends_turn: false,
         })
     }
 }
@@ -197,6 +198,8 @@ pub struct Ran {
     pub action: Option<guards::Action>,
     /// The result in full for the record checks (ctx.seen), when it wasn't an error.
     pub seen: Option<String>,
+    /// The tool's answer was already shown and ends the turn (a tool's endsTurn: ask_specialist).
+    pub ends_turn: bool,
 }
 
 /// Where the answers and tool results of a turn come from.
@@ -220,6 +223,12 @@ pub trait Driver {
     fn hat_start(&mut self, _task: &str) {}
     /// The copy handed back (or failed).
     fn hat_end(&mut self, _ok: bool) {}
+    /// A tool the turn runs itself (ask_specialist) is starting: its line in the chat (brain-tool-runs.js runTool).
+    fn own_tool_start(&mut self, _call: &Value) -> Built<()> {
+        Ok(())
+    }
+    /// That tool is done: its step in "How I got here".
+    fn own_tool_end(&mut self, _call: &Value, _text: &str, _ok: bool) {}
     /// The switches offered on a Set it up card in the last 2 hours (brain-setup-offers.js pendingSwitches; still-off
     /// is checked by the caller against the settings).
     fn pending(&self) -> Vec<String> {
@@ -380,6 +389,27 @@ struct Facts {
 /// What Bob says when Facts first starts (brain-run-on.js).
 const FACTS_ANNOUNCE: &str = "Facts first: I note what I remember, then check it against sources before I answer.";
 /// brain-tool-runs.js runTool: part 1 of a page the app already opened this turn isn't fetched again.
+/// web.js WEB_OFF, as Lightsmith words it (house.rs): what the research helper says with Web search off.
+const WEB_OFF: &str = "Web search is off, so I can't look things up online. To let me, turn on Web search in Settings, Tools, then ask again.";
+
+/// JS `text.replace(/\s+/g, ' ')`.
+fn one_line(text: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for c in text.chars() {
+        if c.is_whitespace() {
+            if !gap {
+                out.push(' ');
+            }
+            gap = true;
+        } else {
+            out.push(c);
+            gap = false;
+        }
+    }
+    out
+}
+
 const ALREADY_OPEN: &str = "That page is already open above, from the start of this turn: use that text. For more of it, ask for part 2 or give find.";
 /// brain-run-on.js #48: the same page and part again in one turn.
 const PAGE_AGAIN: &str = "(Not read again: you already read that exact page and part this turn, and it gives the same text. To see more, call fetch_page with the same url and the next part number, or use find with a word you are looking for. If you have enough, answer now.)";
@@ -393,6 +423,8 @@ enum Next {
 /// One run of the loop's own record (brain-run-on.js ctx): the groups added, the checks done, the repeat guard and the
 /// progress guards, what ran.
 struct Ctx {
+    /// What the last specialist hat did, for the chat to build on (brain-hats.js ctx.hatNotes).
+    hat_notes: String,
     groups: Option<Groups>,
     no_tools: bool,
     last_round: bool,
@@ -473,6 +505,7 @@ impl Ctx {
             used: Vec::new(),
             retrying: false,
             leak_retries: 0,
+            hat_notes: String::new(),
             wrapped: false,
             claim_checked: false,
             hands_did: false,
@@ -624,15 +657,33 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     done
 }
 
+/// The brain slots a turn can run with (Settings, Models).
+pub const JOB_SLOTS: &[&str] = &["bob", "tinker", "ledger", "scout", "painter", "reviewer", "housekeeping"];
+
+/// moot.js reviewBrain: the brain that checks. The Review slot, else the main brain (which then checks its own work);
+/// with One brain or Effort on one brain, always the main brain. (Deep thinking, a session brain, is refused by
+/// check_settings.)
+pub fn review_model(cfg: &Value) -> Option<String> {
+    let main = cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty());
+    let own = cfg.pointer("/models/reviewer").and_then(Value::as_str).filter(|s| !s.is_empty());
+    if js::truthy(cfg.get("oneBrain")) || is_true(cfg, "/soloEffort") {
+        return main.map(str::to_string);
+    }
+    own.or(main).map(str::to_string)
+}
+
 /// What about the computer and the brain this slice can't build for yet.
 fn check_env(env: &Env) -> Built<()> {
     if env.max_ctx.is_some() {
         return unsupported("a brain file that says its own context length (fitCtx)");
     }
+    // The job slots (Settings, Models): the main brain, the specialists' (sessions.js modelFor), the Review brain
+    // (moot.js reviewBrain) and Housekeeping, which no chat turn uses. Seeing pictures (eyes) waits for pictures sent
+    // to the brain.
     let models = env.cfg.get("models").and_then(Value::as_object);
     if let Some(m) = models {
         for (k, v) in m {
-            if k != "bob" && v.as_str().is_some_and(|s| !s.is_empty()) {
+            if !JOB_SLOTS.contains(&k.as_str()) && v.as_str().is_some_and(|s| !s.is_empty()) {
                 return unsupported(format!("a brain in the {k} slot"));
             }
         }
@@ -1196,6 +1247,14 @@ impl Turn<'_> {
         // The answer: said but not done, the record, a tool set aside.
         self.check_said(ctx, ri);
         self.check_record(ctx, ri);
+        self.after_answer(ctx, ri);
+        Ok(Next::Done)
+    }
+
+    /// brain-run-on.js afterAnswer and offerToolFix: the sources and the confidence line, the receipt, and a tool set
+    /// aside offered for fixing, under the answer.
+    fn after_answer(&mut self, ctx: &mut Ctx, ri: &Option<usize>) {
+        let content = |me: &Self, ri: &Option<usize>| ri.map(|i| me.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
         // Jobs helpers: the sources and the confidence line go under the answer and stay in the chat.
         let add = super::job_helps::after_answer(&self.env.cfg, &ctx.web, &content(self, ri));
         if !add.is_empty() {
@@ -1218,7 +1277,6 @@ impl Turn<'_> {
                 self.msgs[i]["content"] = json!(format!("{c}\n\n{line}"));
             }
         }
-        Ok(Next::Done)
     }
 
     /// brain-run-on.js openLink: the app opens a link itself (a normal fetch_page step, its tool line included) and the
@@ -1423,6 +1481,7 @@ impl Turn<'_> {
             }
         }
         let (mut ran, mut fresh, mut failed) = (0, 0, 0);
+        let mut ended = false;
         for (i, call) in calls.iter().enumerate() {
             let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
             let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -1470,8 +1529,12 @@ impl Turn<'_> {
             } else {
                 let res = match early.remove(&i) {
                     Some(r) => r,
+                    None if name == "ask_specialist" => self.ask_specialist(ctx, call)?,
                     None => self.run_tool(ctx, call)?,
                 };
+                if res.ends_turn {
+                    ended = true;
+                }
                 ran += 1;
                 ran_it = true;
                 if let Some(a) = res.action.clone() {
@@ -1614,8 +1677,167 @@ impl Turn<'_> {
                 self.driver.event(json!({ "type": "announce", "text": guards::loud_line(why) }));
             }
         }
+        if ended {
+            // The hat's answer was already shown: it stays in the chat as the answer, and what the hat did rides on
+            // its tool result (brain-run-on.js), out of the chat's view.
+            let last = self.msgs.len() - 1;
+            let content = self.msgs[last]["content"].clone();
+            self.msgs.push(json!({ "role": "assistant", "content": content }));
+            let notes = std::mem::take(&mut ctx.hat_notes);
+            if !notes.is_empty() {
+                let c = self.msgs[last]["content"].as_str().unwrap_or("").to_string();
+                self.msgs[last]["content"] = json!(format!("{c}\n\n{notes}"));
+            }
+            let ri = Some(self.msgs.len() - 1);
+            self.check_turn(ctx, &ri, false, false);
+            self.after_answer(ctx, &ri);
+            return Ok(Next::Done);
+        }
         self.driver.event(json!({ "type": "token", "text": "\n\n" }));
         Ok(Next::Again)
+    }
+
+    /// ask_specialist (tools.js): a focused job handed to a specialist hat. Its answer goes straight to the person and
+    /// ends the turn.
+    fn ask_specialist(&mut self, ctx: &mut Ctx, call: &Value) -> Built<Ran> {
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        let hat = js::string_or_empty(args.get("hat"));
+        let task = js::string_or_empty(args.get("task"));
+        self.driver.own_tool_start(call)?;
+        let text = self.run_hat(ctx, &hat, &task)?;
+        let ok = !text.starts_with("Error:");
+        self.driver.own_tool_end(call, &text, ok);
+        Ok(Ran { action: Some(guards::Action::new("ask_specialist", &args, ok, &text)), seen: ok.then(|| text.clone()), text, ok: Some(ok), ends_turn: ok, ..Default::default() })
+    }
+
+    /// brain-hats.js runHat for a specialist hat: the checks before it, its brain (sessions.js modelFor; moot.js
+    /// hatBrain from Medium up), then its steps (`wear_hat`).
+    fn run_hat(&mut self, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
+        let Some(h) = prompt::Hat::from_id(hat) else { return Ok(format!("Error: Unknown hat {hat}.")) };
+        let cfg = &self.env.cfg;
+        if h == prompt::Hat::Painter {
+            return unsupported("the painter hat (its picture tools)");
+        }
+        // The research helper only has web tools: with Web search off there's nothing for it to do (web.js WEB_OFF).
+        if h == prompt::Hat::Scout && !run_tools::web_on(cfg) {
+            return Ok(WEB_OFF.into());
+        }
+        if h == prompt::Hat::Tinker && !self.solo && self.effort == Effort::Extreme {
+            return unsupported("Max effort's research, plan and do steps for code (moot.js phasedWork)");
+        }
+        let slot = |k: &str| cfg.pointer(&format!("/models/{k}")).and_then(Value::as_str).filter(|m| !m.is_empty()).map(str::to_string);
+        let one = js::truthy(cfg.get("oneBrain")) || self.solo;
+        let (model, think, want) = if self.effort.big() && h != prompt::Hat::Reviewer {
+            // hatBrain: coding on the Coding slot, everything else on the big thinker (the main brain here; Deep
+            // thinking is a session brain, refused by check_settings).
+            match slot("tinker").filter(|_| h == prompt::Hat::Tinker && !one) {
+                Some(m) => (m, Think::Own, None),
+                None => (self.model()?, if self.effort == Effort::Medium { Think::Medium } else { Think::High }, None),
+            }
+        } else {
+            let (m, _, c) = crate::status::model_for(cfg, hat);
+            if m.is_empty() {
+                return unsupported("no brain in the main slot (Node says so in the chat)");
+            }
+            (m, Think::Own, c.and_then(|c| u64::try_from(c).ok()))
+        };
+        // A brain this turn already asked with a memory size keeps it (llamacpp.js currentCtx).
+        let asked = self.sent.iter().rev().find(|b| b["model"].as_str() == Some(model.as_str())).map(|b| b.get("max_tokens").and_then(Value::as_u64)).unwrap_or(want);
+        let (text, notes) = self.wear_hat(h, task, &model, think, asked)?;
+        // The return trip (brain-hats.js ctx.hatNotes): the chat learns what the copy did.
+        ctx.hat_notes = notes;
+        Ok(text)
+    }
+
+    /// brain-hats.js wearHat: the copy's own system prompt (with the time it is now), the handoff and the job, then its
+    /// steps with its own tools. Returns what it wrote; what it did is left in `self.hat_notes`.
+    fn wear_hat(&mut self, h: prompt::Hat, task: &str, model: &str, base_think: Think, asked: Option<u64>) -> Built<(String, String)> {
+        let env = self.env;
+        let who = who(&env.cfg);
+        let hat = h.id();
+        let copy = h.label().to_string();
+        let now = self.clock.text()?;
+        let mut sys = prompt::with_limits(env, prompt::system_prompt(env, Some(h), &now, Some(&copy)), None, Some(h))?;
+        if h != prompt::Hat::Reviewer && self.effort.careful() {
+            sys.push_str(&format!("\n\n{}", prompt::effort_prompt(self.effort).replace("{{USER}}", &who)));
+        }
+        let packet = hats::handoff(env, &self.msgs, &self.text)?;
+        // Skills (Lightsmith's own, off by default): the hat's skill goes at the end of its job.
+        let skill = crate::skills::job_note(&env.cfg, &env.home, hat);
+        let job = if skill.is_empty() { task.to_string() } else { format!("{task}\n\n{skill}") };
+        let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{job}") })];
+        let tools = tools::hat_tools(env, hat)?;
+        self.driver.event(json!({ "type": "hat", "hat": hat, "label": h.label(), "copy": copy }));
+        self.driver.hat_start(task);
+        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked);
+        self.driver.hat_end(done.is_ok());
+        let (text, did) = done?;
+        let notes = if did.is_empty() { String::new() } else { format!("[What {copy} ({}) did: {}]", h.label(), did[did.len().saturating_sub(12)..].join(" | ")) };
+        Ok((if text.is_empty() { "(No answer.)".into() } else { text }, notes))
+    }
+
+    /// wearHat's steps: each reply, its calls mended or sent back, run, and their results handed back, until a reply
+    /// with no calls. Returns what the copy wrote and one line per call it made.
+    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>) -> Built<(String, Vec<String>)> {
+        let who = who(&self.env.cfg);
+        let ask = self.text.clone();
+        let mut fin = String::new();
+        let mut did: Vec<String> = Vec::new();
+        let mut bounced = HashMap::new();
+        let mut step = 0usize;
+        loop {
+            // hatView: the "where we are" note on a long job (the copy's own turn so far).
+            let note = prompt::on_track_note(&ask, &messages[1..], step, None, &who);
+            let mut view = messages.clone();
+            if !note.is_empty() {
+                view.push(json!({ "role": "system", "content": note }));
+            }
+            // Owner's rule (Dec 1): thinking on the planning step only; a step after tool results doesn't think.
+            let think = if step > 0 && base_think != Think::Own { Think::Off } else { base_think };
+            let loaded_ctx = self.driver.loaded_ctx(model, asked);
+            let reply = self.send(&Ask { model, messages: &view, tools, loaded_ctx, think, coding: h == prompt::Hat::Tinker, one_slot: request::one_slot(&self.env.cfg) }, true)?;
+            fin.push_str(reply["content"].as_str().unwrap_or(""));
+            messages.push(reply.clone());
+            let Some(calls) = calls_of(&reply).cloned() else { break };
+            let mut calls = calls;
+            let schema = |n: &str| -> Option<Value> { tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone()) };
+            guards::fix_calls(&mut calls, &schema, &tools::all_names(), &mut bounced).map_err(super::Unsupported)?;
+            let offered: Vec<&str> = tools.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
+            for c in calls.iter_mut() {
+                let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+                if c.get("bounce").is_none() && !name.is_empty() && !offered.contains(&name.as_str()) && tools::raw_schema(&name).is_some() && !run_tools::is_look(&name) {
+                    c["bounce"] = json!(format!("(Not run: {name} isn't one of the tools for this job.)"));
+                }
+            }
+            let last = messages.len() - 1;
+            messages[last]["tool_calls"] = Value::Array(calls.clone());
+            self.driver.together(&calls)?;
+            for call in &calls {
+                if self.driver.stopped() {
+                    return unsupported("Stopped.");
+                }
+                let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+                let (text, ok) = match call.get("bounce").and_then(Value::as_str) {
+                    Some(b) => (b.to_string(), Some(false)),
+                    None => {
+                        let r = self.driver.tool(call, &self.msgs)?;
+                        let mut t = r.text.clone();
+                        if !r.whole && !r.hinted && t.starts_with("Error:") {
+                            t.push_str(&guards::error_hint(&name, &t));
+                        }
+                        (t, r.ok)
+                    }
+                };
+                messages.push(tool_message(call, &text, ok));
+                let a = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+                let where_ = ["path", "url", "query", "name"].iter().find_map(|k| a.get(*k).filter(|v| js::truthy(Some(v)))).map(|v| js::string(Some(v))).unwrap_or_default();
+                let flat = one_line(&text);
+                did.push(format!("{name}{}: {}", if where_.is_empty() { String::new() } else { format!(" {}", js::slice(&where_, 160)) }, js::slice(&flat, 240)));
+            }
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            step += 1;
+        }
+        Ok((fin, did))
     }
 
     /// step-thinking.js stepThink, and solo-effort.js soloThink for Effort on one brain.
@@ -1663,7 +1885,10 @@ impl Turn<'_> {
     fn reviewer(&mut self, task: &str, think: Think, max_steps: Option<usize>, no_tools: bool) -> Built<String> {
         let env = self.env;
         let who = who(&env.cfg);
-        let model = self.model()?;
+        let model = match review_model(&env.cfg) {
+            Some(m) => m,
+            None => self.model()?,
+        };
         let copy = hats::reviewer_name(env)?;
         let now = self.clock.text()?;
         let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy), &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), None, Some(prompt::Hat::Reviewer))?;
@@ -1679,9 +1904,14 @@ impl Turn<'_> {
         if max_steps == Some(1) {
             messages.push(json!({ "role": "system", "content": words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) }));
         }
-        // brain-hats.js runHat: the copy's line in the chat. (`quiet` when the review brain still has to load: a live
-        // turn refuses that load, see live.rs.)
-        self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
+        // brain-hats.js runHat: the copy's line in the chat, quiet when the review brain still has to load (its load
+        // line says it all, live.rs review_load_line).
+        let quiet = !self.driver.holds(&model);
+        let mut hat = json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy });
+        if quiet {
+            hat["quiet"] = json!(true);
+        }
+        self.driver.event(hat);
         self.driver.hat_start(task);
         let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg) }, true);
         self.driver.hat_end(reply.is_ok());
@@ -1986,9 +2216,10 @@ fn moot_minutes(rev: &str, text: &str) -> String {
 fn moot_opening(env: &Env, effort: Effort, base: usize) -> Built<String> {
     let rev = hats::reviewer_name(env)?;
     let model = env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the main brain");
+    let review = review_model(&env.cfg).unwrap_or_else(|| model.to_string());
     let _ = (rev, base);
     let extra = if effort == Effort::Extreme { ", and for code also checks the research and the plan before anything changes" } else { "" };
-    Ok(format!("Second look: a draft on {model}, then a review on {model}{extra}. Slower, more careful."))
+    Ok(format!("Second look: a draft on {model}, then a review on {review}{extra}. Slower, more careful."))
 }
 
 /// solo-effort.js soloOpening.
