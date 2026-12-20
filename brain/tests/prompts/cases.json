@@ -7119,6 +7119,42 @@
       "hardware": {
         "freeGB": 500
       }
+    },
+    "discord-mod-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "discord": {
+          "enabled": true,
+          "mod": {
+            "enabled": false
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Does anything wait on my Discord server?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "discord_mod",
+              "arguments": {
+                "action": "status"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Keep order is off."
+        }
+      ]
     }
   }
 }
