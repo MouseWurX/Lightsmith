@@ -43,6 +43,11 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("offer-setup-on", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("sort-music", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
@@ -442,7 +447,10 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
     let mut sort_hand = run_hand.clone();
     sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Run programs and scripts, and Office documents".into()));
+    assert_eq!(run(&env(sort_hand.clone()), "Hello Bob"), Ok(1));
+    let mut browser_hand = sort_hand;
+    browser_hand["hands"]["browser"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(browser_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Sort and rename, Run programs and scripts, and Office documents".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));

@@ -92,7 +92,7 @@ fn after_home(t: &str, json: bool) -> String {
             } else if rest.starts_with("%5C") || rest.starts_with("%5c") {
                 out.push_str("%2F");
                 rest = &rest[3..];
-            } else if let Some(c) = rest.chars().next().filter(|c| c.is_alphanumeric() || "._-/~%+ ".contains(*c)) {
+            } else if let Some(c) = rest.chars().next().filter(|c| c.is_alphanumeric() || "._-/~%+ ()".contains(*c)) {
                 out.push(c);
                 rest = &rest[c.len_utf8()..];
             } else {
@@ -119,5 +119,8 @@ fn a_windows_folder_reads_as_the_linux_recording() {
     assert_eq!(raw("C:/Temp/ls-1/home/a.txt", root), "<HOME>/home/a.txt");
     assert_eq!(json(r#"{"f":"C:/Temp/ls-1/home/a.txt"}"#, root), r#"{"f":"<HOME>/home/a.txt"}"#);
     assert_eq!(text("--tool C:/Temp/ls-1/home/x -m C:\\Temp\\ls-1\\home\\own", root), "--tool <HOME>/home/x -m <HOME>/home/own");
+    // A folder named with brackets (Sort and rename's "The Lighthouse (2019)").
+    let film = serde_json::to_string(&serde_json::json!({ "to": r"C:\Temp\ls-1\home\The Lighthouse (2019)\The Lighthouse (2019).mkv" })).unwrap();
+    assert_eq!(json(&film, root), r#"{"to":"<HOME>/home/The Lighthouse (2019)/The Lighthouse (2019).mkv"}"#);
     assert_eq!(text("/tmp/x/a.txt\\n", "/tmp/x"), raw("/tmp/x/a.txt\\n", "/tmp/x")); // a Linux folder: as before
 }
