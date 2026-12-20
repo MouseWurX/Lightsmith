@@ -49,7 +49,11 @@ pub fn save_json(file: &Path, v: &Value, spaces: usize) -> std::io::Result<()> {
 /// over; after 2 seconds of waiting, or where no lock can be made (a read-only folder), the work goes on without one.
 /// Threads of this program take turns on the same lock as two programs do.
 pub fn one_writer<T>(file: &Path, f: impl FnOnce() -> T) -> T {
-    const WAIT_MS: i64 = 2000;
+    one_writer_waiting(file, 2000, f)
+}
+
+/// one_writer with its own longest wait (Bob's is 2 seconds; after it the write goes ahead without the lock).
+fn one_writer_waiting<T>(file: &Path, wait_ms: i64, f: impl FnOnce() -> T) -> T {
     const STALE_MS: i64 = 15_000;
     let lock = {
         let mut s = file.as_os_str().to_owned();
@@ -67,7 +71,8 @@ pub fn one_writer<T>(file: &Path, f: impl FnOnce() -> T) -> T {
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
             Ok(mut h) => {
                 use std::io::Write;
-                let _ = write!(h, "{me} {now}");
+                // One write, so another reader never sees the program number without its time.
+                let _ = h.write_all(format!("{me} {now}").as_bytes());
                 mine = true;
                 break;
             }
@@ -78,19 +83,22 @@ pub fn one_writer<T>(file: &Path, f: impl FnOnce() -> T) -> T {
             // Just made, its words not written yet: another program holds it.
             Ok(t) if t.trim().is_empty() => std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|e| e.as_millis() as i64 >= STALE_MS),
             Ok(t) => {
-                let mut p = t.split(' ').map(|x| x.trim().parse::<i64>().unwrap_or(0));
-                let (pid, at) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
-                now - at >= STALE_MS || (pid > 0 && pid != i64::from(me) && !crate::forge_run::alive(pid as u32))
+                let mut p = t.split(' ').map(|x| x.trim().parse::<i64>().ok());
+                match (p.next().flatten(), p.next().flatten()) {
+                    (Some(pid), Some(at)) => now - at >= STALE_MS || (pid > 0 && pid != i64::from(me) && !crate::forge_run::alive(pid as u32)),
+                    // Half written: held, unless the file itself is old.
+                    _ => std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|e| e.as_millis() as i64 >= STALE_MS),
+                }
             }
             // Gone between the two looks: try to take it again, never remove what another just made.
-            Err(_) if now - start < WAIT_MS => continue,
+            Err(_) if now - start < wait_ms => continue,
             Err(_) => break,
         };
         if stale {
             let _ = std::fs::remove_file(&lock);
             continue;
         }
-        if now - start >= WAIT_MS {
+        if now - start >= wait_ms {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
@@ -124,14 +132,15 @@ mod tests {
         one_writer(&file, || ());
         assert!(t0.elapsed() < std::time::Duration::from_secs(1));
         assert!(!lock.exists());
-        // Two threads changing a count never lose a step.
+        // Four threads changing a count never lose a step.
         std::fs::write(&file, "0").unwrap();
         let hs: Vec<_> = (0..4)
             .map(|_| {
                 let f = file.clone();
                 std::thread::spawn(move || {
                     for _ in 0..10 {
-                        one_writer(&f, || {
+                        // A long wait, so a slow test machine never gives up on the lock: this checks the turns.
+                        one_writer_waiting(&f, 60_000, || {
                             let n: u32 = std::fs::read_to_string(&f).unwrap().parse().unwrap();
                             std::fs::write(&f, (n + 1).to_string()).unwrap();
                         });
