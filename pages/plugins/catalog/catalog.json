@@ -99,6 +99,29 @@
       "version": "0.4.2"
     },
     {
+      "description": "Preview: your own spoken macros, wiggle (anti-AFK) and auto-run, on Windows. Presses keys only when you say a macro or turn one on. Never reads a game or its telemetry; nothing leaves this computer. Independent tool, not endorsed or supported by any game's publisher.",
+      "files": [
+        {
+          "path": "pages/macros.json",
+          "sha256": "fc92082ca422c4a502149a1f99b89490bec8a2b57b99e1c3f856ae2c57ab8555",
+          "size": 106,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/pages/macros.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "8b4a2145913e5a3ab38e2d257f7a5ab6fe1fd97656dabf8e849859c1cc660199",
+          "size": 526,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/plugin.json"
+        }
+      ],
+      "id": "game-macros",
+      "name": "Game Macros",
+      "permissions": [
+        "files"
+      ],
+      "version": "0.1.0"
+    },
+    {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",
       "files": [
         {

@@ -54,3 +54,7 @@ resvg = { version = "0.48", default-features = false }
 [[bin]]
 name = "lightsmith-make-catalog"
 path = "src/bin/make-catalog.rs"
+
+[[bin]]
+name = "lightsmith-sc-peek"
+path = "src/bin/sc-peek.rs"

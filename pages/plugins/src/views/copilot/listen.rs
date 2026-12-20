@@ -5,7 +5,7 @@
 //!
 //! The key is read with the game in front, so it works while you fly. It runs on its own thread for as long as Voice
 //! commands is on.
-use super::command::{self, Command};
+use super::command::{self, Command, Scope};
 use super::keys::{Input, Key};
 use super::live::{action, discover};
 use super::macros::{Job, Macro};
@@ -80,6 +80,15 @@ pub struct Setup {
     pub macros: Vec<Macro>,
     /// RS numbers per ore, for "rs 6340".
     pub mining: Table,
+    /// Which plugin is listening, and so which commands it hears.
+    pub scope: Scope,
+}
+
+/// For a listener that never sends game actions (Game Macros).
+pub struct NoGame;
+
+impl Game for NoGame {
+    fn trigger(&mut self, _: &str) -> Result<(), String> { Err("game actions are TACCO's".into()) }
 }
 
 /// What the page shows.
@@ -143,7 +152,7 @@ fn work(input: impl Input, mut ears: impl Ears, mut game: impl Game, hands: Send
                     Ok(w) => w,
                     Err(e) => { update(&|h| h.problem = Some(e.clone())); continue; }
                 };
-                let result = act(&words, &s.macros, &s.mining, &mut game, &hands, say);
+                let result = act_in(&words, &s.macros, &s.mining, s.scope, &mut game, &hands, say);
                 update(&|h| { h.words = Some(words.clone()); h.result = Some(result.clone()); });
             }
             _ => {}
@@ -154,7 +163,12 @@ fn work(input: impl Input, mut ears: impl Ears, mut game: impl Game, hands: Send
 
 /// Does what the words ask and says how it went. Returns the line for the page.
 pub fn act(words: &str, macros: &[Macro], mining: &Table, game: &mut dyn Game, hands: &Sender<Job>, say: &dyn Fn(&str)) -> String {
-    match command::parse(words, macros) {
+    act_in(words, macros, mining, Scope::Tacco, game, hands, say)
+}
+
+/// [`act`] for the plugin that is listening.
+pub fn act_in(words: &str, macros: &[Macro], mining: &Table, scope: Scope, game: &mut dyn Game, hands: &Sender<Job>, say: &dyn Fn(&str)) -> String {
+    match command::parse_in(words, macros, scope) {
         None => {
             if !words.trim().is_empty() { say("Say again"); }
             "Not a command I know.".into()
@@ -207,14 +221,15 @@ mod tests {
         assert_eq!(g.sent, ["v_set_mining_mode"]);
         assert_eq!(act("set speed one fifty", &[], &Table::default(), &mut g, &tx, &say), "Setting speed 150.");
         assert_eq!(rx.try_recv().unwrap(), Job::Speed(150.0));
-        assert_eq!(act("auto run on", &[], &Table::default(), &mut g, &tx, &say), "Auto-run on.");
+        assert_eq!(act("auto run on", &[], &Table::default(), &mut g, &tx, &say), "Not a command I know.", "auto-run is Game Macros'");
+        assert_eq!(act_in("auto run on", &[], &Table::default(), Scope::Macros, &mut g, &tx, &say), "Auto-run on.");
         assert_eq!(rx.try_recv().unwrap(), Job::AutoRun(Some(true)));
         let t = Table::from_data(&serde_json::json!({ "mining": { "ores": [{ "name": "Quantainium", "rs": 3170, "tier": "legendary" }] } }));
         assert_eq!(act("RS 6340", &[], &t, &mut g, &tx, &say), "6340: two Quantainium rocks, legendary.");
         assert_eq!(act("tell me a joke", &[], &Table::default(), &mut g, &tx, &say), "Not a command I know.");
         let mut down = FakeGame { fail: true, ..Default::default() };
         assert!(act("gear up", &[], &Table::default(), &mut down, &tx, &say).contains("isn't running"));
-        assert_eq!(*said.lock().unwrap(), ["Mining mode", "Auto-run on", "6340: two Quantainium rocks, legendary.", "Say again", "Couldn't do that"]);
+        assert_eq!(*said.lock().unwrap(), ["Mining mode", "Say again", "Auto-run on", "6340: two Quantainium rocks, legendary.", "Say again", "Couldn't do that"]);
     }
 
     struct FakeEars { words: &'static str }
@@ -232,7 +247,7 @@ mod tests {
         let s2 = said.clone();
         // The push-to-talk key is "back" in the fake keyboard (the one it can hold).
         let key = crate::views::copilot::macros::Binds::default().back;
-        let l = Listener::start(keys.clone(), FakeEars { words: "Lights on" }, FakeGame::default(), tx, move |t| s2.lock().unwrap().push(t.to_string()), || {}, Setup { key, macros: vec![], mining: Table::default() });
+        let l = Listener::start(keys.clone(), FakeEars { words: "Lights on" }, FakeGame::default(), tx, move |t| s2.lock().unwrap().push(t.to_string()), || {}, Setup { key, macros: vec![], mining: Table::default(), scope: Scope::Tacco });
         *keys.back.lock().unwrap() = true;
         let until = Instant::now() + Duration::from_secs(5);
         while !l.heard().listening { assert!(Instant::now() < until); std::thread::sleep(Duration::from_millis(10)); }
