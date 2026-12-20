@@ -54,6 +54,12 @@ pub struct Mk<'a> {
     pub painted: &'a RefCell<Painted>,
     /// How long withRetry waits before its second try (3 s; tests shorten it).
     pub retry_wait: Duration,
+    /// The pictures attached to this message (their shelf entries: ctx.pics).
+    pub pics: Vec<Value>,
+    /// The message asks to change a picture (ctx.wantsEdit), and the picture from a moment ago it means when none is
+    /// attached (ctx.editFrom, by name).
+    pub wants_edit: bool,
+    pub edit_from: Option<String>,
 }
 
 /// What a making tool came to: its answer, or a Set it up card the chat must show (brain-setup-offers.js offerSetup),
@@ -230,16 +236,36 @@ fn keep_at(mk: &Mk, made: &str, save_to: &str) -> Built<Result<Option<String>, S
 // ---------------------------------------------------------------- references (brain-making.js pickRefs, findPicture)
 
 /// A picture to paint from: its name, where it is, and whether Bob painted it (or it came from the user's folders).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Ref {
     pub name: String,
     pub path: String,
+    /// A picture Lightsmith painted (edited as it is, keeping its shape).
     pub painted: bool,
+    /// A picture attached in the chat (kind "chat" on the shelf): edited the same way.
+    pub chat: bool,
+    /// What the eyes brain saw in it (the shelf's `seen`), added to a new picture's prompt (withLooks).
+    pub seen: String,
 }
 
-/// refs.js find on the reference shelf. Not ported here: the shelf belongs to the work on pictures sent to the brain.
-fn shelf_ref(_env: &Env, _name: &str) -> Built<Option<Ref>> {
-    unsupported("reference pictures from the shelf (refs.js)")
+/// A shelf entry as a reference (refs.js find, with pathOf).
+pub fn shelf_entry(env: &Env, r: &Value) -> Ref {
+    Ref { name: js::string(r.get("name")), path: js::ps(&crate::refs::path_of(&env.home.inn_dir, r)), painted: false, chat: r.get("kind").and_then(Value::as_str) == Some("chat"), seen: js::string_or_empty(r.get("seen")) }
+}
+
+/// refs.js find on the reference shelf.
+fn shelf_ref(env: &Env, name: &str) -> Built<Option<Ref>> {
+    Ok(crate::refs::find(&env.home.inn_dir, name).map(|r| shelf_entry(env, &r)))
+}
+
+/// brain-making.js withLooks: the look of each reference, in words, added to the prompt.
+fn with_looks(prompt: &str, refs: &[Ref]) -> String {
+    let looks: Vec<String> = refs.iter().filter(|r| !r.seen.is_empty()).map(|r| format!("{}: {}", r.name, r.seen)).collect();
+    if looks.is_empty() {
+        prompt.to_string()
+    } else {
+        js::slice(&format!("{prompt}\n\nReference look: {}", looks.join(" ")), 2000)
+    }
 }
 
 /// brain-making.js findPicture: "last" (the newest picture made), a painted file by name, a shelf name, or (with "Let
@@ -253,14 +279,14 @@ pub fn find_picture(env: &Env, name: &str) -> Built<Result<Option<Ref>, String>>
         n.pop();
     }
     if regex::Regex::new(r"(?i)^(the )?(last|latest|newest|previous)( (picture|image|one|painting|pic))?$").unwrap().is_match(&n) {
-        return Ok(Ok(super::file_tools::made_newest(env, "image", i64::MIN).map(|p| Ref { name: Path::new(&p).file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default(), path: p, painted: true })));
+        return Ok(Ok(super::file_tools::made_newest(env, "image", i64::MIN).map(|p| Ref { name: Path::new(&p).file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default(), path: p, painted: true, ..Default::default() })));
     }
     let base = n.replace('\\', "/").rsplit('/').next().unwrap_or("").to_string();
     let pic = regex::Regex::new(r"(?i)\.(png|jpe?g|webp)$").unwrap();
     if pic.is_match(&base) {
         let file = find_output(env, &base);
         if file.exists() {
-            return Ok(Ok(Some(Ref { name: base, path: js::ps(&file), painted: true })));
+            return Ok(Ok(Some(Ref { name: base, path: js::ps(&file), painted: true, ..Default::default() })));
         }
     }
     if let Some(r) = shelf_ref(env, &n)? {
@@ -277,7 +303,7 @@ pub fn find_picture(env: &Env, name: &str) -> Built<Result<Option<Ref>, String>>
             return Ok(Err("That file is private, so it stays off-limits to me.".into()));
         }
         if file.exists() {
-            return Ok(Ok(Some(Ref { name: file.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default(), path: js::ps(&file), painted: true })));
+            return Ok(Ok(Some(Ref { name: file.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default(), path: js::ps(&file), painted: true, ..Default::default() })));
         }
     }
     Ok(Ok(None))
@@ -311,7 +337,11 @@ pub fn pick_refs(env: &Env, reference: Option<&Value>) -> Built<Result<Vec<Ref>,
     for n in names {
         match find_picture(env, &n)? {
             Ok(Some(r)) => out.push(r),
-            Ok(None) => return Ok(Err(format!("There's no reference called \"{n}\". Use \"last\" for the newest picture you made, a painted file name, or a name on the shelf: nothing yet."))),
+            Ok(None) => {
+                let shelf: Vec<String> = crate::refs::shelf_list(&env.home.inn_dir).iter().filter(|r| r.get("kind").and_then(Value::as_str) != Some("chat")).map(|r| js::string(r.get("name"))).collect();
+                let shelf = if shelf.is_empty() { "nothing yet".to_string() } else { shelf.join(", ") };
+                return Ok(Err(format!("There's no reference called \"{n}\". Use \"last\" for the newest picture you made, a painted file name, or a name on the shelf: {shelf}.")));
+            }
             Err(e) => return Ok(Err(e)),
         }
     }
@@ -376,21 +406,45 @@ fn sdcpp_ready(cfg: &Value, kind: &str) -> bool {
 /// tools.js make_image run, through brain-making.js makeImage.
 fn make_image(mk: &Mk, args: &Value) -> Built<Made> {
     let cfg = &mk.env.cfg;
-    let refs = match pick_refs(mk.env, args.get("reference"))? {
+    let mut refs = match pick_refs(mk.env, args.get("reference"))? {
         Ok(r) => r,
         Err(e) => return Ok(Made::Done(Err(e))),
     };
     let prompt = js::string(args.get("prompt"));
-    let mode = args.get("mode").and_then(Value::as_str).unwrap_or("");
+    let mut mode = args.get("mode").and_then(Value::as_str).unwrap_or("");
+    // 1.5.94: the user asked to change a picture but the brain named none (or asked for a new one): use that picture.
+    // A new picture only when the user's own words asked for one, never because a small brain forgot.
+    if refs.is_empty() && mk.wants_edit {
+        let from: Vec<Ref> = if !mk.pics.is_empty() {
+            mk.pics.iter().map(|r| shelf_entry(mk.env, r)).collect()
+        } else {
+            match mk.edit_from.as_deref().map(|n| find_picture(mk.env, n)).transpose()? {
+                Some(Ok(Some(r))) => vec![r],
+                _ => Vec::new(),
+            }
+        };
+        if !from.is_empty() {
+            refs = from;
+            if mode == "new" {
+                mode = "";
+            }
+            (mk.log)("image", &format!("edit meant: using {}", refs.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ")));
+        }
+    }
+    // A picture is attached but none was named: never paint something new by mistake when an edit was meant.
+    if refs.is_empty() && !mk.pics.is_empty() && mode != "new" {
+        let names: Vec<String> = mk.pics.iter().map(|r| format!("\"{}\"", js::string(r.get("name")))).collect();
+        return Ok(Made::Done(Ok(format!("Didn't paint yet. A picture is attached to this message ({0}). To change or restyle it, call make_image again with reference [{0}] and a short instruction saying only what to change. To paint something new instead, call it with mode \"new\".", names.join(", ")))));
+    }
     let (width, height) = (num_arg(args, "width"), num_arg(args, "height"));
     if let Some(first) = refs.first() {
         let can_edits = sdcpp_ready(cfg, "edit");
         let files: Vec<String> = refs.iter().map(|r| r.path.clone()).collect();
         // Editing a picture Bob made keeps its shape, and the instruction goes as it is, with a line to keep the rest.
-        let editing = first.painted;
+        let editing = first.painted || first.chat;
         let (w, h) = if editing || mode == "start_from" { edit_size(first, width, height) } else { (width, height) };
         if can_edits && mode != "start_from" {
-            let ask = Ask { prompt: if editing { edit_prompt(&prompt) } else { prompt.clone() }, width: w, height: h, refs: files, ..Default::default() };
+            let ask = Ask { prompt: if editing { edit_prompt(&prompt) } else { with_looks(&prompt, &refs) }, width: w, height: h, refs: files, ..Default::default() };
             return paint_own(mk, "edit", &ask);
         }
         if !can_edits && mode != "start_from" {
@@ -404,7 +458,7 @@ fn make_image(mk: &Mk, args: &Value) -> Built<Made> {
             Some(v) => v.clone(),
             None => json!(if mode == "start_from" { 0.6 } else { 0.75 }),
         };
-        let ask = Ask { prompt, width: w, height: h, image: Some(files[0].clone()), strength: Some(strength), ..Default::default() };
+        let ask = Ask { prompt: with_looks(&prompt, &refs), width: w, height: h, image: Some(files[0].clone()), strength: Some(strength), ..Default::default() };
         let out = paint_own(mk, "image", &ask)?;
         return Ok(match out {
             Made::Done(Ok(t)) if !can_edits => Made::Done(Ok(format!("{t} (Reworked from {} without a picture-edit model, so the look can drift.)", first.name))),
@@ -442,6 +496,7 @@ fn make_video(mk: &Mk, args: &Value) -> Built<Made> {
     let mut ask = Ask { prompt: js::string(args.get("prompt")), width: num_arg(args, "width"), height: num_arg(args, "height"), seconds: num_arg(args, "seconds"), ..Default::default() };
     // The first reference becomes the opening frame; the clip moves on from there.
     if let Some(first) = refs.first() {
+        ask.prompt = with_looks(&ask.prompt, &refs);
         ask.image = Some(first.path.clone());
     }
     paint_own(mk, "video", &ask)

@@ -66,7 +66,9 @@ pub fn tokens_of(m: &Value) -> usize {
     if let Some(calls) = m.get("tool_calls").filter(|c| !c.is_null()) {
         chars += calls.to_string().chars().count();
     }
-    chars / 3 + 4
+    // A picture sent to the brain counts about 800 tokens (brain-words.js fitContext).
+    let pics = m.get("images").and_then(Value::as_array).map_or(0, Vec::len);
+    chars / 3 + 4 + pics * 800
 }
 
 /// Rough tokens in a run of messages.

@@ -33,6 +33,7 @@ pub mod recall;
 pub mod lab_tools;
 pub mod live;
 pub mod making;
+pub mod pictures;
 pub mod prompt;
 pub mod remote;
 pub mod request;
@@ -267,14 +268,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
         (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
         (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
-        (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
-        (on("/receipts"), "Receipt tracker"),
-        (on("/discord/enabled"), "Discord"),
         (on("/docTools"), "Find in my documents"),
-        (on("/parts3d"), "3D parts"),
-        (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
         // More tools: the switches only change which tools are offered (tools.rs), except these three.

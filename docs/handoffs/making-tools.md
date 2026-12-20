@@ -6,8 +6,8 @@ startAce) to the Rust brain, so a chat that asks for one is no longer refused as
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `making.rs` (the four tools), `live.rs` `make` and
-  `media_note`, `flow.rs` quick hand-back, `file_tools.rs` `made_add_with` and `made_newest`.
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `making.rs` (the four tools; shelf references through
+  `refs::find`, attached pictures through `Driver::editing`), `live.rs` `make` and `media_note`, `flow.rs` quick hand-back, `file_tools.rs` `made_add_with` and `made_newest`.
 - [brain/src/MAP.md](../../brain/src/MAP.md): `painter_run.rs` (sd-server and sd-cli runs), `data/bob-audio.py`,
   `workshop.rs` `uv_env_of`.
 
@@ -22,6 +22,8 @@ Done, with recorded cases that match Bob byte for byte (`cargo test -p lightsmit
 | make-video | A clip (vid_gen), the video event and the clip hand-back |
 | make-sound | A sound effect through bob-audio.py (stdin job, PROGRESS and DONE lines), the audio event with its title, the saved chat's media |
 | make-music | A song through ACE-Step's API (release_task, query_result, the file), title and file name, the audio event |
+| make-image-shelf | A shelf character ("Mia") as the start picture, its look added to the prompt (withLooks), the "Reworked from Mia" note |
+| make-image-attached | A picture attached to the message and an edit asked in plain words with no reference named: the attached picture is used, and with no picture editor the Set it up card is offered |
 
 The cases name `<NODE>` and `<FAKE>` in their settings: record.mjs runs Node with `tests/prompts/fake-sd.mjs` and
 `fake-sfx.mjs` in place of sd-cli and Python, and a stand-in ACE-Step API (`<ACE>`); tests/live.rs plays the same
@@ -38,9 +40,6 @@ Deliberate differences from Bob:
 
 Still refused by name (each stops the turn with "not ported yet"):
 
-- Reference pictures from the shelf (refs.js). The "Send pictures to the brain" work adds `refs::find` and
-  `path_of`; `making.rs shelf_ref` fills in from those once both are on main. Painted pictures ("last" or a painted
-  file name) and full paths already work.
 - Pictures and clips through Maestro or a ComfyUI workflow (only stable-diffusion.cpp is ported).
 - save_to with another file type than what was made, and Save as conversion of the made file (save-as.js).
 
@@ -52,6 +51,4 @@ thread for npc and the laptop.
 
 ## Next step
 
-1. After the pictures-to-brain pull request merges: rebase, fill `shelf_ref`, and pass its attached pictures
-   (`ctx.pics`, `ctx.wantsEdit`) to make_image as brain-making.js does.
-2. Device check on npc.
+1. Device check on npc (queued with the runner: rust-brain-check/npc/making-check.ps1).

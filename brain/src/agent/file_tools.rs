@@ -785,8 +785,8 @@ pub fn made_newest(env: &Env, kind: &str, since: i64) -> Option<String> {
 const KINDS: &[&str] = &["image", "video", "audio", "document", "model", "folder", "file"];
 
 /// made.js when: how long ago, in words.
-fn when(now: i64, t: i64) -> String {
-    let m = ((now - t) as f64 / 60000.0).round() as i64;
+fn when(now: i64, t: f64) -> String {
+    let m = ((now as f64 - t) / 60000.0).round() as i64;
     if m < 2 {
         return "just now".into();
     }
@@ -797,7 +797,13 @@ fn when(now: i64, t: i64) -> String {
     if h < 24 {
         return format!("{h} hour{} ago", if h == 1 { "" } else { "s" });
     }
-    run_tools::ymd(t)
+    run_tools::ymd(t as i64)
+}
+
+/// Node's fs.statSync(p).mtimeMs: the last change in milliseconds, with its fraction.
+fn mtime_ms(p: &Path) -> Option<f64> {
+    let d = std::fs::metadata(p).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(d.as_secs() as f64 * 1000.0 + d.subsec_nanos() as f64 / 1e6)
 }
 
 /// show_made's summary.
@@ -831,11 +837,6 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
     let count = js::number(arg(args, "count"));
     let count = if count.is_nan() || count == 0.0 { 1 } else { count.clamp(1.0, 6.0) as usize };
     let q = text_of(arg(args, "name").filter(|v| js::truthy(Some(v))));
-    // The painter folder's own pictures that the list doesn't know yet.
-    let own = cfg_path(env, "defaultPainterDir");
-    if std::fs::read_dir(&own).is_ok_and(|mut r| r.next().is_some()) {
-        return unsupported("show_made with pictures in Bob's painter folder (the list adds them from the folder)");
-    }
     let mut rows: Vec<Value> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for x in made_load(env) {
@@ -845,6 +846,26 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         }
         seen.push(key);
         rows.push(x);
+    }
+    // Pictures, clips and sounds in the painter folder that the list doesn't know about yet (Bob's own folder only:
+    // a folder picked for saving can hold the user's own files). Dated by the file's last change.
+    let own_dir = env.cfg.get("defaultPainterDir").filter(|v| js::truthy(Some(v))).or_else(|| env.cfg.get("painterDir")).and_then(Value::as_str).unwrap_or("");
+    if !own_dir.is_empty() {
+        let mut names: Vec<String> = std::fs::read_dir(own_dir).map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+        names.sort(); // readdir order (sorted on the systems Bob runs on)
+        for n in names {
+            if !jsre::test(r"\.(png|jpe?g|webp|gif|mp4|webm|mov|wav|mp3|ogg|flac|m4a|stl|glb)$", "i", &n) {
+                continue;
+            }
+            let p = Path::new(own_dir).join(&n);
+            let key = js::resolve(&p).display().to_string().to_lowercase();
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            let Some(at) = mtime_ms(&p) else { continue };
+            rows.push(json!({ "path": p.display().to_string(), "at": crate::chats::js::num_value(at), "tool": "painter" }));
+        }
     }
     rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
@@ -862,11 +883,13 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         if !kind.is_empty() && d["kind"] != kind.as_str() {
             continue;
         }
-        if x.get("song").is_some() {
-            return unsupported("show_made on a song or sound with its title");
-        }
         d["at"] = x["at"].clone();
         d["tool"] = json!(x["tool"].as_str().unwrap_or(""));
+        // A song or sound keeps its title for its player in the chat (made.js view, 1.5.41).
+        if let Some(t) = x.pointer("/song/title").filter(|t| js::truthy(Some(t))) {
+            d["title"] = t.clone();
+            d["sound"] = x.pointer("/song/sound").cloned().unwrap_or(Value::Null);
+        }
         items.push(d);
     }
     if items.is_empty() {
@@ -879,7 +902,7 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         let named = if q.is_empty() { String::new() } else { format!(" with \"{q}\" in the name") };
         return Ok((format!("Nothing like that made yet{what}{named}. Say so plainly."), items));
     }
-    let list: Vec<String> = items.iter().map(|x| format!("{} ({})", x["name"].as_str().unwrap_or(""), when(now, x["at"].as_i64().unwrap_or(0)))).collect();
+    let list: Vec<String> = items.iter().map(|x| format!("{} ({})", x["name"].as_str().unwrap_or(""), when(now, x["at"].as_f64().unwrap_or(0.0)))).collect();
     Ok((format!("Shown to {} in the chat and the side panel: {}. Say in one short line what it is; don't paste paths or links.", super::who(&env.cfg), list.join("; ")), items))
 }
 
