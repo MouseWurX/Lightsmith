@@ -2319,8 +2319,12 @@ struct PlanState {
 const PLAN_BIG_TOOLS: [&str; 3] = ["make_video", "make_music", "ask_cloud"];
 
 /// A tool with a check of its own (Bob's tool.check): its OK can go on a combined card.
+/// What the last sort_files check found besides its rows, for its run (the check and the run follow each other on one
+/// job's thread; a run with none plans again).
+static SORT_FOUND: Mutex<Option<super::sort_hand::Extra>> = Mutex::new(None);
+
 fn has_ok_check(name: &str) -> bool {
-    file_tools::has_check(name) || matches!(name, "run_command" | "run_recipe" | "file_hands" | "undo_files" | "convert_file" | "office_make" | "office_edit")
+    file_tools::has_check(name) || matches!(name, "run_command" | "run_recipe" | "file_hands" | "sort_files" | "undo_files" | "convert_file" | "office_make" | "office_edit")
 }
 
 /// A step's own check (tool.check in Node): the file tools', or its Hand's, with what a Hand's card adds (the exact
@@ -2340,6 +2344,15 @@ fn step_check(
             Ok((p, text, x)) => {
                 *hands_plan = Some(p);
                 Ok(Some((need(text, None), x)))
+            }
+            Err(e) => Err(e),
+        },
+        // Sort and rename plans on the Files card too; its plan is kept for the run with what it found besides.
+        "sort_files" => match super::sort_hand::check(fx.as_ref().map_err(|e| e.clone())?, args)? {
+            Ok((p, x, text, card)) => {
+                *hands_plan = Some(p);
+                *SORT_FOUND.lock().unwrap() = Some(x);
+                Ok(Some((need(text, None), card)))
             }
             Err(e) => Err(e),
         },
@@ -2378,7 +2391,7 @@ fn group_of(name: &str, args: &Value) -> Option<String> {
     match name {
         "run_command" => Some(super::hands_run::approval_group(args)),
         "run_recipe" => Some(super::hands_run::recipe_group(args)),
-        "file_hands" | "undo_files" => Some("files".to_string()),
+        "file_hands" | "undo_files" | "sort_files" => Some("files".to_string()),
         "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
         n => file_tools::approval_group(n).map(str::to_string),
     }
@@ -3078,7 +3091,10 @@ impl Driver for Live<'_> {
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
         let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
         if review {
-            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
+            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line. When it
+            // is ported, "Reviewer beside main brain" (mootBeside, brain-lanes.js mootBesideOk) loads it on the second
+            // server on the processor when there's room, instead of swapping the main brain out. While the reviewer is
+            // the main brain, that switch changes nothing (mootBesideOk: same model).
             if cloud.is_none() && !self.link.loaded(&model, ctx) {
                 return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
             }
@@ -3464,7 +3480,7 @@ impl Live<'_> {
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
         // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
-        let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
+        let files_hand = matches!(name.as_str(), "file_hands" | "undo_files" | "sort_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
@@ -3616,6 +3632,16 @@ impl Live<'_> {
                 let r = plan.and_then(|p| super::files_hand::run(fx, &p, picked.as_deref(), &|ev| self.emit(ev), &mut made));
                 self.made_now = made;
                 r
+            }
+            "sort_files" => {
+                let fx = fx.as_ref().map_err(|e| e.clone())?;
+                let kept = hands_plan.take().map(|p| (p, SORT_FOUND.lock().unwrap().take().unwrap_or_default()));
+                let planned = match kept {
+                    Some(k) => Ok(k),
+                    None => super::files_hand::hand_off(&env, "sort").and_then(|_| super::sort_hand::plan_sort(fx, &args)),
+                };
+                let picked = self.rows.borrow_mut().take();
+                planned.and_then(|(p, x)| super::sort_hand::run(fx, &p, &x, picked.as_deref(), &|ev| self.emit(ev)))
             }
             "undo_files" => super::files_hand::undo_run(fx.as_ref().map_err(|e| e.clone())?, &args),
             "convert_file" | "office_make" | "office_edit" | "office_read" => {

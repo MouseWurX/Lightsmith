@@ -40,16 +40,19 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 | offer_setup in full: a setting already on after a failed call names what really stopped it; no such setting lists the ones that can be offered; held Hands point to the chat-page switch. Lightsmith difference: a Hand this system lacks, or has only as a trial, is said so (Bob said "already on") | live.rs `offer` | offer-setup-on |
 | Allow this here for today (Hands, item 12): the command card's "today" button, and the same command in the same folder runs without a card until midnight on the computer's clock | live.rs `today_on`, `end_of_day` | run-command-today |
 | The chat-page Hands switch: POST /api/hands/hold stops running commands, answers waiting Hand cards No and saves `hands.held`; false only while Hands are on in Settings. A held home no longer refuses | live.rs `post_hands_hold`, `held_run` | unit-checked only (the switch can't be pressed mid-turn in record.mjs) |
+| Sort and rename Hand (hands-sort.js, media-tags.js): sort_files, its plan card with rows to tick, the run through the Files Hand's journal (Undo works), emptied folders pruned after the move, and the Sort part of the Hands line. On combined cards too | `brain/src/agent/sort_hand.rs`, `brain/src/media_tags.rs`; files_hand.rs `apply`; live.rs `step_check`, `tool_now` | sort-music |
+| Commands without internet (Strict offline commands with Web off, or No internet): unshare on Linux, sandbox-exec on a Mac, an AppContainer on Windows through Bob's win-offline.cs (built with the system's own C# compiler on first use, its folder and temp folder granted); no sandbox here means the command doesn't run; the result says it ran offline and how to switch it off | hands_run.rs `command_net_off`, `offline_way`, `offline_plan`, `ensure_sandbox`, `run_command_in`; `brain/data/win-offline.cs` | unit tests (the sandbox depends on the machine, so no recording); checked by hand on the Linux build box (unshare: no network, no DNS). Windows and Mac unproven in our lab, as we have yet to test |
+| Review by my other Bobs at Low and Medium effort: Node's quick look needs a paired machine (Borrow a brain, not ported), so it returns quietly except for a tool step written out as the answer, which gets its minutes. Reviewer beside main brain changes nothing while the reviewer is the main brain; the hats thread honours it when the review brain loads | flow.rs `moot(base, quick)`; live.rs (comment at the review brain refusal) | net-review-none-free, net-review-tool-step |
 | The reviewer's corrected answer (moot.js): one about something other than the question, or a near copy, or one that adds nothing from this turn's look-ups is set aside and the first answer stays; otherwise the minutes say to use it | flow.rs `off_topic_fix`, `weak_fix`, `moot_minutes` | unit tests (moot_fix_tests) |
 
 Bob PR 489's output cap and Visual Studio folders came with the Run Hand (see [bob-489-port.md](bob-489-port.md)).
 
 Differences from Bob in the Files Hand: an entry over 64 bytes is deflated with miniz_oxide, not zlib, so a zip can
 differ in size by a few bytes while holding the same files; the print action is refused by name (no printer call yet);
-Sort and rename's folder pruning is not ported (that Hand is still refused).
+Sort and rename prunes the folders a sort emptied, as Bob does.
 
-Still refused around these Hands: any other Hand switched on, and Strict offline commands and No internet (commands
-kept off the internet). A review that calls tools and the workbench fix round wait on the hat loop the specialist hats
+Still refused around these Hands: Browser, Apps, MCP, Schedules, Security, Maker, Routines and Tool packs (other
+threads port them). A review that calls tools and the workbench fix round wait on the hat loop the specialist hats
 thread is building (one loop for both).
 
 Office Hand checks: the recorded case covers office_make, office_read, convert_file to PDF and office_edit replace on a

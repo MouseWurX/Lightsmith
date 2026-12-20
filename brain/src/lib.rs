@@ -28,6 +28,7 @@ pub mod forge_ways;
 pub mod forge_run;
 pub mod games;
 pub mod hands;
+pub mod media_tags;
 pub mod hash;
 pub mod hk_brain;
 pub mod housekeeping;

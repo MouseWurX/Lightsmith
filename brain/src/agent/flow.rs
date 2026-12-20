@@ -608,7 +608,17 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     let done = match (solo, t.effort) {
         (true, Effort::High) => t.solo_high(),
         (true, Effort::Extreme) => t.solo_max(),
-        _ => t.run_on("", Phase::None, false, None).and_then(|_| if !solo && t.effort.careful() && !t.driver.stopped() { t.moot(base) } else { Ok(()) }),
+        _ => t.run_on("", Phase::None, false, None).and_then(|_| if t.driver.stopped() || solo {
+            Ok(())
+        } else if t.effort.careful() {
+            t.moot(base, false)
+        } else if is_true(&env.cfg, "/netReview") {
+            // brain-turns.js #30: Low and Medium with "Review by my other Bobs": a quick second look by a paired
+            // machine when one is free; none free (or none paired): no check and no swap here.
+            t.moot(base, true)
+        } else {
+            Ok(())
+        }),
     };
     *msgs = std::mem::take(&mut t.msgs);
     *sent = std::mem::take(&mut t.sent);
@@ -1696,7 +1706,8 @@ impl Turn<'_> {
     }
 
     /// moot.js runMoot at High and Extreme with Effort on one brain off: the draft, then the reviewer's check.
-    fn moot(&mut self, base: usize) -> Built<()> {
+    /// moot.js runMoot. `quick`: the Low and Medium quick look by a paired machine ("Review by my other Bobs").
+    fn moot(&mut self, base: usize, quick: bool) -> Built<()> {
         let added = &self.msgs[base..];
         let Some(draft) = added.iter().rev().find(|m| m["role"] == "assistant" && m.get("tool_calls").is_none() && m["content"].as_str().is_some_and(|s| !s.is_empty())) else { return Ok(()) };
         let draft = draft["content"].as_str().unwrap_or("").to_string();
@@ -1705,6 +1716,9 @@ impl Turn<'_> {
             return Ok(());
         }
         if js_len(&draft) < 200 && used.is_empty() {
+            if quick {
+                return Ok(()); // a quick look skips short chit-chat without a word
+            }
             self.driver.event(json!({ "type": "announce", "text": "Short reply, so the second look was skipped." }));
             return Ok(());
         }
@@ -1714,6 +1728,11 @@ impl Turn<'_> {
             let end = format!("**Second look done:** the answer came out as a tool step ({}), not an answer, so there was nothing to check. Result: not finished. Ask me again.", js::slice(js::trim(&draft), 80));
             self.driver.event(json!({ "type": "token", "text": format!("\n\n{end}") }));
             self.msgs.push(json!({ "role": "assistant", "content": end, "moot": "minutes" }));
+            return Ok(());
+        }
+        if quick {
+            // brain-hats.js quickReviewer: a paired machine gives it, only with "Borrow a brain" on and a machine paired
+            // (which the Rust brain doesn't lend yet; check_settings refuses that switch). None here: no check.
             return Ok(());
         }
         let who = who(&self.env.cfg);
