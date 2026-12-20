@@ -390,8 +390,7 @@ pub fn until_tag(cfg: &Value, keep: &str, today: &str) -> String {
 /// projectOfPath: the project whose folder holds this file (the deepest one), or "".
 fn project_of_path(cfg: &Value, file: &str) -> String {
     let p = std::path::Path::new(file);
-    // path.isAbsolute: a rooted path (/x or \x) counts on Windows too.
-    if !(p.is_absolute() || file.starts_with(['/', '\\']) || jsre::test(r"^[A-Za-z]:[\\/]", "", file)) {
+    if !js::is_abs(file) {
         return String::new();
     }
     let mut best = (String::new(), -1i64);
@@ -486,11 +485,14 @@ mod tests {
 
     #[test]
     fn a_tool_on_a_projects_file_names_the_project() {
-        let cfg = json!({ "projects": { "Garden": "/home/sam/garden", "Beds": "/home/sam/garden/beds", "Shop": "/home/sam/shop" } });
-        assert_eq!(project_of_call(&cfg, &json!({ "path": "/home/sam/garden/plan.md" })), "Garden");
-        assert_eq!(project_of_call(&cfg, &json!({ "path": "/home/sam/garden/beds/north.txt" })), "Beds");
-        assert_eq!(project_of_call(&cfg, &json!({ "from": "/home/sam/garden/a", "to": "/home/sam/shop/b" })), "");
+        // Full paths as this system writes them (a folder that needn't exist; nothing is written).
+        let base = std::env::temp_dir().join("ls-recall-projects");
+        let at = |rel: &str| rel.split('/').fold(base.clone(), |p, part| p.join(part)).display().to_string();
+        let cfg = json!({ "projects": { "Garden": at("garden"), "Beds": at("garden/beds"), "Shop": at("shop") } });
+        assert_eq!(project_of_call(&cfg, &json!({ "path": at("garden/plan.md") })), "Garden");
+        assert_eq!(project_of_call(&cfg, &json!({ "path": at("garden/beds/north.txt") })), "Beds");
+        assert_eq!(project_of_call(&cfg, &json!({ "from": at("garden/a"), "to": at("shop/b") })), "");
         assert_eq!(project_of_call(&cfg, &json!({ "path": "plan.md" })), "");
-        assert_eq!(project_of_call(&cfg, &json!({ "items": [{ "x": 1 }, "/home/sam/shop/list.csv"] })), "Shop");
+        assert_eq!(project_of_call(&cfg, &json!({ "items": [{ "x": 1 }, at("shop/list.csv")] })), "Shop");
     }
 }
