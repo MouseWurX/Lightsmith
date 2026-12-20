@@ -19,6 +19,7 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 
 | Part | Rust place | Recorded cases |
 |---|---|---|
+| Schedules Hand: schedule_job (card), list_schedules, change_schedule (card to switch on or remove; none to switch off), the schedule clock beside the chat desk (a second after start, then once a minute; a missed run catches up once), due jobs started in the Schedules chat as a typed message, GET/POST /api/hands/schedules for Settings. Bob's Windows Task Scheduler wake-up for Bob.exe is not ported (the POST answers so) | `brain/src/schedules.rs`; `brain/src/agent/schedules_hand.rs`; lib.rs (the ticker in Brain::desk, the routes) | schedules-hand |
 | Run programs and scripts Hand: run_command, run_recipe, the Hands line in the system prompt, the command card (exact command, folder, Allow all for that program in that folder), live output, Stop, the time limit, the run log | `brain/src/agent/hands_run.rs`; live.rs `tool_now`; prompt.rs `with_limits`; flow.rs (a Hand's tool counts as doing) | run-command, run-command-refused, run-command-no, run-recipe |
 | Files Hand: file_hands (move, copy, rename, tidy, zip, unzip, recycle, delete, and make_folder, read_only, writable while their More tools switches are on), undo_files, the plan card with rows to tick, the journal (hands-journal.json), the Files part of the Hands line, made cards for copies and zips; older failed Hand results shown as possibly out of date (staleHandErrors) | `brain/src/agent/files_hand.rs`; `brain/src/zip.rs` (collect, write_zip); `brain/src/recycle.rs` (recycle_with, no Brain needed); live.rs `tool_now` and `approve` (rows); flow.rs `stale_hand_errors` | files-move-undo, files-tidy-zip |
 | read_file: long files in parts, find, the lines around a line, the notes for documents, old Office files and binary files; the folders ticked for Hands readable while the Files or Sort Hand is on | `brain/src/agent/run_tools.rs` `read_file`, `lines_around`, `readable_roots`; `web.rs` `piece_of` | read-file-parts, read-file-hands |
@@ -98,7 +99,7 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 |---|---|---|
 | read_file at Bob PR 489's size (800 lines, 32,000 characters, find without case) | tools.js after PR 489 | coding jobs read big files |
 | Settings still refused by check_settings: the jobs helpers Steer mid-job, Job receipt, Run tests after code edits, Ask before a vague job, Remember a no and Cache look-ups, Quarantine when switched on, Per-project memories with Relevant memories only | mod.rs check_settings | a real home has these on |
-| Browser, Apps, MCP, Schedules, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
+| Maker, Routines, Tool packs Hands (another thread) | hands-*.js | the rest of Bob's Hands |
 | Apps, MCP, Schedules, Security, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
 | email, calendar, pictures, music, video tools | tools.js, painter | everyday tools |
 | Pictures sent to the brain (an attached picture) | llamacpp.js image_url parts, the picture reader (mmproj) | the engine launcher (brain/src/engine/) doesn't load a picture reader yet, so this needs launcher work first |
@@ -111,7 +112,7 @@ None of this has run on a real model in the app yet. The first real check is the
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, office_hand.rs, mcp_hand.rs, apps_hand.rs, live.rs, prompt.rs, flow.rs.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, office_hand.rs, mcp_hand.rs, browser_hand.rs, browser_cdp.rs, live.rs, prompt.rs, flow.rs.
-- [brain/src/MAP.md](../../brain/src/MAP.md): zip.rs, recycle.rs.
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, office_hand.rs, schedules_hand.rs, mcp_hand.rs, security_hand.rs (with security_files.rs, security_system.rs, security_web.rs, security_ps.rs), apps_hand.rs, browser_hand.rs, browser_cdp.rs, live.rs, prompt.rs, flow.rs.
+- [brain/src/MAP.md](../../brain/src/MAP.md): zip.rs, recycle.rs, schedules.rs.
+- `brain/data/`: bob-apps.ps1, bob-apps-mac.js, bob-apps-linux.py (the Apps Hand helpers, built in).
 - [brain/tests/prompts/cases.json](../../brain/tests/prompts/cases.json) and `brain/tests/golden/prompts/`.
