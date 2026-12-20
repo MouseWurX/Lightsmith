@@ -18,6 +18,10 @@ pub const PROMPT: &[(&str, &str)] = &[
 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
+    // receipts.rs: the Receipt tracker's place in Lightsmith's Settings, and plain words.
+    ("The spending sheet is off. It's in Settings, \u{1F5D3} Everyday helpers: \"Receipt tracker\".", "The spending sheet is off. It can be turned on in Settings, Everyday helpers, Receipt tracker."),
+    ("Bob's locked box isn't open, so the sheet wasn't saved (it's never kept plain).", "The encrypted store isn't open, so the sheet wasn't saved (it is never kept unencrypted)."),
+    ("Tell {{USER}} what you added, so they can fix it in Settings if you misread it.", "Tell the user what you added, so they can fix it in Settings if it was misread."),
     ("Web search is still off. It's in Settings, How Bob works.", "Web search is still off. It's in Settings, Tools."),
     ("(Windows NT 10.0; Win64; x64) Bob/0.1", "(Windows NT 10.0; Win64; x64) Lightsmith/0.1"),
     ("first because Private web is on", "first because Private browsing is on"),

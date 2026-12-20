@@ -127,6 +127,11 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        // receipts.js: `add receipt: ${String(shop || '').slice(0, 40)} ${total || ''}`, else `spending sheet: ${action}`.
+        "spending_sheet" => match args.get("action").and_then(Value::as_str) {
+            Some("add") => format!("add receipt: {} {}", js::slice(&if js::truthy(args.get("shop")) { tpl(args.get("shop")) } else { String::new() }, 40), if js::truthy(args.get("total")) { tpl(args.get("total")) } else { String::new() }),
+            _ => format!("spending sheet: {}", tpl(args.get("action"))),
+        },
         "calculate" => super::calc::summary(args),
         "compare_files" => super::compare::summary(args),
         "query_data" => super::data::query_summary(args),

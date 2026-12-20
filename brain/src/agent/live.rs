@@ -714,6 +714,9 @@ struct State {
 }
 
 /// The desk's way to the web and the web state its tools share.
+/// Hands back the locked box (secret_box.rs) when a tool needs it.
+pub type BoxFn = Arc<dyn Fn() -> Arc<crate::secret_box::LockedBox> + Send + Sync>;
+
 type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
 
 struct Inner {
@@ -741,6 +744,8 @@ struct Inner {
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
+    locked: Mutex<Option<BoxFn>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
@@ -765,7 +770,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), locked: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -852,6 +857,11 @@ impl Desk {
     /// The way to outside programs (the brain's in the app).
     pub fn set_outside(&self, outside: Arc<dyn crate::outside::Outside>) {
         *self.inner.outside.lock().unwrap() = Some(outside);
+    }
+
+    /// The locked box the spending sheet is sealed with.
+    pub fn set_box(&self, f: BoxFn) {
+        *self.inner.locked.lock().unwrap() = Some(f);
     }
 
     /// The keys for the backup search services.
@@ -1016,6 +1026,8 @@ impl Desk {
         desk.set_web(b.fetch.clone(), super::web::shared_state());
         desk.set_web_keys(super::web::brain_keys(b));
         desk.set_outside(b.outside.clone());
+        let (cache, data, machine, outside) = (b.box_cache.clone(), b.home.data_dir.clone(), b.machine.clone(), b.outside.clone());
+        desk.set_box(Arc::new(move || cache.get(&data, &machine, outside.as_ref())));
         desk
     }
 
@@ -3582,6 +3594,11 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "spending_sheet" => {
+                let locked = self.desk.inner.locked.lock().unwrap().clone();
+                let bx = locked.map(|f| f()).unwrap_or_else(|| Arc::new(crate::secret_box::LockedBox::closed("", false)));
+                super::receipts::run(&env, &args, (self.now)() as f64, &bx)?
+            }
             "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;

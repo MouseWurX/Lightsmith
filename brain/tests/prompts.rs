@@ -332,10 +332,11 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
-            let history = chats[i].as_array().cloned().unwrap_or_default();
-            script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            let history: Vec<Value> = chats[i].as_array().into_iter().flatten().map(lightsmith_brain::agent::house::value_as_lightsmith).collect();
+            // Tool results in Lightsmith's wording (agent/house.rs), as the Rust tools write them.
+            script.results = chats.get(i + 1).and_then(Value::as_array).into_iter().flatten().map(lightsmith_brain::agent::house::value_as_lightsmith).collect();
             // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
-            script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool"));
+            script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").map(|m| lightsmith_brain::agent::house::value_as_lightsmith(&m)));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());

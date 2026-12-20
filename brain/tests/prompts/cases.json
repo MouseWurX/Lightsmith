@@ -6860,6 +6860,118 @@
           "content": "There they are: the cat picture and Cat Waltz."
         }
       ]
+    },
+    "receipt-sheet": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "receipts": true
+      },
+      "turns": [
+        {
+          "text": "Add this receipt to my spending sheet: Corner Store, 23.50 for groceries.",
+          "effort": "low"
+        },
+        {
+          "text": "What have I spent this month?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_add",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "shop": "Corner Store",
+                "total": "23.50",
+                "currency": "CAD",
+                "category": "groceries",
+                "note": "milk, bread"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_add2",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "date": "2026-02-02",
+                "shop": "Gas Bar",
+                "total": "$61.2",
+                "category": "Fuel"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Added Corner Store, 23.50 CAD in groceries."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_tot",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "totals"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_list",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "content": "23.50 CAD on groceries this month."
+        }
+      ]
+    },
+    "receipt-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Add this receipt: Corner Store, 23.50.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_add",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "shop": "Corner Store",
+                "total": "23.50"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The receipt tracker is off."
+        }
+      ]
     }
   }
 }
