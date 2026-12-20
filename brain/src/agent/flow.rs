@@ -653,6 +653,20 @@ fn calls_of(m: &Value) -> Option<&Vec<Value>> {
 
 impl Turn<'_> {
     fn model(&self) -> Built<String> {
+        // brain-run-on.js: Low effort chats on the session's brain (sessions.js modelFor: Quick answers on CPU, Art,
+        // Coding, Office, Gaming); Medium and up draft on the big brain (moot.js draftBrain: Deep thinking if one is
+        // picked, else the main brain).
+        let cfg = &self.env.cfg;
+        let picked = if self.effort == Effort::Low {
+            crate::status::model_for(cfg, "bob").0
+        } else if !is_true(cfg, "/oneBrain") && !is_true(cfg, "/soloEffort") {
+            cfg.pointer("/sessionBrains/deep").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        if !picked.is_empty() {
+            return Ok(picked);
+        }
         match self.env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Some(m) => Ok(m.to_string()),
             None => super::stop_plainly("No brain is picked for chat yet. Pick one in Settings, Brains, then send the message again."),

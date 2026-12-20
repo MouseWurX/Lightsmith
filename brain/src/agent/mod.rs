@@ -257,13 +257,14 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
     let on = |p: &str| is_true(cfg, p);
     let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
-        (set("/session") && cfg["session"] != "normal", "a session other than Normal"),
-        (on("/quickOnCpu") && !crate::status::model_for(cfg, "bob").0.is_empty() && crate::status::model_for(cfg, "bob").1, "Quick answers on CPU"),
         // Laptop mode changes nothing until the battery watch says the computer is on battery (engine-extras.js
         // laptopSaving); the battery watch isn't ported, so the chat runs as plugged in.
         // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
         // memory a Low step and the wake load the brain with (flow::low_ctx).
-        // Session brains only answer in sessions other than Normal (refused above) or with Quick answers on CPU.
+        // Sessions (Art, Coding, Office, Gaming), session brains and Quick answers on CPU: the session's brain answers
+        // Low effort (flow.rs Turn::model), on the processor where the session says (live.rs reply, Link::ensure_on);
+        // Gaming's bigger jobs wait in Tasks (live.rs waits_for_gaming). Quick's hand-off of a link to the main brain
+        // is not ported.
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
@@ -372,6 +373,22 @@ mod file_error_tests {
         assert!(e.to_string().starts_with("ENOTDIR: not a directory, open ") || e.to_string().starts_with("E"), "{e}");
         assert!(!e.to_string().contains("not ported"));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn gaming_holds_big_jobs_and_all_jobs_with_no_gaming_brain() {
+        use super::live::waits_for_gaming;
+        let normal = serde_json::json!({ "models": { "bob": "big" } });
+        assert!(!waits_for_gaming(&normal, "chat", "high"));
+        let game = serde_json::json!({ "session": "light", "models": { "bob": "big" } });
+        assert!(!waits_for_gaming(&game, "chat", "low"));
+        assert!(waits_for_gaming(&game, "chat", "medium"));
+        assert!(waits_for_gaming(&game, "picture", "low"));
+        let none = serde_json::json!({ "session": "light", "models": { "bob": "big" }, "sessionBrains": { "gaming": "" } });
+        assert!(waits_for_gaming(&none, "chat", "low"));
+        // The Gaming brain answers on the processor.
+        let (m, cpu, _) = crate::status::model_for(&game, "bob");
+        assert!(cpu && !m.is_empty());
     }
 
     #[test]

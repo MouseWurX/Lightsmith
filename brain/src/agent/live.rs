@@ -50,6 +50,11 @@ pub trait Link: Send + Sync {
     /// Has `model` loaded with `ctx` (the chat memory the request was built for). When a load is needed, `loading` is
     /// told first, with the seconds it usually takes and the brain it replaces (if any), so the chat can say so.
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String>;
+    /// ensure, on the processor when `cpu` (a session's brain that stays off the graphics card).
+    fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        let _ = cpu;
+        self.ensure(model, ctx, loading)
+    }
     /// Whether `model` is loaded with `ctx` already (no load needed). A link that can't tell says yes.
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
@@ -91,6 +96,15 @@ impl Link for EngineLink {
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false, embed: false };
+        if self.engines.main.is_loaded(model, &o) {
+            return Ok(());
+        }
+        let from = self.engines.main.loaded().first().map(|l| l.name.clone());
+        loading(self.engines.main.estimate_load(&self.cfg, model), from);
+        self.engines.start(&self.cfg, model, &o).map(|_| ())
+    }
+    fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        let o = crate::engine::Opts { ctx, cpu, embed: false };
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }
@@ -1571,6 +1585,7 @@ impl Desk {
         loop {
             // The shop's list first, so the queue is never held while the shop is asked.
             let dl = self.downloads().map(|d| d.states()).unwrap_or_default();
+            let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
             let job = {
                 let mut st = self.inner.st.lock().unwrap();
                 let now = (self.inner.setup.now)();
@@ -1583,6 +1598,16 @@ impl Desk {
                     // 1.5.38: waits for the download it needs.
                     if j.after.is_some() && !download_ready(j, &dl) {
                         gave_up |= j.state == "interrupted";
+                        continue;
+                    }
+                    // sessions.js waitsForGaming: in the Gaming session a job that needs the card waits in Tasks until
+                    // the session changes (session_switched pumps again). With no Gaming brain, chat waits too, and
+                    // says so once.
+                    if waits_for_gaming(&cfg, &j.kind, &j.effort) {
+                        if j.kind == "chat" && no_gaming_brain(&cfg) && j.extra.get("gamingNoted").is_none() {
+                            j.extra.insert("gamingNoted".into(), json!(true));
+                            self.inner.bus.send(json!({ "type": "busy-note", "sessionId": j.session, "jobId": j.id, "text": GAMING_PAUSED_LINE }));
+                        }
                         continue;
                     }
                     pick = Some(i);
@@ -1635,7 +1660,8 @@ impl Desk {
     /// brain-loading.js wake: the chat brain loaded at its size ("Waking up..." while it loads), unless it already is.
     /// Its size stands for fitCtx as the Low step's does (flow::LOW_CTX).
     fn wake(&self, cfg: &Value) {
-        let (model, _, _) = crate::status::model_for(cfg, "bob");
+        let (model, cpu, _) = crate::status::model_for(cfg, "bob");
+        // In the Gaming session nothing loads on the card after a job (Gaming's brain is on the processor already).
         if model.is_empty() {
             return;
         }
@@ -1648,10 +1674,13 @@ impl Desk {
             Some(size) => (false, size),
             None => (false, Some(flow::low_ctx(cfg))),
         };
-        if !keep && !link.loaded(&model, ctx) {
-            self.set_state("waking", "Waking up...", Some(json!(model)), None);
-            self.inner.bus.send(json!({ "type": "brain" }));
-            let _ = link.ensure(&model, ctx, &mut |_, _| {});
+        let ctx = flow::picked_ctx(cfg, &model).or(ctx);
+        if !keep && (cpu || !link.loaded(&model, ctx)) {
+            if !cpu {
+                self.set_state("waking", "Waking up...", Some(json!(model)), None);
+                self.inner.bus.send(json!({ "type": "brain" }));
+            }
+            let _ = link.ensure_on(&model, ctx, cpu, &mut |_, _| {});
         }
         // wake's finally: idle again, or thinking when a message came in while it loaded.
         let running = self.inner.st.lock().unwrap().running.is_some();
@@ -2899,8 +2928,13 @@ impl Driver for Live<'_> {
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
+        // sessions.js modelFor: the session's chat brain may run on the processor (Art, Gaming, Quick answers on CPU).
+        let cpu = !review && self.env.as_ref().is_some_and(|e| {
+            let (m, cpu, _) = crate::status::model_for(&e.cfg, "bob");
+            cpu && m == model
+        });
         if cloud.is_none() {
-            if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
+            if let Err(e) = self.link.ensure_on(&model, ctx, cpu, &mut said) {
                 // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
                 // fallback brain are not ported).
                 return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
@@ -3025,7 +3059,7 @@ impl Driver for Live<'_> {
                 if kind != FailKind::Dropped {
                     self.link.unload_all();
                 }
-                if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
+                if let Err(e) = self.link.ensure_on(&model, ctx, cpu, &mut said) {
                     return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
                 }
                 got = resend(&mut on, &mut on_think);
@@ -3622,6 +3656,28 @@ fn keep_speed_history(cfg: &Value, speeds: &[super::speed::Request], now_ms: i64
     let _ = std::fs::write(&path, serde_json::to_string(&rows).unwrap_or_default());
 }
 
+
+
+/// The line a message gets once when it waits because no brain loads while gaming (sessions.js GAMING_PAUSED_LINE).
+pub(crate) const GAMING_PAUSED_LINE: &str = "Paused while you game: no brain loads until you switch the session back. This message is answered then.";
+
+fn gaming(cfg: &Value) -> bool {
+    crate::status::current_session(cfg)["id"] == "light"
+}
+
+/// sessions.js noGamingBrain: the Gaming slot was taken off by hand ('').
+pub(crate) fn no_gaming_brain(cfg: &Value) -> bool {
+    crate::status::session_brains(cfg)["gaming"].as_str().unwrap_or("").is_empty()
+}
+
+/// sessions.js waitsForGaming: pictures, video, music and Medium effort and up wait while Gaming is on; with no Gaming
+/// brain, everything does.
+pub(crate) fn waits_for_gaming(cfg: &Value, kind: &str, effort: &str) -> bool {
+    if !gaming(cfg) {
+        return false;
+    }
+    no_gaming_brain(cfg) || ["picture", "video", "music"].contains(&kind) || (!effort.is_empty() && effort != "low")
+}
 
 /// retry.js engineFailKind: what an engine error means for asking again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

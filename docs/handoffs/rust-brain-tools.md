@@ -105,7 +105,11 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
   picked per brain (flow.rs `picked_ctx`; a stretched long-memory size is not used yet), Send all tools, toolSets off,
   stepCap, Laptop mode (no battery watch, so it changes nothing), session brains in the Normal session, a chat
   template picked by hand (the launcher already passes it), Learn from tool errors (agent/tool_learn.rs).
-- Still refused here: Quick answers on CPU, sessions other than Normal, Quick follow-ups, loop helpers
+- Sessions (Art, Coding, Office, Gaming) and Quick answers on CPU: Low effort chats on the session's brain
+  (flow.rs `Turn::model`, status::model_for), on the processor where the session says (live.rs `Link::ensure_on`);
+  Medium and up draft on Deep thinking when picked. Gaming holds pictures, video, music and Medium-and-up jobs in
+  Tasks, and every job when no Gaming brain is set (live.rs `waits_for_gaming`). Quick's link hand-off isn't ported.
+- Still refused here: Quick follow-ups, loop helpers
   off, Qwen presets by hand, built-in graphics (the launcher refuses it too). Other rows belong to the other parity threads.
 
 ## Still to port (in this order unless the owner says otherwise)
