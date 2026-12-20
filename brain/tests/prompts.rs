@@ -43,6 +43,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("security-hand", "the Security Hand reads and cleans files in folders on the computer, and its card's rows carry their paths"),
+    ("browser-hand", "the Browser Hand's answer is Lightsmith's own (the computer's browser, none on the recording's computer), so the live replay runs the tool"),
     ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
     ("apps-hand", "Node saves a refused check's result (open_app's) without its tool_call_id, so the scripted replay has no result for that call; the live replay runs the Apps Hand's own check"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),

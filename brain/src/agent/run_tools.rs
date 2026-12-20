@@ -149,6 +149,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "mcp_tools" | "mcp_use" => super::mcp_hand::summary(name, args),
         n if super::security_hand::TOOLS.contains(&n) => super::security_hand::summary(n, args),
         "open_app" | "app_look" | "app_act" => super::apps_hand::summary(name, args),
+        "browser_open" | "browser_read" | "browser_act" => super::browser_hand::summary(name, args),
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })

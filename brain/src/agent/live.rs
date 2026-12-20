@@ -1482,6 +1482,8 @@ impl Desk {
 
     /// POST /api/stop: the running job stops. { stopped }.
     pub fn stop(&self) -> Reply {
+        // Stop everything stops the Browser Hand's browser too (Bob: hands.js track).
+        super::browser_hand::close_browser();
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
@@ -3266,9 +3268,10 @@ impl Live<'_> {
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
         let mcp_hand = name == "mcp_use";
+        let browser_hand = matches!(name.as_str(), "browser_open" | "browser_act");
         let security_hand = matches!(name.as_str(), "defender_scan" | "strip_metadata");
         let apps_hand = super::apps_hand::TOOLS.contains(&name.as_str());
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand;
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand || browser_hand;
         // The Security Hand's cleaning plan, made by its check and done as it was shown (ctx.stripPlan).
         let mut security_plan: Option<super::security_hand::Plan> = None;
         // What the Apps Hand's check found, for its run (hands-apps.js ctx.appsOpen, appsWindow, appsTarget...).
@@ -3330,6 +3333,11 @@ impl Live<'_> {
                 });
                 self.apps_took_back();
                 r
+            } else if browser_hand {
+                super::browser_hand::check(&env, &name, &args, self.stop, (self.now)())?.map(|c| {
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
             } else if schedules_hand {
                 super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
@@ -3373,6 +3381,7 @@ impl Live<'_> {
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
                 "defender_scan" | "strip_metadata" => Some("security".to_string()),
                 n if apps_hand => Some(super::apps_hand::approval_group(n, &args)),
+                "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -3514,6 +3523,8 @@ impl Live<'_> {
                 self.apps_took_back();
                 r
             }
+            // The Browser Hand: a picture of the page goes out as the chat's image event (caught like the others).
+            n if super::browser_hand::TOOLS.contains(&n) => super::browser_hand::run(&env, n, &args, self.stop, (self.now)(), &catch)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

@@ -26,6 +26,8 @@ pub mod files_hand;
 pub mod office_hand;
 pub mod mcp_hand;
 pub mod apps_hand;
+pub mod browser_hand;
+pub mod browser_cdp;
 pub mod hands_run;
 pub mod hats;
 pub mod house;

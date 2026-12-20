@@ -65,6 +65,12 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{2713} Nothing alarming found.", "Nothing alarming found."),
     // security_hand.rs GUIDE (security-guide.js phishing): the chat, not Bob by name.
     ("paste them to Bob to check SPF/DKIM/DMARC", "paste them into the chat to check SPF/DKIM/DMARC"),
+    // browser_hand.rs: Lightsmith's browser is the computer's own Edge, Chrome or Chromium, so the only way it is missing
+    // is that none is installed (Bob's was only inside its Electron app). The browser-hand recording runs without one.
+    // Kept to the same length as Bob's line, so the recorded step size ("chars") still compares.
+    ("Bob's browser is only there inside Bob's app (Bob.exe, Bob.app or the Linux app), not when his brain runs on its own. Say so plainly; fetch_page can still read a page as text.", "No browser is installed for the Browser Hand: it needs Microsoft Edge, Google Chrome or Chromium on this computer. Say so plainly; fetch_page can still read the pages as text."),
+    // browser_hand.rs ROBOT_CHECK_LINE: plain words, and no hand-over card (that needs Bob's window).
+    ("This page is a robot check, and a person has to do those; I never do them myself. Say so plainly. With \"Let me finish robot checks\" on (Settings, Connections, Private web), fetch_page and web_search can hand it to the person on a card.", "This page is a CAPTCHA, which only a person may complete; CAPTCHAs are never bypassed. Say so plainly."),
 ];
 
 /// Bob's persona flavour, edited out of the system prompt (handoffs issue 16, items 1 and 6): (Bob's template text,
