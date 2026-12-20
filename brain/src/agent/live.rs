@@ -1725,7 +1725,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2370,6 +2370,12 @@ struct Live<'a> {
     reads: std::collections::HashMap<String, Option<std::time::SystemTime>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
+    /// What this turn painted (brain-making.js ctx.painted), for the quick hand-back.
+    painted: std::cell::RefCell<super::making::Painted>,
+    /// The message asks to change a picture, and the picture from a moment ago it means (ctx.wantsEdit, ctx.editFrom).
+    wants_edit: (bool, Option<String>),
+    /// The job's own words (ctx.turnText): a file type named in them is what a made thing is saved as.
+    turn_text: String,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
     free_searches: Arc<std::sync::atomic::AtomicU32>,
     forget: &'a dyn Fn(&str),
@@ -2650,6 +2656,12 @@ impl Live<'_> {
     /// A picture, clip, sound or diagram the chat shows (/images/...): kept with the answer once (brain-turns.js keep),
     /// noted in the ledger under the tool that made it, and sent on.
     fn media_event(&mut self, ev: Value, tool: &str) {
+        self.media_note(&ev, tool);
+        self.emit(ev);
+    }
+
+    /// The answer's media list and the ledger's outputs for a picture, clip, sound or diagram event (sent already).
+    fn media_note(&mut self, ev: &Value, tool: &str) {
         let kind = ev["type"].as_str().unwrap_or("").to_string();
         let url = ev["url"].as_str().unwrap_or("").to_string();
         if ["image", "video", "audio", "diagram"].contains(&kind.as_str()) && url.starts_with("/images/") {
@@ -2659,6 +2671,13 @@ impl Live<'_> {
             let name = super::web::decode_uri_component(&url[8..]).unwrap_or_else(|_| url[8..].to_string());
             let name = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
             let mut m = json!({ "type": kind, "url": url, "name": name });
+            // A song or sound keeps its title and kind (brain-turns.js: ev.song).
+            if let Some(song) = ev.get("song").filter(|s| js::truthy(s.get("title"))) {
+                m["title"] = song["title"].clone();
+                if let Some(sound) = song.get("sound") {
+                    m["sound"] = sound.clone();
+                }
+            }
             if kind == "diagram" {
                 m["title"] = json!(if js::truthy(ev.get("title")) { js::string(ev.get("title")) } else { String::new() });
                 if js::truthy(ev.get("format")) {
@@ -2669,7 +2688,6 @@ impl Live<'_> {
             let file = ev["file"].as_str().filter(|f| !f.is_empty());
             self.ledger.output(&kind, file, Some(url.as_str()), Some(tool), (self.now)());
         }
-        self.emit(ev);
     }
 
     /// The made event (made.js): saved files on a card in the chat, kept with the answer (brain-turns.js media).
@@ -2690,6 +2708,79 @@ impl Live<'_> {
 
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
+    /// make_image, make_video, make_music and make_sound (agent/making.rs): the chat brain lets go of the card first,
+    /// the made thing goes in the chat and on Made by Bob as it comes, and a Set it up card when something is missing.
+    fn make(&mut self, env: &Env, name: &str, args: &Value, outside: Option<Arc<dyn crate::outside::Outside>>) -> Built<Result<String, String>> {
+        let outside: Arc<dyn crate::outside::Outside> = outside.unwrap_or_else(|| Arc::new(crate::outside::Real));
+        let none = std::collections::BTreeMap::new();
+        let menv = env.machine.as_ref().map(|m| &m.env).unwrap_or(&none);
+        let caught = std::cell::RefCell::new(Vec::<Value>::new());
+        let emit_fn = self.emit;
+        let emit = |ev: Value| {
+            if ["image", "video", "audio"].contains(&ev["type"].as_str().unwrap_or("")) {
+                caught.borrow_mut().push(ev.clone());
+            }
+            emit_fn(ev);
+        };
+        let desk = self.desk;
+        let state = |st: &str, detail: &str| desk.set_state(st, detail, Some(Value::Null), None);
+        let link = self.link;
+        // handoff.js needCard: every brain on the card lets go (brain.clearGpu), named for the logbook.
+        let free_card = || {
+            let gone: Vec<String> = link.current().map(|(m, _)| m).into_iter().collect();
+            link.unload_all();
+            gone
+        };
+        let rand = || new_uuid().replace('-', "");
+        let log = |k: &str, t: &str| desk.log(k, t);
+        let mk = super::making::Mk {
+            env,
+            way: crate::painter_run::Way { outside: outside.as_ref(), env: menv },
+            emit: &emit,
+            state: &state,
+            free_card: &free_card,
+            stop: self.stop,
+            now: (self.now)(),
+            rand: &rand,
+            log: &log,
+            session: &self.session,
+            turn_text: &self.turn_text,
+            painted: &self.painted,
+            retry_wait: Duration::from_millis(3000),
+            pics: super::pictures::pics_of(&env.home.inn_dir, &self.refs),
+            wants_edit: self.wants_edit.0,
+            edit_from: self.wants_edit.1.clone(),
+        };
+        let made = super::making::run(&mk, name, args)?;
+        for ev in caught.take() {
+            self.media_note(&ev, name);
+        }
+        Ok(match made {
+            super::making::Made::Done(r) => r,
+            super::making::Made::Offer(key) => {
+                let t = self.offer_setup(env, &json!({ "what": key }))?;
+                t.map(|t| super::making::nothing_saved(args, t))
+            }
+            super::making::Made::EditOffer(what) => {
+                // brain-making.js noEditModel: the card offers the picture editor (quiet: no words when it was offered already).
+                let offered = if self.offered.iter().any(|o| o == "edits") {
+                    String::new()
+                } else {
+                    match self.offer_setup(env, &json!({ "what": "edits" }))? {
+                        Ok(t) if !t.starts_with("Not done:") => t,
+                        _ => String::new(),
+                    }
+                };
+                let text = if !offered.is_empty() {
+                    format!("Didn't paint anything. Editing {what} and keeping it looking the same needs a picture editor, and this replicant matrix doesn't have one in its slot yet. {offered} Offer the alternative too: rework the picture from itself (make_image with mode start_from), where the look can drift.")
+                } else {
+                    format!("Didn't paint anything. Editing {what} and keeping it looking the same needs a picture-edit model. No picture-edit model is on this replicant matrix yet: Get models, Pictures & video, a picture-edit model (Qwen Image Edit), then Settings, Brains, the Picture editor job. Tell the user that plainly. Offer the alternative too: rework the picture from itself (make_image with mode start_from), where the look can drift.")
+                };
+                Ok(super::making::nothing_saved(args, text))
+            }
+        })
+    }
+
     fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
         let who = super::who(&env.cfg);
         let Some((roots, never)) = super::files_hand::offer_roots(env) else { return String::new() };
@@ -2884,6 +2975,12 @@ impl Driver for Live<'_> {
         Ok(true)
     }
 
+    fn editing(&mut self, wants: bool, from: Option<String>) {
+        self.wants_edit = (wants, from);
+    }
+    fn painted(&self) -> super::making::Painted {
+        self.painted.borrow().clone()
+    }
     fn deny_note(&mut self) -> String {
         match self.deny_note.borrow_mut().take() {
             Some((t, at)) if (self.now)() - at < 60_000 => t,
@@ -3631,6 +3728,7 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
