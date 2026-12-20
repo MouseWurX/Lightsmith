@@ -96,15 +96,46 @@ Own table (16 Dec): hiding word-table rows proved costly on the 35B (npc, 2195ea
 rows 0.179 KLD, a random 2M 0.050, 600K 0.033; the ple2 file at gate 0 added nothing beyond the hidden rows, checked
 with LLAMA_TABLE_KEEP). Models (spec section 1c) then gave ple2 a table of its own: `ple2_table.weight`, {width,
 slots} in ggml order, any type (Lamplight 0334, PR 131, 77ce0f4); the slot indexes it directly and nothing is hidden,
-so gate 0 is exactly the student and there is no free bar. `--table own` (the default) writes it at `--table-type`
+so gate 0 is exactly the student and there is no free bar. `--table own` writes it at `--table-type`
 (Q8_0), `--slots` per head (1M default: 2 heads x 1M x 128 at Q8_0 is about 0.27 GB). `--table freed` keeps the first
-plan, now measured on held lessons and plain text and gated on the worse. Needs an engine at or after 77ce0f4.
+plan, now measured on held lessons and plain text and gated on the worse. Own needs an engine at or after 77ce0f4.
 
 Judging (16 Dec, Squeak's rule via Models): KLD never judges a result; only the 65 held-out jobs do (only worse answers
 count). The program logs drift to the teacher (judging half of the held-back lessons, and 100 KB of plain text); the
 gate is picked on the other half. `--free-bar 0` (the recipe's value) logs the freed-row cost and never stops. The
 4-arm held-out run (IQ1_S and IQ3_XXS, with and without the never-read rows hidden) needs a Windows held-out lane on
 npc (Bob PR 452's pick-jobs.sh is Linux only); the runner thread is writing it in its work folder.
+
+Freed rows again (17 Dec): the held-out check answered whether hiding costs answers. Teacher IQ3_XXS, 3 rounds, the
+same 177 jobs (6 LibreOffice office jobs a round not run), effort low per request (this Qwen 4 template has only
+xhigh, high, low and off; no effort means high), 258K context shared by 2 slots: stock 46/46/49, with the 86M
+never-read rows hidden (LLAMA_TABLE_KEEP) 46/47/50. By set over 3 rounds: web 28 vs 28, mail 58 vs 64, office 23 vs 22,
+repo 32 vs 29. Models (handoffs 65, 17 Dec) made freed rows the default again: spec `--table freed --slots 0` (every
+never-read row), and the program defaults match. Own table stays as `--table own`. The IQ1_S student stock scored 0
+(web 0/11, mail 0/25 run; no answer, no tool) at effort low: that is the floor 1b is judged against.
+
+Test method (17 Dec, Models; Bob PR 490 word-table-train.md "Test method"): the gate is picked by passes on a separate
+dev set of 20 jobs (new seeds, same writers as the 65), never by KLD and never on the 65. `table_1b.py --pick-by jobs
+--dev-jobs FILE --alphas 0,0.5,1` runs the dev jobs at each scale through `--jobs-cmd` (or `LAB_JOBS_CMD`), a command
+with `{model}`, `{jobs}` and `{out}` that writes `{"passed": n, "run": m}` (or `{"jobs": [{"pass": true}...]}`); ties go
+to the smaller scale; each scale's result is saved in the state, so a later queue job goes on. `--held-out-jobs FILE`
+(or `LAB_HELD_OUT_JOBS`) stops the run if a dev job is also a held-out job (hash of the job's JSON, keys sorted). The
+Lab form has a new setting kind, `path` ("Tuning jobs"). Not built yet: an in-app jobs command (the Lab's held-out
+runner as `LAB_JOBS_CMD`); on npc the runner's run-set.ps1 lane serves it. Student is IQ2_XXS from now on (Squeak and
+Models, 17 Dec: IQ1_S gives almost no answers); on npc it is a requant of the abliterated IQ3_XXS (SC117 weights, ISTA
+word table), not a GSQ-RCO quant from BF16.
+
+Run 10 fixes (18 Dec): job 1 hit the 115-min stop inside block 1 (the file write, freed-row cost and stock bases came
+first), and every later job crashed on resume because the block cache held fitter row numbers from a fitter that was
+never saved. The cache now keeps global slot ids (mapped to rows as it is read) and is written whole, then renamed,
+so a later job goes on inside a block from the chunks already dumped. The job's peak working set (20.8 GB in python
+while measuring) came from GGUFReader memory maps of the 33 GB student staying alive: gguf_add now copies tensors from
+the file in 64 MB pieces and the readers are freed at once. Unproven on npc until run 10 job 2 logs its peak.
+
+Going on across jobs (16 Dec): one block of about 10 layers takes about 70 min on npc (dumps included, 200K tokens), so a
+run spans several queue jobs. The program saves `<work>/state.json` and `state.npz` after the stock drift and after each
+block; run it again with the same arguments (keep the work folder and `student-ple2.gguf`) and it goes on from there.
+Changing any fit argument starts over. Run 7c (250K slots, block 1 only): 21% of the block's gap closed in-sample.
 
 First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
 at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows

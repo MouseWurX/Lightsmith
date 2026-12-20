@@ -6795,6 +6795,409 @@
           "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off."
         }
       ]
+    },
+    "picture-attached": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "vision": [
+        "qwen3.6:27b"
+      ],
+      "files": {
+        "inn/references/refs.json": [
+          {
+            "id": "a1b2c3d4",
+            "name": "Chat picture 2026-03-14 06:20",
+            "kind": "chat",
+            "notes": "",
+            "file": "a1b2c3d4.png",
+            "added": "2026-03-14",
+            "width": 1,
+            "height": 1,
+            "turn": 1
+          },
+          {
+            "id": "e5f6a7b8",
+            "name": "Mia",
+            "kind": "character",
+            "notes": "red scarf, always smiling",
+            "file": "e5f6a7b8.jpg",
+            "added": "2026-03-10",
+            "width": 1,
+            "height": 1,
+            "turn": 1,
+            "seen": "A girl with short black hair and a red scarf, drawn in a soft watercolour style."
+          }
+        ]
+      },
+      "pictures": {
+        "inn/references/a1b2c3d4.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "inn/references/e5f6a7b8.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+      },
+      "turns": [
+        {
+          "text": "What is in this picture?",
+          "effort": "low",
+          "refs": [
+            "a1b2c3d4"
+          ]
+        },
+        {
+          "text": "Make her hair red",
+          "effort": "low",
+          "refs": [
+            "e5f6a7b8"
+          ]
+        },
+        {
+          "text": "now make the sky purple too",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "A small red dot on a white page."
+        },
+        {
+          "content": "I can't paint here yet."
+        },
+        {
+          "content": "Still can't paint here, sorry."
+        }
+      ]
+    },
+    "picture-eyes": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b",
+          "eyes": "gemma3:4b"
+        }
+      },
+      "vision": [
+        "gemma3:4b"
+      ],
+      "files": {
+        "inn/references/refs.json": [
+          {
+            "id": "a1b2c3d4",
+            "name": "Chat picture 2026-03-14 06:20",
+            "kind": "chat",
+            "notes": "",
+            "file": "a1b2c3d4.png",
+            "added": "2026-03-14",
+            "width": 1,
+            "height": 1,
+            "turn": 1
+          },
+          {
+            "id": "e5f6a7b8",
+            "name": "Mia",
+            "kind": "character",
+            "notes": "red scarf, always smiling",
+            "file": "e5f6a7b8.jpg",
+            "added": "2026-03-10",
+            "width": 1,
+            "height": 1,
+            "turn": 1,
+            "seen": "A girl with short black hair and a red scarf, drawn in a soft watercolour style."
+          }
+        ]
+      },
+      "pictures": {
+        "inn/references/a1b2c3d4.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "inn/references/e5f6a7b8.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+      },
+      "turns": [
+        {
+          "text": "What is in this picture?",
+          "effort": "low",
+          "refs": [
+            "a1b2c3d4"
+          ]
+        },
+        {
+          "text": "And this one?",
+          "effort": "low",
+          "refs": [
+            "a1b2c3d4",
+            "e5f6a7b8"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "content": "A single red dot in the middle of a white square."
+        },
+        {
+          "content": "It's a red dot on white."
+        },
+        {
+          "content": "Both: a red dot, and Mia in her red scarf."
+        }
+      ]
+    },
+    "picture-review": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "vision": [
+        "qwen3.6:27b"
+      ],
+      "files": {
+        "inn/references/refs.json": [
+          {
+            "id": "a1b2c3d4",
+            "name": "Chat picture 2026-03-14 06:20",
+            "kind": "chat",
+            "notes": "",
+            "file": "a1b2c3d4.png",
+            "added": "2026-03-14",
+            "width": 1,
+            "height": 1,
+            "turn": 1
+          },
+          {
+            "id": "e5f6a7b8",
+            "name": "Mia",
+            "kind": "character",
+            "notes": "red scarf, always smiling",
+            "file": "e5f6a7b8.jpg",
+            "added": "2026-03-10",
+            "width": 1,
+            "height": 1,
+            "turn": 1,
+            "seen": "A girl with short black hair and a red scarf, drawn in a soft watercolour style."
+          }
+        ]
+      },
+      "pictures": {
+        "inn/references/a1b2c3d4.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "inn/references/e5f6a7b8.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about the girl I attached.",
+          "effort": "extreme",
+          "refs": [
+            "e5f6a7b8"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "content": "Mia wrapped her red scarf twice around her neck and stepped into the rain. The market was nearly empty, but the baker still had one loaf left, and he waved her in with flour on his hands. She paid with three coins and a smile, and walked home slower than she needed to."
+        },
+        {
+          "content": "Fine as it is."
+        }
+      ]
+    },
+    "switch-workshop": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "workshop": {
+          "enabled": true
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        },
+        {
+          "text": "Make me a 3D model of a cat from a picture, and a 3D printable part for its bowl",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        },
+        {
+          "content": "I can't do that here."
+        }
+      ]
+    },
+    "switch-receipts": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "receipts": true
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        },
+        {
+          "text": "Make me a 3D model of a cat from a picture, and a 3D printable part for its bowl",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        },
+        {
+          "content": "I can't do that here."
+        }
+      ]
+    },
+    "switch-discord": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "discord": {
+          "enabled": true
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        },
+        {
+          "text": "Make me a 3D model of a cat from a picture, and a 3D printable part for its bowl",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        },
+        {
+          "content": "I can't do that here."
+        }
+      ]
+    },
+    "switch-parts3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "parts3d": true
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        },
+        {
+          "text": "Make me a 3D model of a cat from a picture, and a 3D printable part for its bowl",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        },
+        {
+          "content": "I can't do that here."
+        }
+      ]
+    },
+    "switch-model3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "model3d": true
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        },
+        {
+          "text": "Make me a 3D model of a cat from a picture, and a 3D printable part for its bowl",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        },
+        {
+          "content": "I can't do that here."
+        }
+      ]
+    },
+    "show-made-painter": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/painter/cat-song.mp3": "ID3",
+        "inn/bob/made.json": [
+          {
+            "path": "<HOME>/home/inn/painter/cat-song.mp3",
+            "at": 1773469500000,
+            "tool": "make_music",
+            "chat": "main",
+            "song": {
+              "title": "Cat Waltz",
+              "style": "waltz, piano",
+              "sound": "music"
+            }
+          }
+        ]
+      },
+      "pictures": {
+        "inn/painter/bob-cat-1.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      },
+      "turns": [
+        {
+          "text": "Which picture and song did you make lately?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "show_made",
+              "arguments": {
+                "kind": "image"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "show_made",
+              "arguments": {
+                "kind": "audio",
+                "name": "cat"
+              }
+            }
+          ]
+        },
+        {
+          "content": "There they are: the cat picture and Cat Waltz."
+        }
+      ]
     }
   }
 }

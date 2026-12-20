@@ -43,6 +43,13 @@ pub fn settings(ui: &mut Ui, id: &str, spec: &Value, values: &mut Map<String, Va
                     if kit::pick(ui, &format!("{}-{}", id, sid), &mut v, &items, "Choose") { values.insert(sid.clone(), json!(v)); changed = true; }
                 });
             }
+            "path" => {
+                ui.horizontal(|ui| {
+                    ui.label(label.as_str());
+                    let mut v = cur.as_str().unwrap_or("").to_string();
+                    if ui.add(egui::TextEdit::singleline(&mut v).hint_text("Path to the file").desired_width(320.0)).changed() { values.insert(sid.clone(), json!(v)); changed = true; }
+                });
+            }
             kind => {
                 let share = kind == "share";
                 let (lo, hi) = (s.get("min").and_then(Value::as_f64).unwrap_or(0.0), s.get("max").and_then(Value::as_f64).unwrap_or(if share { 1.0 } else { 1000.0 }));

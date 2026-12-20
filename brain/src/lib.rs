@@ -676,6 +676,9 @@ pub const ROUTES: &[Route] = &[
     // The reference shelf (refs.rs): files only (can switch on now). Node also writes a size it had to read from a
     // picture into refs.json while answering; Rust reads it again each time, so the answer is the same.
     Route { group: "refs", method: "GET", path: "/api/refs", handle: refs::get_refs },
+    // A picture onto the shelf (a chat attachment, kind "chat"), and the shelf's pictures themselves (refs-routes.js).
+    Route { group: "refs", method: "POST", path: "/api/refs", handle: refs::post_refs },
+    Route { group: "refs", method: "GET", path: "/refs/*", handle: refs::get_ref_file },
     // The safety pages (safety.rs): files only (can switch on now). Rust answers only while the passcode lock is off,
     // so the lock reads give Node's answer for a lock that is off. Node's GET /api/quarantine also writes a new
     // reviewer's name to the clan roll; Rust works out the same name and writes nothing.
