@@ -56,6 +56,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
 - [gsq-rco-models.md](docs/handoffs/gsq-rco-models.md): GSQ-RCO models and their uncensored versions in the catalogue.
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
+- [making-tools.md](docs/handoffs/making-tools.md): making pictures, clips, sound effects and songs in the Rust brain.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
@@ -152,7 +153,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
 | `brain/src/rent.rs` | Rented GPUs (review area: spends money). |
 | `brain/src/safety.rs`, `secret_box.rs`, `crypto.rs` | Lock, quarantine, sealed secrets. |
-| `brain/src/painter*.rs` | The picture engine's command lines and runs. |
+| `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |
 | `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
 | `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
 

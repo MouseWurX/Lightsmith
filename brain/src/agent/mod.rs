@@ -32,6 +32,7 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod making;
 pub mod pictures;
 pub mod model3d;
 pub mod parts3d;
