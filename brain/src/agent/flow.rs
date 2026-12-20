@@ -1757,7 +1757,7 @@ impl Turn<'_> {
         let hat = h.id();
         let copy = h.label().to_string();
         let now = self.clock.text()?;
-        let mut sys = prompt::with_limits(env, prompt::system_prompt(env, Some(h), &now, Some(&copy)), None, Some(h))?;
+        let mut sys = prompt::with_limits(env, prompt::system_prompt(env, Some(h), &now, Some(&copy), &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), None, Some(h))?;
         if h != prompt::Hat::Reviewer && self.effort.careful() {
             sys.push_str(&format!("\n\n{}", prompt::effort_prompt(self.effort).replace("{{USER}}", &who)));
         }
