@@ -1,0 +1,177 @@
+{
+ "about": "Tool-name map for importing outside agent traces as lessons (word-table training, Models spec word-table-train.md, Lessons step 2). Each outside tool becomes one of the coding tools Lightsmith's agent uses, with its inputs renamed, so the n-grams a model learns are the ones its own jobs read. 'from' names a trace format (pi: the Pi agent's session files, as in the Ergo SWE-smith traces); another harness gets its own block and a reader in table_lessons.py. An arg value is a source field name, '=text' a fixed value, '@cwd' the trace's working folder. The schemas are copied from brain/src/agent/toolbox.json (run_command, read_file, edit_file, write_file); keep them in step when those change.",
+ "set": "coding",
+ "system": "You fix bugs in a code repository. Look at the files, make the smallest change that fixes the issue, and run the tests to check it.",
+ "from": {
+  "pi": {
+   "bash": {
+    "to": "run_command",
+    "args": {
+     "cmd": "=bash",
+     "args": [
+      "=-c",
+      "command"
+     ],
+     "cwd": "@cwd"
+    }
+   },
+   "read": {
+    "to": "read_file",
+    "args": {
+     "path": "path",
+     "line": "offset"
+    }
+   },
+   "edit": {
+    "to": "edit_file",
+    "args": {
+     "path": "path",
+     "edits": "edits"
+    }
+   },
+   "write": {
+    "to": "write_file",
+    "args": {
+     "path": "path",
+     "content": "content"
+    }
+   }
+  }
+ },
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "run_command",
+    "description": "Run a program and see its output.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "cmd": {
+       "type": "string",
+       "description": "The program, like \"git\", \"npm\" or \"python\"."
+      },
+      "args": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Its arguments, one per item."
+      },
+      "cwd": {
+       "type": "string",
+       "description": "Full path of the folder to run it in."
+      },
+      "why": {
+       "type": "string",
+       "description": "One short line: what this is for."
+      }
+     },
+     "required": [
+      "cmd",
+      "cwd"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "read_file",
+    "description": "Read a file.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "path": {
+       "type": "string",
+       "description": "Full file path."
+      },
+      "part": {
+       "type": "integer",
+       "description": "Optional: which part, 1, 2, 3... Default 1."
+      },
+      "find": {
+       "type": "string",
+       "description": "Optional: words to look for; you get the part they are in."
+      },
+      "line": {
+       "type": "integer",
+       "description": "Optional: a line number, like one from an error. You get the lines around it."
+      }
+     },
+     "required": [
+      "path"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "edit_file",
+    "description": "Change part of a file.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "path": {
+       "type": "string",
+       "description": "Full file path."
+      },
+      "find": {
+       "type": "string",
+       "description": "The exact text, copied from the file."
+      },
+      "replace": {
+       "type": "string",
+       "description": "The new text."
+      },
+      "more": {
+       "type": "array",
+       "description": "Optional: more changes, in order, all or none.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "find": {
+          "type": "string"
+         },
+         "replace": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "required": [
+      "path",
+      "find",
+      "replace"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "write_file",
+    "description": "Write a whole file.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "path": {
+       "type": "string",
+       "description": "Full file path."
+      },
+      "content": {
+       "type": "string",
+       "description": "The full file contents."
+      }
+     },
+     "required": [
+      "path",
+      "content"
+     ]
+    }
+   }
+  }
+ ]
+}

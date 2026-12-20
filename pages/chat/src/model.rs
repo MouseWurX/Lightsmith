@@ -625,7 +625,111 @@ pub struct Conversation {
     pub fill: Option<Fill>,
     /// The last reply's speed in this chat.
     pub speed: Option<Speed>,
+    /// Jobs, the job receipt: what a job changed, ran and read, under its answer (by message index).
+    pub receipts: HashMap<usize, Vec<ReceiptItem>>,
+    /// A receipt line's Undo once pressed: its undo id to what the brain said.
+    pub undone: HashMap<String, String>,
+    /// Jobs, the time limit: the running job's clock (started and ends, ms since 1970).
+    pub clock: Option<(u64, u64)>,
     seen_cards: HashSet<String>,
+}
+
+/// One line of a job receipt: a file changed (with its Undo id, when it can be put back), a command run or a page read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReceiptItem { pub kind: String, pub what: String, pub text: String, pub undo: String }
+
+/// The receipt a saved answer carries (`receipt: [{ kind, what, path | text | url, undo }]`).
+pub fn parse_receipt(v: &Value) -> Vec<ReceiptItem> {
+    v.as_array().into_iter().flatten().filter_map(|i| {
+        let kind = s(i, "kind");
+        let text = match kind { "file" => s(i, "path"), "command" => s(i, "text"), "page" => s(i, "url"), _ => return None };
+        Some(ReceiptItem { kind: kind.into(), what: clean(s(i, "what")), text: clean(text), undo: s(i, "undo").into() })
+    }).collect()
+}
+
+/// The receipt's heading: "2 files changed, 1 command run, 1 page read".
+pub fn receipt_summary(items: &[ReceiptItem]) -> String {
+    let n = |k: &str| items.iter().filter(|i| i.kind == k).count();
+    let part = |c: usize, one: &str, many: &str, done: &str| (c > 0).then(|| format!("{} {} {}", c, if c == 1 { one } else { many }, done));
+    [part(n("file"), "file", "files", "changed"), part(n("command"), "command", "commands", "run"), part(n("page"), "page", "pages", "read")]
+        .into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// The time bar's words (job-helps.js clockText).
+pub fn clock_text(ends: u64, now: u64) -> String {
+    let left = ends.saturating_sub(now);
+    let m = left.div_ceil(60_000);
+    if left == 0 { "Time is up for this job".into() } else if m <= 1 { "Under a minute left for this job".into() } else { format!("{} minutes left for this job", m) }
+}
+
+/// file:line in a reply (job-helps.js FILE_LINE): a full Windows or Unix path to a file with an extension, then a
+/// line number. Returns (start byte, end byte, file, line).
+pub fn file_lines(text: &str) -> Vec<(usize, usize, String, u64)> {
+    let mut out = vec![];
+    let b = text.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let win = i + 2 < b.len() && b[i].is_ascii_alphabetic() && b[i + 1] == b':' && b[i + 2] == b'\\';
+        let unix = b[i] == b'/';
+        let prev_ok = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b"_/.:\\-".contains(&b[i - 1]));
+        if !(win || unix) || !prev_ok { i += 1; continue; }
+        // The path runs to the first character a path here can't hold.
+        let mut j = i;
+        while j < b.len() && !(b[j].is_ascii_whitespace() || b"*?\"<>|`()[]".contains(&b[j])) { j += 1; }
+        let span = &text[i..j];
+        // The last ":<digits>" that follows a name with an extension.
+        let mut found = None;
+        for (k, _) in span.match_indices(':').filter(|(k, _)| !(win && *k == 1)) {
+            let digits: String = span[k + 1..].chars().take_while(|c| c.is_ascii_digit()).collect();
+            if digits.is_empty() || digits.len() > 7 { continue; }
+            let file = &span[..k];
+            let name = file.rsplit(['/', '\\']).next().unwrap_or("");
+            let ext_ok = name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && (1..=8).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()));
+            let dirs_ok = if win { file.matches('\\').count() >= 1 } else { file.matches('/').count() >= 2 && !file.contains("//") };
+            if ext_ok && dirs_ok { found = Some((k, digits)); break; }
+        }
+        match found {
+            Some((k, digits)) => {
+                let mut end = i + k + 1 + digits.len();
+                // A ":column" after the line is part of the link.
+                if text[end..].starts_with(':') { let col = text[end + 1..].chars().take_while(|c| c.is_ascii_digit()).count(); if (1..=5).contains(&col) { end += 1 + col; } }
+                out.push((i, end, span[..k].to_string(), digits.parse().unwrap_or(0)));
+                i = end;
+            }
+            None => i = j.max(i + 1),
+        }
+    }
+    out
+}
+
+/// A reply with each file:line outside code made a markdown link to `editor_url` (Jobs, Clickable file:line links).
+pub fn link_file_lines(text: &str, editor: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut fenced = false;
+    for (n, l) in text.split('\n').enumerate() {
+        if n > 0 { out.push('\n'); }
+        if l.trim_start().starts_with("```") { fenced = !fenced; out.push_str(l); continue; }
+        if fenced || l.contains('`') || l.contains("](") { out.push_str(l); continue; }
+        let mut at = 0;
+        for (a, b, file, line) in file_lines(l) {
+            out.push_str(&l[at..a]);
+            let url = editor_url(editor, &file, line);
+            let url = if url == file { format!("file:///{}", file.replace('\\', "/").trim_start_matches('/')) } else { url };
+            out.push_str(&format!("[{}](<{}>)", &l[a..b], url));
+            at = b;
+        }
+        out.push_str(&l[at..]);
+    }
+    out
+}
+
+/// The address a file:line link opens: the editor's own (vscode://file/...:42), or the file itself for "system".
+pub fn editor_url(editor: &str, file: &str, line: u64) -> String {
+    if !["vscode", "cursor", "vscodium"].contains(&editor) { return file.to_string(); }
+    let f = file.replace('\\', "/");
+    let f = f.trim_start_matches('/');
+    let esc: String = f.chars().map(|c| match c { ' ' => "%20".into(), '#' => "%23".into(), '?' => "%3F".into(), '%' => "%25".into(), c => c.to_string() }).collect();
+    format!("{}://file/{}{}", editor, if file.starts_with('/') { format!("/{}", esc) } else { esc }, if line > 0 { format!(":{}", line) } else { String::new() })
 }
 
 /// A saved message's id, whether it was edited, and its earlier versions (oldest first).
@@ -664,7 +768,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, speed: None, seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, speed: None, receipts: HashMap::new(), undone: HashMap::new(), clock: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -722,6 +826,7 @@ impl Conversation {
         self.thinks.clear();
         self.pics.clear();
         self.meta.clear();
+        self.receipts.clear();
         self.fill = None;
         self.speed = None;
         self.reload = false;
@@ -768,6 +873,7 @@ impl Conversation {
             }
             self.push(Kind::Bob, if text.trim().is_empty() { "(Created a file.)" } else { text }, &turn);
             self.keep_meta(m);
+            if let Some(r) = m.get("receipt").map(parse_receipt).filter(|r| !r.is_empty()) { self.receipts.insert(self.chat.msgs.len() - 1, r); }
             if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
         }
         close(&mut self.thinks, &turn, asked, end);
@@ -796,6 +902,12 @@ impl Conversation {
         let t = s(ev, "type");
         match t {
             "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            // Jobs, the time limit: the bar along the bottom while the job runs.
+            "job-clock" if self.mine(ev) => {
+                let at = |k: &str| ev.get(k).and_then(|x| x.as_u64());
+                self.clock = if ev.get("done").and_then(|x| x.as_bool()) == Some(true) { None } else { at("startedAt").zip(at("endsAt")) };
+                return true;
+            }
             "approval" => {
                 let id = s(ev, "id").to_string();
                 // A page that connects is handed the cards still waiting; one already shown isn't added twice.
@@ -886,6 +998,7 @@ impl Conversation {
         }
         // A finished turn is saved with its message ids (Edit, Try again, Delete need them): load it again.
         if t == "done" && self.mine(ev) {
+            self.clock = None;
             self.reload = true;
             // A card still open when its job ends (Stop, an error, the brain moving on) can't be answered any more:
             // close it so it doesn't stay lit and waiting in the chat.
@@ -1354,5 +1467,36 @@ mod tests {
         t.done = true; t.took = Some(Duration::from_secs(45));
         assert_eq!(t.head(start, false), "Reasoned for 45s");
         assert_eq!(took_text(Duration::from_secs(3780)), "1h 3m");
+    }
+
+    #[test]
+    fn job_receipt_clock_and_file_links() {
+        let mut c = Conversation::new("main", true);
+        c.load_history(&json!([
+            { "role": "user", "content": "Add the dates to my notes" },
+            { "role": "assistant", "content": "Added them.", "receipt": [
+                { "kind": "page", "what": "Read", "url": "https://a.example/f" },
+                { "kind": "file", "what": "Wrote", "path": "/home/me/notes.md", "undo": "abc123def456" },
+                { "kind": "file", "what": "Created", "path": "/home/me/f.md" },
+                { "kind": "other" } ] }
+        ]));
+        let r = &c.receipts[&1];
+        assert_eq!(r.len(), 3);
+        assert_eq!(r[1], ReceiptItem { kind: "file".into(), what: "Wrote".into(), text: "/home/me/notes.md".into(), undo: "abc123def456".into() });
+        assert_eq!(receipt_summary(r), "2 files changed, 1 page read");
+        // The time bar comes and goes with this chat's job.
+        assert!(c.on_event(&json!({ "type": "job-clock", "sessionId": "main", "startedAt": 1000, "endsAt": 601_000 })));
+        assert_eq!(c.clock, Some((1000, 601_000)));
+        c.on_event(&json!({ "type": "job-clock", "sessionId": "other", "done": true }));
+        assert!(c.clock.is_some());
+        c.on_event(&json!({ "type": "job-clock", "sessionId": "main", "done": true }));
+        assert_eq!(c.clock, None);
+        assert_eq!((clock_text(601_000, 1000), clock_text(601_000, 560_000), clock_text(601_000, 700_000)), ("10 minutes left for this job".into(), "Under a minute left for this job".into(), "Time is up for this job".into()));
+        // file:line links, outside code only.
+        assert_eq!(file_lines("see /home/me/app/src/main.js:42 and C:\\work\\app\\main.py:7:3."), vec![(4, 31, "/home/me/app/src/main.js".into(), 42), (36, 59, "C:\\work\\app\\main.py".into(), 7)]);
+        assert!(file_lines("at 10:30 in notes.md:4 or /etc:2 or https://x.example/a.js:3").is_empty());
+        assert_eq!(link_file_lines("Look at /home/me/app/main.rs:12 now", "vscode"), "Look at [/home/me/app/main.rs:12](<vscode://file//home/me/app/main.rs:12>) now");
+        assert_eq!(link_file_lines("```\n/home/me/app/main.rs:12\n```", "vscode"), "```\n/home/me/app/main.rs:12\n```");
+        assert_eq!(link_file_lines("C:\\a\\b.py:3", "system"), "[C:\\a\\b.py:3](<file:///C:/a/b.py>)");
     }
 }

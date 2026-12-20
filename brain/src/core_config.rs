@@ -30,7 +30,9 @@ fn set_path(v: &mut Value, key: &str, val: Value) {
 fn view(cfg: &Value, saved: &Value) -> Value {
     let mut m = Map::new();
     for k in KEYS {
-        m.insert(k.to_string(), get_path(cfg, k).cloned().unwrap_or(Value::Null));
+        // Instant file search is on unless switched off, so an unset key reads as on.
+        let unset = if *k == crate::file_index::KEY_ON { Value::Bool(true) } else { Value::Null };
+        m.insert(k.to_string(), get_path(cfg, k).cloned().unwrap_or(unset));
     }
     let shadowed: Vec<&str> = ["gpuVramGB", "maestro"].into_iter().filter(|k| saved.get(*k).is_some()).collect();
     json!({ "config": m, "shadowed": shadowed, "file": "config.json", "appliesAt": "next start" })

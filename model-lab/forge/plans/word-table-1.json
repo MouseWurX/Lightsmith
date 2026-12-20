@@ -1,0 +1,20 @@
+{
+  "run": "word-table-1",
+  "note": "Model 1 of the Models spec word-table-train.md (handoffs issue 52): train only Qwen 4 35B-A3B's word-pair table on the Ergo SWE-smith traces (imported on the card, teacher data), write it into the stock Q4_K_M. Not launched: Models said no rental until the Lab parts land and RunPod is back above the $10 floor; the standing approval covers $4 once RunPod is above $14. Fill full (the BF16 safetensors repo, pinned) and gguf before launch; run fit_only: true first. Card type is the owner's call (spec cost card).",
+  "table_train": {
+    "name": "Qwen4-35B-A3B-wordtable-1",
+    "full": "hf:FILL-ME/Qwen4-35B-A3B-Uncensored-BF16@FILL-ME",
+    "gguf": "hf:MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF:FILL-ME-Q4_K_M.gguf",
+    "traces": "hf:datasets/inference-optimization/Ergo-MXFP4-agentic-traces@cca25e67922aea8fe6cf91740770d919a02ed991",
+    "teacher": true,
+    "settings": { "anchorShare": 0.15, "lr": 0.001, "pull": 0.0001, "maxLen": 16384 },
+    "fit_only": true
+  },
+  "rungs": [],
+  "gpus": ["NVIDIA A100-SXM4-80GB", "NVIDIA A100 80GB PCIe"],
+  "disk_gb": 300,
+  "hours_max": 3,
+  "dollars_max": 4,
+  "rent_minutes": 30,
+  "general_tokens": 0
+}

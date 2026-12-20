@@ -179,7 +179,7 @@ fn home(tag: &str, load_timeout: u64) -> Home {
 }
 
 fn engine(h: &Home, more: &[(&str, &str)]) -> Engine {
-    let facts = Facts { free_ram: 8e9, container_free: f64::INFINITY, total_ram: 16e9, cpus: 8, cpu_model: "Test CPU".into(), arm: false, platform: lightsmith_brain::engine::platform(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: h.root.join("templates") };
+    let facts = Facts { free_ram: 8e9, container_free: f64::INFINITY, total_ram: 16e9, cpus: 8, cpu_model: "Test CPU".into(), arm: false, platform: lightsmith_brain::engine::platform(), caps: Caps::default(), help: None, version: None, container_limit: None, on_battery: false, template_dir: h.root.join("templates") };
     let mut env: Env = more.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
     env.insert("FAKE_RECORD".into(), h.record.to_string_lossy().into());
     env.insert("FAKE_LLAMA_SERVER".into(), "1".into());

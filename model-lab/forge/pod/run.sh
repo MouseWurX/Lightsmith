@@ -388,6 +388,63 @@ PY
 # No teacher, no lessons, no odds, no volume needed: a brain given as hf:<repo>:<path> comes from Hugging Face with the pod's token
 # (private repos too), so the card can be in any data centre, even while another run holds the drive. "rebuild" needs the teacher
 # and is refused here. The pod's whole cost is the llama-server build (~10-15 min) plus the tests.
+# Word-table training (Lightsmith, 14 Dec 2026; Models spec word-table-train.md, handoffs issue 52): train only Qwen 4's
+# word-pair table (per_layer_token_embd), every other weight frozen, and write it into the stock GGUF. plan.table_train:
+#   { name, full: "hf:<repo>[@rev]" (BF16 safetensors), gguf: "hf:<repo>:<file>" (the stock file), traces:
+#     "hf:<dataset repo>@<rev>" (Pi agent traces, imported here) or none when the PC sent a lesson set (in/table-lessons.jsonl,
+#     table-val.jsonl, table-toolsets.json), teacher: true, settings: {anchorShare, lr, pull, maxLen}, fit_only: false }
+# The fit check runs first and stops the run (the pod deletes itself) if one longest-sample step does not fit the card.
+# Nothing else in this script runs for such a plan. Untested on a real card: unproven in our lab, as we have yet to test.
+if [ -n "$(plan ".get('table_train')")" ]; then
+  TT() { plan "['table_train']$1"; }
+  TN=$(TT "['name']"); [ -n "$TN" ] || die "table_train: no name"
+  TW=$W/table/$TN; mkdir -p $TW $OUT/$TN
+  pip install -q "transformers==5.22.1" safetensors 2>&1 | tail -1
+  status table "downloading the full BF16 weights"
+  TF=$(TT ".get('full','')"); case "$TF" in
+    hf:*) R=${TF#hf:}; REV=; case "$R" in *@*) REV="--revision ${R#*@}"; R=${R%@*};; esac
+          HF_TOKEN=$(cat $IN/hf-token 2>/dev/null) hf download "$R" $REV --include "*.json" "*.safetensors" "*.txt" "*.model" "*.jinja" --local-dir $TW/full > $OUT/table-dl.log 2>&1 || die "table_train: could not download $TF"; TF=$TW/full ;;
+    "") die "table_train: no full weights" ;;
+  esac
+  status table "downloading the stock GGUF"
+  TG=$(resolve_in "$(TT ".get('gguf','')")" $TW/stock); [ -f "$TG" ] || die "table_train: the stock GGUF did not download"
+  TL=$IN/table-lessons.jsonl
+  TR=$(TT ".get('traces','')")
+  if [ -n "$TR" ]; then
+    status table "importing the traces"
+    R=${TR#hf:}; R=${R#datasets/}; REV=main; case "$R" in *@*) REV=${R#*@}; R=${R%@*};; esac
+    HF_TOKEN=$(cat $IN/hf-token 2>/dev/null) hf download "$R" --repo-type dataset --revision "$REV" --include "traces/*" --local-dir $TW/traces >> $OUT/table-dl.log 2>&1 || die "table_train: could not download the traces $TR"
+    TEACH=; [ "$(TT ".get('teacher',True)")" = "True" ] && TEACH=--teacher
+    python3 $POD/table_lessons.py --traces $TW/traces --out $TW/lessons --report $OUT/$TN/import-report.json --revision "$REV" --source "hf:$R" $TEACH \
+      $( [ -f $IN/held-out.jsonl ] && echo "--heldout $IN/held-out.jsonl" ) > $OUT/table-import.log 2>&1 || die "table_train: trace import failed (out/table-import.log)"
+    TL=$TW/lessons/lessons.jsonl
+  else
+    [ -f $TL ] || die "table_train: no traces and no lesson set"
+    mkdir -p $TW/lessons; cp $IN/table-lessons.jsonl $TW/lessons/lessons.jsonl; cp $IN/table-val.jsonl $TW/lessons/val.jsonl 2>/dev/null; cp $IN/table-toolsets.json $TW/lessons/toolsets.json 2>/dev/null
+    TL=$TW/lessons/lessons.jsonl
+  fi
+  TS() { plan "['table_train'].get('settings',{}).get('$1',$2)"; }
+  TARGS="--full $TF --gguf $TG --lessons $TL --work $TW --anchor-share $(TS anchorShare 0.15) --lr $(TS lr 0.001) --pull $(TS pull 0.0001) --max-len $(TS maxLen 16384)"
+  for L in $S/llama.cpp/build/bin/libggml-base.so $S/llama.cpp/build/ggml/src/libggml-base.so; do [ -f $L ] && { TARGS="$TARGS --ggml-lib $L"; break; }; done
+  status table "fit check: one longest-sample step"
+  python3 $POD/table_train.py $TARGS --fit-check --report $OUT/$TN/fit-report.json > $OUT/table-fit.log 2>&1 || die "table_train: the fit check failed, so nothing was trained (out/table-fit.log). A bigger card needs the owner's go."
+  if [ "$(TT ".get('fit_only',False)")" = "True" ]; then run_done "fit check passed: $(python3 -c "import json; print(json.load(open('$OUT/$TN/fit-report.json'))['summary'][0])")"; exit 0; fi
+  status table "training the word table"
+  OUTG=$OUT/$TN/$(basename "${TG%.gguf}")-wordtable.gguf
+  python3 $POD/table_train.py $TARGS --out $OUTG --report $OUT/$TN/train-report.json 2>&1 | tee $OUT/table-train.log | grep -E "^(step|progress)" | while read -r k v; do [ "$k" = step ] && status table "$v"; done
+  [ -f $OUTG ] || die "table_train: training ended without the GGUF (out/table-train.log)"
+  python3 - $OUT/$TN "$TN" <<'PY'
+import hashlib,json,os,sys
+d,n=sys.argv[1:3]; files=[]
+for f in sorted(os.listdir(d)):
+    if f.endswith(".gguf"):
+        h=hashlib.sha256(); fp=open(os.path.join(d,f),"rb")
+        for b in iter(lambda: fp.read(1<<24), b""): h.update(b)
+        files.append({"file":f,"bytes":os.path.getsize(os.path.join(d,f)),"sha256":h.hexdigest()})
+json.dump({"name":n,"files":files},open(os.path.join(d,f"{n}-files.json"),"w"),indent=1)
+PY
+  run_done "word table trained: $TN"; exit 0
+fi
 if [ "$(plan ".get('benchmark_only',False)")" = "True" ]; then
   [ -n "$(plan ".get('benchmark')")" ] || die "benchmark_only: plan.benchmark is missing"
   for f in $(plan "['benchmark']['models']" | python3 -c "import json,sys; print(' '.join(m.get('file','') for m in json.load(sys.stdin)))"); do

@@ -44,6 +44,11 @@ pub fn mark_outside(name: &str, text: &str) -> String {
     format!("{OUTSIDE_START}\n{text}\n{OUTSIDE_END}")
 }
 
+/// The tool's own text again, without the outside marks (what job-helps.js receiptAfter reads).
+pub fn unmark(text: &str) -> &str {
+    text.strip_prefix(OUTSIDE_START).and_then(|t| t.strip_prefix('\n')).and_then(|t| t.strip_suffix(OUTSIDE_END)).and_then(|t| t.strip_suffix('\n')).unwrap_or(text)
+}
+
 fn arg<'a>(args: &'a Value, k: &str) -> Option<&'a Value> {
     args.get(k).filter(|v| !v.is_null())
 }
@@ -100,10 +105,26 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
+        // hands.js: `run: ${cmd} ${[].concat(args || []).join(' ')}`.slice(0, 120)
+        "run_command" => {
+            let list: Vec<String> = match args.get("args") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(v) if !js::truthy(Some(v)) => Vec::new(),
+                Some(Value::Array(a)) => a.iter().map(|x| if x.is_null() { String::new() } else { tpl(Some(x)) }).collect(),
+                Some(v) => vec![tpl(Some(v))],
+            };
+            js::slice(&format!("run: {} {}", tpl(args.get("cmd")), list.join(" ")), 120)
+        }
+        // hands.js: `files: ${action} ${[].concat(paths || []).length} item(s)` and `undo files${id ? ' ' + id : ''}`.
+        "convert_file" | "office_read" | "office_make" | "office_edit" => super::office_hand::summary(name, args).unwrap_or_default(),
+        "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
+        "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
+        "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
+        "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "calculate" => super::calc::summary(args),
         "compare_files" => super::compare::summary(args),
@@ -254,11 +275,34 @@ pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
     t == r || t.starts_with(&if r.ends_with(sep) { r.clone() } else { format!("{r}{sep}") })
 }
 
+/// tools.js readableRoots: the read folders, and (1.5.239) the folders ticked for Hands while the Files or Sort Hand
+/// is on.
+/// Bob PR 489 (config.js extraWriteRoots): the folders settings.json adds as "extraWriteRoots", read and written like the
+/// read folders (config.rs `clean` keeps full paths only, at most 30, each resolved to its real path).
+pub(crate) fn extra_write_roots(env: &Env) -> Vec<PathBuf> {
+    env.cfg.get("extraWriteRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()
+}
+
 pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
-    if super::is_true(&env.cfg, "/hands/enabled") {
-        return unsupported("the Hands' folders as readable folders");
+    let os = match env.os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    };
+    let mut all: Vec<String> = env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    if crate::hands::hand_on(&env.cfg, "files", os) || crate::hands::hand_on(&env.cfg, "sort", os) {
+        all.extend(crate::hands::settings(&env.cfg)["folders"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string));
     }
-    Ok(env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect())
+    // Bob PR 489: the extra write folders are readable too (Bob's pyRoots; his own work folders aren't in Lightsmith).
+    all.extend(extra_write_roots(env).iter().map(|p| crate::js::ps(p)));
+    let mut out: Vec<PathBuf> = Vec::new();
+    for a in all {
+        let p = PathBuf::from(a);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    Ok(out)
 }
 
 /// tools.js isSensitive with the secrets limit on (its default).
@@ -302,12 +346,6 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
 
 fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "line").is_some_and(|l| js::number(Some(l)) > 0.0) {
-        return unsupported("read_file around a line (code-map.js linesAround)");
-    }
-    if arg(args, "find").is_some_and(|f| js::truthy(Some(f))) || js::number(arg(args, "part")) > 1.0 {
-        return unsupported("read_file with find or a later part");
-    }
     if super::is_true(&env.cfg, "/docTools") {
         return unsupported("reading documents as text (Read and search documents)");
     }
@@ -335,7 +373,7 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     let meta = match std::fs::metadata(&file) {
         Ok(m) => m,
-        Err(_) => return unsupported("read_file on a path that isn't there (Node's error names the system's code)"),
+        Err(e) => return Ok(Err(sys_err(&e, "stat", &file))),
     };
     if meta.len() > MAX_READ_BYTES {
         return Ok(Err(format!("That file is {} MB, too big to read as text. I read files up to 20 MB.", (meta.len() as f64 / 1048576.0).round())));
@@ -344,21 +382,42 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Ok(b) => b,
         Err(_) => return unsupported("read_file on a file that can't be read"),
     };
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    const DOCS: &[&str] = &["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub", "rtf", "doc", "xls", "ppt"];
-    if buf[..buf.len().min(4096)].contains(&0) || DOCS.contains(&ext.as_str()) {
-        return unsupported("read_file on a document or binary file");
+    let ext = crate::recycle::parse_name(&file).1.trim_start_matches('.').to_lowercase();
+    // doc-text.js DOC_EXT and OLD_EXT.
+    const DOC_EXT: &[&str] = &["docx", "docm", "dotx", "xlsx", "xlsm", "pptx", "ppsx", "odt", "ods", "odp", "epub", "rtf", "pdf"];
+    const OLD_EXT: &[&str] = &["doc", "xls", "ppt"];
+    let is_doc = DOC_EXT.contains(&ext.as_str());
+    let old = OLD_EXT.contains(&ext.as_str());
+    if buf[..buf.len().min(4096)].contains(&0) || (is_doc && ext != "rtf") || old {
+        return Ok(Ok(if is_doc {
+            let who = env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the user");
+            format!("(That's a document, not plain text. To read it, {who} can turn on \"Read and search documents\" in Settings, How Bob works, or the Office documents Hand; say so in one line.)")
+        } else if old {
+            "(That's an old Office file, which needs the Office documents Hand (office_read) to read.)".to_string()
+        } else {
+            "(That looks like a binary file, so I can't read it as text.)".to_string()
+        }));
     }
     let text = String::from_utf8_lossy(&buf).to_string();
-    Ok(Ok(piece_of(&text)?))
+    // Nov 11: straight to an error's file:line (code-map.js linesAround).
+    if js::number(arg(args, "line")) > 0.0 {
+        return Ok(Ok(lines_around(&text, js::number(arg(args, "line")))));
+    }
+    Ok(Ok(super::web::piece_of(&text, arg(args, "part"), arg(args, "find"), MAX_READ, "read_file again with the same path and")))
 }
 
-/// tools.js pieceOf for part 1 with no word to find.
-fn piece_of(text: &str) -> Built<String> {
-    if js::len16(text) <= MAX_READ {
-        return Ok(text.to_string());
-    }
-    unsupported("a file long enough to come in parts")
+/// code-map.js linesAround: 30 lines either side of a line, numbered, the line itself marked >.
+pub(crate) fn lines_around(text: &str, line: f64) -> String {
+    let t = text.replace("\r\n", "\n");
+    let all: Vec<&str> = t.split('\n').collect();
+    let asked = line.floor();
+    let asked = if asked.is_nan() || asked == 0.0 { 1.0 } else { asked };
+    let n = (asked.max(1.0) as usize).min(all.len());
+    let from = n.saturating_sub(30).max(1);
+    let to = all.len().min(n + 30);
+    let w = to.to_string().len();
+    let body = (from..=to).map(|i| format!("{i:>w$}{} {}", if i == n { '>' } else { '|' }, all[i - 1])).collect::<Vec<_>>().join("\n");
+    format!("(Lines {from} to {to} of {}; line {n} is marked >. For more, call read_file with another line.)\n{body}", all.len())
 }
 
 /// tools.js LIST_MAX.
@@ -418,7 +477,7 @@ struct Row {
 }
 
 /// tools.js listRows with the default order (by name).
-fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
+fn list_rows(env: &Env, rows: Vec<Row>, max: usize) -> Built<String> {
     let mut keyed = Vec::new();
     for r in rows {
         let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
@@ -430,23 +489,24 @@ fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
     let shown: Vec<String> = all
         .iter()
         .take(max)
-        .map(|r| {
+        .map(|r| -> Built<String> {
             if r.folder {
-                format!("[folder] {}", r.name)
+                Ok(format!("[folder] {}", r.name))
             } else {
                 let size = if r.size >= 1_000_000 { format!("{:.1} MB", r.size as f64 / 1e6) } else { format!("{} KB", (r.size as f64 / 1024.0).round()) };
-                let day = if r.at != 0 { format!(", {}", ymd(r.at)) } else { String::new() };
-                format!("{} ({size}{day})", r.name)
+                // The file's day in Bob's time zone (listRows day: today({ timeZone })).
+                let day = if r.at != 0 { format!(", {}", env.day(r.at)?) } else { String::new() };
+                Ok(format!("{} ({size}{day})", r.name))
             }
         })
-        .collect();
+        .collect::<Built<_>>()?;
     if shown.is_empty() {
         return Ok("(empty folder)".into());
     }
     Ok(if all.len() > max { format!("{}\n(and {} more not shown: ask with only or sort to narrow it)", shown.join("\n"), all.len() - max) } else { shown.join("\n") })
 }
 
-/// tools.js today for a time in milliseconds: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
+/// tools.js today for a time in milliseconds already moved to local time (Env::day does that): YYYY-MM-DD.
 pub fn ymd(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let z = days + 719_468;
@@ -479,7 +539,10 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         return Ok(Err(SECRET_MSG.into()));
     }
     let want = arg(args, "only").map(|o| tpl(Some(o))).and_then(|o| file_pattern(&o));
-    let Ok(read) = std::fs::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
+    let read = match std::fs::read_dir(&dir) {
+        Ok(r) => r,
+        Err(e) => return Ok(Err(sys_err(&e, "scandir", &dir))),
+    };
     let mut rows = Vec::new();
     for e in read.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
@@ -496,7 +559,7 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
         rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
     }
-    Ok(Ok(list_rows(rows, LIST_MAX)?))
+    Ok(Ok(list_rows(c.env, rows, LIST_MAX)?))
 }
 
 /// The notice board's item words (tools.js itemOf).
@@ -761,6 +824,22 @@ fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
 }
 
 /// saving.js saveFile: whole or not at all (a temp file, then a rename).
+/// A file system error as Node words it ("ENOENT: no such file or directory, stat '/a/b.txt'"), which is what the
+/// tool hands back after "Error: ". The model reads the code; errorHint adds the next step.
+pub fn sys_err(e: &std::io::Error, call: &str, path: &Path) -> String {
+    use std::io::ErrorKind as K;
+    let (code, words) = match e.kind() {
+        K::NotFound => ("ENOENT", "no such file or directory"),
+        K::PermissionDenied => ("EACCES", "permission denied"),
+        K::AlreadyExists => ("EEXIST", "file already exists"),
+        K::IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        K::NotADirectory => ("ENOTDIR", "not a directory"),
+        K::ResourceBusy => ("EBUSY", "resource busy or locked"),
+        _ => ("EIO", "i/o error"),
+    };
+    format!("{code}: {words}, {call} '{}'", path.display())
+}
+
 pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     if let Some(d) = file.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -781,7 +860,7 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, Some("forget" | "remove" | "delete")) {
         return unsupported("remember with action forget");
     }
-    for (on, what) in [("/memoryRecall", "memory banks (Relevant memories only)"), ("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
+    for (on, what) in [("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
         if super::truthy(env.cfg.pointer(on)) {
             return unsupported(what);
         }
@@ -810,7 +889,10 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         }
     }
     let clash = if dropped { Vec::new() } else { clashes(&clean, &before) };
-    let line = format!("- {clean} ({})\n", c.today);
+    let recall = super::recall::recall_on(&env.cfg);
+    let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| tpl(Some(p))).unwrap_or_default();
+    let dated = format!("{clean} ({})", c.today);
+    let line = format!("- {}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");
@@ -836,7 +918,8 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     } else {
         format!(" This may disagree with what I remembered before: {}. Ask {} which is right. If the new one is, call remember again with the same fact and replaces set to the old line, word for word. If both are true, leave them.", clash.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join("; "), super::who(&env.cfg))
     };
-    Ok(Ok(format!("Remembered.{gone}{note}")))
+    let done = if recall && !project.is_empty() { format!("Remembered, in the {} memory bank.", js::trim(&project.replace(['[', ']'], ""))) } else { "Remembered.".into() };
+    Ok(Ok(format!("{done}{gone}{note}")))
 }
 
 /// memory-clash.js keyWords: a line's words of three letters or more, less the dates, tags and common words.
@@ -913,7 +996,7 @@ fn reminder_time(time: &str, date: &str) -> String {
     }
 }
 
-/// zonedToEpoch for UTC (another zone is refused before a turn starts): the wall-clock time in milliseconds.
+/// A wall-clock time read as if it were UTC, in milliseconds (the reminders tool takes off the zone's offset).
 fn utc_epoch(local: &str) -> Option<i64> {
     let m = jsre::first(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})", "", local)?;
     let n = |i: usize| m[i].clone().map(|x| x.1).unwrap_or_default().parse::<i64>().unwrap_or(0);
@@ -967,7 +1050,11 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             if time.is_empty() {
                 return Ok(Err("No time given. A to-do with no set time goes on the notice board (notice_board, action add). For a reminder, give time as local YYYY-MM-DDTHH:mm.".into()));
             }
-            let Some(at) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
+            let Some(wall) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
+            // zonedToEpoch: the wall-clock time in Bob's time zone, its offset taken twice so a change of clocks
+            // between the guess and the answer still lands on the right hour.
+            let guess = wall - env.zone_offset(wall)? * 60_000;
+            let at = wall - env.zone_offset(guess)? * 60_000;
             if at < c.now - 60_000 {
                 return Ok(Err("That time has already passed.".into()));
             }

@@ -53,14 +53,33 @@ So: the fact file keeps the wiki's numbers. Speeds, crew, cargo and fuel are con
 and size need the reader fixed before the install can check them. Re-run after each patch on the computer with the
 game: `python sc_install_rows.py [game folder]`, fetch the wiki to wiki.json, then `python compare.py`.
 
+## Weak-spot quiz: first result (Dec 8, 2026, npc)
+
+Qwen4-35B-A3B Uncensored IQ4_XS on Lamplight, 16K context, effort low, no answer cap; 813 s for 200 answers, median
+1.4 s each. The lookup put the right fact in its top 5 for 100/100.
+
+| | Right |
+|---|---|
+| Alone | 12/100 (6 as first graded, before number words were accepted; two answers thought past 2 minutes and filled the context without answering) |
+| With lookup | 100/100 (95 as first graded: 4 crew answers written in words, now accepted, and the Hurricane "one pilot" answer, which is right because one pilot can fly any ship) |
+
+So the model barely knows ship numbers on its own, and lookup fixes almost all of it. That is the gain the rules ask
+for before a feature may be on.
+
+## Weak-spot quiz (how to run)
+
+pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, full crew, quantum fuel; about 17
+each), seeded from ships.jsonl. The keyword lookup puts the right fact in its top 5 for all 100 (checked here). To
+run: start Lightsmith so its engine launcher has the model loaded in Lamplight, then
+`python run_quiz.py http://127.0.0.1:<port> <model> quiz.jsonl ships.jsonl results.jsonl`. It prints the score
+alone and with lookup per kind. On npc it goes through the npc job queue (the device-steps thread), not a side run.
+
 ## Not done yet (next steps)
 
 1. **Mirror to MouseWurX/lightsmith-plugins only after a release that reads `knowledge`.** Released apps refuse
    unknown manifest keys, so TACCO 0.4.0 would fail to install on them.
-2. **Weak-spot quiz** (approved): about 100 Star Citizen questions with answers from the fact file, asked of the owner's
-   models with and without lookup, on the desktop through Lamplight (through the job queue). Its
-   results decide what to add next (locations, commodities, mechanics) and whether lookup can be on by default.
-3. **Settings switch**: "Look up knowledge" in Settings for `knowledgeLookup`, once the quiz shows a gain.
+2. **Fix the install reader** for shields, hull and length (see the cross-check above).
+3. **More sources** (erkul, cstone, SC Crafter, SCMDB) only after their terms are checked.
 4. **TACCO wiring**: the TACCO thread calls GET /api/knowledge from its page (for example, the current ship's facts).
 5. Refresh facts after each patch: `python3 pages/plugins/tools/sc-knowledge.py --live <out>` where the internet
    reaches the API, then `lightsmith-make-catalog`.

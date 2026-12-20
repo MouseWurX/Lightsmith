@@ -1,5 +1,6 @@
 // Instant file search: a name index of the user's folders, searched fuzzily in milliseconds. Lightsmith's own (Bob had
-// none); off by default ("Instant file search", config.json key `fileSearch`, saved through /api/core/config).
+// none); on by default (owner's rule, Dec 8: a feature that works is on; this one is local, costs nothing and sends
+// nothing out). Switched off with "Instant file search" (config.json `fileSearch: false`, through /api/core/config).
 //
 // - The model searches it with the find_files tool (agent/run_tools.rs), and only sees what the readable folders
 //   (readRoots) let it read, less secret files.
@@ -47,10 +48,15 @@ fn list(cfg: &Value, key: &str) -> Vec<PathBuf> {
     cfg.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(PathBuf::from).collect()
 }
 
+/// Whether Instant file search is on: on unless switched off (`fileSearch: false`).
+pub fn is_on(cfg: &Value) -> bool {
+    cfg.get(KEY_ON) != Some(&Value::Bool(false))
+}
+
 /// The plan for these settings, None while Instant file search is off. The folders are the ones picked (the home
 /// folder when none are), plus each readable folder not already inside one, so the model can find what it may read.
 pub fn plan(cfg: &Value, home_dir: &Path) -> Option<Plan> {
-    if cfg.get(KEY_ON) != Some(&Value::Bool(true)) {
+    if !is_on(cfg) {
         return None;
     }
     let mut roots = list(cfg, KEY_FOLDERS);
@@ -373,8 +379,8 @@ mod tests {
     #[test]
     fn the_plan_follows_the_settings() {
         let home = Path::new("/home/me");
-        assert_eq!(plan(&json!({}), home), None);
-        assert_eq!(plan(&json!({ "fileSearch": "yes" }), home), None);
+        assert_eq!(plan(&json!({ "fileSearch": false }), home), None, "off only when switched off");
+        assert_eq!(plan(&json!({}), home).unwrap().walk.roots, vec![home.to_path_buf()], "on by default");
         let p = plan(&cfg(true), home).unwrap();
         assert_eq!(p.walk.roots, vec![PathBuf::from("/home/me")], "readable folders inside the home folder add nothing");
         assert_eq!(p.save_to, None);

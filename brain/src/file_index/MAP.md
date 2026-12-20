@@ -1,7 +1,7 @@
 # brain/src/file_index: code map
 
 Instant file search: a name index of the user's folders, searched fuzzily in milliseconds. Lightsmith's own (Bob had
-none). Off by default: the config.json key `fileSearch` (Settings, Tools, "Instant file search"), saved through
+none). On by default (`is_on`: on unless the config.json key `fileSearch` is false; owner's rule of 8 Dec 2026) (Settings, Tools, "Instant file search"), saved through
 `POST /api/core/config` and read fresh on every call. Handoff: [docs/handoffs/file-search.md](../../../docs/handoffs/file-search.md).
 
 | File | What it holds |
@@ -23,6 +23,9 @@ Where it plugs in elsewhere:
 | `../core_config.rs` (`KEYS`, `check`) | `fileSearch`, `fileSearchFolders`, `fileSearchSkip` |
 | `../../../ui/settings-catalog.json`, `../../../pages/settings/routes.json` | The three settings rows and where they are saved |
 | `../../../ui/help.md` (`#file-search`) | The Help topic |
+| `../../../ui/src/find.rs`, `../../../app/src/main.rs` | Ctrl+K file results (the route, `limit=6`) |
+| `../../../pages/files/` (`find_tick`, `computer` view) | Files page, "This computer" tab (the route, `limit=100`) |
+| `../../../brain/tests/prompts.rs`, `../../../brain/tests/live.rs` (`without_find_files`) | The Node parity tests check find_files sits right after list_folder, then takes it out (Node has no such tool) |
 
 Tests: in each file (`cargo test -p lightsmith-brain --lib file_index`), on made-up trees; `a_million_names_answer_quickly`
 prints search times on a made-up index of one million names (`-- --nocapture`).

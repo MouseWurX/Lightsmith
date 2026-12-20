@@ -38,7 +38,8 @@ Using Claude, Gemini, Codex or another agent is fine, and so is saying so. Agent
 
 ## The rules that matter most
 
-The full list is in [AGENTS.md](AGENTS.md). In short: new things are off by default until a test shows a gain;
+The full list is in [AGENTS.md](AGENTS.md). In short: a feature is on by default once it works (off only while it waits on a real speed or quality
+result, or when it spends money or sends data out);
 claims without a test say "unproven in our lab, as we have yet to test"; it works on Windows, Mac and Linux or says
 where it doesn't; no emoji.
 

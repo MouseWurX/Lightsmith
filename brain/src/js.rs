@@ -80,6 +80,18 @@ pub fn slice(s: &str, n: usize) -> String {
     }
     out
 }
+/// `s.slice(n)`, counted in UTF-16 units as JavaScript does.
+pub fn slice_from(s: &str, n: usize) -> String {
+    let mut units = 0;
+    let mut out = String::new();
+    for c in s.chars() {
+        if units >= n {
+            out.push(c);
+        }
+        units += c.len_utf16();
+    }
+    out
+}
 /// `s.length` in UTF-16 units.
 pub fn len16(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
