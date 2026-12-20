@@ -927,17 +927,22 @@ mod tests {
             Ok(())
         }
         fn exists(&self, p: &Path) -> bool {
-            self.files.contains_key(&js::ps(p)) || self.dirs.contains_key(&js::ps(p))
+            self.files.contains_key(&key(p)) || self.dirs.contains_key(&key(p))
         }
         fn read(&self, p: &Path) -> Option<String> {
-            self.files.get(&js::ps(p)).cloned()
+            self.files.get(&key(p)).cloned()
         }
         fn mtime_ms(&self, p: &Path) -> Option<f64> {
-            self.files.get(&js::ps(p)).and_then(|t| t.strip_prefix("mtime:")).and_then(|x| x.parse().ok())
+            self.files.get(&key(p)).and_then(|t| t.strip_prefix("mtime:")).and_then(|x| x.parse().ok())
         }
         fn list(&self, d: &Path) -> Option<Vec<String>> {
-            self.dirs.get(&js::ps(d)).cloned()
+            self.dirs.get(&key(d)).cloned()
         }
+    }
+
+    /// The fake's keys use "/", whatever the system running the test joins paths with.
+    fn key(p: &Path) -> String {
+        js::ps(p).replace('\\', "/")
     }
 
     fn ok(out: &str) -> Ran {

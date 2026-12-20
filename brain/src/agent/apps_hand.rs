@@ -1822,7 +1822,8 @@ mod tests {
         let mut m = crate::Machine::test();
         let dir = Path::new("/data/helpers");
         let l = helper_launch("linux", &m, dir, 10, 9);
-        assert_eq!(l.cmd, ["python3", "/data/helpers/bob-apps-linux.py", "--bob-pid", "10", "--bob-parent", "9"]);
+        let script = dir.join("bob-apps-linux.py").display().to_string();
+        assert_eq!(l.cmd, ["python3", script.as_str(), "--bob-pid", "10", "--bob-parent", "9"]);
         assert_eq!(l.body, HELPER_LINUX);
         m.outside_exists = |p| p == Path::new("/usr/bin/python3");
         assert_eq!(helper_launch("linux", &m, dir, 10, 9).cmd[0], "/usr/bin/python3");

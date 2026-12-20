@@ -1537,7 +1537,9 @@ mod tests {
         assert_eq!(inputs_problem(&cx, &json!({ "name": "Cube", "size": 2 }), false), "");
         assert_eq!(inputs_problem(&cx, &json!({ "file": "/home/x/.env" }), false), "it names a file with keys or passwords, which stays off-limits.");
         assert_eq!(inputs_problem(&cx, &json!({ "deep": { "list": ["/data/bob/keys2.txt"] } }), false), "it names Lightsmith's own settings folder, which can't be changed from a chat.");
-        assert_eq!(inputs_problem(&cx, &json!({ "out": "/projects/ro/a.blend" }), false), "it names /projects/ro/a.blend, which is read-only here, and the app doesn't say this tool only reads.");
+        // The path as this system resolves it (D:\projects\ro\a.blend on Windows).
+        let ro = inputs_problem(&cx, &json!({ "out": "/projects/ro/a.blend" }), false);
+        assert!(ro.starts_with("it names ") && ro.contains("a.blend") && ro.ends_with(", which is read-only here, and the app doesn't say this tool only reads."), "{ro}");
         assert_eq!(inputs_problem(&cx, &json!({ "out": "/projects/ro/a.blend" }), true), "");
         assert!(inputs_problem(&cx, &json!({ "code": "import os\nos.system('rm -rf /')" }), false).starts_with("its inputs would "));
     }
