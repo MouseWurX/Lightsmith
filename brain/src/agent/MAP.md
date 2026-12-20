@@ -163,3 +163,5 @@ Done in step 3b: the queue and one job at a time, streaming engine calls with th
 7. **The rest of the turn.** Mid-job messages, borrowing and rented brains, old results tidied in long chats (the chat's older file when a saved chat passes historyKeep is ported; Sum up and carry on and the housekeeper's summary are not), the cat moment, recalled memories and topics, pictures, sessions and presets: each one lifts an `Unsupported` row once it has a recorded case.
 
 Time zone: Env::zone, Env::zone_offset and Env::day (mod.rs) give Bob's time zone for the clock line (flow.rs Clock.offset, zone_label), list_folder's file days and reminder times; zone.rs system_offset_ms reads the system's zone folder. Tests: agent::zone_tests.
+
+- `tool_learn.rs`: Learn from tool errors (tool-learn.js): what fixed a tool last time, on its description, and the scorecard in tool-learning.json.

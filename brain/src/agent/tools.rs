@@ -689,6 +689,8 @@ pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Bui
     let who = &who[1..who.len() - 1];
     let home = serde_json::to_string(&env.home_dir).expect("a string serializes");
     let home = &home[1..home.len() - 1];
+    // tool-learn.js: with "Learn from tool errors" on, each tool carries what fixed it last time.
+    let learned = super::tool_learn::on(&env.cfg).then(|| super::tool_learn::load(&env.home.data_dir));
     names
         .iter()
         .map(|n| {
@@ -699,7 +701,11 @@ pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Bui
             let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", who).replace("{{HOME}}", home);
             let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
             // run_code goes out word for word as the lesson contract writes it, untidied.
-            Ok(if *n == "run_code" { filled } else { tidy_schema(&filled) })
+            let mut out = if *n == "run_code" { filled } else { tidy_schema(&filled) };
+            if let (Some(j), Some(d)) = (&learned, out.pointer("/function/description").and_then(Value::as_str).map(str::to_string)) {
+                out["function"]["description"] = json!(format!("{d}{}", super::tool_learn::learned_line(j, n)));
+            }
+            Ok(out)
         })
         .collect()
 }

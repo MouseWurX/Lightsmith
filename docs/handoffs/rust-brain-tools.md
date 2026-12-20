@@ -103,9 +103,10 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
   quotes is escaped in the tool text; a bare made-file name is found in the output folders (`resolve_mention`).
 - Settings no longer refused: sampling and toolTemp by hand, testSeed (request.rs `sampling_with`), a chat memory size
   picked per brain (flow.rs `picked_ctx`; a stretched long-memory size is not used yet), Send all tools, toolSets off,
-  stepCap, Laptop mode (no battery watch, so it changes nothing), session brains in the Normal session.
-- Still refused here: Quick answers on CPU, sessions other than Normal, Quick follow-ups, Tool learning, loop helpers
-  off, templates and Qwen presets by hand, built-in graphics. Other rows belong to the other parity threads.
+  stepCap, Laptop mode (no battery watch, so it changes nothing), session brains in the Normal session, a chat
+  template picked by hand (the launcher already passes it), Learn from tool errors (agent/tool_learn.rs).
+- Still refused here: Quick answers on CPU, sessions other than Normal, Quick follow-ups, loop helpers
+  off, Qwen presets by hand, built-in graphics (the launcher refuses it too). Other rows belong to the other parity threads.
 
 ## Still to port (in this order unless the owner says otherwise)
 

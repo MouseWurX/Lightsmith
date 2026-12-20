@@ -32,6 +32,7 @@ pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
 pub mod live;
+pub mod tool_learn;
 pub mod prompt;
 pub mod remote;
 pub mod request;
@@ -264,7 +265,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // memory a Low step and the wake load the brain with (flow::low_ctx).
         // Session brains only answer in sessions other than Normal (refused above) or with Quick answers on CPU.
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
-        (on("/toolLearning"), "Tool learning"),
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
@@ -299,7 +299,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
         (set("/loopHelpOn"), "loop helpers switched on for tests"),
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
-        (set("/llamacpp/templates"), "a chat template picked by hand"),
+        // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
         (set("/hands/held"), "the Hands kill switch"),
     ];
