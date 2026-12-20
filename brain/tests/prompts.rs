@@ -56,6 +56,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("moot-code-fix", "the coding hat's handoff lists the files named this turn, an edit result naming the real home folder among them"),
 ];
 
 fn read(p: &Path) -> Value {
