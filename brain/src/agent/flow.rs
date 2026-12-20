@@ -2100,47 +2100,21 @@ impl Turn<'_> {
             self.msgs.push(json!({ "role": "assistant", "content": end, "moot": "minutes" }));
             return Ok(());
         }
-        let tool_text: String = added.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("")).collect::<Vec<_>>().join("\n");
-        // Code was changed this turn: a workbench note "edit_file <path>: <result>" that isn't an error, or the chat's
-        // own edit (moot.js changedCode).
-        let changed_code = changed_code(&tool_text, added);
-        let mut rounds: Vec<Option<String>> = Vec::new();
-        let mut text = self.second_look(1)?;
-        rounds.push(Some(text.clone()));
-        // moot.js runMoot: a fix round by the coding hat when the check found problems in changed code; Extreme checks
-        // the fix again and may fix once more.
-        let max_fix = if self.effort == Effort::Extreme { 2 } else { 1 };
-        let mut i = 0;
-        while i < max_fix && !looks_right(&text) && changed_code && !self.driver.stopped() {
-            let copy = prompt::Hat::Tinker.label();
-            self.driver.event(json!({ "type": "token", "text": format!("\n\n---\n**{copy}, fixing:**\n\n") }));
-            let mut hat_ctx = Ctx::new(&self.text, false);
-            let fixed = self.run_hat(&mut hat_ctx, "tinker", &hats::fix_task(&text))?;
-            self.msgs.push(json!({ "role": "assistant", "content": fixed, "moot": "fix" }));
-            rounds.push(None);
-            if self.effort != Effort::Extreme {
-                break;
-            }
-            text = self.second_look(i + 2)?;
-            rounds.push(Some(text.clone()));
-            i += 1;
-        }
-        let minutes = moot_minutes(&rev, &rounds);
-        self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
-        self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
-        Ok(())
-    }
-
-    /// moot.js runMoot check: the heading, the reviewer's check, and the check in the chat. Returns the check.
-    fn second_look(&mut self, n: usize) -> Built<String> {
         let who = who(&self.env.cfg);
-        self.driver.event(json!({ "type": "token", "text": format!("\n\n---\n**Second look{}:**\n\n", if n > 1 { " (again)" } else { "" }) }));
+        let tool_text: String = added.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("")).collect::<Vec<_>>().join("\n");
+        self.driver.event(json!({ "type": "token", "text": "\n\n---\n**Second look:**\n\n" }));
         let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
         if jsre::test(r"corrected answer:", "i", &text) {
             return unsupported("a reviewer's corrected answer (moot.js offTopicFix and weakFix, and the answer it replaces)");
         }
-        Ok(text)
+        if !looks_right(&text) && (tool_text.contains("edit_file") || tool_text.contains("write_file") || used.iter().any(|n| n == "edit_file" || n == "write_file")) {
+            return unsupported("the workbench copy's fix round after the check (code changed this turn)");
+        }
+        let minutes = moot_minutes(&rev, &text);
+        self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
+        self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
+        Ok(())
     }
 
     /// Replies the job has made so far, plus each review at its most (solo-effort.js spent), and what is left.
@@ -2384,38 +2358,13 @@ fn not_happy(text: &str) -> String {
     }
 }
 
-/// moot.js mootMinutes: each check and fix round in order, then the result (no corrected answer: refused before this).
-fn moot_minutes(rev: &str, rounds: &[Option<String>]) -> String {
-    // Bob's words with the house pairs applied (house.rs): the first reviewer's name goes with "Moot over", the rest
-    // read as the plain role names.
-    let words: Vec<String> = rounds
-        .iter()
-        .enumerate()
-        .map(|(i, r)| match r {
-            Some(t) => {
-                let v = if looks_right(t) { "looks right" } else if jsre::test("needs fixes", "i", t) { "needs fixes" } else { "no clear verdict" };
-                if i == 0 { v.to_string() } else { format!("{rev} checked: {v}") }
-            }
-            None => format!("{} fixed what was found", prompt::Hat::Tinker.label()),
-        })
-        .collect();
-    let last = rounds.iter().rev().flatten().next();
-    let end = match (rounds.last(), last) {
-        (Some(None), _) => "Result: fixes made, not reviewed again (Extreme effort reviews them).".to_string(),
-        (_, Some(t)) if looks_right(t) => "Result: checked, nothing open.".to_string(),
-        _ => "Result: not finished. The review's points above are still open.".to_string(),
-    };
-    js::trim(&format!("**Second look done:** {}. {end}", words.join(" \u{b7} "))).to_string()
-}
-
-/// moot.js changedCode: a workbench note "edit_file <path>: <result>" that isn't an error, or the chat's own edit
-/// that didn't fail.
-fn changed_code(tool_text: &str, added: &[Value]) -> bool {
-    // JS: /\b(?:edit_file|write_file)\b[^|\]]*?:\s*(?!Error|.*said no)/
-    let note = jsre::test(r"\b(?:edit_file|write_file)\b[^|\]]*?:\s*(?!Error|.*said no)", "", tool_text);
-    note || added.iter().any(|m| {
-        m["role"] == "tool" && matches!(m.get("tool_name").and_then(Value::as_str), Some("edit_file" | "write_file")) && !jsre::test(r"^Error|said no", "i", m["content"].as_str().unwrap_or(""))
-    })
+/// moot.js mootMinutes for the one check this port makes (no fix round, no corrected answer).
+fn moot_minutes(rev: &str, text: &str) -> String {
+    let ok = looks_right(text);
+    let verdict = if ok { "looks right" } else if jsre::test("needs fixes", "i", text) { "needs fixes" } else { "no clear verdict" };
+    let _ = rev;
+    let end = if ok { "Result: checked, nothing open.".to_string() } else { "Result: not finished. The review's points above are still open.".to_string() };
+    js::trim(&format!("**Second look done:** {verdict}. {end}")).to_string()
 }
 
 /// moot.js mootOpening: `base` is how long the chat was before the turn. The draft and the check are on the main brain

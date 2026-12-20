@@ -150,11 +150,6 @@ pub fn check_task(turn_text: &str, user: &str) -> String {
     format!("{head}{}", words::CHECK_TASK)
 }
 
-/// moot.js fixTask: the coding hat's job after the check found problems in changed code.
-pub fn fix_task(review: &str) -> String {
-    format!("Your reviewer copy checked your changes and found problems:\n{review}\n\nFix the real ones the same careful way (read first, small steps, check each). Then report honestly: what's fixed, what isn't, and what you ran. If you disagree with a point, say why in one line.")
-}
-
 /// solo-effort.js doneNote.
 pub fn done_note(ledger: &str) -> String {
     if ledger.is_empty() {

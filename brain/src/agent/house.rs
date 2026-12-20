@@ -49,8 +49,6 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
-    // flow.rs moot_minutes: a fix round that Extreme didn't check again.
-    ("Result: fixes made; Bobby Tables hasn't checked them again (Extreme effort does).", "Result: fixes made, not reviewed again (Extreme effort reviews them)."),
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),

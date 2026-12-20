@@ -6730,63 +6730,6 @@
         }
       ]
     },
-    "moot-code-fix": {
-      "settings": {
-        "userName": "Sam",
-        "models": {
-          "bob": "qwen3.6:27b",
-          "tinker": "qwen3-coder:30b"
-        },
-        "projects": {
-          "Calc": "<HOME>/home/Documents/calc"
-        }
-      },
-      "files": {
-        "Documents/calc/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
-      },
-      "turns": [
-        {
-          "text": "Fix add() in ~/Documents/calc/app.js so it adds.",
-          "effort": "high",
-          "approve": "all"
-        }
-      ],
-      "replies": [
-        {
-          "tool_calls": [
-            {
-              "id": "call_e",
-              "name": "edit_file",
-              "arguments": {
-                "path": "~/Documents/calc/app.js",
-                "find": "return a - b;",
-                "replace": "return a + b;"
-              }
-            }
-          ]
-        },
-        {
-          "content": "Fixed: add() in ~/Documents/calc/app.js subtracted because line 2 said `return a - b;`. It now says `return a + b;`, so add(2, 3) gives 5. Nothing else in the file changed, and the export is the same, so callers keep working."
-        },
-        {
-          "content": "Needs fixes: the answer claims add(2, 3) gives 5 but nothing was run to show it."
-        },
-        {
-          "tool_calls": [
-            {
-              "id": "call_r",
-              "name": "read_file",
-              "arguments": {
-                "path": "~/Documents/calc/app.js"
-              }
-            }
-          ]
-        },
-        {
-          "content": "Checked the file again: line 2 now reads `return a + b;`. I did not run it, so add(2, 3) giving 5 is from reading the code, not a run."
-        }
-      ]
-    },
     "repo-work": {
       "settings": {
         "userName": "Sam",
