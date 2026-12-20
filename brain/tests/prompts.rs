@@ -28,6 +28,20 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-recipe", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
+    ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
+    ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
+    ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
+    ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
@@ -140,8 +154,8 @@ impl Driver for Replay<'_, '_> {
     fn sticky(&self) -> Vec<String> {
         self.sticky.groups()
     }
-    fn keep_groups(&mut self, used: &[String]) {
-        self.sticky.keep(used);
+    fn keep_groups(&mut self, used: &[String], turns: u32) {
+        self.sticky.keep(used, turns);
     }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
@@ -191,6 +205,22 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
     Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
 }
 
+/// Lightsmith's own find_files (Instant file search, on by default) is offered right after list_folder; Node has no such
+/// tool. It is checked to sit there, then taken out, so the rest of the request is compared with Node's byte for byte.
+fn without_find_files(g: &Value) -> Result<Value, String> {
+    let Some(tools) = g.get("tools").and_then(Value::as_array) else { return Ok(g.clone()) };
+    let name = |t: &Value| t["function"]["name"].as_str().unwrap_or("").to_string();
+    let Some(at) = tools.iter().position(|t| name(t) == "find_files") else { return Ok(g.clone()) };
+    if let Some(lf) = tools.iter().position(|t| name(t) == "list_folder") {
+        if lf + 1 != at {
+            return Err(format!("find_files is tool {at}, not right after list_folder ({lf})"));
+        }
+    }
+    let mut out = g.clone();
+    out["tools"].as_array_mut().unwrap().remove(at);
+    Ok(out)
+}
+
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
     replay_case_as(file, default_clock, false)
@@ -201,6 +231,11 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
 fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
     let mut case = read(file);
     if qwen4 {
+        // Only a Qwen recording is run again as Qwen 4: other families' tool sets differ (tools.rs tool_set).
+        let model = case["settings"]["models"]["bob"].as_str().unwrap_or("").to_string();
+        if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
+            return Ok((0, 0));
+        }
         case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
     }
     let name = case["case"].as_str().unwrap_or("?").to_string();
@@ -223,7 +258,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         recalled: String::new(),
         machine: None,
     };
-    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into(), offset: None };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();
     let chats = case["chats"].as_array().cloned().unwrap_or_default();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
@@ -247,6 +282,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                 if qwen4 {
                     qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     matched += 1;
@@ -383,7 +419,7 @@ fn unported_settings_and_groups_are_refused() {
     let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
     let run = |e: &Env, text: &str| {
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(e, Vec::new(), text, "low", &mut script, &mut clock).map(|(sent, _)| sent.len()).map_err(|e| e.to_string())
     };
     assert_eq!(run(&env(cfg.clone()), "Hello Bob"), Ok(1));
@@ -391,9 +427,25 @@ fn unported_settings_and_groups_are_refused() {
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
     assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
+    // Read what you were given is ported too.
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
-    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
+    assert_eq!(run(&env(read_first), "Hello Bob"), Ok(1));
+    // The Run, Files and Office Hands and working without asking are ported; another Hand is refused by name.
+    let mut run_hand = cfg.clone();
+    run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
+    assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
+    // The Office Hand is ported too; its line needs the computer's details (the Hands folders), which this test has not.
+    let mut office_hand = run_hand.clone();
+    office_hand["hands"]["office"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(office_hand.clone()), "Hello Bob"), Ok(1));
+    assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
+    let mut sort_hand = run_hand.clone();
+    sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Run programs and scripts, and Office documents".into()));
+    let mut free = run_hand;
+    free["hands"]["free"] = Value::Bool(true);
+    assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
@@ -415,7 +467,7 @@ fn a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk() {
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_board", "name": "notice_board", "arguments": { "action": "read" } }] }), serde_json::json!({ "content": "Still the bike." })];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_board", "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike" })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What is on my board?", "low", &mut script, &mut clock).expect("the turn runs");
     assert_eq!(sent.len(), 2);
     let first = |b: &Value| b["messages"][1]["content"].as_str().unwrap_or("").chars().take(12).collect::<String>();
@@ -444,13 +496,13 @@ fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
     ];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": a }), serde_json::json!({ "role": "tool", "tool_call_id": "call_b", "content": b })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, Vec::new(), "Check my board.", "low", &mut script, &mut clock).expect("the turn runs");
     let last = sent.last().expect("sent").to_string();
     assert!(last.contains("set aside to fit the chat memory"), "the older result is set aside");
     assert!(!last.contains("alpha alpha"));
     assert!(last.contains("bravo bravo"), "the latest result stays");
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_a", "name": "notice_board", "arguments": { "action": "read" } }] })];
     let mut script = Script { replies: &replies, next: 0, results: vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": "huge ".repeat(30000) })] };
     let err = flow::replay(&env, Vec::new(), "Read my board.", "low", &mut script, &mut clock).map(|_| ()).unwrap_err().to_string();
@@ -468,7 +520,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let run = |cfg: Value| {
         let env = Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         let (sent, _) = flow::replay(&env, Vec::new(), "Hello Bob", "low", &mut script, &mut clock).expect("the turn runs");
         sent[0]["max_tokens"].clone()
     };
@@ -479,7 +531,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// A small memory where the system prompt and tools take most of it (8K, found on the desktop Dec 7): a trim keeps the
 /// recent exchanges that fit in what is left, never the whole history, and the request still fits.
 #[test]
 fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
@@ -491,7 +543,7 @@ fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
     let words = "word ".repeat(60); // about 100 tokens a message
     let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
     let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
     let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
     let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
@@ -519,7 +571,7 @@ fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_
     let answer = skills::tool_answer(&home, "physics").unwrap();
     let run = |cfg: &Value, text: &str, effort: &str, replies: &[Value], results: Vec<Value>| {
         let mut script = Script { replies, next: 0, results };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(&env(cfg.clone()), Vec::new(), text, effort, &mut script, &mut clock).expect("the turn runs").0
     };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_skill", "name": "use_skill", "arguments": { "name": "physics" } }] }), serde_json::json!({ "content": "About 9.8 m/s^2." })];

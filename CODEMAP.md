@@ -24,7 +24,7 @@ detail; this file links them all.
 - [pages/settings/MAP.md](pages/settings/MAP.md): Settings page.
 - [pages/tools/MAP.md](pages/tools/MAP.md)
 - [shell/MAP.md](shell/MAP.md)
-- [tools/npc-queue/MAP.md](tools/npc-queue/MAP.md)
+- [tools/job-queue/MAP.md](tools/job-queue/MAP.md)
 - [ui/src/MAP.md](ui/src/MAP.md): Lightsmith UI (design system).
 
 ## Handoffs
@@ -33,25 +33,33 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
+- [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
+- [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
+- [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
 - [files-page.md](docs/handoffs/files-page.md): Files page.
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
+- [word-table.md](docs/handoffs/word-table.md): word-table-only training for Qwen 4 (handoffs issues 52 and 65): Lab job, Forge plan, trace import, export, held-out compare, model 1b on this machine (freed rows through ple2).
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
+- [gsq-rco-models.md](docs/handoffs/gsq-rco-models.md): GSQ-RCO models and their uncensored versions in the catalogue.
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
-- [npc-queue.md](docs/handoffs/npc-queue.md): npc job queue and runner.
+- [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
+- [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
+- [plain-wording.md](docs/handoffs/plain-wording.md): plain wording (no Bob flavour in the prompt, minutes or window).
 - [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
 - [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
 - [run-lineage.md](docs/handoffs/run-lineage.md): Lab run comparison with lineage, and the lesson ledger.
@@ -61,6 +69,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
 - [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
 
@@ -75,7 +84,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
 | `app/src/host.rs` | Finds a running brain or starts Bob's brain program, and stops it on close. |
 | `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
-| `ui/src/tokens.rs` | Design tokens: type scale, colour roles, spacing, radii. |
+| `ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
 | `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
 | `ui/src/icons.rs`, `ui/line-icons.js` | Line icons, drawn from one shared file. |
 | `ui/src/screens.rs`, `ui/settings-catalog.json` | The settings window and first-run setup screens; every Bob setting mapped to its section and new wording. |
@@ -135,6 +144,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
 | `brain/src/chats*.rs`, `history.rs`, `chat_*.rs` | Chats, history, search, pins, export and chat writes. |
 | `brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
+| `brain/data/catalog.json` | The shipped model catalogue: pinned files (link at an exact commit, bytes, sha256), fit and licence. Split models use `gguf-part-N` with `saveAs`, so a shared table (n-gram, Engram) is saved under each build's own shard name. GSQ-RCO entries: [docs/handoffs/gsq-rco-models.md](docs/handoffs/gsq-rco-models.md). |
 | `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
 | `brain/src/voice*.rs`, `runner.rs` | Speech in and out. |
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
@@ -151,7 +161,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
 | `cloud/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
 | `model-lab/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
-| `tools/npc-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
+| `tools/job-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
 
 ## Repository
 
@@ -160,6 +170,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `AGENTS.md` | The rules for everyone (CLAUDE.md and GEMINI.md point here). |
 | `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
+| `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

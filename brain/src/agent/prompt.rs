@@ -78,6 +78,10 @@ pub fn about(env: &Env) -> String {
 pub fn memory(env: &Env) -> String {
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
     let m = strip_from_tags(&read_text(&file));
+    // 1.5.79: with Relevant memories only on, the instructions keep only the [always] lines; the rest come per message.
+    if super::recall::recall_on(&env.cfg) {
+        return super::recall::always_text(&m);
+    }
     if js_len(&m) > 4000 {
         js_tail(&m, 4000).to_string()
     } else {
@@ -106,25 +110,28 @@ fn strip_from_tags(t: &str) -> String {
     }
 }
 
-/// persona.js systemPrompt, with no personality dials (check_settings refuses them).
+/// persona.js systemPrompt without Bob's flavour (house.rs persona edits: no backstory jokes, pun names, workspace, cat,
+/// look or pet words). Personality dials and the cat's name are never read: Lightsmith has neither.
 pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>) -> String {
     let cfg = &env.cfg;
     let backstory = backstory(env);
     let about = about(env);
-    let cat = cfg.get("catName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(words::DEFAULT_CAT);
     let core = replace_first(words::CORE, "{{BACKSTORY}}", if backstory.trim().is_empty() { words::DEFAULT_BACKSTORY } else { backstory.trim() });
     let core = replace_first(&core, "{{ABOUT}}", &if about.is_empty() { String::new() } else { format!("{} ", about.trim()) });
-    let core = replace_first(&core, "{{CAT}}", cat);
     let mut parts = vec![core];
     if hat.is_none() {
         parts.push(words::LOOK_DEFAULT.to_string());
     }
     parts.push(match hat {
-        Some(Hat::Reviewer) => words::HAT_REVIEWER.replacen("{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()), 1),
+        Some(Hat::Reviewer) => words::HAT_REVIEWER.to_string(),
         None => words::FRONT_DESK.to_string(),
     });
     parts.push(format!("Current date and time for {{{{USER}}}}: {now}."));
-    let text = parts.join("\n\n").replace("{{USER}}", &who(cfg));
+    // The edits go on before the markers are filled, so a user's name never stops them matching.
+    let text = super::house::persona(&parts.join("\n\n"));
+    let text = replace_first(&text, "{{CAT}}", words::DEFAULT_CAT);
+    let text = replace_first(&text, "{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()));
+    let text = text.replace("{{USER}}", &who(cfg));
     let memory = memory(env);
     // Node names the user here as the setting holds it (`user` with a default of "the user" only when it is unset).
     let user = match cfg.get("userName").and_then(Value::as_str) {
@@ -139,26 +146,34 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, plans, house style, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands, cloud helpers and rented brains are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
     let mut prompt = prompt;
     let fill = |s: &str| s.replace("{{WHO}}", &who).replace("{{PC}}", env.os.computer_word());
-    // The Hands line only when a Hand group is added, or for hats (Hands are all off here).
-    if desk.is_none() {
-        prompt += &fill(words::HANDS_REAL_LINE_HAT);
+    // hands.js handsPrompt: the Hands line only when a Hand group is added, or for hats and the start of a chat.
+    let hands_line = desk.is_none_or(|g| super::tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| g.has(id))));
+    if hands_line {
+        prompt += &super::hands_run::hands_prompt(env, hat.is_some())?;
     }
     if let Some(groups) = desk {
+        // brain-words.js realPcPrompt: the Apps hand's own reason it is off (refused by check_settings when on).
         let pc = if cfg.get("userName").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { words::REAL_PC_HANDS_OFF } else { words::REAL_PC_HANDS_OFF_NO_NAME };
-        prompt += &fill(pc);
+        let os = match env.os {
+            super::Os::Win => "win",
+            super::Os::Mac => "mac",
+            super::Os::Linux => "linux",
+        };
+        let off_text = if pc == words::REAL_PC_HANDS_OFF { "Hands are off in Settings. {{WHO}} can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." } else { "Hands are off in Settings. The user can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." };
+        prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
         prompt += &groups.toolbox_prompt();
     }
     // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).
     if super::run_tools::web_on(cfg) {
         prompt += &format!("\n\n{}", words::LINK_PROMPT);
     } else {
-        prompt += &super::house::reword(&fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK }));
+        prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
     }
     // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
     // ask_specialist (Qwen), so its lines go; Qwen also hides pick_session, so no session line.
@@ -166,10 +181,16 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         if groups.hides("ask_specialist") {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
         }
+        // Every family hides pick_session in Lightsmith until sessions are ported (tools.rs tool_set), so no session line.
         if !groups.hides("pick_session") {
             return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
         }
     }
+    // plan.js planPrompt: front desk only, and nothing while Plan before big jobs is off.
+    if desk.is_some() && super::is_true(cfg, "/planFirst") {
+        prompt += "\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.";
+    }
+    prompt += &house_style_prompt(cfg.get("houseStyle"), &who);
     let desk_on = hat.is_none();
     let can = env.can;
     if let Some(groups) = desk {
@@ -184,7 +205,8 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     // Switches Bob may offer that are off (setup-offer.js switchesOff), less Web search, which has its own line.
     if desk_on && tools::offer_needed(env) {
         let off = tools::switches_off(env);
-        let names: Vec<String> = off.iter().filter(|k| k.key != "web").map(|k| k.name.clone()).collect();
+        // Hands, when the Hands line is in, already have their own line saying so.
+        let names: Vec<String> = off.iter().filter(|k| k.key != "web" && !(hands_line && k.key.starts_with("hand:"))).map(|k| k.name.clone()).collect();
         let hand_names: Vec<&str> = names.iter().filter_map(|n| n.strip_prefix("Let Bob use Hands, ")).collect();
         let mut off_names: Vec<String> = names.iter().filter(|n| !n.starts_with("Let Bob use Hands, ")).cloned().collect();
         if !hand_names.is_empty() {
@@ -200,13 +222,39 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     let missing: Vec<&str> = [(!can.pictures, "make pictures"), (!can.video, "make video clips"), (!can.music, "make music"), (!can.sfx, "make sound effects"), (!can.hearing, "hear voice input")].into_iter().filter(|(m, _)| *m).map(|(_, s)| s).collect();
     if desk_on && !missing.is_empty() {
         let hearing = if missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
-        return Ok(format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", ")));
+        return Ok(super::house::reword(&format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", "))));
     }
-    Ok(prompt)
+    Ok(super::house::reword(&prompt))
+}
+
+/// house-style.js houseStylePrompt: the defaults to use when a request doesn't say, or "" when nothing is set. The
+/// tool defaults (applyHouseStyle) wait for the picture, clip, music and sound tools.
+pub fn house_style_prompt(hs: Option<&Value>, user: &str) -> String {
+    let c = crate::config::clean_house_style(hs);
+    let describe = |o: &serde_json::Map<String, Value>| -> String {
+        o.iter()
+            .map(|(k, v)| match (k.as_str(), v) {
+                ("seconds", v) => format!("{} seconds", crate::js::string(Some(v))),
+                ("vocals", Value::String(x)) if x == "lyrics" => "with lyrics".into(),
+                ("morning" | "afternoon" | "evening" | "night", Value::String(x)) => format!("{k} = {x}"),
+                (_, Value::String(x)) => x.clone(),
+                _ => String::new(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let parts: Vec<String> = [("music", "music"), ("pictures", "pictures"), ("video", "clips"), ("sfx", "sound effects"), ("times", "times of day")]
+        .into_iter()
+        .filter_map(|(g, name)| c.get(g).and_then(Value::as_object).map(|o| format!("{name}: {}", describe(o))))
+        .collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!("\n\n{user}'s house style, for when a request doesn't say (use it instead of asking, and say which defaults you used): {}. Anything {user} says in the request wins.", parts.join("; "))
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).
-fn mentions_word(line: &str, phrase: &str) -> bool {
+pub(crate) fn mentions_word(line: &str, phrase: &str) -> bool {
     let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
     let mut from = 0;
     while let Some(i) = line[from..].find(phrase) {
@@ -257,12 +305,12 @@ pub fn solo_prompt(e: Effort, user: &str) -> String {
 }
 
 /// The turn note (brain-run-on.js turnNote): the time read at the start of the turn, then the extras, each after a
-/// blank line. No meanwhile line, preset, guest note, job helpers or cat: check_settings and flow.rs refuse the
-/// settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
+/// blank line, the Jobs helpers' lines last. No meanwhile line, preset, guest note or cat: check_settings and flow.rs
+/// refuse the settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
 pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) -> String {
     let who = who(&env.cfg);
     let effort_line = if solo { solo_prompt(effort, "{{USER}}") } else { effort_prompt(effort).to_string() };
-    let extras: String = [state.to_string(), effort_line].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
+    let extras: String = [state.to_string(), effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
     format!("Current date and time for {who}: {now}.{extras}")
 }
 

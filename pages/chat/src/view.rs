@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -57,6 +57,9 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     if p.dictating || p.reading() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
     for a in acts {
         match a {
+            Act::OpenFile(f) => { if let Err(e) = open::that_detached(&f) { p.note = Some((format!("Couldn't open {}: {}", f, e), true)); } }
+            Act::UndoReceipt(id) => p.undo_receipt(&id, cx),
+            Act::StopAfter => p.stop_after(cx),
             Act::Size(n) => p.set_size(n, cx),
             Act::Dictate => p.dictate(cx),
             Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
@@ -191,8 +194,9 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let can_speak = p.can_speak();
     let menus: HashMap<usize, Vec<MenuAct>> = (0..p.conv.chat.msgs.len()).map(|i| (i, p.conv.menu(i, can_speak))).filter(|(_, m)| !m.is_empty()).collect();
     let latest = p.conv.latest_answer();
+    let links = p.file_links.then(|| p.editor.clone());
     let ChatPage { conv, md, editing, confirm_delete, .. } = p;
-    let model::Conversation { chat, thinks, cards, pics, meta, .. } = conv;
+    let model::Conversation { chat, thinks, cards, pics, meta, receipts, undone, .. } = conv;
     ScrollArea::vertical().id_salt("chat-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let width = ui.available_width().min(820.0);
@@ -213,8 +217,11 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                                     if m.kind == Kind::You { you(ui, &m.text, pics.get(i).copied().unwrap_or(0)); }
                                     else if m.text.trim().is_empty() {
                                         if busy && *i + 1 == chat.msgs.len() { ui.label(RichText::new("Working").size(SMALL).color(t.muted)); }
+                                    } else if let (true, Some(ed)) = (m.kind == Kind::Bob, links.as_deref()) {
+                                        markdown(ui, md, &model::link_file_lines(&m.text, ed));
                                     } else { markdown(ui, md, &m.text); }
                                     if let Some(x) = meta.get(i) { history_marks(ui, x, m.kind == Kind::You); }
+                                    if let Some(r) = receipts.get(i) { receipt(ui, *i, r, undone, acts); }
                                 }).response;
                                 if let Some(list) = menus.get(i) {
                                     let near = ui.rect_contains_pointer(r.rect.expand2(Vec2::new(0.0, 36.0)));
@@ -234,6 +241,40 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         }
         if stick { ui.scroll_to_cursor(Some(Align::BOTTOM)); }
     });
+}
+
+/// Jobs, the job receipt: what the job did, under its answer, with Open for a file and Undo while it can be put back.
+fn receipt(ui: &mut Ui, i: usize, items: &[model::ReceiptItem], undone: &HashMap<String, String>, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_CONTROL))
+        .inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                if let Some(img) = icon(ui.ctx(), "check", ICON_SMALL, t.muted) { ui.add(img); }
+                ui.label(strong("What this job did", SMALL).color(t.text));
+                ui.label(RichText::new(model::receipt_summary(items)).size(SMALL).color(t.muted));
+            });
+            for (k, it) in items.iter().enumerate() {
+                ui.push_id(("receipt", i, k), |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&it.what).size(SMALL).color(t.muted));
+                        match it.kind.as_str() {
+                            "page" => { ui.hyperlink_to(RichText::new(&it.text).size(SMALL), &it.text); }
+                            _ => { ui.label(RichText::new(&it.text).size(SMALL).monospace().color(t.text)); }
+                        }
+                        if it.kind == "file" {
+                            if button(ui, Btn::Ghost, None, "Open").on_hover_text("Open the file in its usual app").clicked() { acts.push(Act::OpenFile(it.text.clone())); }
+                            if !it.undo.is_empty() {
+                                match undone.get(&it.undo) {
+                                    Some(said) => { ui.label(RichText::new(said).size(CAPTION).color(t.muted)); }
+                                    None => if button(ui, Btn::Ghost, None, "Undo").on_hover_text("Put the file back as it was before this job, if it hasn't changed since").clicked() { acts.push(Act::UndoReceipt(it.undo.clone())); },
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+        });
 }
 
 /// "Edited" and the earlier versions of a saved message.
@@ -363,7 +404,19 @@ fn think_panel(ui: &mut Ui, turn: &str, th: &Think, now: Instant, plain: bool, a
                     (RowKind::Wait, None) => ("hand", t.accent),
                     (RowKind::Wait, Some(true)) => ("check", t.success),
                     (RowKind::Wait, Some(false)) => ("close", t.danger),
+                    (RowKind::Thought, _) => ("thought", t.muted),
                 };
+                // The model's reasoning, in full: the panel grows to fit it (no height cap, no inner scroll box).
+                if r.kind == RowKind::Thought {
+                    ui.horizontal_top(|ui| {
+                        if let Some(img) = icon(ui.ctx(), name, ICON_SMALL, color) { ui.add(img); }
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new("Reasoning").size(CAPTION).color(t.muted));
+                            ui.add(egui::Label::new(RichText::new(r.text.trim()).size(SMALL).italics().color(t.muted)).wrap().selectable(true));
+                        });
+                    });
+                    continue;
+                }
                 ui.horizontal_top(|ui| {
                     if let Some(img) = icon(ui.ctx(), name, ICON_SMALL, color) { ui.add(img); }
                     let text = if r.kind == RowKind::Draft { r.text.trim() } else { r.text.as_str() };
@@ -529,6 +582,17 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     if let Some((text, bad)) = &p.note {
         line(ui, if *bad { "warning" } else { "bell" }, text, if *bad { t.danger } else { t.muted });
     }
+    // Jobs, the time limit: a thin bar for the running job, with the minutes left.
+    if let Some((from, ends)) = p.conv.clock {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        let used = (now.saturating_sub(from) as f32 / ends.saturating_sub(from).max(1) as f32).clamp(0.0, 1.0);
+        let words = model::clock_text(ends, now);
+        ui.horizontal(|ui| {
+            ui.add(egui::ProgressBar::new(used).desired_width(160.0).desired_height(4.0)).on_hover_text(&words);
+            ui.label(RichText::new(&words).size(CAPTION).color(t.muted));
+        });
+        ui.ctx().request_repaint_after(Duration::from_secs(5));
+    }
     Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
         .inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -563,6 +627,7 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if p.conv.busy() {
                         if button(ui, Btn::Secondary, Some("close"), "Stop").on_hover_text("Stop the reply being written").clicked() { acts.push(Act::Stop); }
+                        if p.soft_stop && button(ui, Btn::Ghost, None, "Stop after this step").on_hover_text("Let the step running now finish and keep its result, then answer with what there is").clicked() { acts.push(Act::StopAfter); }
                     } else {
                         let can = !p.input.trim().is_empty() && p.uploading == 0;
                         if ui.add_enabled_ui(can, |ui| button(ui, Btn::Primary, None, "Send")).inner.on_hover_text("Enter sends. Shift+Enter starts a new line.").clicked() { acts.push(Act::Send); }

@@ -61,7 +61,7 @@ impl Engines {
     /// test runs on, so file names (llama-server or llama-server.exe) follow the same computer as the rest.
     pub fn on(platform: String) -> Self {
         let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
-        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
+        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, version: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
         Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates }
     }
 }
@@ -149,6 +149,7 @@ pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Fac
         platform: platform.into(),
         caps: args::kv_caps(exe, help.as_deref(), platform),
         help,
+        version: version_text(exe),
         container_limit: None,
         on_battery: false,
         template_dir,
@@ -156,13 +157,19 @@ pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Fac
 }
 
 /// The engine's --help, asked once with a 5 second limit; None when it isn't a llama-server or doesn't answer.
-pub fn help_text(exe: &std::path::Path) -> Option<String> {
+pub fn help_text(exe: &std::path::Path) -> Option<String> { ask_engine(exe, "--help") }
+
+/// The engine's --version, asked the same way (Lamplight's copies after Bob's Dec 13 folder cleanup carry no marker
+/// file, so this is how the launcher learns the build).
+pub fn version_text(exe: &std::path::Path) -> Option<String> { ask_engine(exe, "--version") }
+
+fn ask_engine(exe: &std::path::Path, flag: &str) -> Option<String> {
     let named = exe.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("llama-server"));
     if !named || !exe.exists() {
         return None;
     }
     use std::io::Read;
-    let mut c = std::process::Command::new(exe).arg("--help").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().ok()?;
+    let mut c = std::process::Command::new(exe).arg(flag).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().ok()?;
     // Both pipes are read while it runs, so a long help text can't fill a pipe and stall it.
     let read = |p: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {

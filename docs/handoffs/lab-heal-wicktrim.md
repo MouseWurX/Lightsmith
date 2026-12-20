@@ -28,7 +28,7 @@ with the owner: Lightsmith builds the screens and jobs, the Models project sends
 ## Next steps
 
 1. When Models sends the heal recipe: fill `brain/specs/heal.json` (program, args, settings, `ready: true`), ship
-   the program if it is a script, and run a heal on npc (GPU lock rule applies).
+   the program if it is a script, and run a heal on the desktop (GPU lock rule applies).
 2. Same for WickTrim. Open question for Models: do WQH files load in Lamplight, and should the job run the Lab test on
    them? Today it does not.
 3. Once the lesson filter (branch `claude/project-thread-lwxfna`, `lab_filter.rs`) is on main: call

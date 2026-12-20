@@ -347,9 +347,26 @@ fn fake(role: &str) {
                 eprintln!("error: second");
                 std::process::exit(2);
             }
-            let rest: Vec<&String> = if argv.first().map(String::as_str) == Some("--imatrix") { argv[2..].iter().collect() } else { argv.iter().collect() };
-            // --pure (the Quality dials' rungs) keeps every tensor at the one type.
-            let rest: Vec<&String> = rest.into_iter().filter(|a| *a != "--pure").collect();
+            // Its help names the types and options it knows (an old one has neither Q2_0 nor --target-size).
+            if argv.first().map(String::as_str) == Some("--help") {
+                let more = if on("oldQuantize") { "" } else { " [--target-size] [--state-file]\n   Q2_0 : 2.25 bpw quantization (group 64)" };
+                println!("usage: llama-quantize [--imatrix]{more}\n   Q4_K_M : 4.58G\n   Q2_K : 2.96G");
+                std::process::exit(1);
+            }
+            let mut rest: Vec<&String> = vec![];
+            let mut i = 0;
+            while i < argv.len() {
+                if ["--imatrix", "--tensor-type-file", "--target-size", "--state-file"].contains(&argv[i].as_str()) {
+                    if argv[i] == "--tensor-type-file" {
+                        note(&dir, &format!("types\t{}", std::fs::read_to_string(&argv[i + 1]).unwrap_or_default().trim()));
+                    }
+                    i += 2;
+                } else {
+                    // --pure (the Quality dials' rungs) keeps every tensor at the one type.
+                    if argv[i] != "--pure" { rest.push(&argv[i]); }
+                    i += 1;
+                }
+            }
             std::fs::copy(rest[0], rest[1]).unwrap();
             println!("quantize: done");
         }
@@ -446,6 +463,21 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                 ("POST", "/experts-per-word") if be => {
                     note(&dir, &format!("perword\t{body}"));
                     answer(&mut c, "200 OK", "{\"live\":true}")
+                }
+                // REAP scoring: one piece read whole, the trace with its mass (Lamplight 0009), sized to the model
+                // being served. Each expert e of layer l is picked 1 + e % 2 times and writes e + l + 1 in all.
+                ("POST", "/completion") if serde_json::from_str::<Value>(&body).is_ok_and(|r| r["expert_trace_mass"] == json!(true)) => {
+                    let req: Value = serde_json::from_str(&body).unwrap();
+                    note(&dir, &format!("mass\t{}\t{}\t{}", req["stream"], req["cache_prompt"], req["n_predict"]));
+                    let g = lightsmith_brain::lab_gguf::read_gguf(Path::new(&arg("-m"))).unwrap();
+                    let e = g.meta.get("qwen3moe.expert_count").and_then(Value::as_u64).unwrap_or(4);
+                    let layers: Vec<Value> = (0..LAYERS).map(|_| json!((0..e).map(|x| 1 + x % 2).collect::<Vec<_>>())).collect();
+                    let mass: Vec<Value> = (0..LAYERS).map(|l| json!((0..e).map(|x| (x + l + 1) as f64).collect::<Vec<_>>())).collect();
+                    let mut tr = json!({ "kind": "experts", "experts": e, "n_expert_used": 2, "layers": layers, "mass": mass });
+                    if s["noMass"] == json!(true) {
+                        tr.as_object_mut().unwrap().remove("mass");
+                    }
+                    answer(&mut c, "200 OK", &json!({ "content": ".", "stop": true, "expert_trace": tr }).to_string())
                 }
                 ("POST", "/completion") => {
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
@@ -992,6 +1024,81 @@ fn a_coverage_cut_folded() {
     // The reader is copied as it is.
     assert_eq!(std::fs::read(dir.join("covered-reader.gguf")).unwrap(), std::fs::read(lab.root.join("home").join("own").join("moe-mmproj.gguf")).unwrap());
     lab.all_stopped();
+}
+
+/// REAP scoring (lab_reap.rs) with cutting in steps, a Q2_K file with Q2_0 for odd shapes, and a file fitted to a size.
+fn a_reap_cut_in_steps_and_more_squeezes() {
+    let lab = lab_home("reap", json!({ "brainEngine": true, "reply": "Paris" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Reaped", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons(), "chunks": 20 },
+        "smaller": { "cut": { "how": "reap", "keep": 2, "steps": [3] }, "files": ["Q2_K"], "oddQ2": true, "fit": 0.001 }, "test": { "compare": false } });
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["lessons", "reap", "cut", "reap", "cut", "reader", "quantize", "quantize", "test", "drift"]);
+    let labels: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["label"].as_str().unwrap()).collect();
+    assert_eq!(labels[1..5], ["Step 1 of 2: Score the experts by REAP", "Step 1 of 2: cut to 3 experts per layer", "Step 2 of 2: Score the experts by REAP", "Step 2 of 2: cut to 2 experts per layer"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+    let dir = lab.made("reaped");
+    // Each step was scored on the model left by the one before: 4 experts, then 3.
+    assert_eq!(read(&dir.join("reaped-reap-3x.json"))["experts"], 4);
+    let second = read(&dir.join("reaped-reap-2x.json"));
+    assert_eq!(second["experts"], 3);
+    let n = second["pieces"].as_u64().unwrap();
+    assert!(n > 5 && n <= 20, "{n} pieces of about 2,000 characters");
+    assert_eq!(second["layers"], json!([[n, 2 * n, n], [n, 2 * n, n]]), "each piece picks expert e 1 + e % 2 times");
+    // Mass per pick on the 3-expert model: layer 0 [1, 1, 3], layer 1 [2, 1.5, 4]; ties go to the expert picked more.
+    assert_eq!(read(&dir.join("reaped-keep.json"))["layers"], json!([[1, 2], [0, 2]]));
+    assert!(!dir.join("reaped-3x.gguf").exists(), "the first step's file was removed");
+    let g = lightsmith_brain::lab_gguf::read_gguf(&dir.join("reaped-2x.gguf")).unwrap();
+    assert_eq!(g.meta["qwen3moe.expert_count"], 2);
+    let run = lab.runs().as_array().unwrap().last().unwrap().clone();
+    assert_eq!(run["report"]["reap"], json!({ "pieces": n, "experts": 2, "of": 3 }));
+    // The engine was asked for the mass, with the whole piece read each time.
+    let mass: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("mass\t")).collect();
+    assert_eq!(mass.len() as u64, 2 * n, "{mass:?}");
+    assert!(mass.iter().all(|l| l == "mass\tfalse\tfalse\t1"), "{mass:?}");
+    // The Q2_K file found no odd shapes in this small model; the fitted file asked for its size.
+    let q: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-quantize\t") && !l.ends_with("--help")).collect();
+    assert_eq!(q.len(), 2, "{q:?}");
+    assert!(q[0].ends_with("Q2_K") && !q[0].contains("--tensor-type-file"), "{q:?}");
+    assert!(q[1].contains("--target-size\t1000000\t--state-file\t") && q[1].ends_with("reaped-fit-0.001GB.gguf"), "{q:?}");
+    let log = std::fs::read_to_string(dir.join("lab.log")).unwrap();
+    assert!(log.contains("q2_0: no odd-shaped parts in this model"), "{log}");
+    assert!(dir.join("reaped-Q2_K.gguf").is_file() && dir.join("reaped-fit-0.001GB.gguf").is_file());
+    lab.all_stopped();
+}
+
+/// A REAP cut on an engine without the mass stops and says why; an old llama-quantize can't fit a size; the plan's
+/// checks for steps.
+fn reap_and_squeeze_refusals() {
+    let lab = lab_home("nomass", json!({ "brainEngine": true, "noMass": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "No Mass", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "reap", "keep": 2 } }, "test": { "compare": false } });
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    let evs = until(&rx, is_done);
+    let err = evs.last().unwrap()["error"].as_str().unwrap().to_string();
+    assert!(err.starts_with("Lamplight gave pick counts but no expert mass"), "{err}");
+    assert!(!lab.made("no-mass").join("no-mass-2x.gguf").exists());
+    lab.all_stopped();
+    drop(lab);
+
+    let lab = lab_home("oldq", json!({ "oldQuantize": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Old Quant", "from": "own-moe", "smaller": { "fit": 1.5 }, "test": { "compare": false } });
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["error"], "This llama-quantize can't fit a size (bits by part). Update the Lab's engine in Settings, Engines (Lamplight 48 or newer).");
+    lab.all_stopped();
+
+    let plan = |cut: Value| {
+        let r = lab.post("/api/lab/plan", json!({ "recipe": { "name": "P", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": cut } } }));
+        r.body["problems"].as_array().cloned().unwrap_or_default()
+    };
+    assert!(plan(json!({ "how": "cover", "steps": [3] })).contains(&json!("Cutting in steps works with Keep the busiest experts or Score by REAP. Pick one of those, or cut in one go.")));
+    assert!(plan(json!({ "how": "busiest", "keep": 2, "steps": [2] })).iter().any(|p| p.as_str().unwrap().starts_with("Each step keeps fewer experts than the one before")));
+    assert_eq!(plan(json!({ "how": "busiest", "keep": 2, "steps": [3] })), Vec::<Value>::new());
 }
 
 // ---------------------------------------------------------------- Challenges (lab_challenge.rs, lab_packs.rs)
@@ -3022,8 +3129,10 @@ fn main() {
         ("a usage map", a_usage_map),
         ("a usage map stopped", a_usage_map_stopped),
     ];
-    let more: [(&str, fn()); 8] = [
+    let more: [(&str, fn()); 10] = [
         ("a coverage cut, folded", a_coverage_cut_folded),
+        ("a REAP cut in steps, and more squeezes", a_reap_cut_in_steps_and_more_squeezes),
+        ("REAP and squeeze refusals", reap_and_squeeze_refusals),
         ("the checks before a challenge", the_checks_before_a_challenge),
         ("a challenge run", a_challenge_run),
         ("a wobble run, and a stopped one", a_wobble_run_and_a_stopped_one),

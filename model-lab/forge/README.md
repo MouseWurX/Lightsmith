@@ -376,4 +376,4 @@ v2's answers back into what the Forge reads. What changed:
 - Network volumes live at `/network-volumes`, with `dataCenter` for the data centre.
 - The pod's own self-delete (normal end and the time cap, `pod/run.sh`) uses the v2 address too.
 - Where cards and storage are (`--places`) still asks RunPod's GraphQL door, which still answers.
-Test: `test/run-forge-runpod-v2-test.js`. Unproven in our lab on a real rental, as we have yet to rent through it.
+Test: Bob's `test/run-forge-runpod-v2-test.js` (in MouseWurX/Bob; not brought over). Unproven in our lab on a real rental, as we have yet to rent through it.

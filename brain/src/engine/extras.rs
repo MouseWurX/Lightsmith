@@ -204,7 +204,7 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
     }
 }
 /// Lamplight's first release that runs Qwen 4's (qwen4exp) MTP head (its own release number, be_no). Dec 6 2026 on
-/// npc, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
+/// On the desktop, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
 /// violation) once the model was in, every time `--spec-type draft-mtp` was given. Lamplight 49 carries the fix
 /// (patch 0300, cuda-arange-check, per its PATCHES-Lamplight.md). Speed gain unproven in our lab, as we have yet to test.
 pub const QWEN4_MTP_FROM_BUILD: Option<u64> = Some(49);

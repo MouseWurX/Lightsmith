@@ -21,21 +21,21 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
   picture of the page (light and dark).
 - Not yet checked in the app.
 
-- npc run (Dec 7, before this fix): 30 turns on Qwen3-4B through Lamplight at 8K, `bob-core --rust agent
+- Desktop run (Dec 7, before this fix): 30 turns on Qwen3-4B through Lamplight at 8K, `bob-core --rust agent
   --agent-engine`. No errors and no stops, and the prompt cache held (28 to 105 new prompt tokens a turn). But the brain
   kept no history: the trim cut the chat back to two thirds of the whole limit less the system prompt and tools,
   which at 8K left no room, so every turn dropped all earlier exchanges. Fixed: a trim now cuts back to two thirds of
   the room the limit leaves for the chat (`fit_memory`). Test: `a_small_memory_keeps_the_recent_exchanges_that_fit`
   (fails on the old code). Also seen: with `--agent-engine` the chat-fill event reports 32768 whatever the engine
   holds (FixedLink has no way to know the size); harmless for the trim, which uses the size asked for.
-  Logs on npc: `C:\Unreal Projects\Bob\tests\ls-chat-test`.
+  Logs on the desktop: the Bob test folder's `tests\ls-chat-test`.
 
-- npc rerun (Dec 7, 11:33 PM Edmonton, after PR 65): 30 turns on Qwen3-4B through Lamplight at 16K (`n_ctx_slot
+- Desktop rerun (Dec 7, 11:33 PM Edmonton, after PR 65): 30 turns on Qwen3-4B through Lamplight at 16K (`n_ctx_slot
   16384`). Memory works: the chat kept its recent exchanges (up to 38 messages), trimmed in two jumps (turn 16: 10
   messages to the older file, turn 23: 13 more), used stayed at 5K to 10K of 16K, nothing truncated. The prompt cache
   held: 354 to 599 new prompt tokens a turn, about 3,300 only on the two trim turns. One turn failed for another
   reason: turn 7's "moment with the cat" (Bob's turns 7, 27, 47...) is not ported and refuses by name; turn 27 did
-  not hit it. Results on npc: `Bob\tests\ls-chat-test\results2.md`.
+  not hit it. Results on the desktop: `Bob\tests\ls-chat-test\results2.md`.
 
 ## Next step
 

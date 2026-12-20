@@ -1,0 +1,274 @@
+//! What Bob carries into a turn besides the chat (brain-chats.js recall) and "Relevant memories only" (recall.js):
+//! the summary of the chat's older part, the topic notes that fit the message, and, with the setting on, only the
+//! memory lines that fit it (the rest of the memory file stays out of the instructions, bar the [always] lines).
+//!
+//! Matching is by words. Bob matches by meaning when the Memory slot's embedding model is running and falls back to
+//! words otherwise; the embedding side isn't ported, so Lightsmith always takes the words path (unproven in our lab
+//! against the meaning path, as we have yet to test it). Pinned messages and quick notes are refused by check_settings.
+
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::Path;
+
+use super::{jsre, Env};
+use crate::housekeeping::norm_name;
+use crate::js;
+
+pub const RECALL_K: usize = 8;
+pub const RECALL_CHARS: usize = 1500;
+const RECENT: usize = 2;
+
+pub fn recall_on(cfg: &Value) -> bool {
+    super::is_true(cfg, "/memoryRecall")
+}
+
+/// topics.js words: the words of a text worth matching.
+fn words(s: &str) -> Vec<String> {
+    const STOP: &[&str] = &["the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "it", "this", "that", "be", "we", "i", "you", "my", "our", "at", "by", "from", "as", "are", "was", "what", "how", "about", "can", "do"];
+    let mut out: Vec<String> = Vec::new();
+    for w in norm_name(s).split(' ') {
+        if w.len() > 2 && !STOP.contains(&w) && !out.iter().any(|x| x == w) {
+            out.push(w.to_string());
+        }
+    }
+    out
+}
+
+/// topics.js overlap: shared words over the smaller set.
+pub fn overlap(a: &str, b: &str) -> f64 {
+    let (a, b) = (words(a), words(b));
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    let n = a.iter().filter(|w| b.contains(w)).count();
+    n as f64 / a.len().min(b.len()) as f64
+}
+
+/// One memory line Bob can pick (recall.js parseMemory).
+#[derive(Debug, Clone)]
+pub struct Line {
+    pub i: usize,
+    pub text: String,
+    pub project: String,
+    pub always: bool,
+    key: String,
+}
+
+/// recall.js factText: what a line says, without the bullet, date and tags.
+pub fn fact_text(line: &str) -> String {
+    let t = jsre::replace(r"^\s*[-*]\s*", "", line, "");
+    let t = jsre::replace(r"\[(?:topic|project|from|until):[^\]]*\]", "gi", &t, "");
+    let t = jsre::replace(r"\[always\]", "gi", &t, "");
+    let t = jsre::replace(r"\(\d{4}-\d{2}-\d{2}\)", "g", &t, "");
+    js::trim(&jsre::replace(r"\s+", "g", &t, " ")).to_string()
+}
+
+fn project_of(line: &str) -> String {
+    jsre::first(r"\[project:\s*([^\]]+)\]", "i", line).and_then(|m| m.get(1).cloned().flatten()).map(|(_, p)| js::trim(&p).to_string()).unwrap_or_default()
+}
+
+/// recall.js parseMemory (no expiry: Expiring memories is refused by check_settings).
+pub fn parse_memory(text: &str) -> Vec<Line> {
+    text.split('\n')
+        .map(|raw| raw.trim_end())
+        .filter(|raw| !js::trim(raw).is_empty() && !jsre::test(r"^\s*#", "", raw) && js::len16(&fact_text(raw)) > 3)
+        .enumerate()
+        .map(|(i, raw)| {
+            let text = fact_text(raw);
+            Line { i, key: norm_name(&text), project: project_of(raw), always: jsre::test(r"\[always\]", "i", raw), text }
+        })
+        .collect()
+}
+
+/// recall.js activeProject: a project named in the message, else the one this chat was on, else the closest topic
+/// note's, else the main project. Returns (project, why).
+pub fn active_project(cfg: &Value, text: &str, sticky: &str, topic_project: &str, bank_names: &[String]) -> (String, &'static str) {
+    let mut names: Vec<String> = Vec::new();
+    let projects: Vec<String> = cfg.get("projects").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    for n in projects.iter().chain(bank_names.iter()) {
+        if !n.is_empty() && !names.contains(n) {
+            names.push(n.clone());
+        }
+    }
+    let said = format!(" {} ", norm_name(text));
+    let mut named: Vec<&String> = names.iter().filter(|n| !norm_name(n).is_empty() && said.contains(&format!(" {} ", norm_name(n)))).collect();
+    named.sort_by_key(|n| std::cmp::Reverse(js::len16(n)));
+    if let Some(n) = named.first() {
+        return ((*n).clone(), "named");
+    }
+    if !sticky.is_empty() {
+        return (sticky.to_string(), "chat");
+    }
+    if !topic_project.is_empty() {
+        if let Some(n) = names.iter().find(|n| norm_name(n) == norm_name(topic_project)) {
+            return (n.clone(), "topic");
+        }
+    }
+    if let Some(d) = cfg.get("defaultProject").and_then(Value::as_str).filter(|d| names.iter().any(|n| n == d)) {
+        return (d.to_string(), "main");
+    }
+    (String::new(), "")
+}
+
+/// recall.js pickMemories, by words: the [always] lines, then the best fits (at most 8, about 1,500 characters), in
+/// the file's order.
+pub fn pick_memories(lines: &[Line], text: &str, project: &str) -> Vec<Line> {
+    let in_bank = |l: &Line| l.project.is_empty() || project.is_empty() || norm_name(&l.project) == norm_name(project);
+    let pool: Vec<&Line> = lines.iter().filter(|l| in_bank(l)).collect();
+    let always: Vec<&Line> = pool.iter().copied().filter(|l| l.always).collect();
+    let rest: Vec<&Line> = pool.iter().copied().filter(|l| !l.always).collect();
+    let newest: Vec<&str> = rest.iter().rev().take(RECENT).map(|l| l.key.as_str()).collect();
+    let mut scored: Vec<(&Line, f64)> = rest
+        .iter()
+        .map(|l| {
+            let mut s = overlap(text, &l.text) * 0.9;
+            if !project.is_empty() && !l.project.is_empty() {
+                s += 0.05;
+            }
+            if project.is_empty() && !l.project.is_empty() {
+                s -= 0.03;
+            }
+            if newest.contains(&l.key.as_str()) {
+                s += 0.03;
+            }
+            (*l, s)
+        })
+        .filter(|(_, s)| *s >= 0.34)
+        .collect();
+    scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let mut out: Vec<Line> = Vec::new();
+    let mut chars = 0;
+    for l in &always {
+        out.push((*l).clone());
+        chars += js::len16(&l.text);
+    }
+    for (l, _) in scored {
+        if out.len() >= always.len() + RECALL_K || chars + js::len16(&l.text) > RECALL_CHARS {
+            break;
+        }
+        out.push(l.clone());
+        chars += js::len16(&l.text);
+    }
+    out.sort_by_key(|l| l.i);
+    out
+}
+
+fn line_out(l: &Line) -> String {
+    format!("- {}{}", l.text, if l.project.is_empty() { String::new() } else { format!(" [{}]", l.project) })
+}
+
+/// recall.js recallText.
+pub fn recall_text(picked: &[Line], project: &str, user: &str) -> String {
+    if picked.is_empty() {
+        return String::new();
+    }
+    let head = if project.is_empty() { format!("Things you remember about {user} that fit this message (from your memory file):") } else { format!("Things you remember that fit this message ({user}'s general memories and the {project} memory bank):") };
+    format!("{head}\n{}", picked.iter().map(line_out).collect::<Vec<_>>().join("\n"))
+}
+
+/// recall.js alwaysText: what stays in the instructions with recall on.
+pub fn always_text(text: &str) -> String {
+    parse_memory(text).iter().filter(|l| l.always).map(|l| format!("- {}", l.text)).collect::<Vec<_>>().join("\n")
+}
+
+/// recall.js tagLine.
+pub fn tag_line(fact: &str, project: &str) -> String {
+    let p = js::slice(js::trim(&project.replace(['[', ']'], "")), 60);
+    if p.is_empty() {
+        fact.to_string()
+    } else {
+        format!("{fact} [project: {p}]")
+    }
+}
+
+/// topics.js Topics.relevant by words: the 3 notes that fit best.
+fn topics_relevant(data_dir: &Path, text: &str) -> Vec<Value> {
+    let topics: Vec<Value> = std::fs::read_to_string(data_dir.join("topics.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|d| d.get("topics").and_then(Value::as_array).cloned()).unwrap_or_default();
+    let s = |t: &Value, k: &str| t.get(k).map(|v| js::string(Some(v))).filter(|v| v != "undefined" && v != "null").unwrap_or_default();
+    let mut scored: Vec<(Value, f64)> = topics
+        .into_iter()
+        .filter(|t| js::truthy(t.get("note")) || js::truthy(t.get("summary")))
+        .map(|t| {
+            let aliases = t.get("aliases").and_then(Value::as_array).map(|a| a.iter().map(|x| js::string(Some(x))).collect::<Vec<_>>().join(" ")).unwrap_or_default();
+            let sc = overlap(text, &format!("{} {} {} {aliases}", s(&t, "project"), s(&t, "name"), s(&t, "summary"))) * 0.9;
+            (t, sc)
+        })
+        .filter(|(_, sc)| *sc >= 0.35)
+        .collect();
+    scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    scored.into_iter().take(3).map(|(t, _)| t).collect()
+}
+
+/// brain-chats.js recall: the chat's summary, the topic notes and (with recall on) the memory lines that fit.
+/// `sticky` is brain.memProject: the project each chat was last on by name.
+pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String, String>) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let sessions = env.home.data_dir.join("sessions");
+    if !session.is_empty() {
+        let id: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(80).collect();
+        let sum = std::fs::read_to_string(sessions.join(format!("{id}.summary.json"))).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok());
+        if let Some(s) = sum.as_ref().and_then(|v| v.get("summary")).filter(|v| js::truthy(Some(v))) {
+            parts.push(format!("Earlier in this chat (summed up): {}", js::string(Some(s))));
+        }
+    }
+    let notes = topics_relevant(&env.home.data_dir, text);
+    let topic_project = notes.first().and_then(|t| t.get("project")).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+    if !notes.is_empty() {
+        let lines: Vec<String> = notes
+            .iter()
+            .map(|t| {
+                let s = |k: &str| t.get(k).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+                let body = if s("note").is_empty() { s("summary") } else { s("note") };
+                let open = t.get("open").and_then(Value::as_array).filter(|a| !a.is_empty()).map(|a| format!(" Open: {}", a.iter().map(|x| js::string(Some(x))).collect::<Vec<_>>().join("; "))).unwrap_or_default();
+                let project = s("project");
+                format!("- {}{}: {}{open}", if project.is_empty() { String::new() } else { format!("{project} > ") }, s("name"), js::slice(&body, 600))
+            })
+            .collect();
+        parts.push(format!("Notes from earlier talks (topics; the user can edit these):\n{}", lines.join("\n")));
+    }
+    if recall_on(&env.cfg) {
+        let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
+        let lines = parse_memory(&super::prompt::read_text(&file));
+        if !lines.is_empty() {
+            let mut banks: Vec<String> = Vec::new();
+            for l in &lines {
+                if !l.project.is_empty() && !banks.contains(&l.project) {
+                    banks.push(l.project.clone());
+                }
+            }
+            let held = sticky.get(session).cloned().unwrap_or_default();
+            let (project, why) = active_project(&env.cfg, text, &held, &topic_project, &banks);
+            if !session.is_empty() && why == "named" {
+                sticky.insert(session.to_string(), project.clone());
+            }
+            let fresh: Vec<Line> = pick_memories(&lines, text, &project).into_iter().filter(|l| !l.always).collect();
+            let user = env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the user");
+            let mem = recall_text(&fresh, &project, user);
+            if !mem.is_empty() {
+                parts.push(mem);
+            }
+        }
+    }
+    parts.join("\n\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn picks_lines_that_fit_and_keeps_banks_apart() {
+        let text = "# Memory\n- Sam likes green tea (2026-01-02)\n- The boiler service is due in March (2026-02-01)\n- Uses tabs, not spaces [project: Garden App] (2026-03-01)\n- Call me Sam [always]\n- Deploys go out on Fridays [project: Shop] (2026-03-02)\n";
+        let lines = parse_memory(text);
+        assert_eq!(lines.len(), 5);
+        assert_eq!(always_text(text), "- Call me Sam");
+        let got = pick_memories(&lines, "When is the boiler service due?", "");
+        assert_eq!(got.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["The boiler service is due in March", "Call me Sam"]);
+        let cfg = json!({ "projects": { "Garden App": "/x" } });
+        assert_eq!(active_project(&cfg, "Fix the garden app build", "", "", &[]), ("Garden App".to_string(), "named"));
+        let on = pick_memories(&lines, "Which spaces or tabs does the garden app use", "Garden App");
+        assert!(on.iter().any(|l| l.project == "Garden App") && !on.iter().any(|l| l.project == "Shop"));
+        assert_eq!(tag_line("x", "[Shop]"), "x [project: Shop]");
+    }
+}

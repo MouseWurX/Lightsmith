@@ -37,6 +37,8 @@ pub struct Facts {
     pub caps: Caps,
     /// The engine's --help text, for the load flag when no marker names the build (None: not asked or no answer).
     pub help: Option<String>,
+    /// The engine's --version text ("version: 12617 (a60927d)"), for the build number when no marker names it.
+    pub version: Option<String>,
     /// The container's processor limit (containerCpus), when there is one.
     pub container_limit: Option<i64>,
     /// What the battery watch last saw (Laptop mode).
@@ -71,6 +73,9 @@ pub struct Memory {
     /// A step that left the card short before, per brain.
     pub cond_cap: BTreeMap<String, u64>,
     pub profile: Option<Profile>,
+    /// Room (MiB) the engine's fit leaves free on the card, per brain, after a load spilled past the card into shared
+    /// memory (server.rs spill check; Bob's GUPPI calibrate does the same with fitTargetMiB). Kept in the data folder.
+    pub fit_room: BTreeMap<String, u64>,
     pub speeds: Option<Speeds>,
     /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
     /// the place of every other thread choice, as Node's role check comes first.
@@ -199,6 +204,20 @@ pub fn be_no(exe: &Path) -> u64 {
     let Some(dir) = exe.parent() else { return 0 };
     read_marker(&dir.join("bob-brainengine.json"), true).map(|m| be_number(&js_str(&m["version"]))).unwrap_or(0)
 }
+/// The llama.cpp build number in an engine's --version text ("version: 12617 (a60927d)"); 0 when there is none.
+/// Lightsmith's own (Dec 14): with no number, every build-gated flag (--fit, --load-mode, the prompt cache) stayed
+/// off and a model bigger than the card was started whole and crashed.
+pub fn version_build(text: Option<&str>) -> u64 {
+    let Some(t) = text else { return 0 };
+    let num = |from: &str| -> u64 { from.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0) };
+    // Lamplight prints "version: 1.0.0-dev (build 12708, commit ...)"; llama.cpp prints "version: 12708 (...)".
+    if let Some(at) = t.find("(build ") {
+        return num(&t[at + 7..]);
+    }
+    let Some(at) = t.find("version:") else { return 0 };
+    let n = num(&t[at + 8..]);
+    if t[at + 8..].trim_start().chars().skip_while(|c| c.is_ascii_digit()).next() == Some('.') { 0 } else { n }
+}
 /// The flag that loads a brain without memory-mapping: by build number, else from the engine's own --help.
 pub fn load_flag(build: u64, help: Option<&str>) -> Option<&'static str> {
     if build > 0 {
@@ -245,6 +264,16 @@ fn word_in(text: &str, w: &str) -> bool {
         let ok = |c: Option<char>| c.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
         ok(text[..i].chars().last()) && ok(text[i + m.len()..].chars().next())
     })
+}
+/// GUPPI's spare room on the card for Vulkan builds (MiB), until Lamplight 52 sets it itself.
+pub const VULKAN_MARGIN_KEY: &str = "LLAMA_GUPPI_MARGIN_MIB";
+pub const VULKAN_MARGIN_MIB: &str = "2048";
+/// Whether the engine beside `exe` is a Vulkan build (Vulkan's library there and no CUDA one).
+pub fn vulkan_build(exe: &Path) -> bool {
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    let files: Vec<String> = std::fs::read_dir(dir).map(|r| r.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()).unwrap_or_default();
+    let any = |p: &str| files.iter().any(|f| f.contains(p));
+    any("ggml-vulkan") && !any("ggml-cuda")
 }
 /// kvCaps: what the engine's --help offers for the chat memory, checked against what its card files can run.
 pub fn kv_caps(exe: &Path, help: Option<&str>, platform: &str) -> Caps {
@@ -313,7 +342,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let files = resolve(cfg, model)?;
     let gguf_file = files.gguf.clone();
     let gs = gguf_file.to_string_lossy().into_owned();
-    let build = build_no(cfg, exe);
+    // Bob reads the build from a marker file beside the engine; an engine with none (a copied Lamplight) is asked.
+    let build = match build_no(cfg, exe) { 0 => version_build(f.version.as_deref()), n => n };
     let be = be_no(exe);
     let n = |v: &Value, flag: &str| pos_int(v).map(|n| vec![flag.to_string(), n.to_string()]).unwrap_or_default();
     let model_args: Vec<String> = files.args.clone().or_else(|| strings(&lc["modelArgs"][model]).filter(|a| !a.is_empty())).unwrap_or_default();
@@ -397,13 +427,33 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     // --fit, unless a placement is pinned by hand or fit is off
     let fit_on = match &lc["fit"] {
         Value::Bool(b) => *b,
-        _ => build >= 12000,
+        // An engine whose build is still unknown says itself whether it has --fit.
+        _ => build >= 12000 || (build == 0 && f.help.as_deref().is_some_and(|h| h.contains("--fit "))),
     };
     let pinned = has_any(&args, &["--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor", "--fit"]);
     if !pinned && !cpu && fit_on {
         args.extend(sv(&["--fit", "on"]));
     } else if !has(&args, "-ngl") {
         args.extend(sv(&["-ngl", "999"]));
+    }
+    // Lightsmith (Dec 17): a brain that spilled past the card before gets the room it was short, so the fit leaves it.
+    if has(&args, "--fit") && !has_any(&args, &["--fit-target", "-fitt"]) {
+        if let Some(room) = mem.fit_room.get(model).filter(|r| **r > 0) {
+            args.extend(["--fit-target".into(), room.to_string()]);
+        }
+    }
+    // Windows lends the card's memory out past what is free and spills the rest into shared memory (slow) instead of
+    // failing, so the fit plans by Windows' own budget for the card (Lamplight patch 0068, GGML_CUDA_WDDM_BUDGET; an
+    // engine without the patch ignores the key). A setting of 0 keeps it off. Unproven in our lab, as we have yet to
+    // test it on npc.
+    if f.platform == "win32" && has(&args, "--fit") && !env.contains_key("GGML_CUDA_WDDM_BUDGET") {
+        env.insert("GGML_CUDA_WDDM_BUDGET".into(), "1".into());
+    }
+    // Lamplight 51 (Dec 17): on Vulkan the card's free-memory report runs low, so GUPPI keeps 2 GiB back when it fits
+    // the brain to the card. Lamplight 52 (its PR 132) does this itself; until then the launcher sets the key. A value
+    // already set wins.
+    if vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
+        env.insert(VULKAN_MARGIN_KEY.into(), VULKAN_MARGIN_MIB.into());
     }
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
@@ -682,6 +732,30 @@ pub fn pick_exe(configured: &str, agent_dir: &Path, brain_engine: Option<bool>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vulkan_build_is_told_apart_from_a_cuda_one() {
+        let d = std::env::temp_dir().join(format!("ls-vk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("llama-server.exe");
+        assert!(!vulkan_build(&exe));
+        std::fs::write(d.join("ggml-vulkan.dll"), b"").unwrap();
+        assert!(vulkan_build(&exe));
+        std::fs::write(d.join("ggml-cuda.dll"), b"").unwrap();
+        assert!(!vulkan_build(&exe));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_build_comes_from_the_engines_version_when_no_marker_names_it() {
+        assert_eq!(version_build(Some("ggml_cuda_init: found 1 CUDA devices\nversion: 12617 (a60927d)\nbuilt with MSVC")), 12617);
+        assert_eq!(version_build(Some("version: 0324")), 324);
+        assert_eq!(version_build(Some("no number here")), 0);
+        assert_eq!(version_build(Some("version: 1.0.0-dev (build 12708, commit a60927dff)")), 12708);
+        assert_eq!(version_build(Some("version: 1.0.0-dev")), 0);
+        assert_eq!(version_build(None), 0);
+    }
 
     #[test]
     fn lamplight_names_and_help_text() {

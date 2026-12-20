@@ -479,8 +479,13 @@ impl Page for ModelsPage {
     fn title(&self) -> &'static str { "Models" }
     fn icon(&self) -> &'static str { "cube" }
 
+    /// Back from Settings (or any page): read again, so a key just pasted or Cloud brains just turned on shows here at
+    /// once, not after a restart (Bob's Dec 6 fix: a saved key counts at once).
+    fn on_front(&mut self, cx: &mut Ctx) { if self.loaded_once && self.loading == 0 { self.load(cx); } }
+
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         match ev["type"].as_str() {
+            Some("settings-changed") if self.loaded_once && self.loading == 0 => self.load(cx),
             Some("downloads") => { if self.on_downloads(&ev["items"]) && self.loading == 0 { self.load(cx); } }
             Some("quick-connected") if self.loaded_once && self.loading == 0 => self.load(cx),
             _ => {}

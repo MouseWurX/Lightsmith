@@ -22,9 +22,14 @@ pub mod flow;
 pub mod guards;
 pub mod chats;
 pub mod handoff;
+pub mod files_hand;
+pub mod office_hand;
+pub mod hands_run;
 pub mod hats;
 pub mod house;
+pub mod job_helps;
 pub mod jsre;
+pub mod recall;
 pub mod lab_tools;
 pub mod live;
 pub mod prompt;
@@ -38,6 +43,7 @@ pub mod setup_offer;
 pub mod stop_words;
 pub mod stream;
 pub mod together;
+pub mod text_calls;
 pub mod tools;
 pub mod turn_changes;
 pub mod web;
@@ -64,6 +70,44 @@ impl fmt::Display for Unsupported {
 }
 
 pub type Built<T> = Result<T, Unsupported>;
+
+impl Env {
+    /// Bob's time zone: the "timeZone" setting, or the computer's own.
+    pub fn zone(&self) -> String {
+        self.cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).or_else(|| self.machine.as_ref().map(|m| m.time_zone.clone())).unwrap_or_else(|| "UTC".into())
+    }
+
+    /// Minutes ahead of UTC at `ms` in Bob's time zone. The computer's own zone reads the computer's clock; another
+    /// named zone reads the system's zone folder, and where that can't be read (Windows has none) the computer's
+    /// clock stands in, since the setting names where the person is. With no computer (tests) only UTC names work.
+    pub fn zone_offset(&self, ms: i64) -> Built<i64> {
+        zone_offset(&self.zone(), self.machine.as_ref(), ms)
+    }
+
+    /// tools.js today: YYYY-MM-DD in Bob's time zone.
+    pub fn day(&self, ms: i64) -> Built<String> {
+        Ok(run_tools::ymd(ms + self.zone_offset(ms)? * 60_000))
+    }
+}
+
+/// Env::zone_offset for a zone and computer.
+pub fn zone_offset(zone: &str, machine: Option<&crate::Machine>, ms: i64) -> Built<i64> {
+    if let Some(m) = machine {
+        if zone.is_empty() || zone == m.time_zone {
+            return Ok((m.local_offset)(ms));
+        }
+    }
+    if crate::days::utcish(zone) {
+        return Ok(0);
+    }
+    if let Some(o) = crate::zone::system_offset_ms(zone, ms) {
+        return Ok(o.div_euclid(60_000));
+    }
+    match machine {
+        Some(m) => Ok((m.local_offset)(ms)),
+        None => unsupported(format!("the clock in the {zone} time zone with no computer to read it from")),
+    }
+}
 
 pub(crate) fn unsupported<T>(why: impl Into<String>) -> Built<T> {
     Err(Unsupported(why.into()))
@@ -192,6 +236,11 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
+/// A Hand other than the ported ones is switched on.
+fn hands_run_only_not(cfg: &Value) -> bool {
+    tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))))
+}
+
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
 /// gets Unsupported naming it, never a request that differs from Node's.
 pub fn check_settings(cfg: &Value) -> Built<()> {
@@ -209,17 +258,15 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
-        (set("/personality"), "personality dials"),
-        (set("/look") && cfg["look"] != "sysop", "a game look other than Sysop"),
-        (set("/lookChange"), "a game look change note"),
-        (set("/houseStyle"), "House style"),
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
-        (on("/hands/enabled"), "Hands"),
+        // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
+        // command runs or asks, are refused by name until they are.
+        (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
+        (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
+        (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
-        (on("/planFirst"), "Plan before big jobs"),
-        (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),
@@ -233,13 +280,12 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
         (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
-        (on("/memoryRecall"), "Relevant memories only"),
+        (on("/memoryRecall") && on("/memoryWhere"), "Per-project memories (memory-more.js whereOn)"),
         (on("/memoryExpiry"), "Expiring memories"),
         (on("/pinMessages"), "Pin messages"),
         (on("/smartNotes"), "Auto notes"),
-        (set("/jobHelps"), "Jobs helpers"),
         (on("/chatPresets"), "Assistant presets"),
-        (set("/quarantine"), "Quarantine"),
+        (on("/quarantine/on"), "Quarantine"),
         (on("/netReview"), "Review by my other Bobs"),
         (on("/mootBeside"), "Reviewer beside main brain"),
         (on("/share/borrow/on"), "Borrow a brain"),
@@ -259,5 +305,82 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
             return unsupported(*what);
         }
     }
+    // Jobs helpers: sources, the confidence line and file:line links are ported; the rest refuse by name when on.
     Ok(())
+}
+
+#[cfg(test)]
+mod zone_tests {
+    use super::flow::{zone_label, Clock};
+    use super::zone_offset;
+
+    fn edmonton() -> crate::Machine {
+        let mut m = crate::Machine::test();
+        m.time_zone = "America/Edmonton".into();
+        m.local_offset = |_| -360;
+        m
+    }
+
+    #[test]
+    fn the_clock_reads_the_computers_zone_and_names_it() {
+        let m = edmonton();
+        assert_eq!(zone_offset("America/Edmonton", Some(&m), 0), Ok(-360));
+        // A zone named in the setting that can't be read here: the computer's clock stands in.
+        assert_eq!(zone_offset("Pacific/Nowhere", Some(&m), 0), Ok(-360));
+        assert_eq!(zone_offset("Etc/UTC", Some(&m), 0), Ok(0));
+        // No computer (a recording): only UTC names.
+        assert!(zone_offset("America/Edmonton", None, 0).is_err());
+        let c = Clock { start_ms: 1_781_524_800_000, step_ms: 0, sent: 0, zone: "America/Edmonton".into(), offset: Some(-360) };
+        assert_eq!(c.text().unwrap(), "Monday, June 15, 2026 at 6:00 a.m. (America/Edmonton)");
+    }
+
+    #[test]
+    fn a_computer_whose_zone_has_no_name_is_named_by_its_offset() {
+        // Windows: the zone counts as UTC, but the clock is six hours behind.
+        let mut m = crate::Machine::test();
+        m.local_offset = |_| -360;
+        assert_eq!(zone_offset("UTC", Some(&m), 0), Ok(-360));
+        assert_eq!(zone_label("UTC", -360), "UTC-06:00");
+        assert_eq!(zone_label("UTC", 330), "UTC+05:30");
+        assert_eq!(zone_label("UTC", 0), "UTC");
+        assert_eq!(zone_label("Europe/Berlin", 60), "Europe/Berlin");
+    }
+}
+
+#[cfg(test)]
+mod file_error_tests {
+    #[test]
+    fn a_missing_file_is_named_as_node_names_it() {
+        let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(super::run_tools::sys_err(&e, "stat", std::path::Path::new("/a/b.txt")), "ENOENT: no such file or directory, stat '/a/b.txt'");
+        let e = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(super::run_tools::sys_err(&e, "scandir", std::path::Path::new("/root")), "EACCES: permission denied, scandir '/root'");
+    }
+}
+
+#[cfg(test)]
+mod fold_tests {
+    use serde_json::json;
+
+    #[test]
+    fn later_system_notes_become_user_notes_for_a_strict_template() {
+        assert!(super::request::mid_system_refused("Jinja Exception: System message must be at the beginning."));
+        assert!(!super::request::mid_system_refused("context is full"));
+        // As the engine's 500 reached the turn on npc, cut short.
+        assert!(super::request::mid_system_refused("llama-server returned 500: ... raise_exception('System message must be at the beginnin... Error: Jinja Exception: System message must be at th"));
+        let m = vec![
+            json!({ "role": "system", "content": "A" }),
+            json!({ "role": "system", "content": "B" }),
+            json!({ "role": "user", "content": "hi" }),
+            json!({ "role": "system", "content": "note" }),
+            json!({ "role": "assistant", "content": "ok" }),
+            json!({ "role": "system", "content": "later" }),
+        ];
+        assert_eq!(super::request::fold_system(&m), vec![
+            json!({ "role": "system", "content": "A\n\nB" }),
+            json!({ "role": "user", "content": "hi\n\n[Note from the system] note" }),
+            json!({ "role": "assistant", "content": "ok" }),
+            json!({ "role": "user", "content": "[Note from the system] later" }),
+        ]);
+    }
 }

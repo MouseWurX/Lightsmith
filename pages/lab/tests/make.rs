@@ -355,3 +355,26 @@ fn the_three_tools_draw_inside_the_lab_page() {
     let mut h = Harness::new();
     for id in ["build", "fullsize", "usage"] { h.open(id); h.frame(); }
 }
+
+#[test]
+fn reap_steps_and_more_squeezes_are_sent_and_drawn() {
+    let mut h = build();
+    h.with(|t, n| { t.pick_job(n, "full"); t.set_from(n, "qwen-35b"); });
+    h.tool.r.smaller.cut = Some(recipe::Cut { how: "reap".into(), keep: 64, steps: vec![96], ..recipe::Cut::cover() });
+    h.tool.r.smaller.files = vec!["Q2_K".into()];
+    h.tool.r.smaller.odd_q2 = true;
+    h.tool.r.smaller.fit = 12.5;
+    h.with(|t, n| t.replan(n));
+    let r = h.brain.calls("POST", "/api/lab/plan").last().unwrap().body["recipe"].clone();
+    assert_eq!(r["smaller"]["cut"], json!({ "how": "reap", "keep": 64, "file": "", "steps": [96] }));
+    assert_eq!(r["smaller"]["files"], json!(["Q2_K"]));
+    assert_eq!(r["smaller"]["fit"], 12.5);
+    assert_eq!(r["smaller"]["oddQ2"], true);
+    assert_eq!(recipe::Recipe::from_json(&r), h.tool.r, "a saved recipe reads back the same");
+    for s in ["smaller", "where"] { h.tool.set_step(s); h.frame(); }
+    // A rented GPU: Start waits for the Forge, which gets the steps as its models.
+    h.tool.rented = true;
+    h.frame();
+    let hand = lightsmith_page_lab::tools::build::squeeze::forge_handoff(&h.tool.r).unwrap();
+    assert_eq!(hand["rungs"].as_array().unwrap().len(), 2);
+}

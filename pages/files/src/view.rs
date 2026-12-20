@@ -26,17 +26,142 @@ pub fn show(p: &mut FilesPage, ui: &mut Ui, cx: &mut Ctx, wake: Wake) {
     ui.horizontal(|ui| {
         ui.label(widgets::strong("Files", TITLE).color(t.text));
         ui.add_space(SPACE[3]);
-        for (tab, label) in [(Tab::Made, "Made files"), (Tab::Refs, "References")] {
+        for (tab, label) in [(Tab::Made, "Made files"), (Tab::Refs, "References"), (Tab::Computer, "This computer")] {
             if pill(ui, label, p.tab == tab).clicked() && p.tab != tab { p.tab = tab; p.notice = None; }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if button(ui, Kind::Ghost, None, "Refresh").clicked() { p.reload(cx); }
-            let loading = match p.tab { Tab::Made => p.made_load == Load::Loading, Tab::Refs => p.refs_load == Load::Loading };
+            let loading = match p.tab { Tab::Made => p.made_load == Load::Loading, Tab::Refs => p.refs_load == Load::Loading, Tab::Computer => p.found_load == Load::Loading };
             if p.busy > 0 { badge(ui, Status::Busy, "Saving"); } else if loading { badge(ui, Status::Busy, "Loading"); }
         });
     });
     ui.add_space(SPACE[2]);
-    match p.tab { Tab::Made => made(p, ui, cx, wake), Tab::Refs => refs(p, ui, cx, wake) }
+    match p.tab { Tab::Made => made(p, ui, cx, wake), Tab::Refs => refs(p, ui, cx, wake), Tab::Computer => computer(p, ui, cx) }
+}
+
+// ---------- This computer ----------
+
+/// Height of one result row.
+const FOUND_ROW: f32 = 48.0;
+
+fn computer(p: &mut FilesPage, ui: &mut Ui, cx: &mut Ctx) {
+    let t = widgets::theme(ui);
+    let before = p.find_query.clone();
+    ui.horizontal(|ui| {
+        ui.allocate_ui(Vec2::new(360.0, 32.0), |ui| widgets::search(ui, &mut p.find_query, "Find files and folders by name"));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if p.found_load == Load::Ready && !p.find_query.trim().is_empty() {
+                let n = p.found.len();
+                ui.label(RichText::new(format!("{} {}", n, if n == 1 { "match" } else { "matches" })).size(SMALL).color(t.muted));
+            }
+        });
+    });
+    if p.find_query != before { p.find_typed = Some(std::time::Instant::now()); }
+    p.find_tick(std::time::Instant::now(), cx);
+    if p.find_pending() { ui.ctx().request_repaint_after(crate::FIND_PAUSE); }
+    if let Some(st) = &p.index { ui.label(RichText::new(st.line(now_ms())).size(CAPTION).color(t.muted)); }
+    ui.add_space(SPACE[2]);
+    notice(p, ui);
+
+    if let Load::Failed(e) = p.found_load.clone() {
+        if empty(ui, "warning", "File search isn't available", &e, Some("Try again")) { p.find_asked = None; }
+        return;
+    }
+    if p.index.as_ref().is_some_and(|s| !s.on) {
+        empty(ui, "research", "Instant file search is off", "Switch it on in Settings, Tools to find files and folders by name as you type.", None);
+        return;
+    }
+    if p.find_query.trim().is_empty() {
+        empty(ui, "research", "Find anything on this computer", "Type part of a name. Typos and missing letters are fine; *.pdf finds every PDF.", None);
+        return;
+    }
+    if p.found.is_empty() {
+        if p.found_load == Load::Ready { empty(ui, "research", "No matches", "Try other words, or fewer of them.", None); }
+        return;
+    }
+
+    let has_pane = p.selected_found().is_some();
+    let avail = ui.available_size();
+    ui.horizontal_top(|ui| {
+        let list_w = if has_pane { (avail.x - PANE - SPACE[3]).max(240.0) } else { avail.x };
+        ui.allocate_ui_with_layout(Vec2::new(list_w, avail.y), Layout::top_down(Align::Min), |ui| {
+            ui.set_width(list_w);
+            let mut pick = None;
+            ScrollArea::vertical().id_salt("files-found").auto_shrink([false, false]).show_rows(ui, FOUND_ROW, p.found.len(), |ui, range| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for i in range {
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), FOUND_ROW), Sense::click());
+                    let f = &p.found[i];
+                    if ui.is_rect_visible(rect) {
+                        let selected = p.found_sel.as_deref() == Some(f.path.as_str());
+                        let fill = if selected { t.surface2 } else if resp.hovered() { t.surface } else { Color32::TRANSPARENT };
+                        let body = rect.shrink2(Vec2::new(0.0, 2.0));
+                        ui.painter().rect_filled(body, CornerRadius::same(RADIUS_CONTROL), fill);
+                        let ic = Rect::from_min_size(egui::pos2(body.left() + SPACE[1], body.center().y - 16.0), Vec2::splat(32.0));
+                        icon_box(ui, ic, if f.folder { "folder" } else { "file" });
+                        let x = ic.right() + SPACE[2];
+                        let w = body.right() - x - SPACE[2];
+                        ui.painter().galley(egui::pos2(x, body.top() + 6.0), one_line(ui, &f.name, BODY, t.text, w), t.text);
+                        let sub = format!("{}  ·  {}", f.folder_of(), f.detail(now_ms()));
+                        ui.painter().galley(egui::pos2(x, body.top() + 25.0), one_line(ui, &sub, CAPTION, t.muted, w), t.muted);
+                    }
+                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if resp.double_clicked() { pick = Some((f.path.clone(), true)); } else if resp.clicked() { pick = Some((f.path.clone(), false)); }
+                }
+            });
+            if let Some((path, open)) = pick {
+                p.found_sel = Some(path);
+                p.notice = None;
+                if open { p.open_found(false); }
+            }
+        });
+        if has_pane {
+            ui.add_space(SPACE[3]);
+            ui.allocate_ui_with_layout(Vec2::new(PANE, avail.y), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(PANE);
+                found_pane(p, ui);
+            });
+        }
+    });
+}
+
+fn found_pane(p: &mut FilesPage, ui: &mut Ui) {
+    let t = widgets::theme(ui);
+    let Some(f) = p.selected_found().cloned() else { return };
+    card(ui, |ui| {
+        let w = ui.available_width();
+        let (r, _) = ui.allocate_exact_size(Vec2::new(w, 96.0), Sense::hover());
+        icon_box(ui, r, if f.folder { "folder" } else { "file" });
+        ui.add_space(SPACE[2]);
+        ui.add(egui::Label::new(widgets::strong(&f.name, SUBTITLE).color(t.text)).wrap());
+        ui.add_space(SPACE[1]);
+        let mut rows: Vec<(&str, String)> = vec![("Type", if f.folder { "Folder".into() } else { "File".into() })];
+        if !f.folder { rows.push(("Size", model::size(f.bytes))); }
+        let when = model::ago(now_ms(), f.changed);
+        if !when.is_empty() { rows.push(("Changed", when)); }
+        egui::Grid::new("files-found-info").num_columns(2).spacing([SPACE[2], SPACE[0]]).show(ui, |ui| {
+            for (k, v) in rows {
+                ui.label(RichText::new(k).size(SMALL).color(t.muted));
+                ui.label(RichText::new(v).size(SMALL).color(t.text));
+                ui.end_row();
+            }
+        });
+        ui.add_space(SPACE[1]);
+        ui.label(RichText::new("Location").size(SMALL).color(t.muted));
+        ui.add(egui::Label::new(RichText::new(&f.path).size(CAPTION).monospace().color(t.text)).wrap());
+        ui.add_space(SPACE[2]);
+        ui.horizontal_wrapped(|ui| {
+            let can = f.can_open();
+            let open = ui.add_enabled_ui(can, |ui| button(ui, Kind::Primary, None, "Open")).inner;
+            let open = if can { open } else { open.on_disabled_hover_text("Programs and scripts aren't started from a search. Use Show in folder instead.") };
+            if open.clicked() { p.open_found(false); }
+            if button(ui, Kind::Secondary, Some("folder"), "Show in folder").clicked() { p.open_found(true); }
+            if button(ui, Kind::Ghost, None, "Copy path").clicked() {
+                ui.ctx().copy_text(f.path.clone());
+                p.notice = Some(crate::Notice { ok: true, text: "Path copied.".into() });
+            }
+        });
+    });
 }
 
 // ---------- Shared pieces ----------
