@@ -1830,11 +1830,13 @@ mod tests {
         m.env.insert("BOB_APPS_PYTHON".into(), "/opt/py/bin/python3".into());
         assert_eq!(helper_launch("linux", &m, dir, 10, 9).cmd[0], "/opt/py/bin/python3");
         let l = helper_launch("mac", &m, dir, 10, 9);
-        assert_eq!(l.cmd, ["/usr/bin/osascript", "-l", "JavaScript", "/data/helpers/bob-apps-mac.js", "10", "9"]);
+        let mac = dir.join("bob-apps-mac.js").display().to_string();
+        assert_eq!(l.cmd, ["/usr/bin/osascript", "-l", "JavaScript", mac.as_str(), "10", "9"]);
         m.env.insert("SystemRoot".into(), "D:\\Win".into());
         let l = helper_launch("win", &m, dir, 10, 9);
         assert_eq!(l.cmd[0], "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
-        assert_eq!(&l.cmd[1..8], ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-File", "/data/helpers/bob-apps.ps1"]);
+        let win = dir.join("bob-apps.ps1").display().to_string();
+        assert_eq!(&l.cmd[1..8], ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-File", win.as_str()]);
         assert_eq!(&l.cmd[8..], ["-BobPid", "10", "-BobParent", "9"]);
         // The helpers show Lightsmith's words on screen, not Bob's.
         for h in [HELPER_WIN, HELPER_MAC, HELPER_LINUX] {
