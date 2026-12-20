@@ -244,7 +244,7 @@ pub(crate) fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
 }
 
 /// parts3d.js findOpenscad.
-fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
+pub(crate) fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
     let f = |exe: PathBuf, w| Some(Found { exe: js::ps(&exe), where_: w, name: String::new(), version: String::new(), dir: String::new() });
     if let Some(e) = m.env("BOB_OPENSCAD").filter(|e| !e.is_empty() && is_file(Path::new(e))) {
         return f(e.into(), "set");

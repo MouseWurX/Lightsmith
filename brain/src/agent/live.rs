@@ -2691,6 +2691,54 @@ impl Live<'_> {
         self.emit(ev);
     }
 
+    /// parts3d.js parts3dTool run: the recipe checked, OpenSCAD found (or its download offered), the part made in the
+    /// painter folder, put on the made list and shown in the 3D viewer.
+    fn make_3d_part(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::parts3d;
+        let code = match parts3d::clean_scad(&js::string_or_empty(args.get("scad"))) {
+            Ok(c) => c,
+            Err(e) => return Ok(Err(e)),
+        };
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_part without the computer's details") };
+        let Some(found) = crate::setup::find_openscad(&env.cfg, &m) else { return self.offer_setup(env, &json!({ "what": "openscad" })) };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_part with no painter folder set");
+        }
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, scad_file, stl_file) = parts3d::files_for(std::path::Path::new(&dir), title.as_deref(), (self.now)() as f64, &rand);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&scad_file, parts3d::scad_file_text(&t, &code))) {
+            return Ok(Err(e.to_string()));
+        }
+        // AppImage: started with --appimage-extract-and-run so it works without FUSE (parts3d.js findOpenscad).
+        let pre: Vec<String> = if found.exe.to_lowercase().ends_with(".appimage") { vec!["--appimage-extract-and-run".into()] } else { vec![] };
+        let path = m.env("PATH").or_else(|| m.env("Path")).unwrap_or("").to_string();
+        let root = m.env("SystemRoot").map(str::to_string);
+        let stop = self.stop;
+        let ask = |args: &[String], cwd: &std::path::Path| parts3d::run_program(&found.exe, args, cwd, stop, parts3d::SCAD_SECONDS, &path, root.as_deref());
+        let v = parts3d::version(&found.exe, || {
+            let tmp = std::env::temp_dir().join(format!("lightsmith-scad-v-{rand}"));
+            let _ = std::fs::create_dir_all(&tmp);
+            let mut a = pre.clone();
+            a.push("--version".into());
+            let v = parts3d::run_program(&found.exe, &a, &tmp, stop, 30, &path, root.as_deref()).map(|r| r.out.trim().lines().last().unwrap_or("").to_string()).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&tmp);
+            v
+        });
+        let part = match parts3d::make_stl(&code, &stl_file, parts3d::wants_manifold(&v), &pre, &mut |a, cwd| ask(a, cwd)) {
+            Ok(p) => p,
+            Err(e) if e == "Stopped." => return Ok(Err(e)),
+            Err(e) => return Ok(Ok(format!("Error: {e}\nFix the recipe and call make_3d_part again with the whole recipe."))),
+        };
+        let stl = js::ps(&stl_file);
+        let name = stl_file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &stl, "make_3d_part", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": stl })], true);
+        Ok(Ok(parts3d::made_words(&t, &part, who, &stl_file, &scad_file)))
+    }
+
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
     fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
@@ -3594,6 +3642,7 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "make_3d_part" => self.make_3d_part(&env, &args, &who)?,
             "spending_sheet" => {
                 let locked = self.desk.inner.locked.lock().unwrap().clone();
                 let bx = locked.map(|f| f()).unwrap_or_else(|| Arc::new(crate::secret_box::LockedBox::closed("", false)));

@@ -6972,6 +6972,50 @@
           "content": "The receipt tracker is off."
         }
       ]
+    },
+    "part-3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "parts3d": true
+      },
+      "turns": [
+        {
+          "text": "Make me a 3D printable shelf bracket, 40 mm wide.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_bad",
+              "name": "make_3d_part",
+              "arguments": {
+                "title": "Shelf bracket",
+                "scad": "import(\"bracket.stl\");"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_part",
+              "name": "make_3d_part",
+              "arguments": {
+                "title": "Shelf bracket",
+                "scad": "```openscad\nw = 40;\ncube([w, 20, 4]);\n```"
+              }
+            }
+          ]
+        },
+        {
+          "content": "OpenSCAD isn't installed yet; the card below gets it."
+        }
+      ]
     }
   }
 }
