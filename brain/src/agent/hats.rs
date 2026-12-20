@@ -16,8 +16,9 @@ fn text_of(m: &Value) -> String {
 }
 
 /// brain-hats.js handoff: the conversation so far, what was said and done this turn, and the session, for a copy of
-/// Bob that starts with none of it. `msgs` is the job's conversation (no system prompt), `turn_text` the ask.
-pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str) -> Built<String> {
+/// Bob that starts with none of it. `msgs` is the job's conversation (no system prompt), `turn_text` the ask, `pics`
+/// the names of the pictures attached this turn.
+pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str, pics: &[String]) -> Built<String> {
     let cfg = &env.cfg;
     let user_name = cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty());
     let budget = 24000usize.min((32768.0f64 * 3.0 * 0.35).floor() as usize); // the hat's memory is not set (null)
@@ -48,8 +49,13 @@ pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str) -> Built<String> {
     }
     let all: Vec<String> = msgs.iter().map(text_of).collect();
     let paths = paths_in(&all.join("\n"));
-    if msgs.iter().any(|m| m.get("refs").and_then(Value::as_array).is_some_and(|a| !a.is_empty())) {
-        return unsupported("reference pictures named in the handoff");
+    // Reference pictures mentioned: the ones attached now, then each one named by a message, once each.
+    let mut refs: Vec<String> = Vec::new();
+    let named = msgs.iter().flat_map(|m| m.get("refs").and_then(Value::as_array).into_iter().flatten()).filter_map(|id| crate::refs::find(&env.home.inn_dir, &crate::js::string(Some(id))).map(|r| crate::js::string(r.get("name"))));
+    for n in pics.iter().cloned().chain(named) {
+        if !refs.contains(&n) {
+            refs.push(n);
+        }
     }
     if msgs.iter().flat_map(|m| m.get("tool_calls").and_then(Value::as_array).into_iter().flatten()).any(|c| c.pointer("/function/name") == Some(&Value::from("read_file"))) {
         return unsupported("files already read, passed whole in the handoff");
@@ -63,7 +69,7 @@ pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str) -> Built<String> {
         turn_text.to_string(),
         if this_turn.is_empty() { String::new() } else { format!("\n## Already done this turn\n{}", this_turn.join("\n")) },
         if start.is_empty() { String::new() } else { format!("\n## Files mentioned\n{}", start.join("\n")) },
-        String::new(), // reference pictures mentioned (refused above)
+        if refs.is_empty() { String::new() } else { format!("\n## Reference pictures mentioned\n{}", refs.join(", ")) },
         String::new(), // files already read (refused above)
         format!("\nSession: Normal. {} writes in {}; answer in the same language.", user_name.unwrap_or("The user"), cfg.get("language").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("English")),
         String::new(),
