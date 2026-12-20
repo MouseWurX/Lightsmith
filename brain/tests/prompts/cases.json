@@ -6230,6 +6230,115 @@
           "content": "The boiler service is on 3 March."
         }
       ]
+    },
+    "routines-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "routines": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "inn/bob/routines/r1.json": {
+          "bobRoutine": 1,
+          "id": "r1",
+          "name": "Plant reminder",
+          "what": "",
+          "nodes": [
+            {
+              "id": "n1",
+              "kind": "trigger.manual",
+              "x": 80,
+              "y": 120,
+              "f": {}
+            },
+            {
+              "id": "n2",
+              "kind": "out.notice",
+              "x": 300,
+              "y": 120,
+              "f": {
+                "text": "Water the plants"
+              }
+            }
+          ],
+          "wires": [
+            {
+              "from": "n1",
+              "out": "then",
+              "to": "n2"
+            }
+          ]
+        },
+        "inn/bob/routines/state.json": {
+          "r1": {
+            "approved": {
+              "hash": "1117edfa8d",
+              "at": 1781524800000,
+              "lines": [
+                "Starts: when you press Run now",
+                "Adds to your notice board"
+              ]
+            },
+            "on": true,
+            "fails": 0,
+            "onAt": 1781524800000
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "List my routines, then run the plant one now.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "routines",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "routines",
+              "arguments": {
+                "action": "run",
+                "id": "r1"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "routines",
+              "arguments": {
+                "action": "run",
+                "id": "nope"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It ran and put Water the plants on your notice board."
+        }
+      ]
     }
   }
 }

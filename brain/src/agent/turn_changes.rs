@@ -87,7 +87,8 @@ pub fn in_turn<T>(scope: Scope, f: impl FnOnce() -> T) -> (T, usize) {
 /// turn-changes.js beforeChange: before a file changes inside a turn, what it held is kept (once per file per turn).
 pub fn before_change(file: &Path) {
     TURN.with(|t| {
-        let mut t = t.borrow_mut();
+        // A save the record itself makes (write_rec) finds the scope held, and is no change of the turn's.
+        let Ok(mut t) = t.try_borrow_mut() else { return };
         let Some(s) = t.as_mut() else { return };
         let f = crate::js::resolve(file);
         let dir = dir_of(&s.data_dir);
@@ -133,7 +134,7 @@ pub fn before_change(file: &Path) {
 /// changed it since.
 pub fn after_change(file: &Path) {
     TURN.with(|t| {
-        let t = t.borrow();
+        let Ok(t) = t.try_borrow() else { return };
         let Some(s) = t.as_ref() else { return };
         let f = crate::js::resolve(file);
         if !s.pending.contains(&f) {

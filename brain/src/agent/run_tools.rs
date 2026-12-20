@@ -120,6 +120,8 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
         "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // hands-routines.js: `routines: ${action}${id ? ` ${id}` : ''}`.
+        "routines" => format!("routines: {}{}", tpl(args.get("action")), if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),

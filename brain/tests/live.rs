@@ -629,6 +629,18 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
         .map(|r| {
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
                 let mut f = f.clone();
+                // A routine's run is saved under the clock and a random id, and the routines' state holds times:
+                // named and kept as "set".
+                if let Some(at) = f["file"].as_str().and_then(|n| n.find("/routines/runs/")).filter(|_| f["after"].is_string()) {
+                    let dir = f["file"].as_str().unwrap()[..at].to_string();
+                    let rest = &f["file"].as_str().unwrap()[at..];
+                    let id = rest.trim_start_matches("/routines/runs/").split('/').next().unwrap_or("").to_string();
+                    f["file"] = json!(format!("{dir}/routines/runs/{id}/<run>.json"));
+                    f["after"] = json!("set");
+                }
+                if f["file"].as_str().is_some_and(|n| n.ends_with("/routines/state.json")) && f["after"].is_string() {
+                    f["after"] = json!("set");
+                }
                 let name = f["file"].as_str().unwrap_or("");
                 // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
                 if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
@@ -827,6 +839,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
+    // The Routines Hand's runner on the recording's clock (its tool steps date the notice board by it).
+    let mut runner = lightsmith_brain::routine_run::Runner::new(&brain, lightsmith_brain::routine_run::real_deps());
+    let c3 = clock.clone();
+    runner.clock = Arc::new(move || c3.load(Ordering::SeqCst) as f64);
+    let _ = brain.routines.set(Arc::new(runner));
+    desk.set_routines(Arc::new(lightsmith_brain::agent::routines_hand::BrainRoutines(brain.twin())));
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
