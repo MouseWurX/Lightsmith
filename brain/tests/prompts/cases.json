@@ -7607,6 +7607,342 @@
           "content": "I need a picture editor for that."
         }
       ]
+    },
+    "routines-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "routines": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "inn/bob/routines/r1.json": {
+          "bobRoutine": 1,
+          "id": "r1",
+          "name": "Plant reminder",
+          "what": "",
+          "nodes": [
+            {
+              "id": "n1",
+              "kind": "trigger.manual",
+              "x": 80,
+              "y": 120,
+              "f": {}
+            },
+            {
+              "id": "n2",
+              "kind": "out.notice",
+              "x": 300,
+              "y": 120,
+              "f": {
+                "text": "Water the plants"
+              }
+            }
+          ],
+          "wires": [
+            {
+              "from": "n1",
+              "out": "then",
+              "to": "n2"
+            }
+          ]
+        },
+        "inn/bob/routines/state.json": {
+          "r1": {
+            "approved": {
+              "hash": "1117edfa8d",
+              "at": 1781524800000,
+              "lines": [
+                "Starts: when you press Run now",
+                "Adds to your notice board"
+              ]
+            },
+            "on": true,
+            "fails": 0,
+            "onAt": 1781524800000
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "List my routines, then run the plant one now.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "routines",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "routines",
+              "arguments": {
+                "action": "run",
+                "id": "r1"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "routines",
+              "arguments": {
+                "action": "run",
+                "id": "nope"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It ran and put Water the plants on your notice board."
+        }
+      ]
+    },
+    "maker-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "maker": {
+            "on": true
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Make yourself a tool that counts words, then count the words in 'the quick brown fox', then list your tools.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "make_tool",
+              "arguments": {
+                "name": "bad_one",
+                "what": "Counts the words in a piece of text.",
+                "when": "Sam wants a word count of some text",
+                "inputs": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to count"
+                  }
+                },
+                "code": "import { execSync } from 'node:child_process';\nexport async function run(input) {\n  return execSync('echo hi').toString();\n}\n",
+                "test": {
+                  "text": "one two three"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "make_tool",
+              "arguments": {
+                "name": "word_count",
+                "what": "Counts the words in a piece of text.",
+                "when": "Sam wants a word count of some text",
+                "inputs": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to count"
+                  }
+                },
+                "code": "export async function run(input) {\n  const n = String(input.text || '').trim().split(/\\s+/).filter(Boolean).length;\n  return `${n} words`;\n}\n",
+                "test": {
+                  "text": "one two three"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "content": "PASS\nIt counts words and does nothing else."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_my_tool",
+              "arguments": {
+                "name": "word_count",
+                "input": {
+                  "text": "the quick brown fox"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "my_tools",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I made word_count; it says 4 words."
+        }
+      ]
+    },
+    "packs-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "packs": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "inn/tool-packs/word-tools/bob-pack.json": "{\n  \"bobPack\": 1,\n  \"id\": \"word-tools\",\n  \"name\": \"Word tools\",\n  \"what\": \"Small tools for counting and tidying words.\",\n  \"by\": \"Example Maker\",\n  \"version\": \"1.0.0\",\n  \"tools\": [\n    {\n      \"name\": \"word_count\",\n      \"what\": \"Counts the words in a text.\",\n      \"file\": \"tools/word_count.mjs\",\n      \"inputs\": {\n        \"text\": {\n          \"type\": \"string\",\n          \"description\": \"The text to count\"\n        }\n      }\n    }\n  ],\n  \"jobs\": [\n    {\n      \"name\": \"Tidy a note\",\n      \"when\": \"a note is messy\",\n      \"steps\": [\n        \"Read the note.\",\n        \"Fix its spelling and keep its meaning.\",\n        \"Save it beside the old one.\"\n      ]\n    }\n  ]\n}",
+        "inn/tool-packs/word-tools/tools/word_count.mjs": "export async function run(input) {\n  const n = String(input.text || '').trim().split(/\\s+/).filter(Boolean).length;\n  return `${n} words`;\n}\n",
+        "inn/bob/tool-packs.json": {
+          "word-tools": {
+            "on": true,
+            "name": "Word tools",
+            "what": "Small tools for counting and tidying words.",
+            "by": "Example Maker",
+            "version": "1.0.0",
+            "link": "",
+            "tools": [
+              {
+                "name": "word_count",
+                "what": "Counts the words in a text.",
+                "file": "tools/word_count.mjs",
+                "inputs": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to count"
+                  }
+                },
+                "files": "none",
+                "internet": false,
+                "timeoutSec": 30
+              }
+            ],
+            "jobs": [
+              {
+                "name": "Tidy a note",
+                "when": "a note is messy",
+                "steps": [
+                  "Read the note.",
+                  "Fix its spelling and keep its meaning.",
+                  "Save it beside the old one."
+                ]
+              }
+            ],
+            "hashes": {
+              "bob-pack.json": "6e03e5e13fdf050f9d7d99a25b516e4a5a0ac5c116698f4b77005ed22e1157eb",
+              "tools/word_count.mjs": "cc65532abf87fddea9c9057f0a3b3765922c3332c672c0742a6cbe0cc55c6fe2"
+            },
+            "bytes": 807,
+            "at": 1781524800000,
+            "lastUsed": 0
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "See what my tool packs have, count the words in 'the quick brown fox' with the word tools pack, then get the steps of its tidy job.",
+          "effort": "low",
+          "approve": true,
+          "look": [
+            "inn/bob/tool-packs.json"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "pack_tools",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "use_pack_tool",
+              "arguments": {
+                "pack": "word-tools",
+                "tool": "word_count",
+                "inputs": {
+                  "text": "the quick brown fox"
+                },
+                "why": "Sam asked for a word count"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "pack_job",
+              "arguments": {
+                "pack": "Word tools",
+                "job": "tidy"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "use_pack_tool",
+              "arguments": {
+                "pack": "word-tools",
+                "tool": "nope",
+                "inputs": {}
+              }
+            }
+          ]
+        },
+        {
+          "content": "The word tools pack counted 4 words, and its tidy job has three steps."
+        }
+      ]
     }
   }
 }

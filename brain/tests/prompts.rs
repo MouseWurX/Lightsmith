@@ -64,6 +64,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
     ("repo-work", "Bob leaves {{USER}} unfilled in a repository job's texts (self-work.js selfWorkParts); Lightsmith fills in the name"),
+    ("packs-hand", "the packs' line in the Hands prompt reads the packs' folder and approvals in the live desk's home"),
+    ("maker-hand", "make_tool asks a reviewer brain from inside the tool, and runs the new tool in the sandbox on the computer"),
 ];
 
 fn read(p: &Path) -> Value {

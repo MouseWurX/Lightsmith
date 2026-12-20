@@ -322,6 +322,7 @@ impl Brain {
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
+            desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
@@ -500,6 +501,10 @@ pub const ROUTES: &[Route] = &[
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
+    Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
+    Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
+    Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
     // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },

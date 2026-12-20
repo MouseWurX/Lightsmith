@@ -740,6 +740,8 @@ struct Inner {
     web_keys: Mutex<Option<super::web::KeyFn>>,
     /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
+    /// The routines the Routines Hand's tool reaches (routines_hand.rs), where the app gives them.
+    routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
@@ -766,7 +768,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -863,6 +865,11 @@ impl Desk {
     /// The Lab the Lab tools reach (the brain's own Lab routes in the app; a fake in tests).
     pub fn set_lab(&self, door: Arc<dyn super::lab_tools::LabDoor>) {
         *self.inner.lab.lock().unwrap() = Some(door);
+    }
+
+    /// The routines the Routines Hand's tool lists and runs (the brain's own runner in the app; a fake in tests).
+    pub fn set_routines(&self, door: Arc<dyn super::routines_hand::RoutinesDoor>) {
+        *self.inner.routines.lock().unwrap() = Some(door);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -2875,6 +2882,25 @@ impl Live<'_> {
     }
 }
 
+/// The Maker's reviewer and events, through this chat's engine link.
+impl super::maker_hand::Talk for Live<'_> {
+    fn emit(&mut self, ev: Value) {
+        Live::emit(self, ev);
+    }
+    fn review(&mut self, model: &str, system: &str, user: &str) -> Built<Result<String, String>> {
+        let env = self.env.clone();
+        let one_slot = env.as_ref().is_some_and(|e| super::request::one_slot(&e.cfg));
+        let messages = [json!({ "role": "system", "content": system }), json!({ "role": "user", "content": user })];
+        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, one_slot })?;
+        // selftools.js reviews with chatOnce: nothing of the review streams into the chat.
+        let was = std::mem::replace(&mut self.quiet, true);
+        let reply = Driver::reply(self, &body, true);
+        self.quiet = was;
+        let reply = reply?;
+        Ok(Ok(reply["content"].as_str().unwrap_or("").to_string()))
+    }
+}
+
 impl Driver for Live<'_> {
     fn groups_now(&mut self, loaded: &[String]) {
         self.loaded = loaded.to_vec();
@@ -3181,8 +3207,11 @@ impl Driver for Live<'_> {
             if loaded_now {
                 self.desk.set_state("thinking", "", Some(json!(model)), None);
             }
-            let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
-            self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            // A quiet review (the Maker's, selftools.js chatOnce) wears no hat, so there is no "on it" line.
+            if !self.quiet {
+                let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
+                self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            }
         }
         if let Some(n) = &self.looking {
             self.desk.set_state("thinking", &format!("Looking at {n}"), Some(json!(model)), None);
@@ -3542,7 +3571,16 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
+        let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
+        let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
+        // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
+        let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker || name == "use_pack_tool";
+        let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
+        let stop_ref: &AtomicBool = self.stop;
+        let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
+        // make_tool's checked draft, added after the OK (selftools.js ctx.toolDraft).
+        let mut maker_draft: Option<super::maker_hand::Draft> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3576,6 +3614,31 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if name == "make_tool" {
+                match super::maker_hand::make_check(mx.as_ref().expect("maker"), &args, self)? {
+                    Ok((d, text, x)) => {
+                        maker_draft = Some(d);
+                        extra = x;
+                        Ok(Some(file_tools::Need { text, diff: None }))
+                    }
+                    Err(e) => Err(e),
+                }
+            } else if name == "use_my_tool" {
+                super::maker_hand::use_check(&env, &args).map(|c| {
+                    c.map(|(text, x)| {
+                        extra = x;
+                        file_tools::Need { text, diff: None }
+                    })
+                })
+            } else if name == "use_pack_tool" {
+                super::packs_hand::use_check(&env, maker_machine.as_ref().expect("packs"), &args).map(|(text, x)| {
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
+                })
+            } else if name == "my_tools" {
+                super::maker_hand::mine_check(&env, &args).map(|c| c.map(|text| file_tools::Need { text, diff: None }))
+            } else if name == "routines" {
+                super::routines_hand::check(routines_way.as_deref(), &env, &args)?.map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "undo_files" {
                 super::files_hand::undo_check(&env, &args).map(|(text, diff)| Some(file_tools::Need { text, diff: Some(diff) }))
             } else if run_hand {
@@ -3613,11 +3676,13 @@ impl Live<'_> {
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                "use_my_tool" => Some(super::maker_hand::use_group(&args)),
+                "use_pack_tool" => super::packs_hand::use_group(&env, maker_machine.as_ref().expect("packs"), &args),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) {
+            if free_on(&env.cfg) && name != "use_pack_tool" {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -3728,6 +3793,21 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "routines" => super::routines_hand::run(routines_way.as_deref(), &env, &args),
+            "make_tool" => {
+                let fetch: Arc<dyn crate::outside::Fetch> = self.desk.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone()).unwrap_or_else(|| Arc::new(crate::outside::Curl));
+                let mut caught = Vec::new();
+                let r = super::maker_hand::make_run(mx.as_ref().expect("maker"), maker_draft.take(), fetch.as_ref(), outside_way.as_deref(), &mut |ev| caught.push(ev));
+                for ev in caught {
+                    self.emit(ev);
+                }
+                r
+            }
+            "use_my_tool" => super::maker_hand::use_run(mx.as_ref().expect("maker"), &args),
+            "my_tools" => super::maker_hand::mine_run(mx.as_ref().expect("maker"), &args),
+            "pack_tools" => super::packs_hand::tools_run(&env, &args),
+            "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
+            "pack_job" => super::packs_hand::job_run(&env, &args),
             n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
