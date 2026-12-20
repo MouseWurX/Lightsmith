@@ -124,6 +124,10 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "make_tool" => format!("making a tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
         "use_my_tool" => format!("using his own tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
         "my_tools" => format!("his own tools: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // toolpacks.js: the packs' tools.
+        "pack_tools" => if js::truthy(args.get("pack")) { format!("Looking at the {} pack", tpl(args.get("pack"))) } else { "Listing tool packs".into() },
+        "use_pack_tool" => js::slice(&format!("{}: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("tool")) { tpl(args.get("tool")) } else { "?".into() }), 100),
+        "pack_job" => js::slice(&format!("{} job: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("job")) { tpl(args.get("job")) } else { "?".into() }), 100),
         // hands-routines.js: `routines: ${action}${id ? ` ${id}` : ''}`.
         "routines" => format!("routines: {}{}", tpl(args.get("action")), if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),

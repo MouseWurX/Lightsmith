@@ -3283,8 +3283,10 @@ impl Live<'_> {
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
         let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker;
-        let maker_machine = if maker { Some(env.machine.clone().map_or_else(|| unsupported("the Maker Hand without the computer's details"), Ok)?) } else { None };
+        // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
+        let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker || name == "use_pack_tool";
+        let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
         let stop_ref: &AtomicBool = self.stop;
         let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
         // make_tool's checked draft, added after the OK (selftools.js ctx.toolDraft).
@@ -3338,6 +3340,11 @@ impl Live<'_> {
                         file_tools::Need { text, diff: None }
                     })
                 })
+            } else if name == "use_pack_tool" {
+                super::packs_hand::use_check(&env, maker_machine.as_ref().expect("packs"), &args).map(|(text, x)| {
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
+                })
             } else if name == "my_tools" {
                 super::maker_hand::mine_check(&env, &args).map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "routines" {
@@ -3380,11 +3387,12 @@ impl Live<'_> {
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "use_my_tool" => Some(super::maker_hand::use_group(&args)),
+                "use_pack_tool" => super::packs_hand::use_group(&env, maker_machine.as_ref().expect("packs"), &args),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) {
+            if free_on(&env.cfg) && name != "use_pack_tool" {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -3507,6 +3515,9 @@ impl Live<'_> {
             }
             "use_my_tool" => super::maker_hand::use_run(mx.as_ref().expect("maker"), &args),
             "my_tools" => super::maker_hand::mine_run(mx.as_ref().expect("maker"), &args),
+            "pack_tools" => super::packs_hand::tools_run(&env, &args),
+            "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
+            "pack_job" => super::packs_hand::job_run(&env, &args),
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

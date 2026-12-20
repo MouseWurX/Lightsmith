@@ -301,7 +301,7 @@ pub fn hash_files(dir: &Path) -> Map<String, Value> {
 }
 
 /// sameHashes: the same files with the same hashes.
-fn same_hashes(a: &Map<String, Value>, b: Option<&Value>) -> bool {
+pub fn same_hashes(a: &Map<String, Value>, b: Option<&Value>) -> bool {
     let empty = Map::new();
     let b = b.and_then(Value::as_object).unwrap_or(&empty);
     a.len() == b.len() && a.iter().all(|(k, v)| b.get(k) == Some(v))

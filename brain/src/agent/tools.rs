@@ -456,9 +456,20 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
                 g.what = format!("{} ({})", g.what, mine.iter().take(12).cloned().collect::<Vec<_>>().join(", "));
             }
         }
+        // toolpacks.js packsWords and packsWhat: the packs that are on, their tools and jobs, by name.
+        if g.id == "packs" {
+            let extra = super::packs_hand::words_extra(cfg);
+            if !extra.is_empty() && g.words.0.ends_with(")\\b") {
+                let at = g.words.0.len() - 3;
+                g.words.0 = format!("{}|{}{}", &g.words.0[..at], extra.join("|"), &g.words.0[at..]);
+            }
+            let on = super::packs_hand::what_extra(cfg);
+            if !on.is_empty() {
+                g.what = format!("{} ({})", g.what, on.join(", "));
+            }
+        }
         let listed = match g.id.as_str() {
             "mcp" => !crate::hands::load_servers(cfg).is_empty(),
-            "packs" => !crate::hands::packs(cfg).is_empty(),
             _ => false,
         };
         if listed {

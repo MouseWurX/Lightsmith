@@ -463,7 +463,7 @@ fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
         match v {
             Value::Object(m) => {
                 for (k, x) in m.iter_mut() {
-                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed"].contains(&k.as_str()) || (runs && k == "at");
+                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed", "lastUsed"].contains(&k.as_str()) || (runs && k == "at");
                     if stamped && x.as_f64().is_some_and(|n| n != 0.0) {
                         *x = json!(1);
                     } else if k == "id" && x.as_str().is_some_and(|s| s.starts_with("hk-") || (s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit()))) {
@@ -643,8 +643,8 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
                     f["after"] = json!("set");
                 }
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed): kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
