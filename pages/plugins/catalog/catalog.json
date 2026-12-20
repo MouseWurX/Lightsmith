@@ -73,6 +73,12 @@
       "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
       "files": [
         {
+          "path": "knowledge/mining.jsonl",
+          "sha256": "ff64606818a317e32afbc7394ec5e1a270551a3203bd5b67afbe51a91c37cb7e",
+          "size": 11626,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/mining.jsonl"
+        },
+        {
           "path": "knowledge/ships.jsonl",
           "sha256": "f93a1d73ca81ef56f4054bed0f0a402fc1865aed94acdebbde6cf332ab08eef9",
           "size": 130124,
@@ -80,14 +86,14 @@
         },
         {
           "path": "pages/copilot.json",
-          "sha256": "c048833c81edd24f23b001c3b5c3f92f67f638e80fa9cdcdfa3a20d8b9b35094",
-          "size": 2726,
+          "sha256": "8449fe6e6c99e62eec584e67307a1606c2cef3b03fae2189d50590bfeba06ade",
+          "size": 2764,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "e622dd30ecb86e45671447717811fa79fc2bc853cfbaecb4b4c7dce6c2867584",
-          "size": 827,
+          "sha256": "a6502779b3d31cd4d142854a07dfae9005fc505af96b67041d4aeea0321da71a",
+          "size": 857,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -96,7 +102,7 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.2"
+      "version": "0.4.3"
     },
     {
       "description": "Preview: your own spoken macros, wiggle (anti-AFK) and auto-run, on Windows. Presses keys only when you say a macro or turn one on. Never reads a game or its telemetry; nothing leaves this computer. Independent tool, not endorsed or supported by any game's publisher.",

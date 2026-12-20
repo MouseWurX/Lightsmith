@@ -27,8 +27,8 @@
   },
   "ships": {},
   "mining": {
-   "build": "4.10.3",
-   "source": "RS values as StarStrings (MrKraken) lists them from game data for 4.10.3; rarity as the game's mining guide groups ores.",
+   "build": "5.0.0",
+   "source": "RS values as StarStrings (MrKraken) lists them from game data for 5.0.0 (build 13468618, unchanged from 4.10.3); rarity as the game's mining guide groups ores.",
    "ores": [
     {
      "name": "Quantainium",
