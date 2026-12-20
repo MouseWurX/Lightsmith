@@ -82,7 +82,7 @@ fn checks_match_node() {
     }
     for a in g["asks"].as_array().unwrap() {
         let x = s(&a["a"]);
-        let got = guards::expect_from(x).map(|e| {
+        let got = guards::expect_from(x, false).map(|e| {
             let mut o = json!({"kind": e.kind, "words": e.words});
             if !e.also.is_empty() {
                 o["also"] = json!(e.also);
@@ -102,7 +102,7 @@ fn checks_match_node() {
     for t in g["turns"].as_array().unwrap() {
         let (ask, reply, k) = (s(&t["ask"]), s(&t["reply"]), s(&t["actions"]));
         let acts = actions(k);
-        let ex = guards::expect_from(ask);
+        let ex = guards::expect_from(ask, false);
         let steps = guards::asked_steps(ask);
         let view = TurnView { who: "Sam", turn_text: ask, expect: ex.as_ref(), actions: &acts, outputs: 0, nudged: t["nudged"] == 1, claim_checked: false, steps_asked: &steps, usable: &|_| true, exists: &|_| false, tool_help: true };
         let got = guards::after_turn(&view, reply).map(|v| {
