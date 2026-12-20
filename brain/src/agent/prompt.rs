@@ -123,14 +123,19 @@ pub fn about(env: &Env) -> String {
     [set, file].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// brain-chats.js memory() with "Relevant memories only" and "Expiring memories" off: inn/bob-memory.md without its
-/// [from: ...] tags (memory-more.js memoryForPrompt), the last 4000 characters.
-pub fn memory(env: &Env) -> String {
+/// brain-chats.js memory(): inn/bob-memory.md without its [from: ...] tags (memory-more.js memoryForPrompt), the last
+/// 4000 characters. With Expiring memories on, lines whose day has passed (`today`, YYYY-MM-DD) are left out.
+pub fn memory(env: &Env, today: &str) -> String {
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
-    let m = strip_from_tags(&read_text(&file));
+    let day = if super::recall::expiry_on(&env.cfg) { today } else { "" };
+    let mut m = read_text(&file);
+    if !day.is_empty() {
+        m = super::recall::drop_expired(&m, day).0;
+    }
+    let m = strip_from_tags(&m);
     // 1.5.79: with Relevant memories only on, the instructions keep only the [always] lines; the rest come per message.
     if super::recall::recall_on(&env.cfg) {
-        return super::recall::always_text(&m);
+        return super::recall::always_text(&m, day);
     }
     if js_len(&m) > 4000 {
         js_tail(&m, 4000).to_string()
@@ -162,7 +167,7 @@ fn strip_from_tags(t: &str) -> String {
 
 /// persona.js systemPrompt without Bob's flavour (house.rs persona edits: no backstory jokes, pun names, workspace, cat,
 /// look or pet words). Personality dials and the cat's name are never read: Lightsmith has neither.
-pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>) -> String {
+pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>, today: &str) -> String {
     let cfg = &env.cfg;
     let backstory = backstory(env);
     let about = about(env);
@@ -182,7 +187,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
     let text = replace_first(&text, "{{CAT}}", words::DEFAULT_CAT);
     let text = replace_first(&text, "{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()));
     let text = text.replace("{{USER}}", &who(cfg));
-    let memory = memory(env);
+    let memory = memory(env, today);
     // Node names the user here as the setting holds it (`user` with a default of "the user" only when it is unset).
     let user = match cfg.get("userName").and_then(Value::as_str) {
         Some(s) => s.to_string(),

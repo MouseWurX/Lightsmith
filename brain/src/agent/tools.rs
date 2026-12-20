@@ -231,7 +231,7 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
             let d = s["function"]["description"].as_str().unwrap_or("").to_string();
             let mut more = String::from(" With quick notes: note = write down what {{USER}} says \"note\", \"jot down\" or \"write down\" about, in their words, at once (not a to-do); notes = list them, or find by words or a #tag in content; unnote = take one away (number, and a few of its words in content).");
             if smart {
-                more.push_str(" Also note things yourself (action note, noticed true) when the chat shows something {{USER}} will want later: a decision, a number, a date, a plan, a name, a link, an idea of theirs. One short line each, only what's worth keeping (not small talk, not what's already noted, never passwords or keys). A lasting fact about {{USER}} themselves goes to remember instead. Each time, end your reply with \"\u{1f4dd} Noted: <the note>\".");
+                more.push_str(" Also note things yourself (action note, noticed true) when the chat shows something {{USER}} will want later: a decision, a number, a date, a plan, a name, a link, an idea of theirs. One short line each, only what's worth keeping (not small talk, not what's already noted, never passwords or keys). A lasting fact about {{USER}} themselves goes to remember instead. Each time, end your reply with \"Noted: <the note>\".");
             }
             s["function"]["description"] = json!(format!("{d}{more}"));
             let p = props(&mut s);
@@ -927,7 +927,8 @@ mod tests {
             let refs: Vec<&str> = usable.iter().map(String::as_str).collect();
             let got = tool_schemas(&env, &refs).unwrap();
             for (s, i) in got.iter().zip(c["schemas"].as_array().unwrap()) {
-                let want = &shelf[i.as_u64().unwrap() as usize];
+                // Bob's wording, with Lightsmith's deliberate changes (house.rs, such as no emoji in a reply).
+                let want = &crate::agent::house::value_as_lightsmith(&shelf[i.as_u64().unwrap() as usize]);
                 assert_eq!(serde_json::to_string(s).unwrap(), serde_json::to_string(want).unwrap(), "{name}: the schema of {}", want["function"]["name"]);
                 checked += 1;
             }

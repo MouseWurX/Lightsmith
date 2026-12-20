@@ -514,9 +514,20 @@ impl Ids {
     }
 }
 
+/// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
+/// words themselves are compared in the requests, so the size is left out here.
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto"];
+
+thread_local! {
+    static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn norm_steps(list: &mut Value) {
     for st in list.as_array_mut().into_iter().flatten() {
         st["ms"] = json!(0);
+        if SIZE_FREE.with(|f| f.get()) && st.get("chars").is_some() {
+            st["chars"] = json!(0);
+        }
     }
 }
 
@@ -869,6 +880,7 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
     let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
     let name = case["case"].as_str().unwrap_or("?").to_string();
+    SIZE_FREE.with(|f| f.set(RESULT_WORDED.contains(&name.as_str())));
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
     // newer Bob says them.
     let case = match NEWER_BOB.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
@@ -954,7 +966,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         };
         std::fs::write(&f, text).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
-        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
+        // fileTimes: a day of its own for one file (list_folder sorted by newest).
+        let when = case.pointer(&format!("/fileTimes/{}", rel.replace('~', "~0").replace('/', "~1"))).or_else(|| case.get("filesAt")).or_else(|| case.get("clock"));
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(when.and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
     }
     // Pictures seeded from base64 (pictures on the reference shelf).

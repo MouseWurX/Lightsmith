@@ -108,6 +108,7 @@ pub mod recycle;
 pub mod outside;
 pub mod place;
 pub mod releases;
+pub mod reminders;
 pub mod saving;
 pub mod secret_box;
 pub mod settings;
@@ -325,6 +326,8 @@ impl Brain {
             desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
+            reminders::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
