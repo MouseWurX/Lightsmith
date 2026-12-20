@@ -34,6 +34,7 @@ pub mod lab_tools;
 pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
+pub mod making;
 pub mod pictures;
 pub mod prompt;
 pub mod remote;

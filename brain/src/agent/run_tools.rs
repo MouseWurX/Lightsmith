@@ -155,6 +155,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
+        n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
