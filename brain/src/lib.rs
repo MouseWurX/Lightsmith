@@ -762,6 +762,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
     Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
     // The Schedules Hand's list in Settings (hands-schedules.js schedulesRoute): the person's click is the OK.
+    // Stop everything on the Hands page: every Hand's job, app, helper and browser stops; Hands go off in Settings.
+    Route { group: "agent", method: "POST", path: "/api/hands/stop-all", handle: agent::live::post_hands_stop_all },
     Route { group: "agent", method: "GET", path: "/api/hands/schedules", handle: agent::schedules_hand::get_route },
     Route { group: "agent", method: "POST", path: "/api/hands/schedules", handle: agent::schedules_hand::post_route },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },

@@ -1489,6 +1489,18 @@ impl Desk {
         Reply::ok(json!({ "stopped": hit }))
     }
 
+    /// hands.js stopEverything (POST /api/hands/stop-all): the running job and any card it waits on, every connected
+    /// app started, the Apps helper and the browser; then Hands are switched off in Settings (and "Work without asking"
+    /// with them, so it asks again next time). Returns how many things it stopped.
+    pub fn stop_everything(&self) -> usize {
+        let mut n = super::mcp_hand::stop_all_servers();
+        n += usize::from(super::apps_hand::stop_helper());
+        super::browser_hand::close_browser();
+        let mut st = self.inner.st.lock().unwrap();
+        n += usize::from(Self::stop_in(&mut st, None));
+        n
+    }
+
     /// Whether a job of this chat runs now (brain.turns), or sits in the queue in one of `states` (with None: in any
     /// state but done). redo.js chatBusy asks for waiting and working; compactChat and clearChat for anything not done.
     pub fn chat_has(&self, session: &str, states: Option<&[&str]>) -> bool {
@@ -1895,6 +1907,31 @@ pub fn post_chat(b: &crate::Brain, c: &crate::Call) -> Reply {
 /// POST /api/approve (server.js): an answer on a waiting card.
 pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
     b.desk().approve(c.body.as_ref().unwrap_or(&Value::Null))
+}
+
+/// POST /api/hands/stop-all (hands-routes.js, hands.js stopEverything): everything a Hand keeps running stops, and
+/// Hands are switched off in Settings until the person turns them on again. Answers { stopped, ...the Hands view }.
+pub fn post_hands_stop_all(b: &crate::Brain, c: &crate::Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Hands can only be changed on this computer itself.");
+    }
+    let n = b.desk().stop_everything();
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    let mut h = crate::hands::settings(&s.cfg);
+    h["enabled"] = json!(false);
+    h["free"] = json!(false);
+    if let Err(e) = s.save(&json!({ "hands": crate::config::clean_hands(&h) })) {
+        return Reply::err(409, &e.to_string());
+    }
+    crate::logbook::log(&s.cfg, "hands", &format!("STOP EVERYTHING pressed: stopped {n} thing{}, all Hands off, asking again", if n == 1 { "" } else { "s" }));
+    let r = crate::hands::get_hands(b, c);
+    let mut body = json!({ "stopped": n });
+    if let (Some(o), Some(v)) = (body.as_object_mut(), r.body.as_object()) {
+        for (k, x) in v {
+            o.insert(k.clone(), x.clone());
+        }
+    }
+    Reply::ok(body)
 }
 
 /// POST /api/stop (queue-routes.js): the running job stops.
