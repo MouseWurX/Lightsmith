@@ -1,4 +1,4 @@
-//! howtos.js: "Learn how-tos" (Settings: Learn procedures, `howtos`, off by default). Steps from a job that went well,
+//! howtos.js: "Learn how-tos" (Settings: Learn procedures, `howtos`; on by default here, off in Bob). Steps from a job that went well,
 //! kept as plain text in `<dataDir>/howtos.json` (the same file and fields as Bob, so his how-tos carry over). A
 //! how-to is never code: it can't run or approve anything, and every tool still asks on its own card.
 //!
@@ -49,8 +49,9 @@ const SAME_WORDS: f64 = 0.34;
 /// Tools that aren't steps of the job itself (bookkeeping, help, the toolbox).
 const NOT_STEPS: &[&str] = &["use_tools", "bob_help", "notice_board", "reminders", "remember", "pick_session", "show_made", "ask_together", "save_howto", "my_howtos", "forget_topic", "ask_specialist"];
 
+/// On unless switched off (Bob: off unless switched on). Owner's rule, 8 Dec 2026: a working feature is on by default.
 pub fn on(cfg: &Value) -> bool {
-    cfg.get("howtos") == Some(&Value::Bool(true))
+    cfg.get("howtos") != Some(&Value::Bool(false))
 }
 
 fn file(data_dir: &Path) -> PathBuf {

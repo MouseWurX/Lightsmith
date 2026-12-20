@@ -270,6 +270,12 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             let history = chats[i].as_array().cloned().unwrap_or_default();
             script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Bob's recorded results as Lightsmith's tools give them with Learn how-tos on (its default here).
+            for r in script.results.iter_mut() {
+                if let Some(t) = r.get("content").and_then(Value::as_str).map(lightsmith_brain::agent::house::howtos_on) {
+                    r["content"] = Value::String(t);
+                }
+            }
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
             let (mut msgs, mut sent) = (history, Vec::new());

@@ -79,7 +79,7 @@ pub fn howtos_shelf(cfg: &Value) -> Result<Vec<Value>, String> {
 pub fn get_howtos(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
     match howtos_list(&cfg) {
-        Ok(list) => Reply::ok(json!({ "on": cfg.get("howtos") == Some(&json!(true)), "howtos": list })),
+        Ok(list) => Reply::ok(json!({ "on": crate::agent::howtos::on(&cfg), "howtos": list })),
         Err(e) => Reply::err(500, &e),
     }
 }
@@ -133,7 +133,7 @@ pub fn own_kit(cfg: &Value, os: &str) -> Result<Value, String> {
     deleted.sort_by(|a, b| js::number(b.get("deleted")).partial_cmp(&js::number(a.get("deleted"))).unwrap_or(std::cmp::Ordering::Equal));
     Ok(json!({
         "tools": tools, "howtos": howtos, "maxTools": hands_tables()["maxTools"], "maxHowtos": hands_tables()["maxHowtos"],
-        "makerOn": hands::hand_on(cfg, "maker", os), "howtosOn": cfg.get("howtos") == Some(&json!(true)),
+        "makerOn": hands::hand_on(cfg, "maker", os), "howtosOn": crate::agent::howtos::on(cfg),
         "deleted": deleted,
     }))
 }

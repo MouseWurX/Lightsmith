@@ -369,7 +369,7 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !on(cfg, "/model3d") {
         add(&["make_3d_model"]);
     }
-    if !on(cfg, "/howtos") {
+    if !super::howtos::on(cfg) {
         add(&["save_howto", "my_howtos"]);
     }
     if on(cfg, "/selfWork/enabled") {
@@ -838,6 +838,8 @@ mod tests {
         o.entry("userName").or_insert(json!("Sam"));
         o.entry("models").or_insert(json!({ "bob": "qwen3.6:27b" }));
         o.entry("projects").or_insert(json!({}));
+        // Node's cases leave Learn how-tos unset, which is off in Bob and on here (howtos.rs on): compare like for like.
+        o.entry("howtos").or_insert(json!(false));
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));
@@ -907,6 +909,21 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&root);
         assert!(checked > 1500, "{checked} checks");
+    }
+
+    #[test]
+    fn learn_how_tos_is_on_by_default() {
+        let root = std::env::temp_dir().join(format!("ls-howtos-on-{}", std::process::id()));
+        let mut c = json!({ "cfg": {}, "can": {}, "platform": "linux" });
+        let mut env = env_of(&c, "/home/x", &root);
+        env.cfg.as_object_mut().unwrap().remove("howtos");
+        assert!(!off_tools(&env).unwrap().iter().any(|n| n == "save_howto"), "off only when switched off");
+        let gs = Groups::start(&env, "", Some("qwen3"), &[]).unwrap();
+        assert!(gs.toolbox_prompt().contains("howtos = "), "{}", gs.toolbox_prompt());
+        c["cfg"]["howtos"] = json!(false);
+        let env = env_of(&c, "/home/x", &root);
+        assert!(off_tools(&env).unwrap().iter().any(|n| n == "save_howto"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

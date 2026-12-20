@@ -574,6 +574,22 @@ fn clean(mut v: Value, root: &Path, path_only: &str, ignore: &Value) -> Value {
     v
 }
 
+/// Bob's answer with Lightsmith's own defaults where the home never set the switch: Learn how-tos is on unless switched
+/// off (agent/howtos.rs on), where Bob's is off unless switched on.
+fn lightsmith_defaults(cfg_file: &Path, path: &str, want: &mut Value) {
+    let cfg: Value = std::fs::read_to_string(cfg_file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or(Value::Null);
+    if cfg.get("howtos").is_some() {
+        return;
+    }
+    for (p, ptr) in [("/api/settings", "/body/howtos"), ("/api/howtos", "/body/on"), ("/api/own-kit", "/body/howtosOn")] {
+        if path == p {
+            if let Some(v) = want.pointer_mut(ptr).filter(|v| **v == Value::Bool(false)) {
+                *v = Value::Bool(true);
+            }
+        }
+    }
+}
+
 fn first_difference(a: &Value, b: &Value, at: &str) -> Option<String> {
     match (a, b) {
         (Value::Object(x), Value::Object(y)) => {
@@ -1004,7 +1020,8 @@ fn rust_answers_as_node_does() {
             }
             // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
             // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
-            let want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            let mut want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            lightsmith_defaults(&cfg, path_only, &mut want_m);
             if let Some(d) = first_difference(&want_m, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }

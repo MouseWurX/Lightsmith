@@ -411,6 +411,11 @@ impl Ids {
 fn norm_steps(list: &mut Value) {
     for st in list.as_array_mut().into_iter().flatten() {
         st["ms"] = json!(0);
+        // Learn how-tos is on by default here (agent/howtos.rs): bob_help's settings line and use_tools' list of groups
+        // say so, so their results' sizes differ from Bob's by those words (the text itself is compared in the requests).
+        if matches!(st["tool"].as_str(), Some("bob_help" | "use_tools")) && st.get("chars").is_some() {
+            st["chars"] = json!(0);
+        }
     }
 }
 

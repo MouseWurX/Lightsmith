@@ -137,7 +137,26 @@ pub fn reword(s: &str) -> String {
 pub fn as_lightsmith(s: &str) -> String {
     let s = persona_patterns().iter().fold(s.to_string(), |acc, (re, ours)| re.replace_all(&acc, ours.as_str()).into_owned());
     let s = PROMPT.iter().chain(TOOLS).fold(s, |acc, (bob, ours)| acc.replace(bob, ours));
-    line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned())
+    let s = line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned());
+    howtos_on(&s)
+}
+
+/// Learn how-tos, on by default in Lightsmith and off in Bob (howtos.rs on): Bob's settings line and use_tools' list
+/// of groups as Lightsmith gives them.
+pub fn howtos_on(s: &str) -> String {
+    let s = s.replace("\nLearn how-tos: off\n", "\nLearn how-tos: on\n");
+    const OPEN: &str = "Groups you can add: ";
+    let Some(a) = s.find(OPEN) else { return s };
+    let from = a + OPEN.len();
+    let Some(len) = s[from..].find('.') else { return s };
+    let mut ids: Vec<&str> = s[from..from + len].split(", ").collect();
+    if ids.contains(&"howtos") || ids.iter().any(|g| !GROUP_ORDER.contains(g)) {
+        return s;
+    }
+    let rank = |g: &str| GROUP_ORDER.iter().position(|x| *x == g).unwrap_or(usize::MAX);
+    let at = ids.iter().position(|g| rank(g) > rank("howtos")).unwrap_or(ids.len());
+    ids.insert(at, "howtos");
+    format!("{}{}{}", &s[..from], ids.join(", "), &s[from + len..])
 }
 
 /// [`as_lightsmith`] on every string inside a recorded value.
@@ -182,10 +201,76 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                     sys["content"] = Value::String(text);
                 }
             }
+            // Learn how-tos is on by default in Lightsmith and off in Bob (howtos.rs on): a request Bob sent with the
+            // how-tos group neither added nor named gets it named, where Lightsmith's toolbox puts it.
+            if o.contains_key("messages") {
+                with_howtos_named(&mut o);
+            }
             Value::Object(o)
         }
         other => other.clone(),
     }
+}
+
+/// Bob's toolbox groups in their order, and what use_tools says about the how-tos group (toolbox.json).
+const GROUP_ORDER: &[&str] = &["pictures", "diagrams", "documents", "parts3d", "sandbox", "discord", "spending", "memory", "howtos", "selfwork", "cloud", "calc", "mail", "webtools", "data", "scan", "meeting", "files", "sort", "run", "schedules", "apps", "office", "security", "maker", "browser", "mcp", "routines", "packs"];
+const HOWTOS_WHAT: &str = "keep the steps of a job that worked as a how-to, list your how-tos";
+const TOOLBOX_OPEN: &str = "More you CAN do: call use_tools with a group, then its tool. ";
+const TOOLBOX_CLOSE: &str = ". Never say you can't do these.";
+
+fn with_howtos_named(o: &mut serde_json::Map<String, serde_json::Value>) {
+    use serde_json::Value;
+    let rank = |g: &str| GROUP_ORDER.iter().position(|x| *x == g).unwrap_or(usize::MAX);
+    let me = rank("howtos");
+    if let Some(tools) = o.get_mut("tools").and_then(Value::as_array_mut) {
+        if tools.iter().any(|t| t.pointer("/function/name").and_then(Value::as_str) == Some("save_howto")) {
+            return;
+        }
+        // Every group added (Bob's retry after an empty reply): the how-tos tools come after the memory group's.
+        let named = |t: &Value, n: &str| t.pointer("/function/name").and_then(Value::as_str) == Some(n);
+        if !tools.iter().any(|t| named(t, "use_tools")) {
+            if let Some(at) = tools.iter().position(|t| named(t, "tool_record")) {
+                let board = tools.iter().find(|t| named(t, "notice_board")).and_then(|t| t.pointer("/function/description")).and_then(Value::as_str).unwrap_or("");
+                let user = board.split("'s notice board").next().filter(|u| board.contains("'s notice board") && !u.is_empty()).unwrap_or("the user");
+                let save = serde_json::json!({ "type": "function", "function": { "name": "save_howto", "description": format!("When {user} asks to keep the steps of a job that worked: show them on a card to save as a how-to. Only {user}'s click saves it."), "parameters": { "type": "object", "properties": { "name": { "type": "string", "description": "A short name for the how-to" } } } } });
+                let mine = serde_json::json!({ "type": "function", "function": { "name": "my_howtos", "description": format!("List the how-tos {user} saved for you."), "parameters": { "type": "object", "properties": {} } } });
+                tools.insert(at + 1, mine);
+                tools.insert(at + 1, save);
+            }
+        }
+        if let Some(ut) = tools.iter_mut().find(|t| t.pointer("/function/name").and_then(Value::as_str) == Some("use_tools")) {
+            if let Some(list) = ut.pointer("/function/parameters/properties/group/enum").and_then(Value::as_array).cloned() {
+                let mut ids: Vec<String> = list.iter().filter_map(Value::as_str).map(str::to_string).collect();
+                if !ids.iter().any(|g| g == "howtos") {
+                    let at = ids.iter().position(|g| rank(g) > me && rank(g) != usize::MAX).unwrap_or(ids.len());
+                    ids.insert(at, "howtos".into());
+                    ut["function"]["parameters"]["properties"]["group"]["enum"] = serde_json::json!(ids);
+                    ut["function"]["description"] = Value::String(format!("Add a group of tools you need for this job, then call them. Groups: {}.", ids.join(", ")));
+                }
+            }
+        }
+    }
+    let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") else { return };
+    let text = sys["content"].as_str().unwrap_or("").to_string();
+    let (Some(a), Some(b)) = (text.find(TOOLBOX_OPEN), text.find(TOOLBOX_CLOSE)) else { return };
+    let body_at = a + TOOLBOX_OPEN.len();
+    if b < body_at || text[body_at..b].contains("howtos = ") {
+        return;
+    }
+    let body = &text[body_at..b];
+    let item = format!("howtos = {HOWTOS_WHAT}");
+    let next = GROUP_ORDER[me + 1..].iter().find_map(|g| {
+        if body.starts_with(&format!("{g} = ")) {
+            Some(0)
+        } else {
+            body.find(&format!("; {g} = ")).map(|i| i + 2)
+        }
+    });
+    let body = match next {
+        Some(i) => format!("{}{item}; {}", &body[..i], &body[i..]),
+        None => format!("{body}; {item}"),
+    };
+    sys["content"] = Value::String(format!("{}{body}{}", &text[..body_at], &text[b..]));
 }
 
 /// auto-session.js autoSessionPrompt, which Lightsmith leaves out until sessions are ported.

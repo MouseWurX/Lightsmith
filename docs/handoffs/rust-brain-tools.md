@@ -109,7 +109,7 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
   (flow.rs `Turn::model`, status::model_for), on the processor where the session says (live.rs `Link::ensure_on`);
   Medium and up draft on Deep thinking when picked. Gaming holds pictures, video, music and Medium-and-up jobs in
   Tasks, and every job when no Gaming brain is set (live.rs `waits_for_gaming`). Quick's link hand-off isn't ported.
-- Learn how-tos (agent/howtos.rs, setting Learn procedures, still off by default): save_howto, my_howtos, the card
+- Learn how-tos (agent/howtos.rs, setting Learn procedures, on by default here where Bob has it off; owner rule of 8 Dec): save_howto, my_howtos, the card
   after a job (an approval card with `howto: true`, answered through POST /api/approve; POST /api/howtos/answer, edit
   and delete as in Node), and a matched how-to in the turn note. Tightened on purpose, because Bob's how-tos came back
   out of context and were too specific to reuse (owner, Dec 20): the card is offered only when the same kind of job
@@ -118,7 +118,10 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
   shared words and 60% of the shorter side, the note says to use it only if it fits, and a how-to brought back twice
   without its tools being used rests until edited. Matching by meaning is not ported. Tests: howtos.rs unit tests,
   tests/live.rs `a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits`, pages/chat model test.
-  Settings has no how-to list in the window yet (Bob's Tools and how-tos page).
+  Settings has no how-to list in the window yet (Bob's Tools and how-tos page). The Bob comparison tests expect it
+  on: house.rs `with_howtos_named` and `howtos_on` add the how-tos group to Bob's recorded requests, the settings line
+  and use_tools' group list; parity.rs `lightsmith_defaults` for the settings answers; live.rs leaves bob_help and
+  use_tools step sizes out; the toolbox unit test compares Node's cases with it set off, like for like.
 - Still refused here: Quick follow-ups, loop helpers
   off, Qwen presets by hand, built-in graphics (the launcher refuses it too). Other rows belong to the other parity threads.
 

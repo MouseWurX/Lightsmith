@@ -250,7 +250,7 @@ pub fn settings_now(cfg: &Value) -> String {
     let always = crate::status::brain_mode(cfg) == "always";
     [
         format!("Web search: {}", on_off(t("/webSearch"))),
-        format!("Learn how-tos: {}", on_off(t("/howtos"))),
+        format!("Learn how-tos: {}", on_off(nf("/howtos"))),
         format!("Edit his own messages: {}", on_off(t("/editOwn"))),
         format!("Try again, Edit and Delete: {}", on_off(nf("/chatRedo"))),
         format!("Reply between steps: {}", on_off(nf("/answerMidJob"))),
@@ -362,7 +362,9 @@ mod tests {
         let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap().replace("\r\n", "\n")).unwrap();
         let mut n = 0;
         for c in g["settings"].as_array().unwrap() {
-            let (want, got) = (c["now"].as_str().unwrap(), settings_now(&c["cfg"]));
+            // Learn how-tos is on by default here, off in Bob (howtos.rs on).
+            let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["now"].as_str().unwrap()) } else { c["now"].as_str().unwrap().to_string() };
+            let (want, got) = (want.as_str(), settings_now(&c["cfg"]));
             for (i, (w, o)) in want.lines().zip(got.lines()).enumerate() {
                 assert_eq!(w, o, "settings {n}, line {i}");
             }
@@ -370,7 +372,8 @@ mod tests {
             n += 1;
         }
         for c in g["help"].as_array().unwrap() {
-            assert_eq!(c["answer"].as_str().unwrap(), bob_help(&c["cfg"], c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
+            let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["answer"].as_str().unwrap()) } else { c["answer"].as_str().unwrap().to_string() };
+            assert_eq!(want, bob_help(&c["cfg"], c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
             n += 1;
         }
         assert!(n > 10);

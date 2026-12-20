@@ -2233,7 +2233,7 @@
       "label": "Learn procedures",
       "description": "When the same kind of task works a second time, offers to save its steps as a reusable procedure.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Learn how-tos"
     },
     {

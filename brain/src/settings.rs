@@ -109,7 +109,9 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));
-    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "howtos", "editOwn", "quickNotes", "quickSeesJob"] {
+    // Learn how-tos: on unless switched off (agent/howtos.rs; Bob's is off unless switched on).
+    put("howtos", not_off("howtos"));
+    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "editOwn", "quickNotes", "quickSeesJob"] {
         put(k, on(k));
     }
     for k in config::extra_switches() {
