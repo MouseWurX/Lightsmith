@@ -65,9 +65,15 @@ mod tests {
         let addr = l.local_addr().unwrap();
         let t = std::thread::spawn(move || {
             let (mut c, _) = l.accept().unwrap();
+            // The whole request is read before answering: closing with unread bytes resets the connection.
+            let mut r = BufReader::new(c.try_clone().unwrap());
             let mut first = String::new();
-            BufReader::new(c.try_clone().unwrap()).read_line(&mut first).unwrap();
+            r.read_line(&mut first).unwrap();
             assert_eq!(first, "GET /api/events HTTP/1.0\r\n");
+            let mut line = String::new();
+            while r.read_line(&mut line).unwrap() > 0 && line != "\r\n" {
+                line.clear();
+            }
             write!(c, "HTTP/1.0 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {{\"type\":\"status\"}}\n\ndata: {{\"type\":\"reminder\",\"text\":\"Tea\"}}\n\n").unwrap();
         });
         let got = std::sync::Mutex::new(Vec::new());
