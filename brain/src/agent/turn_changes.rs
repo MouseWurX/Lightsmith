@@ -84,6 +84,19 @@ pub fn in_turn<T>(scope: Scope, f: impl FnOnce() -> T) -> (T, usize) {
     (out, n)
 }
 
+/// `in_turn` in two halves, for a tool whose run the turn itself drives (ask_specialist: the hat's own tool calls run
+/// inside it, each in its own scope). Returns the scope that was in place, for `leave`.
+pub fn enter(scope: Scope) -> Option<Scope> {
+    TURN.with(|t| t.borrow_mut().replace(scope))
+}
+
+/// The end of a scope `enter` started: the files it changed go on the record, and the scope before it is back.
+pub fn leave(was: Option<Scope>) -> usize {
+    let n = after_changes();
+    TURN.with(|t| *t.borrow_mut() = was);
+    n
+}
+
 /// turn-changes.js beforeChange: before a file changes inside a turn, what it held is kept (once per file per turn).
 pub fn before_change(file: &Path) {
     TURN.with(|t| {
