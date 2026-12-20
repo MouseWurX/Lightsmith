@@ -1002,7 +1002,9 @@ fn rust_answers_as_node_does() {
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
-            if let Some(d) = first_difference(want, &got, "") {
+            // A date in the recorded answer that happens to fall within a day of this run (a catalogue model published
+            // today) is masked in Rust's answer as <NOW>; masked the same way in Node's, it compares equal.
+            if let Some(d) = first_difference(want, &got, "").and_then(|d| first_difference(&masked_value(want.clone(), &t.0, w), &got, "").map(|_| d)) {
                 failures.push(format!("{name}: {c}: {d}"));
             }
         }
