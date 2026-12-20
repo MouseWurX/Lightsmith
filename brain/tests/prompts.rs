@@ -48,6 +48,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("together-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
+    ("moot-fix-round", "the handoff names the file the turn wrote at the real home folder"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),

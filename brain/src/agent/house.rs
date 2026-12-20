@@ -49,6 +49,9 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
+    // moot.js: the fix round's minutes (flow.rs moot_minutes_of).
+    (" \u{b7} Bobby Tables checked: ", " \u{b7} checked again: "),
+    ("Result: fixes made; Bobby Tables hasn't checked them again (Extreme effort does).", "Result: fixes made; the review hasn't checked them again (Max effort does)."),
     // moot.js: a reviewer's corrected answer set aside or taken (flow.rs moot, moot_minutes).
     ("so Bob's answer stays._", "so the first answer stays._"),
     ("_That corrected answer is nearly the same as Bob's, so Bob's answer stays", "_That corrected answer is nearly the same as the first answer, so the first answer stays"),

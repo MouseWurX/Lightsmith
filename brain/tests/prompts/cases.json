@@ -6961,6 +6961,102 @@
       "files": {
         "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
       }
+    },
+    "moot-review-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost, in the sunny bed by the fence. Water them every second morning.\n"
+      },
+      "turns": [
+        {
+          "text": "What does my garden plan say about tomatoes?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your garden plan says to plant the tomatoes after the last frost, in the sunny bed by the fence, and to water them every second morning. That keeps the young plants safe from cold nights and gives them the full sun they need to ripen well."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Looks right: the plan says exactly that, after the last frost, the sunny bed by the fence, and water every second morning."
+        }
+      ]
+    },
+    "moot-fix-round": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Write a pancake recipe for two to recipe.txt.",
+          "effort": "high",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/inn/recipe.txt",
+                "content": "Pancakes for two\n1 cup flour, 1 egg, 3 cups milk, 1 tbsp sugar. Whisk and fry.\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I wrote recipe.txt with a pancake recipe for two: flour, an egg, milk and sugar, whisked and fried."
+        },
+        {
+          "content": "Needs fixes:\n1. Three cups of milk is far too much for one cup of flour. Use about 1 cup."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/recipe.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fixed: none yet. I read recipe.txt and the milk is 3 cups where it should be 1 cup; that change still needs to be made."
+        }
+      ]
     }
   }
 }

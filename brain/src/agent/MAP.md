@@ -79,7 +79,7 @@ The builder returns `Unsupported` naming the setting or situation instead of sen
 
 - settings: everything listed in `mod.rs check_settings` (Hands other than Run programs and scripts, Read what you were given, sessions other than Normal, tool learning, personality dials, presets, plan before big jobs, cloud helpers, rented and borrowed brains, three More tools switches (forgetMemory, realXlsx, honestNothing), sampling set by hand, and so on), a brain in a slot other than the main one, Think to plan and review switched off, a time zone other than UTC;
 - a group whose list names things on the disk (tools Bob made, connected apps, tool packs), quick notes' own actions on the notice board, and any tool whose run isn't ported yet (it is offered as Node offers it, and its call answers Unsupported by name); a long pasted text, an ask with two or more things to do, a turn with the cat moment (turns 7, 27, 47...), pictures, a chat long enough for old results to be tidied, older Hand tool results;
-- loop paths: the last step of a capped run, tool calls in a no-tools step, a review that calls tools, the workbench fix round (both wait on the shared hat loop), a Max job with no plan or out of budget, an answer that holds no result (ANSWER_AGAIN), brain families other than Qwen and Qwen 4 (their tool wording).
+- loop paths: the last step of a capped run, tool calls in a no-tools step, a Max job with no plan or out of budget, an answer that holds no result (ANSWER_AGAIN), brain families other than Qwen and Qwen 4 (their tool wording).
 
 ## Node behaviour worth knowing
 

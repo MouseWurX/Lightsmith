@@ -64,7 +64,9 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
-    if !((solo_max || note_taker) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // A helper copy's step after its tool results (flow.rs hat_steps, the owner's rule): Node's copy thinks on each.
+    let hat_doing = hat_step_after_tools(&w);
+    if !((solo_max || note_taker || hat_doing) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -78,6 +80,15 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
 }
 
 const REFUSED: &[(&str, &str)] = &[];
+
+/// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
+/// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
+fn hat_step_after_tools(w: &Value) -> bool {
+    let msgs = w["messages"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let job = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\n"));
+    let reviewer = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\nCheck the answer"));
+    job && !reviewer && msgs.last().is_some_and(|m| m["role"] == "tool")
+}
 
 /// Recordings where Lightsmith trims a full chat in chunks (chats::trim_chunked) where Bob cut one or two messages a
 /// turn: a deliberate difference, so the start of the prompt (and the engine's cache) stays the same for several turns.
