@@ -577,8 +577,23 @@ mod tests {
         std::thread::spawn(move || {
             for (i, s) in l.incoming().flatten().enumerate() {
                 let mut s = s;
-                let mut buf = [0u8; 1024];
-                let _ = s.read(&mut buf);
+                // The whole request (head, then as much body as it says) before answering: closing on a client still
+                // sending its body resets the connection, and the client sees no answer.
+                let (mut got, mut buf) = (Vec::new(), [0u8; 4096]);
+                loop {
+                    let n = s.read(&mut buf).unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    got.extend_from_slice(&buf[..n]);
+                    if let Some(i) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&got[..i]).to_lowercase();
+                        let len = head.lines().find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                        if got.len() >= i + 4 + len {
+                            break;
+                        }
+                    }
+                }
                 let a = answers[i.min(answers.len() - 1)];
                 let (code, body) = a.split_once(' ').unwrap();
                 let _ = write!(s, "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
