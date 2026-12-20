@@ -30,7 +30,7 @@ pub const OUT_CAP: usize = 25_000;
 pub const HEAD_KEEP: usize = 5_000;
 pub const TAIL_KEEP: usize = 20_000;
 
-fn os_key(env: &Env) -> &'static str {
+pub(crate) fn os_key(env: &Env) -> &'static str {
     match env.os {
         super::Os::Win => "win",
         super::Os::Mac => "mac",

@@ -35,6 +35,12 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 | Steer mid-job (Jobs helpers, steer): a message typed in the chat of the job running now goes to that job as a note (at most 3 waiting, 400 characters each) with a line in the chat at once; the job reads the notes at the start of its next step, once more if they came while it answered, and the chat says so; notes it never read are named when it ends. Lines have no emoji (Bob's had one). With this, no Jobs helper refuses | live.rs `steer`, `take_notes`, `notes_waiting`, run_job; flow.rs (each step, after the answer); job_helps.rs `steer_line`, `note_for_big`, `note_after_answer`, `note_got_line`, `note_missed_line` | none recorded: a message sent while a job runs can't be scripted in record.mjs; unit tests in live.rs and job_helps.rs |
 | Brains other than Qwen (tool-sets.js): GPT-OSS gets its own list_folder and search_files wording, leaves out mcp_tools and keeps an added tool group one message; Gemma 4 and brains of no known family get Bob's own wording. Before, every non-Qwen brain was refused. Lightsmith difference: sessions and the specialist hats aren't ported, so every family leaves out pick_session and ask_specialist (and their prompt lines) for now; house.rs `value_as_lightsmith` takes them out of Node's recordings so the rest is compared byte for byte. Next: port the hats, then sessions, and drop that difference | tools.rs `tool_set`, `tool_schemas_in`; flow.rs `Sticky::keep` (turns); house.rs; tests/prompts.rs (Qwen 4 rerun only for Qwen recordings) | family-gpt-oss, family-gemma, family-unknown |
 | The Add it card: a path outside the ticked folders (Files Hand, write_file's "I can only save in:") puts a card under the chat that adds the folder to Hands, and the job carries on after the press (POST /api/setup/answer) | `files_hand.rs` `refused_folder`, `folder_refused`; live.rs `offer_folder`, `post_setup_answer` | files-folder-offer |
+| Combined cards with Hand steps (Dec 20): run_command, run_recipe, file_hands, undo_files, convert_file, office_make and office_edit on an ask_together card or two calls in one reply, with their command, folder and plan rows on the card; rows ticked per step; a step whose check can't pass yet (it needs an earlier step) shows as a later step from its own details and runs without a second card once its check passes; a step whose command, folder, diff or rows changed asks again | together.rs; live.rs `step_check`, `Live::gather` | together-hands, together-hands-some |
+| The Switch it on card when Bob promises a job a Hand that is off would do (hand-off-promise.js), and the plain line under the reply (no hand sign) | flow.rs, guards.rs `hand_off_line`, live.rs `offer_hand` | hand-off-promise |
+| offer_setup in full: a setting already on after a failed call names what really stopped it; no such setting lists the ones that can be offered; held Hands point to the chat-page switch. Lightsmith difference: a Hand this system lacks, or has only as a trial, is said so (Bob said "already on") | live.rs `offer` | offer-setup-on |
+| Allow this here for today (Hands, item 12): the command card's "today" button, and the same command in the same folder runs without a card until midnight on the computer's clock | live.rs `today_on`, `end_of_day` | run-command-today |
+| The chat-page Hands switch: POST /api/hands/hold stops running commands, answers waiting Hand cards No and saves `hands.held`; false only while Hands are on in Settings. A held home no longer refuses | live.rs `post_hands_hold`, `held_run` | unit-checked only (the switch can't be pressed mid-turn in record.mjs) |
+| The reviewer's corrected answer (moot.js): one about something other than the question, or a near copy, or one that adds nothing from this turn's look-ups is set aside and the first answer stays; otherwise the minutes say to use it | flow.rs `off_topic_fix`, `weak_fix`, `moot_minutes` | unit tests (moot_fix_tests) |
 
 Bob PR 489's output cap and Visual Studio folders came with the Run Hand (see [bob-489-port.md](bob-489-port.md)).
 
@@ -42,9 +48,9 @@ Differences from Bob in the Files Hand: an entry over 64 bytes is deflated with 
 differ in size by a few bytes while holding the same files; the print action is refused by name (no printer call yet);
 Sort and rename's folder pruning is not ported (that Hand is still refused).
 
-Still refused around these Hands: any other Hand switched on, "Allow this here for today",
-Strict offline commands and No internet (commands kept off the internet), and run_command, file_hands, undo_files,
-convert_file, office_make or office_edit inside ask_together.
+Still refused around these Hands: any other Hand switched on, and Strict offline commands and No internet (commands
+kept off the internet). A review that calls tools and the workbench fix round wait on the hat loop the specialist hats
+thread is building (one loop for both).
 
 Office Hand checks: the recorded case covers office_make, office_read, convert_file to PDF and office_edit replace on a
 Word file. Pictures, sound and video were not recorded (only unit tests of the FFmpeg and sips lines); the real

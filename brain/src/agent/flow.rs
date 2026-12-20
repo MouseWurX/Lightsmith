@@ -199,6 +199,11 @@ pub trait Driver {
     fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
         Ok(None)
     }
+    /// hand-off-promise.js: the Switch it on card for a Hand that is off (brain-setup-offers.js offerSetup, quiet).
+    /// The switch's name when a card went up.
+    fn offer_hand(&mut self, _need: &str) -> Built<Option<String>> {
+        Ok(None)
+    }
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
@@ -1097,8 +1102,19 @@ impl Turn<'_> {
         let text = content(self, ri);
         if !empty && !ctx.hand_off_said && !ctx.no_tools {
             let groups = ctx.groups.as_ref().expect("groups are set");
-            if !guards::hand_off_promise(&self.text, &text, &|n| groups.usable(n)).is_empty() {
-                return unsupported("a promise to do what a Hand that is off would do (hand-off-promise.js: the Switch it on card)");
+            let need = guards::hand_off_promise(&self.text, &text, &|n| groups.usable(n));
+            if !need.is_empty() {
+                // hand-off-promise.js: no nudge (he has no tool for it); the Switch it on card goes up and the reply says
+                // plainly that nothing was done.
+                ctx.hand_off_said = true;
+                ctx.promise_checked = true;
+                if let Some(name) = self.driver.offer_hand(need)? {
+                    let line = guards::hand_off_line(&name);
+                    self.driver.event(json!({ "type": "token", "text": line }));
+                    if let Some(i) = *ri {
+                        self.msgs[i]["content"] = json!(format!("{text}{line}"));
+                    }
+                }
             }
         }
         // "I'll look that up." and nothing ran: one nudge to really do it.
@@ -1705,13 +1721,21 @@ impl Turn<'_> {
         self.driver.event(json!({ "type": "token", "text": "\n\n---\n**Second look:**\n\n" }));
         let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
-        if jsre::test(r"corrected answer:", "i", &text) {
-            return unsupported("a reviewer's corrected answer (moot.js offTopicFix and weakFix, and the answer it replaces)");
+        // moot.js: a corrected answer about something other than the question, or one that adds nothing, is set aside
+        // and the first answer stays (two-Bob trials A and C).
+        let corrected = jsre::test(r"corrected answer:", "i", &text);
+        let off_topic = corrected && off_topic_fix(&self.text, &draft, &text);
+        if off_topic {
+            self.say("\n\n_That corrected answer is about something other than what was asked, so the first answer stays._");
         }
-        if !looks_right(&text) && (tool_text.contains("edit_file") || tool_text.contains("write_file") || used.iter().any(|n| n == "edit_file" || n == "write_file")) {
+        let weak = if corrected && !off_topic { weak_fix(&draft, &text, &tool_text) } else { None };
+        if let Some(w) = weak {
+            self.say(&format!("\n\n_{}, so the first answer stays and the points above are a note._", if w == Weak::Copy { "That corrected answer is nearly the same as the first answer" } else { "That corrected answer adds nothing from what was looked up" }));
+        }
+        if !off_topic && !looks_right(&text) && (tool_text.contains("edit_file") || tool_text.contains("write_file") || used.iter().any(|n| n == "edit_file" || n == "write_file")) {
             return unsupported("the workbench copy's fix round after the check (code changed this turn)");
         }
-        let minutes = moot_minutes(&rev, &text);
+        let minutes = moot_minutes(&rev, &text, Fix { off_topic, weak, corrected: corrected && !off_topic && weak.is_none() });
         self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
         self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
         Ok(())
@@ -1959,11 +1983,111 @@ fn not_happy(text: &str) -> String {
 }
 
 /// moot.js mootMinutes for the one check this port makes (no fix round, no corrected answer).
-fn moot_minutes(rev: &str, text: &str) -> String {
-    let ok = looks_right(text);
-    let verdict = if ok { "looks right" } else if jsre::test("needs fixes", "i", text) { "needs fixes" } else { "no clear verdict" };
+/// What became of a reviewer's corrected answer (moot.js check's round: offTopic, weak, corrected).
+#[derive(Default, Clone, Copy)]
+struct Fix {
+    off_topic: bool,
+    weak: Option<Weak>,
+    corrected: bool,
+}
+
+/// moot.js weakFix's two kinds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Weak {
+    /// Nearly the same words as the first answer.
+    Copy,
+    /// New things that nothing looked up this turn says.
+    Ungrounded,
+}
+
+const TOPIC_STOP: &[&str] = &[
+    "about", "after", "again", "also", "been", "could", "does", "doing", "done", "each", "from", "have", "here", "into", "just", "like", "make", "more", "most", "much", "only", "other", "over", "said", "same", "should", "some",
+    "such", "than", "that", "them", "then", "there", "these", "they", "this", "those", "very", "what", "when", "where", "which", "while", "will", "with", "would", "your", "yours", "bob's", "hey", "thanks", "please", "tell",
+    "show", "give", "want", "need", "know", "think",
+];
+
+/// moot.js topicWords.
+fn topic_words(t: &str) -> std::collections::BTreeSet<String> {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"[a-z0-9][a-z0-9'-]{3,}").expect("topic words"));
+    re.find_iter(&t.to_lowercase()).map(|m| m.as_str().to_string()).filter(|w| !TOPIC_STOP.contains(&w.as_str())).collect()
+}
+
+/// moot.js correctedPart: what follows "Corrected answer:".
+fn corrected_part(text: &str) -> String {
+    jsre::first(r"corrected answer:\s*([\s\S]*)$", "i", text).and_then(|c| c.get(1).cloned().flatten()).map(|(_, t)| t).unwrap_or_default()
+}
+
+/// moot.js offTopicFix: the corrected answer shares no words with the question, while the first answer does.
+fn off_topic_fix(question: &str, draft: &str, review: &str) -> bool {
+    let words = topic_words(question);
+    if words.is_empty() {
+        return false;
+    }
+    let hits = |t: &str| {
+        let have = topic_words(t);
+        words.iter().filter(|w| have.contains(*w)).count()
+    };
+    let fix = corrected_part(review);
+    !fix.trim().is_empty() && hits(&fix) == 0 && hits(draft) > 0
+}
+
+/// moot.js weakFix: a corrected answer that is nearly the first one, or that brings in new things none of this turn's
+/// look-ups say. None: it stands.
+fn weak_fix(draft: &str, review: &str, tool_text: &str) -> Option<Weak> {
+    let fix = corrected_part(review);
+    if fix.trim().is_empty() {
+        return None;
+    }
+    let (d, f) = (topic_words(draft), topic_words(&fix));
+    if f.is_empty() || d.is_empty() {
+        return None;
+    }
+    let same = f.iter().filter(|w| d.contains(*w)).count();
+    if same as f64 / (d.len() + f.len() - same) as f64 >= 0.8 {
+        return Some(Weak::Copy);
+    }
+    if tool_text.trim().is_empty() {
+        return None;
+    }
+    let fresh: Vec<&String> = f.iter().filter(|w| !d.contains(*w)).collect();
+    if fresh.len() < 3 {
+        return None;
+    }
+    let looked = topic_words(tool_text);
+    if fresh.iter().filter(|w| looked.contains(**w)).count() >= 2 {
+        None
+    } else {
+        Some(Weak::Ungrounded)
+    }
+}
+
+/// moot.js mootMinutes for one check, in Lightsmith's words.
+fn moot_minutes(rev: &str, text: &str, fix: Fix) -> String {
+    let ok = looks_right(text) && !fix.off_topic;
+    let verdict = if fix.off_topic {
+        "no clear verdict"
+    } else if ok {
+        "looks right"
+    } else if jsre::test("needs fixes", "i", text) {
+        "needs fixes"
+    } else {
+        "no clear verdict"
+    };
     let _ = rev;
-    let end = if ok { "Result: checked, nothing open.".to_string() } else { "Result: not finished. The review's points above are still open.".to_string() };
+    let end = if ok {
+        "Result: checked, nothing open."
+    } else if fix.off_topic {
+        "Result: kept the first answer. The review's corrected answer was about something other than the question, so it was set aside."
+    } else if fix.weak == Some(Weak::Copy) {
+        "Result: kept the first answer. The review's points are above as a note: the corrected answer was nearly the same as the first one."
+    } else if fix.weak == Some(Weak::Ungrounded) {
+        "Result: kept the first answer. The review's points are above as a note: the corrected answer added nothing from what was looked up this turn."
+    } else if fix.corrected {
+        "Result: use the review's corrected answer above."
+    } else {
+        "Result: not finished. The review's points above are still open."
+    };
     js::trim(&format!("**Second look done:** {verdict}. {end}")).to_string()
 }
 
@@ -2071,3 +2195,36 @@ fn stale_hand_errors(view: &mut [Value], before: usize) {
     }
 }
 
+
+#[cfg(test)]
+mod moot_fix_tests {
+    use super::*;
+
+    #[test]
+    fn a_corrected_answer_about_something_else_is_set_aside() {
+        let q = "What is a good name for a cat?";
+        let draft = "Biscuit is a good name for a cat: short and friendly.";
+        assert!(off_topic_fix(q, draft, "Needs fixes: wrong.\nCorrected answer: Install the printer driver first."));
+        assert!(!off_topic_fix(q, draft, "Needs fixes: add one.\nCorrected answer: Biscuit or Pepper are good names for a cat."));
+        assert!(!off_topic_fix(q, draft, "Looks right."));
+    }
+
+    #[test]
+    fn a_near_copy_or_an_ungrounded_fix_stays_a_note() {
+        let draft = "Biscuit works well: short, friendly, easy to call across rooms.";
+        assert_eq!(weak_fix(draft, "Corrected answer: Biscuit works well: short, friendly, easy to call across rooms.", ""), Some(Weak::Copy));
+        let looked = "Pepper Miso Juniper are popular names this year";
+        assert_eq!(weak_fix(draft, "Corrected answer: Pumpkin, Waffles, Noodle and Turnip suit kittens.", looked), Some(Weak::Ungrounded));
+        assert_eq!(weak_fix(draft, "Corrected answer: Pepper, Miso and Juniper are popular names.", looked), None);
+        // No look-ups this turn: the correction stands.
+        assert_eq!(weak_fix(draft, "Corrected answer: Pumpkin, Waffles, Noodle and Turnip suit kittens.", ""), None);
+    }
+
+    #[test]
+    fn the_minutes_say_what_became_of_the_correction() {
+        let m = moot_minutes("Review", "Needs fixes: x\nCorrected answer: y", Fix { corrected: true, ..Fix::default() });
+        assert_eq!(m, "**Second look done:** needs fixes. Result: use the review's corrected answer above.");
+        let m = moot_minutes("Review", "Needs fixes: x\nCorrected answer: y", Fix { off_topic: true, ..Fix::default() });
+        assert!(m.starts_with("**Second look done:** no clear verdict. Result: kept the first answer."));
+    }
+}

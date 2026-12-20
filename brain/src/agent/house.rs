@@ -18,6 +18,11 @@ pub const PROMPT: &[(&str, &str)] = &[
 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
+    // hand-off-promise.js HAND_OFF_LINE (guards.rs hand_off_line): no hand sign, "this computer".
+    ("\n\n\u{270B} Correction: I haven't done any of that", "\n\nCorrection: I haven't done any of that"),
+    ("is off, so I have no way to do it on this replicant matrix. Press **Switch it on**", "is off, so I have no way to do it on this computer. Press **Switch it on**"),
+    // setup-offer.js switchFor's place for held Hands (live.rs HANDS_STOP).
+    ("the \u{270B} Hands switch on the chat page", "the Hands switch on the chat page"),
     ("Web search is still off. It's in Settings, How Bob works.", "Web search is still off. It's in Settings, Tools."),
     ("(Windows NT 10.0; Win64; x64) Bob/0.1", "(Windows NT 10.0; Win64; x64) Lightsmith/0.1"),
     ("first because Private web is on", "first because Private browsing is on"),
@@ -44,6 +49,14 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
+    // moot.js: a reviewer's corrected answer set aside or taken (flow.rs moot, moot_minutes).
+    ("so Bob's answer stays._", "so the first answer stays._"),
+    ("_That corrected answer is nearly the same as Bob's, so Bob's answer stays", "_That corrected answer is nearly the same as the first answer, so the first answer stays"),
+    ("_That corrected answer adds nothing from what Bob looked up, so Bob's answer stays", "_That corrected answer adds nothing from what was looked up, so the first answer stays"),
+    ("Result: kept Bob's answer. Bobby Tables's corrected answer was about", "Result: kept the first answer. The review's corrected answer was about"),
+    ("Result: kept Bob's answer. Bobby Tables's points are above as a note: the corrected answer was nearly the same as Bob's.", "Result: kept the first answer. The review's points are above as a note: the corrected answer was nearly the same as the first one."),
+    ("Result: kept Bob's answer. Bobby Tables's points are above as a note: the corrected answer added nothing from what Bob looked up this turn.", "Result: kept the first answer. The review's points are above as a note: the corrected answer added nothing from what was looked up this turn."),
+    ("Result: use Bobby Tables's corrected answer above.", "Result: use the review's corrected answer above."),
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),

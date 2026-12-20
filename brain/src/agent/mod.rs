@@ -264,7 +264,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
-        (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
         (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/editOwn"), "Edit his own messages"),
@@ -297,7 +296,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
-        (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
     for (ok, what) in rows {

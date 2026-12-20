@@ -500,6 +500,7 @@ pub const ROUTES: &[Route] = &[
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
     // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
