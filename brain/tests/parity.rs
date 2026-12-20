@@ -1002,7 +1002,10 @@ fn rust_answers_as_node_does() {
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
-            if let Some(d) = first_difference(want, &got, "") {
+            // The recorded answer goes through the same masks, so a date the home came with (a catalogue's
+            // "published" day) still matches on the day it happens to fall on.
+            let want = masked_value(want.clone(), &t.0, w);
+            if let Some(d) = first_difference(&want, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }
         }
