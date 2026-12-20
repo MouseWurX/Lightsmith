@@ -198,3 +198,204 @@ pub fn get_refs(b: &Brain, _c: &Call) -> Reply {
         Err(e) => Reply::err(500, &e),
     }
 }
+
+// ---- The shelf as Bob's brain uses it (refs.js RefShelf): list, describe, find, add, setSeen, base64 -------------
+
+/// refs.js KINDS.
+pub const KINDS: &[&str] = &["character", "scene", "style", "object", "chat"];
+const MAX_BYTES: usize = 15_000_000;
+
+fn shelf_dir(inn: &Path) -> std::path::PathBuf {
+    inn.join("references")
+}
+
+/// refs.js list: refs.json as it is, or nothing.
+pub fn shelf_list(inn: &Path) -> Vec<Value> {
+    std::fs::read(shelf_dir(inn).join("refs.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_array().cloned()).unwrap_or_default()
+}
+
+fn shelf_save(inn: &Path, list: &[Value]) -> std::io::Result<()> {
+    let dir = shelf_dir(inn);
+    std::fs::create_dir_all(&dir)?;
+    let f = dir.join("refs.json");
+    let part = dir.join("refs.json.part");
+    std::fs::write(&part, crate::agent::file_tools::json_spaced(&Value::Array(list.to_vec()), 2))?;
+    std::fs::rename(&part, f)
+}
+
+fn name_of(r: &Value) -> String {
+    js::string(r.get("name"))
+}
+
+/// refs.js describe: the short list for the system prompt (pictures saved on purpose; chat pictures stay out), or "".
+pub fn describe(inn: &Path) -> String {
+    let shelf: Vec<Value> = shelf_list(inn).into_iter().filter(|r| r.get("kind").and_then(Value::as_str) != Some("chat")).collect();
+    if shelf.is_empty() {
+        return String::new();
+    }
+    let from = shelf.len().saturating_sub(40);
+    let lines: Vec<String> = shelf[from..]
+        .iter()
+        .map(|r| {
+            let notes = js::string_or_empty(r.get("notes"));
+            let seen = js::string_or_empty(r.get("seen"));
+            format!(
+                "- {} ({}){}{}",
+                name_of(r),
+                js::string(r.get("kind")),
+                if notes.is_empty() { String::new() } else { format!(": {notes}") },
+                if seen.is_empty() { String::new() } else { format!(" [looks like: {}]", js::slice(&seen, 200)) }
+            )
+        })
+        .collect();
+    format!("Reference shelf (pictures saved for you; use the name in make_image or make_video):\n{}", lines.join("\n"))
+}
+
+/// refs.js find: by id, then by whole name, then by part of the name (case-insensitive).
+pub fn find(inn: &Path, id_or_name: &str) -> Option<Value> {
+    let q = js::trim(id_or_name).to_lowercase();
+    if q.is_empty() {
+        return None;
+    }
+    let list = shelf_list(inn);
+    let named = |r: &&Value| name_of(r).to_lowercase();
+    list.iter()
+        .find(|r| r.get("id").and_then(Value::as_str) == Some(q.as_str()))
+        .or_else(|| list.iter().find(|r| named(r) == q))
+        .or_else(|| list.iter().find(|r| named(r).contains(&q)))
+        .cloned()
+}
+
+/// refs.js pathOf.
+pub fn path_of(inn: &Path, r: &Value) -> std::path::PathBuf {
+    shelf_dir(inn).join(js::string(r.get("file")))
+}
+
+/// refs.js base64: the picture's bytes as base64, or None when the file is gone.
+pub fn base64_of(inn: &Path, r: &Value) -> Option<String> {
+    std::fs::read(path_of(inn, r)).ok().map(|b| base64(&b))
+}
+
+/// Standard base64 with padding (Buffer.toString('base64')).
+pub fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(A[(n >> 18) as usize & 63] as char);
+        out.push(A[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { A[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { A[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// refs.js setSeen: what the eyes brain saw in the picture, kept so it isn't looked at again (at most 1500 characters).
+pub fn set_seen(inn: &Path, id: &str, text: &str) {
+    let mut list = shelf_list(inn);
+    let Some(r) = list.iter_mut().find(|r| r.get("id").and_then(Value::as_str) == Some(id)) else { return };
+    r["seen"] = json!(js::slice(text, 1500));
+    let _ = shelf_save(inn, &list);
+}
+
+/// refs.js sniff: the picture's type from its first bytes.
+fn sniff(buf: &[u8]) -> Option<&'static str> {
+    if buf.len() > 8 && buf[0] == 0x89 && ascii_is(buf, 1, 4, "PNG") {
+        Some("png")
+    } else if buf.len() > 3 && buf[0] == 0xff && buf[1] == 0xd8 && buf[2] == 0xff {
+        Some("jpg")
+    } else if buf.len() > 12 && ascii_is(buf, 0, 4, "RIFF") && ascii_is(buf, 8, 12, "WEBP") {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+/// refs.js add: a picture onto the shelf (a chat attachment under "chat"). `now` is the clock in milliseconds.
+pub fn add(inn: &Path, buf: &[u8], name: &str, kind: &str, notes: &str, now: f64) -> Result<Value, String> {
+    if buf.is_empty() {
+        return Err("That picture is empty.".into());
+    }
+    if buf.len() > MAX_BYTES {
+        return Err("That picture is too big (15 MB max).".into());
+    }
+    let Some(ext) = sniff(buf) else { return Err("I can only keep PNG, JPEG or WebP pictures.".into()) };
+    let mut list = shelf_list(inn);
+    let id: String = crate::agent::live::random_bytes(4).iter().map(|b| format!("{b:02x}")).collect();
+    let k = if KINDS.contains(&kind) { kind } else { "chat" };
+    let mut n = js::trim(&js::slice(js::trim(name), 60)).to_string();
+    if n.is_empty() {
+        n = if k == "chat" { format!("Chat picture {}", js::iso_time(now)[..16].replace('T', " ")) } else { format!("Untitled {k}") };
+    }
+    if list.iter().any(|r| name_of(r).to_lowercase() == n.to_lowercase()) {
+        n = format!("{n} ({})", &id[..4]);
+    }
+    let file = format!("{id}.{ext}");
+    let dir = shelf_dir(inn);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(&file), buf).map_err(|e| e.to_string())?;
+    let mut r = json!({ "id": id, "name": n, "kind": k, "notes": js::slice(notes, 300), "file": file, "added": js::iso_time(now)[..10].to_string() });
+    if let Some((w, h, t)) = image_info(buf) {
+        r["width"] = json!(w);
+        r["height"] = json!(h);
+        r["turn"] = json!(t);
+    }
+    list.push(r.clone());
+    shelf_save(inn, &list).map_err(|e| e.to_string())?;
+    Ok(r)
+}
+
+/// POST /api/refs?name=&kind=&notes= with the picture's bytes (refs-routes.js): the new entry with its address.
+pub fn post_refs(b: &Brain, c: &Call) -> Reply {
+    if c.raw.len() > MAX_BYTES {
+        return Reply::err(413, "That picture is too big (15 MB max).");
+    }
+    let q = |k: &str| c.query.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    let inn = Path::new(&js::string_or_empty(get(&b.cfg(), "innDir"))).to_path_buf();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0);
+    match add(&inn, &c.raw, &q("name"), &q("kind"), &q("notes"), now) {
+        Ok(mut r) => {
+            r["url"] = json!(format!("/refs/{}", js::string(r.get("file"))));
+            Reply::ok(r)
+        }
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// GET /refs/<id>.<png|jpg|webp>: a picture on the shelf.
+pub fn get_ref_file(b: &Brain, c: &Call) -> Reply {
+    let Some(f) = c.path.strip_prefix("/refs/").and_then(crate::files::decode_uri_component) else { return Reply::err(404, "not found") };
+    let f = f.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+    let ok = regex::Regex::new(r"^[0-9a-f]{8}\.(png|jpg|webp)$").expect("a fixed pattern").is_match(&f);
+    if !ok {
+        return Reply::err(404, "not found");
+    }
+    let inn = Path::new(&js::string_or_empty(get(&b.cfg(), "innDir"))).to_path_buf();
+    crate::files::serve_file(&shelf_dir(&inn), &f, &[])
+}
+
+#[cfg(test)]
+mod shelf_tests {
+    use super::*;
+
+    const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0];
+
+    #[test]
+    fn a_chat_picture_lands_on_the_shelf_and_only_saved_ones_are_described() {
+        let inn = std::env::temp_dir().join(format!("ls-shelf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&inn);
+        let now = 1_773_469_560_000.0; // 2026-03-14 06:26 UTC
+        assert_eq!(add(&inn, b"GIF89a", "", "chat", "", now).unwrap_err(), "I can only keep PNG, JPEG or WebP pictures.");
+        let r = add(&inn, PNG, "", "chat", "", now).unwrap();
+        assert_eq!(r["name"], "Chat picture 2026-03-14 06:26");
+        assert_eq!((r["width"].clone(), r["kind"].clone()), (json!(1), json!("chat")));
+        assert_eq!(describe(&inn), "");
+        let mia = add(&inn, PNG, "Mia", "character", "red scarf", now).unwrap();
+        set_seen(&inn, mia["id"].as_str().unwrap(), "A girl.");
+        assert_eq!(describe(&inn), "Reference shelf (pictures saved for you; use the name in make_image or make_video):\n- Mia (character): red scarf [looks like: A girl.]");
+        assert_eq!(find(&inn, "mi").unwrap()["id"], mia["id"]);
+        assert_eq!(base64_of(&inn, &mia).unwrap(), base64(PNG));
+        assert_eq!(base64(b"Ma"), "TWE=");
+        let _ = std::fs::remove_dir_all(&inn);
+    }
+}

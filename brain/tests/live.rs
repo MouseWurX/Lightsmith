@@ -732,6 +732,31 @@ const NEWER_BOB: &[(&str, &str, &str)] = &[(
     "The find text isn't in the file. Its first line isn't in the fi\u{2026}",
 )];
 
+/// Standard base64 back to bytes (a seeded picture).
+fn from_base64(s: &str) -> Vec<u8> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let bits: Vec<u8> = s.bytes().filter_map(val).collect();
+    let mut out = Vec::new();
+    for c in bits.chunks(4) {
+        let n = c.iter().enumerate().fold(0u32, |a, (i, v)| a | (*v as u32) << (18 - 6 * i));
+        out.push((n >> 16) as u8);
+        if c.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if c.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    out
+}
+
 // ---- one recording -------------------------------------------------------------------------------------------------
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
@@ -788,7 +813,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(models.join("blobs")).unwrap();
         std::fs::write(models.join("blobs").join(format!("sha256-{hex}")), "GGUF").unwrap();
-        std::fs::write(dir.join(tag), json!({ "layers": [{ "mediaType": "application/vnd.ollama.image.model", "digest": format!("sha256:{hex}") }] }).to_string()).unwrap();
+        let mut layers = vec![json!({ "mediaType": "application/vnd.ollama.image.model", "digest": format!("sha256:{hex}") })];
+        // A brain that sees pictures has its picture reader beside it (Ollama's projector layer).
+        if case["vision"].as_array().is_some_and(|v| v.iter().any(|x| x == m)) {
+            std::fs::write(models.join("blobs").join(format!("sha256-{hex}ee")), "GGUF").unwrap();
+            layers.push(json!({ "mediaType": "application/vnd.ollama.image.projector", "digest": format!("sha256:{hex}ee") }));
+        }
+        std::fs::write(dir.join(tag), json!({ "layers": layers }).to_string()).unwrap();
     }
     cfg["llamacpp"]["ollamaModelsDir"] = json!(models.display().to_string());
     let home_dir = root.join("home");
@@ -804,6 +835,14 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         };
         std::fs::write(&f, text).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
+    }
+    // Pictures seeded from base64 (pictures on the reference shelf).
+    for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
+        let f = home_dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, from_base64(b64.as_str().unwrap_or(""))).unwrap();
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
     }
@@ -845,7 +884,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
-        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        env: Box::new(move || {
+            let cfg = config::load(&h2, &m2);
+            // The workshop is usable when it is switched on (setup.rs capabilities), as on the recording's computer.
+            let can = Can { workshop: cfg.pointer("/workshop/enabled") == Some(&Value::Bool(true)), ..Can::default() };
+            Ok(Env { cfg, home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })
+        }),
         link,
         now: Box::new(move || c2.load(Ordering::SeqCst)),
         zone: "UTC".into(),
@@ -954,7 +998,11 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             last_id.clone()
         } else {
-            let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
+            let mut body = json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] });
+            if let Some(refs) = turn.get("refs") {
+                body["refs"] = refs.clone();
+            }
+            let r = desk.chat(&body);
             match r.body["turnId"].as_str() {
                 Some(t) => t.to_string(),
                 None if r.status == 200 => {

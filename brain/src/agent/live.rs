@@ -676,10 +676,10 @@ fn target_job(queue: &[Job], session: &str, kind: stop_words::Kind) -> Option<St
 const PAUSED_LINE: &str = "Paused. It waits in Tasks; Resume carries on from the last finished step.";
 
 /// brain.js Brain.guessKind: what a message asks for, by its words.
-fn guess_kind(text: &str) -> &'static str {
+fn guess_kind(text: &str, has_pics: bool) -> &'static str {
     let t = text.to_lowercase();
     let has = |p: &str| jsre::test(p, "", &t);
-    if has(r"\b(this|the|that|attached|my) (picture|image|photo|pic|screenshot)\b") && (has(r"\?\s*$") || has(r"^(what|who|where|which|how|why|is|are|can|does|do|describe|tell me)\b")) {
+    if (has_pics || has(r"\b(this|the|that|attached|my) (picture|image|photo|pic|screenshot)\b")) && (has(r"\?\s*$") || has(r"^(what|who|where|which|how|why|is|are|can|does|do|describe|tell me)\b")) {
         return "chat";
     }
     if has(r"\b(video|clip|film|animate)\b") {
@@ -1036,7 +1036,7 @@ impl Desk {
         if js::trim(&text).is_empty() {
             return Reply::err(400, "empty");
         }
-        for k in ["refs", "rent", "redo"] {
+        for k in ["rent", "redo"] {
             if body.get(k).is_some_and(|v| js::truthy(Some(v)) && v != &json!([])) {
                 return Reply::err(501, &format!("not ported yet: {k} on a chat message"));
             }
@@ -1064,7 +1064,21 @@ impl Desk {
         if let Some(b) = self.beside() {
             b.pause();
         }
-        let job = Job { id: id.clone(), session, kind: guess_kind(&text).into(), text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
+        // Pictures attached (server.js: ids of pictures on the reference shelf, at most 4 kept on the job).
+        let env_now = (self.inner.setup.env)();
+        let shelf: Vec<String> = env_now.as_ref().map(|e| crate::refs::shelf_list(&e.home.inn_dir)).unwrap_or_default().iter().filter_map(|r| r.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+        let refs: Vec<Value> = match body.get("refs") {
+            Some(Value::Array(a)) => a.clone(),
+            Some(v) if !v.is_null() => vec![v.clone()],
+            _ => Vec::new(),
+        }
+        .iter()
+        .map(text_of)
+        .filter(|id| id.len() == 8 && id.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) && shelf.contains(id))
+        .take(4)
+        .map(Value::from)
+        .collect();
+        let job = Job { id: id.clone(), session, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
         let mut st = self.inner.st.lock().unwrap();
         st.queue.push(job);
         self.save_queue(&mut st);
@@ -1691,8 +1705,11 @@ impl Desk {
         if job.pick_up {
             emit(json!({ "type": "announce", "text": handoff::carry_on_line(&job.before, job.cut_step.as_ref()) }));
         }
-        // brain-run-on.js runOn: Bob is thinking (the model he last had stays on the status line).
-        self.set_state("thinking", "", None, None);
+        // brain-run-on.js runOn: Bob is thinking (the model he last had stays on the status line). With pictures
+        // attached, once they are looked at (Live::asked).
+        if job.refs.is_empty() {
+            self.set_state("thinking", "", None, None);
+        }
         let file = self.file_of(&job.session);
         let mut msgs: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
         let base = msgs.len();
@@ -1709,7 +1726,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2218,12 +2235,17 @@ fn hand_can(id: &str) -> Option<&'static str> {
 
 /// brain-loading.js brainLabel for the main slot: "Brain (name)", the catalogue's name when it has one.
 pub fn brain_label(model: &str) -> String {
+    brain_label_as("Brain", model)
+}
+
+/// brain-loading.js brainLabel with the slot's phrase ("Brain", "Seeing pictures brain").
+pub fn brain_label_as(phrase: &str, model: &str) -> String {
     let same = |a: &str, b: &str| {
         let n = |x: &str| if x.contains(':') { x.to_string() } else { format!("{x}:latest") };
         !a.is_empty() && !b.is_empty() && n(a) == n(b)
     };
     let nice = crate::config::catalog()["models"].as_array().into_iter().flatten().find(|m| m["ollama"].as_str().is_some_and(|o| same(o, model)) && m["name"].as_str().is_some()).and_then(|m| m["name"].as_str()).map(str::to_string);
-    format!("Brain ({})", nice.unwrap_or_else(|| model.strip_suffix(":latest").unwrap_or(model).to_string()))
+    format!("{phrase} ({})", nice.unwrap_or_else(|| model.strip_suffix(":latest").unwrap_or(model).to_string()))
 }
 
 /// brain-words.js loadLine for a specialist hat's brain (who = the hat): its slot's name before the brain's
@@ -2235,7 +2257,7 @@ fn load_line_as(model: &str, hat: &str, from: Option<&str>, secs: u64) -> String
         "ledger" => "Spreadsheets",
         "scout" => "Research",
         "painter" => "Prompt writer",
-        _ => return load_line(model, from, secs),
+        _ => return load_line(model, from, secs, false),
     };
     let b = brain_label(model);
     let now = lower_first(&format!("{slot} brain {}", b.strip_prefix("Brain ").unwrap_or(&b)));
@@ -2277,13 +2299,13 @@ fn lower_first(t: &str) -> String {
 }
 
 /// brain-words.js loadLine for the main brain: a load into an empty engine, or a swap.
-fn load_line(model: &str, from: Option<&str>, secs: u64) -> String {
+fn load_line(model: &str, from: Option<&str>, secs: u64, eyes: bool) -> String {
     let lc = |t: String| {
         let mut c = t.chars();
         c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
     };
     let unit = if secs == 1 { "second" } else { "seconds" };
-    let now = lc(brain_label(model));
+    let now = lc(brain_label_as(if eyes { "Seeing pictures brain" } else { "Brain" }, model));
     match from {
         None => format!("Loading the {now}. Back in about {secs} {unit}."),
         Some(f) => {
@@ -2315,6 +2337,12 @@ fn has_ok_check(name: &str) -> bool {
 
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
 struct Live<'a> {
+    /// The eyes brain is describing this attached picture (its load line names its slot).
+    looking: Option<String>,
+    /// The job's "thinking" status waits for the user's message (pictures are looked at first, brain-run-on.js).
+    thinking_later: bool,
+    /// The ids of the pictures attached to the job's message (job.refs).
+    refs: Vec<Value>,
     emit: &'a dyn Fn(Value),
     link: &'a dyn Link,
     stop: &'a AtomicBool,
@@ -2778,7 +2806,36 @@ impl Driver for Live<'_> {
         self.loaded = loaded.to_vec();
     }
 
+    fn pics(&self) -> Vec<Value> {
+        self.env.as_ref().map(|e| super::pictures::pics_of(&e.home.inn_dir, &self.refs)).unwrap_or_default()
+    }
+
+    fn pic_base64(&self, r: &Value) -> Option<String> {
+        self.env.as_ref().and_then(|e| crate::refs::base64_of(&e.home.inn_dir, r))
+    }
+
+    fn looking(&mut self, name: Option<&str>) {
+        self.looking = name.map(str::to_string);
+    }
+
+    fn seen(&mut self, id: &str, text: &str) {
+        if let Some(e) = self.env.as_ref() {
+            crate::refs::set_seen(&e.home.inn_dir, id, text);
+        }
+    }
+
+    /// llamacpp.js hasVision: the brain has a picture reader (mmproj) and vision isn't switched off for it.
+    fn sees(&self, model: &str) -> bool {
+        let Some(e) = self.env.as_ref() else { return false };
+        let lc = &e.cfg["llamacpp"];
+        let off = lc["vision"] == Value::Bool(false) || lc["noEyes"].as_array().is_some_and(|l| l.iter().any(|m| m == model));
+        !off && crate::engine::args::resolve(&e.cfg, model).is_ok_and(|f| f.mmproj.is_some())
+    }
+
     fn asked(&mut self, user: &mut Value) {
+        if std::mem::take(&mut self.thinking_later) {
+            self.desk.set_state("thinking", "", None, None);
+        }
         let id = new_msg_id();
         user["at"] = json!((self.now)());
         user["id"] = json!(id);
@@ -3009,13 +3066,14 @@ impl Driver for Live<'_> {
             self.model = model.clone();
         }
         let desk = self.desk;
+        let looking = self.looking.is_some();
         let hat_id = if review { Some(self.hat.as_ref().map(|h| h.0.clone()).unwrap_or_else(|| "reviewer".into())) } else { None };
         // brain-hats.js: a review brain that still has to load has its own load line (the hat line went out quiet).
         let said = |secs: u64, from: Option<String>| {
             let line = match hat_id.as_deref() {
                 Some("reviewer") => review_load_line(&model, from.as_deref(), secs),
                 Some(h) if review => load_line_as(&model, h, from.as_deref(), secs),
-                _ => load_line(&model, from.as_deref(), secs),
+                _ => load_line(&model, from.as_deref(), secs, looking),
             };
             (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
@@ -3048,6 +3106,9 @@ impl Driver for Live<'_> {
                 let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
                 self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
             }
+        }
+        if let Some(n) = &self.looking {
+            self.desk.set_state("thinking", &format!("Looking at {n}"), Some(json!(model)), None);
         }
         let offered: Vec<String> = body.get("tools").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         let tools_on = !offered.is_empty();
@@ -3909,7 +3970,7 @@ mod tests {
     #[test]
     fn lines_and_labels() {
         assert_eq!(brain_label("qwen3.6:27b"), "Brain (qwen3.6:27b)");
-        assert_eq!(load_line("qwen3.6:27b", None, 5), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
+        assert_eq!(load_line("qwen3.6:27b", None, 5, false), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
         assert_eq!(run_tools::ymd(0), "1970-01-01");
         assert_eq!(run_tools::ymd(1_773_480_360_000), "2026-03-14");
     }
