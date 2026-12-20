@@ -50,9 +50,16 @@ fn node_name() -> &'static str {
     }
 }
 
+/// node on the PATH this program runs with. Split as this computer splits it (`;` on Windows), whatever `m` says it
+/// is: the sandbox always starts a real Node here.
+fn on_path(m: &Machine) -> Option<PathBuf> {
+    let path = m.env("PATH").or_else(|| m.env("Path"))?;
+    std::env::split_paths(path).map(|d| d.join(node_name())).find(|p| p.is_file())
+}
+
 /// The Node on the computer's PATH, its permission switch and whether it can switch the internet off.
 pub fn node(m: &Machine) -> Result<NodeExe, String> {
-    let exe = m.on_path(node_name()).ok_or("Node.js isn't installed on this computer (Lightsmith runs these tools with it). Install it from nodejs.org")?;
+    let exe = on_path(m).ok_or("Node.js isn't installed on this computer (Lightsmith runs these tools with it). Install it from nodejs.org")?;
     let out = quiet(Command::new(&exe).args(["-p", "process.versions.node + ' ' + process.allowedNodeEnvironmentFlags.has('--allow-net') + ' ' + process.allowedNodeEnvironmentFlags.has('--permission')"]), m)
         .output()
         .map_err(|e| format!("Node.js didn't start ({e})"))?;
