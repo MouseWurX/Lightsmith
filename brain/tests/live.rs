@@ -422,6 +422,20 @@ fn norm_steps(list: &mut Value) {
 /// Lightsmith's own reply speed (agent/speed.rs) has no Node part: its event and the `speed` saved with an answer
 /// are left out of the comparison with Node's recordings (its numbers are tested in speed.rs).
 fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
+    // A hat's answer is the turn's answer (ask_specialist ends the turn), so its step's size is the answer's size, as
+    // Lightsmith words it (house.rs reworded the recorded answer, not the size Bob counted).
+    let fin = evs.iter().rev().find(|e| e["type"] == "final").and_then(|e| e["text"].as_str()).map(|t| t.encode_utf16().count());
+    let evs: Vec<Value> = evs.iter().map(|e| {
+        let mut e = e.clone();
+        if let (true, Some(n)) = (e["type"] == "steps", fin) {
+            for st in e["list"].as_array_mut().into_iter().flatten() {
+                if st["tool"] == "ask_specialist" && st["chars"].is_number() {
+                    st["chars"] = json!(n);
+                }
+            }
+        }
+        e
+    }).collect();
     evs.iter()
         .filter(|e| e["type"] != "reply-speed")
         .map(|e| {
@@ -498,8 +512,15 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
         if let Some(v) = m.get("id").cloned() {
             m["id"] = ids.of(&v);
         }
+        let n = m["content"].as_str().map(|t| t.encode_utf16().count());
         if let Some(st) = m.get_mut("steps") {
             norm_steps(st);
+            // The hat's step's size is its answer's (see norm_events).
+            for x in st.as_array_mut().into_iter().flatten() {
+                if let (true, Some(n)) = (x["tool"] == "ask_specialist", n) {
+                    x["chars"] = json!(n);
+                }
+            }
         }
         for it in m.get_mut("receipt").and_then(Value::as_array_mut).into_iter().flatten() {
             if it.get("undo").is_some() {
@@ -632,7 +653,8 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
         .into_iter()
         .flatten()
         .map(|r| {
-            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
+            // clan.json is Bob's roll of pun names for his copies, which Lightsmith doesn't keep (prompt.rs Hat::label).
+            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).map(|f| {
                 let mut f = f.clone();
                 let name = f["file"].as_str().unwrap_or("");
                 // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
