@@ -77,3 +77,19 @@ which one it replaces. Format: date, decision, why.
   checked against the release's `.sha256` files and by hashing the downloads). 50 is 49 plus `/health` answering 204
   while the model loads when `LAMPLIGHT_HEALTH_LOADING=204` is set. Lightsmith does not set that key yet, so the
   launcher behaves as on 49. The RunPod worker image stays on 49 until its own thread rebuilds it.
+- **2026-12-06. MTP runs while the Conductor drives, and is never off without a note.** Bob's launcher
+  (`src/llamacpp.js`, ported as-is on 2026-12-02) left a model's own MTP head out whenever the Conductor planned the
+  load. The Conductor is the default from Lamplight 43, so "MTP for everyday models" (on by default) never reached
+  Qwen 4, and nothing said so. No reason was recorded on either side. Now the head runs with the Conductor, the
+  parity cases that differ from Bob say so (`unlikeBob` in `brain/tests/engine/cases.json`), and every load where a
+  model has an MTP head but runs without it carries a note naming the setting or file that keeps it off
+  (`extras::mtp_note`, guarded by `brain/tests/mtp_args.rs`). Speed gain on npc: see the pull request.
+- **2026-12-08. Qwen 4 guesses 3 words with Qwen's new MTP head, 1 with any other.** Owner's decision (relayed
+  from Lamplight, handoffs issue 28): Qwen 4 35B-A3B runs `draft-mtp` with `--spec-draft-n-max 3` by default, GUPPI
+  on or off. Lamplight's RTX 5090: 196/147/167 tok/s against 86/119/118 plain (about 2x at 3 guesses also on a 16 GB
+  card with part in RAM); output repeats run to run but is not word-for-word plain decoding, which the owner accepts.
+  This holds for the new head only (Unsloth files from 7 Dec 2026). The older head loses at 3 guesses even on a full
+  card (npc: 3 = 0.97x, 1 = 1.05x of plain), so it and any unrecognised head guess 1 word, with a note in the chat.
+  Heads are told apart by Lamplight's fingerprint (sha256 over four F32 head tensors; no GGUF key marks the head),
+  ported into `gguf.rs` and checked on npc's files (both 35B files there carry the old head). Replaces Bob's
+  tableGuesses.
