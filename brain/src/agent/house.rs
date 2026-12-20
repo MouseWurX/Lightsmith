@@ -55,6 +55,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("your eyes brain answers from a picture", "a vision model answers from a picture"),
     ("no eyes brain is in its slot (Settings, Brains, \"Seeing pictures\"), so Bob can't check his work by looking; ", "no model is picked for \"Seeing pictures\" (Settings, Models), so the result can't be checked by looking; "),
     (" can equip a vision brain there", " can pick a vision model there"),
+    // maker_hand.rs review_tool: the new tool's review in plain words.
+    ("\u{1F6F0} Bob calls a moot in The Idle Process: Bobby Tables reads the new tool ", "Review reads the new tool "),
+    ("\u{1F6F0} Moot over: Bobby Tables passed ", "Review passed "),
+    ("\u{1F6F0} Moot over: Bobby Tables said no to ", "Review said no to "),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
     // security_hand.rs verdict: the verdict in words, without Bob's status mark (the marks on each line are in

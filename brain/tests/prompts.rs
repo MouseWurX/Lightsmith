@@ -25,6 +25,13 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-shelf", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-attached", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
@@ -59,7 +66,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-compact", "Sum up and carry on asks the housekeeping brain outside a turn (POST /api/chat/compact)"),
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
-    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),    ("packs-hand", "the packs' line in the Hands prompt reads the packs' folder and approvals in the live desk's home"),
+    ("maker-hand", "make_tool asks a reviewer brain from inside the tool, and runs the new tool in the sandbox on the computer"),
 ];
 
 fn read(p: &Path) -> Value {

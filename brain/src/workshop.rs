@@ -133,9 +133,14 @@ fn saved_python(cfg: &Value) -> Option<String> {
 /// uvEnv: uv uses only the computer's own signed Python on Windows (the one uv downloads is unsigned, and Smart App
 /// Control blocks it), never downloads one by itself, and may use Bob's own on Mac and Linux.
 fn uv_env(job: &Job, cfg: &Value) -> Vec<(String, String)> {
+    uv_env_of(cfg, job.m.os())
+}
+
+/// uvEnv for a system named by its os ("win", "mac", "linux"): the music engine's start (agent/making.rs) uses it too.
+pub(crate) fn uv_env_of(cfg: &Value, os: &str) -> Vec<(String, String)> {
     let py = saved_python(cfg);
     let own_dir = js::ps(&own_python_dir(cfg));
-    let own_uv = job.m.os() != "win" && truthy(get(cfg, "agentDir")) && py.as_deref().is_some_and(|p| !p.is_empty() && p.starts_with(&own_dir));
+    let own_uv = os != "win" && truthy(get(cfg, "agentDir")) && py.as_deref().is_some_and(|p| !p.is_empty() && p.starts_with(&own_dir));
     let mut v = vec![
         ("UV_CACHE_DIR".to_string(), js::ps(&workshop_dir(cfg).join("cache"))),
         ("UV_PYTHON_PREFERENCE".into(), if own_uv { "managed" } else { "only-system" }.into()),

@@ -23,4 +23,6 @@ against fakes on this computer, never the internet or the real machine.
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
 cases; a case can seed `pictures` from base64, give brains a picture reader with `vision`, and attach shelf pictures to
-a turn with `refs`), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).
+a turn with `refs`; `fake-sd.mjs` and `fake-sfx.mjs` stand in for sd-cli and the sound helper, and the recorder serves a stand-in
+ACE-Step API, for the make-image, make-video, make-sound and make-music cases; live.rs `FakeMaker` and `fake_ace` play
+the same), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).

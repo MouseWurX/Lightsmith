@@ -713,10 +713,37 @@ pub fn made_paths(name: &str, text: &str) -> Vec<String> {
 
 /// made.js Made.add: the file goes on the list (newest first, at most 400) and the chat's card for it comes back.
 pub fn made_add(env: &Env, file: &str, tool: &str, chat: &str, now: i64) -> Built<Option<Value>> {
+    made_add_with(env, file, tool, chat, now, None)
+}
+
+/// made.js cleanSong: what a song's card shows (title, style, music or sound effect, lyrics), short plain text.
+fn clean_song(song: Option<&Value>) -> Option<Value> {
+    let s = song.filter(|v| v.is_object())?;
+    let line = |v: Option<&Value>, n: usize| {
+        let t: String = js::string_or_empty(v).chars().map(|c| if (c as u32) < 0x20 { ' ' } else { c }).collect();
+        js::slice(&t.split(js::is_js_space).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "), n)
+    };
+    let mut out = json!({ "title": line(s.get("title"), 80), "style": line(s.get("style"), 200), "sound": if s["sound"] == "sfx" { "sfx" } else { "music" } });
+    let lyrics: String = js::string_or_empty(s.get("lyrics")).replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| *c == '\t' || *c == '\n' || (*c as u32) >= 0x20).collect();
+    let lyrics = js::slice(js::trim(&lyrics), 4000);
+    if !lyrics.is_empty() {
+        out["lyrics"] = json!(lyrics);
+    }
+    (out["title"] != "" || out["style"] != "" || out.get("lyrics").is_some()).then_some(out)
+}
+
+/// made.js Made.add with a song's title, style and lyrics kept beside the file (its player in the chat).
+pub fn made_add_with(env: &Env, file: &str, tool: &str, chat: &str, now: i64, song: Option<Value>) -> Built<Option<Value>> {
     let Some(mut d) = describe(env, file)? else { return Ok(None) };
     let key = d["path"].as_str().unwrap_or("").to_lowercase();
     let mut list: Vec<Value> = made_load(env).into_iter().filter(|x| js::resolve(Path::new(x["path"].as_str().unwrap_or(""))).display().to_string().to_lowercase() != key).collect();
-    list.insert(0, json!({ "path": d["path"], "at": now, "tool": js::slice(tool, 40), "chat": js::slice(chat, 80) }));
+    let mut row = json!({ "path": d["path"], "at": now, "tool": js::slice(tool, 40), "chat": js::slice(chat, 80) });
+    let song = clean_song(song.as_ref());
+    if let Some(s) = &song {
+        row["song"] = s.clone();
+    }
+    list.insert(0, row);
+
     list.truncate(400);
     let f = made_file(env);
     if let Some(dir) = f.parent() {
@@ -725,7 +752,34 @@ pub fn made_add(env: &Env, file: &str, tool: &str, chat: &str, now: i64) -> Buil
     let _ = run_tools::save(&f, &json_spaced(&Value::Array(list), 1));
     d["at"] = json!(now);
     d["tool"] = json!(js::slice(tool, 40));
+    if let Some(t) = song.as_ref().map(|s| s["title"].clone()).filter(|t| t != "") {
+        d["title"] = t;
+        d["sound"] = song.as_ref().map(|s| s["sound"].clone()).unwrap_or(Value::Null);
+    }
     Ok(Some(d))
+}
+
+/// save-to.js newest (Made.list with a kind, the first three): the newest thing of this kind on the list made at
+/// `since` or later, by its path.
+pub fn made_newest(env: &Env, kind: &str, since: i64) -> Option<String> {
+    let mut rows = made_load(env);
+    rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let mut n = 0;
+    for x in rows {
+        let p = x["path"].as_str().unwrap_or("").to_string();
+        let Ok(Some(d)) = describe(env, &p) else { continue };
+        if d["kind"] != kind {
+            continue;
+        }
+        n += 1;
+        if n > 3 {
+            break;
+        }
+        if x["at"].as_f64().unwrap_or(0.0) >= since as f64 {
+            return Some(p);
+        }
+    }
+    None
 }
 
 const KINDS: &[&str] = &["image", "video", "audio", "document", "model", "folder", "file"];

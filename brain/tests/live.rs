@@ -291,6 +291,104 @@ impl lightsmith_brain::outside::Fetch for FakeWeb {
     }
 }
 
+/// The stand-in painter and sound programs of record.mjs (fake-sd.mjs, fake-sfx.mjs), played here: the same output
+/// lines and the same small files, written where they were asked for. Nothing is started.
+struct FakeMaker;
+
+impl lightsmith_brain::outside::Outside for FakeMaker {
+    fn run(&self, _file: &str, _args: &[String], _timeout: Duration) -> Option<String> {
+        None
+    }
+    fn get(&self, url: &str, _headers: &[(String, String)]) -> Result<lightsmith_brain::outside::WebReply, String> {
+        Err(format!("no web here: {url}"))
+    }
+    fn stream(&self, exe: &str, args: &[String], run: &lightsmith_brain::runner::StreamRun, on_text: &mut dyn FnMut(&str)) -> Result<lightsmith_brain::runner::Streamed, String> {
+        let script = args.first().map(String::as_str).unwrap_or("");
+        if script.ends_with("fake-sd.mjs") {
+            let out = args.iter().position(|a| a == "-o").and_then(|i| args.get(i + 1)).expect("-o");
+            let video = args.iter().any(|a| a == "vid_gen");
+            let png = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000000500010d0a2db40000000049454e44ae426082";
+            let webm = "1a45dfa39f4286810142f7810142f2810442f381084282847765626d";
+            let hex = if video { webm } else { png };
+            let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+            on_text("  |====| 1/8 - 0.10s/it\n");
+            on_text(&(2..=8).map(|i| format!("  |====| {i}/8 - 0.10s/it\n")).collect::<String>());
+            std::fs::write(out, bytes).unwrap();
+            return Ok(lightsmith_brain::runner::Streamed { code: Some(0), tail: String::new() });
+        }
+        if script.ends_with("fake-sfx.mjs") {
+            let job: Value = serde_json::from_slice(run.input).unwrap();
+            let out = job["out"].as_str().unwrap();
+            let mut wav = b"RIFF".to_vec();
+            wav.extend_from_slice(&36u32.to_le_bytes());
+            wav.extend_from_slice(b"WAVEfmt ");
+            wav.extend_from_slice(&16u32.to_le_bytes());
+            for v in [1u16, 1] {
+                wav.extend_from_slice(&v.to_le_bytes());
+            }
+            wav.extend_from_slice(&16000u32.to_le_bytes());
+            wav.extend_from_slice(&32000u32.to_le_bytes());
+            for v in [2u16, 16] {
+                wav.extend_from_slice(&v.to_le_bytes());
+            }
+            wav.extend_from_slice(b"data\0\0\0\0");
+            for i in 1..=4 {
+                on_text(&format!("PROGRESS {i}/4\n"));
+            }
+            std::fs::write(out, wav).unwrap();
+            on_text(&format!("DONE {out}\n"));
+            return Ok(lightsmith_brain::runner::Streamed { code: Some(0), tail: String::new() });
+        }
+        Err(format!("spawn {exe} ENOENT"))
+    }
+}
+
+/// record.mjs's stand-in ACE-Step API, the same answers: /release_task starts task "song-1", /query_result says it is
+/// done with one file, and that file is a WAV's first 16 bytes. Gives its address; it serves until the test ends.
+fn fake_ace() -> String {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        for mut s in l.incoming().flatten() {
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            // The head, then as much body as it says.
+            let (head, mut body) = loop {
+                let n = s.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break (String::new(), Vec::new());
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break (String::from_utf8_lossy(&buf[..i]).to_string(), buf[i + 4..].to_vec());
+                }
+            };
+            let len = head.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+            while body.len() < len {
+                let n = s.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                body.extend_from_slice(&chunk[..n]);
+            }
+            let first = head.lines().next().unwrap_or("").to_string();
+            let (kind, answer): (&str, Vec<u8>) = if first.starts_with("POST /release_task ") {
+                ("application/json", json!({ "data": { "task_id": "song-1", "status": "queued" }, "code": 200, "error": null }).to_string().into_bytes())
+            } else if first.starts_with("POST /query_result ") {
+                ("application/json", json!({ "data": [{ "task_id": "song-1", "status": 1, "result": json!([{ "file": "/v1/audio?path=song-1.wav" }]).to_string() }], "code": 200, "error": null }).to_string().into_bytes())
+            } else if first.starts_with("GET /v1/audio") {
+                ("audio/wav", b"RIFF\x24\x00\x00\x00WAVEfmt ".to_vec())
+            } else {
+                let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                continue;
+            };
+            let _ = s.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", answer.len()).as_bytes());
+            let _ = s.write_all(&answer);
+        }
+    });
+    url
+}
+
 /// LibreOffice as the recording saw it (fake-pc.mjs's office log, `officeRan`): each job must be the one Bob sent, in
 /// order; the files it made are written back from the recording and its answer is replayed. Nothing is started.
 struct FakeOffice {
@@ -357,6 +455,8 @@ struct FakeLink {
     loaded: Mutex<Option<(String, Option<u64>)>>,
     /// How many times a brain was loaded (each one a swap or a first load).
     loads: AtomicUsize,
+    /// The brains loaded so far.
+    seen: Mutex<Vec<String>>,
 }
 
 fn same_brain(l: &Option<(String, Option<u64>)>, model: &str, ctx: Option<u64>) -> bool {
@@ -375,10 +475,16 @@ impl Link for FakeLink {
         if same_brain(&l, model, ctx) {
             return Ok(());
         }
-        loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
+        // A brain loaded before comes back at the time its last load took (the mock loads in well under a second).
+        let again = self.seen.lock().unwrap().iter().any(|m| m == model);
+        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()));
+        self.seen.lock().unwrap().push(model.to_string());
         self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
         Ok(())
+    }
+    fn unload_all(&self) {
+        *self.loaded.lock().unwrap() = None;
     }
     fn port(&self) -> u16 {
         self.port
@@ -477,7 +583,7 @@ fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
         match v {
             Value::Object(m) => {
                 for (k, x) in m.iter_mut() {
-                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed"].contains(&k.as_str()) || (runs && k == "at");
+                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed", "lastUsed"].contains(&k.as_str()) || (runs && k == "at");
                     if stamped && x.as_f64().is_some_and(|n| n != 0.0) {
                         *x = json!(1);
                     } else if k == "id" && x.as_str().is_some_and(|s| s.starts_with("hk-") || (s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit()))) {
@@ -539,9 +645,9 @@ fn scrub(v: &Value, root: &str) -> Value {
 /// list of topics) and a chart's file name ending (diagram.js saveDiagram's random 6 hex digits), random in Node and
 /// here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r#"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8}) |"job":\{"id":"([0-9a-f]{8})""#).unwrap();
+    let re = regex::Regex::new(r#"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8}) |"job":\{"id":"([0-9a-f]{8})"|-([0-9a-f]{8})\.(?:png|webm|wav)\b"#).unwrap();
     for c in re.captures_iter(t) {
-        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).or(c.get(5)).map(|m| m.as_str().to_string()).unwrap_or_default();
+        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).or(c.get(5)).or(c.get(6)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -651,10 +757,22 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             // clan.json is Bob's roll of pun names for his copies, which Lightsmith doesn't keep (prompt.rs Hat::label).
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).map(|f| {
                 let mut f = f.clone();
+                // A routine's run is saved under the clock and a random id, and the routines' state holds times:
+                // named and kept as "set".
+                if let Some(at) = f["file"].as_str().and_then(|n| n.find("/routines/runs/")).filter(|_| f["after"].is_string()) {
+                    let dir = f["file"].as_str().unwrap()[..at].to_string();
+                    let rest = &f["file"].as_str().unwrap()[at..];
+                    let id = rest.trim_start_matches("/routines/runs/").split('/').next().unwrap_or("").to_string();
+                    f["file"] = json!(format!("{dir}/routines/runs/{id}/<run>.json"));
+                    f["after"] = json!("set");
+                }
+                if f["file"].as_str().is_some_and(|n| n.ends_with("/routines/state.json")) && f["after"].is_string() {
+                    f["after"] = json!("set");
+                }
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock, mcp-servers.json the time an app's tools were
+                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed), mcp-servers.json the time an app's tools were
                 // read (Date.now, not the frozen clock): kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "mcp-servers.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "mcp-servers.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -823,7 +941,20 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+    // Settings may name <HOME>, <NODE> and <FAKE> (record.mjs): here Node and the stand-in programs are empty files
+    // under the temp folder, and FakeMaker plays what they did.
+    std::fs::create_dir_all(root.join("fake")).unwrap();
+    for f in ["node", "fake/fake-sd.mjs", "fake/fake-sfx.mjs"] {
+        std::fs::write(root.join(f), "").unwrap();
+    }
+    let esc = |p: PathBuf| serde_json::to_string(&p.display().to_string()).unwrap().trim_matches('"').to_string();
+    let mut settings = serde_json::to_string(case.get("settings").unwrap_or(&json!({}))).unwrap();
+    if settings.contains("<ACE>") {
+        settings = settings.replace("<ACE>", &fake_ace());
+    }
+    let settings = settings.replace("<HOME>", &esc(root.to_path_buf())).replace("<NODE>", &esc(root.join("node"))).replace("<FAKE>", &esc(root.join("fake")));
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
     let models = root.join("models");
@@ -882,8 +1013,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    // A connected-app case starts its app (a Node script) the same way.
-    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.pointer("/settings/hands/mcp/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
+    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH; a connected-app case starts its app
+    // (a Node script) the same way.
+    let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
+    if ["run", "maker", "packs", "mcp"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);
@@ -897,20 +1030,28 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         machine.env.insert("BOB_SOFFICE".into(), soffice.display().to_string());
     }
     let loaded = config::load(&home, &machine);
+    // A case that sets up the painter or the sound workshop gets what capabilities.js finds for those; every other
+    // case keeps the plain defaults it was recorded against.
+    let mut can = Can::default();
+    if settings.get("painter").is_some() || settings.get("audio").is_some() {
+        let c = lightsmith_brain::setup::capabilities(&loaded, &machine);
+        let b = |k: &str| c[k] == json!(true);
+        (can.pictures, can.video, can.edits, can.music, can.sfx) = (b("pictures"), b("video"), b("edits"), b("music"), b("sfx"));
+    }
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
     let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
     // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
     let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
     let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
-    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
         env: Box::new(move || {
             let cfg = config::load(&h2, &m2);
             // The workshop is usable when it is switched on (setup.rs capabilities), as on the recording's computer.
-            let can = Can { workshop: cfg.pointer("/workshop/enabled") == Some(&Value::Bool(true)), ..Can::default() };
+            let can = Can { workshop: cfg.pointer("/workshop/enabled") == Some(&Value::Bool(true)), ..can.clone() };
             Ok(Env { cfg, home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })
         }),
         link,
@@ -923,6 +1064,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     if case.get("web").is_some() {
         desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
     }
+    if settings.get("painter").is_some() || settings.get("audio").is_some() {
+        desk.set_outside(Arc::new(FakeMaker));
+    }
     if let Some(ran) = case.get("officeRan") {
         let ran: Value = serde_json::from_str(&serde_json::to_string(ran).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();
         desk.set_office(Arc::new(FakeOffice { ran: ran.as_array().cloned().unwrap_or_default(), next: Mutex::new(0) }));
@@ -930,6 +1074,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
+    // The Routines Hand's runner on the recording's clock (its tool steps date the notice board by it).
+    let mut runner = lightsmith_brain::routine_run::Runner::new(&brain, lightsmith_brain::routine_run::real_deps());
+    let c3 = clock.clone();
+    runner.clock = Arc::new(move || c3.load(Ordering::SeqCst) as f64);
+    let _ = brain.routines.set(Arc::new(runner));
+    desk.set_routines(Arc::new(lightsmith_brain::agent::routines_hand::BrainRoutines(brain.twin())));
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
@@ -1338,7 +1488,7 @@ fn skip_approvals_shows_no_card_even_after_outside_text() {
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
     let m = mock(case["replies"].as_array().cloned().unwrap(), clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1399,7 +1549,7 @@ fn one_brain_loads_the_brain_once() {
         let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
         let replies = vec![json!({ "content": "Biscuit." }), json!({ "content": "Pepper." }), json!({ "content": "Miso." })];
         let m = mock(replies, clock.clone(), 0);
-        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
         let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
         let c2 = clock.clone();
         let desk = Desk::new(Setup {

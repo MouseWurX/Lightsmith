@@ -36,11 +36,16 @@ pub mod job_helps;
 pub mod jsre;
 pub mod recall;
 pub mod lab_tools;
+pub mod maker_hand;
+pub mod packs_hand;
 pub mod live;
+pub mod making;
 pub mod pictures;
 pub mod prompt;
 pub mod remote;
 pub mod request;
+pub mod routines_hand;
+pub mod sandbox;
 pub mod run_code;
 pub mod run_tools;
 pub mod schedules_hand;
@@ -144,6 +149,14 @@ impl Os {
             "win32" | "win" => Os::Win,
             "darwin" | "mac" => Os::Mac,
             _ => Os::Linux,
+        }
+    }
+    /// hands-settings.js handsOs: 'win', 'mac' or 'linux'.
+    pub fn key(self) -> &'static str {
+        match self {
+            Os::Win => "win",
+            Os::Mac => "mac",
+            Os::Linux => "linux",
         }
     }
     /// computerWord.
