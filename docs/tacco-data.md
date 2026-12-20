@@ -23,7 +23,7 @@ Roberts Space Industries or Cloud Imperium Games. Star Citizen is a trademark of
 
 ## What it keeps, and where
 
-- Its settings, the passphrase you paste, your macros, and session recordings (only if you turn Record sessions on).
+- Its settings, the passphrase you paste, and session recordings (only if you turn Record sessions on).
   All of it stays in the plugin's own folder on this computer (`plugin-data/star-citizen` in Lightsmith's folder).
 - The changes it makes to the game folder: the telemetry lines in user.cfg and the StarStrings text file. Each has a
   backup, and Undo or Restore takes it out again.

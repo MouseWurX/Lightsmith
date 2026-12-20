@@ -174,8 +174,21 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
 - **Notices** (owner, Dec 20): the plugin description now has the independence line and links the data note,
   `docs/tacco-data.md` (what TACCO reads, keeps and sends, how to delete it, support and privacy via the repo's
   Issues). Description and credits are capped at 300 characters each by `core/src/plugins.rs`, so the full note is
-  a doc. Open with the owner: splitting macros, wiggle and auto-run into their own plugin with no telemetry, and
-  whether speech on another computer keeps carrying callouts.
+  a doc.
+- **Game Macros split** (owner, Dec 20, "split out macros"): macros, wiggle and auto-run moved to their own plugin
+  `game-macros` (`src/views/gamemacros.rs`, push-to-talk mouse 4), which never reads the game. TACCO's voice commands
+  no longer hear them (`command::Scope`). TACCO keeps the speed limiter and target cycling. Macros typed into TACCO are
+  kept in its settings and copied to Game Macros on its first start.
+- **Speech on another computer** (owner, Dec 20): a local inference box on your own network counts as a connected local
+  peripheral (the game itself offers an External telemetry option), so it keeps carrying callouts.
+- **In-game check** (owner, Dec 20, `lightsmith-sc-peek`, 107,000 messages: hangar, inside a ship, pilot seat,
+  turret, target; EVA and outside missed): the passphrase works once it matches the game's own (Options can
+  regenerate it; keep Local Services Access on Local). Every TACCO reading decoded: ship, hull, shields, power,
+  warnings, gear, speed, altitude, radar altitude, climb, heading, hydrogen, quantum, decoys, noise, health, oxygen,
+  temperature, armistice (flipped during flight). Sent but unused: location names and jurisdiction, seat and crew
+  role, locomotion (on foot, EVA, seated), tracked contract, turret night vision, events, game state and frame
+  performance (field 9), aUEC balance. No target data. The result file stays in project files (it holds the
+  balance), never in the repo.
 - **Facts**: StarStrings' 5.0 update (build 13468618) lists the same RS numbers as 4.10.3 for all 26 ores, and adds
   Nyx I to several ores' locations. The wiki API still served 4.10.3 data on Dec 20. Every fact now carries `date`;
   `sc-knowledge.py --merge` checks wiki rows against the install's rows. A read-only device job
@@ -183,8 +196,9 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
   wiki rows; it waits for the owner's go in the device thread.
 - Tested: `cargo test --release -p lightsmith-page-plugins copilot` (fake game server checks the passphrase header and
   the refused-passphrase message), `cargo test --release -p lightsmith-brain knowledge`, the merge on made-up rows.
-- Unproven in our lab, as we have yet to test: whether a passphrase in user.cfg wins over one set in the game's
-  Options, everything against the real 5.0 game. Not yet checked in the app.
+- Unproven in our lab, as we have yet to test: whether a passphrase written only to user.cfg is honoured (the first
+  in-game try with one was refused; it worked after copying the game's own), callouts in the app against 5.0. Not
+  yet checked in the app.
 - Next: when the device read is back, regenerate ships.jsonl with `--merge`, compare RS from `mining.json` with
   StarStrings and set the page data's mining build, check the Game.log HUD texts, then the owner checks in game.
 
