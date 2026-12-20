@@ -28,6 +28,7 @@ pub mod mcp_hand;
 pub mod apps_hand;
 pub mod browser_hand;
 pub mod browser_cdp;
+pub mod eyes;
 pub mod hands_run;
 pub mod hats;
 pub mod house;

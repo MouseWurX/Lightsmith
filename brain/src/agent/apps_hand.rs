@@ -619,6 +619,8 @@ pub struct Ax<'a> {
     pub turn_text: String,
     pub open_wait: Duration,
     pub open_tries: u32,
+    /// The vision model, for a look by eye (eyes.rs; None where no chat can ask one).
+    pub look: Option<super::eyes::Look<'a>>,
 }
 
 impl Ax<'_> {
@@ -812,11 +814,19 @@ pub fn eyes_why(cfg: &Value) -> String {
     String::new()
 }
 
-/// The line for a look by eye. Lightsmith doesn't ask a vision model yet, so with one picked the line says that.
-fn eyes_line(cfg: &Value) -> String {
-    let why = eyes_why(cfg);
-    let why = if why.is_empty() { "checking a picture with the vision model isn't available in this version yet".to_string() } else { why };
-    format!("(Not checked by eye: {why}.)")
+/// A look by eye at window `w` (eyes.js eyesCheck): its picture goes to the vision model, not to the chat.
+fn eyes_line(ax: &Ax, w: &Value, file: Option<&Path>, expect: &str, ask: &str) -> String {
+    let why = eyes_why(ax.cfg);
+    let taken;
+    let file = match file {
+        Some(f) => Some(f),
+        None if why.is_empty() => {
+            taken = picture(ax, w).ok().map(|(f, _)| f);
+            taken.as_deref()
+        }
+        None => None,
+    };
+    super::eyes::check(ax.cfg, &why, ax.look, file, expect, ask)
 }
 
 /// A picture of the window, saved beside the pictures (painterDir, else the data folder); its file and the chat event.
@@ -994,7 +1004,7 @@ pub fn look_run(ax: &Ax, args: &Value, picked: &mut Picked, events: &mut Vec<Val
         }
         if js::truthy(args.get("ask")) {
             pic.push('\n');
-            pic.push_str(&eyes_line(ax.cfg));
+            pic.push_str(&eyes_line(ax, &w, Some(&file), "", &js::string(args.get("ask"))));
         }
     }
     if items.is_empty() && !js::truthy(args.get("ask")) {
@@ -1261,7 +1271,7 @@ pub fn act_run(ax: &Ax, args: &Value, picked: &mut Picked, streak: bool) -> Resu
             remember(ax, &after);
         }
     }
-    let eyes = if js::truthy(args.get("expect")) { format!("\n{}", eyes_line(ax.cfg)) } else { String::new() };
+    let eyes = if js::truthy(args.get("expect")) { format!("\n{}", eyes_line(ax, &w, None, &js::string(args.get("expect")), "")) } else { String::new() };
     if super::jsre::test("wasn't there", "", &did) {
         return Ok(format!("Not sure it worked: {did}. Have a look at the window to check. (Bob: say so plainly and use app_look before trying again.){eyes}"));
     }
@@ -1341,7 +1351,7 @@ fn own_pids() -> Vec<u32> {
     [std::process::id(), parent].into_iter().filter(|p| *p != 0).collect()
 }
 
-fn real_ax<'a>(env: &'a Env, stop: &'a AtomicBool, job: &'a str, turn_text: &str, now: i64) -> Built<Ax<'a>> {
+fn real_ax<'a>(env: &'a Env, stop: &'a AtomicBool, job: &'a str, turn_text: &str, now: i64, look: Option<super::eyes::Look<'a>>) -> Built<Ax<'a>> {
     let Some(m) = env.machine.as_ref() else { return unsupported("the Apps Hand without the computer's details") };
     let os = os_key(env);
     let (driver, state) = real();
@@ -1349,17 +1359,17 @@ fn real_ax<'a>(env: &'a Env, stop: &'a AtomicBool, job: &'a str, turn_text: &str
     let dir = Path::new(&js::string_or_empty(env.cfg.get("dataDir"))).join("helpers");
     driver.set_launch(helper_launch(os, m, &dir, pids.first().copied().unwrap_or(0), pids.get(1).copied().unwrap_or(0)));
     let helper: Arc<dyn Helper> = driver.clone();
-    Ok(Ax { cfg: &env.cfg, os, helper, state: state.clone(), stop, job, own_pids: pids, now, turn_text: turn_text.to_string(), open_wait: OPEN_WAIT, open_tries: OPEN_TRIES })
+    Ok(Ax { cfg: &env.cfg, os, helper, state: state.clone(), stop, job, own_pids: pids, now, turn_text: turn_text.to_string(), open_wait: OPEN_WAIT, open_tries: OPEN_TRIES, look })
 }
 
 /// The check for the chat (live.rs tool_now), on the real helper.
 pub fn check(env: &Env, name: &str, args: &Value, stop: &AtomicBool, job: &str, turn_text: &str, now: i64) -> Built<Result<Check, String>> {
-    Ok(check_with(&real_ax(env, stop, job, turn_text, now)?, name, args))
+    Ok(check_with(&real_ax(env, stop, job, turn_text, now, None)?, name, args))
 }
 
 /// The run for the chat (live.rs tool_now), on the real helper.
-pub fn run(env: &Env, name: &str, args: &Value, stop: &AtomicBool, job: &str, picked: Option<Picked>, streak: bool, now: i64) -> Built<Result<(String, Vec<Value>), String>> {
-    Ok(run_with(&real_ax(env, stop, job, "", now)?, name, args, picked, streak))
+pub fn run(env: &Env, name: &str, args: &Value, stop: &AtomicBool, job: &str, picked: Option<Picked>, streak: bool, now: i64, look: Option<super::eyes::Look>) -> Built<Result<(String, Vec<Value>), String>> {
+    Ok(run_with(&real_ax(env, stop, job, "", now, look)?, name, args, picked, streak))
 }
 
 /// The user took back the mouse during this job, not yet told to the chat: how ("pressed Esc", "moved the mouse").
@@ -1441,7 +1451,7 @@ mod tests {
     }
 
     fn ax<'a>(cfg: &'a Value, helper: Arc<FakeHelper>, state: Arc<Mutex<State>>, stop: &'a AtomicBool) -> Ax<'a> {
-        Ax { cfg, os: "linux", helper, state, stop, job: "job-1", own_pids: vec![4242], now: 1_000, turn_text: String::new(), open_wait: Duration::ZERO, open_tries: 3 }
+        Ax { cfg, os: "linux", helper, state, stop, job: "job-1", own_pids: vec![4242], now: 1_000, turn_text: String::new(), open_wait: Duration::ZERO, open_tries: 3, look: None }
     }
 
     #[test]

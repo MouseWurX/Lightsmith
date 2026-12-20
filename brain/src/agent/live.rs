@@ -3451,6 +3451,28 @@ impl Live<'_> {
         }
     }
 
+    /// eyes.js eyesCheck's model call: the vision model picked for "Seeing pictures" answers one question about a
+    /// picture of the screen. Its words go into the tool result (eyes.rs), not into the chat.
+    fn eyes_look(&mut self, question: &str, b64: &str) -> Result<String, String> {
+        let Some(env) = self.env.as_ref() else { return Err("no settings".into()) };
+        let model = super::eyes::model(&env.cfg);
+        let one_slot = super::request::one_slot(&env.cfg);
+        let messages = [json!({ "role": "user", "content": question, "images": [b64] })];
+        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot };
+        let body = super::request::body(&ask).map_err(|e| format!("{e:?}"))?;
+        let chat_model = self.model.clone();
+        self.quiet = true;
+        self.looking = Some("the screen".into());
+        let r = self.reply(&body, false);
+        self.quiet = false;
+        self.looking = None;
+        self.model = chat_model;
+        match r {
+            Ok(v) => Ok(v["content"].as_str().unwrap_or("").to_string()),
+            Err(e) => Err(format!("{e:?}")),
+        }
+    }
+
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -3732,7 +3754,13 @@ impl Live<'_> {
             }
             n if apps_hand => {
                 let streak = self.answers.all.contains(&super::apps_hand::approval_group("app_act", &args));
-                let r = super::apps_hand::run(&env, n, &args, self.stop, &self.job, apps_pick.take(), streak, (self.now)())?.map(|(text, events)| {
+                let (stop, job, now) = (self.stop, self.job.clone(), (self.now)());
+                let r = {
+                    let me = std::cell::RefCell::new(&mut *self);
+                    let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                    super::apps_hand::run(&env, n, &args, stop, &job, apps_pick.take(), streak, now, Some(&look))?
+                };
+                let r = r.map(|(text, events)| {
                     for ev in events {
                         self.emit(ev);
                     }
@@ -3742,7 +3770,12 @@ impl Live<'_> {
                 r
             }
             // The Browser Hand: a picture of the page goes out as the chat's image event (caught like the others).
-            n if super::browser_hand::TOOLS.contains(&n) => super::browser_hand::run(&env, n, &args, self.stop, (self.now)(), &catch)?,
+            n if super::browser_hand::TOOLS.contains(&n) => {
+                let (stop, now) = (self.stop, (self.now)());
+                let me = std::cell::RefCell::new(&mut *self);
+                let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                super::browser_hand::run(&env, n, &args, stop, now, &catch, Some(&look))?
+            }
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

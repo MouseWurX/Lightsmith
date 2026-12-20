@@ -22,8 +22,6 @@
 // Windows).
 //
 // Differences from Bob, all because Lightsmith has no Electron window:
-// - The eyes check (eyes.js) needs a picture sent to a vision brain, which this brain can't do yet: `expect` and `ask`
-//   answer "(Not checked by eye: ...)" with the reason, as Bob does when no eyes brain is set.
 // - Private web: the profile is always a throwaway one (Bob kept one between runs unless Private web was on); a route
 //   (proxy or Tor) is passed to the browser, and WebRTC keeps to it. Bob's tracker list and third-party cookie refusal
 //   are not ported to this browser.
@@ -295,7 +293,7 @@ pub fn approval_group(name: &str, args: &Value) -> String {
 
 // ---------------------------------------------------------------- eyes (eyes.js)
 
-/// eyes.js eyesWhy, and why this brain can't look even with an eyes brain set.
+/// eyes.js eyesWhy: why a look by eye can't happen ('' when the vision model is asked, eyes.rs).
 pub fn eyes_why(cfg: &Value) -> String {
     let eyes = js::trim(&js::string_or_empty(js::at(cfg, &["models", "eyes"]))).to_string();
     if eyes.is_empty() {
@@ -305,7 +303,7 @@ pub fn eyes_why(cfg: &Value) -> String {
     if crate::hands::settings(cfg)["eyesCheck"] == false {
         return "\"Visual check\" is off in Settings, Hands".into();
     }
-    "pictures can't be sent to the eyes brain from this chat yet".into()
+    String::new()
 }
 
 // ---------------------------------------------------------------- the tools
@@ -321,6 +319,8 @@ pub struct Bx<'a> {
     /// cfg.painterDir || cfg.dataDir: where a picture of the page is saved.
     pub out_dir: PathBuf,
     pub now: i64,
+    /// The vision model, for a look by eye (eyes.rs; None where no chat can ask one).
+    pub look: Option<super::eyes::Look<'a>>,
 }
 
 impl Bx<'_> {
@@ -458,12 +458,13 @@ pub fn read_run(bx: &Bx, args: &Value, emit: &dyn Fn(Value)) -> Result<String, S
     bx.log(&format!("browser: read {url} ({} things)", items.len()));
     let mut pic = String::new();
     if js::truthy(args.get("picture")) || js::truthy(args.get("ask")) {
-        bx.picture(d.as_ref(), emit)?;
+        let file = Some(bx.picture(d.as_ref(), emit)?);
         if js::truthy(args.get("picture")) {
             pic.push_str("\nA picture of the page is in the chat.");
         }
         if js::truthy(args.get("ask")) {
-            pic.push_str(&format!("\n(Not checked by eye: {}.)", eyes_why(bx.cfg)));
+            pic.push('\n');
+            pic.push_str(&super::eyes::check(bx.cfg, &eyes_why(bx.cfg), bx.look, file.as_deref(), "", &js::string(args.get("ask"))));
         }
     }
     let text = super::jsre::replace(r"\n{3,}", "g", &js::string_or_empty(s.get("text")), "\n\n");
@@ -614,7 +615,14 @@ pub fn act_run(bx: &Bx, args: &Value) -> Result<String, String> {
     let did = if js::truthy(r.get("did")) { js::string(r.get("did")) } else { what.clone() };
     let url = bx.page.lock().unwrap().url.clone();
     bx.log(&format!("browser: {what}: {} (now {url})", if js::truthy(r.get("did")) { did.clone() } else { "done".into() }));
-    let eyes = if js::truthy(args.get("expect")) { format!("\n(Not checked by eye: {}.)", eyes_why(bx.cfg)) } else { String::new() };
+    let eyes = if js::truthy(args.get("expect")) {
+        // Bob's picture(null): taken for the look only, not shown in the chat.
+        let why = eyes_why(bx.cfg);
+        let file = if why.is_empty() { bx.picture(d.as_ref(), &|_| {}).ok() } else { None };
+        format!("\n{}", super::eyes::check(bx.cfg, &why, bx.look, file.as_deref(), &js::string(args.get("expect")), ""))
+    } else {
+        String::new()
+    };
     Ok(format!("Done: {did}. Now at {}: {url}.{eyes}\nCall browser_read before the next step if the page may have changed.", bx.where_()))
 }
 
@@ -778,14 +786,14 @@ fn out_dir(env: &Env) -> PathBuf {
 /// The checks for the chat (live.rs tool_now), on the real browser.
 pub fn check(env: &Env, name: &str, args: &Value, stop: &AtomicBool, now: i64) -> Built<Result<Check, String>> {
     let way = real(env);
-    let bx = Bx { cfg: &env.cfg, os: os_of(env), way: &way, page: page(), stop, out_dir: out_dir(env), now };
+    let bx = Bx { cfg: &env.cfg, os: os_of(env), way: &way, page: page(), stop, out_dir: out_dir(env), now, look: None };
     Ok(if name == "browser_open" { open_check(&bx, args) } else { act_check(&bx, args) })
 }
 
 /// The three tools for the chat (live.rs tool_now), on the real browser. `emit` gets the picture event.
-pub fn run(env: &Env, name: &str, args: &Value, stop: &AtomicBool, now: i64, emit: &dyn Fn(Value)) -> Built<Result<String, String>> {
+pub fn run(env: &Env, name: &str, args: &Value, stop: &AtomicBool, now: i64, emit: &dyn Fn(Value), look: Option<super::eyes::Look>) -> Built<Result<String, String>> {
     let way = real(env);
-    let bx = Bx { cfg: &env.cfg, os: os_of(env), way: &way, page: page(), stop, out_dir: out_dir(env), now };
+    let bx = Bx { cfg: &env.cfg, os: os_of(env), way: &way, page: page(), stop, out_dir: out_dir(env), now, look };
     Ok(match name {
         "browser_open" => open_run(&bx, args),
         "browser_read" => read_run(&bx, args, emit),
@@ -999,7 +1007,7 @@ mod tests {
         assert!(eyes_why(&cfg()).starts_with("no eyes brain is in its slot"));
         let mut c = cfg();
         c["models"] = json!({ "eyes": "qwen-vl" });
-        assert_eq!(eyes_why(&c), "pictures can't be sent to the eyes brain from this chat yet");
+        assert_eq!(eyes_why(&c), "");
         c["hands"]["eyesCheck"] = json!(false);
         assert_eq!(eyes_why(&c), "\"Visual check\" is off in Settings, Hands");
     }
@@ -1088,7 +1096,7 @@ mod tests {
         let pg = Mutex::new(Page::default());
         let stop = AtomicBool::new(false);
         let dir = std::env::temp_dir().join(format!("ls-browser-test-{}", std::process::id()));
-        let bx = Bx { cfg: &c, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: dir.clone(), now: 1_000 };
+        let bx = Bx { cfg: &c, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: dir.clone(), now: 1_000, look: None };
 
         // Before anything is open: reading says so.
         assert_eq!(read_run(&bx, &json!({}), &|_| {}).unwrap_err(), CLOSED);
@@ -1139,6 +1147,19 @@ mod tests {
         assert_eq!(acts[1].action, "click");
         assert_eq!(acts[1].n, Some(1));
 
+        // With a vision model picked, the look by eye asks it about a picture of the page (eyes.rs).
+        let mut ce = c.clone();
+        ce["models"] = json!({ "eyes": "qwen-vl" });
+        let look = |q: &str, b: &str| {
+            assert_eq!(b, "cG5n");
+            Ok::<_, String>(if q.contains("Is this true") { "Yes. The IANA page is showing.".into() } else { "A page with one link.".into() })
+        };
+        let bxe = Bx { cfg: &ce, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: dir.clone(), now: 2_000, look: Some(&look) };
+        let r = act_run(&bxe, &json!({ "action": "scroll", "expect": "the IANA page" })).unwrap();
+        assert!(r.contains("\nVisual check: yes, it looks right. The IANA page is showing.\n"), "{r}");
+        let r = read_run(&bxe, &json!({ "ask": "What is on the page?" }), &|_| {}).unwrap();
+        assert!(r.contains("\nVision model (what it sees in the picture): A page with one link."), "{r}");
+
         // Stopped while it worked: the browser is closed.
         stop.store(true, Ordering::SeqCst);
         assert_eq!(act_run(&bx, &json!({ "action": "scroll" })).unwrap_err(), "Stopped.");
@@ -1148,7 +1169,7 @@ mod tests {
         // The Hand off: refused with the reason, and the browser stops.
         way.start("", false).unwrap();
         let off = json!({ "hands": { "enabled": true, "browser": { "on": false } } });
-        let bx2 = Bx { cfg: &off, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: dir.clone(), now: 1 };
+        let bx2 = Bx { cfg: &off, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: dir.clone(), now: 1, look: None };
         assert!(read_run(&bx2, &json!({}), &|_| {}).is_err());
         assert!(!way.d.is_open());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1160,7 +1181,7 @@ mod tests {
         let way = fake(false);
         let pg = Mutex::new(Page::default());
         let stop = AtomicBool::new(false);
-        let bx = Bx { cfg: &c, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: std::env::temp_dir(), now: 1 };
+        let bx = Bx { cfg: &c, os: "linux", way: &way, page: &pg, stop: &stop, out_dir: std::env::temp_dir(), now: 1, look: None };
         assert_eq!(read_run(&bx, &json!({}), &|_| {}).unwrap_err(), NO_BROWSER);
         assert_eq!(open_check(&bx, &json!({ "url": "https://example.com" })).err().unwrap(), NO_BROWSER);
         assert_eq!(act_check(&bx, &json!({ "action": "scroll" })).err().unwrap(), NO_BROWSER);
