@@ -266,11 +266,12 @@ pub struct ToolSet {
 /// as its tool calls are read by the engine in the same forms. GPT-OSS keeps Bob's wording but for list_folder and
 /// search_files, leaves out ask_specialist and mcp_tools, and keeps an added group one message.
 ///
-/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) and the specialist hats aren't
-/// ported, so pick_session and ask_specialist would be tools that can't work. Until they are, every family leaves
-/// them out, as Qwen does in Bob; tests/prompts.rs `without_unported_helpers` takes them out of Node's requests too.
+/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) aren't ported, so pick_session would
+/// be a tool that can't work. Until it is, every family leaves it out, as Qwen does in Bob; house.rs
+/// `value_as_lightsmith` takes it out of Node's requests too. The specialist hats are ported (Dec 20 2026).
 pub fn tool_set(family: Option<&str>) -> ToolSet {
     match family {
+        Some(f) if f.starts_with("qwen") => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
         Some("gpt-oss") => ToolSet {
             hide: &["ask_specialist", "mcp_tools", "pick_session"],
             words: &[
@@ -279,7 +280,7 @@ pub fn tool_set(family: Option<&str>) -> ToolSet {
             ],
             sticky: Some(1),
         },
-        _ => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
+        _ => ToolSet { hide: &["pick_session"], words: &[], sticky: None },
     }
 }
 
@@ -774,6 +775,21 @@ pub fn look_only(name: &str) -> bool {
         return super::lab_tools::is_look(name);
     }
     !name.is_empty() && !BOTH.contains(&name) && !name.split('_').any(|w| CHANGES.contains(&w))
+}
+
+/// A specialist hat's tools (brain-hats.js wearHat's hatTools), less those switched off (brain-prompting.js
+/// toolSchemas: run_command and run_recipe only with the Run Hand on, the web tools only with Web search on).
+pub fn hat_tools(env: &Env, hat: &str) -> Built<Vec<Value>> {
+    let names: &[&str] = match hat {
+        "ledger" => &["save_spreadsheet", "read_file", "list_folder"],
+        "scout" => &["web_search", "fetch_page"],
+        "painter" => &["make_image", "make_video", "save_reference", "make_music", "make_sound", "make_3d_model", "workshop_list", "workshop_run"],
+        "tinker" => &["list_folder", "code_map", "read_file", "search_files", "edit_file", "write_file", "web_search", "fetch_page", "run_command", "run_recipe"],
+        _ => &[],
+    };
+    let off = off_tools(env)?;
+    let usable: Vec<&str> = names.iter().copied().filter(|n| raw_schema(n).is_some() && !off.contains(*n)).collect();
+    tool_schemas(env, &usable)
 }
 
 /// The reviewer copy's tools (brain-hats.js wearHat): it reads, never changes. The web tools only for his own review

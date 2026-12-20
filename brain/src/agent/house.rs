@@ -54,6 +54,13 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("Bobby Tables, second look: ", "Second look: "),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
+    // The other hats' copies go by their plain names too (clan.js FOUNDERS; prompt.rs Hat::label).
+    ("Bobcat", "Coding"),
+    ("Robert", "Spreadsheets"),
+    ("Bobolink", "Research"),
+    ("Bobcasso", "Images & video"),
+    // web.js WEB_OFF (the research helper with Web search off).
+    ("To let me, click \"\u{1F310} Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings, then ask again.", "To let me, turn on Web search in Settings, Tools, then ask again."),
 ];
 
 /// Bob's persona flavour, edited out of the system prompt (handoffs issue 16, items 1 and 6): (Bob's template text,
@@ -79,6 +86,11 @@ pub fn persona_pairs() -> Vec<(String, String)> {
         (format!("\n\n{}", super::words::LOOK_DEFAULT), String::new()),
         // The reviewer's quirk and its pun name.
         p("the second-look copy of Bob ({{COPY}}: blunt, careful, slightly grumpy), reviewing", "the reviewer, reviewing"),
+        // The other hats' quirks and pun names (persona.js HATS).
+        p("the workbench copy of Bob ({{COPY}}: fussier, almost no jokes while code is on the table): coding help", "the coding helper: coding help"),
+        p("the ledger copy of Bob ({{COPY}}: neat, a little smug about clean data): data entry", "the spreadsheets helper: data entry"),
+        p("the scouting copy of Bob ({{COPY}}: curious, chatty about sources): web research", "the research helper: web research"),
+        p("the painter copy of Bob ({{COPY}}: the artsy one, still a nerd). Write", "the images and video helper. Write"),
     ]
 }
 
@@ -124,6 +136,12 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             // moot.js mootOpening, and the cat moment it adds every third turn.
             (r"\x{1F6F0} Bob calls a moot in The Idle Process\. He drafts on the big brain \(([^)\n]*)\), then [^\n]*? checks it \(([^)\n]*)\)((?:, and for code also checks the research and the plan before anything changes)?)\. Slower, more careful\.(?: [^\n]*\.)?",
              "Second look: a draft on $1, then a review on $2$3. Slower, more careful."),
+            // brain-words.js loadLine for the reviewer (live.rs review_load_line): no moot, no pun name, no tip about
+            // "Reviewer beside main brain".
+            (r#"\x{1F6F0} Moot: [^\n]*? checks the answer\. My ([^\n]*?) steps out and the ([^\n]*?) comes in, about (\d+ seconds?)\.(?: \(To keep both loaded, turn on "Reviewer beside main brain" in Settings, Brains\.\))?"#,
+             "Second look: the $1 steps out and the $2 comes in, about $3."),
+            (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
+             "Second look: loading the $1, about $2."),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.
@@ -171,11 +189,11 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                 }
                 o = n;
             }
-            // Sessions and the specialist hats aren't ported (tools.rs tool_set): a request Bob sent a brain family that
-            // gets pick_session goes without it and ask_specialist, and without their lines in the system prompt.
+            // Sessions aren't ported (tools.rs tool_set): a request Bob sent a brain family that gets pick_session goes
+            // without it, and without its line in the system prompt.
             if o.get("tools").and_then(Value::as_array).is_some_and(|t| t.iter().any(|x| x.pointer("/function/name") == Some(&Value::from("pick_session")))) {
                 if let Some(t) = o.get_mut("tools").and_then(Value::as_array_mut) {
-                    t.retain(|x| !matches!(x.pointer("/function/name").and_then(Value::as_str), Some("pick_session" | "ask_specialist")));
+                    t.retain(|x| x.pointer("/function/name").and_then(Value::as_str) != Some("pick_session"));
                 }
                 if let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") {
                     let text = sys["content"].as_str().unwrap_or("").to_string();
@@ -183,7 +201,6 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                         (Some(a), Some(b)) if b > a => format!("{}{}", &text[..a], &text[b + SESSION_LINE_END.len()..]),
                         _ => text,
                     };
-                    let text = text.split('\n').filter(|l| !super::prompt::mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
                     sys["content"] = Value::String(text);
                 }
             }
@@ -224,12 +241,12 @@ mod tests {
     #[test]
     fn persona_edits_match_bobs_words_and_leave_no_flavour() {
         use super::super::words as w;
-        let template = [w::DEFAULT_BACKSTORY, w::CORE, w::LOOK_DEFAULT, w::HAT_REVIEWER].join("\n\n");
+        let template = [w::DEFAULT_BACKSTORY, w::CORE, w::LOOK_DEFAULT, w::HAT_REVIEWER, w::HAT_TINKER, w::HAT_LEDGER, w::HAT_SCOUT, w::HAT_PAINTER].join("\n\n");
         let joined = format!("{}\n\n{}", w::CORE.replacen("{{BACKSTORY}}", w::DEFAULT_BACKSTORY, 1), w::LOOK_DEFAULT);
         for (bob, _) in persona_pairs() {
             assert!(template.contains(bob.as_str()) || joined.contains(bob.as_str()), "Bob's words no longer hold {bob:?}; update the pair");
         }
-        let ours = persona(&format!("{joined}\n\n{}", w::HAT_REVIEWER));
+        let ours = persona(&[joined.as_str(), w::HAT_REVIEWER, w::HAT_TINKER, w::HAT_LEDGER, w::HAT_SCOUT, w::HAT_PAINTER].join("\n\n"));
         for gone in ["Idle Process", "NPC", "Bobcat", "Bobolink", "Bobcasso", "Star Trek", "Monty Python", "Douglas Adams", "snark", "joke per reply", "replicant", "XP", "glowing cube", "Sysop", "grumpy", "{{CAT}}", "{{COPY}}", "flavour"] {
             assert!(!ours.contains(gone), "{gone:?} is still in the prompt");
         }
