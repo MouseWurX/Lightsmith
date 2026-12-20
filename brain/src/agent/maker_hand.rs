@@ -1025,16 +1025,35 @@ pub fn usable_names(cfg: &Value) -> Vec<String> {
     usable(cfg).iter().map(|t| js::string(t.get("name"))).collect()
 }
 
-/// The made tools' names, for the maker group's words (makerWords).
+/// Everyday words that never wake the Maker group alone or in a pair of them.
+const COMMON: &[&str] = &["a", "an", "the", "to", "of", "in", "on", "for", "and", "or", "from", "with", "by", "at", "my", "your", "all", "new", "file", "files", "make", "get", "set", "run", "use", "list", "add", "find", "read", "write", "save", "open", "show", "check", "fix", "text", "data", "tool", "tools", "count", "convert", "copy", "move", "name", "page", "word", "words", "image", "picture", "one", "two", "it", "is"];
+
+/// The made tools' names, for the maker group's words (makerWords). Lightsmith's difference (Squeak, 20 Dec 2026: saved
+/// things came up out of context): only a tool's whole name wakes the group ("word_count", "word count", "word-count"),
+/// or two of its words side by side that aren't everyday words, never one word alone.
 pub fn words_extra(cfg: &Value) -> Vec<String> {
+    let esc = |w: &str| w.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_string() } else { format!("\\{c}") }).collect::<String>();
+    let phrase = |ws: &[&str]| ws.iter().map(|w| esc(w)).collect::<Vec<_>>().join("[ _-]?");
+    let common = |ws: &[&str]| ws.iter().all(|w| COMMON.contains(w));
     let mut out: Vec<String> = Vec::new();
+    let mut push = |x: String, out: &mut Vec<String>| {
+        if !out.contains(&x) {
+            out.push(x);
+        }
+    };
     for t in usable(cfg) {
         let n = js::string(t.get("name"));
-        let mut all = vec![n.clone()];
-        all.extend(n.split('_').filter(|w| w.len() >= 3).map(str::to_string));
-        for x in all {
-            if !out.contains(&x) {
-                out.push(x);
+        let parts: Vec<&str> = n.split('_').filter(|w| !w.is_empty()).collect();
+        // One everyday word alone never wakes it; a name of two or more words always does, whole.
+        if parts.is_empty() || (parts.len() == 1 && common(&parts)) {
+            continue;
+        }
+        push(phrase(&parts), &mut out);
+        if parts.len() > 2 {
+            for pair in parts.windows(2) {
+                if !pair.iter().any(|w| COMMON.contains(w)) {
+                    push(phrase(pair), &mut out);
+                }
             }
         }
     }
@@ -1044,6 +1063,28 @@ pub fn words_extra(cfg: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_made_tool_wakes_on_its_whole_name_not_one_common_word() {
+        let root = std::env::temp_dir().join(format!("ls-maker-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let cfg = json!({ "dataDir": js::ps(&root.join("inn/bob")), "innDir": js::ps(&root.join("inn")) });
+        let mut all = Map::new();
+        for n in ["word_count", "csv_column_totals", "make_file"] {
+            let dir = tool_dir(&cfg, n);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("tool.mjs"), "export async function run() { return 1; }\n").unwrap();
+            std::fs::write(dir.join("tool.json"), json!({ "name": n, "what": "Does a thing." }).to_string()).unwrap();
+            all.insert(n.into(), json!({ "on": true, "hashes": hands::hash_files(&dir) }));
+        }
+        save_approved(&cfg, &all).unwrap();
+        let w = words_extra(&cfg);
+        assert_eq!(w, vec!["csv[ _-]?column[ _-]?totals", "csv[ _-]?column", "column[ _-]?totals", "make[ _-]?file", "word[ _-]?count"]);
+        let rx = regex::Regex::new(&format!("(?i)\\b(?:{})\\b", w.join("|"))).unwrap();
+        assert!(rx.is_match("what's the word count of this") && rx.is_match("run word_count"));
+        assert!(!rx.is_match("count the files") && !rx.is_match("make a file"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn plain_checks_name_what_a_tool_may_not_do() {
