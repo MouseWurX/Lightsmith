@@ -111,6 +111,12 @@ A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
 | `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
 | `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
 
+## Work on repositories (`code_copy.rs`)
+
+| File | What it holds |
+|---|---|
+| `code_copy.rs` | POST /api/self-work/copy: Make the code copy (git clone into inn/own-code/<id>, the copy's own commit name, the branch it started on). Uses the computer's Git; says how to get it when there is none. The job itself: agent/repo_work.rs and agent/flow.rs `repo_job`. Handoff [../../docs/handoffs/maker-repo-off-node.md](../../docs/handoffs/maker-repo-off-node.md) |
+
 ## Skills (`skills.rs`, `../skills/`)
 
 Lightsmith's own, not part of Bob. Off by default: nothing loads until settings.json has `"skills": true` (Settings,

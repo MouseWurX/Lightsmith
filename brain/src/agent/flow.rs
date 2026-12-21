@@ -1887,7 +1887,8 @@ impl Turn<'_> {
             return Ok(Err(format!("There's no repository called \"{which}\". The list: {}. Add one in {where_}.", names.join(", "))));
         };
         if repo.own {
-            return unsupported("work_on_repo on the app's own code (repository \"Bob\")");
+            // Bob's own app as a repository; Lightsmith's own code is added by its link like any other.
+            return Ok(Err(format!("Lightsmith's own code isn't offered as a repository here. Add its repository by its link in {where_}, then make its code copy.")));
         }
         let inn = cfg.get("innDir").and_then(Value::as_str).unwrap_or("").to_string();
         let dir = rw::code_copy_dir(&inn, &repo);
@@ -1905,26 +1906,37 @@ impl Turn<'_> {
                 None => format!("There's no model for this job on this computer yet. Pick one in {where_}, or get one in Models."),
             }));
         };
-        if cfg.pointer("/selfWork/helpers") == Some(&Value::Bool(true)) {
-            return unsupported("Other Bobs help on a repository job (Bob-Net helpers)");
+        let run_on = tools::hand_on(env, "run");
+        let found = |p: &str| env.machine.as_ref().is_some_and(|m| m.on_path(&if env.os == super::Os::Win { format!("{p}.exe") } else { p.to_string() }).is_some());
+        // Bob fetched his own Git (and Node.js for a repository with a package.json) when they were missing, in Node.
+        // Lightsmith ships neither: with no Git the job can't branch or commit, so it says how to get Git; with no
+        // Node.js a JavaScript repository's checks can't run, so the job goes on and the report says so.
+        if run_on && !found("git") {
+            let platform = match env.os {
+                super::Os::Win => "win32",
+                super::Os::Mac => "darwin",
+                _ => "linux",
+            };
+            return Ok(Err(crate::code_copy::git_help(platform).replace(", then press Make the code copy again.", ", then ask again.")));
         }
+        let no_node = run_on && std::path::Path::new(&dir).join("package.json").exists() && !found("node");
         let want = rw::self_ctx(cfg);
         // The engine launcher fits the brain at this size or the most the computer holds; the line names the size asked.
         let missing_note = missing.map(|m| format!(" ({m}, the one picked, isn't downloaded yet)")).unwrap_or_default();
         self.driver.event(json!({ "type": "announce", "text": format!("Working on {} in the code copy at {dir}, on {model_name}{missing_note} with {} of memory (Long memory). Every change shows its card.", repo.name, crate::place::ctx_label(want)) }));
-        let run_on = tools::hand_on(env, "run");
-        if run_on {
-            // Node fetches its own Git (and Node.js for a repository with a package.json) when they're missing.
-            let need_node = std::path::Path::new(&dir).join("package.json").exists();
-            let found = |p: &str| env.machine.as_ref().is_some_and(|m| m.on_path(&if env.os == super::Os::Win { format!("{p}.exe") } else { p.to_string() }).is_some());
-            if !found("git") || (need_node && !found("node")) {
-                return unsupported("fetching Git or Node.js for a repository job when they aren't on the computer");
-            }
+        if cfg.pointer("/selfWork/helpers") == Some(&Value::Bool(true)) {
+            // Bob-Net helpers (other computers taking tasks) aren't ported: the job runs here alone, and says so.
+            self.driver.event(json!({ "type": "announce", "text": "Helpers on other computers aren't available yet, so this job runs on this computer alone." }));
         }
         let iso = js::iso_time((self.clock.start_ms + self.clock.step_ms * self.clock.sent) as f64);
         let saved = std::fs::read_to_string(std::path::Path::new(&inn).join("own-code").join(format!("{}.json", repo.id))).ok();
         let base = rw::base_of(saved.as_deref());
-        let parts = rw::parts(&job, &repo, &dir, &rw::patch_dir(&inn, &repo), &base, &iso[..10], run_on, &user);
+        let mut parts = rw::parts(&job, &repo, &dir, &rw::patch_dir(&inn, &repo), &base, &iso[..10], run_on, &user);
+        if no_node {
+            let brief = format!("{}\n{}", parts.brief, rw::NO_NODE);
+            parts.wrap_up = parts.wrap_up.replacen(&parts.brief, &brief, 1);
+            parts.brief = brief;
+        }
         let file = rw::notes_file(&inn, &repo, &rw::job_id(&job, &iso));
         Ok(Ok(self.run_managed(&repo, &job, &parts, run_on, &model, want, &file)?))
     }
@@ -1944,12 +1956,12 @@ impl Turn<'_> {
         };
         if !parts.setup.is_empty() {
             self.say("**Getting the code copy ready:**\n\n");
-            let t = self.repo_hat(&parts.setup, model, want, 10)?.0;
+            let t = self.repo_hat(&parts.setup, model, want)?.0;
             self.remember(&mut learned, rw::learned_from(0, "setup", "branch", &t, 800), model, want)?;
             save(&tasks, &learned);
         }
         self.say("\n\n**Planning:**\n\n");
-        let plan = self.repo_hat(&rw::plan_task(&parts.brief), model, want, rw::TASK_STEPS)?.0;
+        let plan = self.repo_hat(&rw::plan_task(&parts.brief), model, want)?.0;
         tasks = rw::parse_tasks(&plan);
         if tasks.is_empty() {
             tasks.push(rw::Task { n: 1, kind: "edit".into(), title: "Do the whole job".into(), files: String::new(), state: "to do".into() });
@@ -1970,8 +1982,8 @@ impl Turn<'_> {
             save(&tasks, &learned);
             let t = tasks[i].clone();
             self.say(&format!("\n\n---\n**Task {} of {total} ({}): {}**\n\n", t.n, t.kind, t.title));
-            let brief = rw::task_brief(&parts.brief, &rw::notes_text(repo, job, &tasks, &learned), &t, run_on, rw::TASK_STEPS);
-            let (text, notes) = self.repo_hat(&brief, model, want, rw::TASK_STEPS)?;
+            let brief = rw::task_brief(&parts.brief, &rw::notes_text(repo, job, &tasks, &learned), &t, run_on);
+            let (text, notes) = self.repo_hat(&brief, model, want)?;
             tasks[i].state = "done".into();
             let report = if notes.is_empty() { text } else { format!("{text}\n{notes}") };
             self.remember(&mut learned, rw::learned_from(t.n, &t.kind, &t.title, &report, 2500), model, want)?;
@@ -1979,16 +1991,17 @@ impl Turn<'_> {
         }
         self.say("\n\n---\n**Wrapping up:**\n\n");
         let wrap = format!("{}\n\n## Where the job stands (your notes)\n{}", parts.wrap_up, rw::notes_text(repo, job, &tasks, &learned));
-        let fin = self.repo_hat(&wrap, model, want, 20)?.0;
+        let fin = self.repo_hat(&wrap, model, want)?.0;
         self.remember(&mut learned, rw::learned_from(total + 1, "wrap-up", "commit, patch and report", &fin, 2500), model, want)?;
         save(&tasks, &learned);
         Ok(fin)
     }
 
-    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory, and
-    /// at most `steps` steps. Returns what it wrote and what it did.
-    fn repo_hat(&mut self, task: &str, model: &str, want: u64, steps: usize) -> Built<(String, String)> {
-        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: Some(steps), compact: true })
+    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory, old
+    /// tool results cut down. No step limit (Bob capped each task at 40 steps, setup at 10 and the wrap-up at 20; the
+    /// do-not-port rules, 21 Dec 2026). Returns what it wrote and what it did.
+    fn repo_hat(&mut self, task: &str, model: &str, want: u64) -> Built<(String, String)> {
+        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: None, compact: true })
     }
 
     /// runManaged remember: a line for the notes, shortened by the same brain (no tools) once they grow long.

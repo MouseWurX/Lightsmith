@@ -36,6 +36,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
 - [hands-maker-routines-packs.md](docs/handoffs/hands-maker-routines-packs.md): the Routines, Maker and Tool packs Hands in the Rust brain.
+- [maker-repo-off-node.md](docs/handoffs/maker-repo-off-node.md): made tools and tool packs on the app's own JavaScript engine, and repository jobs, with no Node.
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
 - [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.

@@ -1,7 +1,7 @@
 // The Maker Hand, "Make his own tools" (selftools.js): make_tool, use_my_tool and my_tools, and its part of the Hands
 // line. When none of the brain's tools fits a job, it can write a small new one. Before it is added it has to pass, in
 // this order:
-//   1. plain checks, no model: a short name, plain JavaScript using only Node's own built-in parts, nothing that
+//   1. plain checks, no model: a short name, plain JavaScript using only the built-in parts (PARTS), nothing that
 //      starts programs, hides code, or reaches the internet unless the card says so, the Run Hand's blocklist, only
 //      folders ticked for Hands, and every download pinned (exact address, size and sha256);
 //   2. a test run in the sandbox (sandbox.rs) with a sample input;
@@ -11,7 +11,8 @@
 // can write. If a tool's files change after the OK, it's turned off until it goes through the checks again.
 //
 // Lightsmith's differences: the reviewer is named "Review" and its lines in the chat carry no emoji or moot words; the
-// sandbox is the Node on the computer's PATH (sandbox.rs). The reviewer brain is asked through the chat's own engine
+// sandbox is Lightsmith's own JavaScript engine, with no Node (sandbox.rs), so a tool imports only the parts it has
+// (Bob also allowed stream, readline and punycode). The reviewer brain is asked through the chat's own engine
 // link (live.rs `Talk`).
 
 use super::sandbox::{self, Holds, Job, Ran};
@@ -53,9 +54,6 @@ impl Mx<'_> {
     fn tools_dir(&self) -> PathBuf {
         tools_dir(self.cfg())
     }
-    fn runner_dir(&self) -> PathBuf {
-        PathBuf::from(js::string_or_empty(self.cfg().get("dataDir"))).join("sandbox")
-    }
     fn who(&self) -> String {
         super::who(self.cfg())
     }
@@ -66,11 +64,11 @@ impl Mx<'_> {
         }
     }
     pub fn holds(&self) -> Holds {
-        sandbox::holds(self.m, &self.tools_dir(), &self.runner_dir(), false)
+        sandbox::holds(self.m, &self.tools_dir(), false)
     }
     fn sandboxed(&self, dir: &Path, input: &Value, reads: &[String], writes: &[String], internet: bool, timeout_sec: u64) -> Ran {
-        match sandbox::node(self.m) {
-            Ok(node) => sandbox::run(self.m, &node, &self.runner_dir(), &Job { dir, file: "tool.mjs", input, reads, writes, internet, timeout_sec }, self.stop),
+        match sandbox::engine(self.m) {
+            Ok(engine) => sandbox::run(self.m, &engine, &Job { dir, file: "tool.mjs", input, reads, writes, internet, timeout_sec }, self.stop),
             Err(why) => Ran { ok: false, error: format!("It couldn't start: {why}"), ..Default::default() },
         }
     }
@@ -137,12 +135,17 @@ fn shelved_words(cfg: &Value, name: &str) -> String {
 
 // ---------------------------------------------------------------- the plain checks (no model)
 
-const BUILTINS: &[&str] = &["fs", "fs/promises", "path", "path/posix", "path/win32", "url", "crypto", "zlib", "util", "stream", "stream/promises", "stream/web", "buffer", "events", "string_decoder", "os", "querystring", "assert", "assert/strict", "timers", "timers/promises", "readline", "punycode"];
+/// The built-in parts in words, for the brain.
+pub const PARTS: &str = "fs, fs/promises, path, url, crypto, zlib, util, buffer, events, os, querystring, assert, timers, string_decoder";
+
+/// The built-in parts a tool may import: the ones the tool runner has (sandbox.rs MODULES). Bob also allowed stream,
+/// readline and punycode, which Lightsmith's runner doesn't have.
+const BUILTINS: &[&str] = super::sandbox::MODULES;
 const NET_BUILTINS: &[&str] = &["http", "https", "http2", "net", "tls", "dgram", "dns", "dns/promises"];
 const NEVER: &[(&str, &str)] = &[
     (r"\bchild_process\b", "starts other programs"),
     (r#"\bworker_threads\b|\bnode:cluster\b|['"]cluster['"]"#, "starts hidden workers"),
-    (r#"['"](?:node:)?(?:vm|inspector|inspector\/promises|module|repl|v8|wasi|trace_events|async_hooks|diagnostics_channel)['"]"#, "reaches into Node itself"),
+    (r#"['"](?:node:)?(?:vm|inspector|inspector\/promises|module|repl|v8|wasi|trace_events|async_hooks|diagnostics_channel)['"]"#, "reaches into the engine itself"),
     (r"process\s*\.\s*(?:binding|_linkedBinding|dlopen|kill|chdir|setuid|setgid|seteuid|setegid|setgroups|permission|mainModule)\b", "reaches into the program running it"),
     (r"\beval\s*\(", "runs hidden code (eval)"),
     (r#"\bnew\s+Function\b|(?<![\w.$])Function\s*\(|\bconstructor\s*\.\s*constructor\b|\[\s*['"`]constructor['"`]\s*\]"#, "makes code out of text"),
@@ -191,10 +194,12 @@ pub fn code_problems(cfg: &Value, m: &crate::Machine, code: &str, internet: bool
         if NET_BUILTINS.contains(&bare) {
             if !internet {
                 p.push(format!("It uses {spec}, which reaches the internet, but the card says it doesn't."));
+            } else {
+                p.push(format!("It uses {spec}. A tool reaches the internet with fetch() instead."));
             }
             continue;
         }
-        p.push(format!("It uses \"{spec}\". A tool can only use Node's own built-in parts (fs, path, crypto, zlib...), not packages or other files."));
+        p.push(format!("It uses \"{spec}\". A tool can only use the built-in parts {}, not packages or other files.", PARTS));
     }
     for (re, why) in NEVER {
         if super::jsre::test(re, "", code) {

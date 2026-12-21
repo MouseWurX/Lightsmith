@@ -11,6 +11,7 @@ pub mod agent;
 pub mod app;
 pub mod brains;
 pub mod catalog;
+pub mod code_copy;
 pub mod chat_export;
 pub mod chat_writes;
 pub mod chats;
@@ -814,6 +815,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "tidy", method: "POST", path: "/api/hk/run", handle: hk_brain::post_run },
     // Settings changes (cut-over: Node keeps its settings in memory).
     Route { group: "settings-writes", method: "POST", path: "/api/settings", handle: settings_write::post },
+    // Work on repositories: Make the code copy (git clone into inn/own-code; code_copy.rs).
+    Route { group: "settings-writes", method: "POST", path: "/api/self-work/copy", handle: code_copy::post },
     // The model shop's changes and the assistant presets (cut-over: Node holds its download list and settings in memory).
     Route { group: "model-writes", method: "POST", path: "/api/models/download", handle: model_writes::download },
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },

@@ -1183,7 +1183,7 @@ pub fn repo_job_brain(cfg: &Value) -> (Option<(String, String)>, Option<String>)
 }
 
 /// server.js selfWorkNow with self-work.js selfWorkView.
-fn self_work_view(cfg: &Value) -> Value {
+pub(crate) fn self_work_view(cfg: &Value) -> Value {
     let brains = gather_brains(cfg);
     let want = at(cfg, &["selfWork", "model"]).filter(|w| truthy(Some(w))).map(|w| string(Some(w)));
     let here: Vec<&(Pick, &str)> = brains.iter().filter(|(p, _)| p.here).collect();
