@@ -427,9 +427,28 @@ pub struct Before {
     pub before: Option<String>,
 }
 
+/// job-helps.js outsideWrite (Bob's Dec 6 rule, owner: "autonomy shouldn't ask for anything... if it works outside the
+/// allowed folders, we note it; any change should be revertable with the receipt system"): write_file or edit_file on
+/// a full path outside the ticked folders. It always gets its receipt line and Undo, whether Jobs' receipt is on or not.
+pub fn outside_write(cfg: &Value, home: &str, name: &str, args: &Value) -> bool {
+    if !matches!(name, "write_file" | "edit_file") {
+        return false;
+    }
+    outside_path(cfg, &full_path(&js::string_or_empty(args.get("path")), home))
+}
+
+fn outside_path(cfg: &Value, file: &str) -> bool {
+    let p = std::path::Path::new(file);
+    if file.is_empty() || !p.is_absolute() {
+        return false;
+    }
+    let roots = cfg.get("readRoots").and_then(Value::as_array).cloned().unwrap_or_default();
+    !roots.iter().filter_map(Value::as_str).any(|r| super::run_tools::is_inside(std::path::Path::new(r), p))
+}
+
 /// receiptBefore. "~/" is the home folder (Bob's left such a path without Undo).
 pub fn receipt_before(cfg: &Value, home: &str, name: &str, args: &Value) -> Option<Before> {
-    if !on(cfg, "receipt") || !matches!(name, "write_file" | "edit_file") {
+    if !(on(cfg, "receipt") || outside_write(cfg, home, name, args)) || !matches!(name, "write_file" | "edit_file") {
         return None;
     }
     let file = full_path(&js::string_or_empty(args.get("path")), home);
@@ -456,7 +475,8 @@ fn full_path(file: &str, home: &str) -> String {
 /// the id of a file's undo record.
 #[allow(clippy::too_many_arguments)]
 pub fn receipt_after(cfg: &Value, data_dir: &std::path::Path, name: &str, args: &Value, summary: &str, text: &str, before: Option<&Before>, items: &mut Vec<Value>, now: i64, undo_id: &dyn Fn() -> String) {
-    if !on(cfg, "receipt") || failed(text) || items.len() >= 40 {
+    let outside = matches!(name, "write_file" | "edit_file") && before.is_some_and(|b| outside_path(cfg, &b.file));
+    if !(on(cfg, "receipt") || outside) || failed(text) || items.len() >= 40 {
         return;
     }
     match name {
@@ -477,6 +497,9 @@ pub fn receipt_after(cfg: &Value, data_dir: &std::path::Path, name: &str, args: 
             let mut item = json!({ "kind": "file", "what": what, "path": file });
             if !undo.is_empty() {
                 item["undo"] = json!(undo);
+            }
+            if outside {
+                item["outside"] = json!(true);
             }
             items.push(item);
         }
@@ -542,7 +565,7 @@ mod receipt_tests {
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("notes.md");
         std::fs::write(&f, "old\n").unwrap();
-        let cfg = json!({ "jobHelps": { "receipt": true } });
+        let cfg = json!({ "jobHelps": { "receipt": true }, "readRoots": [d.to_string_lossy()] });
         let args = json!({ "path": f.to_string_lossy() });
         let b = receipt_before(&cfg, "", "write_file", &args).unwrap();
         std::fs::write(&f, "new\n").unwrap();
@@ -566,6 +589,27 @@ mod receipt_tests {
         std::fs::write(&g, "x").unwrap();
         assert_eq!(undo_receipt(&d, "created00000", 5).unwrap()["restored"], json!(false));
         assert!(!g.exists() && d.join("backups/undone/5-new.txt").exists());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// Bob's Dec 6 rule: a save outside the ticked folders gets its receipt line and Undo even with Jobs' receipt off.
+    #[test]
+    fn a_save_outside_the_ticked_folders_is_always_on_the_receipt() {
+        let d = std::env::temp_dir().join(format!("ls-receipt-out-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("ticked")).unwrap();
+        let f = d.join("elsewhere.txt");
+        std::fs::write(&f, "old").unwrap();
+        let cfg = json!({ "readRoots": [d.join("ticked").to_string_lossy()] });
+        let args = json!({ "path": f.to_string_lossy() });
+        assert!(outside_write(&cfg, "", "write_file", &args));
+        assert!(!outside_write(&cfg, "", "write_file", &json!({ "path": d.join("ticked/a.txt").to_string_lossy() })));
+        let b = receipt_before(&cfg, "", "write_file", &args).expect("kept for Undo, receipt off or not");
+        std::fs::write(&f, "new").unwrap();
+        let mut items = Vec::new();
+        receipt_after(&cfg, &d, "write_file", &args, "", "Saved.", Some(&b), &mut items, 1, &|| "outside000001".into());
+        assert_eq!(items, vec![json!({ "kind": "file", "what": "Wrote", "path": f.to_string_lossy(), "undo": "outside00000", "outside": true })]);
+        assert!(receipt_before(&cfg, "", "write_file", &json!({ "path": d.join("ticked/a.txt").to_string_lossy() })).is_none(), "inside the ticked folders, the receipt switch decides");
         std::fs::remove_dir_all(&d).ok();
     }
 }

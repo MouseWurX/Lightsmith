@@ -25,10 +25,13 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// stopped reviewing a High or Max job on one brain after a fixed count (SOLO_ROUNDS 2); Lightsmith reviews until the
 /// review says it looks right, the model judges another round wouldn't help, or it's stuck (done_loop.rs, Bob #501).
 /// Each keeps Bob's recording: its first requests (the count given) must match Node's, and Rust must go on past where
-/// Node stopped. The loop's own tests are `high_effort_reviews_until_it_looks_right` and the ones after it.
+/// Node stopped. The loop's own tests are `high_effort_reviews_until_it_looks_right` and the ones after it. A count of
+/// 0 skips the case here.
 const NOT_BOB: &[(&str, usize, &str)] = &[
     ("solo-high-improve", 3, "Bob stopped after one review and one improvement; Lightsmith reviews again"),
     ("solo-max-rounds", 4, "Bob went ahead after two plan checks; Lightsmith asks the model whether another round would help"),
+    // 0: not replayed at all (Bob's recording has no result for the call it dropped); its own test checks it.
+    ("seven-calls", 0, "Bob dropped the 7th call in a reply (handoffs issue 38); Lightsmith runs every call (unhobble rule 1; tests/live.rs every_call_in_a_reply_runs)"),
 ];
 
 /// Cases this replay can't rebuild, because their requests hold what the tools really did on the computer, which the
@@ -419,7 +422,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         }
     }
     let name = case["case"].as_str().unwrap_or("?").to_string();
-    if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
+    if LIVE_ONLY.iter().any(|(c, _)| *c == name) || NOT_BOB.iter().any(|(c, n, _)| *c == name && *n == 0) {
         return Ok((0, 0));
     }
     let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}{}", std::process::id(), if qwen4 { "-qwen4" } else { "" }));

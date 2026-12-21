@@ -197,6 +197,12 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downloads.rs`. Handoff:
 [docs/handoffs/models-engine-leftovers.md](../../docs/handoffs/models-engine-leftovers.md).
 
+## Home folder at start-up (`home_find.rs`)
+
+| File | What it holds |
+|---|---|
+| `home_find.rs` | Where your home folder is, as Bob's window found it (home.json beside the program or in appData/Bob, a home above the program, BOB_AGENT_DIR, the old default), which home.json to write, why a folder can't be a home, the first-run question's words, a new home's config.json. Used by bob-core `--window` (core/src/starter.rs). |
+
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 
 Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false switches it off). Details: [file_index/MAP.md](file_index/MAP.md).

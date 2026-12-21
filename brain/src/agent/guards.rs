@@ -158,7 +158,10 @@ pub const PROMISE_UNDONE_LINE: &str = "\n\n(I said I'd do that, but no tool ran,
 pub const REPEAT_STOP_LINE: &str = "(I asked for the same thing three times, so I've stopped. Could you point me at what I'm missing?)";
 pub const ANSWER_NOW_NUDGE: &str = "You have called the same tools with the same input several times; the results will not change. Answer now from the results above, with no more tool calls. Say plainly what you found and what you could not find.";
 pub const REPEATS_THEN_ANSWER: usize = 3;
-pub const MAX_CALLS_PER_REPLY: usize = 6;
+/// How many calls one reply may run. Bob ran 6 and dropped the rest (brain.js MAX_CALLS_PER_REPLY), which cut
+/// parallel work short (handoffs issue 38). Lightsmith runs every call a reply holds; this ceiling only stops a broken
+/// model that writes calls without end, and no real job comes near it.
+pub const MAX_CALLS_PER_REPLY: usize = 64;
 pub const STRIKES: usize = 5;
 
 /// brain.js repeatNote.
@@ -1927,6 +1930,11 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, na
     Ok(())
 }
 
+/// hang-guard.js REPEAT_REPLY_NOTE: under a reply stopped for writing the same words over and over (stream.rs
+/// repeating), in Lightsmith's words.
+pub const REPEAT_REPLY_NOTE: &str = "This answer kept repeating the same words, so it was stopped there. Ask again, or try a larger model.";
+/// llamacpp.js chatOnce: the note with which thinking that went round in circles is asked again, thinking off.
+pub const THINK_LOOP_NOTE: &str = "Your thinking was going round in circles. Answer now, using what you have worked out so far.";
 /// hang-guard.js CUT_REPLY_NOTE: under a reply that stopped at the length limit (never sent to the brain).
 pub const CUT_REPLY_NOTE: &str = "This answer hit the length limit and stopped there. Say \"go on\" for the rest.";
 

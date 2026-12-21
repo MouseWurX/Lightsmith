@@ -1834,7 +1834,7 @@ impl Turn<'_> {
         Ok(())
     }
 
-    /// One round of tool calls (brain-run-on.js): at most 6 run, look-ups side by side, the repeat guard, hints after
+    /// One round of tool calls (brain-run-on.js): every call runs (Bob ran at most 6; guards.rs MAX_CALLS_PER_REPLY), look-ups side by side, the repeat guard, hints after
     /// errors, then the progress guards. Done when the turn ends here.
     fn tool_round(&mut self, ctx: &mut Ctx, _turn_start: usize) -> Built<Next> {
         let who = who(&self.env.cfg);
@@ -1844,7 +1844,7 @@ impl Turn<'_> {
         if calls.len() > guards::MAX_CALLS_PER_REPLY {
             dropped = calls.split_off(guards::MAX_CALLS_PER_REPLY);
         }
-        // The calls past six leave the saved reply too (Node cuts reply.tool_calls); bounce and fixed marks stay on it.
+        // Calls past the ceiling leave the saved reply too (Node cuts reply.tool_calls); bounce and fixed marks stay on it.
         self.msgs[last]["tool_calls"] = Value::Array(calls.clone());
         // 1.5.41: two or more OKs in this reply go on one card (together.js askTogether), before anything runs.
         self.driver.together(&calls)?;

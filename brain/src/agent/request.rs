@@ -174,6 +174,24 @@ pub fn think_kwargs(family: Option<&str>, think: Think) -> Option<Value> {
     (think == Think::Off).then(|| json!({ "enable_thinking": false }))
 }
 
+/// A built request with thinking switched off (llamacpp.js chatOnce: thinking that went round in circles is asked
+/// again with thinking off), the same keys `body` sends for Think::Off.
+pub fn think_off(body: &Value) -> Value {
+    let mut b = body.clone();
+    let family = family_of(b.get("model").and_then(Value::as_str).unwrap_or(""));
+    if let Some(o) = b.as_object_mut() {
+        o.remove("chat_template_kwargs");
+        o.remove("reasoning_effort");
+        if let Some(kw) = think_kwargs(family, Think::Off) {
+            o.insert("chat_template_kwargs".into(), kw);
+        }
+        if let Some(e) = think_top(family, Think::Off) {
+            o.insert("reasoning_effort".into(), json!(e));
+        }
+    }
+    b
+}
+
 /// A number as JSON.stringify writes it: whole numbers without a fraction.
 pub fn js_number(x: f64) -> Value {
     if x.fract() == 0.0 && x.abs() < 9.0e15 {
