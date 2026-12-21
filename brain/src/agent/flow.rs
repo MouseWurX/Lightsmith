@@ -1128,23 +1128,17 @@ impl Turn<'_> {
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
             }
-            let messages = if plain {
-                // brain-run-on.js with plainLoop: one system prompt with the time in it and the turn's lines after it
-                // (and what was recalled), as before item 1's turn note; no turn note and no waiting-switch line.
-                let timed = prompt::with_limits(env, prompt::system_prompt(env, None, &turn_time, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?;
-                let head = format!("Current date and time for {who}: {turn_time}.");
-                let extras = base_note.strip_prefix(&head).unwrap_or("");
-                let earlier = if env.recalled.is_empty() { String::new() } else { format!("\n\n{}", env.recalled) };
-                let mut messages = vec![json!({ "role": "system", "content": format!("{timed}{extras}{earlier}") })];
-                messages.extend(view);
-                messages
-            } else {
+            // With the loop helpers off (plainLoop) Bob puts the time in the system prompt itself, before the chat. That
+            // changes the prefix every turn and breaks the server's cache (AGENTS.md: keep the prompt prefix stable), so
+            // Lightsmith keeps the steady system prompt and the turn note near the end here too; only the helper notes
+            // (on-track, last round, waiting switch) go. A deliberate difference from Bob (tests/prompts.rs deliberate).
+            let messages = {
                 let mut messages = vec![json!({ "role": "system", "content": steady })];
                 // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
                 let mut note_text = base_note.clone();
                 let pending = self.driver.pending();
                 let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
-                if !names.is_empty() {
+                if !plain && !names.is_empty() {
                     note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
                 }
                 if !env.recalled.is_empty() {

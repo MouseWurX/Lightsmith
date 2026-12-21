@@ -53,6 +53,32 @@ use std::time::{Duration, Instant};
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
+/// tests/prompts.rs `plain_prefix`: with the loop helpers off Node puts the turn time in the system prompt, before the
+/// chat; Lightsmith keeps its steady system prompt and the turn note just before the latest message (a stable prefix
+/// for the server's cache). Apart from that the request equals Node's.
+fn plain_prefix(case: &Value, w: &Value, g: &Value) -> bool {
+    let s = &case["settings"];
+    if !(s.get("toolHelp") == Some(&Value::Bool(false)) || s.get("loopHelpOff") == Some(&Value::Bool(true))) {
+        return false;
+    }
+    let (Some(wm), Some(gm)) = (w["messages"].as_array(), g["messages"].as_array()) else { return false };
+    if wm.is_empty() || gm.is_empty() || !gm[0]["content"].as_str().is_some_and(|c| c.contains(lightsmith_brain::agent::words::NOW_IN_NOTE)) {
+        return false;
+    }
+    let mut rest: Vec<Value> = gm[1..].to_vec();
+    if let Some(at) = rest.iter().rposition(|m| m["role"] == "user") {
+        if at > 0 && rest[at - 1]["role"] == "system" && rest[at - 1]["content"].as_str().is_some_and(|c| c.starts_with("Current date and time for")) {
+            rest.remove(at - 1);
+        }
+    }
+    let others = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        o.remove("messages");
+        o
+    };
+    wm[1..] == rest[..] && others(w) == others(g)
+}
+
 /// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 /// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
 /// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
@@ -61,6 +87,9 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
     let (Ok(w), Ok(g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
+    if plain_prefix(case, &w, &g) {
+        return true;
+    }
     let off = json!({ "enable_thinking": false });
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
