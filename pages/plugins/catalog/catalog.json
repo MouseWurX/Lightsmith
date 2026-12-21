@@ -70,13 +70,25 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship and item facts for lookup. The game runs on Windows.",
+      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship, item, crafting and mission facts for lookup. The game runs on Windows.",
       "files": [
+        {
+          "path": "knowledge/crafting.jsonl",
+          "sha256": "d5b1f42a44ab3c8565f329b40ef661afb0e91db2dd2e63d061d1ec13296e6206",
+          "size": 1313747,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/crafting.jsonl"
+        },
         {
           "path": "knowledge/items.jsonl",
           "sha256": "741496d4a6b43ec3e39f6ac2b1130901efe5dcc7e06ee08eb7a98f64ff7d6fb9",
           "size": 1118565,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/items.jsonl"
+        },
+        {
+          "path": "knowledge/missions.jsonl",
+          "sha256": "979a77040baa754cce9452d466556808b3e8e1392a055b58549c93a66282522e",
+          "size": 531843,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/missions.jsonl"
         },
         {
           "path": "knowledge/ships.jsonl",
@@ -92,8 +104,8 @@
         },
         {
           "path": "plugin.json",
-          "sha256": "59a5ec44a6cacb070ca3234997087b83b8aba8e3c588dfdf6cae251904157323",
-          "size": 735,
+          "sha256": "f77beb3f28aafa4788fa7b28b57e1401349be5973f0d6e512d6a211fb69bedcb",
+          "size": 899,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
