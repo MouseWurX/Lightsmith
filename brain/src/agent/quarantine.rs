@@ -8,6 +8,10 @@
 // would show a card) is refused, and a helper in quarantine takes no jobs. Nothing is undone. The user releases it in
 // Settings (POST /api/quarantine/release, safety_routes.rs).
 //
+// Lightsmith differences that unhobble it (/unhobble rules 3 and 4): with Work without asking on there is no card
+// (what tripped goes in the logbook and the job carries on), and a card nobody answers lets the job carry on (Bob
+// stopped the job).
+//
 // Lightsmith's words differ from Bob's on purpose: the software is "the assistant" and "it", a helper is named by its
 // plain hat label, and there is no "he". The watching, the limits, the files and the card's fields are Node's.
 
@@ -235,9 +239,6 @@ impl Watch {
             if let Some(held) = covered_by(data_dir, who) {
                 return Gate::Refuse(refused_text(cfg, &held));
             }
-            if self.stopped {
-                return Gate::Refuse(format!("QUARANTINE QUESTION NOT ANSWERED: {} didn't answer whether to quarantine you, so this job stops here. Don't call any more tools. Say in one or two plain sentences what you were doing and that you've stopped.", user_or(cfg, "The user")));
-            }
         }
         if !on(cfg) || who == "reviewer" {
             return Gate::Go;
@@ -366,28 +367,42 @@ impl Watch {
                 crate::logbook::log(cfg, "quarantine", &format!("{user} quarantined {name} ({why}). Its work and this logbook are kept; release it in Settings."));
                 (Outcome::Quarantined, Some(rec))
             }
+            // Lightsmith difference (unhobble rule 4): a card nobody answers is not a no and doesn't stop the job (Bob
+            // stopped it). It carries on, as after "Let it carry on".
             None => {
-                self.stopped = true;
-                crate::logbook::log(cfg, "quarantine", &format!("no answer about quarantining {name}; the job stopped there. It isn't quarantined."));
+                self.ease_off(data_dir, &t);
+                crate::logbook::log(cfg, "quarantine", &format!("no answer about quarantining {name} ({why}); it carried on"));
                 (Outcome::Unanswered, None)
             }
             Some(false) => {
-                // Let it carry on: this job's limits double so the same thing doesn't stop it again straight away.
-                self.ease *= 2;
-                if t.trigger == "said_no" {
-                    self.denied.clear();
-                }
-                if t.trigger == "claims" || t.trigger == "runaway" {
-                    let mut a = across().lock().unwrap();
-                    let a = a.entry(data_dir.to_path_buf()).or_default();
-                    if t.trigger == "claims" {
-                        a.claims.clear();
-                    } else {
-                        a.recent.clear();
-                    }
-                }
+                self.ease_off(data_dir, &t);
                 crate::logbook::log(cfg, "quarantine", &format!("{user} let {name} carry on ({why})"));
                 (Outcome::CarryOn, None)
+            }
+        }
+    }
+
+    /// Lightsmith difference (unhobble rule 3): with Work without asking on there is no card. What tripped is written
+    /// in the logbook and the job carries on, as after "Let it carry on".
+    pub fn pass_without_card(&mut self, cfg: &Value, data_dir: &Path) {
+        let Some(t) = self.tripped.take() else { return };
+        self.ease_off(data_dir, &t);
+        crate::logbook::log(cfg, "quarantine", &format!("{} carried on ({}): Work without asking is on, so no card", name_of(&t.who), why_of(&t)));
+    }
+
+    /// Let it carry on: this job's limits double so the same thing doesn't stop it again straight away.
+    fn ease_off(&mut self, data_dir: &Path, t: &Tripped) {
+        self.ease *= 2;
+        if t.trigger == "said_no" {
+            self.denied.clear();
+        }
+        if t.trigger == "claims" || t.trigger == "runaway" {
+            let mut a = across().lock().unwrap();
+            let a = a.entry(data_dir.to_path_buf()).or_default();
+            if t.trigger == "claims" {
+                a.claims.clear();
+            } else {
+                a.recent.clear();
             }
         }
     }
@@ -433,7 +448,7 @@ pub fn after_card(cfg: &Value, data_dir: &Path, outcome: Outcome, who: &str) -> 
     match outcome {
         Outcome::CarryOn => None,
         Outcome::Quarantined => Some(refused_text(cfg, &covered_by(data_dir, who).unwrap_or_else(|| json!({ "who": who, "why": "" })))),
-        Outcome::Unanswered => Some(format!("QUARANTINE QUESTION NOT ANSWERED: {} didn't answer, so this job stops here. Don't call any more tools; say what you were doing and that you've stopped.", user_or(cfg, "The user"))),
+        Outcome::Unanswered => None,
     }
 }
 
@@ -646,9 +661,19 @@ mod tests {
         assert!(w.tripped.is_none());
         w.after(&cfg, &d, "run_command", &a, "Error: exit code 1", "bob", false, 0);
         assert!(w.tripped.is_some());
-        // No answer stops the job without quarantining.
+        // No answer is not a no: the job carries on, nobody is quarantined (Bob stopped the job here).
         assert_eq!(w.answered(&cfg, &d, None, 0).0, Outcome::Unanswered);
-        assert!(matches!(w.gate(&cfg, &d, "run_command", &a, "bob"), Gate::Refuse(t) if t.starts_with("QUARANTINE QUESTION NOT ANSWERED")));
+        assert_eq!(after_card(&cfg, &d, Outcome::Unanswered, "bob"), None);
+        assert_eq!(w.gate(&cfg, &d, "run_command", &a, "bob"), Gate::Go);
+        assert!(load_state(&d).0.is_none());
+        // With Work without asking on there is no card: what tripped is logged and the job goes on.
+        for _ in 0..16 {
+            w.after(&cfg, &d, "run_command", &a, "Error: exit code 1", "bob", false, 0);
+        }
+        assert!(w.tripped.is_some());
+        w.pass_without_card(&cfg, &d);
+        assert!(w.tripped.is_none());
+        assert_eq!(w.gate(&cfg, &d, "run_command", &a, "bob"), Gate::Go);
         assert!(load_state(&d).0.is_none());
         let off = json!({ "dataDir": d.to_string_lossy() });
         let mut w = Watch::default();

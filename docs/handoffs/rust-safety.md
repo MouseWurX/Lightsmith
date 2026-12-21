@@ -48,3 +48,13 @@ At the switch-over: wire the door to `DoorLock` and turn on the `safety-writes` 
 passcode, switch on Lock my chats and memory, chat, lock, unlock, and turn Quarantine on and answer its card.
 
 Not yet checked in the app.
+
+## Unhobbled on purpose (/unhobble rules 3 and 4)
+
+- With Work without asking (Skip approvals) on, Quarantine shows no card: what tripped goes in the logbook and the job
+  carries on, with its limits doubled as after "Let it carry on". Bob asked on a card, and its "raced through actions
+  while working without asking" trigger only ever fired in that mode.
+- A quarantine card nobody answers (10 minutes) is not a no: the job carries on and nobody is quarantined. Bob stopped
+  the job and refused every later action.
+- Neither path is in a recording (none of the cases runs with Skip approvals or waits out the card); unit test
+  `carry_on_doubles_the_limits_and_off_watches_nothing` in quarantine.rs covers both.

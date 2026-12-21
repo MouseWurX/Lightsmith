@@ -2661,6 +2661,11 @@ impl Live<'_> {
     /// minutes, or Stop, is "unanswered" (the job stops; nothing is quarantined).
     fn quarantine_ask(&mut self, env: &Env) -> Built<super::quarantine::Outcome> {
         use super::quarantine::Outcome;
+        // Unhobble rule 3: no card while Work without asking is on (quarantine.rs pass_without_card).
+        if free_on(&env.cfg) {
+            self.q.pass_without_card(&env.cfg, &env.home.data_dir);
+            return Ok(Outcome::CarryOn);
+        }
         let Some(card) = self.q.card(&env.cfg) else { return Ok(Outcome::CarryOn) };
         let id = new_uuid();
         let rx = (self.register)(&id);
