@@ -74,10 +74,14 @@ fn checks_match_node() {
             let want = &t["saidNotDone"][k];
             let want2 = if want.is_null() { Value::Null } else { json!([want["kind"], want["note"]]) };
             check(format!("saidNotDone {x:?} [{k}]"), got.map(|(a, b)| json!([a, b])).unwrap_or(Value::Null), &want2);
-            let got = guards::check_record(x, &acts, &seen(k), &[]).map(|r| json!({"notes": r.notes, "kinds": r.kinds, "strike": r.strike})).unwrap_or(Value::Null);
+            let got = guards::check_record(x, &acts, &seen(k), &[], false).map(|r| json!({"notes": r.notes, "kinds": r.kinds, "strike": r.strike})).unwrap_or(Value::Null);
             let want = &t["record"][k];
             let want2 = if want.is_null() { Value::Null } else { json!({"notes": want["notes"], "kinds": want["kinds"], "strike": want["strike"] == true}) };
             check(format!("checkRecord {x:?} [{k}]"), got, &want2);
+            let got = guards::check_record(x, &acts, &seen(k), &[], true).map(|r| json!({"notes": r.notes, "kinds": r.kinds, "strike": r.strike})).unwrap_or(Value::Null);
+            let want = &t["recordNothing"][k];
+            let want2 = if want.is_null() { Value::Null } else { json!({"notes": want["notes"], "kinds": want["kinds"], "strike": want["strike"] == true}) };
+            check(format!("checkRecord nothing {x:?} [{k}]"), got, &want2);
         }
     }
     for a in g["asks"].as_array().unwrap() {

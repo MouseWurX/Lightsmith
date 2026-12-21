@@ -452,10 +452,11 @@ fn family_re(f: &Family) -> String {
     hrx(&format!(r"(?:{en}|{fr}|{es})((?:[^.!?\n]|\.(?=\S)){{0,80}})"))
 }
 
-/// honest.js unbackedClaims: (family, what, said, file).
-fn unbacked_claims(reply: &str, actions: &[Action]) -> Vec<(String, String, String, Option<String>)> {
+/// honest.js unbackedClaims: (family, what, said, file). nothing: the "Check done when nothing was found" switch, where
+/// a step whose result says nothing was found or removed backs no claim.
+fn unbacked_claims(reply: &str, actions: &[Action], nothing: bool) -> Vec<(String, String, String, Option<String>)> {
     let mut out: Vec<(String, String, String, Option<String>)> = Vec::new();
-    let ok: Vec<&Action> = actions.iter().filter(|a| a.ok_run() && a.text != "declined").collect();
+    let ok: Vec<&Action> = actions.iter().filter(|a| a.ok_run() && a.text != "declined" && !(nothing && says_nothing(&a.text))).collect();
     let shows_code = reply.contains("```");
     for s in sentences(reply) {
         if htest(HONEST_NOT_YET, "iu", &s) {
@@ -664,13 +665,55 @@ pub struct Record {
     pub strike: bool,
 }
 
-/// honest.js checkRecord ("Check done when nothing was found" off, no sandbox).
-pub fn check_record(reply: &str, actions: &[Action], seen: &[String], chat: &[String]) -> Option<Record> {
+// ---- "Check done when nothing was found" (tool-gaps.js, the honestNothing switch) ---------------------------------
+
+const NOTHING: &str = r"^(?:nothing (?:in memory |was |removed|matches|to )|there'?s no (?:topic|memory|reminder|line|file|item)|no (?:memory|line|topic|reminder|item|file|match)(?:es)? (?:like|matches|called|with)|not found|didn't find|couldn't find|nothing removed)";
+
+/// tool-gaps.js saysNothing: a tool result that says nothing was found, matched or removed.
+pub fn says_nothing(text: &str) -> bool {
+    test(NOTHING, "i", trim(text)) || test(r"\b(?:so )?nothing was (?:removed|deleted|forgotten|changed)\b", "i", text)
+}
+
+const GONE: &str = r"\b(?:(?:is|are|has been|have been|was|were|now)\s+(?:now\s+|all\s+|completely\s+)?(?:gone|wiped|deleted|removed|erased|forgotten|cleared)|I(?:'ve| have)?\s+(?:now\s+|just\s+)?(?:forgotten|forgot|wiped|erased|removed|deleted|cleared))\b";
+const ABOUT_MEMORY: &str = r"\b(?:memor(?:y|ies)|remember(?:ed)?|topic|entry|entries|line|note|forgotten|forget)\b";
+
+/// tool-gaps.js goneWithoutStep: sentences saying a memory is gone with no step that really removed one.
+pub fn gone_without_step(said: &[String], actions: &[Action]) -> Vec<String> {
+    let removed = actions.iter().any(|a| a.ok && test("^(?:remember|forget_topic|notes|take_note|memory)$", "", &a.name) && !says_nothing(&a.text) && test(r"\b(?:forgot|gone|removed|earlier line it corrects is gone)\b", "i", &a.text));
+    if removed {
+        return Vec::new();
+    }
+    said.iter().filter(|s| test(GONE, "i", s) && test(ABOUT_MEMORY, "i", s) && !test(r"\?\s*$", "", s) && !test(r"\b(?:not|n't|never|couldn't|can't|wasn't)\b", "i", s)).cloned().collect()
+}
+
+const CARD_CLAIM: &str = r#"\b(?:(?:a|the)\s+(?:setup |set-up |one-button |"set it up" )?card\s+(?:is |has been |now )*(?:under|below|in|on)\b|press(?:ing)? (?:the )?(?:"?set it up"?|"?switch it on"?|"?use it"?)(?: button)?|(?:put|added|shown|showed|placed)\s+(?:a|the)\s+(?:setup |set-up )?card)"#;
+
+/// tool-gaps.js cardWithoutStep: "a card is under the chat" only when a step this turn really put a card up.
+pub fn card_without_step(said: &[String], actions: &[Action]) -> Vec<String> {
+    let shown = actions.iter().any(|a| a.ok && test(r"\bcard\b", "i", &a.text) && !test(r"^(?:not done|not here|there's no setting|that setting is already on)", "i", trim(&a.text)));
+    if shown {
+        return Vec::new();
+    }
+    said.iter().filter(|s| test(CARD_CLAIM, "i", s) && !test(r"\b(?:if|once|when|could|would|can't|cannot|no card)\b", "i", s)).cloned().collect()
+}
+
+/// honest.js checkRecord (no sandbox). nothing: the "Check done when nothing was found" switch (honestNothing).
+pub fn check_record(reply: &str, actions: &[Action], seen: &[String], chat: &[String], nothing: bool) -> Option<Record> {
     if trim(reply).is_empty() {
         return None;
     }
     let (mut notes, mut kinds) = (Vec::new(), Vec::new());
-    let claims = unbacked_claims(reply, actions);
+    let mut claims = unbacked_claims(reply, actions, nothing);
+    if nothing && claims.is_empty() {
+        let said: Vec<String> = sentences(reply).into_iter().filter(|s| !htest(HONEST_NOT_YET, "iu", s)).collect();
+        if let Some(g) = gone_without_step(&said, actions).first() {
+            claims.push(("forget".into(), "removed a memory".into(), jsx::slice(trim(g), 140), None));
+        }
+        if let Some(c) = card_without_step(&said, actions).first() {
+            kinds.push("card".to_string());
+            notes.push(format!("The answer says \"{}\" No card was shown this turn.", jsx::slice(trim(c), 140)));
+        }
+    }
     if let Some(c) = claims.first() {
         kinds.push("record".to_string());
         notes.push(match &c.3 {

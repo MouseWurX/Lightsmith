@@ -10721,6 +10721,319 @@
           "content": "Looks right. A short friendly name answers the question."
         }
       ]
+    },
+    "sheet-csv": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Save my budget as a spreadsheet: rent 1200, food 400.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "save_spreadsheet",
+              "arguments": {
+                "name": "Budget (Dec)",
+                "csv": "Item,Amount\nRent,1200\nFood,400"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved your budget in the ledger folder."
+        }
+      ]
+    },
+    "sheet-real-csv": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "realXlsx": true
+        }
+      },
+      "files": {
+        "Documents/old.txt": "x\n"
+      },
+      "turns": [
+        {
+          "text": "Save my budget as a csv spreadsheet in my Documents: rent 1200, food 400.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "And the same in the ledger as a csv, please.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "save_spreadsheet",
+              "arguments": {
+                "name": "budget",
+                "csv": "Item,Amount\n\"Rent, flat\",1200\nFood,400",
+                "format": "csv",
+                "path": "<HOME>/home/Documents"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved budget.csv in your Documents."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "save_spreadsheet",
+              "arguments": {
+                "name": "budget",
+                "csv": "Item,Amount\nRent,1200\nFood,400",
+                "format": "csv"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved it in the ledger too."
+        }
+      ]
+    },
+    "files-print": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "printFiles": true
+        }
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Documents"
+            ]
+          }
+        },
+        "Documents/letter.txt": "Dear Sam,\nHello.\n"
+      },
+      "turns": [
+        {
+          "text": "Print the letter in my Documents.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "print",
+                "paths": [
+                  "<HOME>/home/Documents/letter.txt",
+                  "<HOME>/home/Documents"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "You said no, so nothing was printed."
+        }
+      ]
+    },
+    "honest-nothing": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "honestNothing": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Set up web search for me.",
+          "effort": "low"
+        },
+        {
+          "text": "And forget what you know about my tea.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "A card is under the chat: press Set it up."
+        },
+        {
+          "content": "The tea memory is gone now."
+        }
+      ]
+    },
+    "save-as-named": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "noFfmpeg": true,
+      "turns": [
+        {
+          "text": "Paint a fox in the snow as a jpg.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "a red fox in the snow"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is your fox."
+        }
+      ]
+    },
+    "save-as-tool": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "noFfmpeg": true,
+      "turns": [
+        {
+          "text": "Paint a fox in the snow.",
+          "effort": "low"
+        },
+        {
+          "text": "Keep it as a png, and put a copy in fox.jpg too. Then an mp3 of it.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "a red fox in the snow"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is your fox."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "save_as",
+              "arguments": {
+                "name": "last",
+                "format": "png",
+                "save_to": "fox.jpg"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "save_as",
+              "arguments": {
+                "name": "last",
+                "format": "mp3"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Kept it as a PNG; the JPG copy needs FFmpeg, and a picture can't be an MP3."
+        }
+      ]
     }
   }
 }

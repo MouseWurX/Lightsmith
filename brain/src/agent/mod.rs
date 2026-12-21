@@ -51,6 +51,7 @@ pub mod loop_help;
 pub mod mail_manage;
 pub mod mail_read;
 pub mod mail_safe;
+pub mod maestro_comfy;
 pub mod making;
 pub mod pictures;
 pub mod model3d;
@@ -65,6 +66,7 @@ pub mod routines_hand;
 pub mod sandbox;
 pub mod run_code;
 pub mod run_tools;
+pub mod save_as;
 pub mod schedules_hand;
 pub mod security_files;
 pub mod security_hand;
@@ -73,6 +75,7 @@ pub mod security_web;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sheet;
 pub mod sort_hand;
 pub mod stop_words;
 pub mod stream;
@@ -326,9 +329,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // command runs or asks, are refused by name until they are.
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
-        // More tools: the switches only change which tools are offered (tools.rs), except these two.
-        (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
-        (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
+        // More tools: the switches only change which tools are offered (tools.rs); "Check done when nothing was found"
+        // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
         // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
