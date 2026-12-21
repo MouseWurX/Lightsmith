@@ -13,6 +13,7 @@
 
 pub mod bigint;
 pub mod calc;
+pub mod calendar;
 pub mod cloud_helpers;
 pub mod compare;
 pub mod data;
@@ -43,6 +44,9 @@ pub mod repo_work;
 pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
+pub mod mail_manage;
+pub mod mail_read;
+pub mod mail_safe;
 pub mod making;
 pub mod pictures;
 pub mod prompt;
