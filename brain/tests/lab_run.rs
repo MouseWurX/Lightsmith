@@ -460,6 +460,10 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     let q = req["messages"][0]["content"].as_str().unwrap_or("");
                     answer(&mut c, "200 OK", &json!({ "prompt": format!("<|im_start|>user\n{q}<|im_end|>\n<|im_start|>assistant\n") }).to_string())
                 }
+                ("POST", "/dials") if be => {
+                    note(&dir, &format!("dials\t{body}"));
+                    answer(&mut c, "200 OK", "{\"ok\":true}")
+                }
                 ("POST", "/experts-per-word") if be => {
                     note(&dir, &format!("perword\t{body}"));
                     answer(&mut c, "200 OK", "{\"live\":true}")
@@ -2578,7 +2582,7 @@ fn a_queue_runs_its_jobs() {
     assert_eq!(r.status, 200, "{}", r.body);
     let first = &r.body["queue"]["items"][0];
     assert_eq!((first["label"].clone(), first["state"].clone(), first.get("body").is_none()), (json!("Sums first"), json!("waiting"), true));
-    lab.post("/api/lab/queue", json!({ "add": { "kind": "watch", "body": { "brain": "own-moe" } } }));
+    lab.post("/api/lab/queue", json!({ "add": { "kind": "watch", "body": { "brain": "gone" } } }));
     let r = lab.post("/api/lab/queue", json!({ "add": { "kind": "ladder", "body": { "from": "nope" } } }));
     let three = |a: &str, b: &str, c: &str| vec![("challenge".to_string(), a.to_string()), ("watch".to_string(), b.to_string()), ("ladder".to_string(), c.to_string())];
     assert_eq!(queue_of(&r), three("waiting", "waiting", "waiting"));
@@ -2605,14 +2609,14 @@ fn a_queue_runs_its_jobs() {
     while lab.brain.lab.busy() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
     }
-    // Its job done, the entry is done, and the watch is next: not ported, so it fails by name, and the queue goes on.
+    // Its job done, the entry is done, and the watch is next: its brain is gone, so it fails, and the queue goes on.
     assert_eq!(tick(&lab.brain), "failed");
     assert_eq!(tick(&lab.brain), "failed");
     assert_eq!(tick(&lab.brain), "empty");
     let r = lab.post("/api/lab/queue", json!({}));
     assert_eq!(queue_of(&r), three("done", "failed", "failed"));
     let items = &r.body["queue"]["items"];
-    assert_eq!(items[1]["note"], "not ported yet: an fNRI scan (watch) from the queue");
+    assert_eq!(items[1]["note"], "Pick a brain to record.");
     assert!(items[2]["note"].as_str().is_some_and(|n| !n.is_empty()), "{items}");
     assert_eq!(items[0]["runId"], json!(run_id));
     // The Lab page shows the queue as held.
@@ -3105,6 +3109,82 @@ fn mtp_tried_with_a_draft() {
 
 // ---------------------------------------------------------------- My Lab's extras (lab_plus.rs)
 
+fn fnri_scans() {
+    let lab = lab_home("fnri", json!({ "brainEngine": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let wd = lab.root.join("home").join("inn").join("bob").join("lab").join("watch").join("own-moe");
+    // No brain picked: the page's lists only.
+    let v = lab.post("/api/lab/watch/view", json!({})).body;
+    assert_eq!((v["brain"].clone(), v["recordings"].clone(), v["live"].clone()), (json!(""), json!([]), Value::Null));
+    let v = lab.post("/api/lab/watch/view", json!({ "brain": "own-moe" })).body;
+    assert_eq!((v["brain"].clone(), v["experts"].clone(), v["layers"].clone(), v["live"].clone(), v["recordings"].clone()), (json!("own-moe"), json!(4), json!(2), json!({ "ok": true, "why": "" }), json!([])), "{v}");
+
+    // A scan: two questions of one skill and two of the person's own (the same question once).
+    let r = lab.post("/api/lab/watch/start", json!({ "brain": "own-moe", "skills": ["maths"], "per": 2, "own": { "name": "Mine", "questions": "A?\nA?\nB?" } }));
+    assert_eq!(r.body["started"]["name"], "fNRI: Test Experts", "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let list = lab.post("/api/lab/watch/view", json!({ "brain": "own-moe" })).body["recordings"].clone();
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!((list[0]["clips"].clone(), list[0]["words"].clone(), list[0]["skills"].clone()), (json!(4), json!(12), json!(["Maths", "Mine"])));
+    assert_eq!(list[0]["name"], "Test Experts, 2 skills");
+    assert!(list[0]["saw"].as_str().unwrap().starts_with("8 of 8 experts were picked at least once; 0 never were"), "{}", list[0]["saw"]);
+    let id = list[0]["id"].clone();
+    let rec = lab.post("/api/lab/watch/read", json!({ "brain": "own-moe", "id": id })).body;
+    assert_eq!(rec["brain"], json!({ "name": "Test Experts", "experts": 4, "layers": 2, "used": 2, "kind": "experts", "neurons": 0 }), "{rec}");
+    let c = &rec["clips"][2];
+    assert_eq!((c["skill"].clone(), c["question"].clone(), c["answer"].clone(), c["prompt"].clone()), (json!("own"), json!("A?"), json!("Paris it is."), json!(2)));
+    assert_eq!((c["words"].clone(), c["e"][2].clone(), c["last"].clone()), (json!(["Q", "?", "Paris"]), json!([[1, 3], [0, 1]]), json!(".")));
+    assert_eq!(rec["parts"]["layers"].as_array().unwrap().len(), 2);
+    assert_eq!(rec["parts"]["layers"][0]["experts"], json!(H * I * E * 3));
+    let asked: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("complete")).collect();
+    assert_eq!(asked, vec!["complete\ttrue\ttrue\t48\ttrue"; 4]);
+
+    // Again with two experts off on the first floor, and again with a dial; the same questions each time.
+    let r = lab.post("/api/lab/watch/start", json!({ "brain": "own-moe", "again": id }));
+    assert_eq!(r.body["error"], "Nothing is turned off and every dial is as built, so the scan would be the same.");
+    let r = lab.post("/api/lab/watch/start", json!({ "brain": "own-moe", "again": id, "keep": [[0, 1], [0, 1, 2, 3]] }));
+    assert!(r.body["started"].is_object(), "{}", r.body);
+    assert_eq!(finished(&rx)["ok"], true);
+    assert!(lab.log().contains(&"mask\t{\"keep\":[[0,1],[0,1,2,3]]}".to_string()));
+    let r = lab.post("/api/lab/watch/start", json!({ "brain": "own-moe", "again": id, "dials": [{ "kind": "expert", "layer": 1, "index": 2, "scale": 1.5 }] }));
+    assert!(r.body["started"].is_object(), "{}", r.body);
+    assert_eq!(finished(&rx)["ok"], true);
+    assert!(lab.log().contains(&"dials\t{\"dials\":[{\"kind\":\"expert\",\"layer\":1,\"index\":2,\"scale\":1.5}]}".to_string()), "{:?}", lab.log());
+    let list = lab.post("/api/lab/watch/view", json!({ "brain": "own-moe" })).body["recordings"].clone();
+    let names: Vec<&str> = list.as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"Test Experts, 2 skills, 2 experts off") && names.contains(&"Test Experts, 2 skills, 1 dial"), "{names:?}");
+    let dialled = list.as_array().unwrap().iter().find(|r| r["name"] == "Test Experts, 2 skills, 1 dial").unwrap()["id"].clone();
+    let d = lab.post("/api/lab/watch/read", json!({ "brain": "own-moe", "id": dialled })).body;
+    assert_eq!((d["dials"].clone(), d["from"].clone()), (json!([{ "kind": "expert", "layer": 1, "index": 2, "scale": 1.5 }]), id.clone()));
+
+    // Blocks kept for training, and the weight map (and the difference from another brain), kept beside the scans.
+    let r = lab.post("/api/lab/watch/targets", json!({ "brain": "own-moe", "why": "skill", "skill": "maths", "label": "Maths blocks", "targets": [{ "kind": "expert", "layer": 0, "index": 1 }, { "kind": "attn", "layer": 1 }] }));
+    assert_eq!((r.body["count"].clone(), r.body["label"].clone()), (json!(2), json!("Maths blocks")), "{}", r.body);
+    let t = read(&wd.join(format!("{}.json", r.body["id"].as_str().unwrap())));
+    assert_eq!(t["targets"], json!([{ "kind": "expert", "layer": 0, "index": 1 }, { "kind": "attn", "layer": 1, "index": 0 }]));
+    assert_eq!(lab.post("/api/lab/watch/targets", json!({ "brain": "own-moe", "why": "skill", "targets": [] })).body["error"], "There are no blocks in that list.");
+    let w = lab.post("/api/lab/watch/weights", json!({ "brain": "own-moe", "experts": 4, "layers": 2 })).body;
+    assert_eq!((w["kind"].clone(), w["vs"].clone()), (json!("weights"), json!("")), "{w}");
+    assert_eq!(w["vals"].as_array().unwrap().len(), 2);
+    assert!(w["raw"][0].as_array().unwrap().iter().all(|x| x.as_f64().unwrap() > 0.0), "{w}");
+    assert!(wd.join("weightmap-self-experts.json").exists());
+    let w = lab.post("/api/lab/watch/weights", json!({ "brain": "own-moe", "experts": 4, "layers": 2, "vs": "own-bias" })).body;
+    assert_eq!((w["kind"].clone(), w["vs"].clone(), w["raw"].clone()), (json!("change"), json!("Bias Experts"), json!([[0, 0, 0, 0], [0, 0, 0, 0]])), "{w}");
+    assert_eq!(lab.post("/api/lab/watch/weights", json!({ "brain": "own-moe", "experts": 4, "layers": 2, "kind": "heads" })).body["error"], "The weight map colours experts and neuron groups. Open an expert or neuron scan of this brain for it.");
+
+    // Only this computer may scan, save or delete; another device may read.
+    let mut far = Call::post("/api/lab/watch/delete", json!({ "brain": "own-moe", "id": id }));
+    far.local = false;
+    assert_eq!(lightsmith_brain::lab_play::pages_post(&lab.brain, &far).status, 403);
+    let mut far = Call::post("/api/lab/watch/read", json!({ "brain": "own-moe", "id": id }));
+    far.local = false;
+    assert_eq!(lightsmith_brain::lab_play::pages_post(&lab.brain, &far).status, 200);
+    assert_eq!(lab.post("/api/lab/watch/delete", json!({ "brain": "own-moe", "id": id })).body, json!({ "deleted": true }));
+    assert_eq!(lab.post("/api/lab/watch/read", json!({ "brain": "own-moe", "id": id })).body["error"], "That recording isn't here any more.");
+    lab.all_stopped();
+}
+
 fn my_lab_extras() {
     let lab = lab_home("plus", json!({ "reply": "1" }), json!({}));
     let rx = lab.brain.lab.listen();
@@ -3287,7 +3367,8 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
-    let senses: [(&str, fn()); 7] = [
+    let senses: [(&str, fn()); 8] = [
+        ("fNRI scans, again, blocks and the weight map", fnri_scans),
         ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
         ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
         ("MTP tried with a draft", mtp_tried_with_a_draft),

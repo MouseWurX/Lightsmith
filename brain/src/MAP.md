@@ -44,6 +44,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_play.rs` | The shape the Playground's and My Lab's jobs share: the checks before a job starts |
 | `lab_learn.rs` | The Learn tab's experiments, Guard rails practice's sandbox turn, and Learn > Lessons' Try it, done and reset (POST /api/lab/lessons/*). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
 | `lab_plus.rs` | My Lab's extras (items 101 to 112, POST /api/lab/plus/*): the three switches, the blind taste test, Check the judge first, Save a chat question, Run again, Before and after Teach it, the Safety check, Share and load a recipe, Clean a lesson set (MinHash repeats). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
+| `lab_watch.rs` | The Playground's fNRI (POST /api/lab/watch/*): scans of which experts, heads or neuron groups light for each skill on Brain Engine, again with experts off or dials set, blocks kept for training, the weight map and change map (GGUF block readers). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
 | `lab_senses.rs` | Give it eyes / Give it ears: finding and attaching a reader |
 | `lab_turbo.rs` | The Playground's MTP page and its jobs |
@@ -52,7 +53,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 | `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`; My Lab's extras: `my_lab_extras`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`; My Lab's extras: `my_lab_extras, fnri_scans`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
