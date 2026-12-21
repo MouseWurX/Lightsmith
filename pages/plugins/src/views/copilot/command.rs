@@ -14,6 +14,8 @@ pub enum Command {
     Action(&'static str, &'static str),
     /// A job for the hands (keypresses), and what to say when it starts, if anything.
     Hands(Job, Option<String>),
+    /// What a mining scan's RS number means ("rs 6340"), worked out in mining.rs.
+    Rs(u32),
 }
 
 /// The game actions we send, with the phrases that ask for them (first match wins, so longer phrases go first) and
@@ -107,8 +109,22 @@ fn has(text: &str, phrase: &str) -> bool {
     t.contains(&format!(" {phrase} "))
 }
 
-/// The command in what you said, if any. `macros` are yours, checked first so your own phrase wins.
-pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
+/// Which plugin is listening. TACCO hears ship commands; the Game Macros plugin hears your macros, wiggle,
+/// auto-run and "stop", and nothing else. The two are kept apart because TACCO reads the game's telemetry and
+/// Game Macros never does (Cloud Imperium's developer terms cover tools that connect to the game).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Scope { #[default] Tacco, Macros }
+
+/// The command in what you said, if any, for the plugin that is listening.
+pub fn parse_in(said: &str, macros: &[Macro], scope: Scope) -> Option<Command> {
+    match scope {
+        Scope::Tacco => parse(said),
+        Scope::Macros => parse_macro_command(said, macros),
+    }
+}
+
+/// Game Macros: your macros first (so your own phrase wins), then wiggle, auto-run, auto-walk and stop.
+pub fn parse_macro_command(said: &str, macros: &[Macro]) -> Option<Command> {
     let t = normalize(said);
     if t.is_empty() {
         return None;
@@ -117,6 +133,35 @@ pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
         if has(&t, &m.phrase) {
             return Some(Command::Hands(Job::Run(m.steps.clone()), None));
         }
+    }
+    let on_off = |name: &[&str]| -> Option<bool> {
+        for n in name {
+            if has(&t, &format!("{n} on")) || has(&t, &format!("start {n}")) || has(&t, &format!("{n} start")) { return Some(true); }
+            if has(&t, &format!("{n} off")) || has(&t, &format!("stop {n}")) || has(&t, &format!("{n} stop")) { return Some(false); }
+        }
+        None
+    };
+    if let Some(on) = on_off(&["wiggle", "wiggling"]) {
+        return Some(Command::Hands(Job::Wiggle(on), Some(if on { "Wiggle on" } else { "Wiggle off" }.into())));
+    }
+    if let Some(on) = on_off(&["auto run", "autorun", "auto running"]) {
+        return Some(Command::Hands(Job::AutoRun(on.then_some(true)), Some(if on { "Auto-run on" } else { "Auto-run off" }.into())));
+    }
+    if let Some(on) = on_off(&["auto walk", "autowalk", "auto walking"]) {
+        return Some(Command::Hands(Job::AutoRun(on.then_some(false)), Some(if on { "Auto-walk on" } else { "Auto-walk off" }.into())));
+    }
+    stop(&t)
+}
+
+fn stop(t: &str) -> Option<Command> {
+    matches!(t, "stop" | "stop all" | "stop everything" | "cancel" | "halt" | "stop macro").then(|| Command::Hands(Job::Stop, Some("Stopped".into())))
+}
+
+/// TACCO: ship commands (speed, limiter, mining RS, targets, stop, game actions).
+pub fn parse(said: &str) -> Option<Command> {
+    let t = normalize(said);
+    if t.is_empty() {
+        return None;
     }
     let words: Vec<&str> = t.split_whitespace().collect();
     // "set speed 150", "speed to 150", "set velocity to 80"
@@ -147,21 +192,9 @@ pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
             return Some(Command::Hands(Job::Limiter(s), None));
         }
     }
-    let on_off = |name: &[&str]| -> Option<bool> {
-        for n in name {
-            if has(&t, &format!("{n} on")) || has(&t, &format!("start {n}")) || has(&t, &format!("{n} start")) { return Some(true); }
-            if has(&t, &format!("{n} off")) || has(&t, &format!("stop {n}")) || has(&t, &format!("{n} stop")) { return Some(false); }
-        }
-        None
-    };
-    if let Some(on) = on_off(&["wiggle", "wiggling"]) {
-        return Some(Command::Hands(Job::Wiggle(on), Some(if on { "Wiggle on" } else { "Wiggle off" }.into())));
-    }
-    if let Some(on) = on_off(&["auto run", "autorun", "auto running"]) {
-        return Some(Command::Hands(Job::AutoRun(on.then_some(true)), Some(if on { "Auto-run on" } else { "Auto-run off" }.into())));
-    }
-    if let Some(on) = on_off(&["auto walk", "autowalk", "auto walking"]) {
-        return Some(Command::Hands(Job::AutoRun(on.then_some(false)), Some(if on { "Auto-walk on" } else { "Auto-walk off" }.into())));
+    // "rs 6340", "r s 6340", "signature 19200", or the number alone
+    if let Some(n) = super::mining::asked(&t) {
+        return Some(Command::Rs(n));
     }
     // "next hostile", "cycle friendlies", "next target", "target the cutlass black"
     for (words_said, kind) in [(&["hostile", "hostiles", "enemy", "enemies"][..], Kind::Hostile), (&["friendly", "friendlies", "friend"][..], Kind::Friendly), (&["attacker", "attackers"][..], Kind::Attacker)] {
@@ -182,8 +215,8 @@ pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
             return Some(Command::Hands(Job::Target(name.clone()), Some(format!("Looking for the {name}"))));
         }
     }
-    if matches!(t.as_str(), "stop" | "stop all" | "stop everything" | "cancel" | "halt" | "stop macro") {
-        return Some(Command::Hands(Job::Stop, Some("Stopped".into())));
+    if let Some(c) = stop(&t) {
+        return Some(c);
     }
     for (phrases, action, reply) in ACTIONS {
         if phrases.iter().any(|p| has(&t, p)) {
@@ -212,7 +245,7 @@ mod tests {
 
     #[test]
     fn targets_by_name_or_by_list() {
-        let p = |s: &str| parse(s, &[]);
+        let p = |s: &str| parse(s);
         assert_eq!(p("Target the Cutlass Black."), Some(Command::Hands(Job::Target("cutlass black".into()), Some("Looking for the cutlass black".into()))));
         assert_eq!(p("next hostile"), Some(Command::Hands(Job::NextTarget(Kind::Hostile), None)));
         assert_eq!(p("cycle friendlies"), Some(Command::Hands(Job::NextTarget(Kind::Friendly), None)));
@@ -223,7 +256,7 @@ mod tests {
 
     #[test]
     fn what_pilots_say_becomes_a_command() {
-        let p = |s: &str| parse(s, &[]);
+        let p = |s: &str| parse(s);
         assert_eq!(p("Set speed 150"), Some(Command::Hands(Job::Speed(150.0), None)));
         assert_eq!(p("set speed to one hundred fifty."), Some(Command::Hands(Job::Speed(150.0), None)));
         assert_eq!(p("Limiter quarter"), Some(Command::Hands(Job::Limiter(0.25), None)));
@@ -238,18 +271,33 @@ mod tests {
         assert_eq!(p("quantum mode"), Some(Command::Action("v_set_quantum_mode", "Quantum mode")));
         assert_eq!(p("Gear up"), Some(Command::Action("v_retract_landing_system", "Gear up")));
         assert_eq!(p("lights off"), Some(Command::Action("v_lights_off", "Lights off")));
-        assert_eq!(p("start wiggle"), Some(Command::Hands(Job::Wiggle(true), Some("Wiggle on".into()))));
-        assert_eq!(p("auto run on"), Some(Command::Hands(Job::AutoRun(Some(true)), Some("Auto-run on".into()))));
-        assert_eq!(p("stop auto walk"), Some(Command::Hands(Job::AutoRun(None), Some("Auto-walk off".into()))));
+        assert_eq!(p("start wiggle"), None, "wiggle and auto-run belong to Game Macros");
+        assert_eq!(p("auto run on"), None);
         assert_eq!(p("Stop."), Some(Command::Hands(Job::Stop, Some("Stopped".into()))));
+        assert_eq!(p("RS 6340"), Some(Command::Rs(6340)));
+        assert_eq!(p("R S six thousand three hundred forty"), Some(Command::Rs(6340)));
         assert_eq!(p("what's the weather"), None);
         assert_eq!(p(""), None);
     }
 
     #[test]
+    fn game_macros_hears_only_macros_wiggle_auto_run_and_stop() {
+        let p = |s: &str| parse_macro_command(s, &[]);
+        assert_eq!(p("start wiggle"), Some(Command::Hands(Job::Wiggle(true), Some("Wiggle on".into()))));
+        assert_eq!(p("auto run on"), Some(Command::Hands(Job::AutoRun(Some(true)), Some("Auto-run on".into()))));
+        assert_eq!(p("stop auto walk"), Some(Command::Hands(Job::AutoRun(None), Some("Auto-walk off".into()))));
+        assert_eq!(p("Stop."), Some(Command::Hands(Job::Stop, Some("Stopped".into()))));
+        for ship in ["set speed 150", "gear up", "next hostile", "RS 6340", "limiter half"] {
+            assert_eq!(p(ship), None, "{ship}");
+        }
+    }
+
+    #[test]
     fn your_macros_come_first_and_nothing_destructive_is_ever_sent() {
         let (m, _) = parse_macros("mining mode: press m\n");
-        assert_eq!(parse("Mining mode", &m), Some(Command::Hands(Job::Run(vec![Step::Press(crate::views::copilot::keys::parse("m").unwrap())]), None)));
+        let press_m = Some(Command::Hands(Job::Run(vec![Step::Press(crate::views::copilot::keys::parse("m").unwrap())]), None));
+        assert_eq!(parse_in("Mining mode", &m, Scope::Macros), press_m);
+        assert_eq!(parse_in("Mining mode", &m, Scope::Tacco), Some(Command::Action("v_set_mining_mode", "Mining mode")), "TACCO never runs macros");
         for (_, action, _) in ACTIONS {
             assert!(!["v_self_destruct", "v_eject", "v_emergency_exit"].contains(action));
         }

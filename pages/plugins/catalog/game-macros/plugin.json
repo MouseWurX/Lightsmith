@@ -1,0 +1,13 @@
+{
+  "id": "game-macros",
+  "name": "Game Macros",
+  "version": "0.1.0",
+  "permissions": [
+    "files"
+  ],
+  "pages": [
+    "pages/macros.json"
+  ],
+  "description": "Preview: your own spoken macros, wiggle (anti-AFK) and auto-run, on Windows. Presses keys only when you say a macro or turn one on. Never reads a game or its telemetry; nothing leaves this computer. Independent tool, not endorsed or supported by any game's publisher.",
+  "credits": "Split out of TACCO. Push-to-talk and key presses are TACCO's own code."
+}

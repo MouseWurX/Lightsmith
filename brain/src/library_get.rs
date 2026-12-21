@@ -201,7 +201,7 @@ pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &st
     let mut n = 0;
     for (h, t) in pieces(text) {
         let ti = if h.is_empty() || title.ends_with(h.as_str()) { title.to_string() } else { format!("{title}: {h}") };
-        add(Fact { plugin: String::new(), id: format!("{base}-{n}"), topic: topic.into(), title: ti, text: t, patch: String::new(), source: source.into(), licence: licence.into() });
+        add(Fact { plugin: String::new(), id: format!("{base}-{n}"), topic: topic.into(), title: ti, text: t, patch: String::new(), source: source.into(), date: String::new(), licence: licence.into() });
         n += 1;
     }
     n
@@ -363,7 +363,7 @@ pub fn codata(text: &str, source: &str, add: &mut dyn FnMut(Fact)) -> usize {
         let exact = unc.contains("exact");
         let text = format!("The {name} is {value}{}{}.", if unit.is_empty() { String::new() } else { format!(" {unit}") }, if exact { " (exact)".to_string() } else if unc.is_empty() { String::new() } else { format!(", standard uncertainty {unc}") });
         let id: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
-        add(Fact { plugin: String::new(), id: format!("codata-{id}"), topic: "physical constants".into(), title: format!("{name} (CODATA)"), text, patch: String::new(), source: source.into(), licence: "Public domain (NIST)".into() });
+        add(Fact { plugin: String::new(), id: format!("codata-{id}"), topic: "physical constants".into(), title: format!("{name} (CODATA)"), text, patch: String::new(), source: source.into(), date: String::new(), licence: "Public domain (NIST)".into() });
         n += 1;
     }
     n
@@ -422,7 +422,7 @@ pub fn elements(text: &str, source: &str, add: &mut dyn FnMut(Fact)) -> usize {
             continue;
         }
         let parts: Vec<String> = head.iter().zip(r).filter(|(h, v)| !v.is_empty() && *h != "Name" && *h != "CPKHexColor").map(|(h, v)| format!("{h}: {v}")).collect();
-        add(Fact { plugin: String::new(), id: format!("element-{}", col(r, "AtomicNumber")), topic: "chemistry elements".into(), title: format!("{name} ({}), element {}", col(r, "Symbol"), col(r, "AtomicNumber")), text: format!("{}.", parts.join("; ")), patch: String::new(), source: source.into(), licence: "Public domain (PubChem, NCBI)".into() });
+        add(Fact { plugin: String::new(), id: format!("element-{}", col(r, "AtomicNumber")), topic: "chemistry elements".into(), title: format!("{name} ({}), element {}", col(r, "Symbol"), col(r, "AtomicNumber")), text: format!("{}.", parts.join("; ")), patch: String::new(), source: source.into(), date: String::new(), licence: "Public domain (PubChem, NCBI)".into() });
         n += 1;
     }
     n
@@ -451,7 +451,7 @@ pub fn question_fact(set: &str, n: usize, row: &serde_json::Map<String, Value>, 
         let tail = format!(" ... Answer: {a}");
         text = format!("{}{}", text.chars().take(1200usize.saturating_sub(tail.chars().count())).collect::<String>(), tail);
     }
-    Some(Fact { plugin: String::new(), id: format!("{set}-{id}"), topic: format!("benchmark {set}{}", if topic.is_empty() { String::new() } else { format!(", {topic}") }), title: format!("{set} question {id}"), text, patch: String::new(), source: source.into(), licence: licence.into() })
+    Some(Fact { plugin: String::new(), id: format!("{set}-{id}"), topic: format!("benchmark {set}{}", if topic.is_empty() { String::new() } else { format!(", {topic}") }), title: format!("{set} question {id}"), text, patch: String::new(), source: source.into(), date: String::new(), licence: licence.into() })
 }
 
 /// The rows of a benchmark file: CSV with a header line, JSON lines, or a JSON array (or {"rows": [{"row": {}}]} as
