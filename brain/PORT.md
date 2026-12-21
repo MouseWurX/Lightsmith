@@ -71,8 +71,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
 | 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
 | 4 | voice | GET /api/talk, /api/voice/samples (voice.rs) | ported, parity on 2 voice homes (Kokoro, Piper and Chatterbox set up, samples saved and shipped, xAI picked with a key; nothing set up) and 5 older homes; can switch on now (Node reads settings, keys.json and the voice files on each call) |
-| 4 | voice-run | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample (voice_run.rs, runner.rs) | ported, cut-over (the Kokoro or Chatterbox worker is kept in memory by whichever side starts it): whisper-cli, Piper and the worker run through `Outside` with fakes in unit tests (heard, read aloud, kept between sayings and stopped after ten quiet minutes, failing in each of Node's ways); parity on 2 voice homes and a voice-run home (no ears, whisper-cli missing, no voice set up, samples saved, shipped and unknown). Answers 501 for Bob's own ears (his engine hearing, the default on a Mac), Ollama's hearing, an address in config.json and Talk with Bob through xAI (web calls with a body) |
-| 4 | voice: writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear | Node's: settings.json and keys.json writes (the other settings writes' port) |
+| 4 | voice-run | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample (voice_run.rs, voice_talk.rs, runner.rs, engine/ears.rs) | ported, cut-over (the Kokoro or Chatterbox worker and Bob's own ears are kept in memory by whichever side starts them): whisper-cli, Piper and the worker run through `Outside` with fakes in unit tests (heard, read aloud, kept between sayings and stopped after ten quiet minutes, failing in each of Node's ways); parity on 2 voice homes and a voice-run home (no ears, whisper-cli missing, no voice set up, samples saved, shipped and unknown). Bob's own ears (his engine hearing, the default on a Mac: a small Lamplight on the processor, started on the first recording and stopped after ten quiet minutes or when Gaming is on), Ollama's hearing, an address in config.json and Talk with Bob through xAI (with Bob's own way taking over when xAI fails) are web calls through `Fetch`, unit-tested with fakes (voice_talk.rs) |
+| 4 | voice-writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear (voice_talk.rs) | ported, parity on the voice home (switches cleaned, xAI's privacy card first, then confirmed; samples made here forgotten). Can switch on now (settings.json and keys.json, read fresh by Node on each call). The xAI key is saved sealed with Bob's locked box; a home with locked secrets on and no box yet answers 409 (Node makes a box there; making one is the safety slice's) |
 | 4 | hands | GET /api/hands (hands.rs) | ported, parity on 2 Hands homes (folders offered and allowed, recipes, file jobs and runs, tools Bob made in every state, tool packs, 20 connected apps with hands-run.js checkCommand's refusals, Sort and rename examples; everything off with the limits lifted and a file job Node can't read) and 3 older homes; cut-over: what is running, the made-tools sandbox check and the started connected apps are Node's memory (Rust gives a Bob that has started nothing) |
 | 4 | hands: schedules | GET /api/hands/schedules | not started: the next run is worked out in the computer's own time zone, which `Machine` does not carry yet (as for rent), and Node renames a schedules.json it can't read while answering |
 | 4 | hands: tools and packs | POST /api/hands/{mytools,packs,sandbox} (hands.rs post_mytools, post_packs, post_sandbox) | ported; unit test in hands.rs; the sandbox is the Node on PATH (agent/sandbox.rs). Switching a pack on that can't be answers 409 (Bob: a 200 note) |
@@ -945,8 +945,20 @@ Writes that stay Node's, and what each would take:
 - Rust runs one job at a time per worker (Node writes several job lines without waiting; the worker answers them in
   turn either way), and two clicks on the same voice sample at once make it twice where Node waits for the first.
   The temporary files' random names are Rust's own.
-- When Bob's own ears are ported: Node gives them 90 seconds in all for one hearing (a brain call); Lightsmith's
-  rule is a connect timeout only, with /health asked before the ears are called lost.
+- Bob's own ears (engine/ears.rs, the only other Lamplight start beside engine/server.rs): one llama-server with
+  voice.rs `ears_cmd`'s arguments, started through `Outside::keep`, /health asked every 300 ms for up to two minutes,
+  and stopped after ten quiet minutes (looked at every half minute with the voice workers) or as soon as Gaming is on.
+  Node gives one hearing 90 seconds in all; Lightsmith's rule is a connect timeout only, and when the call can't
+  connect /health is asked: if the ears answer, the hearing is asked once more, else Node's "fetch failed" comes
+  back. Node starts the ears below normal priority; Lightsmith doesn't change priority yet (the ears already keep to
+  half the processor's threads and stop in Gaming mode).
+- Ollama's hearing, an address in config.json and xAI are web calls through `Fetch::send_web` with a connect limit
+  only (Node: 90, 60 and 30 seconds in all). A form (the address, xAI's hearing) is written as undici's FormData
+  writes one; its boundary is Lightsmith's own. curl gets a body that isn't text, or is longer than 64 KiB, from a
+  file only this account can read, taken away when the call ends (outside.rs `SentFile`).
+- Talk with Bob through xAI: the way is xAI when talkCloud is "xai" and a key opens (environment first, then
+  keys.json through the locked box); a locked key the box can't open counts as no key, as Node's keyValue gives "".
+  The key is never in an answer, a log or a command line.
 - Node behaviour kept: with xAI picked and a key saved, Talk with Bob asks xAI on the internet first, so the parity
   homes never send a talk recording to a home with an xAI key.
 - Node behaviour kept: a reply that is only code is read aloud as "(code)" (the code fence becomes those words before

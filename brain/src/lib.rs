@@ -121,6 +121,7 @@ pub mod shop;
 pub mod speed;
 pub mod voice;
 pub mod voice_run;
+pub mod voice_talk;
 pub mod painter_run;
 pub mod runner;
 pub mod no_data_out;
@@ -495,6 +496,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "voice-run", method: "POST", path: "/api/speak", handle: voice_run::post_speak },
     Route { group: "voice-run", method: "POST", path: "/api/talk/say", handle: voice_run::post_talk_say },
     Route { group: "voice-run", method: "POST", path: "/api/voice/sample", handle: voice_run::post_voice_sample },
+    // Voice writes (voice_talk.rs): Talk with Bob's switches and xAI key, and forgetting the samples made here.
+    Route { group: "voice-writes", method: "POST", path: "/api/talk", handle: voice_talk::post_talk },
+    Route { group: "voice-writes", method: "POST", path: "/api/voice/samples/clear", handle: voice_talk::post_samples_clear },
     // The Lab's reads (lab.rs). "lab" reads files only (can switch on now); "lab-live" also says whether Node's engine
     // has a brain loaded (cut-over: Rust gives Node's answer with none loaded).
     Route { group: "lab", method: "GET", path: "/api/lab/recipes", handle: lab::get_recipes },

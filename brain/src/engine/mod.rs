@@ -6,6 +6,7 @@
 // The status routes read what this engine holds, which is nothing until the cut-over.
 
 pub mod args;
+pub mod ears;
 pub mod extras;
 pub mod gguf;
 pub mod js;

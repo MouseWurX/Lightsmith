@@ -178,3 +178,15 @@ Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false s
 | `housekeeping.rs` `drop_expired_memories`, `hk_brain.rs` | Expiring memories: lines past their day leave the memory file on the idle tick, after a backup |
 
 The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).
+
+## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
+
+| File | What it holds |
+|---|---|
+| `voice.rs` | What hearing and speaking start or send, checked against Bob's own (tests/voice_args.rs); GET /api/talk, /api/voice/samples |
+| `voice_run.rs` | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample: whisper-cli, Piper, the kept Kokoro or Chatterbox worker (`Workers`, which also holds the ears) |
+| `voice_talk.rs` | POST /api/talk (switches, xAI key, privacy card) and /api/voice/samples/clear; the web ways: Ollama's hearing, an address in config.json, Bob's own ears, Talk with Bob through xAI with Bob's own way taking over |
+| `engine/ears.rs` | Bob's own ears: a small Lamplight on the processor, started on the first recording, stopped when quiet or in Gaming mode |
+| `secret_box.rs` `save_key` | A key saved in Settings (keys.json), sealed with the locked box |
+
+Handoff: [docs/handoffs/voice-routes.md](../../docs/handoffs/voice-routes.md)
