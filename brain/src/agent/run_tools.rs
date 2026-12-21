@@ -151,6 +151,31 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        "workshop_list" => "workshop: list".into(),
+        "workshop_run" => format!("workshop: {}", tpl(args.get("workflow"))),
+        // discord-mod.js: `Discord keep order: ${actionOf(action)}${id ? ` ${id}` : ''}`.
+        "discord_mod" => {
+            let a = js::string_or_empty(args.get("action")).trim().to_lowercase();
+            let a = if a.is_empty() { "status".to_string() } else { a };
+            let act = match a.as_str() {
+                "approve" | "yes" | "ok" | "accept" | "remove" => "allow",
+                "decline" | "no" | "reject" | "fine" | "keep" => "deny",
+                "list" | "show" | "check" => "status",
+                "lock" | "slow mode" | "slowmode" => "lockdown",
+                "unlockdown" => "unlock",
+                x => x,
+            };
+            format!("Discord keep order: {act}{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() })
+        }
+        // model3d.js: `3D model: ${String(title || picture || 'model').slice(0, 60)}`.
+        "make_3d_model" => format!("3D model: {}", js::slice(&["title", "picture"].iter().find(|k| js::truthy(args.get(**k))).map(|k| tpl(args.get(*k))).unwrap_or_else(|| "model".into()), 60)),
+        // parts3d.js: `3D part: ${String(title || 'part').slice(0, 60)}`.
+        "make_3d_part" => format!("3D part: {}", js::slice(&if js::truthy(args.get("title")) { tpl(args.get("title")) } else { "part".into() }, 60)),
+        // receipts.js: `add receipt: ${String(shop || '').slice(0, 40)} ${total || ''}`, else `spending sheet: ${action}`.
+        "spending_sheet" => match args.get("action").and_then(Value::as_str) {
+            Some("add") => format!("add receipt: {} {}", js::slice(&if js::truthy(args.get("shop")) { tpl(args.get("shop")) } else { String::new() }, 40), if js::truthy(args.get("total")) { tpl(args.get("total")) } else { String::new() }),
+            _ => format!("spending sheet: {}", tpl(args.get("action"))),
+        },
         "calculate" => super::calc::summary(args),
         "read_calendar" => super::calendar::summary(args),
         "read_email" => super::mail_read::summary(args),
@@ -220,6 +245,14 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
+        // discord-mod.js modTool: Keep order acts through the Discord bot, which Lightsmith doesn't run yet, so with no
+        // bot it answers as Bob does when his bot isn't there, and says why when the switches are on.
+        "discord_mod" => Ok(Ok(if c.env.cfg.pointer("/discord/enabled") == Some(&Value::Bool(true)) && c.env.cfg.pointer("/discord/mod/enabled") == Some(&Value::Bool(true)) {
+            "Keep order is on, but Lightsmith doesn't connect to Discord yet, so there is nothing to show or answer.".to_string()
+        } else {
+            "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string()
+        })),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).

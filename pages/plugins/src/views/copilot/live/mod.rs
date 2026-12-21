@@ -1,8 +1,10 @@
 //! Reading the running game: find its telemetry server in Game.log, read the stream, and keep at it across game
 //! restarts. Read-only: this never asks the game to do anything (the stream's action calls are not used).
 //!
-//! Star Citizen's local telemetry is not a public or documented API and can change with any patch; everything here
-//! survives a missing server, a changed schema (unknown fields are skipped) and a damaged message.
+//! Star Citizen's local telemetry is documented by Cloud Imperium since game 5.0 (Star Citizen SDK) but its schema
+//! can change with any patch; everything here survives a missing server, a changed schema (unknown fields are skipped)
+//! and a damaged message. Each connection sends the telemetry passphrase: the one pasted into TACCO, else the one in
+//! the user.cfg beside the Game.log the address came from.
 pub mod client;
 pub mod decode;
 pub mod action;
@@ -63,6 +65,8 @@ fn rest(d: Duration, stop: &AtomicBool) -> bool {
 
 pub struct Run<'a> {
     pub source: Source,
+    /// The passphrase pasted into TACCO, which wins over the one in user.cfg.
+    pub passphrase: Option<String>,
     pub names: Names,
     /// Where to write this session's recording, if recording is on.
     pub record_to: Option<PathBuf>,
@@ -97,14 +101,16 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
             },
         };
         if !link(Link::Connecting(addr.clone())) { return false; }
+        let pass = r.passphrase.clone().filter(|p| !p.trim().is_empty())
+            .or_else(|| log.as_deref().and_then(super::user_cfg::passphrase_beside));
         let gone = std::cell::Cell::new(false);
         let mut last_update = Instant::now() - UPDATE_EVERY;
         let mut said = Vec::new();
         let mut bad = 0usize;
-        // Armistice and comms range come from Game.log, read alongside the stream.
+        // Comms range (and armistice, for games before 5.0) come from Game.log, read alongside the stream.
         let mut tail = log.map(gamelog::Tail::open);
         let mut last_poll = Instant::now();
-        let res = client::stream(&addr, r.stop, &mut || { if !link(Link::Connected(addr.clone())) { gone.set(true); } }, &mut |m| {
+        let res = client::stream(&addr, pass.as_deref(), r.stop, &mut || { if !link(Link::Connected(addr.clone())) { gone.set(true); } }, &mut |m| {
             let Ok(mut state) = decode::frame(m, &r.names) else {
                 bad += 1;
                 return true;
@@ -114,7 +120,7 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
                     last_poll = Instant::now();
                     tail.poll();
                 }
-                state.armistice = tail.zones.armistice;
+                state.armistice = state.armistice.or(tail.zones.armistice);
                 state.comms = tail.zones.comms;
             }
             let t = start.elapsed().as_millis() as u64;
@@ -235,7 +241,7 @@ mod tests {
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
         let stopper = std::thread::scope(|s| {
-            let h = s.spawn(|| run(Run { source: Source::Address(addr), names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, speed: None, stop: &stop, tx: &tx, wake: &|| {} },
+            let h = s.spawn(|| run(Run { source: Source::Address(addr), passphrase: None, names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, speed: None, stop: &stop, tx: &tx, wake: &|| {} },
                 Callouts::new(rules, Settings { quiet_ms: 0, dedup_ms: 5_000 })));
             // The fake game closes after its frames; stop once it has been lost.
             let mut said = Vec::new();
