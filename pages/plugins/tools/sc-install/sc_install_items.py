@@ -3,9 +3,14 @@ the Star Citizen Wiki API item list (sc-items.json, saved from the browser), whi
 weapons, the wiki's damage numbers, each labelled with its own patch. Items the game files lack keep the wiki's values,
 and say so.
 
-    python sc_install_items.py DUMP_FOLDER SC_ITEMS_JSON OUT_JSONL
+    python sc_install_items.py DUMP_FOLDER SC_ITEMS_JSON OUT_JSONL [UEX_FOLDER] [DUMP_B_FOLDER]
+
+With UEX_FOLDER (from uex_prices.py), prices are UEX's current ones; with DUMP_B_FOLDER (ammo), ship guns get 5.0
+damage, fire rate, speed and range.
 """
-import gzip,json,re,sys,collections
+import gzip,json,re,sys,collections,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+UEXDIR=sys.argv[4] if len(sys.argv)>4 else None
 D=sys.argv[1].rstrip('/')+'/'; WIKI=sys.argv[2]; OUT=sys.argv[3]
 loc={}
 for line in gzip.open(D+'global.ini.gz','rt',encoding='utf-8-sig',errors='replace'):
@@ -34,6 +39,44 @@ def deltas(c):
                     v=r.get('units',r.get('standardResourceUnits'))
                     if v is not None: out[(kind,a.get('resource'))]=v
     return out
+AMMO={}
+if len(sys.argv)>5:
+    for l in gzip.open(sys.argv[5].rstrip('/')+'/ammoparams.jsonl.gz','rt'):
+        x=json.loads(l); AMMO[x['name']]=x.get('data') or {}
+def find_rate(o):
+    """Shots a minute from a weapon's first fire action (plain or sequence)."""
+    if isinstance(o,dict):
+        if 'fireRate' in o and isinstance(o['fireRate'],(int,float)) and o['fireRate']>0: return o['fireRate']
+        if o.get('unit')=='RPM' and o.get('delay'): return o['delay']
+        for v in o.values():
+            r=find_rate(v)
+            if r: return r
+    elif isinstance(o,list):
+        for v in o:
+            r=find_rate(v)
+            if r: return r
+def weapon_stats(cs):
+    st=[]
+    ac=cs.get('SAmmoContainerComponentParams') or {}
+    a=AMMO.get((ac.get('ammoParamsRecord') or {}).get('__ref') or '')
+    w=cs.get('SCItemWeaponComponentParams') or {}
+    fa=(w.get('fireActions') or [None])[0]
+    rate=find_rate(fa) if fa else None
+    pel=1
+    if fa:
+        m=re.search(r'"pelletCount": (\d+)',json.dumps(fa)); pel=int(m.group(1)) if m else 1
+    if a:
+        dmg=((a.get('projectileParams') or {}).get('damage') or {})
+        parts=[(k.replace('Damage','').lower(),v) for k,v in dmg.items() if k.startswith('Damage') and isinstance(v,(int,float)) and v>0]
+        tot=sum(v for _,v in parts)*pel
+        if parts: st.append(('Damage per shot',f"{round(tot,1):g} ("+', '.join(f'{round(v*pel,1):g} {k}' for k,v in parts)+')'))
+        if rate: st.append(('Fire rate (shots a minute)',rate))
+        if parts and rate: st.append(('Damage per second',round(tot*rate/60,1)))
+        sp=a.get('speed'); lt=a.get('lifetime')
+        if sp: st.append(('Projectile speed (m/s)',sp))
+        if sp and lt: st.append(('Range (m)',round(sp*lt)))
+    if ac.get('maxAmmoCount'): st.append(('Ammo',ac['maxAmmoCount']))
+    return st
 five={}
 for l in gzip.open(D+'entities-scitem.jsonl.gz','rt'):
     x=json.loads(l); d=x.get('data') or {}
@@ -56,6 +99,7 @@ for l in gzip.open(D+'entities-scitem.jsonl.gz','rt'):
         if spool is not None: st.append(('Spool time (s)',spool))
         f=(cs.get('SCItemQuantumDriveParams') or {}).get('quantumFuelRequirement')
         if f is not None: st.append(('Quantum fuel use',f))
+    if t in ('WeaponGun','WeaponPersonal') and AMMO: st+=weapon_stats(cs)
     dl=deltas(cs.get('ItemResourceComponentParams') or {})
     for (k,r),v in sorted(dl.items()):
         if k=='generation' and r in ('Power','Coolant'): st.append((f'{r} output',v))
@@ -65,6 +109,9 @@ for l in gzip.open(D+'entities-scitem.jsonl.gz','rt'):
     if di and di<500000: st.append(('Distortion limit',di))
     five.setdefault((name.casefold(),t),{'n':name,'t':t,'s':a.get('Size'),'g':a.get('Grade'),'stats':[(k,v) for k,v in st if v is not None]})
 rows=json.load(open(WIKI))
+UP={}
+if UEXDIR:
+    _a=sys.argv; sys.argv=[_a[0],UEXDIR]; import uex5 as UX; sys.argv=_a; UP=UX.item_prices()
 WT={'FPS Weapon':'WeaponPersonal','E M P':'EMP'}
 for r in rows: r['t']=WT.get(r['t'],r['t'].replace(' ',''))
 GR={1:'A',2:'B',3:'C',4:'D'}
@@ -83,7 +130,7 @@ for r in rows:
         g=GR.get(f['g'],f['g'])
         t=[f"The {r['n']} is a size {f['s']} grade {g} {kind}"+(f' made by {maker}' if maker else '')+'.', f"Size: {f['s']}. Grade: {g}."]
         t+= [f'{lab}: {num(v)}.' for lab,v in f['stats']]
-        if r['t'] in ('WeaponGun','WeaponPersonal','Missile','WeaponMining','MiningModifier','SalvageHead','TractorBeam','Gadget','EMP','QuantumInterdictionGenerator') and r.get('stats'):
+        if not any(k=='Damage per shot' for k,_ in f['stats']) and r['t'] in ('WeaponGun','WeaponPersonal','Missile','WeaponMining','MiningModifier','SalvageHead','TractorBeam','Gadget','EMP','QuantumInterdictionGenerator') and r.get('stats'):
             t.append('From the wiki at patch 4.10.3: '+' '.join(f"{re.sub(r'^(vehicle weapon|personal weapon|weapon) ','',p.replace('_',' ')).capitalize()}: {num(v)}." for p,v in r['stats'][:10]))
         patch=PATCH; src='Star Citizen game files (patch '+PATCH+'); https://api.star-citizen.wiki'
     else:
@@ -91,14 +138,16 @@ for r in rows:
         t+= [f"{p.replace('_',' ').capitalize()}: {num(v)}." for p,v in (r.get('stats') or [])[:12]]
         patch='4.10.3'; src='https://api.star-citizen.wiki'
     if r.get('craft'): t.append('Craftable: yes.')
-    t.append(price_txt(r.get('buy')))
+    up=UP.get(r['n'].casefold())
+    t.append(UX.price_text(up) if up else price_txt(r.get('buy')))
     out.append({'id':'item-'+slug(r['n']+' '+(maker or ''))+(f'-{seen[r["n"]]}' if seen[r['n']]>1 else ''),'topic':'items','title':f"{r['n']} ({maker})" if maker else r['n'],'text':re.sub(r'\.\.(?=\s|$)','.',' '.join(t))[:1190],'patch':patch,'source':src,'date':DATE,'licence':LIC})
 # items new in 5.0 (not in the wiki list)
 new=0
 for k,f in sorted(five.items()):
     if k in used: continue
     new+=1; g=GR.get(f['g'],f['g']); kind=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',f['t']).lower()
-    t=[f"The {f['n']} is a size {f['s']} grade {g} {kind}. New in, or renamed for, patch {PATCH} (not in the wiki's 4.10.3 list).",f"Size: {f['s']}. Grade: {g}."]+[f'{lab}: {num(v)}.' for lab,v in f['stats']]
+    up=UP.get(f['n'].casefold())
+    t=[f"The {f['n']} is a size {f['s']} grade {g} {kind}. New in, or renamed for, patch {PATCH} (not in the wiki's 4.10.3 list).",f"Size: {f['s']}. Grade: {g}."]+[f'{lab}: {num(v)}.' for lab,v in f['stats']]+([UX.price_text(up)] if up else [])
     seen[f['n']]+=1
     out.append({'id':'item-'+slug(f['n'])+(f'-{seen[f["n"]]}' if seen[f['n']]>1 else ''),'topic':'items','title':f['n'],'text':' '.join(t)[:1190],'patch':PATCH,'source':'Star Citizen game files (patch '+PATCH+')','date':DATE,'licence':LIC})
 open(OUT,'w').write(''.join(json.dumps(o,ensure_ascii=False)+'\n' for o in out))
