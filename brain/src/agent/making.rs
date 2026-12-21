@@ -594,7 +594,7 @@ fn workshop_dir(cfg: &Value) -> PathBuf {
 fn ace_dir(cfg: &Value) -> PathBuf {
     workshop_dir(cfg).join("ace-step-1.5")
 }
-fn ace_models_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn ace_models_dir(cfg: &Value) -> PathBuf {
     match js::at(cfg, &["audio", "aceModelsDir"]).filter(|v| truthy(Some(v))) {
         Some(d) => PathBuf::from(js::string(Some(d))),
         None => ace_dir(cfg).join("checkpoints"),

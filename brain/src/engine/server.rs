@@ -12,6 +12,7 @@
 
 use super::args::{self, Built, Facts, Memory, DEFAULT_CTX};
 use super::extras::Env;
+use super::step_fit;
 use super::js::{num, truthy};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -41,12 +42,64 @@ pub struct Setup {
     pub restart_delay: Duration,
     /// Connect timeout for /health.
     pub connect: Duration,
+    /// The second server's place for its next load (llamacpp.js besidePlace): "whole" (the graphics card) or "none"
+    /// (the processor only). None for the main engine.
+    pub card: Option<&'static str>,
+    /// The graphics card's (busy %, free MB) now (gaming-card.js readCard: nvidia-smi), None when it can't be read.
+    /// Tests keep the default, which never reads the real card.
+    pub read_card: fn() -> Option<(f64, f64)>,
 }
 
 impl Setup {
     pub fn new(facts: Facts, parent_env: Env) -> Self {
-        Setup { facts, parent_env, poll: Duration::from_millis(500), restart_delay: Duration::from_millis(1500), connect: Duration::from_secs(2) }
+        Setup { facts, parent_env, poll: Duration::from_millis(500), restart_delay: Duration::from_millis(1500), connect: Duration::from_secs(2), card: None, read_card: || None }
     }
+}
+
+/// gaming-card.js: a card busier than this (percent) is left alone.
+pub const CARD_BUSY_PCT: f64 = 80.0;
+/// gaming-card.js: room always kept free on the card, in MB.
+pub const CARD_MIN_FREE_MB: f64 = 1536.0;
+
+/// gaming-card.js readCard: nvidia-smi's busy percent and free memory of the first card.
+pub fn read_card_now() -> Option<(f64, f64)> {
+    let mut c = Command::new("nvidia-smi");
+    c.args(["--query-gpu=utilization.gpu,memory.free", "--format=csv,noheader,nounits"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    let out = c.output().ok().filter(|o| o.status.success())?;
+    parse_card(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// One nvidia-smi line, "37, 9120" -> (37, 9120).
+pub fn parse_card(text: &str) -> Option<(f64, f64)> {
+    let line = text.lines().next()?;
+    let mut it = line.split(',').map(|x| x.trim().parse::<f64>().ok());
+    let (u, f) = (it.next()??, it.next()??);
+    (u.is_finite() && f.is_finite()).then_some((u, f))
+}
+
+/// llamacpp.js besidePlace: the second server goes on the graphics card only when the card isn't busy and has room for
+/// the brain, its chat memory and the usual 1.5 GB to spare; otherwise the processor. Returns the place and the
+/// logbook line.
+pub fn beside_place(cfg: &Value, model: &str, ctx: Option<u64>, card: Option<(f64, f64)>) -> (&'static str, String) {
+    let c = ctx.filter(|c| *c > 0).unwrap_or_else(|| Some(num(cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64).unwrap_or(DEFAULT_CTX));
+    let say = |place: &str, more: &str| format!("second brain {model}: {}, chat memory {c}{}", if place == "whole" { "on the graphics card" } else { "on the processor" }, if more.is_empty() { String::new() } else { format!(" ({more})") });
+    let gaming = cfg["session"] == "light";
+    if gaming || cfg["llamacpp"]["besideOnCard"] == Value::Bool(false) {
+        return ("none", say("none", if gaming { "Gaming session" } else { "card turned off for it" }));
+    }
+    let Some(mb) = args::resolve(cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len() as f64 / 1048576.0) else {
+        return ("none", say("none", "file size unknown"));
+    };
+    let Some((util, free)) = card else { return ("none", say("none", "no card reading")) };
+    let need = mb * 1.15 + c as f64 * 60.0 / 1024.0 + CARD_MIN_FREE_MB;
+    let place = if util < CARD_BUSY_PCT && free >= need { "whole" } else { "none" };
+    let busy = if util >= CARD_BUSY_PCT { format!(", card busy {util}%") } else { String::new() };
+    (place, say(place, &format!("card free {} MB, needs {} MB{busy}", free.round() as i64, need.round() as i64)))
 }
 
 /// One load asked for.
@@ -121,6 +174,8 @@ struct State {
     memory_paused: bool,
     background_paused: bool,
     chat_tokens: u64,
+    /// Whether GUPPI may fit the reading step after the last load (step_fit.rs).
+    step_fit_can: bool,
 }
 
 /// The engine: one llama-server and what it holds.
@@ -336,6 +391,9 @@ impl Engine {
         !self.tag.is_empty()
     }
 
+    pub fn setup(&self) -> Setup {
+        self.setup.lock().unwrap().clone()
+    }
     pub fn set_setup(&self, s: Setup) {
         *self.setup.lock().unwrap() = s;
     }
@@ -471,8 +529,140 @@ impl Engine {
     }
 
     /// Loads a brain: the engine is started with its command line and waited for until /health says it is in.
-    /// Returns the seconds it took.
+    /// Returns the seconds it took. With "GUPPI fits his working memory to the card" on (step_fit.rs): a smaller chat
+    /// memory found before is used, a load that ran out of card memory loads once more at a smaller reading step, and
+    /// a brain that loaded short switches to a smaller step in place.
     pub fn start(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
+        let on = super::extras::step_fit_on(cfg) && !o.cpu && !self.is_beside() && !super::js::is_true(&cfg["sharedGraphics"]);
+        if !on {
+            return self.start_once(cfg, model, o);
+        }
+        let setup = self.setup.lock().unwrap().clone();
+        let be = args::be_no(&args::exe_path(cfg, &setup.facts.platform));
+        let asked = match o.ctx.filter(|c| *c > 0) {
+            Some(c) => c,
+            None => Some(num(cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64).unwrap_or(args::DEFAULT_CTX),
+        };
+        let mut mem = self.memory();
+        if mem.step_fit.is_empty() {
+            mem.step_fit = step_fit::load(cfg, self.tag);
+            self.set_memory(mem.clone());
+        }
+        let mut o2 = o.clone();
+        if let Some(r) = step_fit::step_for(&mem.step_fit, model, asked, be, true) {
+            if let Some(c) = r["ctx"].as_u64().filter(|c| *c > 0 && *c < asked) {
+                o2.ctx = Some(c);
+            }
+        }
+        match self.start_once(cfg, model, &o2) {
+            Ok(secs) => Ok(self.step_fit_after(cfg, model, &o2, asked, be, secs)),
+            Err(e) => {
+                let out = format!("{}\n{e}", self.tail.lock().unwrap().1);
+                let (can, last) = {
+                    let s = self.st.lock().unwrap();
+                    (s.step_fit_can, s.args.clone())
+                };
+                if e == "Stopped." || !can || !step_fit::memory_failure(&out) {
+                    return Err(e);
+                }
+                let Some(plan) = step_fit::step_fit_plan(&out, step_fit::ub_of(&last), o2.ctx.unwrap_or(asked)) else { return Err(e) };
+                let was = self.step_fit_save(cfg, model, asked, be, &plan);
+                let smaller = if plan.ctx < o2.ctx.unwrap_or(asked) { format!(" with a {} chat memory", plan.ctx) } else { String::new() };
+                crate::logbook::log(cfg, "engine", &format!("{model}: ran out of card memory while loading; {}, so it loads again at step {}{smaller} (GUPPI fits his working memory to the card)", plan.why, plan.ub));
+                let o3 = Opts { ctx: Some(plan.ctx), ..o2.clone() };
+                match self.start_once(cfg, model, &o3) {
+                    Ok(secs) => {
+                        if was.is_none() {
+                            self.note(step_fit::step_fit_line(model, plan.ub, plan.ctx, asked));
+                        }
+                        Ok(self.step_fit_after(cfg, model, &o3, asked, be, secs))
+                    }
+                    Err(e2) => {
+                        if e2 != "Stopped." {
+                            self.step_fit_forget(cfg, model, asked, was);
+                        }
+                        Err(e2)
+                    }
+                }
+            }
+        }
+    }
+
+    fn note(&self, line: String) {
+        let mut s = self.st.lock().unwrap();
+        if !s.notes.contains(&line) {
+            s.notes.push(line);
+        }
+        if s.notes.len() > 5 {
+            s.notes.remove(0);
+        }
+    }
+
+    /// stepFitSave: the step kept for this brain and chat memory; the record it replaced, if any.
+    fn step_fit_save(&self, cfg: &Value, model: &str, asked: u64, be: u64, plan: &step_fit::Plan) -> Option<Value> {
+        let mut mem = self.memory();
+        let key = format!("{model}|{asked}");
+        let at: String = crate::js::iso_time(now_ms() as f64).chars().take(16).collect::<String>().replace('T', " ");
+        let was = mem.step_fit.insert(key, step_fit::record(plan, be, &at));
+        step_fit::save(cfg, self.tag, &mem.step_fit);
+        self.set_memory(mem);
+        was
+    }
+
+    fn step_fit_forget(&self, cfg: &Value, model: &str, asked: u64, was: Option<Value>) {
+        let mut mem = self.memory();
+        let key = format!("{model}|{asked}");
+        match was {
+            Some(w) => {
+                mem.step_fit.insert(key, w);
+            }
+            None => {
+                mem.step_fit.remove(&key);
+            }
+        }
+        step_fit::save(cfg, self.tag, &mem.step_fit);
+        self.set_memory(mem);
+        crate::logbook::log(cfg, "engine", &format!("{model}: it didn't load at the smaller step either, so that step isn't kept"));
+    }
+
+    /// stepFitAfter: a brain that loaded short anyway switches to the smaller step in place (Lamplight 43 and newer:
+    /// POST /context), the brain kept loaded; on an older engine the next load opens at it. Never a reload.
+    fn step_fit_after(&self, cfg: &Value, model: &str, o: &Opts, asked: u64, be: u64, secs: f64) -> f64 {
+        let (can, last, port, alive) = {
+            let mut s = self.st.lock().unwrap();
+            let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
+            (s.step_fit_can, s.args.clone(), s.port, alive)
+        };
+        if !can {
+            return secs;
+        }
+        let ctx = o.ctx.unwrap_or(asked);
+        let full = self.tail.lock().unwrap().1.clone();
+        let Some(plan) = step_fit::step_fit_plan(&full, step_fit::ub_of(&last), ctx) else { return secs };
+        let was = self.step_fit_save(cfg, model, asked, be, &plan);
+        let live = be >= 43 && alive && {
+            let mut body = serde_json::json!({ "n_batch": plan.ub, "n_ubatch": plan.ub });
+            if plan.ctx > 0 && plan.ctx < ctx {
+                body["n_ctx"] = serde_json::json!(plan.ctx);
+            }
+            super::memory_ladder::post_context(port, &body).0
+        };
+        if live {
+            self.st.lock().unwrap().args = super::extras::with_step(&last, plan.ub);
+        }
+        let how = if live {
+            format!("GUPPI switched it to step {}{} in place, the brain kept loaded", plan.ub, if plan.ctx < ctx { format!(" and a {} chat memory", plan.ctx) } else { String::new() })
+        } else {
+            format!("the next load opens at step {} (this engine can't change the step in place)", plan.ub)
+        };
+        crate::logbook::log(cfg, "engine", &format!("{model}: {}, so {how} (GUPPI fits his working memory to the card)", plan.why));
+        if was.is_none() {
+            self.note(step_fit::step_fit_line(model, plan.ub, plan.ctx, asked));
+        }
+        secs
+    }
+
+    fn start_once(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
         let t0 = Instant::now();
         let setup = self.setup.lock().unwrap().clone();
         let exe = args::exe_path(cfg, &setup.facts.platform);
@@ -491,9 +681,12 @@ impl Engine {
         if self.is_beside() {
             mem.beside_threads = Some(args::beside_threads(setup.facts.cpus, &setup.facts.cpu_model));
         }
-        let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, None, base, &exe, &setup.facts, &mem)?;
+        let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, setup.card, base, &exe, &setup.facts, &mem)?;
         if o.embed && !built.args.iter().any(|a| a == "--embedding") {
             built.args.push("--embedding".into());
+        }
+        for n in &built.notes {
+            crate::logbook::log(cfg, "engine", n);
         }
         self.read_times(cfg);
         self.stop();
@@ -517,7 +710,7 @@ impl Engine {
                 built.args[i + 1] = port.to_string();
             }
         }
-        let env = args::start_env(cfg, model, o.ctx, &built, None, &setup.parent_env, &exe, &setup.facts);
+        let env = args::start_env(cfg, model, o.ctx, &built, setup.card, &setup.parent_env, &exe, &setup.facts);
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);
         let _ = std::fs::write(data.join(format!("llama-server{}-args.txt", self.tag)), format!("{line}\n"));
@@ -547,6 +740,7 @@ impl Engine {
             s.starting = true;
             s.port = port;
             s.args = built.args.clone();
+            s.step_fit_can = built.step_fit_can;
             s.progress = None;
             s.gen
         };
@@ -568,6 +762,11 @@ impl Engine {
                 let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
                 let _ = std::fs::write(self.times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
                 drop(s);
+                if super::extras::has(&built.args, "--moe-cache-mib") {
+                    if let Some(l) = super::hot::cache_log_line(model, &self.tail.lock().unwrap().1) {
+                        crate::logbook::log(cfg, "engine", &l);
+                    }
+                }
                 // Lightsmith (Dec 17): the engine says when the card spilled into shared memory as it loaded (slow
                 // from then on). The fit is then told to leave that much more room, remembered for this brain, and
                 // the brain loads once more. Bob's GUPPI calibrate does the same (fitTargetMiB + short + 256).

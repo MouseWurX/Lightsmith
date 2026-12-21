@@ -7,8 +7,7 @@
 // reads the computer beyond the brain files and the engine's marker files beside it, as Node does.
 //
 // Not ported yet (the builder says so instead of guessing; the load stays Node's until they are): brains on built-in
-// graphics (sharedGraphics), GUPPI fits his working memory to the card (smallStepFit), Hot experts on the card
-// (hotExperts), the second brain beside a job, Bob-Net spreading, and brains found only through Bob's catalogue.
+// graphics (sharedGraphics), reading the fit's plan before the weights load (step_fit.rs), the second brain's place, Bob-Net spreading, and brains found only through Bob's catalogue.
 
 use super::extras::{self as x, has, has_any, sv, Caps, Env, Speeds};
 use super::gguf;
@@ -80,6 +79,8 @@ pub struct Memory {
     /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
     /// the place of every other thread choice, as Node's role check comes first.
     pub beside_threads: Option<usize>,
+    /// The smaller reading steps brains needed before (step_fit.rs; Node's careData.stepFit).
+    pub step_fit: BTreeMap<String, Value>,
 }
 
 /// The Conductor's plan for this load.
@@ -100,6 +101,13 @@ pub struct Built {
     pub tune_env: Env,
     pub cond: Cond,
     pub gguf: PathBuf,
+    /// Hot experts' ranking for the engine (Node's hotEnv), passed only while the cache is on the command line.
+    pub hot_env: Env,
+    /// The logbook lines this load's choices call for (Node's this.log('engine', ...) while it builds).
+    pub notes: Vec<String>,
+    /// Whether GUPPI may fit the reading step after this load (step_fit.rs; Node's stepFitCan without the step set
+    /// by hand).
+    pub step_fit_can: bool,
 }
 
 /// A brain's files (resolve).
@@ -331,8 +339,6 @@ fn remove_pair(args: &mut Vec<String>, flag: &str) -> bool {
 pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Option<&str>, port: u16, exe: &Path, f: &Facts, mem: &Memory) -> Result<Built, String> {
     for (on, what) in [
         (is_true(&cfg["sharedGraphics"]), "brains on built-in graphics"),
-        (x::step_fit_on(cfg), "GUPPI fits his working memory to the card"),
-        (is_true(&cfg["hotExperts"]), "Hot experts on the card"),
     ] {
         if on {
             return Err(format!("not ported yet: {what}"));
@@ -458,6 +464,27 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
     let hand_step = has_any(&hand, &step_flags);
+    // Nov 27 GUPPI fits his working memory to the card (step_fit.rs): the smaller reading step this brain needed
+    // before. A step set by hand, or one GUPPI's Calibrate found for this brain (its profile's ubCap), wins.
+    let mut notes: Vec<String> = Vec::new();
+    let step_fit_can;
+    {
+        let by_hand = prof.as_ref().is_some_and(|p| p.ub_cap > 0.0) || tuned_step || hand_step;
+        let can = x::step_fit_on(cfg) && !cpu && mem.beside_threads.is_none() && !by_hand && !is_true(&cfg["sharedGraphics"]);
+        step_fit_can = can;
+        let asked = num(Some(&ctx_value(ctx, cfg)));
+        let sf = if can && asked > 0.0 { super::step_fit::step_for(&mem.step_fit, model, asked as u64, be, false) } else { None };
+        match sf {
+            Some(r) => {
+                let ub = r["ub"].as_f64().unwrap_or(512.0) as u64;
+                args = x::with_step(&args, ub);
+                notes.push(format!("{model}: reading step {ub}, because at a bigger step this brain's working memory didn't fit the card (GUPPI fits his working memory to the card)"));
+            }
+            // The engine prints the buffer sizes only from -lv 4, so a brain whose step isn't known yet loads with it.
+            None if can && !has_any(&args, &["-lv", "--verbosity", "--log-verbosity"]) => args.extend(sv(&["-lv", "4"])),
+            None => {}
+        }
+    }
     // The Conductor
     let mut cond = Cond::default();
     let card_bytes = x::card_gb(cfg) * 1024f64.powi(3);
@@ -540,6 +567,11 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     if build >= 4100 && !has(&args, "--no-webui") && !has(&args, "--webui") {
         args.push("--no-webui".into());
     }
+    // Nov 16 Hot experts on the card: Lamplight's expert cache, filled at load from this brain's profile (hot.rs).
+    let hot = super::hot::hot_args(cfg, model, &args, cpu || mem.beside_threads.is_some(), build, Some(&gguf_file));
+    args.extend(hot.args.iter().cloned());
+    notes.extend(super::hot::hot_line(model, &hot));
+    let hot_env = hot.env;
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
     let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {
@@ -569,7 +601,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
         }
     }
-    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone() });
+    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), hot_env: hot_env.clone(), notes: notes.clone(), step_fit_can });
     // Speculative decoding: MTP or a draft brain picked for this brain (the Lab), then the one draft for every brain.
     let tb = &lc["turbo"][model];
     // tb.max || 8, then whole numbers only (draftNumArgs)
@@ -672,6 +704,9 @@ pub fn start_env(cfg: &Value, model: &str, ctx: Option<u64>, built: &Built, card
         env.extend(x::copy_per_pass_env(cfg, be));
     }
     env.extend(built.tune_env.clone());
+    if has(args, "--moe-cache-mib") && built.hot_env.contains_key(x::RANKING_ENV) {
+        env.extend(built.hot_env.clone());
+    }
     let c = num(Some(&ctx_value(ctx, cfg)));
     env.extend(x::tiers_env(cfg, model, c, f.caps, args));
     env.extend(x::sink_env(cfg, model, c, f.caps, args));

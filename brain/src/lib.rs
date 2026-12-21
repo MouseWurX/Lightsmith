@@ -11,6 +11,7 @@ pub mod agent;
 pub mod app;
 pub mod brains;
 pub mod catalog;
+pub mod catalog_pages;
 pub mod chat_export;
 pub mod chat_writes;
 pub mod chats;
@@ -102,6 +103,7 @@ pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_view;
 pub mod memory;
+pub mod own_models;
 pub mod models;
 pub mod model_safety;
 pub mod painter;
@@ -829,6 +831,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-find", handle: catalog_pages::find },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-added/look", handle: catalog_pages::added },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-added/add", handle: catalog_pages::added },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/pick", handle: own_models::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/inspect", handle: own_models::inspect_route },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models", handle: own_models::add },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/remove", handle: own_models::remove },
     Route { group: "settings-writes", method: "POST", path: "/api/settings-undo", handle: settings_undo::post },
 ];
 

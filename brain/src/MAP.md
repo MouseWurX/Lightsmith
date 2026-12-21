@@ -156,6 +156,20 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 | `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
 
+## Models and engine leftovers (slice 12)
+
+| Where | What |
+|---|---|
+| `catalog_pages.rs` | Find more models (POST /api/catalog-find: Hugging Face or ModelScope search) and Add a model page (POST /api/catalog-added/look, /add: a page's .gguf files, one per quantization, pinned to its commit with size and sha256, saved in settings catalogAdded) |
+| `own_models.rs` | Models of your own: POST /api/own-models/pick (the system's file picker through `Outside`), /inspect, /api/own-models (add), /remove (the file is never touched; jobs using it are emptied) |
+| `shop.rs` `hf_token`, `with_hf_key`, `dest` | Gated models download with the saved HF_TOKEN, sent to huggingface.co only; ACE-Step's checkpoints go into its own folder; a model with no files says it comes only through Ollama |
+| `engine/hot.rs` | Hot experts on the card: `hot_args` (--moe-cache-mib, the cache share, -lv 4, the profile's ranking in LLAMA_MOE_CACHE_RANKING), the logbook lines, the engine's own words after a load |
+| `engine/step_fit.rs` | GUPPI fits his working memory to the card: the engine's buffer lines, the smaller step plan, the steps kept in engine-care<tag>.json; `engine/server.rs` `start` loads again at the smaller step after running out of card memory, and switches in place after a short load (POST /context) |
+| `engine/server.rs` `beside_place`, `read_card_now` | The second brain goes on the graphics card when the card isn't busy and has room (nvidia-smi), else the processor |
+
+Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downloads.rs`. Handoff:
+[docs/handoffs/models-engine-leftovers.md](../../docs/handoffs/models-engine-leftovers.md).
+
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 
 Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false switches it off). Details: [file_index/MAP.md](file_index/MAP.md).
