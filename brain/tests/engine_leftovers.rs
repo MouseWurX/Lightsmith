@@ -109,7 +109,9 @@ fn hot_experts_put_the_cache_on_the_command_line_and_the_profile_in_the_environm
     let id = lightsmith_brain::engine::hot::brain_id(&gguf);
     std::fs::write(dir.join("q-chat.json"), json!({ "stamp": { "kind": "chat", "fingerprint": "0123456789abcdef", "brain": id } }).to_string()).unwrap();
     let b = build(&cfg, &t.0, &Memory::default());
-    assert_eq!(b.hot_env["LLAMA_MOE_CACHE_RANKING"], dir.join("q-chat.ranking").to_string_lossy());
+    // Compare as paths: on Windows the separators differ between the two spellings.
+    let same = |a: &str, b: &std::path::Path| a.replace('\\', "/") == b.to_string_lossy().replace('\\', "/");
+    assert!(same(&b.hot_env["LLAMA_MOE_CACHE_RANKING"], &dir.join("q-chat.ranking")), "{:?}", b.hot_env);
     let env = start_env(&cfg, "q", None, &b, None, &Env::new(), &exe_path(&cfg, "linux"), &facts(&t.0));
     assert_eq!(env.get("LLAMA_MOE_CACHE_RANKING"), b.hot_env.get("LLAMA_MOE_CACHE_RANKING"));
     // On the processor there is no cache.
