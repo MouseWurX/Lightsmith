@@ -29,6 +29,7 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 const NOT_BOB: &[(&str, usize, &str)] = &[
     ("solo-high-improve", 3, "Bob stopped after one review and one improvement; Lightsmith reviews again"),
     ("solo-max-rounds", 4, "Bob went ahead after two plan checks; Lightsmith asks the model whether another round would help"),
+    ("seven-calls", 1, "Bob dropped the 7th call in a reply (handoffs issue 38); Lightsmith runs every call (unhobble rule 1; tests/live.rs every_call_in_a_reply_runs)"),
 ];
 
 /// Cases this replay can't rebuild, because their requests hold what the tools really did on the computer, which the

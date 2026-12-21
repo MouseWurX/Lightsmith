@@ -3884,7 +3884,9 @@ impl Driver for Live<'_> {
     fn answered(&mut self) -> Option<Value> {
         let env = self.env.clone();
         let items: Vec<Value> = self.receipt.iter().take(40).cloned().collect();
-        let receipt = (env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt")) && !items.is_empty()).then(|| json!(items));
+        // Bob's Dec 6 rule: a save outside the ticked folders (Skip approvals on) always shows on the receipt.
+        let outside = items.iter().any(|i| i["outside"] == json!(true));
+        let receipt = ((outside || env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt"))) && !items.is_empty()).then(|| json!(items));
         if let Some(r) = &receipt {
             self.emit(json!({ "type": "receipt", "items": r }));
         }

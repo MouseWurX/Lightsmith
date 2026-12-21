@@ -36,7 +36,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
 - [turn-setup-refusals.md](docs/handoffs/turn-setup-refusals.md): turn setup refusals lifted in the Rust brain (loop helpers off, long coder retries, NOT_OFFERED, thinking on every step, brain slots, fitCtx).
 - [mesh-settings.md](docs/handoffs/mesh-settings.md): Mesh (P2P Local Mesh, Bob's Bob-Net) settings (Settings, Devices) in the Rust brain; the routes that talk to other devices are next.
-- [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first), and the unhobbling audit (issue 38).
 - [forge-console.md](docs/handoffs/forge-console.md): the Forge console (/api/lab/console/*) in the Rust brain.
 - [session-pick-meaning.md](docs/handoffs/session-pick-meaning.md): Auto session (pick_session) and matching by meaning in the Rust brain (slice 8).
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
@@ -199,6 +199,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
+| `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

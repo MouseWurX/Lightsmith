@@ -158,7 +158,10 @@ pub const PROMISE_UNDONE_LINE: &str = "\n\n(I said I'd do that, but no tool ran,
 pub const REPEAT_STOP_LINE: &str = "(I asked for the same thing three times, so I've stopped. Could you point me at what I'm missing?)";
 pub const ANSWER_NOW_NUDGE: &str = "You have called the same tools with the same input several times; the results will not change. Answer now from the results above, with no more tool calls. Say plainly what you found and what you could not find.";
 pub const REPEATS_THEN_ANSWER: usize = 3;
-pub const MAX_CALLS_PER_REPLY: usize = 6;
+/// How many calls one reply may run. Bob ran 6 and dropped the rest (brain.js MAX_CALLS_PER_REPLY), which cut
+/// parallel work short (handoffs issue 38). Lightsmith runs every call a reply holds; this ceiling only stops a broken
+/// model that writes calls without end, and no real job comes near it.
+pub const MAX_CALLS_PER_REPLY: usize = 64;
 pub const STRIKES: usize = 5;
 
 /// brain.js repeatNote.

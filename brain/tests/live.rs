@@ -115,8 +115,9 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
 const REFUSED: &[(&str, &str)] = &[];
 
 /// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
-/// reasons and checks their first requests; done_loop.rs and the prompts tests check the loop itself).
-const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds"];
+/// reasons and checks their first requests; done_loop.rs, the prompts tests and every_call_in_a_reply_runs check what
+/// Lightsmith does instead).
+const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls"];
 
 /// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
 /// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
@@ -1646,7 +1647,7 @@ fn live_turns_match_node() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet; {} done differently on purpose", ran - REFUSED.len() - NOT_BOB.len(), files.len(), REFUSED.len(), NOT_BOB.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
 
@@ -1874,6 +1875,135 @@ fn a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits() {
     assert_eq!(log.matches("Use it only if it fits what Sam asked now").count() >= 1, true);
     let list = lightsmith_brain::agent::howtos::list(&home.data_dir, clock.load(Ordering::SeqCst));
     assert_eq!(list[0]["used"], json!(1), "its tools ran, so it counts as used");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Handoffs issue 38 (Bob's unhobbling audit): Bob ran at most 6 calls of a reply and dropped the rest. Lightsmith runs
+/// them all, so seven files asked for in one reply are seven files read, with no "Not run" note.
+#[test]
+fn every_call_in_a_reply_runs() {
+    let root = short_temp().join(format!("ls-seven-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["userName"] = json!("Sam");
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    for i in 1..=7 {
+        std::fs::write(home_dir.join(format!("inn/s{i}.md")), format!("Note {i}.")).unwrap();
+    }
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let calls: Vec<Value> = (1..=7).map(|i| json!({ "id": format!("call_{i}"), "name": "read_file", "arguments": { "path": format!("s{i}.md") } })).collect();
+    let m = mock(vec![json!({ "tool_calls": calls }), json!({ "content": "Read all seven." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let r = desk.chat(&json!({ "sessionId": "main", "text": "Read my seven notes", "effort": "low" }));
+    let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+    let (mut tools, mut done) = (Vec::new(), false);
+    let until = Instant::now() + Duration::from_secs(60);
+    while !done && Instant::now() < until {
+        let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+        if ev["type"] == "approval" {
+            desk.approve(&json!({ "id": ev["id"], "allow": true }));
+        }
+        if ev["type"] == "tool" {
+            tools.push(ev["summary"].as_str().unwrap_or("").to_string());
+        }
+        done = ev["type"] == "done" && ev["turnId"] == json!(id);
+    }
+    assert!(done, "the turn ends: {tools:?}");
+    assert_eq!(tools.len(), 7, "all seven calls ran: {tools:?}");
+    let log = m.log.lock().unwrap().join("\n");
+    assert!(log.contains("Note 7."), "the seventh file's text reaches the model");
+    assert!(!log.contains("Not run: 1 more call"), "no call is dropped");
+    let until = Instant::now() + Duration::from_secs(5);
+    while desk.busy() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Bob's Dec 6 rule (owner: "autonomy shouldn't ask for anything... if it works outside the allowed folders, we note it;
+/// any change should be revertable with the receipt system"): with Skip approvals on, a save outside the ticked folders
+/// goes ahead and shows on the receipt with its Undo. Lightsmith's own data folder stays closed.
+#[test]
+fn with_skip_approvals_on_a_save_outside_the_ticked_folders_goes_ahead_on_the_receipt() {
+    let root = short_temp().join(format!("ls-outside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("elsewhere")).unwrap();
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["userName"] = json!("Sam");
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    cfg["hands"] = json!({ "free": true });
+    cfg["readRoots"] = json!([home_dir.join("inn").display().to_string()]);
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let out = root.join("elsewhere/plan.txt");
+    let own = home.data_dir.join("notes-test.txt");
+    let write = |id: &str, p: &Path| json!({ "tool_calls": [{ "id": id, "name": "write_file", "arguments": { "path": p.display().to_string(), "content": "Plan." } }] });
+    let m = mock(vec![write("w1", &out), json!({ "content": "Saved it." }), write("w2", &own), json!({ "content": "Could not." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let run = |text: &str| -> (Vec<Value>, usize) {
+        let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+        let (mut receipts, mut cards, mut done) = (Vec::new(), 0, false);
+        let until = Instant::now() + Duration::from_secs(60);
+        while !done && Instant::now() < until {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["type"] == "approval" {
+                cards += 1;
+                desk.approve(&json!({ "id": ev["id"], "allow": true }));
+            }
+            if ev["type"] == "receipt" {
+                receipts.push(ev.clone());
+            }
+            done = ev["type"] == "done" && ev["turnId"] == json!(id);
+        }
+        assert!(done, "the turn ends");
+        let until = Instant::now() + Duration::from_secs(5);
+        while desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        (receipts, cards)
+    };
+    let (receipts, cards) = run("Save the plan in my elsewhere folder");
+    assert_eq!(cards, 0, "no card with Skip approvals on");
+    assert_eq!(std::fs::read_to_string(&out).unwrap_or_default(), "Plan.", "saved outside the ticked folders");
+    let item = &receipts.first().expect("a receipt, though Jobs' receipt is off")["items"][0];
+    assert_eq!((item["outside"].clone(), item["undo"].is_string()), (json!(true), true), "{item}");
+    run("Save a note in your own data folder");
+    assert!(!own.exists(), "Lightsmith's own data folder stays closed");
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
 }
