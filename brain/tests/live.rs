@@ -1901,7 +1901,7 @@ fn every_call_in_a_reply_runs() {
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
     let calls: Vec<Value> = (1..=7).map(|i| json!({ "id": format!("call_{i}"), "name": "read_file", "arguments": { "path": format!("s{i}.md") } })).collect();
     let m = mock(vec![json!({ "tool_calls": calls }), json!({ "content": "Read all seven." })], clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1963,7 +1963,7 @@ fn with_skip_approvals_on_a_save_outside_the_ticked_folders_goes_ahead_on_the_re
     let own = home.data_dir.join("notes-test.txt");
     let write = |id: &str, p: &Path| json!({ "tool_calls": [{ "id": id, "name": "write_file", "arguments": { "path": p.display().to_string(), "content": "Plan." } }] });
     let m = mock(vec![write("w1", &out), json!({ "content": "Saved it." }), write("w2", &own), json!({ "content": "Could not." })], clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {

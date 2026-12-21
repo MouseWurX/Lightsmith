@@ -110,7 +110,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | Path | What it is |
 |---|---|
 | `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
-| `app/src/host.rs` | Finds a running brain or starts Bob's brain program, and stops it on close. |
+| `app/src/host.rs` | Finds a running brain or starts bob-core `--window` (the Rust brain; no Node), and stops it on close. |
 | `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
 | `ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
 | `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
@@ -158,8 +158,8 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
 | `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
-| `core/src/proxy.rs` | Streams every other request to the Node brain and back (only while LIGHTSMITH_NODE=1). |
-| `core/src/relay.rs` | While the Rust agent answers /api/events, passes Node's reminder events on to the window. |
+| `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
+| `core/src/relay.rs` | With a Node brain behind it (`--brain PORT`, tests only), passes Node's reminder events on to the window while the Rust agent answers /api/events. |
 | `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
 
 ## Brain (`brain/`)

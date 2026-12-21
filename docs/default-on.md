@@ -13,9 +13,7 @@ its own switch said.
 
 | Switch | Call |
 |---|---|
-| Front door (`LIGHTSMITH_CORE`, `app/src/host.rs`) | **On now.** Off with `LIGHTSMITH_CORE=0`, and kept off while linked device access is on (bob-core listens on this computer only; the log says so). |
-| Rust groups Node has no routes for: `knowledge`, `lab-dials`, `lab-filter`, `serverless` | **On now** (`RUST_GROUPS`). They add pages; nothing Node answers changes hands. |
-| Every other group, chat (`agent`) included | **Waiting on one real check** (owner's pick on the card): one chat and one Lab job through the Rust brain on a real model. Then `all` becomes the default. |
+| The Rust brain (`app/src/host.rs`, bob-core `--window`) | **On, and the only brain** (Dec 21, owner's call: Rust brain only). Every route group, chat included, answers in Rust; Node is not started or shipped (docs/handoffs/rust-only.md). |
 
 ## Lightsmith's own switches
 

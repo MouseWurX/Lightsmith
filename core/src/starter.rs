@@ -9,36 +9,36 @@
 
 use lightsmith_brain::config::Machine;
 use lightsmith_brain::home_find::{self, Disk, Found};
+use lightsmith_brain::shell::window::{self, Line};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
-use std::io::{BufRead, Write};
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const TAG: &str = "\u{1}bob ";
 /// How long a question to the window waits for its answer (start-core.mjs makeBridge: 10 minutes).
 const ASK_WAIT: Duration = Duration::from_secs(600);
 
-/// The line to and from the window.
+/// The line to and from the window: the brain's own (lightsmith_brain::shell::window), so the first-run questions here
+/// and the routes that ask the window something (bring it to the front, restart, quit) share one id count, one writer
+/// and one reader of stdin.
 pub struct Bridge {
     /// Run when the window has gone, before the program ends: stops the engines the brain started.
     on_end: Mutex<Option<Box<dyn FnOnce() + Send>>>,
-    next: AtomicU64,
-    waiting: Mutex<HashMap<u64, Sender<Value>>>,
-    out: Mutex<Box<dyn Write + Send>>,
+    line: &'static Line,
 }
 
 impl Bridge {
-    pub fn new(out: Box<dyn Write + Send>) -> Arc<Bridge> {
-        Arc::new(Bridge { on_end: Mutex::new(None), next: AtomicU64::new(0), waiting: Mutex::new(HashMap::new()), out: Mutex::new(out) })
+    /// A line of its own (tests).
+    #[cfg(test)]
+    pub fn new(out: Box<dyn std::io::Write + Send>) -> Arc<Bridge> {
+        Arc::new(Bridge { on_end: Mutex::new(None), line: Box::leak(Box::new(Line::new(out))) })
     }
 
-    /// On this program's stdout, with stdin read in the background; stdin's end ends the program.
+    /// On this program's stdout (the brain's window line), with stdin read in the background; stdin's end ends the
+    /// program.
     pub fn on_stdio() -> Arc<Bridge> {
-        let b = Bridge::new(Box::new(std::io::stdout()));
+        let b = Arc::new(Bridge { on_end: Mutex::new(None), line: window::attach_stdout() });
         let b2 = b.clone();
         std::thread::spawn(move || {
             for line in std::io::stdin().lock().lines().map_while(Result::ok) {
@@ -58,30 +58,17 @@ impl Bridge {
     }
 
     pub fn tell(&self, v: Value) {
-        let mut o = self.out.lock().unwrap();
-        let _ = writeln!(o, "{TAG}{v}");
-        let _ = o.flush();
+        self.line.tell(&v);
     }
 
     /// Asks the window and waits for its answer ("" when none comes in time).
-    pub fn ask(&self, mut v: Value, wait: Duration) -> Value {
-        let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
-        let (tx, rx) = channel();
-        self.waiting.lock().unwrap().insert(id, tx);
-        v["id"] = json!(id);
-        self.tell(v);
-        let got = rx.recv_timeout(wait).unwrap_or(json!(""));
-        self.waiting.lock().unwrap().remove(&id);
-        got
+    pub fn ask(&self, v: Value, wait: Duration) -> Value {
+        self.line.ask(&v, wait).unwrap_or(json!(""))
     }
 
-    /// One line from the window: the answer to a question asked.
+    /// One line from the window: the answer to a question asked, here or by a route.
     pub fn answer(&self, line: &str) {
-        let Ok(m) = serde_json::from_str::<Value>(line) else { return };
-        let Some(id) = m.get("id").and_then(Value::as_u64) else { return };
-        if let Some(tx) = self.waiting.lock().unwrap().remove(&id) {
-            let _ = tx.send(m.get("value").cloned().unwrap_or(json!("")));
-        }
+        self.line.answer(line);
     }
 
     /// A message with up to two buttons: the index of the one pressed (0 when none was).
@@ -272,6 +259,7 @@ fn count_files(d: &Path) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[derive(Clone, Default)]
     struct Out(Arc<Mutex<Vec<u8>>>);
@@ -298,7 +286,7 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(5));
         };
-        let m: Value = serde_json::from_str(line.trim().strip_prefix(TAG).expect("tagged")).unwrap();
+        let m: Value = serde_json::from_str(line.trim().strip_prefix(window::TAG).expect("tagged")).unwrap();
         assert_eq!((m["do"].as_str(), m["buttons"].clone()), (Some("message"), json!(["Yes", "No"])));
         b.answer("not json");
         b.answer(&json!({ "id": m["id"], "value": 1 }).to_string());

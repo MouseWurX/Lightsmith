@@ -4,8 +4,9 @@
 //
 // The line is the one Bob Light's window program spoke (Bob's light/start-core.mjs, Lightsmith's app/src/host.rs): one
 // JSON object per line on the brain's standard output, after the tag "\u{1}bob ", and answers ({ id, value }) on its
-// standard input. Nothing is attached until `attach_stdio` is called by the program that runs the brain for a window
-// (bob-core, at the switch-over); until then every `tell` answers false, as Node finds no bobWindow or bobShell when
+// standard input. Nothing is attached until bob-core, started by the window (--window, core/src/starter.rs), calls
+// `attach_stdout` and passes each line it reads from standard input to `Line::answer` (one reader of standard input,
+// shared with the first-run questions); until then every `tell` answers false, as Node finds no bobWindow or bobShell when
 // it runs without Bob's own window, and the routes answer as Node does there.
 
 use crate::{Brain, Call, Reply};
@@ -82,6 +83,13 @@ pub fn attach_stdio() {
             l.listen(Box::new(std::io::BufReader::new(std::io::stdin())));
         }
     }
+}
+
+/// Attaches the window on this program's standard output only, for a program that reads standard input itself and
+/// passes the window's lines to `Line::answer` (bob-core's starter.rs). Later calls give the line already attached.
+pub fn attach_stdout() -> &'static Line {
+    let _ = LINE.set(Line::new(Box::new(std::io::stdout())));
+    LINE.get().expect("set above")
 }
 
 /// outside::Real's window: false when none is attached.
