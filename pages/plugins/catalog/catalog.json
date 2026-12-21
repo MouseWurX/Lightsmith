@@ -74,14 +74,14 @@
       "files": [
         {
           "path": "knowledge/mining.jsonl",
-          "sha256": "ff64606818a317e32afbc7394ec5e1a270551a3203bd5b67afbe51a91c37cb7e",
-          "size": 11626,
+          "sha256": "62885a8271cb8dc39fea0fec7c01dd0847437d0d35e5ae7e3f113c9eeb41cf08",
+          "size": 20719,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/mining.jsonl"
         },
         {
           "path": "knowledge/ships.jsonl",
-          "sha256": "f93a1d73ca81ef56f4054bed0f0a402fc1865aed94acdebbde6cf332ab08eef9",
-          "size": 130124,
+          "sha256": "b61fca5cbbc48b8ac0037bcff26a4eb596fc144def26bfb8ab82f8e68078dba7",
+          "size": 195566,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
         },
         {

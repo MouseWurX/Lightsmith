@@ -203,8 +203,14 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
 - Unproven in our lab, as we have yet to test: whether a passphrase written only to user.cfg is honoured (the first
   in-game try with one was refused; it worked after copying the game's own), callouts in the app against 5.0. Not
   yet checked in the app.
-- Next: when the device read is back, regenerate ships.jsonl with `--merge`, compare RS from `mining.json` with
-  StarStrings and set the page data's mining build, check the Game.log HUD texts, then the owner checks in game.
+- **Install read, 5.0.0** (Dec 21, project files tacco/sc5/out/): ships.jsonl regenerated with `--merge` (242
+  facts; crew, cargo, speeds and fuel from the game files, shields, hull, size and guns still the wiki's 4.10.3 and
+  each fact says so; 18 ships new in the files, liveries folded into their base name). The game files confirm all 26
+  ship-mining RS values; 5.0 adds 14 surface deposits with their own RS (1,600 to 2,142), shipped as knowledge facts
+  only and kept out of the RS decoder until seen in play (two of one collide with ship rocks, 2 x 1,600 = 3,200).
+  Game.log HUD lines in 5.0 end with ": " and still match.
+- Next: GPS from the game files (owner's pick, Dec 21), using the knowledge thread's install probe
+  (project files tacco/sc-install/probe-5.0.json). The owner checks TACCO and Game Macros in the app.
 
 ## Possible follow-ups
 

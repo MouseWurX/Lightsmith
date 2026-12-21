@@ -23,6 +23,7 @@ Star Citizen is a trademark of Cloud Imperium Rights LLC; this is an unofficial 
 
 import datetime
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -143,6 +144,17 @@ def newer(a, b):
     return key(a) > key(b)
 
 
+# The short maker names the game puts in front of a ship's name ("Anvil F8A Lightning"); the wiki leaves them out.
+MAKER_WORDS = {"aegis", "anvil", "aopoa", "argo", "banu", "c.o.", "crusader", "drake", "esperia", "gatac", "greycat",
+               "kruger", "misc", "mirai", "origin", "rsi", "tumbril", "vanduul", "consolidated"}
+
+
+def plain_name(name):
+    """ "Anvil F8A Lightning" -> "F8A Lightning"; a name without a maker word stays as it is."""
+    words = (name or "").split()
+    return " ".join(words[1:]) if len(words) > 1 and words[0].casefold() in MAKER_WORDS else (name or "")
+
+
 def differs(a, b):
     if a in (None, 0) or b in (None, 0):
         return False
@@ -151,7 +163,9 @@ def differs(a, b):
 
 def merge(wiki_rows, wiki_patch, wiki_date, inst_rows, inst_meta):
     """Facts from wiki rows checked against install rows. Returns (facts, report lines)."""
-    inst_patch = short_patch(inst_meta.get("game_version", ""))
+    version = inst_meta.get("game_version", "")
+    branch = re.search(r"sc-alpha-([0-9.]+)", version)  # "5.0.205.33738 (sc-alpha-5.0.0, ...)" -> the patch, 5.0.0
+    inst_patch = branch.group(1) if branch else short_patch(version)
     inst_date = (inst_meta.get("date") or "")[:10]
     by_class = {(r[0] or "").casefold(): r for r in inst_rows}
     wiki_names = {(r[1] or "").casefold() for r in wiki_rows}
@@ -178,13 +192,18 @@ def merge(wiki_rows, wiki_patch, wiki_date, inst_rows, inst_meta):
         if f:
             facts.append(f)
     if take:
-        for i in by_class.values():
-            if not i[1] or i[1].casefold() in wiki_names:
-                continue  # a variant the wiki already has under its plain name
+        seen = set()
+        # Shortest class first, so a base ship wins over its liveries and event copies of the same name.
+        for i in sorted(by_class.values(), key=lambda r: len(r[0] or "")):
+            name = plain_name(i[1])
+            if not name or name.casefold() in wiki_names or name.casefold() in seen:
+                continue  # a variant the wiki (or an earlier row) already has under its plain name
+            seen.add(name.casefold())
             row = list(i)
+            row[ROW.index("name")] = name
             row[ROW.index("status")] = "game files"
-            for f in ("shield", "hull", "length", "beam", "height"):
-                row[ROW.index(f)] = None  # the reader doesn't count these right yet
+            for f in ("shield", "hull", "length", "beam", "height", "size"):
+                row[ROW.index(f)] = None  # the reader doesn't count these right yet (size is a number there)
             f = fact(row, inst_patch, inst_date, INSTALL_SOURCE, INSTALL_LICENCE)
             if f:
                 facts.append(f)
