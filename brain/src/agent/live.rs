@@ -2942,18 +2942,23 @@ impl Live<'_> {
 
     /// The made event (made.js): saved files on a card in the chat, kept with the answer (brain-turns.js media).
     fn made(&mut self, items: Vec<Value>, show: bool) {
-        for x in &items {
+        self.made_note(&items);
+        let mut ev = json!({ "type": "made", "items": items });
+        if show {
+            ev["show"] = json!(true);
+        }
+        self.emit(ev);
+    }
+
+    /// The answer's media list and the ledger's outputs for a made event (sent already).
+    fn made_note(&mut self, items: &[Value]) {
+        for x in items {
             let url = x.get("url").cloned().unwrap_or(Value::Null);
             if js::truthy(Some(&url)) && !self.media.iter().any(|m| m["url"] == url) {
                 self.media.push(json!({ "type": "file", "kind": x["kind"], "url": url, "name": x["name"], "path": x["path"] }));
                 self.ledger.output("file", x["path"].as_str(), url.as_str(), None, (self.now)());
             }
         }
-        let mut ev = json!({ "type": "made", "items": items });
-        if show {
-            ev["show"] = json!(true);
-        }
-        self.emit(ev);
     }
 
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
@@ -2967,7 +2972,8 @@ impl Live<'_> {
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let emit_fn = self.emit;
         let emit = |ev: Value| {
-            if ["image", "video", "audio"].contains(&ev["type"].as_str().unwrap_or("")) {
+            // made: a copy kept in the type the ask named (save_as.rs through making.rs).
+            if ["image", "video", "audio", "made"].contains(&ev["type"].as_str().unwrap_or("")) {
                 caught.borrow_mut().push(ev.clone());
             }
             emit_fn(ev);
@@ -3003,10 +3009,20 @@ impl Live<'_> {
         };
         let made = super::making::run(&mk, name, args)?;
         for ev in caught.take() {
-            self.media_note(&ev, name);
+            if ev["type"] == "made" {
+                self.made_note(ev["items"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+            } else {
+                self.media_note(&ev, name);
+            }
         }
         Ok(match made {
             super::making::Made::Done(r) => r,
+            // A copy in the type the ask named needed FFmpeg (brain-tool-runs.js autoSaveAs): its card goes up, and the
+            // answer stays as it was.
+            super::making::Made::DoneOffer(r, key) => {
+                let _ = self.offer_setup(env, &json!({ "what": key }))?;
+                r
+            }
             super::making::Made::Offer(key) => {
                 let t = self.offer_setup(env, &json!({ "what": key }))?;
                 t.map(|t| super::making::nothing_saved(args, t))
@@ -3029,6 +3045,36 @@ impl Live<'_> {
                 Ok(super::making::nothing_saved(args, text))
             }
         })
+    }
+
+    /// save-as.js saveAsTool: a copy of something the app made in another file type; the original stays.
+    fn save_as(&mut self, env: &Env, args: &Value) -> Built<Result<String, String>> {
+        let mut n = js::trim(&js::string_or_empty(args.get("name"))).to_string();
+        let to = js::string_or_empty(args.get("format")).to_lowercase();
+        if n.is_empty() || super::jsre::test(r"^(?:the )?(?:last|latest|newest)\b", "i", &n) {
+            match super::save_as::last_made(env, &to) {
+                Some(last) => n = last,
+                None => return Ok(Ok(format!("There's nothing I made yet that can be saved as {}.", to.to_uppercase()))),
+            }
+        }
+        let office: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
+        let now = (self.now)();
+        let ox = super::office_hand::Ox::new(env, now, office, self.stop)?;
+        let (file, name, url, kind) = match super::save_as::save_as(&ox, &n, &to) {
+            Ok(super::save_as::Kept::Done { file, name, url, kind }) => (file, name, url, kind),
+            Ok(super::save_as::Kept::NeedFfmpeg) => return self.offer_setup(env, &json!({ "what": "ffmpeg" })),
+            Err(e) => return Ok(Err(e)),
+        };
+        self.made(vec![json!({ "kind": kind, "url": url, "name": name, "path": file })], false);
+        let _ = super::file_tools::made_add(env, &file, "save_as", &self.session, now);
+        let upper = to.to_uppercase();
+        if js::truthy(args.get("save_to")) {
+            let asked = js::string(args.get("save_to"));
+            let kept = super::making::keep_at_with(env, now, self.stop, &file, &asked)?;
+            return Ok(Ok(format!("{}\n(The {upper} copy is also in my folder: {file}; the original is kept.) Tell the user in one line, with the path from the first line.", super::making::saved_line(&asked, kept))));
+        }
+        let base = Path::new(&n).file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or(n.clone());
+        Ok(Ok(format!("Saved: {file}\n({base} as {upper}; the original is kept.) Tell the user in one line.")))
     }
 
     fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
@@ -4300,6 +4346,7 @@ impl Live<'_> {
             "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
             "pack_job" => super::packs_hand::job_run(&env, &args),
             n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
+            "save_as" => self.save_as(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),

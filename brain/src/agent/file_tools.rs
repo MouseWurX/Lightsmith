@@ -813,6 +813,13 @@ pub fn made_newest(env: &Env, kind: &str, since: i64) -> Option<String> {
     None
 }
 
+/// save-as.js saveAsTool's "last" (Made.list with a kind, the first, newest of the kinds): its path.
+pub fn made_last(env: &Env, kinds: &[&str]) -> Option<String> {
+    let mut rows = made_load(env);
+    rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    rows.into_iter().map(|x| x["path"].as_str().unwrap_or("").to_string()).find(|p| matches!(describe(env, p), Ok(Some(d)) if kinds.iter().any(|k| d["kind"] == *k)))
+}
+
 const KINDS: &[&str] = &["image", "video", "audio", "document", "model", "folder", "file"];
 
 /// made.js when: how long ago, in words.

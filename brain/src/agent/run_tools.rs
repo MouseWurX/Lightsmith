@@ -182,6 +182,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "browser_open" | "browser_read" | "browser_act" => super::browser_hand::summary(name, args),
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
         n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
+        "save_as" => super::save_as::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }

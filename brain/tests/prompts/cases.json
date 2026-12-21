@@ -9967,6 +9967,144 @@
           "content": "The tea memory is gone now."
         }
       ]
+    },
+    "save-as-named": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "noFfmpeg": true,
+      "turns": [
+        {
+          "text": "Paint a fox in the snow as a jpg.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "a red fox in the snow"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is your fox."
+        }
+      ]
+    },
+    "save-as-tool": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "painter": {
+          "engine": "sdcpp",
+          "sdcpp": {
+            "exe": "<NODE>",
+            "preArgs": [
+              "<FAKE>/fake-sd.mjs"
+            ],
+            "timeoutSeconds": 300,
+            "videoFormat": "webm",
+            "image": {
+              "diffusionModel": "<HOME>/home/painter-models/z-image.gguf",
+              "vae": "<HOME>/home/painter-models/ae.safetensors",
+              "steps": 8
+            },
+            "video": null,
+            "edit": null
+          }
+        }
+      },
+      "files": {
+        "painter-models/z-image.gguf": "GGUF",
+        "painter-models/ae.safetensors": "VAE"
+      },
+      "noFfmpeg": true,
+      "turns": [
+        {
+          "text": "Paint a fox in the snow.",
+          "effort": "low"
+        },
+        {
+          "text": "Keep it as a png, and put a copy in fox.jpg too. Then an mp3 of it.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_paint",
+              "name": "make_image",
+              "arguments": {
+                "prompt": "a red fox in the snow"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is your fox."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "save_as",
+              "arguments": {
+                "name": "last",
+                "format": "png",
+                "save_to": "fox.jpg"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "save_as",
+              "arguments": {
+                "name": "last",
+                "format": "mp3"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Kept it as a PNG; the JPG copy needs FFmpeg, and a picture can't be an MP3."
+        }
+      ]
     }
   }
 }

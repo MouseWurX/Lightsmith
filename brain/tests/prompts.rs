@@ -31,6 +31,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("make-image-shelf", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("make-image-attached", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("save-as-named", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("save-as-tool", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
