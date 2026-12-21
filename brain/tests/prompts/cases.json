@@ -11536,6 +11536,123 @@
           "content": "Costs: seeds 40, tools 60, hall 100. Total 200."
         }
       ]
+    },
+    "quick-cpu": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quickOnCpu": true,
+        "sessionBrains": {
+          "small": "gemma4:e4b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        }
+      ]
+    },
+    "quick-cpu-link": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "quickOnCpu": true,
+        "sessionBrains": {
+          "small": "gemma4:e4b"
+        }
+      },
+      "web": {
+        "https://lights.example/guide": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour lamp guide</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour lamp guide</h1><p>Main tip: trim the wick before you light the lamp.</p><p>Oil: use clean lamp oil, never petrol.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Check out https://lights.example/guide and tell me the main tip.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/guide"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The main tip is to trim the wick before you light the lamp."
+        }
+      ]
+    },
+    "qwen-presets": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "qwenPresets": {
+          "on": true,
+          "thinking": {
+            "temperature": 0.8,
+            "top_k": 30
+          },
+          "quick": {
+            "top_k": 40,
+            "presence_penalty": 1
+          },
+          "coding": {
+            "temperature": 0.5
+          }
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        },
+        {
+          "content": "Looks right."
+        }
+      ]
     }
   }
 }

@@ -71,6 +71,10 @@ pub trait Link: Send + Sync {
     }
     /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
     fn unload_all(&self) {}
+    /// About how many seconds loading `model` on the main server takes (llamacpp.js estimateLoad), when known.
+    fn estimate(&self, _model: &str) -> Option<u64> {
+        None
+    }
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -149,6 +153,9 @@ impl Link for EngineLink {
     }
     fn engine_notes(&self) -> Vec<String> {
         self.engines.main.take_notes()
+    }
+    fn estimate(&self, model: &str) -> Option<u64> {
+        Some(self.engines.main.estimate_load(&self.cfg, model))
     }
     fn unload_all(&self) {
         self.engines.main.stop();
@@ -1925,8 +1932,10 @@ impl Desk {
             None => (false, flow::session_low_ctx(cfg, &model)),
         };
         let ctx = flow::picked_ctx(cfg, &model).or(ctx);
-        if !keep && (cpu || !link.loaded(&model, ctx)) {
-            if !cpu {
+        let loaded = link.loaded(&model, ctx);
+        if !keep && (cpu || !loaded) {
+            // "Waking up..." only when the brain isn't held already (a processor brain is asked for again either way).
+            if !loaded {
                 self.set_state("waking", "Waking up...", Some(json!(model)), None);
                 self.inner.bus.send(json!({ "type": "brain" }));
             }
@@ -3713,7 +3722,7 @@ impl super::maker_hand::Talk for Live<'_> {
         let env = self.env.clone();
         let one_slot = env.as_ref().is_some_and(|e| super::request::one_slot(&e.cfg));
         let messages = [json!({ "role": "system", "content": system }), json!({ "role": "user", "content": user })];
-        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, lc: env.as_ref().and_then(|e| e.cfg.get("llamacpp")), one_slot })?;
+        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, lc: env.as_ref().and_then(|e| e.cfg.get("llamacpp")), presets: env.as_ref().and_then(|e| e.cfg.get("qwenPresets")), one_slot })?;
         // selftools.js reviews with chatOnce: nothing of the review streams into the chat.
         let was = std::mem::replace(&mut self.quiet, true);
         let reply = Driver::reply(self, &body, true);
@@ -3884,7 +3893,9 @@ impl Driver for Live<'_> {
     fn answered(&mut self) -> Option<Value> {
         let env = self.env.clone();
         let items: Vec<Value> = self.receipt.iter().take(40).cloned().collect();
-        let receipt = (env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt")) && !items.is_empty()).then(|| json!(items));
+        // Bob's Dec 6 rule: a save outside the ticked folders (Skip approvals on) always shows on the receipt.
+        let outside = items.iter().any(|i| i["outside"] == json!(true));
+        let receipt = ((outside || env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt"))) && !items.is_empty()).then(|| json!(items));
         if let Some(r) = &receipt {
             self.emit(json!({ "type": "receipt", "items": r }));
         }
@@ -3917,6 +3928,9 @@ impl Driver for Live<'_> {
         }
     }
 
+    fn load_secs(&self, model: &str) -> Option<u64> {
+        self.link.estimate(model)
+    }
     fn holds(&self, model: &str) -> bool {
         self.link.current().is_some_and(|(m, _)| m == model) || self.link.beside_current().is_some_and(|m| m == model)
     }
@@ -4263,6 +4277,23 @@ impl Driver for Live<'_> {
             Err(Fail::Lost(why)) => return super::stop_plainly(format!("The brain {model} stopped answering: {why}")),
             Err(Fail::Server(why)) => return super::stop_plainly(format!("The engine refused the request: {why}")),
         };
+        // llamacpp.js chatOnce (Bob's Nov 24 no-caps rule): thinking that went round in circles, with no answer and no
+        // call, is asked once more with thinking off and a note to answer now. No thinking budget cuts it short first.
+        let got = if got.looped && cloud.is_none() && js::trim(&got.content).is_empty() && got.calls.is_empty() && !got.reasoning.is_empty() {
+            let mut again = super::request::think_off(body);
+            if let Some(m) = again.get_mut("messages").and_then(Value::as_array_mut) {
+                m.push(json!({ "role": "system", "content": super::guards::THINK_LOOP_NOTE }));
+            }
+            let text = if fold { folded(&again) } else { serde_json::to_string(&again).unwrap_or_default() };
+            match stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think) {
+                Ok(g) => g,
+                Err(Fail::Stopped) => return unsupported("Stopped."),
+                Err(Fail::Lost(why)) => return super::stop_plainly(format!("The brain {model} stopped answering: {why}")),
+                Err(Fail::Server(why)) => return super::stop_plainly(format!("The engine refused the request: {why}")),
+            }
+        } else {
+            got
+        };
         // A call written as text (llamacpp.js textCalls, as Bob PR 489 hardened it): run it as a real call. A held reply
         // that holds none is shown now.
         let mut got = got;
@@ -4317,10 +4348,13 @@ impl Driver for Live<'_> {
                 calls.push(c);
             }
             msg["tool_calls"] = Value::Array(calls);
-        } else if got.finish == "length" {
-            // brain-prompting.js cutNote: the person is told the answer stopped at the length limit.
-            emit(json!({ "type": "correction", "text": super::guards::CUT_REPLY_NOTE }));
-            msg["correction"] = json!(super::guards::CUT_REPLY_NOTE);
+        }
+        // brain-prompting.js cutNote: the person is told the answer stopped at the length limit, or (said whether or
+        // not it held calls) that it kept repeating itself and was stopped.
+        let note = if got.looped { Some(super::guards::REPEAT_REPLY_NOTE) } else if got.finish == "length" && got.calls.is_empty() { Some(super::guards::CUT_REPLY_NOTE) } else { None };
+        if let Some(note) = note {
+            emit(json!({ "type": "correction", "text": note }));
+            msg["correction"] = json!(note);
         }
         Ok(msg)
     }
@@ -4701,7 +4735,7 @@ impl Live<'_> {
         let model = super::eyes::model(&env.cfg);
         let one_slot = super::request::one_slot(&env.cfg);
         let messages = [json!({ "role": "user", "content": question, "images": [b64] })];
-        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot, lc: env.cfg.get("llamacpp") };
+        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot, lc: env.cfg.get("llamacpp"), presets: env.cfg.get("qwenPresets") };
         let body = super::request::body(&ask).map_err(|e| format!("{e:?}"))?;
         let chat_model = self.model.clone();
         self.quiet = true;

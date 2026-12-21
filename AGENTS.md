@@ -84,6 +84,8 @@ you didn't measure.
   it on. Only two kinds stay off: a change still waiting on a real speed or quality
   result, and anything that spends money or sends data out. Anything off says why, in the code and in
   [docs/default-on.md](docs/default-on.md).
+- Don't port Bob's limits that stopped his runs (call caps, step limits, cards under Skip approvals): see
+  [docs/no-hobbles.md](docs/no-hobbles.md).
 - Lossy speed tricks only behind Turbo and its quality gate.
 - Lab changes merge without waiting for the owner's review when they work and a person can use them easily in the
   app (owner, 7 Dec 2026). Run Lab work, rentals included, through the app's own Lab tools, not side scripts.

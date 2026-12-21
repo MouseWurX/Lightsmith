@@ -56,6 +56,19 @@ pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lights
     brain.may_answer().then_some(r)
 }
 
+/// With no Node behind bob-core (--brain none, --window): what a request no Rust route answers gets. A passcode lock
+/// or people's profiles (Brain::may_answer) are Node's door, not ported yet, so they get a plain 503 that says so
+/// instead of an open door; anything else a plain 501 naming the route.
+pub fn not_here(ctx: &Ctx, method: &str, path: &str) -> Response<Body> {
+    if ctx.brain.as_ref().is_some_and(|b| !b.may_answer()) {
+        return json(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &serde_json::json!({ "error": "The passcode lock or people's profiles are on, and Lightsmith can't open them yet. Turn them off in Bob's Settings to use Lightsmith, or keep using Bob for now." }),
+        );
+    }
+    json(StatusCode::NOT_IMPLEMENTED, &serde_json::json!({ "error": format!("Not in Lightsmith yet: {method} {path}") }))
+}
+
 /// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).
 pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
     method == "GET" && path == "/api/events" && ctx.rust.iter().any(|g| g == "agent") && ctx.brain.as_ref().is_some_and(|b| b.may_answer())

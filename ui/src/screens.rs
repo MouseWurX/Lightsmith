@@ -13,10 +13,18 @@ pub const SECTIONS: [(&str, &str, &str); 13] = [
     ("general", "General", "settings"), ("appearance", "Appearance", "palette"), ("personalization", "Personalization", "user"),
     ("chat", "Chat", "talk"), ("models", "Models", "cube"), ("performance", "Performance", "chart"), ("agent", "Agent", "agents"),
     ("tools", "Tools and permissions", "hand"), ("voice", "Voice", "mic"), ("connectors", "Connectors", "puzzle"),
-    ("devices", "Devices", "screen"), ("data", "Data and privacy", "lock"), ("advanced", "Advanced", "code"),
+    ("devices", "Mesh", "screen"), ("data", "Data and privacy", "lock"), ("advanced", "Advanced", "code"),
 ];
 
 pub fn section_label(id: &str) -> &'static str { SECTIONS.iter().find(|s| s.0 == id).map(|s| s.1).unwrap_or("General") }
+
+/// The one line under a section's title, for a section whose name alone doesn't say what it is.
+pub fn section_description(id: &str) -> Option<&'static str> {
+    match id {
+        "devices" => Some("P2P Local Mesh: your phone and your other computers running Lightsmith, linked over Tailscale or your home network."),
+        _ => None,
+    }
+}
 
 /// Every setting, mapped from Bob's into the new sections with the new wording (settings-catalog.json).
 pub fn catalog() -> Value { serde_json::from_str(include_str!("../settings-catalog.json")).expect("settings-catalog.json is valid") }
@@ -183,6 +191,9 @@ impl Settings {
                     });
                 }
             });
+            if let Some(d) = section_description(&self.section).filter(|_| self.query.trim().is_empty()) {
+                ui.label(RichText::new(d).color(t.muted));
+            }
             ui.add_space(SPACE[3]);
             let rows: Vec<Value> = self.visible().into_iter().cloned().collect();
             ScrollArea::vertical().show(ui, |ui| {

@@ -59,6 +59,52 @@ pub struct Streamed {
     /// The model's reasoning, kept apart from the answer (`delta.reasoning_content`, or `delta.reasoning` from some
     /// services). Never part of `content`.
     pub reasoning: String,
+    /// Stopped here because the reply kept writing the same piece over and over (`repeating`).
+    pub looped: bool,
+    /// The last REPEAT_TAIL characters written (reasoning and answer) and how many came since the last check.
+    tail: String,
+    since: usize,
+}
+
+/// llamacpp.js (Bob's Nov 24 no-caps rule): what ends a runaway reply is the reply repeating itself, not a count. Every
+/// REPEAT_EVERY characters the last REPEAT_TAIL are checked for one piece written 8 or more times running at their
+/// end, 1,500 characters or more in all, and the reply is stopped there.
+const REPEAT_EVERY: usize = 2000;
+const REPEAT_TAIL: usize = 6000;
+
+/// llamacpp.js repeating: the text ends with one piece of 8 to 400 characters written 8 or more times running, 1,500
+/// characters or more in all (so a ruled line or a short repeated row isn't a loop).
+pub fn repeating(text: &str) -> bool {
+    let t: Vec<char> = text.trim_end().chars().collect();
+    if text.chars().count() < 400 {
+        return false;
+    }
+    for p in 8..=400.min(t.len() / 8) {
+        let unit = &t[t.len() - p..];
+        let mut k = 1;
+        while (k + 1) * p <= t.len() && &t[t.len() - (k + 1) * p..t.len() - k * p] == unit {
+            k += 1;
+        }
+        if k >= 8 && k * p >= 1500 {
+            return true;
+        }
+    }
+    false
+}
+
+/// Keeps the tail and says whether the reply has started repeating itself.
+fn note_written(out: &mut Streamed, more: &str) -> bool {
+    out.tail.push_str(more);
+    let n = out.tail.chars().count();
+    if n > REPEAT_TAIL {
+        out.tail = out.tail.chars().skip(n - REPEAT_TAIL).collect();
+    }
+    out.since += more.chars().count();
+    if out.since < REPEAT_EVERY {
+        return false;
+    }
+    out.since = 0;
+    repeating(&out.tail)
 }
 
 /// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
@@ -71,7 +117,12 @@ pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &
 pub fn chat_seen(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
     let mut out = Streamed::default();
     let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
-    let (status, text) = events(port, "/v1/chat/completions", body, wait, stop, &mut |line| sse_line(line, &mut out, &mut calls, on_content, on_reasoning))?;
+    let got = events(port, "/v1/chat/completions", body, wait, stop, &mut |line| sse_line(line, &mut out, &mut calls, on_content, on_reasoning));
+    // A reply stopped for repeating itself ends as one cut at the length limit, marked `looped`.
+    let (status, text) = match got {
+        Err(Fail::Stopped) if out.looped => (200, String::new()),
+        other => other?,
+    };
     if status != 200 {
         return Err(Fail::Server(format!("llama-server returned {status}: {}", crate::js::slice(&text, 300))));
     }
@@ -182,13 +233,22 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
         out.logprobs.extend(l.iter().cloned());
     }
     let d = ev.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+    let mut more = String::new();
     if let Some(r) = ["reasoning_content", "reasoning"].iter().find_map(|k| d.get(*k).and_then(Value::as_str)).filter(|r| !r.is_empty()) {
         out.reasoning.push_str(r);
         on_reasoning(r);
+        more.push_str(r);
     }
     if let Some(c) = d.get("content").and_then(Value::as_str).filter(|c| !c.is_empty()) {
         out.content.push_str(c);
         on_content(c);
+        more.push_str(c);
+    }
+    if !more.is_empty() && note_written(out, &more) {
+        out.looped = true;
+        out.done = true;
+        out.finish = "length".into();
+        return Err(Fail::Stopped);
     }
     for tc in d.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
         let i = tc.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(calls.len());
@@ -271,6 +331,29 @@ impl Dechunk {
 #[cfg(test)]
 mod tests {
     use super::Dechunk;
+
+    /// Bob's Nov 24 rule: a reply that writes one piece 8+ times running, 1,500+ characters, is stopped there and
+    /// marked; a ruled line or a short repeated row isn't a loop.
+    #[test]
+    fn a_reply_repeating_itself_is_stopped_and_marked() {
+        use super::{repeating, sse_line, Fail, Streamed};
+        let piece = "notice_board is the tool I need now. ";
+        assert!(repeating(&format!("Some start. {}", piece.repeat(60))));
+        assert!(!repeating(&format!("{}\n{}", "x".repeat(500), "-".repeat(200))), "a ruled line is under 1,500 characters");
+        assert!(!repeating(&format!("start {}", "| a | b |\n".repeat(20))), "a short table is under 1,500 characters");
+        let mut out = Streamed::default();
+        let mut calls = Vec::new();
+        let mut stopped = false;
+        for _ in 0..400 {
+            let line = format!("data: {}", serde_json::json!({ "choices": [{ "delta": { "content": piece } }] }));
+            if let Err(Fail::Stopped) = sse_line(&line, &mut out, &mut calls, &mut |_| {}, &mut |_| {}) {
+                stopped = true;
+                break;
+            }
+        }
+        assert!(stopped && out.looped && out.done && out.finish == "length");
+        assert!(out.content.len() < 6000, "stopped soon after it started repeating: {}", out.content.len());
+    }
 
     #[test]
     fn chunks_split_anywhere_read_whole() {

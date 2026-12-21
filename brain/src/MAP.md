@@ -52,6 +52,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_learn.rs` | The Learn tab's experiments, Guard rails practice's sandbox turn, and Learn > Lessons' Try it, done and reset (POST /api/lab/lessons/*). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
 | `lab_plus.rs` | My Lab's extras (items 101 to 112, POST /api/lab/plus/*): the three switches, the blind taste test, Check the judge first, Save a chat question, Run again, Before and after Teach it, the Safety check, Share and load a recipe, Clean a lesson set (MinHash repeats). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
 | `lab_watch.rs` | The Playground's fNRI (POST /api/lab/watch/*): scans of which experts, heads or neuron groups light for each skill on Brain Engine, again with experts off or dials set, blocks kept for training, the weight map and change map (GGUF block readers). Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
+| `lab_best.rs` | The Playground's Best answers (POST /api/lab/best/*): a bigger brain judges a smaller one's tries (or a checker marks short exact answers), the best answers and better-or-worse pairs are taught here with the Trainer pack (lab_teach.rs) or saved as a Forge plan, held-back questions asked before and after. Handoff: [docs/handoffs/lab-routes-rust.md](../../docs/handoffs/lab-routes-rust.md) |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
 | `lab_senses.rs` | Give it eyes / Give it ears: finding and attaching a reader |
 | `lab_turbo.rs` | The Playground's MTP page and its jobs |
@@ -60,7 +61,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 | `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`; My Lab's extras: `my_lab_extras, fnri_scans`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`; My Lab's extras: `my_lab_extras, fnri_scans, best_answers`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
@@ -80,7 +81,7 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `hands.rs` `post_packs`, `post_mytools`, `post_sandbox` | The Tools page's clicks on tool packs (add from a folder or .zip, switch, remove, Show code), on the Maker's tools (switch, Recently deleted, Show code) and Check the sandbox (hands-routes.js) |
 | `hands_routes.rs` | The Hands page's other clicks (hands-routes.js): POST /api/hands/settings (master switch, each Hand, hard limits, the folders ticked for chat, with pasted paths cleaned and non-folders named back), /stop (one running command, from anywhere), /undo (a file job), /recipes and /run-recipe, /mcp (add, paste a setup, switch, remove, Check; app keys locked in the box, never written plain) |
 | `window_routes.rs` | Window leftovers: GET /api/look (Lightsmith's own theme colours for the cube and Quick view), GET /api/downloads (the model shop's list), POST /api/pick-folder (the computer's own folder picker) |
-| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here. Saving a password, private link or key, the calendar test and the one-time downloads answer plainly that they aren't here yet |
+| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. The calendar test and the one-time downloads answer plainly that they aren't here yet |
 | `recycle.rs` `recycle_with` | Throwing things away without a Brain (the Files Hand): the computer and the way to PowerShell passed in |
 | `media_tags.rs` | Tags and names of music, video and photo files (media-tags.js): ID3, FLAC, Ogg and MP4 tags, the date a photo was taken, episode and film names; the chat's Sort and rename Hand (agent/sort_hand.rs) |
 | `data/win-offline.cs` | Bob's Windows sandbox program (an AppContainer with no network, the same file, credited in the commit), built with the C# compiler that comes with Windows the first time a command runs offline (agent/hands_run.rs) |
@@ -195,6 +196,12 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 
 Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downloads.rs`. Handoff:
 [docs/handoffs/models-engine-leftovers.md](../../docs/handoffs/models-engine-leftovers.md).
+
+## Home folder at start-up (`home_find.rs`)
+
+| File | What it holds |
+|---|---|
+| `home_find.rs` | Where your home folder is, as Bob's window found it (home.json beside the program or in appData/Bob, a home above the program, BOB_AGENT_DIR, the old default), which home.json to write, why a folder can't be a home, the first-run question's words, a new home's config.json. Used by bob-core `--window` (core/src/starter.rs). |
 
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 

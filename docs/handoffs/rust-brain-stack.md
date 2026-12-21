@@ -31,6 +31,13 @@ Merged from main at 47a3bdf, in this order: 140, 147, 148, 149, 150, 151, 152, 1
 - `Call` keeps `origin`, `hook_key` and `file_name`.
 - `check_settings` refusals: a refusal stays only where no slice ported it.
 
+## Second stack (PR 172 area, Dec 21)
+
+Merged from main at 1ad0fc5, in order: 166 (Mesh rename, 932ca96), 167 (More tools keys, 2e04792), 168 (Best
+answers, 750779d), 169 (Quick on CPU, e7a396f), 170 (Qwen presets by hand, 13da91a), 171 (switch-over, Node out,
+01e3c97). Each thread ran its own verify on that head. Conflicts: brain/tests/prompts/cases.json (key merge) and
+app/src/host.rs, where 171 removes the Node launch code that 166 only re-worded (171's removal kept).
+
 ## Where it stands
 
 See the pull request for the test run. Not yet checked in the app.

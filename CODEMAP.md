@@ -36,7 +36,8 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
 - [turn-setup-refusals.md](docs/handoffs/turn-setup-refusals.md): turn setup refusals lifted in the Rust brain (loop helpers off, long coder retries, NOT_OFFERED, thinking on every step, brain slots, fitCtx).
 - [mesh-settings.md](docs/handoffs/mesh-settings.md): Mesh (P2P Local Mesh, Bob's Bob-Net) settings (Settings, Devices) in the Rust brain; the routes that talk to other devices are next.
-- [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [rust-only.md](docs/handoffs/rust-only.md): Lightsmith on the Rust brain alone (the switch-over, slice 17; Node out of the kit, slice 18).
+- [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first), and the unhobbling audit (issue 38).
 - [forge-console.md](docs/handoffs/forge-console.md): the Forge console (/api/lab/console/*) in the Rust brain.
 - [session-pick-meaning.md](docs/handoffs/session-pick-meaning.md): Auto session (pick_session) and matching by meaning in the Rust brain (slice 8).
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
@@ -109,7 +110,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | Path | What it is |
 |---|---|
 | `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
-| `app/src/host.rs` | Finds a running brain or starts Bob's brain program, and stops it on close. |
+| `app/src/host.rs` | Finds a running brain or starts bob-core `--window` (the Rust brain; no Node), and stops it on close. |
 | `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
 | `ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
 | `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
@@ -154,10 +155,11 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 
 | Path | What it is |
 |---|---|
-| `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain. |
+| `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
+| `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
-| `core/src/proxy.rs` | Streams every other request to the brain and back. |
-| `core/src/relay.rs` | While the Rust agent answers /api/events, passes Node's reminder events on to the window. |
+| `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
+| `core/src/relay.rs` | With a Node brain behind it (`--brain PORT`, tests only), passes Node's reminder events on to the window while the Rust agent answers /api/events. |
 | `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
 
 ## Brain (`brain/`)
@@ -199,6 +201,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
+| `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

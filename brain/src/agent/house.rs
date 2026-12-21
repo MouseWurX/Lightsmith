@@ -220,6 +220,8 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
              "Second look: the $1 loads beside the main brain, on the processor, about $2. Reviews there are slower than on the graphics card."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
+            // flow.rs: Quick answers on CPU handing a message with a link to the main brain, in the app's own voice.
+            (r"This one has a link in it, so my main Brain takes it", "This one has a link in it, so the main brain takes it"),
             // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.
             (r"Cloud copies of you that ([^\n]*?) switched on \(use ask_cloud", "Cloud helpers $1 switched on (use ask_cloud"),
             (r"([:;] )([^\s=;:]+) = [^,;\n]*, running on ", "$1$2 runs on "),

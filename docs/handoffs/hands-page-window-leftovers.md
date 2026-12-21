@@ -33,6 +33,9 @@ against Bob 4ac3ae6, answers and the files each call writes match):
   Quick view, with Bob's theme ids read as the nearest of ours. System answers Dark (the brain can't see the
   computer's preference; the window can).
 - GET /api/downloads: the model shop's list.
+- More tools saves the email app password, a private calendar link and a service key through `Brain::save_key` (the
+  Safety slice's locked-store writer), in Bob's order and logbook words; removing a calendar, a service or the password
+  takes its key away. With locked secrets on and no box that opens, the save is refused in words and nothing is written.
 - POST /api/pick-folder: Windows' folder picker on top of the window, the Mac's "choose folder", zenity or kdialog.
 - GET and POST /api/more-tools: switches, email account details, calendars from a file, web services, page watches,
   watch hours, the email test, and what is ready here (Python, packages, word list, FFmpeg, picture reader, hearing).
@@ -50,12 +53,11 @@ Deliberate differences from Bob (parity `ignore` in brain/tests/cases.json says 
 ## Next step
 
 - More tools parts that answer plainly that they aren't here yet:
-  - saving the email app password, a private calendar link or a service key: waits on a Rust `saveKey` for the
-    locked store (secret-box.js), which the Safety slice (/api/secrets) needs too;
   - the calendar Test button;
   - Get Python, Get packages, Get the word list (the one-time downloads).
 - POST /api/hands/quick, /browser, /selftest, /pwned are still Node's; the window doesn't call them today.
-- Not yet checked in the app: press Browse in Settings, Projects on Windows, Mac and Linux, and tick a folder on the
+- Not yet checked in the app: save an email app password, a calendar link and a service key in More tools, then
+  read mail and a calendar from chat. Press Browse in Settings, Projects on Windows, Mac and Linux, and tick a folder on the
   Hands page, then use it from chat.
 
 ## What failed

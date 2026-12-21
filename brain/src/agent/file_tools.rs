@@ -86,10 +86,24 @@ fn may_change(env: &Env, file: &Path, script_msg: &str, outside: &str) -> Built<
     if BLOCKED_EXT.contains(&ext_of(file).as_str()) && !project_of(env, file) && !py {
         return Ok(Err(script_msg.into()));
     }
-    if !inside_any(&write_roots(env), file) && !py {
+    if !inside_any(&write_roots(env), file) && !py && !outside_ok(env, file) {
         return Ok(Err(outside.to_string()));
     }
     Ok(Ok(()))
+}
+
+/// tools.js outsideOk (Bob's Dec 6 rule, owner: "autonomy shouldn't ask for anything... if it works outside the allowed
+/// folders, we note it; any change should be revertable with the receipt system"): with Skip approvals on, a save
+/// outside the ticked folders goes ahead and always gets a receipt line with its Undo (job_helps::outside_write).
+/// Never Lightsmith's own program, its data folder or its settings files. Read-only projects, secrets and program
+/// files outside a project stay refused (the checks above).
+fn outside_ok(env: &Env, file: &Path) -> bool {
+    if !super::live::free_on(&env.cfg) {
+        return false;
+    }
+    let Some(m) = &env.machine else { return false };
+    let own = [m.app_dir.clone(), env.home.data_dir.clone(), env.home.config_file.clone(), env.home.settings_file()];
+    !own.iter().filter(|p| !p.as_os_str().is_empty()).any(|p| run_tools::is_inside(p, file))
 }
 
 /// Bob PR 489 (tools.js writeRoots): where write_file and edit_file may land, the read folders and the extra write
