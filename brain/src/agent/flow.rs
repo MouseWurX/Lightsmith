@@ -973,7 +973,7 @@ impl Turn<'_> {
                     let messages = [json!({ "role": "user", "content": pictures::EYES_ASK, "images": [pic] })];
                     self.driver.quiet(true);
                     self.driver.looking(Some(&js::string(r.get("name"))));
-                    let reply = self.send(&Ask { model: eyes, messages: &messages, tools: &[], loaded_ctx: None, think: Think::Own, lc: self.env.cfg.get("llamacpp"), coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
+                    let reply = self.send(&Ask { model: eyes, messages: &messages, tools: &[], loaded_ctx: None, think: Think::Own, lc: self.env.cfg.get("llamacpp"), presets: self.env.cfg.get("qwenPresets"), coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
                     self.driver.quiet(false);
                     self.driver.looking(None);
                     seen = js::trim(reply?["content"].as_str().unwrap_or("")).to_string();
@@ -1330,7 +1330,7 @@ impl Turn<'_> {
                 messages
             };
             self.driver.quiet(ctx.quiet);
-            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp") }, false);
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp"), presets: self.env.cfg.get("qwenPresets") }, false);
             self.driver.quiet(false);
             let mut reply = reply?;
             // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
@@ -2473,7 +2473,7 @@ impl Turn<'_> {
             // A review is all reviewing, so its steps after a look-up think too (as Bob's do).
             let think = if step > 0 && base_think != Think::Own && h != prompt::Hat::Reviewer { Think::Off } else { base_think };
             let loaded_ctx = self.driver.loaded_ctx(model, asked);
-            let reply = self.send(&Ask { model, messages: &view, tools, loaded_ctx, think, coding: h == prompt::Hat::Tinker, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp") }, true)?;
+            let reply = self.send(&Ask { model, messages: &view, tools, loaded_ctx, think, coding: h == prompt::Hat::Tinker, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp"), presets: self.env.cfg.get("qwenPresets") }, true)?;
             fin.push_str(reply["content"].as_str().unwrap_or(""));
             messages.push(reply.clone());
             let Some(calls) = calls_of(&reply).cloned() else { break };

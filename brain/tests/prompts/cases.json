@@ -11603,6 +11603,56 @@
           "content": "The main tip is to trim the wick before you light the lamp."
         }
       ]
+    },
+    "qwen-presets": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "qwenPresets": {
+          "on": true,
+          "thinking": {
+            "temperature": 0.8,
+            "top_k": 30
+          },
+          "quick": {
+            "top_k": 40,
+            "presence_penalty": 1
+          },
+          "coding": {
+            "temperature": 0.5
+          }
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        },
+        {
+          "content": "Looks right."
+        }
+      ]
     }
   }
 }

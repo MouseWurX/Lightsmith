@@ -244,7 +244,7 @@ fn brain_note(b: &Brain, cfg: &Value, facts: &Value) -> Result<(String, String),
         json!({ "role": "user", "content": format!("Here are the facts about this installation, including recent error lines from the logbook:\n\n{brief}\n\nWrite: 1) what you think is wrong, 2) what the agent should check or try first, 3) anything that looks fine and can be skipped.") }),
     ];
     let one_slot = crate::agent::request::one_slot(cfg);
-    let mut body = crate::agent::request::body(&crate::agent::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: ctx, think: crate::agent::request::Think::Off, coding: false, one_slot, lc: cfg.get("llamacpp") }).map_err(|u| u.0)?;
+    let mut body = crate::agent::request::body(&crate::agent::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: ctx, think: crate::agent::request::Think::Off, coding: false, one_slot, lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|u| u.0)?;
     body["stream"] = json!(false);
     let bytes = body.to_string().into_bytes();
     let mut r = crate::outside::Plain.send_web("POST", &format!("{base}/v1/chat/completions"), &[("Content-Type".into(), "application/json".into())], &bytes, &cut).map_err(|e| format!("the engine didn't answer ({e})"))?;
