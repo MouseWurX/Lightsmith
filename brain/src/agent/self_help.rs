@@ -362,7 +362,13 @@ mod tests {
         let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap().replace("\r\n", "\n")).unwrap();
         let mut n = 0;
         for c in g["settings"].as_array().unwrap() {
-            let (want, got) = (c["now"].as_str().unwrap(), settings_now(&c["cfg"]));
+            // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
+            let mut cfg = c["cfg"].clone();
+            if let Some(o) = cfg.as_object_mut() {
+                o.entry("editOwn").or_insert(serde_json::json!(false));
+                o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+            }
+            let (want, got) = (c["now"].as_str().unwrap(), settings_now(&cfg));
             for (i, (w, o)) in want.lines().zip(got.lines()).enumerate() {
                 assert_eq!(w, o, "settings {n}, line {i}");
             }
@@ -370,7 +376,12 @@ mod tests {
             n += 1;
         }
         for c in g["help"].as_array().unwrap() {
-            assert_eq!(c["answer"].as_str().unwrap(), bob_help(&c["cfg"], c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
+            let mut cfg = c["cfg"].clone();
+            if let Some(o) = cfg.as_object_mut() {
+                o.entry("editOwn").or_insert(serde_json::json!(false));
+                o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+            }
+            assert_eq!(c["answer"].as_str().unwrap(), bob_help(&cfg, c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
             n += 1;
         }
         assert!(n > 10);

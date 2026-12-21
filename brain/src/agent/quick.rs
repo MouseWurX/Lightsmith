@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn says_where_the_job_is() {
         let mut w = Watch::start("j", "What is 12 times 7, and then write a long poem about the sea.", "Normal", 0);
-        assert_eq!(status_line(&w, 0, 1000), "My big brain is on \"What is 12 times 7, and then write a long poem about the sea.\" (Normal session), under a minute in, no steps yet.");
+        assert_eq!(status_line(&w, 0, 1000), "My big brain is on \"What is 12 times 7, and then write a long poem about the se\u{2026}\" (Normal session), under a minute in, no steps yet.");
         w.step("calculate: 12*7", 10);
         assert!(status_line(&w, 1, 90_000).ends_with("2 minutes in, step 1; last step: calculate: 12*7, still going; a note is waiting for it."));
         w.result("Error: no sum");

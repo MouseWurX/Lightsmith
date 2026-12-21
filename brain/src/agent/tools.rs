@@ -894,6 +894,9 @@ mod tests {
         o.entry("userName").or_insert(json!("Sam"));
         o.entry("models").or_insert(json!({ "bob": "qwen3.6:27b" }));
         o.entry("projects").or_insert(json!({}));
+        // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
+        o.entry("editOwn").or_insert(json!(false));
+        o.entry("quickSeesJob").or_insert(json!(false));
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));
