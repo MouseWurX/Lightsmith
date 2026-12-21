@@ -238,6 +238,14 @@ pub fn judge_said(t: &str) -> &'static str {
     }
 }
 
+/// judgeTrust: the newest judge check of the brain `id`, for Best answers to show beside its scores.
+pub fn judge_trust(cfg: &Value, id: &str) -> Option<Value> {
+    match read_json(&taste_dir(cfg).join("judge.json"), json!([])) {
+        Value::Array(a) => a.into_iter().find(|x| x.pointer("/judge/id").and_then(Value::as_str) == Some(id)),
+        _ => None,
+    }
+}
+
 /// lab-plus-core.js judgeVerdict.
 pub fn judge_verdict(agree: usize, of: usize) -> Value {
     if of == 0 {
