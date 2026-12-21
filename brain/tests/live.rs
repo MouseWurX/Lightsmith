@@ -1815,7 +1815,7 @@ fn a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits() {
     replies.push(json!({ "content": "A poem about rain." }));
     replies.extend(job("3"));
     let m = mock(replies, clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), unloaded: Default::default() });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), unloaded: Default::default(), beside: Mutex::new(None) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
