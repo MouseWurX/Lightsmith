@@ -13,7 +13,7 @@ have been mapped so far; add your part when you change it.
 | Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
 | Train word table job card (runs on a rented card: stock file, full weights; or on this machine: student, teacher, count text, teacher engine options for Bob-Net; lessons or traces with the teacher data switch) and the held-out compare | src/tools/build/wordtable.rs `Table` | POST /api/lab/wordtable/plan, /api/lab/wordtable, /api/lab/wordtable/compare |
 | WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
-| Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
+| Forms drawn from a Models recipe spec: recipe state, settings (number, share, choice, switch, path), plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
 | Save result panel | src/tools/build/save.rs | /api/lab/save |
 | Cutting in steps, REAP, Q2_K and Q2_0 for odd shapes, bits by part, methods not here yet (`NOT_YET`), the hand-off of a cut recipe to the Forge | src/tools/build/squeeze.rs | (in the recipe) |
 

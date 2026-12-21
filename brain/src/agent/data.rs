@@ -1,16 +1,15 @@
 // data-query.js and charts.js: the query_data tool ("Let Bob ask questions of data files") and the make_chart tool
-// ("Let Bob draw charts from data"), More tools, both off by default. Ported: the file checks (fileProblem), the CSV
-// reader (the delimiter sniffed, RFC 4180 quotes, column names SQL can use, numbers read as numbers), the read-only
-// SQL check, the look at a CSV (its columns and first rows, as the table Node prints), and charts from a CSV's first
-// rows or a table given in the call (the Mermaid text, saved in the painter folder as saveDiagram does).
-//
-// Not ported yet, answered Unsupported by name: SQL itself (Node runs it on its own SQLite, node:sqlite), so a SQLite
-// database file, an `ask` with SQL and a chart with SQL wait for it. The chart's event for the chat window is the
-// agent's to send (run_tools returns the words only).
+// ("Let Bob draw charts from data"), More tools. Ported whole: the file checks (fileProblem), the CSV reader (the
+// delimiter sniffed, RFC 4180 quotes, column names SQL can use, numbers read as numbers), the read-only SQL check, the
+// look at a CSV or a SQLite database, the one SELECT asked of either, the card before a database file is opened (it can
+// hold saved passwords), and charts from a file, SQL or a table given in the call (the Mermaid text, saved in the
+// painter folder as saveDiagram does). Node runs SQL on its own SQLite (node:sqlite); this runs the same SQLite library
+// built in (rusqlite, bundled), with a CSV loaded into a table "data" in memory and a database file opened read-only.
+// The chart's event for the chat window is the agent's to send (run_tools returns the words only).
 
 use super::calc::{js_number, round_sig};
 use super::run_tools::{is_inside, is_sensitive};
-use super::{unsupported, Built, Env};
+use super::{Built, Env};
 use crate::js;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -282,27 +281,136 @@ pub struct Csv {
     pub rows: Vec<Row>,
 }
 
-/// openData for a CSV file (a database file is not ported yet).
-fn open_csv(path: &Path) -> Built<Result<Csv, String>> {
-    let shown = js::ps(path);
-    if is_db(&shown) {
-        return unsupported("SQLite database files (node:sqlite)");
-    }
+/// The CSV reader alone (csvDatabase before the table is made).
+fn read_csv(path: &Path) -> Result<Csv, String> {
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     if size > MAX_CSV {
-        return Ok(Err(format!("That file is {} MB; I take CSV files up to 100 MB.", js::round(size as f64 / 1048576.0))));
+        return Err(format!("That file is {} MB; I take CSV files up to 100 MB.", js::round(size as f64 / 1048576.0)));
     }
     let text = match std::fs::read(path) {
         Ok(b) => String::from_utf8_lossy(&b).into_owned(),
-        Err(e) => return Ok(Err(e.to_string())),
+        Err(e) => return Err(e.to_string()),
     };
     let grid = parse_csv(&text, None);
     if grid.is_empty() {
-        return Ok(Err("That file has no rows.".into()));
+        return Err("That file has no rows.".into());
     }
     let cols = column_names(&grid[0]);
     let rows = grid[1..].iter().map(|r| cols.iter().enumerate().map(|(i, c)| (c.clone(), as_value(r.get(i).map(String::as_str).unwrap_or("")))).collect()).collect();
-    Ok(Ok(Csv { cols, headers: grid[0].clone(), rows }))
+    Ok(Csv { cols, headers: grid[0].clone(), rows })
+}
+
+/// An open data file (openData): a CSV loaded into the table "data" in memory, or a database file opened read-only.
+pub struct Data {
+    db: rusqlite::Connection,
+    /// The CSV, when the file is one (its columns, headings and rows as read).
+    csv: Option<Csv>,
+    tables: Vec<String>,
+}
+
+/// SQLite's own message for an error, as node:sqlite gives it (e.message).
+fn sql_message(e: &rusqlite::Error) -> String {
+    match e {
+        rusqlite::Error::SqliteFailure(f, m) => m.clone().unwrap_or_else(|| f.to_string()),
+        rusqlite::Error::SqlInputError { msg, .. } => msg.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// One value as node:sqlite hands it to JavaScript: a number (INTEGER and REAL alike), text, null, or bytes (which
+/// String() writes as "0,255").
+fn cell_of(v: rusqlite::types::ValueRef<'_>) -> Cell {
+    use rusqlite::types::ValueRef;
+    match v {
+        ValueRef::Null => Cell::Null,
+        ValueRef::Integer(i) => Cell::Num(i as f64),
+        ValueRef::Real(f) => Cell::Num(f),
+        ValueRef::Text(t) => Cell::Text(String::from_utf8_lossy(t).into_owned()),
+        ValueRef::Blob(b) => Cell::Text(b.iter().map(u8::to_string).collect::<Vec<_>>().join(",")),
+    }
+}
+
+/// A JavaScript array index ("0", "12"): such keys come first in an object, in number order.
+fn index_key(k: &str) -> Option<u32> {
+    if k == "0" || (!k.is_empty() && !k.starts_with('0') && k.bytes().all(|b| b.is_ascii_digit())) {
+        k.parse::<u64>().ok().filter(|n| *n < u32::MAX as u64).map(|n| n as u32)
+    } else {
+        None
+    }
+}
+
+/// statement.all(): every row as a JavaScript object would hold it (a repeated column name keeps its first place and
+/// its last value; number-like names first).
+fn all_rows(db: &rusqlite::Connection, sql: &str) -> Result<Vec<Row>, String> {
+    let mut st = db.prepare(sql).map_err(|e| sql_message(&e))?;
+    let names: Vec<String> = st.column_names().map(|c| c.to_string()).collect();
+    let mut rows = st.query([]).map_err(|e| sql_message(&e))?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next().map_err(|e| sql_message(&e))? {
+        let mut row: Row = Vec::new();
+        for (i, n) in names.iter().enumerate() {
+            let v = cell_of(r.get_ref(i).map_err(|e| sql_message(&e))?);
+            match row.iter_mut().find(|(k, _)| k == n) {
+                Some(slot) => slot.1 = v,
+                None => row.push((n.clone(), v)),
+            }
+        }
+        if row.iter().any(|(k, _)| index_key(k).is_some()) {
+            let (mut nums, rest): (Row, Row) = row.into_iter().partition(|(k, _)| index_key(k).is_some());
+            nums.sort_by_key(|(k, _)| index_key(k));
+            nums.extend(rest);
+            row = nums;
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// openData: a database file read-only with its tables and views, or a CSV as the table "data".
+fn open_data(path: &Path) -> Result<Data, String> {
+    let shown = js::ps(path);
+    if is_db(&shown) {
+        use rusqlite::OpenFlags;
+        let db = rusqlite::Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|e| sql_message(&e))?;
+        let rows = all_rows(&db, "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")?;
+        let tables = rows.iter().map(|r| cell_text(get(r, "name"))).collect();
+        return Ok(Data { db, csv: None, tables });
+    }
+    let csv = read_csv(path)?;
+    let db = rusqlite::Connection::open_in_memory().map_err(|e| sql_message(&e))?;
+    let quoted: Vec<String> = csv.cols.iter().map(|c| format!("\"{c}\"")).collect();
+    db.execute_batch(&format!("CREATE TABLE data ({})", quoted.join(", "))).map_err(|e| sql_message(&e))?;
+    {
+        let tx = db.unchecked_transaction().map_err(|e| sql_message(&e))?;
+        let mut ins = tx.prepare(&format!("INSERT INTO data VALUES ({})", csv.cols.iter().map(|_| "?").collect::<Vec<_>>().join(", "))).map_err(|e| sql_message(&e))?;
+        for r in &csv.rows {
+            // node:sqlite binds every JavaScript number as a REAL.
+            let vals: Vec<rusqlite::types::Value> = r.iter().map(|(_, v)| match v {
+                Cell::Null => rusqlite::types::Value::Null,
+                Cell::Num(n) => rusqlite::types::Value::Real(*n),
+                Cell::Text(t) => rusqlite::types::Value::Text(t.clone()),
+            }).collect();
+            ins.execute(rusqlite::params_from_iter(vals)).map_err(|e| sql_message(&e))?;
+        }
+        drop(ins);
+        tx.commit().map_err(|e| sql_message(&e))?;
+    }
+    Ok(Data { db, csv: Some(csv), tables: vec!["data".into()] })
+}
+
+/// needsCard: a database file, with the "Keep secret files private" hard limit on.
+pub fn needs_card(env: &Env, file: Option<&Value>) -> bool {
+    is_db(&js::string_or_empty(file)) && crate::hands::limit_on(&env.cfg, "secrets")
+}
+
+/// dataTool's and chartTool's check: the card before a database file is opened (None when no card is needed).
+pub fn check(env: &Env, name: &str, args: &Value, on: bool) -> Built<Option<String>> {
+    let file = args.get("file");
+    if !on || (name == "make_chart" && !js::truthy(file)) || !file_problem(env, file)?.is_empty() || !needs_card(env, file) {
+        return Ok(None);
+    }
+    let what = if name == "make_chart" { "draw a chart" } else { "answer your question" };
+    Ok(Some(format!("Opening the database {}, read-only, to {what}. Database files can hold saved passwords, so this asks first.", base(&js::string(file)))))
 }
 
 /// toLocaleString('en') for a count.
@@ -331,25 +439,56 @@ pub fn query(env: &Env, args: &Value, on: bool) -> Built<Result<String, String>>
     let path = js::resolve(Path::new(&js::string(file)));
     let sql = args.get("sql");
     if args.get("action") == Some(&Value::String("ask".into())) && js::truthy(sql) {
-        if let Err(e) = read_only_sql(sql) {
-            return Ok(Err(e));
-        }
-        return unsupported("SQL on a data file (node:sqlite)");
+        let q = match read_only_sql(sql) {
+            Ok(q) => q,
+            Err(e) => return Ok(Err(e)),
+        };
+        let d = match open_data(&path) {
+            Ok(d) => d,
+            Err(e) => return Ok(Err(e)),
+        };
+        return Ok(match all_rows(&d.db, &q) {
+            Ok(rows) => Ok(format!("{} row{}:\n{}", rows.len(), if rows.len() == 1 { "" } else { "s" }, table(&rows, MAX_ROWS))),
+            Err(e) => {
+                let e = e.strip_prefix("SQLITE_ERROR:").map(|t| t.trim_start().to_string()).unwrap_or(e);
+                let cols = d.csv.as_ref().map(|c| format!(" (the table is \"data\"; columns: {})", c.cols.join(", "))).unwrap_or_default();
+                Err(format!("The query didn't work: {e}{cols}"))
+            }
+        });
     }
-    let d = match open_csv(&path)? {
+    let d = match open_data(&path) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
     };
-    let named: Vec<String> = d.cols.iter().enumerate().map(|(i, c)| {
-        let h = d.headers.get(i).cloned().unwrap_or_else(|| "undefined".into());
-        if *c == h {
-            c.clone()
-        } else {
-            format!("{c} = \"{}\"", js::slice(&h, 40))
-        }
-    }).collect();
-    let sample: Vec<Row> = d.rows.iter().take(5).cloned().collect();
-    Ok(Ok(format!("CSV with {} rows. Table: data. Columns (SQL name = heading): {}.\nFirst rows:\n{}", count_text(d.rows.len()), named.join(", "), table(&sample, MAX_ROWS))))
+    Ok(look_at(&d))
+}
+
+/// lookAt: a CSV's columns and first rows, or a database's tables with their columns and row counts.
+fn look_at(d: &Data) -> Result<String, String> {
+    if let Some(c) = &d.csv {
+        let named: Vec<String> = c.cols.iter().enumerate().map(|(i, col)| {
+            let h = c.headers.get(i).cloned().unwrap_or_else(|| "undefined".into());
+            if *col == h {
+                col.clone()
+            } else {
+                format!("{col} = \"{}\"", js::slice(&h, 40))
+            }
+        }).collect();
+        let sample = all_rows(&d.db, "SELECT * FROM data LIMIT 5")?;
+        return Ok(format!("CSV with {} rows. Table: data. Columns (SQL name = heading): {}.\nFirst rows:\n{}", count_text(c.rows.len()), named.join(", "), table(&sample, MAX_ROWS)));
+    }
+    let mut parts = Vec::new();
+    for t in d.tables.iter().take(30) {
+        let cols: Vec<String> = {
+            let mut st = d.db.prepare("SELECT name, type FROM pragma_table_info(?)").map_err(|e| sql_message(&e))?;
+            let rows = st.query_map([t], |r| Ok((r.get::<_, Option<String>>(0)?.unwrap_or_default(), r.get::<_, Option<String>>(1)?.unwrap_or_default()))).map_err(|e| sql_message(&e))?;
+            rows.filter_map(Result::ok).map(|(n, ty)| if ty.is_empty() { n } else { format!("{n} {ty}") }).collect()
+        };
+        let n = all_rows(&d.db, &format!("SELECT count(*) AS n FROM \"{}\"", t.replace('"', "\"\""))).ok().and_then(|r| r.into_iter().next()).map(|r| cell_text(get(&r, "n"))).unwrap_or_else(|| "?".into());
+        parts.push(format!("{t} ({n} rows): {}", cols.join(", ")));
+    }
+    let list = if parts.is_empty() { "(none)".to_string() } else { parts.join("\n") };
+    Ok(format!("SQLite database, opened read-only. Tables:\n{list}"))
 }
 
 pub fn query_summary(args: &Value) -> String {
@@ -492,17 +631,23 @@ pub fn chart(env: &Env, args: &Value, on: bool, now: i64, emit: Option<&dyn Fn(V
         if !problem.is_empty() {
             return Ok(Ok(problem));
         }
-        let d = match open_csv(&js::resolve(Path::new(&js::string(Some(f)))))? {
+        let d = match open_data(&js::resolve(Path::new(&js::string(Some(f))))) {
             Ok(d) => d,
             Err(e) => return Ok(Err(e)),
         };
-        if js::truthy(args.get("sql")) {
-            if let Err(e) = read_only_sql(args.get("sql")) {
-                return Ok(Err(e));
+        let q = if js::truthy(args.get("sql")) {
+            match read_only_sql(args.get("sql")) {
+                Ok(q) => Some(q),
+                Err(e) => return Ok(Err(e)),
             }
-            return unsupported("SQL on a data file (node:sqlite)");
+        } else {
+            None
+        };
+        let q = q.unwrap_or_else(|| format!("SELECT * FROM \"{}\" LIMIT {MAX_POINTS}", d.tables.first().map(String::as_str).unwrap_or("data").replace('"', "\"\"")));
+        match all_rows(&d.db, &q) {
+            Ok(r) => r,
+            Err(e) => return Ok(Err(e)),
         }
-        d.rows.into_iter().take(MAX_POINTS).collect::<Vec<_>>()
     } else if js::truthy(args.get("table")) {
         match rows_from_text(&js::string(args.get("table"))) {
             Ok(r) => r,

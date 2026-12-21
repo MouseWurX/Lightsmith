@@ -291,6 +291,11 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
             let text = if edits.len() > 1 { format!("Edit {} ({} changes)", file.display(), edits.len()) } else { format!("Edit {}", file.display()) };
             Ok(Ok(Some(Need { text, diff: Some(edits.iter().map(one).collect::<Vec<_>>().join("\n\n")) })))
         }
+        // data-query.js and charts.js: a database file can hold saved passwords, so it is opened only after an OK.
+        "query_data" | "make_chart" => {
+            let on = super::self_help::tool_on(&env.cfg, if name == "query_data" { "dataQuery" } else { "charts" });
+            Ok(Ok(super::data::check(env, name, args, on)?.map(Need::words)))
+        }
         other => unsupported(format!("the {other} tool's check")),
     }
 }
@@ -299,12 +304,13 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
 pub fn approval_group(name: &str) -> Option<&'static str> {
     match name {
         "write_file" | "edit_file" => Some("edit"),
+        "query_data" | "make_chart" => Some("query_data"),
         _ => None,
     }
 }
 
 pub fn has_check(name: &str) -> bool {
-    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic")
+    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic" | "query_data" | "make_chart")
 }
 
 /// tools.js uniquePath: name-2.ext, name-3.ext ... when the name is taken.
@@ -475,11 +481,12 @@ fn matcher(text: &str) -> Result<LineTest, String> {
 fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
     let projects: Vec<(String, String)> = env.cfg.get("projects").and_then(Value::as_object).into_iter().flatten().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
-    if !projects.is_empty() {
-        return unsupported("search_files with projects set up (the main project first)");
-    }
-    if arg(args, "project").is_some_and(|p| js::truthy(Some(p))) {
-        return Ok(Err("Unknown project. I know: ".into()));
+    let named = |k: &str| projects.iter().find(|(n, _)| n == k).map(|(_, p)| p.clone());
+    let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| js::string(Some(p)));
+    if let Some(p) = &project {
+        if named(p).is_none() {
+            return Ok(Err(format!("Unknown project. I know: {}", projects.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", "))));
+        }
     }
     let folder = arg(args, "folder").filter(|f| js::truthy(Some(f)));
     let mut roots = Vec::new();
@@ -496,6 +503,17 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             return Ok(Err(run_tools::SECRET_MSG.into()));
         }
         roots.push(dir);
+    } else if let Some(p) = &project {
+        roots.extend(named(p).map(PathBuf::from));
+    } else {
+        // 1.5.34: the main project (Settings, Projects) is searched first, then every project once.
+        let main = env.cfg.get("defaultProject").and_then(Value::as_str).and_then(named);
+        for r in main.into_iter().chain(projects.iter().map(|(_, p)| p.clone())).filter(|r| !r.is_empty()) {
+            let r = PathBuf::from(r);
+            if !roots.contains(&r) {
+                roots.push(r);
+            }
+        }
     }
     let text = match args.get("text") {
         None | Some(Value::Null) => String::new(),
@@ -752,10 +770,37 @@ pub fn made_paths(name: &str, text: &str) -> Vec<String> {
 
 /// made.js Made.add: the file goes on the list (newest first, at most 400) and the chat's card for it comes back.
 pub fn made_add(env: &Env, file: &str, tool: &str, chat: &str, now: i64) -> Built<Option<Value>> {
+    made_add_with(env, file, tool, chat, now, None)
+}
+
+/// made.js cleanSong: what a song's card shows (title, style, music or sound effect, lyrics), short plain text.
+fn clean_song(song: Option<&Value>) -> Option<Value> {
+    let s = song.filter(|v| v.is_object())?;
+    let line = |v: Option<&Value>, n: usize| {
+        let t: String = js::string_or_empty(v).chars().map(|c| if (c as u32) < 0x20 { ' ' } else { c }).collect();
+        js::slice(&t.split(js::is_js_space).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "), n)
+    };
+    let mut out = json!({ "title": line(s.get("title"), 80), "style": line(s.get("style"), 200), "sound": if s["sound"] == "sfx" { "sfx" } else { "music" } });
+    let lyrics: String = js::string_or_empty(s.get("lyrics")).replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| *c == '\t' || *c == '\n' || (*c as u32) >= 0x20).collect();
+    let lyrics = js::slice(js::trim(&lyrics), 4000);
+    if !lyrics.is_empty() {
+        out["lyrics"] = json!(lyrics);
+    }
+    (out["title"] != "" || out["style"] != "" || out.get("lyrics").is_some()).then_some(out)
+}
+
+/// made.js Made.add with a song's title, style and lyrics kept beside the file (its player in the chat).
+pub fn made_add_with(env: &Env, file: &str, tool: &str, chat: &str, now: i64, song: Option<Value>) -> Built<Option<Value>> {
     let Some(mut d) = describe(env, file)? else { return Ok(None) };
     let key = d["path"].as_str().unwrap_or("").to_lowercase();
     let mut list: Vec<Value> = made_load(env).into_iter().filter(|x| js::resolve(Path::new(x["path"].as_str().unwrap_or(""))).display().to_string().to_lowercase() != key).collect();
-    list.insert(0, json!({ "path": d["path"], "at": now, "tool": js::slice(tool, 40), "chat": js::slice(chat, 80) }));
+    let mut row = json!({ "path": d["path"], "at": now, "tool": js::slice(tool, 40), "chat": js::slice(chat, 80) });
+    let song = clean_song(song.as_ref());
+    if let Some(s) = &song {
+        row["song"] = s.clone();
+    }
+    list.insert(0, row);
+
     list.truncate(400);
     let f = made_file(env);
     if let Some(dir) = f.parent() {
@@ -764,14 +809,41 @@ pub fn made_add(env: &Env, file: &str, tool: &str, chat: &str, now: i64) -> Buil
     let _ = run_tools::save(&f, &json_spaced(&Value::Array(list), 1));
     d["at"] = json!(now);
     d["tool"] = json!(js::slice(tool, 40));
+    if let Some(t) = song.as_ref().map(|s| s["title"].clone()).filter(|t| t != "") {
+        d["title"] = t;
+        d["sound"] = song.as_ref().map(|s| s["sound"].clone()).unwrap_or(Value::Null);
+    }
     Ok(Some(d))
+}
+
+/// save-to.js newest (Made.list with a kind, the first three): the newest thing of this kind on the list made at
+/// `since` or later, by its path.
+pub fn made_newest(env: &Env, kind: &str, since: i64) -> Option<String> {
+    let mut rows = made_load(env);
+    rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let mut n = 0;
+    for x in rows {
+        let p = x["path"].as_str().unwrap_or("").to_string();
+        let Ok(Some(d)) = describe(env, &p) else { continue };
+        if d["kind"] != kind {
+            continue;
+        }
+        n += 1;
+        if n > 3 {
+            break;
+        }
+        if x["at"].as_f64().unwrap_or(0.0) >= since as f64 {
+            return Some(p);
+        }
+    }
+    None
 }
 
 const KINDS: &[&str] = &["image", "video", "audio", "document", "model", "folder", "file"];
 
 /// made.js when: how long ago, in words.
-fn when(now: i64, t: i64) -> String {
-    let m = ((now - t) as f64 / 60000.0).round() as i64;
+fn when(now: i64, t: f64) -> String {
+    let m = ((now as f64 - t) / 60000.0).round() as i64;
     if m < 2 {
         return "just now".into();
     }
@@ -782,7 +854,13 @@ fn when(now: i64, t: i64) -> String {
     if h < 24 {
         return format!("{h} hour{} ago", if h == 1 { "" } else { "s" });
     }
-    run_tools::ymd(t)
+    run_tools::ymd(t as i64)
+}
+
+/// Node's fs.statSync(p).mtimeMs: the last change in milliseconds, with its fraction.
+fn mtime_ms(p: &Path) -> Option<f64> {
+    let d = std::fs::metadata(p).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(d.as_secs() as f64 * 1000.0 + d.subsec_nanos() as f64 / 1e6)
 }
 
 /// show_made's summary.
@@ -816,11 +894,6 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
     let count = js::number(arg(args, "count"));
     let count = if count.is_nan() || count == 0.0 { 1 } else { count.clamp(1.0, 6.0) as usize };
     let q = text_of(arg(args, "name").filter(|v| js::truthy(Some(v))));
-    // The painter folder's own pictures that the list doesn't know yet.
-    let own = cfg_path(env, "defaultPainterDir");
-    if std::fs::read_dir(&own).is_ok_and(|mut r| r.next().is_some()) {
-        return unsupported("show_made with pictures in Bob's painter folder (the list adds them from the folder)");
-    }
     let mut rows: Vec<Value> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for x in made_load(env) {
@@ -830,6 +903,26 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         }
         seen.push(key);
         rows.push(x);
+    }
+    // Pictures, clips and sounds in the painter folder that the list doesn't know about yet (Bob's own folder only:
+    // a folder picked for saving can hold the user's own files). Dated by the file's last change.
+    let own_dir = env.cfg.get("defaultPainterDir").filter(|v| js::truthy(Some(v))).or_else(|| env.cfg.get("painterDir")).and_then(Value::as_str).unwrap_or("");
+    if !own_dir.is_empty() {
+        let mut names: Vec<String> = std::fs::read_dir(own_dir).map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+        names.sort(); // readdir order (sorted on the systems Bob runs on)
+        for n in names {
+            if !jsre::test(r"\.(png|jpe?g|webp|gif|mp4|webm|mov|wav|mp3|ogg|flac|m4a|stl|glb)$", "i", &n) {
+                continue;
+            }
+            let p = Path::new(own_dir).join(&n);
+            let key = js::resolve(&p).display().to_string().to_lowercase();
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            let Some(at) = mtime_ms(&p) else { continue };
+            rows.push(json!({ "path": p.display().to_string(), "at": crate::chats::js::num_value(at), "tool": "painter" }));
+        }
     }
     rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
@@ -847,11 +940,13 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         if !kind.is_empty() && d["kind"] != kind.as_str() {
             continue;
         }
-        if x.get("song").is_some() {
-            return unsupported("show_made on a song or sound with its title");
-        }
         d["at"] = x["at"].clone();
         d["tool"] = json!(x["tool"].as_str().unwrap_or(""));
+        // A song or sound keeps its title for its player in the chat (made.js view, 1.5.41).
+        if let Some(t) = x.pointer("/song/title").filter(|t| js::truthy(Some(t))) {
+            d["title"] = t.clone();
+            d["sound"] = x.pointer("/song/sound").cloned().unwrap_or(Value::Null);
+        }
         items.push(d);
     }
     if items.is_empty() {
@@ -864,7 +959,7 @@ pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>
         let named = if q.is_empty() { String::new() } else { format!(" with \"{q}\" in the name") };
         return Ok((format!("Nothing like that made yet{what}{named}. Say so plainly."), items));
     }
-    let list: Vec<String> = items.iter().map(|x| format!("{} ({})", x["name"].as_str().unwrap_or(""), when(now, x["at"].as_i64().unwrap_or(0)))).collect();
+    let list: Vec<String> = items.iter().map(|x| format!("{} ({})", x["name"].as_str().unwrap_or(""), when(now, x["at"].as_f64().unwrap_or(0.0)))).collect();
     Ok((format!("Shown to {} in the chat and the side panel: {}. Say in one short line what it is; don't paste paths or links.", super::who(&env.cfg), list.join("; ")), items))
 }
 

@@ -1,0 +1,145 @@
+[
+ {
+  "name": "daily on set days until a date",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Walk\r\nDTSTART:20261130T070000Z\r\nDTEND:20261130T073000Z\r\nRRULE:FREQ=DAILY;BYDAY=MO,WE,FR;UNTIL=20261211\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 5,
+  "said": "Wednesday, December 2:\n- 7:00 a.m. to 7:30 a.m.: Walk [Home]\nFriday, December 4:\n- 7:00 a.m. to 7:30 a.m.: Walk [Home]\nMonday, December 7:\n- 7:00 a.m. to 7:30 a.m.: Walk [Home]\nWednesday, December 9:\n- 7:00 a.m. to 7:30 a.m.: Walk [Home]\nFriday, December 11:\n- 7:00 a.m. to 7:30 a.m.: Walk [Home]"
+ },
+ {
+  "name": "daily every third day, five times",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Water the plants\r\nDTSTART:20261201T080000Z\r\nRRULE:FREQ=DAILY;INTERVAL=3;COUNT=5\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 5,
+  "said": "Tuesday, December 1:\n- 8:00 a.m.: Water the plants [Home]\nFriday, December 4:\n- 8:00 a.m.: Water the plants [Home]\nMonday, December 7:\n- 8:00 a.m.: Water the plants [Home]\nThursday, December 10:\n- 8:00 a.m.: Water the plants [Home]\nSunday, December 13:\n- 8:00 a.m.: Water the plants [Home]"
+ },
+ {
+  "name": "weekly every other week with an all-day skip",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Choir\r\nDTSTART:20261102T190000Z\r\nDURATION:PT2H\r\nRRULE:FREQ=WEEKLY;INTERVAL=2\r\nEXDATE;VALUE=DATE:20261214\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1793491200000,
+  "to": 1798675200000,
+  "count": 4,
+  "said": "Monday, November 2:\n- 7:00 p.m. to 9:00 p.m.: Choir [Home]\nMonday, November 16:\n- 7:00 p.m. to 9:00 p.m.: Choir [Home]\nMonday, November 30:\n- 7:00 p.m. to 9:00 p.m.: Choir [Home]\nMonday, December 28:\n- 7:00 p.m. to 9:00 p.m.: Choir [Home]"
+ },
+ {
+  "name": "monthly on the last Friday and the second Tuesday",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Book club\r\nDTSTART:20261009T180000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=-1FR,2TU\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1790812800000,
+  "to": 1801180800000,
+  "count": 7,
+  "said": "Tuesday, October 13:\n- 6:00 p.m.: Book club [Home]\nFriday, October 30:\n- 6:00 p.m.: Book club [Home]\nTuesday, November 10:\n- 6:00 p.m.: Book club [Home]\nFriday, November 27:\n- 6:00 p.m.: Book club [Home]\nTuesday, December 8:\n- 6:00 p.m.: Book club [Home]\nFriday, December 25:\n- 6:00 p.m.: Book club [Home]\nTuesday, January 12:\n- 6:00 p.m.: Book club [Home]"
+ },
+ {
+  "name": "monthly on the 31st, the 15th and the last day",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Bills\r\nDTSTART:20261031T090000Z\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=31\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Pay\r\nDTSTART:20261015T090000Z\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=15,-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1790812800000,
+  "to": 1803772800000,
+  "count": 12,
+  "said": "Thursday, October 15:\n- 9:00 a.m.: Pay [Home]\nSaturday, October 31:\n- 9:00 a.m.: Bills [Home]\n- 9:00 a.m.: Pay [Home]\nSunday, November 15:\n- 9:00 a.m.: Pay [Home]\nMonday, November 30:\n- 9:00 a.m.: Pay [Home]\nTuesday, December 15:\n- 9:00 a.m.: Pay [Home]\nThursday, December 31:\n- 9:00 a.m.: Bills [Home]\n- 9:00 a.m.: Pay [Home]\nFriday, January 15:\n- 9:00 a.m.: Pay [Home]\nSunday, January 31:\n- 9:00 a.m.: Bills [Home]\n- 9:00 a.m.: Pay [Home]\nMonday, February 15:\n- 9:00 a.m.: Pay [Home]"
+ },
+ {
+  "name": "yearly on the 29th of February",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Leap day party\r\nDTSTART;VALUE=DATE:20240229\r\nRRULE:FREQ=YEARLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1798761600000,
+  "to": 1902441600000,
+  "count": 1,
+  "said": "Tuesday, February 29:\n- all day: Leap day party [Home]"
+ },
+ {
+  "name": "durations, long and backwards",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Away\r\nDTSTART:20261201T000000Z\r\nDURATION:P1W2D\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Backwards\r\nDTSTART:20261202T100000Z\r\nDURATION:-PT1H\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nSUMMARY:Ends first\r\nDTSTART:20261203T100000Z\r\nDTEND:20261203T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 3,
+  "said": "Tuesday, December 1:\n- 12:00 a.m. to 12:00 a.m.: Away [Home]\nWednesday, December 2:\n- 10:00 a.m.: Backwards [Home]\nThursday, December 3:\n- 10:00 a.m.: Ends first [Home]"
+ },
+ {
+  "name": "all-day events, one day and three",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261225\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Trip\r\nDTSTART;VALUE=DATE:20261222\r\nDTEND;VALUE=DATE:20261225\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1797724800000,
+  "to": 1798588800000,
+  "count": 2,
+  "said": "Tuesday, December 22:\n- all day: Trip [Home]\nFriday, December 25:\n- all day: Holiday [Home]"
+ },
+ {
+  "name": "a moved one with no UID",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Lesson\r\nDTSTART:20261201T150000Z\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Lesson (later)\r\nRECURRENCE-ID:20261208T150000Z\r\nDTSTART:20261208T170000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 3,
+  "said": "Tuesday, December 1:\n- 3:00 p.m.: Lesson [Home]\nTuesday, December 8:\n- 5:00 p.m.: Lesson (later) [Home]\nTuesday, December 15:\n- 3:00 p.m.: Lesson [Home]"
+ },
+ {
+  "name": "lower case, zones by name, quoted and Windows",
+  "ics": "BEGIN:VCALENDAR\r\nbegin:vevent\r\nuid:a\r\nsummary:Quiet\r\ndtstart;tzid=utc:20261201T120000\r\nend:vevent\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Call\r\nDTSTART;TZID=\"Etc/UTC\":20261201T130000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nSUMMARY:Outlook\r\nDTSTART;TZID=UTC:20261201T140000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 3,
+  "said": "Tuesday, December 1:\n- 12:00 p.m.: Quiet [Home]\n- 1:00 p.m.: Call [Home]\n- 2:00 p.m.: Outlook [Home]"
+ },
+ {
+  "name": "a frequency that is not worked out",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Hourly\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=HOURLY;COUNT=5\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 1,
+  "said": "Tuesday, December 1:\n- 10:00 a.m.: Hourly [Home]"
+ },
+ {
+  "name": "an end before the start, and a count spent on skips",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Never\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;UNTIL=20261130T000000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Thrice\r\nDTSTART:20261201T110000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEXDATE:20261201T110000Z,20261202T110000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 1,
+  "said": "Thursday, December 3:\n- 11:00 a.m.: Thrice [Home]"
+ },
+ {
+  "name": "one that began before the span",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Overnight\r\nDTSTART:20261130T220000Z\r\nDTEND:20261201T020000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Done before\r\nDTSTART:20261130T200000Z\r\nDTEND:20261201T000000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 1,
+  "said": "Monday, November 30:\n- 10:00 p.m. to 2:00 a.m.: Overnight [Home]"
+ },
+ {
+  "name": "every day for two years: the first 300",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Pills\r\nDTSTART:20260101T080000Z\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Stretch\r\nDTSTART:20260101T070000Z\r\nRRULE:FREQ=DAILY;INTERVAL=2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1767225600000,
+  "to": 1836345600000,
+  "count": 300,
+  "said": "Thursday, January 1:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, January 2:\n- 8:00 a.m.: Pills [Home]\nSaturday, January 3:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, January 4:\n- 8:00 a.m.: Pills [Home]\nMonday, January 5:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, January 6:\n- 8:00 a.m.: Pills [Home]\nWednesday, January 7:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, January 8:\n- 8:00 a.m.: Pills [Home]\nFriday, January 9:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, January 10:\n- 8:00 a.m.: Pills [Home]\nSunday, January 11:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, January 12:\n- 8:00 a.m.: Pills [Home]\nTuesday, January 13:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, January 14:\n- 8:00 a.m.: Pills [Home]\nThursday, January 15:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, January 16:\n- 8:00 a.m.: Pills [Home]\nSaturday, January 17:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, January 18:\n- 8:00 a.m.: Pills [Home]\nMonday, January 19:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, January 20:\n- 8:00 a.m.: Pills [Home]\nWednesday, January 21:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, January 22:\n- 8:00 a.m.: Pills [Home]\nFriday, January 23:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, January 24:\n- 8:00 a.m.: Pills [Home]\nSunday, January 25:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, January 26:\n- 8:00 a.m.: Pills [Home]\nTuesday, January 27:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, January 28:\n- 8:00 a.m.: Pills [Home]\nThursday, January 29:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, January 30:\n- 8:00 a.m.: Pills [Home]\nSaturday, January 31:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, February 1:\n- 8:00 a.m.: Pills [Home]\nMonday, February 2:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, February 3:\n- 8:00 a.m.: Pills [Home]\nWednesday, February 4:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, February 5:\n- 8:00 a.m.: Pills [Home]\nFriday, February 6:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, February 7:\n- 8:00 a.m.: Pills [Home]\nSunday, February 8:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, February 9:\n- 8:00 a.m.: Pills [Home]\nTuesday, February 10:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, February 11:\n- 8:00 a.m.: Pills [Home]\nThursday, February 12:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, February 13:\n- 8:00 a.m.: Pills [Home]\nSaturday, February 14:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, February 15:\n- 8:00 a.m.: Pills [Home]\nMonday, February 16:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, February 17:\n- 8:00 a.m.: Pills [Home]\nWednesday, February 18:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, February 19:\n- 8:00 a.m.: Pills [Home]\nFriday, February 20:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, February 21:\n- 8:00 a.m.: Pills [Home]\nSunday, February 22:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, February 23:\n- 8:00 a.m.: Pills [Home]\nTuesday, February 24:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, February 25:\n- 8:00 a.m.: Pills [Home]\nThursday, February 26:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, February 27:\n- 8:00 a.m.: Pills [Home]\nSaturday, February 28:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, March 1:\n- 8:00 a.m.: Pills [Home]\nMonday, March 2:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, March 3:\n- 8:00 a.m.: Pills [Home]\nWednesday, March 4:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, March 5:\n- 8:00 a.m.: Pills [Home]\nFriday, March 6:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, March 7:\n- 8:00 a.m.: Pills [Home]\nSunday, March 8:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, March 9:\n- 8:00 a.m.: Pills [Home]\nTuesday, March 10:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, March 11:\n- 8:00 a.m.: Pills [Home]\nThursday, March 12:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, March 13:\n- 8:00 a.m.: Pills [Home]\nSaturday, March 14:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, March 15:\n- 8:00 a.m.: Pills [Home]\nMonday, March 16:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, March 17:\n- 8:00 a.m.: Pills [Home]\nWednesday, March 18:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, March 19:\n- 8:00 a.m.: Pills [Home]\nFriday, March 20:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, March 21:\n- 8:00 a.m.: Pills [Home]\nSunday, March 22:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, March 23:\n- 8:00 a.m.: Pills [Home]\nTuesday, March 24:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, March 25:\n- 8:00 a.m.: Pills [Home]\nThursday, March 26:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, March 27:\n- 8:00 a.m.: Pills [Home]\nSaturday, March 28:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, March 29:\n- 8:00 a.m.: Pills [Home]\nMonday, March 30:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, March 31:\n- 8:00 a.m.: Pills [Home]\nWednesday, April 1:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, April 2:\n- 8:00 a.m.: Pills [Home]\nFriday, April 3:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, April 4:\n- 8:00 a.m.: Pills [Home]\nSunday, April 5:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, April 6:\n- 8:00 a.m.: Pills [Home]\nTuesday, April 7:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, April 8:\n- 8:00 a.m.: Pills [Home]\nThursday, April 9:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, April 10:\n- 8:00 a.m.: Pills [Home]\nSaturday, April 11:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, April 12:\n- 8:00 a.m.: Pills [Home]\nMonday, April 13:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, April 14:\n- 8:00 a.m.: Pills [Home]\nWednesday, April 15:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, April 16:\n- 8:00 a.m.: Pills [Home]\nFriday, April 17:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, April 18:\n- 8:00 a.m.: Pills [Home]\nSunday, April 19:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, April 20:\n- 8:00 a.m.: Pills [Home]\nTuesday, April 21:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, April 22:\n- 8:00 a.m.: Pills [Home]\nThursday, April 23:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, April 24:\n- 8:00 a.m.: Pills [Home]\nSaturday, April 25:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, April 26:\n- 8:00 a.m.: Pills [Home]\nMonday, April 27:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, April 28:\n- 8:00 a.m.: Pills [Home]\nWednesday, April 29:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, April 30:\n- 8:00 a.m.: Pills [Home]\nFriday, May 1:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, May 2:\n- 8:00 a.m.: Pills [Home]\nSunday, May 3:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, May 4:\n- 8:00 a.m.: Pills [Home]\nTuesday, May 5:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, May 6:\n- 8:00 a.m.: Pills [Home]\nThursday, May 7:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, May 8:\n- 8:00 a.m.: Pills [Home]\nSaturday, May 9:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, May 10:\n- 8:00 a.m.: Pills [Home]\nMonday, May 11:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, May 12:\n- 8:00 a.m.: Pills [Home]\nWednesday, May 13:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, May 14:\n- 8:00 a.m.: Pills [Home]\nFriday, May 15:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, May 16:\n- 8:00 a.m.: Pills [Home]\nSunday, May 17:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, May 18:\n- 8:00 a.m.: Pills [Home]\nTuesday, May 19:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, May 20:\n- 8:00 a.m.: Pills [Home]\nThursday, May 21:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, May 22:\n- 8:00 a.m.: Pills [Home]\nSaturday, May 23:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, May 24:\n- 8:00 a.m.: Pills [Home]\nMonday, May 25:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, May 26:\n- 8:00 a.m.: Pills [Home]\nWednesday, May 27:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, May 28:\n- 8:00 a.m.: Pills [Home]\nFriday, May 29:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, May 30:\n- 8:00 a.m.: Pills [Home]\nSunday, May 31:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, June 1:\n- 8:00 a.m.: Pills [Home]\nTuesday, June 2:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, June 3:\n- 8:00 a.m.: Pills [Home]\nThursday, June 4:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, June 5:\n- 8:00 a.m.: Pills [Home]\nSaturday, June 6:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, June 7:\n- 8:00 a.m.: Pills [Home]\nMonday, June 8:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, June 9:\n- 8:00 a.m.: Pills [Home]\nWednesday, June 10:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, June 11:\n- 8:00 a.m.: Pills [Home]\nFriday, June 12:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, June 13:\n- 8:00 a.m.: Pills [Home]\nSunday, June 14:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, June 15:\n- 8:00 a.m.: Pills [Home]\nTuesday, June 16:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, June 17:\n- 8:00 a.m.: Pills [Home]\nThursday, June 18:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, June 19:\n- 8:00 a.m.: Pills [Home]\nSaturday, June 20:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, June 21:\n- 8:00 a.m.: Pills [Home]\nMonday, June 22:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, June 23:\n- 8:00 a.m.: Pills [Home]\nWednesday, June 24:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, June 25:\n- 8:00 a.m.: Pills [Home]\nFriday, June 26:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, June 27:\n- 8:00 a.m.: Pills [Home]\nSunday, June 28:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, June 29:\n- 8:00 a.m.: Pills [Home]\nTuesday, June 30:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, July 1:\n- 8:00 a.m.: Pills [Home]\nThursday, July 2:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, July 3:\n- 8:00 a.m.: Pills [Home]\nSaturday, July 4:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, July 5:\n- 8:00 a.m.: Pills [Home]\nMonday, July 6:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nTuesday, July 7:\n- 8:00 a.m.: Pills [Home]\nWednesday, July 8:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nThursday, July 9:\n- 8:00 a.m.: Pills [Home]\nFriday, July 10:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSaturday, July 11:\n- 8:00 a.m.: Pills [Home]\nSunday, July 12:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nMonday, July 13:\n- 8:00 a.m.: Pills [Home]\nTuesday, July 14:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nWednesday, July 15:\n- 8:00 a.m.: Pills [Home]\nThursday, July 16:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nFriday, July 17:\n- 8:00 a.m.: Pills [Home]\nSaturday, July 18:\n- 7:00 a.m.: Stretch [Home]\n- 8:00 a.m.: Pills [Home]\nSunday, July 19:\n- 8:00 a.m.: Pills [Home]"
+ },
+ {
+  "name": "values that do not read",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Bad start\r\nDTSTART:2026-12-01\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Bad end\r\nDTSTART:20261201T090000Z\r\nDTEND:soon\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTART:20261201T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 2,
+  "said": "Tuesday, December 1:\n- 9:00 a.m.: Bad end [Home]\n- 10:00 a.m.: (no title) [Home]"
+ },
+ {
+  "name": "escapes, folds, alarms and a stray return",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Line\\none\\Ntwo\\\\n\\;\\,\r\nLOCATION:Room\r\n\t4\r\nBEGIN:VALARM\r\nSUMMARY:Not this\r\nBEGIN:X\r\nEND:X\r\nEND:VALARM\r\nDTSTART:20261201T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:A\rB\r\nDTSTART:20261201T100000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nSTATUS:cancelled\r\nSUMMARY:Off\r\nDTSTART:20261201T110000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "count": 2,
+  "said": "Tuesday, December 1:\n- 9:00 a.m.: Line\none\ntwo\\\n;, (Room4) [Home]\n- 10:00 a.m.: (no title) [Home]"
+ },
+ {
+  "name": "a month day far below the month",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Far back\r\nDTSTART:20261201T080000Z\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-40\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1797897600000,
+  "error": "Time must look like 2026-11-01T15:30"
+ },
+ {
+  "name": "a Sunday-start week and a year step",
+  "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Sundays\r\nDTSTART:20261206T100000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=SU,SA,SU;COUNT=5\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Every other year\r\nDTSTART:20241201T100000Z\r\nRRULE:FREQ=YEARLY;INTERVAL=2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "from": 1796083200000,
+  "to": 1799539200000,
+  "count": 6,
+  "said": "Tuesday, December 1:\n- 10:00 a.m.: Every other year [Home]\nSunday, December 6:\n- 10:00 a.m.: Sundays [Home]\n- 10:00 a.m.: Sundays [Home]\nSaturday, December 12:\n- 10:00 a.m.: Sundays [Home]\nSunday, December 13:\n- 10:00 a.m.: Sundays [Home]\n- 10:00 a.m.: Sundays [Home]"
+ }
+]
