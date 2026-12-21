@@ -842,7 +842,7 @@ fn tidy_part(v: &str) -> String {
 }
 
 /// fillPattern.
-fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
+pub fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
     let tokens = tables()["tokens"].as_object().unwrap();
     let fallback = |k: &str| match k {
         "artist" | "albumartist" => "Unknown artist",
@@ -878,6 +878,15 @@ fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>>
         }
     }
     (!out.is_empty()).then_some(out)
+}
+
+/// sort-names.js ruleFor: the first rule that takes a file (ext like ".mp3"; episode: the name has an episode number).
+pub fn rule_for(rules: &[Value], ext: &str, episode: bool) -> Option<Value> {
+    let e = ext.to_lowercase();
+    rules
+        .iter()
+        .find(|r| r["on"] == true && js::truthy(r.get("pattern")) && r["exts"].as_array().is_some_and(|x| x.iter().any(|y| y == e.as_str())) && (r["when"] != "episode" || episode) && (r["when"] != "notEpisode" || !episode))
+        .cloned()
 }
 
 /// exampleFor: what a rule makes of a typical file of its kind.

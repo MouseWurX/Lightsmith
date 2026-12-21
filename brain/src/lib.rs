@@ -28,6 +28,7 @@ pub mod forge_ways;
 pub mod forge_run;
 pub mod games;
 pub mod hands;
+pub mod media_tags;
 pub mod hash;
 pub mod hk_brain;
 pub mod housekeeping;
@@ -514,6 +515,7 @@ pub const ROUTES: &[Route] = &[
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
     // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
     Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
     Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },

@@ -751,6 +751,14 @@ struct Inner {
     notes_project: Mutex<String>,
     /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
     look_cache: Mutex<super::job_helps::LookCache>,
+    /// Commands allowed here for today (Hands, Allow this here for today; brain-tool-runs.js todayOk): "cwd\ncommand"
+    /// to the end of that day.
+    today_ok: Mutex<HashMap<String, i64>>,
+    /// The chat-page Hands switch (hands.js holdHands): each stop adds one, and a Hand card or command started before
+    /// it ends (a card answers No, a command stops).
+    hold_gen: std::sync::atomic::AtomicU64,
+    /// Hand cards and commands waiting or running now, for the count the switch answers with.
+    hand_busy: std::sync::atomic::AtomicUsize,
     /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
     /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
     no_mid_system: Mutex<std::collections::HashSet<String>>,
@@ -769,7 +777,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1742,7 +1750,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
@@ -1975,6 +1983,62 @@ pub fn post_stop_after(b: &crate::Brain, c: &crate::Call) -> Reply {
     Reply::ok(json!({ "ok": b.desk().stop_after_step(&id) }))
 }
 
+/// One Hand card or command in progress, counted while it lives.
+struct Busy<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl<'a> Busy<'a> {
+    fn new(n: &'a std::sync::atomic::AtomicUsize) -> Self {
+        n.fetch_add(1, Ordering::SeqCst);
+        Busy(n)
+    }
+}
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// POST /api/hands/hold { held } (hands-routes.js, hands.js holdHands): the chat-page Hands switch. true stops every
+/// running command, answers waiting Hand cards No and keeps every Hand from being used, without changing the rest of
+/// Settings; false lets them carry on, only while Settings has Hands on. Answers the Hands view, with { stopped } when
+/// it stopped them.
+pub fn post_hands_hold(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let held = c.body.as_ref().and_then(|v| v.get("held")) == Some(&Value::Bool(true));
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    let cur = crate::hands::settings(&s.cfg);
+    if !held && cur["enabled"] != true {
+        return Reply::err(400, "Hands are off in Settings. Turn them on there first (Settings, Hands).");
+    }
+    let desk = b.desk();
+    let stopped = if held {
+        let n = desk.inner.hand_busy.load(Ordering::SeqCst);
+        desk.inner.hold_gen.fetch_add(1, Ordering::SeqCst);
+        n
+    } else {
+        0
+    };
+    let mut next = js::spread(Some(&cur));
+    next.insert("held".into(), Value::Bool(held));
+    let next = crate::config::clean_hands(&Value::Object(next));
+    if let Err(e) = s.save(&json!({ "hands": next })) {
+        return Reply::err(500, &format!("The Hands switch couldn't be saved: {e}"));
+    }
+    desk.broadcast(json!({ "type": "hands", "settings": next }));
+    crate::logbook::log(&s.cfg, "hands", &if held { format!("Hands switch on the chat page: stopped ({stopped} thing{} stopped)", if stopped == 1 { "" } else { "s" }) } else { "Hands switch on the chat page: back on".to_string() });
+    let view = crate::hands::get_hands(b, c);
+    if !held {
+        return view;
+    }
+    let mut out = json!({ "stopped": stopped });
+    if view.status == 200 {
+        for (k, x) in view.body.as_object().cloned().unwrap_or_default() {
+            out[k] = x;
+        }
+    }
+    Reply::ok(out)
+}
+
 /// POST /api/jobs/undo { id } (server.js, Jobs): Undo one file change from a job receipt (the person's own click).
 pub fn post_jobs_undo(b: &crate::Brain, c: &crate::Call) -> Reply {
     let id = c.body.as_ref().and_then(|v| v.get("id")).map(text_of).unwrap_or_default();
@@ -2172,6 +2236,9 @@ fn setup_plan(b: &crate::Brain, desk: &Desk, cfg: &Value, plan: &Value, job: Opt
     }
     Reply::ok(out)
 }
+
+/// Where the Hands are stopped (setup-offer.js switchFor's held "where"; Bob's words carry a hand sign, left out here).
+const HANDS_STOP: &str = "the Hands switch on the chat page";
 
 /// setup-offer.js switchFor's name for a Hand that is off and can be offered here (None: on, held, a trial, or not on
 /// this system). switchFor({}, key).name, as the carry-on note names it.
@@ -2376,8 +2443,82 @@ struct PlanState {
 const PLAN_BIG_TOOLS: [&str; 3] = ["make_video", "make_music", "ask_cloud"];
 
 /// A tool with a check of its own (Bob's tool.check): its OK can go on a combined card.
+/// What the last sort_files check found besides its rows, for its run (the check and the run follow each other on one
+/// job's thread; a run with none plans again).
+static SORT_FOUND: Mutex<Option<super::sort_hand::Extra>> = Mutex::new(None);
+
 fn has_ok_check(name: &str) -> bool {
-    file_tools::has_check(name) || matches!(name, "convert_file" | "office_make" | "office_edit")
+    file_tools::has_check(name) || matches!(name, "run_command" | "run_recipe" | "file_hands" | "sort_files" | "undo_files" | "convert_file" | "office_make" | "office_edit")
+}
+
+/// A step's own check (tool.check in Node): the file tools', or its Hand's, with what a Hand's card adds (the exact
+/// command and folder, the plan rows). The Files and Office Hands' plans are kept for the run, as they were shown.
+fn step_check(
+    env: &Env,
+    fx: &Built<super::files_hand::Fx>,
+    ox: &Built<super::office_hand::Ox>,
+    name: &str,
+    args: &Value,
+    hands_plan: &mut Option<super::files_hand::Plan>,
+    office_plan: &mut Option<super::office_hand::Plan>,
+) -> Built<together::Checked> {
+    let need = |text: String, diff: Option<String>| file_tools::Need { text, diff };
+    Ok(match name {
+        "file_hands" => match super::files_hand::check(fx.as_ref().map_err(|e| e.clone())?, args)? {
+            Ok((p, text, x)) => {
+                *hands_plan = Some(p);
+                Ok(Some((need(text, None), x)))
+            }
+            Err(e) => Err(e),
+        },
+        // Sort and rename plans on the Files card too; its plan is kept for the run with what it found besides.
+        "sort_files" => match super::sort_hand::check(fx.as_ref().map_err(|e| e.clone())?, args)? {
+            Ok((p, x, text, card)) => {
+                *hands_plan = Some(p);
+                *SORT_FOUND.lock().unwrap() = Some(x);
+                Ok(Some((need(text, None), card)))
+            }
+            Err(e) => Err(e),
+        },
+        "convert_file" | "office_make" | "office_edit" => match super::office_hand::check(ox.as_ref().map_err(|e| e.clone())?, name, args) {
+            Ok((p, c)) => {
+                *office_plan = Some(p);
+                Ok(c.map(|(text, x)| (need(text, None), x)))
+            }
+            Err(e) => Err(e),
+        },
+        "undo_files" => super::files_hand::undo_check(env, args).map(|(text, diff)| Some((need(text, Some(diff)), Value::Null))),
+        "run_command" => super::hands_run::run_check(env, args)?.map(|(a, c)| {
+            let (text, x) = super::hands_run::card(&c, &a.cwd, args.get("why"));
+            Some((need(text, None), x))
+        }),
+        "run_recipe" => super::hands_run::recipe_check(env, args)?.map(|c| c.map(|(text, x)| (need(text, None), x))),
+        _ => file_tools::check(env, name, args)?.map(|n| n.map(|n| (n, Value::Null))),
+    })
+}
+
+/// hands-settings.js todayOn: may a command card offer "Allow this here for today"?
+fn today_on(cfg: &Value) -> bool {
+    let h = crate::hands::settings(cfg);
+    h["enabled"] == true && js::truthy(h.get("today")) && h["held"] != true
+}
+
+/// hands-settings.js endOfDay: the next midnight on the computer's clock (`off`: its offset from UTC in minutes).
+fn end_of_day(now: i64, off: i64) -> i64 {
+    const DAY: i64 = 86_400_000;
+    let local = now + off * 60_000;
+    (local.div_euclid(DAY) + 1) * DAY - off * 60_000
+}
+
+/// The approval group a step's Allow all covers (tool.approvalGroup).
+fn group_of(name: &str, args: &Value) -> Option<String> {
+    match name {
+        "run_command" => Some(super::hands_run::approval_group(args)),
+        "run_recipe" => Some(super::hands_run::recipe_group(args)),
+        "file_hands" | "undo_files" | "sort_files" => Some("files".to_string()),
+        "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+        n => file_tools::approval_group(n).map(str::to_string),
+    }
 }
 
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
@@ -2448,6 +2589,8 @@ struct Live<'a> {
     media: Vec<Value>,
     /// Set it up cards already shown this turn (brain-setup-offers.js ctx.offered).
     offered: Vec<String>,
+    /// The last tool call in this job that failed, and its words (brain-tool-runs.js ctx.lastFailed).
+    last_failed: Option<(String, String)>,
     /// The chat this turn is in (made.json names it).
     session: String,
     /// The Set it up cards waiting for an answer (brain-setup-offers.js offers, pendingSwitches).
@@ -2497,7 +2640,14 @@ impl Live<'_> {
         self.desk.set_state("waiting", card["text"].as_str().unwrap_or(""), None, None);
         self.emit(ordered);
         let from = Instant::now();
+        // A Hand's card is answered No when the Hands switch on the chat page stops them (hands.js denyHands).
+        let hand = card.get("hand") == Some(&Value::Bool(true));
+        let gen = self.desk.inner.hold_gen.load(Ordering::SeqCst);
+        let _busy = hand.then(|| Busy::new(&self.desk.inner.hand_busy));
         let allowed = loop {
+            if hand && self.desk.inner.hold_gen.load(Ordering::SeqCst) != gen {
+                break Answer::No;
+            }
             match rx.recv_timeout(Duration::from_millis(100)) {
                 Ok((v, said, picks, rows)) => {
                     *self.said.borrow_mut() = js::slice(&said, 500);
@@ -2580,21 +2730,58 @@ impl Live<'_> {
         Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
     }
 
+    /// A command run that the chat-page Hands switch stops too (hands.js holdHands aborts every running command),
+    /// besides Stop.
+    fn held_run<T>(&self, run: impl FnOnce(&AtomicBool) -> T) -> T {
+        let gen = self.desk.inner.hold_gen.load(Ordering::SeqCst);
+        let either = AtomicBool::new(false);
+        let done = AtomicBool::new(false);
+        let _busy = Busy::new(&self.desk.inner.hand_busy);
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if self.stop.load(Ordering::SeqCst) || self.desk.inner.hold_gen.load(Ordering::SeqCst) != gen {
+                        either.store(true, Ordering::SeqCst);
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            });
+            let out = run(&either);
+            done.store(true, Ordering::SeqCst);
+            out
+        })
+    }
+
+    /// together.js gather with each step's own check, on a scratch copy (the Hands' plans made here aren't kept).
+    fn gather(&self, env: &Env, steps: &[(String, Value, String)], usable: &dyn Fn(&str) -> bool) -> Built<Vec<together::Item>> {
+        let outside_way = self.desk.inner.outside.lock().unwrap().clone();
+        let fx = super::files_hand::Fx::new(env, (self.now)(), outside_way.as_deref());
+        let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
+        let ox = super::office_hand::Ox::new(env, (self.now)(), office_way, self.stop);
+        let mut check = |name: &str, args: &Value| step_check(env, &fx, &ox, name, args, &mut None, &mut None);
+        together::gather(steps, &self.answers, usable, &mut check, &group_of)
+    }
+
+    /// brain.usable for a step with an OK: a tool with a check that this job is offered.
+    fn usable_checks(env: &Env) -> Built<impl Fn(&str) -> bool> {
+        let off = tools::off_tools(env)?;
+        Ok(move |n: &str| has_ok_check(n) && !off.contains(n))
+    }
+
     /// plan.js showPlan: the whole job on one card, with the OKs its steps need ticked on it. Returns what Bob is told,
     /// or None for a plan the system put together that was allowed (the held calls then run).
     fn show_plan(&mut self, env: &Env, goal: &str, time: &str, steps: &[(String, Value, String)], from_system: bool) -> Built<Option<String>> {
         let who = super::who(&env.cfg);
         let clip = |s: &str, n: usize| js::slice(js::trim(&js::squash_space(s)), n);
         let asking = !free_on(&env.cfg);
-        let off = tools::off_tools(env)?;
-        let usable = |n: &str| has_ok_check(n) && !off.contains(n);
+        let usable = Self::usable_checks(env)?;
         let (mut lines, mut items) = (Vec::new(), Vec::new());
         for (i, (name, args, say)) in steps.iter().take(20).enumerate() {
             let n = i + 1;
             let tool = !name.is_empty() && name != "show_plan" && name != "ask_together" && tools::raw_schema(name).is_some();
             let mut item = None;
             if tool && asking {
-                item = together::gather(env, &[(name.clone(), args.clone(), say.clone())], &self.answers, &usable)?.pop();
+                item = self.gather(env, &[(name.clone(), args.clone(), say.clone())], &usable)?.pop();
             }
             let mut text = clip(say, 200);
             if text.is_empty() && tool {
@@ -2688,7 +2875,8 @@ impl Live<'_> {
         if steps.is_empty() {
             return Ok(Ok("Error: no steps given. List each step as { tool, args }.".into()));
         }
-        let items = together::gather(env, &steps, &self.answers, &file_tools::has_check)?;
+        let usable = Self::usable_checks(env)?;
+        let items = self.gather(env, &steps, &usable)?;
         if items.is_empty() {
             return Ok(Ok("None of those steps needs an OK. Go ahead and do them.".into()));
         }
@@ -2845,35 +3033,52 @@ impl Live<'_> {
     /// brain-setup-offers.js offerSetup for a setting (setup-offer.js switchFor). Things to download (NEEDS) aren't
     /// ported: the model shop isn't in Rust.
     fn offer_setup(&mut self, env: &Env, args: &Value) -> Built<Result<String, String>> {
-        let who = super::who(&env.cfg);
         let what = args.get("what").map(|v| js::string(Some(v))).unwrap_or_default();
-        if self.offered.contains(&what) {
-            return Ok(Ok(format!("The card for this is already under the chat. Don't call offer_setup again and don't repeat what you said: if you've told {who} about the card, stop here.")));
+        Ok(Ok(self.offer(env, &what, false)?))
+    }
+
+    /// brain-setup-offers.js offerSetup: the Set it up card for a capability (NEEDS) or a setting (SWITCH_KEYS), and
+    /// what Bob is told. `quiet` (the Switch it on card after a promise): "" when no card could be made.
+    fn offer(&mut self, env: &Env, what: &str, quiet: bool) -> Built<String> {
+        let who = super::who(&env.cfg);
+        if self.offered.iter().any(|o| o == what) {
+            return Ok(if quiet { String::new() } else { format!("The card for this is already under the chat. Don't call offer_setup again and don't repeat what you said: if you've told {who} about the card, stop here.") });
         }
-        if let Some(n) = super::setup_offer::need(&what) {
-            return self.offer_download(env, n, &who);
+        if let Some(n) = super::setup_offer::need(what) {
+            let said = self.offer_download(env, n, &who)?.unwrap_or_else(|e| e);
+            return Ok(if quiet && !self.offered.iter().any(|o| o == what) { String::new() } else { said });
         }
         let hand = what.strip_prefix("hand:");
-        if what != "web" && what != "workshop" && hand.is_none() {
-            return unsupported("offer_setup for a setting Bob has no switch for (its list of the settings he can offer)");
-        }
+        let switch_key = what == "web" || what == "workshop" || hand.is_some_and(|id| tools::data()["hands"].get(id).is_some());
+        let sw = if switch_key { tools::switches_off(env).into_iter().find(|s| s.key == what) } else { None };
+        let Some(sw) = sw else {
+            if switch_key && !quiet {
+                // Nov 18: offer_setup for a setting that's already on, after a call failed: what really stopped it.
+                if let Some((name, text)) = &self.last_failed {
+                    let folder = if jsre::test(r"I can only (?:work with files|save) in:|No folders are ticked", "", text) { " (the card to add that folder is already under the chat, if one could be made)" } else { "" };
+                    return Ok(format!("{what} is already on, so that isn't what stopped you. Your last tool call ({name}) failed with: \"{}\". Tell {who} that in one plain line{folder}. Don't call offer_setup again.", js::slice(text, 300)));
+                }
+            }
+            if quiet {
+                return Ok(String::new());
+            }
+            if switch_key {
+                // Lightsmith: a Hand this system doesn't have, or has only as a trial (switched on in Settings, Hands),
+                // is said so; Bob answered "already on" for it.
+                if let Some(id) = hand.filter(|id| !crate::hands::hand_on(&env.cfg, id, super::hands_run::os_key(env))) {
+                    let label = tools::data()["hands"][id]["label"].as_str().unwrap_or(id).to_string();
+                    return Ok(format!("The {label} Hand can't be switched on from the chat on this system. Tell {who} in one line; it is in Settings, Hands where this system has it."));
+                }
+                return Ok("That setting is already on. Go ahead with the job.".into());
+            }
+            let keys: Vec<String> = tools::switches_off(env).into_iter().map(|s| s.key).collect();
+            return Ok(format!("There's no setting called {what}. Settings you can offer: {}.", if keys.is_empty() { "none (everything is on)".to_string() } else { keys.join(", ") }));
+        };
         let cfg = &env.cfg;
         let yes = |p: &str| cfg.pointer(p) == Some(&json!(true));
-        let held = yes("/hands/held");
-        let on = match hand {
-            None if what == "web" => yes("/webSearch"),
-            None => yes("/workshop/enabled"),
-            Some(id) => !held && yes("/hands/enabled") && yes(&format!("/hands/{id}/on")),
-        };
-        if on {
-            return unsupported("offer_setup for a setting that is already on (Node looks at the last failed call)");
+        if sw.held {
+            return Ok(format!("The {} Hand is stopped with {HANDS_STOP}. Tell {who} in one line: press that switch again to let Hands carry on, then ask again. Don't offer anything else.", sw.name));
         }
-        if held && hand.is_some() {
-            return unsupported("offer_setup while Hands are held");
-        }
-        let Some(sw) = tools::switches_off(env).into_iter().find(|s| s.key == what) else {
-            return unsupported("offer_setup for a Hand this system doesn't have, or only as a trial");
-        };
         let (place, can, privacy) = match hand {
             None if what == "web" => (super::house::WEB_PLACE, "look things up on the internet".to_string(), "Only search terms and page addresses leave this computer."),
             None => ("Settings, Other apps", "run your ComfyUI workflows".to_string(), ""),
@@ -2882,11 +3087,11 @@ impl Live<'_> {
         let free = hand.is_some() && yes("/hands/free");
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
-        self.offered.push(what.clone());
-        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: None });
+        self.offered.push(what.to_string());
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.to_string()), plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: None });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
-        Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
+        Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name))
     }
 
     /// brain-setup-offers.js offerSetup for a capability (NEEDS): the model shop's plan (setup-offer.js planFor) on
@@ -2938,6 +3143,13 @@ impl super::maker_hand::Talk for Live<'_> {
 }
 
 impl Driver for Live<'_> {
+    fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
+        let Some(env) = self.env.clone() else { return Ok(None) };
+        let name = tools::switches_off(&env).into_iter().find(|s| s.key == need).map(|s| s.name);
+        let said = self.offer(&env, need, true)?;
+        Ok(name.filter(|_| !said.is_empty()))
+    }
+
     fn groups_now(&mut self, loaded: &[String]) {
         self.loaded = loaded.to_vec();
     }
@@ -3467,10 +3679,11 @@ impl Driver for Live<'_> {
             .filter(|c| c.get("bounce").is_none())
             .map(|c| (c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string(), c.pointer("/function/arguments").cloned().unwrap_or(json!({})), String::new()))
             .collect();
-        if steps.iter().filter(|s| file_tools::has_check(&s.0)).count() < 2 {
+        if steps.iter().filter(|s| has_ok_check(&s.0)).count() < 2 {
             return Ok(());
         }
-        let items = together::gather(&env, &steps, &self.answers, &file_tools::has_check)?;
+        let usable = Self::usable_checks(&env)?;
+        let items = self.gather(&env, &steps, &usable)?;
         if items.len() < 2 {
             return Ok(());
         }
@@ -3486,11 +3699,22 @@ impl Driver for Live<'_> {
             (Some(env), Some(ask)) => Some(turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)())),
             _ => None,
         };
-        let Some(scope) = scope else { return self.tool_now(call) };
-        let (ran, changed) = turn_changes::in_turn(scope, || self.tool_now(call));
-        if changed > 0 {
-            if let Some(a) = &self.ask_id {
-                self.emit(json!({ "type": "turn-changed", "askId": a }));
+        let ran = match scope {
+            None => self.tool_now(call),
+            Some(scope) => {
+                let (ran, changed) = turn_changes::in_turn(scope, || self.tool_now(call));
+                if changed > 0 {
+                    if let Some(a) = &self.ask_id {
+                        self.emit(json!({ "type": "turn-changed", "askId": a }));
+                    }
+                }
+                ran
+            }
+        };
+        // brain-tool-runs.js: the last call that failed, for offer_setup to name what really stopped it.
+        if let Ok(r) = &ran {
+            if name != "offer_setup" && (r.ok == Some(false) || r.text.starts_with("Error:")) {
+                self.last_failed = Some((name.clone(), js::slice(&r.text, 400)));
             }
         }
         ran
@@ -3636,7 +3860,7 @@ impl Live<'_> {
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
         // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
-        let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
+        let files_hand = matches!(name.as_str(), "file_hands" | "undo_files" | "sort_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
         let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
         let mcp_hand = name == "mcp_use";
@@ -3673,26 +3897,6 @@ impl Live<'_> {
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let found = if !checked {
                 Ok(None)
-            } else if name == "file_hands" {
-                match super::files_hand::check(fx.as_ref().map_err(|e| e.clone())?, &args)? {
-                    Ok((p, text, x)) => {
-                        hands_plan = Some(p);
-                        extra = x;
-                        Ok(Some(file_tools::Need { text, diff: None }))
-                    }
-                    Err(e) => Err(e),
-                }
-            } else if office_hand {
-                match super::office_hand::check(ox.as_ref().map_err(|e| e.clone())?, &name, &args) {
-                    Ok((p, c)) => {
-                        office_plan = Some(p);
-                        Ok(c.map(|(text, x)| {
-                            extra = x;
-                            file_tools::Need { text, diff: None }
-                        }))
-                    }
-                    Err(e) => Err(e),
-                }
             } else if mcp_hand {
                 super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
                     mcp_pick = Some(c.tool);
@@ -3749,18 +3953,13 @@ impl Live<'_> {
                 super::maker_hand::mine_check(&env, &args).map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else if name == "routines" {
                 super::routines_hand::check(routines_way.as_deref(), &env, &args)?.map(|c| c.map(|text| file_tools::Need { text, diff: None }))
-            } else if name == "undo_files" {
-                super::files_hand::undo_check(&env, &args).map(|(text, diff)| Some(file_tools::Need { text, diff: Some(diff) }))
-            } else if run_hand {
-                let r = if name == "run_command" { super::hands_run::run_check(&env, &args)?.map(|(a, c)| Some(super::hands_run::card(&c, &a.cwd, args.get("why")))) } else { super::hands_run::recipe_check(&env, &args)? };
-                r.map(|c| {
-                    c.map(|(text, x)| {
+            } else {
+                step_check(&env, &fx, &ox, &name, &args, &mut hands_plan, &mut office_plan)?.map(|c| {
+                    c.map(|(n, x)| {
                         extra = x;
-                        file_tools::Need { text, diff: None }
+                        n
                     })
                 })
-            } else {
-                file_tools::check(&env, &name, &args)?
             };
             let mut need = match found {
                 Ok(n) => n,
@@ -3782,10 +3981,6 @@ impl Live<'_> {
                 };
             }
             let group: Option<String> = match name.as_str() {
-                "run_command" => Some(super::hands_run::approval_group(&args)),
-                "run_recipe" => Some(super::hands_run::recipe_group(&args)),
-                "file_hands" | "undo_files" => Some("files".to_string()),
-                "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
                 "defender_scan" | "strip_metadata" => Some("security".to_string()),
@@ -3793,7 +3988,7 @@ impl Live<'_> {
                 "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
                 "use_my_tool" => Some(super::maker_hand::use_group(&args)),
                 "use_pack_tool" => super::packs_hand::use_group(&env, maker_machine.as_ref().expect("packs"), &args),
-                n => file_tools::approval_group(n).map(str::to_string),
+                _ => group_of(&name, &args),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
@@ -3805,13 +4000,27 @@ impl Live<'_> {
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
                 }
             }
+            // Item 12: this exact command in this folder was allowed for today on an earlier card.
+            let today_key = extra.get("command").filter(|c| js::truthy(Some(c))).map(|c| format!("{}\n{}", js::string(extra.get("cwd")), js::string(Some(c))));
+            let today_on = today_on(&env.cfg);
+            let today_now = !after_outside && today_on && today_key.as_ref().is_some_and(|k| self.desk.inner.today_ok.lock().unwrap().get(k).is_some_and(|until| *until > (self.now)()));
+            if today_now {
+                if let Some(n) = need.take() {
+                    self.emit(json!({ "type": "allowed-earlier", "text": format!("{} (allowed here for today)", n.text) }));
+                }
+            }
             if let Some(need) = need {
                 let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
                 if !all {
-                    let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
+                    let earlier = if self.answers.any() { self.answers.take(&name, &args, &need, &extra) } else { None };
                     match earlier {
                         Some(together::Earlier::No) => return declined(self, "The user said no to this on the card. Do not try again; say it is fine and ask what to do instead."),
-                        Some(together::Earlier::Ok) => self.emit(json!({ "type": "allowed-earlier", "text": need.text })),
+                        Some(together::Earlier::Ok(rows)) => {
+                            self.emit(json!({ "type": "allowed-earlier", "text": need.text }));
+                            if extra.get("plan").is_some_and(Value::is_array) {
+                                *self.rows.borrow_mut() = rows;
+                            }
+                        }
                         other => {
                             let unlisted = match other {
                                 Some(together::Earlier::Changed) => " (This changed since the list you saw, so Bob is asking again.)",
@@ -3824,7 +4033,12 @@ impl Live<'_> {
                             }
                             card["allowAll"] = json!(group.is_some());
                             for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+                                let cwd = k == "cwd";
                                 card[k] = v;
+                                // brain-asking.js: a command card offers "Allow this here for today" when that is on.
+                                if cwd && today_on {
+                                    card["today"] = json!(true);
+                                }
                             }
                             let answer = self.card(card)?;
                             if !answer.allowed() {
@@ -3832,6 +4046,10 @@ impl Live<'_> {
                             }
                             if let (Answer::All, Some(g)) = (answer, group) {
                                 self.answers.all.push(g);
+                            }
+                            if let (Answer::Today, Some(k)) = (answer, today_key) {
+                                let off = env.machine.as_ref().map_or(0, |m| (m.local_offset)((self.now)()));
+                                self.desk.inner.today_ok.lock().unwrap().insert(k, end_of_day((self.now)(), off));
                             }
                         }
                     }
@@ -3872,7 +4090,7 @@ impl Live<'_> {
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
             "ask_cloud" => self.ask_cloud(&env, &args),
-            "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "run_command" => self.held_run(|stop| super::hands_run::run(&env, &args, &|ev| self.emit(ev), stop))?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;
                 let plan = match hands_plan.take() {
@@ -3884,6 +4102,16 @@ impl Live<'_> {
                 let r = plan.and_then(|p| super::files_hand::run(fx, &p, picked.as_deref(), &|ev| self.emit(ev), &mut made));
                 self.made_now = made;
                 r
+            }
+            "sort_files" => {
+                let fx = fx.as_ref().map_err(|e| e.clone())?;
+                let kept = hands_plan.take().map(|p| (p, SORT_FOUND.lock().unwrap().take().unwrap_or_default()));
+                let planned = match kept {
+                    Some(k) => Ok(k),
+                    None => super::files_hand::hand_off(&env, "sort").and_then(|_| super::sort_hand::plan_sort(fx, &args)),
+                };
+                let picked = self.rows.borrow_mut().take();
+                planned.and_then(|(p, x)| super::sort_hand::run(fx, &p, &x, picked.as_deref(), &|ev| self.emit(ev)))
             }
             "undo_files" => super::files_hand::undo_run(fx.as_ref().map_err(|e| e.clone())?, &args),
             "convert_file" | "office_make" | "office_edit" | "office_read" => {
@@ -3911,7 +4139,7 @@ impl Live<'_> {
                 self.made_now = made;
                 r
             }
-            "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "run_recipe" => self.held_run(|stop| super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), stop))?,
             n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
             n if super::mcp_hand::TOOLS.contains(&n) => super::mcp_hand::run(&env, n, &args, self.stop, mcp_pick.take(), (self.now)())?.map(|(text, saved)| {
                 self.made_now = saved;
@@ -4302,4 +4530,17 @@ fn new_call_id() -> String {
     };
     let r: String = random_bytes(4).iter().map(|x| char::from_digit(u32::from(*x) % 36, 36).unwrap_or('0')).collect();
     format!("call_{}{}{r}", b36(ms), b36(n))
+}
+
+#[cfg(test)]
+mod today_tests {
+    use super::end_of_day;
+
+    #[test]
+    fn for_today_ends_at_the_computers_midnight() {
+        // 2026-12-20 07:00 UTC is 01:00 in Edmonton (UTC-6): today ends at 06:00 UTC on Dec 21.
+        let now = 1_797_750_000_000 - (1_797_750_000_000 % 86_400_000) + 7 * 3_600_000;
+        assert_eq!(end_of_day(now, -360), now - 7 * 3_600_000 + 86_400_000 + 6 * 3_600_000);
+        assert_eq!(end_of_day(now, 0), now - 7 * 3_600_000 + 86_400_000);
+    }
 }

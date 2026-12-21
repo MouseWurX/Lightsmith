@@ -225,6 +225,11 @@ pub trait Driver {
     fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
         Ok(None)
     }
+    /// hand-off-promise.js: the Switch it on card for a Hand that is off (brain-setup-offers.js offerSetup, quiet).
+    /// The switch's name when a card went up.
+    fn offer_hand(&mut self, _need: &str) -> Built<Option<String>> {
+        Ok(None)
+    }
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
@@ -681,7 +686,17 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     let done = match (solo, t.effort) {
         (true, Effort::High) => t.solo_high(),
         (true, Effort::Extreme) => t.solo_max(),
-        _ => t.run_on("", Phase::None, false, None).and_then(|_| if !solo && t.effort.careful() && !t.driver.stopped() { t.moot(base) } else { Ok(()) }),
+        _ => t.run_on("", Phase::None, false, None).and_then(|_| if t.driver.stopped() || solo {
+            Ok(())
+        } else if t.effort.careful() {
+            t.moot(base, false)
+        } else if is_true(&env.cfg, "/netReview") {
+            // brain-turns.js #30: Low and Medium with "Review by my other Bobs": a quick second look by a paired
+            // machine when one is free; none free (or none paired): no check and no swap here.
+            t.moot(base, true)
+        } else {
+            Ok(())
+        }),
     };
     *msgs = std::mem::take(&mut t.msgs);
     *sent = std::mem::take(&mut t.sent);
@@ -1261,8 +1276,19 @@ impl Turn<'_> {
         let text = content(self, ri);
         if !empty && !ctx.hand_off_said && !ctx.no_tools {
             let groups = ctx.groups.as_ref().expect("groups are set");
-            if !guards::hand_off_promise(&self.text, &text, &|n| groups.usable(n)).is_empty() {
-                return unsupported("a promise to do what a Hand that is off would do (hand-off-promise.js: the Switch it on card)");
+            let need = guards::hand_off_promise(&self.text, &text, &|n| groups.usable(n));
+            if !need.is_empty() {
+                // hand-off-promise.js: no nudge (he has no tool for it); the Switch it on card goes up and the reply says
+                // plainly that nothing was done.
+                ctx.hand_off_said = true;
+                ctx.promise_checked = true;
+                if let Some(name) = self.driver.offer_hand(need)? {
+                    let line = guards::hand_off_line(&name);
+                    self.driver.event(json!({ "type": "token", "text": line }));
+                    if let Some(i) = *ri {
+                        self.msgs[i]["content"] = json!(format!("{text}{line}"));
+                    }
+                }
             }
         }
         // "I'll look that up." and nothing ran: one nudge to really do it.
@@ -1885,7 +1911,7 @@ impl Turn<'_> {
         let tools = tools::hat_tools(env, hat)?;
         self.driver.event(json!({ "type": "hat", "hat": hat, "label": h.label(), "copy": copy }));
         self.driver.hat_start(task);
-        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked);
+        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked, None);
         self.driver.hat_end(done.is_ok());
         let (text, did) = done?;
         let notes = if did.is_empty() { String::new() } else { format!("[What {copy} ({}) did: {}]", h.label(), did[did.len().saturating_sub(12)..].join(" | ")) };
@@ -1894,7 +1920,10 @@ impl Turn<'_> {
 
     /// wearHat's steps: each reply, its calls mended or sent back, run, and their results handed back, until a reply
     /// with no calls. Returns what the copy wrote and one line per call it made.
-    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>) -> Built<(String, Vec<String>)> {
+    /// `max_steps`: at most that many replies; the last one (after the first) is offered no tools, and its view ends
+    /// with the last-step note.
+    #[allow(clippy::too_many_arguments)]
+    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>, max_steps: Option<usize>) -> Built<(String, Vec<String>)> {
         let who = who(&self.env.cfg);
         let ask = self.text.clone();
         let mut fin = String::new();
@@ -1902,14 +1931,21 @@ impl Turn<'_> {
         let mut bounced = HashMap::new();
         let mut step = 0usize;
         loop {
-            // hatView: the "where we are" note on a long job (the copy's own turn so far).
-            let note = prompt::on_track_note(&ask, &messages[1..], step, None, &who);
+            if max_steps.is_some_and(|m| step >= m) {
+                break;
+            }
+            let last_step = max_steps.is_some_and(|m| step + 1 == m);
+            // hatView: the last-step note on the last step, else the "where we are" note on a long job (the copy's own
+            // turn so far).
+            let note = if last_step { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&ask, &messages[1..], step, None, &who) };
+            let tools: &[Value] = if last_step && step > 0 { &[] } else { tools };
             let mut view = messages.clone();
             if !note.is_empty() {
                 view.push(json!({ "role": "system", "content": note }));
             }
             // Owner's rule (Dec 1): thinking on the planning step only; a step after tool results doesn't think.
-            let think = if step > 0 && base_think != Think::Own { Think::Off } else { base_think };
+            // A review is all reviewing, so its steps after a look-up think too (as Bob's do).
+            let think = if step > 0 && base_think != Think::Own && h != prompt::Hat::Reviewer { Think::Off } else { base_think };
             let loaded_ctx = self.driver.loaded_ctx(model, asked);
             let reply = self.send(&Ask { model, messages: &view, tools, loaded_ctx, think, coding: h == prompt::Hat::Tinker, one_slot: request::one_slot(&self.env.cfg) }, true)?;
             fin.push_str(reply["content"].as_str().unwrap_or(""));
@@ -2000,7 +2036,6 @@ impl Turn<'_> {
     /// the job, then its steps. Returns what it wrote.
     fn reviewer(&mut self, task: &str, think: Think, max_steps: Option<usize>, no_tools: bool) -> Built<String> {
         let env = self.env;
-        let who = who(&env.cfg);
         let model = match review_model(&env.cfg) {
             Some(m) => m,
             None => self.model()?,
@@ -2021,12 +2056,6 @@ impl Turn<'_> {
         }
         let mut messages = vec![json!({ "role": "system", "content": sys }), user];
         let tools = if no_tools { Vec::new() } else { tools::reviewer_tools(env, self.solo)? };
-        // Its first step (hatView): the last-step note when that is the only step (Max's plan check); "where we are"
-        // needs two rounds of tool calls, so not yet. A review that calls tools stops the replay below: the results
-        // its tools gave are not in the saved chat.
-        if max_steps == Some(1) {
-            messages.push(json!({ "role": "system", "content": words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) }));
-        }
         // brain-hats.js runHat: the copy's line in the chat, quiet when the review brain still has to load (its load
         // line says it all, live.rs review_load_line).
         let quiet = !self.driver.holds(&model);
@@ -2036,18 +2065,16 @@ impl Turn<'_> {
         }
         self.driver.event(hat);
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg) }, true);
-        self.driver.hat_end(reply.is_ok());
-        let reply = reply?;
-        if calls_of(&reply).is_some() {
-            return unsupported("a review that calls tools (their results aren't in the saved chat to replay)");
-        }
-        let said = reply["content"].as_str().unwrap_or("").to_string();
+        // wearHat's steps: a review may look things up with its tools before it gives its verdict.
+        let done = self.hat_steps(prompt::Hat::Reviewer, &mut messages, &tools, &model, think, None, max_steps);
+        self.driver.hat_end(done.is_ok());
+        let (said, _) = done?;
         Ok(if said.is_empty() { "(No answer.)".into() } else { said })
     }
 
     /// moot.js runMoot at High and Extreme with Effort on one brain off: the draft, then the reviewer's check.
-    fn moot(&mut self, base: usize) -> Built<()> {
+    /// moot.js runMoot. `quick`: the Low and Medium quick look by a paired machine ("Review by my other Bobs").
+    fn moot(&mut self, base: usize, quick: bool) -> Built<()> {
         let added = &self.msgs[base..];
         let Some(draft) = added.iter().rev().find(|m| m["role"] == "assistant" && m.get("tool_calls").is_none() && m["content"].as_str().is_some_and(|s| !s.is_empty())) else { return Ok(()) };
         let draft = draft["content"].as_str().unwrap_or("").to_string();
@@ -2056,6 +2083,9 @@ impl Turn<'_> {
             return Ok(());
         }
         if js_len(&draft) < 200 && used.is_empty() {
+            if quick {
+                return Ok(()); // a quick look skips short chit-chat without a word
+            }
             self.driver.event(json!({ "type": "announce", "text": "Short reply, so the second look was skipped." }));
             return Ok(());
         }
@@ -2067,21 +2097,63 @@ impl Turn<'_> {
             self.msgs.push(json!({ "role": "assistant", "content": end, "moot": "minutes" }));
             return Ok(());
         }
-        let who = who(&self.env.cfg);
+        if quick {
+            // brain-hats.js quickReviewer: a paired machine gives it, only with "Borrow a brain" on and a machine paired
+            // (which the Rust brain doesn't lend yet; check_settings refuses that switch). None here: no check.
+            return Ok(());
+        }
         let tool_text: String = added.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("")).collect::<Vec<_>>().join("\n");
-        self.driver.event(json!({ "type": "token", "text": "\n\n---\n**Second look:**\n\n" }));
-        let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
-        self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
-        if jsre::test(r"corrected answer:", "i", &text) {
-            return unsupported("a reviewer's corrected answer (moot.js offTopicFix and weakFix, and the answer it replaces)");
+        // Code was changed this turn: a workbench note "edit_file <path>: <result>" that isn't an error, or an edit of
+        // the main turn's own.
+        let changed_code = jsre::test(r"\b(?:edit_file|write_file)\b[^|\]]*?:\s*(?!Error|.*said no)", "", &tool_text)
+            || added.iter().any(|m| m["role"] == "tool" && matches!(m["tool_name"].as_str(), Some("edit_file" | "write_file")) && !jsre::test(r"^Error|said no", "i", m["content"].as_str().unwrap_or("")));
+        let _ = rev;
+        let mut rounds: Vec<MootRound> = Vec::new();
+        let mut res = self.moot_check(1, &draft, &tool_text, &mut rounds)?;
+        // A fix round when the review found problems in code changed this turn: High trusts one, Max checks the fix
+        // again (and may fix once more).
+        let max_fix = if self.effort == Effort::Extreme { 2 } else { 1 };
+        let mut i = 0;
+        while i < max_fix && !res.0 && !res.1 && changed_code && !self.driver.stopped() {
+            let copy = prompt::Hat::Tinker.label();
+            self.say(&format!("\n\n---\n**{copy}, fixing:**\n\n"));
+            let mut ctx = Ctx::new(&self.text, false, false);
+            let fixed = self.run_hat(&mut ctx, "tinker", &hats::fix_task(&res.2))?;
+            self.msgs.push(json!({ "role": "assistant", "content": fixed, "moot": "fix" }));
+            rounds.push(MootRound::Fixed(copy));
+            if self.effort != Effort::Extreme {
+                break;
+            }
+            res = self.moot_check(i + 2, &draft, &tool_text, &mut rounds)?;
+            i += 1;
         }
-        if !looks_right(&text) && (tool_text.contains("edit_file") || tool_text.contains("write_file") || used.iter().any(|n| n == "edit_file" || n == "write_file")) {
-            return unsupported("the workbench copy's fix round after the check (code changed this turn)");
-        }
-        let minutes = moot_minutes(&rev, &text);
+        let minutes = moot_minutes_of(&rounds);
         self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
         self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
         Ok(())
+    }
+
+    /// moot.js runMoot's check: the heading, the review, what became of a corrected answer, and its round. Returns
+    /// (looks right, off topic, the review's words).
+    fn moot_check(&mut self, n: usize, draft: &str, tool_text: &str, rounds: &mut Vec<MootRound>) -> Built<(bool, bool, String)> {
+        let who = who(&self.env.cfg);
+        self.say(&format!("\n\n---\n**Second look{}:**\n\n", if n > 1 { " (again)" } else { "" }));
+        let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
+        self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
+        // moot.js: a corrected answer about something other than the question, or one that adds nothing, is set aside
+        // and the first answer stays (two-Bob trials A and C).
+        let corrected = jsre::test(r"corrected answer:", "i", &text);
+        let off_topic = corrected && off_topic_fix(&self.text, draft, &text);
+        if off_topic {
+            self.say("\n\n_That corrected answer is about something other than what was asked, so the first answer stays._");
+        }
+        let weak = if corrected && !off_topic { weak_fix(draft, &text, tool_text) } else { None };
+        if let Some(w) = weak {
+            self.say(&format!("\n\n_{}, so the first answer stays and the points above are a note._", if w == Weak::Copy { "That corrected answer is nearly the same as the first answer" } else { "That corrected answer adds nothing from what was looked up" }));
+        }
+        let fix = Fix { off_topic, weak, corrected: corrected && !off_topic && weak.is_none() };
+        rounds.push(MootRound::Checked(verdict_of(&text, fix), fix));
+        Ok((looks_right(&text) && !off_topic, off_topic, text))
     }
 
     /// Replies the job has made so far, plus each review at its most (solo-effort.js spent), and what is left.
@@ -2326,12 +2398,140 @@ fn not_happy(text: &str) -> String {
 }
 
 /// moot.js mootMinutes for the one check this port makes (no fix round, no corrected answer).
-fn moot_minutes(rev: &str, text: &str) -> String {
-    let ok = looks_right(text);
-    let verdict = if ok { "looks right" } else if jsre::test("needs fixes", "i", text) { "needs fixes" } else { "no clear verdict" };
+/// What became of a reviewer's corrected answer (moot.js check's round: offTopic, weak, corrected).
+#[derive(Default, Clone, Copy)]
+struct Fix {
+    off_topic: bool,
+    weak: Option<Weak>,
+    corrected: bool,
+}
+
+/// moot.js weakFix's two kinds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Weak {
+    /// Nearly the same words as the first answer.
+    Copy,
+    /// New things that nothing looked up this turn says.
+    Ungrounded,
+}
+
+const TOPIC_STOP: &[&str] = &[
+    "about", "after", "again", "also", "been", "could", "does", "doing", "done", "each", "from", "have", "here", "into", "just", "like", "make", "more", "most", "much", "only", "other", "over", "said", "same", "should", "some",
+    "such", "than", "that", "them", "then", "there", "these", "they", "this", "those", "very", "what", "when", "where", "which", "while", "will", "with", "would", "your", "yours", "bob's", "hey", "thanks", "please", "tell",
+    "show", "give", "want", "need", "know", "think",
+];
+
+/// moot.js topicWords.
+fn topic_words(t: &str) -> std::collections::BTreeSet<String> {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"[a-z0-9][a-z0-9'-]{3,}").expect("topic words"));
+    re.find_iter(&t.to_lowercase()).map(|m| m.as_str().to_string()).filter(|w| !TOPIC_STOP.contains(&w.as_str())).collect()
+}
+
+/// moot.js correctedPart: what follows "Corrected answer:".
+fn corrected_part(text: &str) -> String {
+    jsre::first(r"corrected answer:\s*([\s\S]*)$", "i", text).and_then(|c| c.get(1).cloned().flatten()).map(|(_, t)| t).unwrap_or_default()
+}
+
+/// moot.js offTopicFix: the corrected answer shares no words with the question, while the first answer does.
+fn off_topic_fix(question: &str, draft: &str, review: &str) -> bool {
+    let words = topic_words(question);
+    if words.is_empty() {
+        return false;
+    }
+    let hits = |t: &str| {
+        let have = topic_words(t);
+        words.iter().filter(|w| have.contains(*w)).count()
+    };
+    let fix = corrected_part(review);
+    !fix.trim().is_empty() && hits(&fix) == 0 && hits(draft) > 0
+}
+
+/// moot.js weakFix: a corrected answer that is nearly the first one, or that brings in new things none of this turn's
+/// look-ups say. None: it stands.
+fn weak_fix(draft: &str, review: &str, tool_text: &str) -> Option<Weak> {
+    let fix = corrected_part(review);
+    if fix.trim().is_empty() {
+        return None;
+    }
+    let (d, f) = (topic_words(draft), topic_words(&fix));
+    if f.is_empty() || d.is_empty() {
+        return None;
+    }
+    let same = f.iter().filter(|w| d.contains(*w)).count();
+    if same as f64 / (d.len() + f.len() - same) as f64 >= 0.8 {
+        return Some(Weak::Copy);
+    }
+    if tool_text.trim().is_empty() {
+        return None;
+    }
+    let fresh: Vec<&String> = f.iter().filter(|w| !d.contains(*w)).collect();
+    if fresh.len() < 3 {
+        return None;
+    }
+    let looked = topic_words(tool_text);
+    if fresh.iter().filter(|w| looked.contains(**w)).count() >= 2 {
+        None
+    } else {
+        Some(Weak::Ungrounded)
+    }
+}
+
+/// moot.js mootMinutes for one check, in Lightsmith's words.
+#[cfg(test)]
+fn moot_minutes(rev: &str, text: &str, fix: Fix) -> String {
     let _ = rev;
-    let end = if ok { "Result: checked, nothing open.".to_string() } else { "Result: not finished. The review's points above are still open.".to_string() };
-    js::trim(&format!("**Second look done:** {verdict}. {end}")).to_string()
+    moot_minutes_of(&[MootRound::Checked(verdict_of(text, fix), fix)])
+}
+
+/// One round of the second look: a check (its verdict and what became of its corrected answer) or a fix.
+#[derive(Clone, Copy)]
+enum MootRound {
+    Checked(&'static str, Fix),
+    Fixed(&'static str),
+}
+
+/// moot.js verdict, as the minutes say it (an off-topic correction has no clear verdict).
+fn verdict_of(text: &str, fix: Fix) -> &'static str {
+    if fix.off_topic {
+        "no clear verdict"
+    } else if looks_right(text) {
+        "looks right"
+    } else if jsre::test("needs fixes", "i", text) {
+        "needs fixes"
+    } else {
+        "no clear verdict"
+    }
+}
+
+/// moot.js mootMinutes, in Lightsmith's words: each round, then the result.
+fn moot_minutes_of(rounds: &[MootRound]) -> String {
+    let mut checks = 0;
+    let words: Vec<String> = rounds
+        .iter()
+        .map(|r| match r {
+            MootRound::Checked(v, _) => {
+                checks += 1;
+                if checks == 1 { v.to_string() } else { format!("checked again: {v}") }
+            }
+            MootRound::Fixed(copy) => format!("{copy} fixed what was found"),
+        })
+        .collect();
+    let last = rounds.iter().rev().find_map(|r| match r {
+        MootRound::Checked(v, f) => Some((*v, *f)),
+        MootRound::Fixed(_) => None,
+    });
+    let end = match (last, rounds.last()) {
+        (None, _) => "",
+        (_, Some(MootRound::Fixed(_))) => "Result: fixes made; the review hasn't checked them again (Max effort does).",
+        (Some(("looks right", _)), _) => "Result: checked, nothing open.",
+        (Some((_, f)), _) if f.off_topic => "Result: kept the first answer. The review's corrected answer was about something other than the question, so it was set aside.",
+        (Some((_, f)), _) if f.weak == Some(Weak::Copy) => "Result: kept the first answer. The review's points are above as a note: the corrected answer was nearly the same as the first one.",
+        (Some((_, f)), _) if f.weak == Some(Weak::Ungrounded) => "Result: kept the first answer. The review's points are above as a note: the corrected answer added nothing from what was looked up this turn.",
+        (Some((_, f)), _) if f.corrected => "Result: use the review's corrected answer above.",
+        _ => "Result: not finished. The review's points above are still open.",
+    };
+    js::trim(&format!("**Second look done:** {}. {end}", words.join(" \u{b7} "))).to_string()
 }
 
 /// moot.js mootOpening: `base` is how long the chat was before the turn. The draft and the check are on the main brain
@@ -2439,3 +2639,36 @@ fn stale_hand_errors(view: &mut [Value], before: usize) {
     }
 }
 
+
+#[cfg(test)]
+mod moot_fix_tests {
+    use super::*;
+
+    #[test]
+    fn a_corrected_answer_about_something_else_is_set_aside() {
+        let q = "What is a good name for a cat?";
+        let draft = "Biscuit is a good name for a cat: short and friendly.";
+        assert!(off_topic_fix(q, draft, "Needs fixes: wrong.\nCorrected answer: Install the printer driver first."));
+        assert!(!off_topic_fix(q, draft, "Needs fixes: add one.\nCorrected answer: Biscuit or Pepper are good names for a cat."));
+        assert!(!off_topic_fix(q, draft, "Looks right."));
+    }
+
+    #[test]
+    fn a_near_copy_or_an_ungrounded_fix_stays_a_note() {
+        let draft = "Biscuit works well: short, friendly, easy to call across rooms.";
+        assert_eq!(weak_fix(draft, "Corrected answer: Biscuit works well: short, friendly, easy to call across rooms.", ""), Some(Weak::Copy));
+        let looked = "Pepper Miso Juniper are popular names this year";
+        assert_eq!(weak_fix(draft, "Corrected answer: Pumpkin, Waffles, Noodle and Turnip suit kittens.", looked), Some(Weak::Ungrounded));
+        assert_eq!(weak_fix(draft, "Corrected answer: Pepper, Miso and Juniper are popular names.", looked), None);
+        // No look-ups this turn: the correction stands.
+        assert_eq!(weak_fix(draft, "Corrected answer: Pumpkin, Waffles, Noodle and Turnip suit kittens.", ""), None);
+    }
+
+    #[test]
+    fn the_minutes_say_what_became_of_the_correction() {
+        let m = moot_minutes("Review", "Needs fixes: x\nCorrected answer: y", Fix { corrected: true, ..Fix::default() });
+        assert_eq!(m, "**Second look done:** needs fixes. Result: use the review's corrected answer above.");
+        let m = moot_minutes("Review", "Needs fixes: x\nCorrected answer: y", Fix { off_topic: true, ..Fix::default() });
+        assert!(m.starts_with("**Second look done:** no clear verdict. Result: kept the first answer."));
+    }
+}

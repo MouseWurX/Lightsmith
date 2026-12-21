@@ -58,6 +58,7 @@ pub mod security_web;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sort_hand;
 pub mod stop_words;
 pub mod stream;
 pub mod together;
@@ -289,8 +290,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
-        (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/docTools"), "Find in my documents"),
@@ -301,8 +300,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
-        (on("/netReview"), "Review by my other Bobs"),
-        (on("/mootBeside"), "Reviewer beside main brain"),
+        // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
+        // so it stays refused then rather than swapping silently. With the reviewer as the main brain it changes nothing.
+        (on("/mootBeside") && !on("/oneBrain") && !on("/soloEffort") && cfg.pointer("/models/reviewer").and_then(Value::as_str).is_some_and(|r| !r.is_empty() && Some(r) != cfg.pointer("/models/bob").and_then(Value::as_str)), "Reviewer beside main brain with a review brain of its own"),
         // share-brains.js wantsBorrow: with no other computers listed, or "when" left at Gaming outside the Gaming
         // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
         // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
@@ -315,7 +315,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
-        (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
     if on("/hands/enabled") {

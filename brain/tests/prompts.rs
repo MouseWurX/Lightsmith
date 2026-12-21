@@ -54,6 +54,12 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
     ("apps-hand", "Node saves a refused check's result (open_app's) without its tool_call_id, so the scripted replay has no result for that call; the live replay runs the Apps Hand's own check"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("offer-setup-on", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("sort-music", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
+    ("moot-fix-round", "the handoff names the file the turn wrote at the real home folder"),
     ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
     ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
     ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
@@ -549,7 +555,7 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
     let mut sort_hand = run_hand.clone();
     sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: the Sort and rename Hand".into()));
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Ok(1));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));

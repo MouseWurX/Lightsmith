@@ -130,6 +130,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         }
         // hands.js: `files: ${action} ${[].concat(paths || []).length} item(s)` and `undo files${id ? ' ' + id : ''}`.
         "convert_file" | "office_read" | "office_make" | "office_edit" => super::office_hand::summary(name, args).unwrap_or_default(),
+        "sort_files" => format!("sort and rename in {}", if js::truthy(args.get("folder")) { js::string(args.get("folder")) } else { "?".to_string() }),
         "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
         "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
