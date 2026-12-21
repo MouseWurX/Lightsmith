@@ -37,6 +37,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [turn-setup-refusals.md](docs/handoffs/turn-setup-refusals.md): turn setup refusals lifted in the Rust brain (loop helpers off, long coder retries, NOT_OFFERED, thinking on every step, brain slots, fitCtx).
 - [mesh-settings.md](docs/handoffs/mesh-settings.md): Mesh (P2P Local Mesh, Bob's Bob-Net) settings (Settings, Devices) in the Rust brain; the routes that talk to other devices are next.
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [forge-console.md](docs/handoffs/forge-console.md): the Forge console (/api/lab/console/*) in the Rust brain.
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
 - [hands-maker-routines-packs.md](docs/handoffs/hands-maker-routines-packs.md): the Routines, Maker and Tool packs Hands in the Rust brain.
 - [max-effort-workflows.md](docs/handoffs/max-effort-workflows.md): Max and Effort workflows in the Rust brain (painter hat, phased coding, ANSWER_AGAIN, no-plan Max job, Max's plan card).
