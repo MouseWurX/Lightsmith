@@ -673,15 +673,20 @@ pub fn replay(env: &Env, history: Vec<Value>, text: &str, effort: &str, driver: 
     Ok((sent, msgs))
 }
 
+/// Said when Borrow a brain would send the reply to another computer: none can lend yet, so it is thought here.
+pub(crate) const BORROW_HERE: &str = "Borrow a brain: no other computer can lend its brain yet, so this reply is worked out here.";
+
 /// One turn on `msgs` (the chat before it; the turn's messages are added to it as they come, so a turn that stops or
 /// fails part way still leaves what it did, as Node's job copy does). The requests sent go in `sent`, also when the
 /// turn stops or fails part way.
 pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str, effort: &str, driver: &mut dyn Driver, clock: &mut Clock) -> Built<()> {
     check_settings(&env.cfg)?;
     check_env(env)?;
-    // Borrow a brain: the reply would be thought on another computer (Bob-Net lenders), which isn't ported.
-    if super::wants_borrow(&env.cfg, Effort::parse(effort), !driver.pics().is_empty()) {
-        return unsupported("Borrow a brain (another computer thinking this reply)");
+    // Borrow a brain: Node would send this reply to another computer and think it here when none answers
+    // (brain-run-on.js). Lending computers (Bob-Net) aren't ported, so the reply is thought here and the line says so.
+    let borrow_note = super::wants_borrow(&env.cfg, Effort::parse(effort), !driver.pics().is_empty());
+    if borrow_note {
+        driver.event(json!({ "type": "announce", "text": BORROW_HERE }));
     }
     let solo = is_true(&env.cfg, "/soloEffort");
     let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false };
