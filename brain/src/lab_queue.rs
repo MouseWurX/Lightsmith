@@ -28,7 +28,6 @@ pub const QUEUE_MAX: usize = 30;
 pub const TICK: Duration = Duration::from_secs(20);
 /// lab-recheck.js QUIET_MIN: minutes Bob must have been quiet before an entry that waits for quiet runs.
 pub const QUIET_MIN: i64 = 10;
-const WATCH_NOT_PORTED: &str = "not ported yet: an fNRI scan (watch) from the queue";
 
 /// `String(s ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n)`.
 fn clip(v: Option<&Value>, n: usize) -> String {
@@ -255,7 +254,7 @@ fn start(b: &Brain, kind: &str, body: &Value) -> Result<Value, String> {
     let r = match kind {
         "challenge" => crate::lab_challenge::start(b, &Call::post("/api/lab/challenge", x)),
         "ladder" => crate::lab_ladder::start(b, &Call::post("/api/lab/ladder", x)),
-        "watch" => Reply::err(501, WATCH_NOT_PORTED),
+        "watch" => crate::lab_play::reply(crate::lab_watch::start_watch(b, &x)),
         "make" => crate::lab_run::start(b, &Call::post("/api/lab/start", x)),
         "home" => crate::lab_home_run::home_start(b, &Call::post("/api/lab/home/start", x)),
         _ => return Err("this.starters[next.kind] is not a function".into()),

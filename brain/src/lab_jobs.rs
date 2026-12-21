@@ -175,23 +175,32 @@ pub fn recipe(b: &Brain, c: &Call) -> Reply {
         Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "smaller")),
         Some(v) => v.clone(),
     };
-    let mut r = clean_recipe(&r);
+    match save_recipe(&b.cfg(), &r) {
+        Ok(list) => Reply::ok(json!({ "recipes": list })),
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// lab.js saveRecipe: the recipe cleaned, its files blanked, saved over one of the same name (the newest 50 kept).
+/// Gives the whole list as it was before the trim, as Node does.
+pub(crate) fn save_recipe(cfg: &Value, r: &Value) -> Result<Vec<Value>, String> {
+    let mut r = clean_recipe(r);
     if r["name"] == "" {
-        return Reply::err(400, "Give the recipe a name.");
+        return Err("Give the recipe a name.".into());
     }
     r["lessons"]["file"] = json!("");
     if let Some(cut) = r["smaller"]["cut"].as_object_mut() {
         cut.insert("file".into(), json!(""));
     }
-    let file = lab_dir(&b.cfg()).join("recipes.json");
+    let file = lab_dir(cfg).join("recipes.json");
     let mut list = match js::read_json_strict(&file) {
         None => vec![],
         Some(Value::Array(a)) => a,
-        Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "filter")),
-        Some(_) => return Reply::err(400, "readJson(...).filter is not a function"),
+        Some(Value::Null) => return Err(cannot_read(&Value::Null, "filter")),
+        Some(_) => return Err("readJson(...).filter is not a function".into()),
     };
     if let Some(bad) = list.iter().find(|x| x.is_null()) {
-        return Reply::err(400, &cannot_read(bad, "name"));
+        return Err(cannot_read(bad, "name"));
     }
     list.retain(|x| get(x, "name") != Some(&r["name"]));
     if let Value::Object(o) = &mut r {
@@ -199,10 +208,8 @@ pub fn recipe(b: &Brain, c: &Call) -> Reply {
     }
     list.push(r);
     let kept: Vec<Value> = list[list.len().saturating_sub(50)..].to_vec();
-    if let Err(e) = write_json(&file, &Value::Array(kept)) {
-        return io(e);
-    }
-    Reply::ok(json!({ "recipes": list }))
+    write_json(&file, &Value::Array(kept)).map_err(|e| e.to_string())?;
+    Ok(list)
 }
 
 // ---------------------------------------------------------------- Save (lab-challenge-jobs.js saveResult)
@@ -570,7 +577,7 @@ fn js_pattern_ok(a: &str) -> Option<bool> {
 }
 
 /// lab-mypacks.js cleanMyPack on the text the page sends: Ok((pack, problems)) or Err(a 501 reason).
-fn clean_my_pack(raw: &str) -> Result<(Option<Value>, Vec<String>), String> {
+pub(crate) fn clean_my_pack(raw: &str) -> Result<(Option<Value>, Vec<String>), String> {
     if js::len16(raw) > MY_MAX_FILE {
         return Ok((None, vec!["That file is too big for a challenge pack (2 MB at most).".into()]));
     }
