@@ -20,6 +20,7 @@ pub mod data;
 pub mod doc_text;
 pub mod facts;
 pub mod file_tools;
+pub mod done_loop;
 pub mod flow;
 pub mod guards;
 pub mod chats;

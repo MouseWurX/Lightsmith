@@ -10,7 +10,7 @@
 
 use super::hats::{self, looks_right};
 use super::pictures;
-use super::{chats, facts, guards, jsre, run_tools};
+use super::{chats, done_loop, facts, guards, jsre, run_tools};
 use crate::js;
 use std::collections::HashMap;
 use super::prompt::{self, js_len};
@@ -50,11 +50,13 @@ pub fn low_ctx(cfg: &Value) -> u64 {
 pub fn chat_ctx(cfg: &Value) -> u64 {
     crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok()).filter(|c| *c > 0).unwrap_or(LOW_CTX)
 }
-/// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
-const SOLO_CALLS: usize = 96;
+/// solo-effort.js REVIEW_STEPS: the steps one of his own reviews may take to read and look things up. A High or Max job
+/// itself has no count of replies or reviews (Bob #501: SOLO_CALLS and SOLO_ROUNDS are gone; done_loop.rs ends it).
 const REVIEW_STEPS: usize = 6;
-const ANSWER_RESERVE: usize = 8;
-const SOLO_ROUNDS: usize = 2;
+
+/// hat-repeat.js HAT_REPEAT_STOP (Bob PR 513), in plain words: a helper asked for the same call three times with nothing
+/// changed in between, so its part stopped.
+const HAT_REPEAT_STOP: &str = "(The same call came three times with nothing changed in between, so this part stopped here.)";
 
 /// The clock as Bob reads it (brain.js now): en-CA, long weekday and month, with the zone after it.
 #[derive(Debug, Clone)]
@@ -1963,12 +1965,12 @@ impl Turn<'_> {
         };
         if !parts.setup.is_empty() {
             self.say("**Getting the code copy ready:**\n\n");
-            let t = self.repo_hat(&parts.setup, model, want, 10)?.0;
+            let t = self.repo_hat(&parts.setup, model, want)?.0;
             self.remember(&mut learned, rw::learned_from(0, "setup", "branch", &t, 800), model, want)?;
             save(&tasks, &learned);
         }
         self.say("\n\n**Planning:**\n\n");
-        let plan = self.repo_hat(&rw::plan_task(&parts.brief), model, want, rw::TASK_STEPS)?.0;
+        let plan = self.repo_hat(&rw::plan_task(&parts.brief), model, want)?.0;
         tasks = rw::parse_tasks(&plan);
         if tasks.is_empty() {
             tasks.push(rw::Task { n: 1, kind: "edit".into(), title: "Do the whole job".into(), files: String::new(), state: "to do".into() });
@@ -1989,8 +1991,8 @@ impl Turn<'_> {
             save(&tasks, &learned);
             let t = tasks[i].clone();
             self.say(&format!("\n\n---\n**Task {} of {total} ({}): {}**\n\n", t.n, t.kind, t.title));
-            let brief = rw::task_brief(&parts.brief, &rw::notes_text(repo, job, &tasks, &learned), &t, run_on, rw::TASK_STEPS);
-            let (text, notes) = self.repo_hat(&brief, model, want, rw::TASK_STEPS)?;
+            let brief = rw::task_brief(&parts.brief, &rw::notes_text(repo, job, &tasks, &learned), &t, run_on, None);
+            let (text, notes) = self.repo_hat(&brief, model, want)?;
             tasks[i].state = "done".into();
             let report = if notes.is_empty() { text } else { format!("{text}\n{notes}") };
             self.remember(&mut learned, rw::learned_from(t.n, &t.kind, &t.title, &report, 2500), model, want)?;
@@ -1998,16 +2000,17 @@ impl Turn<'_> {
         }
         self.say("\n\n---\n**Wrapping up:**\n\n");
         let wrap = format!("{}\n\n## Where the job stands (your notes)\n{}", parts.wrap_up, rw::notes_text(repo, job, &tasks, &learned));
-        let fin = self.repo_hat(&wrap, model, want, 20)?.0;
+        let fin = self.repo_hat(&wrap, model, want)?.0;
         self.remember(&mut learned, rw::learned_from(total + 1, "wrap-up", "commit, patch and report", &fin, 2500), model, want)?;
         save(&tasks, &learned);
         Ok(fin)
     }
 
-    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory, and
-    /// at most `steps` steps. Returns what it wrote and what it did.
-    fn repo_hat(&mut self, task: &str, model: &str, want: u64, steps: usize) -> Built<(String, String)> {
-        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: Some(steps), compact: true })
+    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory. Returns
+    /// what it wrote and what it did. No step count (Bob PR 513: the setup's 10, a task's 40 and the wrap-up's 20 are gone); the helper's repeat stop in
+    /// `hat_steps` ends a stuck one.
+    fn repo_hat(&mut self, task: &str, model: &str, want: u64) -> Built<(String, String)> {
+        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: None, compact: true })
     }
 
     /// runManaged remember: a line for the notes, shortened by the same brain (no tools) once they grow long.
@@ -2129,6 +2132,12 @@ impl Turn<'_> {
         let mut fin = String::new();
         let mut did: Vec<String> = Vec::new();
         let mut bounced = HashMap::new();
+        // Bob PR 513 (hat-repeat.js): a helper's steps have no count, so a stuck one is caught as the main chat's are. The
+        // same call with nothing changed in between is answered from its first result the second time and ends the
+        // helper's work the third time; a changing call that worked (an edit, a command) starts a new round of keys.
+        let mut repeats: HashMap<String, (usize, String)> = HashMap::new();
+        let (mut version, mut last_change) = (0usize, String::new());
+        let mut stuck = false;
         let mut step = 0usize;
         loop {
             let max_steps = limit.max_steps;
@@ -2173,12 +2182,30 @@ impl Turn<'_> {
                 let (text, ok) = match call.get("bounce").and_then(Value::as_str) {
                     Some(b) => (b.to_string(), Some(false)),
                     None => {
-                        let r = self.driver.tool(call, &self.msgs)?;
-                        let mut t = r.text.clone();
-                        if !r.whole && !r.hinted && t.starts_with("Error:") {
-                            t.push_str(&guards::error_hint(&name, &t));
+                        let args = call.pointer("/function/arguments").cloned().unwrap_or(Value::Null);
+                        let k = guards::call_key(&name, &args);
+                        let key = format!("{version}|{k}");
+                        let said = repeat_check(&mut repeats, &key);
+                        if said == "stop" {
+                            stuck = true;
                         }
-                        (t, r.ok)
+                        if said != "new" {
+                            (guards::repeat_note(&repeats.get(&key).map(|e| e.1.clone()).unwrap_or_default()), None)
+                        } else {
+                            let r = self.driver.tool(call, &self.msgs)?;
+                            if let Some(e) = repeats.get_mut(&key) {
+                                e.1 = r.text.clone();
+                            }
+                            if !run_tools::is_look(&name) && !r.text.starts_with("Error:") && k != last_change {
+                                version += 1;
+                                last_change = k;
+                            }
+                            let mut t = r.text.clone();
+                            if !r.whole && !r.hinted && t.starts_with("Error:") {
+                                t.push_str(&guards::error_hint(&name, &t));
+                            }
+                            (t, r.ok)
+                        }
                     }
                 };
                 messages.push(tool_message(call, &text, ok));
@@ -2193,6 +2220,11 @@ impl Turn<'_> {
                 super::repo_work::compact_messages(messages, super::repo_work::chars_for(asked.unwrap_or(32768)));
             }
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            if stuck {
+                self.driver.event(json!({ "type": "announce", "text": HAT_REPEAT_STOP }));
+                fin.push_str(&format!("\n\n{HAT_REPEAT_STOP}"));
+                break;
+            }
             step += 1;
             if limit.max_steps.is_some_and(|m| step >= m) {
                 break;
@@ -2366,12 +2398,6 @@ impl Turn<'_> {
         Ok((looks_right(&text) && !off_topic, off_topic, text))
     }
 
-    /// Replies the job has made so far, plus each review at its most (solo-effort.js spent), and what is left.
-    fn left(&self, start: usize, reviews: usize) -> usize {
-        let spent = self.msgs[start..].iter().filter(|m| m["role"] == "assistant" && m.get("moot").is_none()).count() + reviews * REVIEW_STEPS;
-        SOLO_CALLS.saturating_sub(spent)
-    }
-
     /// The last thing Bob said since `from`, as the chat shows it.
     fn last_said(&self, from: usize) -> String {
         self.msgs[from..].iter().rev().find(|m| m["role"] == "assistant" && calls_of(m).is_none() && m.get("moot").is_none() && m["content"].as_str().is_some_and(|s| !s.trim().is_empty())).and_then(|m| m["content"].as_str()).unwrap_or("").to_string()
@@ -2383,40 +2409,140 @@ impl Turn<'_> {
     }
 
     /// One of his own reviews (soloRun check): its heading, the review, and its round.
-    fn self_review(&mut self, n: usize, start: usize, reviews: &mut usize, better: bool, rounds: &mut Vec<Round>) -> Built<String> {
+    fn self_review(&mut self, s: &mut Solo) -> Built<String> {
+        s.checks += 1;
+        let n = s.checks;
         self.say(&format!("\n\n---\n**Checking my own work{}:**\n\n", if n > 1 { " (again)" } else { "" }));
-        *reviews += 1;
+        s.reviews += 1;
         let who = who(&self.env.cfg);
-        let task = hats::review_task(&self.text, &who, true, &hats::solo_ledger(&self.msgs, start), better, self.facts.is_some());
+        let task = hats::review_task(&self.text, &who, true, &hats::solo_ledger(&self.msgs, s.start), s.max, self.facts.is_some());
         let text = self.reviewer(&task, Think::Medium, Some(REVIEW_STEPS), false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("My own review: {text}"), "moot": "check" }));
-        rounds.push(Round::Check { n, ok: looks_right(&text) });
+        s.rounds.push(Round::Check { n, ok: looks_right(&text) });
         Ok(text)
     }
 
-    /// soloRun go: one part of the job with what is left of its budget, and no tools once the repeat guard stopped one.
-    fn go(&mut self, note: &str, start: usize, reviews: usize, blocked: &mut bool) -> Built<bool> {
-        let left = self.left(start, reviews).max(2);
-        let stop = self.run_on(note, Phase::Do, *blocked, Some(left))?;
+    /// soloRun go: one part of the job, with no step count (Bob #501: SOLO_CALLS is gone), and no tools once the repeat
+    /// guard stopped one.
+    fn go(&mut self, note: &str, s: &mut Solo) -> Built<bool> {
+        let stop = self.run_on(note, Phase::Do, s.blocked, None)?;
         if stop {
-            *blocked = true;
+            s.blocked = true;
         }
         Ok(stop)
     }
 
-    /// soloRun improve: one round to improve the reply after a review.
-    fn improve(&mut self, text: &str, last: bool, start: usize, reviews: usize, blocked: &mut bool, rounds: &mut Vec<Round>) -> Built<()> {
-        self.say("\n\n---\n**Improving it:**\n\n");
+    /// soloRun improve: one round to improve the reply after a review (a different way when the last round changed
+    /// nothing).
+    fn improve(&mut self, text: &str, tactic: bool, s: &mut Solo) -> Built<()> {
+        self.say(&format!("\n\n---\n**Improving it{}:**\n\n", if tactic { ", a different way" } else { "" }));
         let from = self.msgs.len();
-        let note = hats::improve_note(text, last, &hats::solo_ledger(&self.msgs, start));
-        self.go(&note, start, reviews, blocked)?;
-        rounds.push(Round::Improve { unhappy: not_happy(&self.last_said(from)) });
+        s.fix_from = from;
+        let lead = if tactic { format!("{}\n\n", done_loop::TACTIC_NOTE) } else { String::new() };
+        let note = format!("{lead}{}", hats::improve_note(text, true, &hats::solo_ledger(&self.msgs, s.start)));
+        self.go(&note, s)?;
+        s.rounds.push(Round::Improve { unhappy: not_happy(&self.last_said(from)) });
+        Ok(())
+    }
+
+    /// Max's plan check (soloRun's plan gate): its heading, the check (no tools, one step) and its round.
+    fn plan_check(&mut self, s: &mut Solo) -> Built<String> {
+        self.say(&format!("\n\n---\n**Checking the plan{}:**\n\n", if s.gates > 0 { " (again)" } else { "" }));
+        s.reviews += 1;
+        s.gates += 1;
+        let text = self.reviewer(&hats::plan_gate_task(&s.plan), Think::Medium, Some(1), true)?;
+        self.msgs.push(json!({ "role": "assistant", "content": format!("My own plan check: {text}"), "moot": "check" }));
+        s.rounds.push(Round::Gate { ok: looks_right(&text) });
+        Ok(text)
+    }
+
+    /// Max's plan improved after its check (a different way when the last round changed nothing).
+    fn replan(&mut self, text: &str, tactic: bool, s: &mut Solo) -> Built<()> {
+        self.say(&format!("\n\n---\n**Improving the plan{}:**\n\n", if tactic { ", a different way" } else { "" }));
+        let from = self.msgs.len();
+        s.plan_from = from;
+        let lead = if tactic { format!("{}\n\n", done_loop::TACTIC_NOTE) } else { String::new() };
+        self.run_on(&format!("{lead}{}", hats::replan_note(text)), Phase::Plan, false, None)?;
+        let better = self.last_said(from);
+        if !hats::plan_steps(&better).is_empty() {
+            s.plan = better;
+        }
+        Ok(())
+    }
+
+    /// done-loop.js doneLoop: review, fix, review again until the review says "Looks right.", the model judges another
+    /// round wouldn't help (from the second round on), a round comes back exactly as an earlier one even after a change of
+    /// tactic, or Stop. No round count.
+    fn done_loop(&mut self, plan: bool, s: &mut Solo) -> Built<LoopEnd> {
+        let (mut prints, mut found): (Vec<done_loop::Print>, Vec<String>) = (Vec::new(), Vec::new());
+        let (mut tactic_at, mut rounds) = (None::<usize>, 0usize);
+        loop {
+            if self.driver.stopped() {
+                return Ok(LoopEnd::Stopped);
+            }
+            let text = if plan { self.plan_check(s)? } else { self.self_review(s)? };
+            if looks_right(&text) {
+                return Ok(LoopEnd::Done);
+            }
+            if self.driver.stopped() {
+                return Ok(LoopEnd::Stopped);
+            }
+            let (work, tests) = if plan { done_loop::round_work(&self.msgs, s.plan_from, &s.plan.clone()) } else { done_loop::round_work(&self.msgs, s.fix_from, &self.last_said(s.start)) };
+            prints.push(done_loop::round_print(&text, &work, &tests));
+            let step = done_loop::stuck_step(&prints, tactic_at);
+            if step == done_loop::Step::Stuck {
+                self.say(&format!("\n\n{}", done_loop::stuck_line(&text)));
+                return Ok(LoopEnd::Stuck(text));
+            }
+            if rounds > 0 && step != done_loop::Step::Tactic {
+                // His own call on another round (Bob, Dec 15): no tools, one step.
+                s.reviews += 1;
+                let call = self.reviewer(&done_loop::judge_task(&found, &text), Think::Medium, Some(1), true)?;
+                if self.driver.stopped() {
+                    return Ok(LoopEnd::Stopped);
+                }
+                if !done_loop::judge_says_go(&call) {
+                    self.say(&format!("\n\n{}", done_loop::settled_line(&call, &text)));
+                    return Ok(LoopEnd::Settled(call, text));
+                }
+            }
+            found.push(text.clone());
+            if step == done_loop::Step::Tactic {
+                tactic_at = Some(prints.len() - 1);
+            } else if tactic_at.is_some_and(|t| prints.len() - 1 > t) {
+                // Real progress after a change of tactic resets it.
+                tactic_at = None;
+            }
+            rounds += 1;
+            let tactic = step == done_loop::Step::Tactic;
+            if plan {
+                self.replan(&text, tactic, s)?;
+            } else {
+                self.improve(&text, tactic, s)?;
+            }
+        }
+    }
+
+    /// soloRun untilDone: the answer reviewed and improved until it's done; a stuck or settled end is kept in the chat.
+    fn until_done(&mut self, s: &mut Solo) -> Built<()> {
+        match self.done_loop(false, s)? {
+            LoopEnd::Stuck(last) => {
+                s.rounds.push(Round::Stuck);
+                self.msgs.push(json!({ "role": "assistant", "content": done_loop::stuck_line(&last), "moot": "check" }));
+            }
+            LoopEnd::Settled(why, last) => {
+                s.rounds.push(Round::Settled);
+                self.msgs.push(json!({ "role": "assistant", "content": done_loop::settled_line(&why, &last), "moot": "check" }));
+            }
+            LoopEnd::Done | LoopEnd::Stopped => {}
+        }
         Ok(())
     }
 
     /// soloRun finish: the shown reply (the job's last reply since `start`) must hold the result. One more go if it
     /// doesn't (ANSWER_AGAIN), then the last full version since `from`, or else the jobs' own reports.
-    fn solo_finish(&mut self, start: usize, from: usize, reports: &[String], rounds: &mut Vec<Round>) -> Built<()> {
+    fn solo_finish(&mut self, from: usize, s: &mut Solo) -> Built<()> {
+        let start = s.start;
         let last = |msgs: &[Value]| msgs[start.min(msgs.len())..].iter().rposition(|m| m["role"] == "assistant" && calls_of(m).is_none() && m.get("moot").is_none()).map(|i| i + start);
         let weak_at = |msgs: &[Value], i: usize| hats::weak_answer(msgs[i]["content"].as_str().unwrap_or(""));
         if self.driver.stopped() || last(&self.msgs).is_some_and(|i| !weak_at(&self.msgs, i)) {
@@ -2437,7 +2563,7 @@ impl Turn<'_> {
             .last()
             .map(str::to_string);
         // The reports as they are, in the jobs' own words, with no heading about jobs.
-        let text = good.clone().unwrap_or_else(|| reports.iter().filter(|t| !hats::weak_answer(t)).cloned().collect::<Vec<_>>().join("\n\n"));
+        let text = good.clone().unwrap_or_else(|| s.reports.iter().filter(|t| !hats::weak_answer(t)).cloned().collect::<Vec<_>>().join("\n\n"));
         if text.is_empty() {
             return Ok(());
         }
@@ -2446,7 +2572,7 @@ impl Turn<'_> {
             None => self.msgs.push(json!({ "role": "assistant", "content": text })),
         }
         self.say(&format!("\n\n{text}"));
-        rounds.push(Round::Fallback { reports: good.is_none() });
+        s.rounds.push(Round::Fallback { reports: good.is_none() });
         Ok(())
     }
 
@@ -2460,43 +2586,38 @@ impl Turn<'_> {
         self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
     }
 
-    /// Effort on one brain at High: the job, his own review, one round to improve it.
+    /// Effort on one brain at High: the job, then his own review and improving until it's done.
     fn solo_high(&mut self) -> Built<()> {
-        let start = self.msgs.len();
-        let (mut reviews, mut blocked, mut rounds) = (0, false, Vec::new());
+        let mut s = Solo::new(self.msgs.len(), false);
         self.run_on("", Phase::None, false, None)?;
-        if self.driver.stopped() || self.last_said(start).is_empty() {
+        if self.driver.stopped() || self.last_said(s.start).is_empty() {
             return Ok(());
         }
-        let text = self.self_review(1, start, &mut reviews, false, &mut rounds)?;
-        if !looks_right(&text) && !self.driver.stopped() {
-            self.improve(&text, true, start, reviews, &mut blocked, &mut rounds)?;
-        }
-        self.solo_finish(start, start, &[], &mut rounds)?;
-        self.solo_minutes(false, &rounds);
+        s.fix_from = self.msgs.len();
+        self.until_done(&mut s)?;
+        self.solo_finish(s.start, &mut s)?;
+        self.solo_minutes(false, &s.rounds);
         Ok(())
     }
 
-    /// Effort on one brain at Max: a plan (looking only), its check, each step as its own job, the answer, its review.
+    /// Effort on one brain at Max: a plan (looking only), its check until it's right, each step as its own job, the
+    /// answer, and its review until it's done.
     fn solo_max(&mut self) -> Built<()> {
-        let start = self.msgs.len();
-        let (mut reviews, mut blocked, mut rounds) = (0, false, Vec::new());
-        // What each job said at its end, in case the answer doesn't hold the result.
-        let mut reports: Vec<String> = Vec::new();
+        let mut s = Solo::new(self.msgs.len(), true);
         self.say("**Plan:**\n\n");
         let mut from = self.msgs.len();
-        self.run_on(words::PLAN_NOTE, Phase::Plan, false, None)?;
-        let mut plan = self.last_said(from);
-        if !self.driver.stopped() && hats::plan_steps(&plan).is_empty() {
+        self.run_on(&plan_note(), Phase::Plan, false, None)?;
+        s.plan = self.last_said(from);
+        if !self.driver.stopped() && hats::plan_steps(&s.plan).is_empty() {
             self.say("\n\n_That isn't a step-by-step plan yet. Planning again:_\n\n");
             from = self.msgs.len();
-            self.run_on(words::PLAN_AGAIN, Phase::Plan, false, None)?;
+            self.run_on(&plan_again(), Phase::Plan, false, None)?;
             let again = self.last_said(from);
             if !hats::plan_steps(&again).is_empty() {
-                plan = again;
+                s.plan = again;
             }
         }
-        let mut list = hats::plan_steps(&plan);
+        let mut list = hats::plan_steps(&s.plan);
         if self.driver.stopped() {
             return Ok(());
         }
@@ -2508,40 +2629,23 @@ impl Turn<'_> {
             self.solo_seen.clear();
             self.solo_actions.clear();
             self.say("\n\n_No step-by-step plan came out, so I'm doing this as one job and checking it twice._\n\n");
-            rounds.push(Round::NoPlan);
-            self.go(words::DIRECT_NOTE, start, reviews, &mut blocked)?;
-            let said = self.last_said(start);
+            s.rounds.push(Round::NoPlan);
+            self.go(words::DIRECT_NOTE, &mut s)?;
+            let said = self.last_said(s.start);
             if !said.is_empty() {
-                reports.push(said);
+                s.reports.push(said);
             }
         } else {
-            // A one-step plan is the ask itself: no check of how it splits.
-            for n in 1..=SOLO_ROUNDS {
-                if self.driver.stopped() || list.len() <= 1 {
-                    break;
-                }
-                self.say(&format!("\n\n---\n**Checking the plan{}:**\n\n", if n > 1 { " (again)" } else { "" }));
-                reviews += 1;
-                let text = self.reviewer(&hats::plan_gate_task(&plan), Think::Medium, Some(1), true)?;
-                self.msgs.push(json!({ "role": "assistant", "content": format!("My own plan check: {text}"), "moot": "check" }));
-                let ok = looks_right(&text);
-                rounds.push(Round::Gate { ok });
-                if ok {
-                    break;
-                }
-                if n == SOLO_ROUNDS {
-                    self.say(&format!("\n\n_The plan still has open points after {SOLO_ROUNDS} checks (above). Going ahead with it._"));
-                    break;
-                }
-                self.say("\n\n---\n**Improving the plan:**\n\n");
-                from = self.msgs.len();
-                self.run_on(&hats::replan_note(&text), Phase::Plan, false, None)?;
-                let better = self.last_said(from);
-                if !hats::plan_steps(&better).is_empty() {
-                    plan = better;
+            // A one-step plan is the ask itself: no check of how it splits. A longer one is checked and improved until
+            // the check says it's right (or it's stuck, or settled).
+            if list.len() > 1 {
+                s.plan_from = self.msgs.len();
+                if matches!(self.done_loop(true, &mut s)?, LoopEnd::Stuck(_) | LoopEnd::Settled(..)) {
+                    s.rounds.push(Round::Gate { ok: false });
+                    self.say("\n\n_Going ahead with the plan as it stands; the open points are above._");
                 }
             }
-            list = hats::plan_steps(&plan);
+            list = hats::plan_steps(&s.plan);
             // "Plan before big jobs" on: the checked plan goes on the plan card, and nothing starts before Go ahead. The
             // jobs after it don't ask for another plan (the driver keeps the plan as shown).
             if is_true(&self.env.cfg, "/planFirst") && !self.driver.stopped() {
@@ -2551,7 +2655,7 @@ impl Turn<'_> {
                         break;
                     }
                     answer = self.driver.solo_plan_card(&list)?;
-                    rounds.push(Round::Card { ok: answer == PlanPick::Go });
+                    s.rounds.push(Round::Card { ok: answer == PlanPick::Go });
                     let PlanPick::Change(note) = &answer else { break };
                     if n == 3 {
                         break;
@@ -2562,8 +2666,8 @@ impl Turn<'_> {
                     self.run_on(&hats::user_change_note(&note, &who(&self.env.cfg)), Phase::Plan, false, None)?;
                     let changed = self.last_said(from);
                     if !hats::plan_steps(&changed).is_empty() {
-                        plan = changed;
-                        list = hats::plan_steps(&plan);
+                        s.plan = changed;
+                        list = hats::plan_steps(&s.plan);
                     }
                 }
                 if answer != PlanPick::Go {
@@ -2575,26 +2679,22 @@ impl Turn<'_> {
                     return Ok(());
                 }
             }
+            let plan = s.plan.clone();
             for (i, step) in list.iter().enumerate() {
                 if self.driver.stopped() {
                     break;
                 }
-                if i > 0 && self.left(start, reviews) <= ANSWER_RESERVE {
-                    self.say(&format!("\n\n_That's my time for this job, so I'm stopping before job {} and finishing with what's done._", i + 1));
-                    rounds.push(Round::Budget { at: i + 1 });
-                    break;
-                }
                 self.say(&format!("\n\n---\n**Job {} of {}:** {step}\n\n", i + 1, list.len()));
                 let before = self.msgs.len();
-                let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), start, reviews, &mut blocked)?;
+                let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), &mut s)?;
                 let said = self.last_said(before);
                 if !said.is_empty() {
-                    reports.push(said);
+                    s.reports.push(said);
                 }
-                rounds.push(Round::Step);
+                s.rounds.push(Round::Step);
                 if stop && i < list.len() - 1 {
                     self.say(&format!("\n\n_The same call kept coming back, so I stopped before job {}._", i + 2));
-                    rounds.push(Round::Stopped { at: i + 2 });
+                    s.rounds.push(Round::Stopped { at: i + 2 });
                     break;
                 }
             }
@@ -2602,30 +2702,63 @@ impl Turn<'_> {
         if !self.driver.stopped() {
             self.say("\n\n---\n");
             let answer_from = self.msgs.len();
-            let did = hats::done_note(&hats::solo_ledger(&self.msgs, start));
+            let did = hats::done_note(&hats::solo_ledger(&self.msgs, s.start));
             self.run_on(&format!("{}{did}", words::ANSWER_NOTE), Phase::Answer, true, None)?;
             if !self.driver.stopped() && hats::weak_answer(&self.last_said(answer_from)) {
-                let did = hats::done_note(&hats::solo_ledger(&self.msgs, start));
+                let did = hats::done_note(&hats::solo_ledger(&self.msgs, s.start));
                 self.run_on(&format!("{}{did}", words::ANSWER_AGAIN), Phase::Answer, true, None)?;
             }
-            for n in 1..=SOLO_ROUNDS {
-                if self.driver.stopped() || (n > 1 && self.left(start, reviews) < REVIEW_STEPS + 2) {
-                    break;
-                }
-                let text = self.self_review(n, start, &mut reviews, true, &mut rounds)?;
-                if looks_right(&text) {
-                    break;
-                }
-                if !self.driver.stopped() {
-                    let last = n == SOLO_ROUNDS || self.left(start, reviews) < REVIEW_STEPS + 4;
-                    self.improve(&text, last, start, reviews, &mut blocked, &mut rounds)?;
-                }
-            }
-            self.solo_finish(start, answer_from, &reports, &mut rounds)?;
+            s.fix_from = self.msgs.len();
+            self.until_done(&mut s)?;
+            self.solo_finish(answer_from, &mut s)?;
         }
-        self.solo_minutes(true, &rounds);
+        self.solo_minutes(true, &s.rounds);
         Ok(())
     }
+}
+
+/// A High or Max job on one brain as it goes (soloRun's own variables).
+struct Solo {
+    /// Where the job's messages begin.
+    start: usize,
+    /// Max (its reviews ask how to make it better).
+    max: bool,
+    reviews: usize,
+    /// A part hit the repeat guard: the parts after it get no tools.
+    blocked: bool,
+    rounds: Vec<Round>,
+    /// What each Max job said at its end, in case the answer doesn't hold the result.
+    reports: Vec<String>,
+    plan: String,
+    /// Where the last fix round, and the last plan improvement, began (their calls and results are that round's work).
+    fix_from: usize,
+    plan_from: usize,
+    checks: usize,
+    gates: usize,
+}
+
+impl Solo {
+    fn new(start: usize, max: bool) -> Self {
+        Solo { start, max, reviews: 0, blocked: false, rounds: Vec::new(), reports: Vec::new(), plan: String::new(), fix_from: start, plan_from: start, checks: 0, gates: 0 }
+    }
+}
+
+/// How a review-and-fix loop ended (done-loop.js doneLoop's end), with the last review and the model's reason.
+enum LoopEnd {
+    Done,
+    Stopped,
+    Stuck(String),
+    Settled(String, String),
+}
+
+/// solo-effort.js PLAN_NOTE as Bob says it since #501: as many small jobs as the ask needs (no cap of 6).
+fn plan_note() -> String {
+    words::PLAN_NOTE.replace(super::house::PLAN_NOTE_CAP.0, super::house::PLAN_NOTE_CAP.1)
+}
+
+/// solo-effort.js PLAN_AGAIN without the cap of 6.
+fn plan_again() -> String {
+    words::PLAN_AGAIN.replace(super::house::PLAN_AGAIN_CAP.0, super::house::PLAN_AGAIN_CAP.1)
 }
 
 /// What happened in a High or Max job on one brain, for its minutes (soloRun rounds).
@@ -2634,7 +2767,6 @@ enum Round {
     Gate { ok: bool },
     Step,
     Stopped { at: usize },
-    Budget { at: usize },
     Check { n: usize, ok: bool },
     Improve { unhappy: String },
     /// No step-by-step plan came, so the ask ran as one job.
@@ -2643,6 +2775,10 @@ enum Round {
     Card { ok: bool },
     /// The answer left the result out twice: the last full version stands in, or the jobs' own reports.
     Fallback { reports: bool },
+    /// The review loop stopped stuck (done-loop.js): a round came back the same even after a change of tactic.
+    Stuck,
+    /// The review loop stopped on the model's own judgement that another round wouldn't help.
+    Settled,
 }
 
 /// solo-effort.js soloMinutes.
@@ -2666,9 +2802,6 @@ fn solo_minutes(max: bool, rounds: &[Round]) -> String {
             _ => {}
         }
     }
-    if let Some(Round::Budget { at }) = rounds.iter().find(|r| matches!(r, Round::Budget { .. })) {
-        words.push(format!("out of time before job {at}"));
-    }
     if rounds.iter().any(|r| matches!(r, Round::NoPlan)) {
         words.push("no step-by-step plan came, so one job".into());
     }
@@ -2678,13 +2811,18 @@ fn solo_minutes(max: bool, rounds: &[Round]) -> String {
     if let Some(Round::Fallback { reports }) = rounds.iter().find(|r| matches!(r, Round::Fallback { .. })) {
         words.push(if *reports { "the answer is the jobs' own reports (the written answer left the result out)" } else { "the answer is my last full version (the rewrite left the result out)" }.into());
     }
-    let last_check = rounds.iter().any(|r| matches!(r, Round::Check { .. }));
+    let last_check = rounds.iter().rev().find_map(|r| if let Round::Check { ok, .. } = r { Some(*ok) } else { None });
     let unhappy = rounds.iter().rev().find_map(|r| if let Round::Improve { unhappy } = r { Some(unhappy.as_str()).filter(|u| !u.is_empty()) } else { None }).unwrap_or("");
+    let not_happy = if unhappy.is_empty() { String::new() } else { format!(" Not happy with: {unhappy}") };
     let ends_on_improve = matches!(rounds.iter().rfind(|r| !matches!(r, Round::Fallback { .. })), Some(Round::Improve { .. }));
-    let end = if last_check && !ends_on_improve {
+    let end = if rounds.iter().any(|r| matches!(r, Round::Settled)) {
+        format!("Result: improved until another round wouldn't help; the small points left are above.{not_happy}")
+    } else if rounds.iter().any(|r| matches!(r, Round::Stuck)) {
+        format!("Result: stuck, not finished (the open points are above).{not_happy}")
+    } else if last_check == Some(true) && !ends_on_improve {
         "Result: checked, nothing open.".to_string()
-    } else if last_check {
-        format!("Result: improved after {}; not checked again.{}", if max { format!("{SOLO_ROUNDS} reviews") } else { "one review".into() }, if unhappy.is_empty() { String::new() } else { format!(" Not happy with: {unhappy}") })
+    } else if last_check.is_some() {
+        format!("Result: stopped before the last check.{not_happy}")
     } else {
         String::new()
     };

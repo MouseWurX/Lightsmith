@@ -223,12 +223,12 @@ pub fn improve_note(review: &str, last: bool, ledger: &str) -> String {
 
 /// solo-effort.js replanNote.
 pub fn replan_note(review: &str) -> String {
-    format!("Improve the plan. Your review said:\n{}\n\nWrite the whole improved plan, numbered, 6 steps at most. You may look things up, but don't change anything yet. End with only the plan.", points(review))
+    format!("Improve the plan. Your review said:\n{}\n\nWrite the whole improved plan, numbered. You may look things up, but don't change anything yet. End with only the plan.", points(review))
 }
 
 /// solo-effort.js userChangeNote: the change typed on Max's plan card, for a new plan.
 pub fn user_change_note(note: &str, user: &str) -> String {
-    format!("{user} looked at your plan and wants a change: \"{}\". Nothing has been done yet. Write the whole new plan with that change, numbered, 6 steps at most. End with only the plan.", js_head(note, 500))
+    format!("{user} looked at your plan and wants a change: \"{}\". Nothing has been done yet. Write the whole new plan with that change, numbered. End with only the plan.", js_head(note, 500))
 }
 
 /// moot.js gateTask: the reviewer's check after the research or the plan of a coding job at Max effort.
@@ -319,7 +319,7 @@ pub fn plan_steps(plan: &str) -> Vec<String> {
             }
         }
     }
-    out.truncate(6);
+    // No cap on the jobs (Bob #501: "6 job cap is gone").
     out
 }
 

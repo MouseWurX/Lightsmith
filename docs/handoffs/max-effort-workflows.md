@@ -31,6 +31,25 @@ With Skip approvals on, Max's plan card is not shown and the plan goes ahead (un
 Also fixed on the way: Max's last finish looked for a good version from the job's start; Node looks from the answer on
 (`finish(answerFrom)`).
 
+## No counts (follow-up, unhobble rule 12)
+
+From Bob #501, #502 and PR 513 (handoffs issue 100), after the owner's no-caps rule:
+
+- Effort on one brain no longer counts replies or reviews (SOLO_CALLS 96, SOLO_ROUNDS 2, ANSWER_RESERVE are gone) and a
+  Max plan has as many jobs as it lists (no cap of 6; the plan notes say so, house.rs `PLAN_NOTE_CAP`). The plan check
+  and the answer's review run in done_loop.rs's loop (Bob's done-loop.js): until "Looks right.", or the model's own
+  judgement from the second review on that another round wouldn't help (settled), or a round that comes back exactly
+  as an earlier one even after a change of tactic (stuck). Settled and stuck are said plainly in the chat and the
+  minutes.
+- Repository jobs: the setup's 10 steps, each task's 40 and the wrap-up's 20 are gone. Any helper (hat) that asks for
+  the same call three times with nothing changed in between stops its part and says so (Bob's hat-repeat.js).
+  repo_work.rs `TASK_STEPS` is no longer used; its MAX_TASKS belongs to PR 159.
+- Parity: solo-high-improve and solo-max-rounds show Bob 4ac3ae6's counts, so they are on `NOT_BOB` (tests/prompts.rs
+  checks their first requests; tests/live.rs skips them). New tests: done_loop.rs unit tests and tests/prompts.rs
+  `high_effort_*` and `a_helper_asking_the_same_thing_three_times_stops_plainly`. repo-work's brief drops "You have
+  about 40 steps" (tests/live.rs LIGHTSMITH_FIXES).
+- Kept: a review may read and look things up 6 times (REVIEW_STEPS), as Bob still does.
+
 ## Where it stands
 
 All seven cases match Node byte for byte in tests/prompts.rs (five; the two card cases are live only) and tests/live.rs

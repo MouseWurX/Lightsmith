@@ -214,7 +214,7 @@ pub fn learned_from(n: usize, kind: &str, title: &str, text: &str, max: usize) -
 }
 
 /// self-work-plan.js taskBrief.
-pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool, steps: usize) -> String {
+pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool, steps: Option<usize>) -> String {
     let how = match task.kind.as_str() {
         "research" => "Read and search only; change nothing. End with what you found, in short bullets with file paths.",
         "check" if run_on => "Run the check with run_command, read the output, fix what fails and run it again. Never skip, delete or weaken a test.",
@@ -222,7 +222,7 @@ pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool, steps: us
         _ => "Make this change only, in small edits (read before you edit). End with what you changed, file by file.",
     };
     let files = if task.files.is_empty() { String::new() } else { format!("\nFiles: {}", task.files) };
-    format!("{brief}\n\n## Where the job stands (your notes)\n{notes}\n\n## Your task now: {}. [{}] {}{files}\n{how} Do this task only; the notes say what the others are. You have about {steps} steps for it.", task.n, task.kind, task.title)
+    format!("{brief}\n\n## Where the job stands (your notes)\n{notes}\n\n## Your task now: {}. [{}] {}{files}\n{how} Do this task only; the notes say what the others are.{}", task.n, task.kind, task.title, steps.map(|n| format!(" You have about {n} steps for it.")).unwrap_or_default())
 }
 
 /// self-work-plan.js compactMessages: once the whole conversation passes `max_chars`, old tool results (all but the

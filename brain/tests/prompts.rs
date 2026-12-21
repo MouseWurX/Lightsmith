@@ -21,6 +21,16 @@ use std::process::Command;
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
+/// Cases Lightsmith runs differently on purpose (docs/handoffs/max-effort-workflows.md; unhobble rule 12): Bob 4ac3ae6
+/// stopped reviewing a High or Max job on one brain after a fixed count (SOLO_ROUNDS 2); Lightsmith reviews until the
+/// review says it looks right, the model judges another round wouldn't help, or it's stuck (done_loop.rs, Bob #501).
+/// Each keeps Bob's recording: its first requests (the count given) must match Node's, and Rust must go on past where
+/// Node stopped. The loop's own tests are `high_effort_reviews_until_it_looks_right` and the ones after it.
+const NOT_BOB: &[(&str, usize, &str)] = &[
+    ("solo-high-improve", 3, "Bob stopped after one review and one improvement; Lightsmith reviews again"),
+    ("solo-max-rounds", 4, "Bob went ahead after two plan checks; Lightsmith asks the model whether another round would help"),
+];
+
 /// Cases this replay can't rebuild, because their requests hold what the tools really did on the computer, which the
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
@@ -394,7 +404,13 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
                 Err(e) if replay.stopped && e.to_string().ends_with("Stopped.") => {}
                 Err(e) => return Err(format!("{name} turn {i}: {e}")),
             }
-            let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
+            let mut want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
+            if let Some((_, n, _)) = NOT_BOB.iter().find(|(c, _, _)| *c == name) {
+                if sent.len() <= *n {
+                    return Err(format!("{name} turn {i}: Lightsmith should go on past Node's first {n} requests, but sent {}", sent.len()));
+                }
+                want.truncate(*n);
+            }
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { if std::env::var("LS_DEBUG").is_ok() { for x in &sent { eprintln!("SENT {} tools {}: {}", x["model"], x["tools"].as_array().map_or(0, Vec::len), x["messages"].as_array().unwrap().iter().skip(1).map(|m| format!("{}: {}", m["role"], m["content"].to_string().chars().take(160).collect::<String>())).collect::<Vec<_>>().join("\n   ")); } } return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
@@ -426,7 +442,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
                 }
                 matched += 1;
             }
-            if sent.len() != want.len() {
+            if sent.len() != want.len() && !NOT_BOB.iter().any(|(c, _, _)| *c == name) {
                 return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len()));
             }
         }
@@ -752,4 +768,98 @@ fn hex_file(body: &Value) -> Option<Vec<u8>> {
     let o = body.as_object().filter(|o| o.len() == 1)?;
     let h = o.get("hex")?.as_str()?;
     Some((0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect())
+}
+
+/// Effort on one brain (High): a fresh home with the given replies; the requests and the job's chat.
+fn solo_high(replies: &[Value], tag: &str) -> (Vec<Value>, Vec<Value>) {
+    let root = std::env::temp_dir().join(format!("ls-prompts-done-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "soloEffort": true, "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let mut script = Script { replies, next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let out = flow::replay(&env, Vec::new(), "What is a good name for a cat?", "high", &mut script, &mut clock).expect("the turn runs");
+    let _ = std::fs::remove_dir_all(&root);
+    out
+}
+
+fn minutes(msgs: &[Value]) -> String {
+    msgs.iter().rev().find(|m| m["moot"] == "minutes").and_then(|m| m["content"].as_str()).unwrap_or("").to_string()
+}
+
+const CAT: &str = "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour.";
+
+/// No count of reviews (Bob #501): High keeps reviewing and improving until the review says it looks right.
+#[test]
+fn high_effort_reviews_until_it_looks_right() {
+    let replies = [
+        serde_json::json!({ "content": CAT }),
+        serde_json::json!({ "content": "Improve it: give more names." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper and Miso are good too.") }),
+        serde_json::json!({ "content": "Improve it: say why Pepper suits a cat." }),
+        serde_json::json!({ "content": "Another round: yes\nThe reason is missing." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper suits a lively cat, and Miso a small one.") }),
+        serde_json::json!({ "content": "Looks right. Every name has a reason." }),
+    ];
+    let (sent, msgs) = solo_high(&replies, "ok");
+    assert_eq!(sent.len(), 7, "three reviews, one judgement and two improvements after the job");
+    let m = minutes(&msgs);
+    assert!(m.contains("review 3: looks right"), "{m}");
+    assert!(m.ends_with("Result: checked, nothing open."), "{m}");
+}
+
+/// From the second review on, the model judges whether another round would help; a plain "no" settles it, said so.
+#[test]
+fn high_effort_settles_when_the_model_judges_another_round_wont_help() {
+    let replies = [
+        serde_json::json!({ "content": CAT }),
+        serde_json::json!({ "content": "Improve it: give more names." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper and Miso are good too.") }),
+        serde_json::json!({ "content": "Improve it: a comma could go after Pepper." }),
+        serde_json::json!({ "content": "Another round: no. Only a matter of taste is left." }),
+    ];
+    let (sent, msgs) = solo_high(&replies, "settled");
+    assert_eq!(sent.len(), 5);
+    assert!(msgs.iter().any(|m| m["moot"] == "check" && m["content"].as_str().is_some_and(|c| c.starts_with("**Stopped here: I judged another round wouldn't improve it.** Only a matter of taste is left."))));
+    assert!(minutes(&msgs).contains("Result: improved until another round wouldn't help; the small points left are above."));
+}
+
+/// A round that comes back exactly as an earlier one gets one change of tactic; a repeat right after it stops the loop
+/// plainly (stuck), and the turn still ends with an answer and its minutes.
+#[test]
+fn high_effort_stops_plainly_when_stuck() {
+    // The script runs out after the job: every later reply is "All done.", so the rounds repeat.
+    let (sent, msgs) = solo_high(&[serde_json::json!({ "content": CAT })], "stuck");
+    let said = |p: &str| sent.iter().any(|b| b.to_string().contains(p));
+    assert!(said("Your last round changed nothing"), "a different approach is asked for first");
+    assert!(msgs.iter().any(|m| m["moot"] == "check" && m["content"].as_str().is_some_and(|c| c.starts_with("**Stopped: stuck.**"))));
+    assert!(minutes(&msgs).contains("Result: stuck, not finished (the open points are above)."));
+    assert!(sent.len() < 20, "{} requests", sent.len());
+}
+
+/// A helper's steps have no count (Bob PR 513), so a helper asking for the same call three times with nothing changed
+/// in between gets the first result back the second time and stops the third time, saying so.
+#[test]
+fn a_helper_asking_the_same_thing_three_times_stops_plainly() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-hat-repeat-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "gemma4:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let read = |id: &str| serde_json::json!({ "tool_calls": [{ "id": id, "name": "read_file", "arguments": { "path": "/home/sam/app.js" } }] });
+    let replies = [
+        serde_json::json!({ "tool_calls": [{ "id": "call_h", "name": "ask_specialist", "arguments": { "hat": "tinker", "task": "Find the bug in /home/sam/app.js." } }] }),
+        read("call_1"),
+        read("call_2"),
+        read("call_3"),
+        serde_json::json!({ "content": "Never asked for." }),
+    ];
+    let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_1", "content": "function add(a, b) { return a - b; }" })];
+    let mut script = Script { replies: &replies, next: 0, results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let (sent, _) = flow::replay(&env, Vec::new(), "Why is add() wrong in /home/sam/app.js?", "low", &mut script, &mut clock).expect("the turn runs");
+    assert_eq!(sent.len(), 4, "the helper stops after its third identical call");
+    assert!(sent[3].to_string().contains("(Not done again: that exact call already ran this turn. Its result: function add(a, b)"), "the second call gets the first result back");
+    let _ = std::fs::remove_dir_all(&root);
 }
