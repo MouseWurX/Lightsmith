@@ -4,8 +4,8 @@
 // quiet minutes (tts.js worker). The programs are started through `Outside` (runner.rs); what each is started with
 // comes from voice.rs's plans, checked against Bob's in tests/voice_args.rs.
 //
-// Not ported yet (501): hearing through Bob's own engine (hearing.js, his ears: a small llama-server), Ollama's
-// hearing and an address written into config.json (web calls with a body), and Talk with Bob through xAI.
+// The ways that are web calls (Bob's own ears, Ollama's hearing, an address in config.json, and Talk with Bob through
+// xAI with Bob's own way taking over) are voice_talk.rs's; the ears themselves are engine/ears.rs's.
 
 use crate::js::{self, get};
 use crate::runner::{tail, Kid};
@@ -30,6 +30,10 @@ pub struct Workers {
     /// How long a worker is kept with nothing to say (Node: ten minutes).
     pub idle: Duration,
     reaper: std::sync::Once,
+    /// Bob's own ears (hearing.js), stopped after the same ten quiet minutes, or at once when Gaming is on.
+    pub ears: crate::engine::ears::Ears,
+    /// How long the ears may load (tests shorten it; Node: two minutes).
+    pub ears_load_limit: Option<Duration>,
 }
 
 struct Worker {
@@ -39,13 +43,14 @@ struct Worker {
 
 impl Default for Workers {
     fn default() -> Self {
-        Workers { map: Mutex::new(HashMap::new()), idle: Duration::from_secs(10 * 60), reaper: std::sync::Once::new() }
+        Workers { map: Mutex::new(HashMap::new()), idle: Duration::from_secs(10 * 60), reaper: std::sync::Once::new(), ears: Default::default(), ears_load_limit: None }
     }
 }
 
 impl Workers {
     /// Stops every worker that has had nothing to say for `idle`. Returns how many were stopped.
     pub fn tidy(&self) -> usize {
+        self.ears.tidy(self.idle);
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         let stale: Vec<String> = map.iter().filter(|(_, w)| w.try_lock().is_ok_and(|w| w.used.elapsed() >= self.idle)).map(|(k, _)| k.clone()).collect();
         for k in &stale {
@@ -58,6 +63,7 @@ impl Workers {
 
     /// tts.js stopVoices.
     pub fn stop_all(&self) {
+        self.ears.stop();
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         for (_, w) in map.drain() {
             w.lock().unwrap_or_else(|e| e.into_inner()).kid.stop();
@@ -69,7 +75,7 @@ impl Workers {
     }
 
     /// Looks every half minute for workers to stop, for as long as the brain lives.
-    fn watch(self: &Arc<Self>) {
+    pub(crate) fn watch(self: &Arc<Self>) {
         let me: Weak<Workers> = Arc::downgrade(self);
         self.reaper.call_once(|| {
             std::thread::spawn(move || loop {
@@ -115,14 +121,13 @@ fn code_words(code: Option<i32>) -> String {
 
 // ---------------------------------------------------------------- hearing
 
-/// Why a recording wasn't heard: Node's error words, or a way Rust doesn't run yet.
+/// Why a recording wasn't heard: Node's error words.
 #[derive(Debug, PartialEq)]
 pub enum NotHeard {
     Failed(String),
-    NotPorted(&'static str),
 }
 
-/// stt.js transcribe for the ways Rust runs.
+/// stt.js transcribe.
 pub fn transcribe(b: &Brain, cfg: &Value, wav: &[u8]) -> Result<String, NotHeard> {
     let m = &b.machine;
     let tmp = Path::new(&crate::files::tmp_dir(m)).join(format!("bob-{}.wav", uuid()));
@@ -134,7 +139,7 @@ pub fn transcribe(b: &Brain, cfg: &Value, wav: &[u8]) -> Result<String, NotHeard
             }
             let ran = b.outside.start(&cmd.exe, &cmd.args, &env_for(m, &cmd.env), b"", RUN);
             let _ = std::fs::remove_file(&tmp);
-            let failed = |why: String| NotHeard::Failed(format!("Couldn't hear that (whisper.cpp: {why})"));
+            let failed = |why: String| NotHeard::Failed(format!("Couldn't transcribe that (whisper.cpp: {why})"));
             let ran = ran.map_err(failed)?;
             if ran.code != Some(0) {
                 let line = std::iter::once(cmd.exe.clone()).chain(cmd.args.iter().cloned()).collect::<Vec<_>>().join(" ");
@@ -145,17 +150,15 @@ pub fn transcribe(b: &Brain, cfg: &Value, wav: &[u8]) -> Result<String, NotHeard
             }
             Ok(voice::whisper_words(&String::from_utf8_lossy(&ran.stdout)))
         }
-        HearPlan::Web(_) => Err(NotHeard::NotPorted("not ported yet: hearing through Ollama or an address in config.json")),
-        HearPlan::Ears { .. } => Err(NotHeard::NotPorted("not ported yet: hearing with Bob's own engine (his ears)")),
+        HearPlan::Web(ask) => crate::voice_talk::web_hear(b.fetch.as_ref(), &ask, wav).map_err(NotHeard::Failed),
+        HearPlan::Ears { model, language } => crate::voice_talk::ears_hear(b, cfg, &model, &language, wav).map_err(NotHeard::Failed),
     }
 }
 
-fn heard_reply(r: Result<String, NotHeard>, talk: bool) -> Reply {
+fn heard_reply(r: Result<String, NotHeard>) -> Reply {
     match r {
-        Ok(text) if talk => Reply::ok(json!({ "text": text, "way": "own", "fellBack": false })),
         Ok(text) => Reply::ok(json!({ "text": text })),
         Err(NotHeard::Failed(e)) => Reply::err(502, &e),
-        Err(NotHeard::NotPorted(e)) => Reply::err(501, e),
     }
 }
 
@@ -164,21 +167,27 @@ pub fn post_transcribe(b: &Brain, c: &Call) -> Reply {
     if c.raw.len() > MAX_RECORDING {
         return Reply::err(413, "Recording too long.");
     }
-    heard_reply(transcribe(b, &b.cfg(), &c.raw), false)
+    heard_reply(transcribe(b, &b.cfg(), &c.raw))
 }
 
-const XAI_NOT_PORTED: &str = "not ported yet: Talk with Bob through xAI (a call on the internet)";
-
-/// POST /api/talk/hear: one hearing for Talk with Bob, by Bob's own way (xAI's is Node's still).
+/// POST /api/talk/hear: one hearing for Talk with Bob (talk.js withFallback): xAI when it is picked and a key is
+/// saved, Bob's own way when not, or when xAI fails (then "fellBack" says so).
 pub fn post_talk_hear(b: &Brain, c: &Call) -> Reply {
     if c.raw.len() > MAX_RECORDING {
         return Reply::err(413, "Recording too long.");
     }
     let cfg = b.cfg();
-    if voice::talk_way(&cfg, &b.machine) == "xai" {
-        return Reply::err(501, XAI_NOT_PORTED);
+    let mut fell_back = false;
+    if let Some(key) = crate::voice_talk::xai_way(b, &cfg) {
+        match crate::voice_talk::xai_hear(b, &cfg, &key, &c.raw) {
+            Ok(text) => return Reply::ok(json!({ "text": text, "way": "xai", "fellBack": false })),
+            Err(_) => fell_back = true,
+        }
     }
-    heard_reply(transcribe(b, &cfg, &c.raw), true)
+    match transcribe(b, &cfg, &c.raw) {
+        Ok(text) => Reply::ok(json!({ "text": text, "way": "own", "fellBack": fell_back })),
+        Err(NotHeard::Failed(e)) => Reply::err(502, &e),
+    }
 }
 
 // ---------------------------------------------------------------- speaking
@@ -287,13 +296,20 @@ pub fn post_speak(b: &Brain, c: &Call) -> Reply {
     }
 }
 
-/// POST /api/talk/say: one saying for Talk with Bob, by Bob's own way.
+/// POST /api/talk/say: one saying for Talk with Bob, in xAI's voice when it is picked and a key is saved, else (or
+/// when xAI fails) in Bob's own; the x-bob-way and x-bob-fell-back headers say which.
 pub fn post_talk_say(b: &Brain, c: &Call) -> Reply {
     let cfg = b.cfg();
-    if voice::talk_way(&cfg, &b.machine) == "xai" {
-        return Reply::err(501, XAI_NOT_PORTED);
+    let text = js::string_or_empty(get(&body(c), "text"));
+    let mut fell_back = false;
+    if let Some(key) = crate::voice_talk::xai_way(b, &cfg) {
+        match crate::voice_talk::xai_say(b, &cfg, &key, &text) {
+            Ok(wav) => return Reply::bytes(200, "audio/wav", wav).header("x-bob-way", "xai"),
+            Err(_) => fell_back = true,
+        }
     }
-    match say(b, &cfg, &js::string_or_empty(get(&body(c), "text")), "") {
+    match say(b, &cfg, &text, "") {
+        Ok(wav) if fell_back => Reply::bytes(200, "audio/wav", wav).header("x-bob-way", "own").header("x-bob-fell-back", "1"),
         Ok(wav) => Reply::bytes(200, "audio/wav", wav).header("x-bob-way", "own"),
         Err(e) => Reply::err(409, &e),
     }
@@ -494,7 +510,7 @@ mod tests {
         let f = fake(|_| Ok(Ran { code: Some(2), stdout: vec![], stderr: b"bad model".to_vec() }), |_| None);
         let (b, root) = brain("hear-fail", json!({ "stt": { "provider": "whispercpp", "model": "<R>/ggml-base.bin", "exe": "<R>/whisper-cli", "threads": 1, "gpu": true } }), f);
         let r = post_transcribe(&b, &Call { raw: b"x".to_vec(), ..Call::post("/api/transcribe", json!({})) });
-        let words = format!("Couldn't hear that (whisper.cpp: Command failed: {} -m {} -f ", js::ps(&root.join("whisper-cli")), js::ps(&root.join("ggml-base.bin")));
+        let words = format!("Couldn't transcribe that (whisper.cpp: Command failed: {} -m {} -f ", js::ps(&root.join("whisper-cli")), js::ps(&root.join("ggml-base.bin")));
         assert_eq!(r.status, 502);
         let e = r.body["error"].as_str().unwrap();
         assert!(e.starts_with(&words) && e.ends_with(" -l en -nt -np -t 1\nbad model)"), "{e}");

@@ -69,7 +69,22 @@
       "facts": { "guppiProfile": { "fitTargetMiB": 1536, "ubCap": 1024, "cap": 4096, "fillSpareMiB": 2048 } } },
     { "name": "Progressive memory on a Lamplight with tiers", "model": "dense-27b",
       "cfg": { "brainMemType": { "dense-27b": "progressive" } },
-      "facts": { "kv": { "has": true, "tiers": true } } }
+      "facts": { "kv": { "has": true, "tiers": true } } },
+    { "name": "built-in graphics: small 4B wholly on the graphics", "model": "small-4b",
+      "cfg": { "sharedGraphics": true, "gpuVramGB": 8, "reservedGraphicsGB": 4 },
+      "facts": { "freeRam": 10000000000, "totalRam": 16000000000 } },
+    { "name": "built-in graphics: dense 27B partly on the graphics", "model": "dense-27b",
+      "cfg": { "sharedGraphics": true, "gpuVramGB": 16, "apuHoldbackGB": 2 },
+      "facts": { "freeRam": 14000000000, "totalRam": 32000000000 } },
+    { "name": "built-in graphics: MoE 35B with its picture reader on the processor after running out of memory", "model": "moe-35b",
+      "cfg": { "sharedGraphics": true, "gpuVramGB": 16 },
+      "facts": { "freeRam": 24000000000, "totalRam": 32000000000, "apuFit": { "moe-35b": { "share": 0, "maxCtx": 16384 } } } },
+    { "name": "built-in graphics: a placement set by hand is kept", "model": "small-4b",
+      "cfg": { "sharedGraphics": true, "gpuVramGB": 8, "llamacpp": { "gpuLayers": 20 } },
+      "facts": { "freeRam": 10000000000, "totalRam": 16000000000 } },
+    { "name": "built-in graphics: half the graphics after running out of memory", "model": "small-4b",
+      "cfg": { "sharedGraphics": true, "gpuVramGB": 8 },
+      "facts": { "freeRam": 6000000000, "totalRam": 16000000000, "apuFit": { "small-4b": { "share": 0.5 } } } }
   ],
   "exes": [
     { "name": "Lamplight in the home", "agentDir": "<ROOT>/home", "exists": ["<ROOT>/home/brain-engine/llama-server"] },

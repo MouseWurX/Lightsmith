@@ -936,25 +936,40 @@ fn ids_of(list: &Value) -> Vec<Value> {
     list.as_array().into_iter().flatten().filter_map(|x| x.get("id").cloned()).collect()
 }
 
-/// POST /api/lab/write/plan: planWrite with cleanWrite.
-pub fn write_plan(b: &Brain, c: &Call) -> Reply {
-    let bd = body(c);
-    let empty = json!({});
-    let w = match form_of(&bd, "write", "name", &empty) {
-        Ok(w) => w,
-        Err(e) => return Reply::err(400, &e),
-    };
-    let cfg = b.cfg();
-    let m = &b.machine;
+/// lab-lesson-jobs.js planWrite with lab-plan.js cleanWrite: the cleaned form, the teacher, what stands in the way,
+/// and where the set goes.
+pub(crate) struct WritePlan {
+    /// cleanWrite: { name, teacher, skills, count, mine?, think }.
+    pub write: Value,
+    pub name: String,
+    pub teacher: Option<Value>,
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+    pub dir: PathBuf,
+    pub slug: String,
+    pub out: PathBuf,
+    pub hours: f64,
+}
+
+pub(crate) fn plan_write(cfg: &Value, m: &Machine, w: &Value) -> WritePlan {
     let name = one_line(get(w, "name"), 60);
     let teacher = js::slice(&js::string_or_empty(get(w, "teacher")), 120);
     let skill_ids = ids_of(&lv()["lessonSkills"]);
     let skills = crate::lab_jobs::unique(js::concat_list(get(w, "skills")).into_iter().filter(|x| skill_ids.contains(x)).collect());
     let mine = get(w, "mine") == Some(&json!(true));
     let count = (if mine { 1f64 } else { 100f64 }).max(20000f64.min(round_or(get(w, "count"), 500.0)));
+    let think = match get(w, "think").and_then(Value::as_str) {
+        Some(t @ ("on" | "off" | "half")) => t.to_string(),
+        _ => "half".into(),
+    };
+    let mut write = json!({ "name": name, "teacher": teacher, "skills": skills, "count": js::num(count) });
+    if mine {
+        write["mine"] = json!(true);
+    }
+    write["think"] = json!(think);
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
-    let t = brain_by_id(&cfg, m, Some(&json!(teacher)));
+    let t = brain_by_id(cfg, m, Some(&json!(teacher)));
     if name.is_empty() {
         problems.push("Give the lesson set a name.".into());
     }
@@ -965,7 +980,7 @@ pub fn write_plan(b: &Brain, c: &Call) -> Reply {
         problems.push("Tick at least one skill.".into());
     }
     let slug = slug_of(Some(&json!(name)));
-    let dir = lab_dir(&cfg).join("lessons").join(&slug);
+    let dir = lab_dir(cfg).join("lessons").join(&slug);
     let old = js::read_json_strict(&dir.join("write.json")).filter(|v| truthy(Some(v)));
     if let Some(old) = &old {
         let same = get(old, "teacher") == Some(&json!(teacher));
@@ -976,7 +991,7 @@ pub fn write_plan(b: &Brain, c: &Call) -> Reply {
             notes.push(format!("There's already a lesson set called {name} from this teacher. Bob carries on with it: the lessons it has stay, and he writes the rest."));
         }
     }
-    let tools = Tools::of(&cfg, m);
+    let tools = Tools::of(cfg, m);
     if let Some(t) = &t {
         let (ok, note) = teacher_licence(t.get("license"));
         if !ok {
@@ -992,8 +1007,22 @@ pub fn write_plan(b: &Brain, c: &Call) -> Reply {
         }
     }
     notes.push("A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here.".into());
-    let file = if c.local { m.path_text(&dir.join("lessons.jsonl")) } else { String::new() };
-    Reply::ok(json!({ "problems": problems, "notes": notes, "hours": js::num(hours_for(count)), "file": file }))
+    let out = dir.join("lessons.jsonl");
+    WritePlan { write, name, teacher: t, problems, notes, dir, slug, out, hours: hours_for(count) }
+}
+
+/// POST /api/lab/write/plan: planWrite with cleanWrite.
+pub fn write_plan(b: &Brain, c: &Call) -> Reply {
+    let bd = body(c);
+    let empty = json!({});
+    let w = match form_of(&bd, "write", "name", &empty) {
+        Ok(w) => w,
+        Err(e) => return Reply::err(400, &e),
+    };
+    let m = &b.machine;
+    let p = plan_write(&b.cfg(), m, w);
+    let file = if c.local { m.path_text(&p.out) } else { String::new() };
+    Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "hours": js::num(p.hours), "file": file }))
 }
 
 /// lab-plan.js skillName.
@@ -1020,7 +1049,6 @@ fn skill_from_path(p: &str) -> String {
     skill_name(Some(&json!(named)))
 }
 
-/// POST /api/lab/build/plan: planBuild with cleanBuild.
 /// lab-plan.js cleanBuild, the parts a plan and the survey read.
 pub(crate) struct CleanBuild {
     /// (path, skill) for each picked file or folder.
@@ -1053,22 +1081,50 @@ pub(crate) fn clean_build(x: &Value) -> CleanBuild {
     CleanBuild { items, name, teacher, kinds, count }
 }
 
-pub fn build_plan(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_local();
+/// lab-lesson-jobs.js planBuild with the whole of cleanBuild (think, resay and feedback too).
+pub(crate) struct BuildPlan {
+    /// cleanBuild: { name, teacher, items: [{ path, skill }], kinds, count, think, resay, feedback }.
+    pub build: Value,
+    pub name: String,
+    pub teacher: Option<Value>,
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+    pub dir: PathBuf,
+    pub slug: String,
+    pub out: PathBuf,
+    pub hours: f64,
+    pub skills: Vec<String>,
+    /// sample.jsonl's lessons as cards; Err is what lessonCard throws.
+    pub sample: Result<Vec<Value>, String>,
+}
+
+/// cleanBuild's feedback: { dropFiles, notKinds, badIdeas }.
+fn clean_feedback(x: &Value) -> Value {
+    let fb = get(x, "feedback").filter(|f| truthy(Some(f))).cloned().unwrap_or(json!({}));
+    let strs = |k: &str| -> Vec<Value> { js::concat_list(get(&fb, k).filter(|v| truthy(Some(v)))).into_iter().take(500).map(|v| json!(js::string(Some(&v)))).collect() };
+    let kind_ids = ids_of(&lv()["lessonKinds"]);
+    let mut not = Map::new();
+    if let Some(o) = get(&fb, "notKinds").and_then(Value::as_object) {
+        for (k, v) in o.iter().take(500) {
+            not.insert(k.clone(), Value::Array(js::concat_list(Some(v)).into_iter().filter(|x| kind_ids.contains(x)).collect()));
+        }
     }
-    let bd = body(c);
-    let empty = json!({});
-    let x = match form_of(&bd, "build", "items", &empty) {
-        Ok(w) => w,
-        Err(e) => return Reply::err(400, &e),
-    };
-    let cfg = b.cfg();
-    let m = &b.machine;
+    json!({ "dropFiles": strs("dropFiles"), "notKinds": not, "badIdeas": strs("badIdeas") })
+}
+
+pub(crate) fn plan_build(cfg: &Value, m: &Machine, x: &Value) -> BuildPlan {
     let CleanBuild { items, name, teacher, kinds, count } = clean_build(x);
+    let think = match get(x, "think").and_then(Value::as_str) {
+        Some(t @ ("on" | "off" | "half")) => t.to_string(),
+        _ => "half".into(),
+    };
+    let build = json!({
+        "name": name, "teacher": teacher, "items": items.iter().map(|(p, s)| json!({ "path": p, "skill": s })).collect::<Vec<_>>(),
+        "kinds": kinds, "count": js::num(count), "think": think, "resay": get(x, "resay") != Some(&json!(false)), "feedback": clean_feedback(x),
+    });
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
-    let t = brain_by_id(&cfg, m, Some(&json!(teacher)));
+    let t = brain_by_id(cfg, m, Some(&json!(teacher)));
     if name.is_empty() {
         problems.push("Give the lesson set a name.".into());
     }
@@ -1082,7 +1138,7 @@ pub fn build_plan(b: &Brain, c: &Call) -> Reply {
         problems.push("Pick a teacher.".into());
     }
     let slug = slug_of(Some(&json!(name)));
-    let dir = lab_dir(&cfg).join("lessons").join(&slug);
+    let dir = lab_dir(cfg).join("lessons").join(&slug);
     let old = js::read_json_strict(&dir.join("build.json")).filter(|v| truthy(Some(v)));
     if js::exists(&dir.join("write.json")) {
         problems.push(format!("You already have a lesson set called {name} that Bob wrote. Pick another name."));
@@ -1096,7 +1152,7 @@ pub fn build_plan(b: &Brain, c: &Call) -> Reply {
             notes.push(format!("There's already a set called {name} from these files. Bob carries on with it: the lessons it has stay, and he builds the rest."));
         }
     }
-    let tools = Tools::of(&cfg, m);
+    let tools = Tools::of(cfg, m);
     if let Some(t) = &t {
         let (ok, note) = teacher_licence(t.get("license"));
         if !ok {
@@ -1118,14 +1174,29 @@ pub fn build_plan(b: &Brain, c: &Call) -> Reply {
         problems.push(format!("That's {} skills. Keep it to 12 or fewer, or the coverage cut has nothing to protect: give files that belong together the same skill name.", skills.len()));
     }
     notes.push("Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder.".into());
-    let mut sample = vec![];
-    for l in read_jsonl(&dir.join("sample.jsonl")) {
-        match lesson_card(&l) {
-            Ok(v) => sample.push(v),
-            Err(e) => return Reply::err(400, &e),
-        }
+    let sample = read_jsonl(&dir.join("sample.jsonl")).iter().map(lesson_card).collect::<Result<Vec<_>, _>>();
+    let out = dir.join("lessons.jsonl");
+    BuildPlan { build, name, teacher: t, problems, notes, dir, slug, out, hours: hours_for(count), skills, sample }
+}
+
+/// POST /api/lab/build/plan: planBuild with cleanBuild.
+pub fn build_plan(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
     }
-    Reply::ok(json!({ "problems": problems, "notes": notes, "hours": js::num(hours_for(count)), "skills": skills, "sample": sample, "file": m.path_text(&dir.join("lessons.jsonl")) }))
+    let bd = body(c);
+    let empty = json!({});
+    let x = match form_of(&bd, "build", "items", &empty) {
+        Ok(w) => w,
+        Err(e) => return Reply::err(400, &e),
+    };
+    let m = &b.machine;
+    let p = plan_build(&b.cfg(), m, x);
+    let sample = match p.sample {
+        Ok(v) => v,
+        Err(e) => return Reply::err(400, &e),
+    };
+    Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "hours": js::num(p.hours), "skills": p.skills, "sample": sample, "file": m.path_text(&p.out) }))
 }
 
 // ---------------------------------------------------------------- the ladder (lab-ladder-jobs.js planLadder)

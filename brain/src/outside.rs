@@ -48,6 +48,20 @@ pub trait Outside: Send + Sync {
     fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         Err(format!("spawn {exe} ENOENT"))
     }
+    /// Starts a program and lets it go on by itself (Explorer, the system's opener, an update or removal window).
+    /// false when it couldn't start; a fake that doesn't say otherwise starts nothing.
+    fn launch(&self, _exe: &str, _args: &[String]) -> bool {
+        false
+    }
+    /// Tells Lightsmith's window something (shell/window.rs: bring it to the front, open a file, copy text, close).
+    /// false when no window is attached, as Node finds no bobWindow or bobShell outside Bob's own window.
+    fn window(&self, _msg: &serde_json::Value) -> bool {
+        false
+    }
+    /// Asks the window and waits up to `wait` for its answer (a folder picked); None with no window or no answer.
+    fn window_ask(&self, _msg: &serde_json::Value, _wait: Duration) -> Option<serde_json::Value> {
+        None
+    }
 }
 
 /// The real computer and the real network.
@@ -81,6 +95,18 @@ impl Outside for Real {
 
     fn start_line(&self, exe: &str, line: &str, env: &BTreeMap<String, String>, timeout: Duration) -> Result<crate::runner::Ran, String> {
         crate::runner::start_line(exe, line, env, timeout)
+    }
+
+    fn launch(&self, exe: &str, args: &[String]) -> bool {
+        crate::shell::window::launch(exe, args)
+    }
+
+    fn window(&self, msg: &serde_json::Value) -> bool {
+        crate::shell::window::tell(msg)
+    }
+
+    fn window_ask(&self, msg: &serde_json::Value, wait: Duration) -> Option<serde_json::Value> {
+        crate::shell::window::ask(msg, wait)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {
@@ -220,7 +246,39 @@ pub struct Curl;
 struct CurlBody {
     child: Arc<Mutex<std::process::Child>>,
     out: BufReader<std::process::ChildStdout>,
+    /// A body curl read from a file (a recording, or anything too long for its settings line), taken away at the end.
+    sent: Option<SentFile>,
 }
+
+/// A request body written to a file only this account can read, for curl to send as it is (`data-binary = "@file"`):
+/// curl's settings lines can't hold bytes that aren't text, nor more than a few megabytes. Gone when dropped.
+struct SentFile(std::path::PathBuf);
+
+impl SentFile {
+    fn write(body: &[u8]) -> Result<SentFile, String> {
+        let name: String = crate::agent::live::random_bytes(8).iter().map(|b| format!("{b:02x}")).collect();
+        let path = std::env::temp_dir().join(format!("lightsmith-send-{name}.bin"));
+        let mut o = std::fs::OpenOptions::new();
+        o.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        let sent = SentFile(path);
+        o.open(&sent.0).and_then(|mut f| f.write_all(body)).map_err(|_| "fetch failed".to_string())?;
+        Ok(sent)
+    }
+}
+
+impl Drop for SentFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The longest body that goes on curl's settings line as text; a longer one, or one that isn't text, goes in a file.
+const INLINE_BODY: usize = 64 * 1024;
 
 impl Read for CurlBody {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
@@ -241,6 +299,8 @@ impl Drop for CurlBody {
         let mut c = self.child.lock().unwrap();
         let _ = c.kill();
         let _ = c.wait();
+        drop(c);
+        self.sent.take(); // the body's file goes once curl has ended
     }
 }
 
@@ -270,8 +330,16 @@ impl Fetch for Curl {
         for (k, v) in headers {
             conf.push_str(&format!("header = {}\n", q(&format!("{k}: {v}"))));
         }
+        let mut sent = None;
         if !body.is_empty() {
-            conf.push_str(&format!("data-raw = {}\n", q(&String::from_utf8_lossy(body))));
+            match std::str::from_utf8(body) {
+                Ok(text) if body.len() <= INLINE_BODY => conf.push_str(&format!("data-raw = {}\n", q(text))),
+                _ => {
+                    let f = SentFile::write(body)?;
+                    conf.push_str(&format!("data-binary = {}\n", q(&format!("@{}", f.0.to_string_lossy()))));
+                    sent = Some(f);
+                }
+            }
         }
         let mut c = std::process::Command::new("curl");
         c.args(["-sS", "-N", "--proto", "=http,https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
@@ -290,7 +358,7 @@ impl Fetch for Curl {
         cut.on_cut(move || {
             let _ = k.lock().unwrap().kill();
         });
-        let mut body = CurlBody { child, out: BufReader::new(out) };
+        let mut body = CurlBody { child, out: BufReader::new(out), sent };
         let (status, headers) = read_head(&mut body.out)?;
         Ok(Opened { status, headers, body: Box::new(body) })
     }
@@ -316,7 +384,7 @@ fn curl_open(protos: &str, method: &str, url: &str, headers: &[(String, String)]
     cut.on_cut(move || {
         let _ = k.lock().unwrap().kill();
     });
-    let mut body = CurlBody { child, out: BufReader::new(out) };
+    let mut body = CurlBody { child, out: BufReader::new(out), sent: None };
     let (status, headers) = read_head(&mut body.out)?;
     Ok(Opened { status, headers, body: Box::new(body) })
 }

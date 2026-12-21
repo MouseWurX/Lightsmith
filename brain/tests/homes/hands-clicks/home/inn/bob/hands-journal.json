@@ -1,0 +1,22 @@
+[
+ {
+  "id": "j0",
+  "at": 1000,
+  "label": "Nothing to do",
+  "steps": [],
+  "undone": false
+ },
+ {
+  "id": "j1",
+  "at": 1001,
+  "label": "Rename a.txt",
+  "steps": [
+   {
+    "op": "move",
+    "from": "<ROOT>/home/work/a.txt",
+    "to": "<ROOT>/home/work/b.txt"
+   }
+  ],
+  "undone": false
+ }
+]

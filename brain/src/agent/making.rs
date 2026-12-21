@@ -6,11 +6,10 @@
 // audio workshop's private Python (audio.js makeAudio). Before any of them starts, the chat brain lets go of the
 // graphics card (the engine launcher's unload, handoff.js Gate needCard); it loads again for the next reply.
 //
-// Not ported (each refuses by name, so nothing quietly does something else): pictures through ComfyUI or Maestro,
-// reference pictures from the shelf or attached to the message (the "Send pictures to the brain" work), saving what
-// was made as another file type (Save as), and the picture-edit model waiting in the model shop's slots.
+// Pictures and clips through Maestro, and pictures through a ComfyUI workflow, are maestro_comfy.rs; a copy in another
+// file type (Save as) is save_as.rs.
 
-use super::{unsupported, Built, Env};
+use super::{Built, Env};
 use crate::js::{self, get, truthy};
 use crate::painter::{self, Ask};
 use crate::painter_run::{self, Way};
@@ -32,6 +31,10 @@ pub struct Painted {
     pub kind: String,
     pub count: usize,
     pub brain_left: bool,
+    /// The copies kept in the type the ask named (ctx.savedAs), named at the top of the tool's answer.
+    pub saved_as: Vec<String>,
+    /// FFmpeg was needed for that copy and isn't set up: its Set it up card goes under the chat.
+    pub want_ffmpeg: bool,
 }
 
 /// What making needs from the chat: the settings, the way to the painter's programs, the chat's events, the status
@@ -66,6 +69,8 @@ pub struct Mk<'a> {
 /// or the picture-edit card (noEditModel) for the pictures named.
 pub enum Made {
     Done(Result<String, String>),
+    /// The answer, and a Set it up card to show beside it (FFmpeg for a copy in the type the ask named).
+    DoneOffer(Result<String, String>, &'static str),
     Offer(&'static str),
     EditOffer(String),
 }
@@ -100,18 +105,44 @@ pub fn run(mk: &Mk, name: &str, args: &Value) -> Built<Made> {
         _ => make_sound(mk, "sfx", args)?,
     };
     let Made::Done(out) = out else { return Ok(out) };
-    let Ok(text) = out else { return Ok(Made::Done(out)) };
-    // Save as with the type the message names, for what was just made (brain-tool-runs.js autoSaveAs).
-    let ext = named_type(mk.turn_text);
     let kind = made_kind(name);
-    if !ext.is_empty() && SAVE_AS.iter().any(|(k, l)| *k == kind && l.contains(&ext.as_str())) {
-        if let Some(f) = super::file_tools::made_newest(mk.env, kind, since) {
-            if !f.to_lowercase().ends_with(&format!(".{ext}")) {
-                return unsupported("saving what was made as the file type the message names (save-as.js autoSaveAs)");
-            }
-        }
+    let out = match out {
+        Ok(text) => Ok(with_save_to(mk, args, kind, since, text)?),
+        Err(e) => Err(e),
+    };
+    // brain-tool-runs.js savesInto: the copies kept in the type the ask named (autoSaveAs, at each made thing in
+    // emit_made) are named first, so trimming a long answer never cuts them off.
+    let (saved, ffmpeg) = {
+        let mut p = mk.painted.borrow_mut();
+        (std::mem::take(&mut p.saved_as), std::mem::take(&mut p.want_ffmpeg))
+    };
+    let out = match out {
+        Ok(text) if !saved.is_empty() => Ok(js::trim(&format!("Also saved as {}, as asked (the original is kept too). {text}", saved.join(", "))).to_string()),
+        o => o,
+    };
+    Ok(if ffmpeg { Made::DoneOffer(out, "ffmpeg") } else { Made::Done(out) })
+}
+
+/// brain-tool-runs.js autoSaveAs: the ask named a file type ("a song as an mp3"), so what was just made is kept in that
+/// type as well. A failure is said in the chat and the made thing stays as it is.
+fn auto_save_as(mk: &Mk, kind: &str, file: &str) -> Built<()> {
+    let to = named_type(mk.turn_text);
+    if to.is_empty() || !SAVE_AS.iter().any(|(k, l)| *k == kind && l.contains(&to.as_str())) || ext_of(file) == to {
+        return Ok(());
     }
-    Ok(Made::Done(Ok(with_save_to(mk, args, kind, since, text)?)))
+    let office: std::sync::Arc<dyn super::office_hand::OfficeRun> = std::sync::Arc::new(super::office_hand::Real);
+    let ox = super::office_hand::Ox::new(mk.env, mk.now, office, mk.stop)?;
+    let name = Path::new(file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    match super::save_as::save_as(&ox, &name, &to) {
+        Ok(super::save_as::Kept::NeedFfmpeg) => mk.painted.borrow_mut().want_ffmpeg = true,
+        Ok(super::save_as::Kept::Done { file, name, url, kind }) => {
+            super::file_tools::made_add(mk.env, &file, "save_as", mk.session, mk.now)?;
+            (mk.emit)(json!({ "type": "made", "items": [{ "kind": kind, "url": url, "name": name, "path": file }] }));
+            mk.painted.borrow_mut().saved_as.push(name);
+        }
+        Err(e) => (mk.emit)(json!({ "type": "announce", "text": format!("Couldn't save it as {}: {e}", to.to_uppercase()) })),
+    }
+    Ok(())
 }
 
 /// save-to.js withSaveTo for a tool's answer that isn't a made thing (a Set it up card).
@@ -192,7 +223,13 @@ fn with_save_to(mk: &Mk, args: &Value, kind: &str, since: i64, out: String) -> B
         return Ok(format!("Error: nothing was made, so nothing was saved to {asked}.\n{out}"));
     };
     let kept = keep_at(mk, &made, &asked)?;
-    let line = match kept {
+    let line = saved_line(&asked, kept);
+    Ok(format!("{line}\n{out}"))
+}
+
+/// save-to.js savedLine: the real path, or why not. A taken name gets "-2" and says so.
+pub(crate) fn saved_line(asked: &str, kept: Result<Option<String>, String>) -> String {
+    match kept {
         Ok(None) => String::new(),
         Ok(Some(p)) => {
             let got = Path::new(&p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -201,24 +238,34 @@ fn with_save_to(mk: &Mk, args: &Value, kind: &str, since: i64, out: String) -> B
             format!("Saved: {p}{moved}")
         }
         Err(e) => format!("Error: not saved to {asked} ({e}). The file is still in the chat. Tell the user the real reason."),
-    };
-    Ok(format!("{line}\n{out}"))
+    }
 }
 
 /// save-to.js keepAt: one made file copied to save_to, through the same "may it be saved here?" rule as the Office
 /// Hand (canWrite). Ok(None) when save_to is empty.
 fn keep_at(mk: &Mk, made: &str, save_to: &str) -> Built<Result<Option<String>, String>> {
+    keep_at_with(mk.env, mk.now, mk.stop, made, save_to)
+}
+
+/// keepAt for any caller (the save_as tool too): a different ending is converted with Save as first.
+pub(crate) fn keep_at_with(env: &Env, now: i64, stop: &AtomicBool, made: &str, save_to: &str) -> Built<Result<Option<String>, String>> {
     if !Path::new(made).exists() {
         return Ok(Err("the file I made isn't there any more".into()));
     }
     let name = Path::new(made).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let Some(dest) = where_to(&mk.env.cfg, save_to, &name, &mk.env.home_dir) else { return Ok(Ok(None)) };
-    let (want, have) = (ext_of(&js::ps(&dest)), ext_of(made));
-    if !want.is_empty() && want != have {
-        return unsupported("save_to with another file type (Save as converts it first)");
-    }
+    let Some(dest) = where_to(&env.cfg, save_to, &name, &env.home_dir) else { return Ok(Ok(None)) };
     let office: std::sync::Arc<dyn super::office_hand::OfficeRun> = std::sync::Arc::new(super::office_hand::Real);
-    let ox = super::office_hand::Ox::new(mk.env, mk.now, office, mk.stop)?;
+    let ox = super::office_hand::Ox::new(env, now, office, stop)?;
+    let (want, have) = (ext_of(&js::ps(&dest)), ext_of(made));
+    let mut src = made.to_string();
+    if !want.is_empty() && want != have {
+        match super::save_as::save_as(&ox, &name, &want) {
+            Ok(super::save_as::Kept::Done { file, .. }) => src = file,
+            Ok(super::save_as::Kept::NeedFfmpeg) => return Ok(Err(format!("turning it into .{want} needs FFmpeg (Settings, Hands, Office)"))),
+            Err(e) => return Ok(Err(e)),
+        }
+    }
+    let made = src.as_str();
     let dest = match super::office_hand::can_write(&ox, &super::office_hand::free_name(&dest, &Default::default())) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -467,17 +514,16 @@ fn make_image(mk: &Mk, args: &Value) -> Built<Made> {
     }
     let maestro = |k: &str| js::at(cfg, &["maestro", "enabled"]).is_some_and(|v| truthy(Some(v))) && js::at(cfg, &["maestro", k]).is_some_and(|v| truthy(Some(v)));
     if maestro("image") && js::at(cfg, &["painter", "engine"]).and_then(Value::as_str) == Some("maestro") {
-        return unsupported("pictures through Maestro (maestro.js maestroMake)");
+        let size = json!({ "prompt": prompt, "width": width, "height": height });
+        return Ok(super::maestro_comfy::via_maestro(mk, "image", &size).unwrap_or_else(|e| Made::Done(Err(e))));
     }
     if painter::painting_available(cfg, "image") {
         return paint_own(mk, "image", &Ask { prompt, width, height, ..Default::default() });
     }
-    let comfy = cfg.get("comfy").cloned().unwrap_or(json!({}));
-    let wf = js::string_or_empty(get(&comfy, "workflowFile"));
-    if !truthy(get(&comfy, "url")) || wf.is_empty() || !Path::new(&wf).exists() {
+    if !super::maestro_comfy::comfy_ready(cfg) {
         return Ok(Made::Offer("pictures"));
     }
-    unsupported("pictures through a ComfyUI workflow (comfy.workflowFile)")
+    Ok(super::maestro_comfy::via_comfy(mk, &prompt, width, height).unwrap_or_else(|e| Made::Done(Err(e))))
 }
 
 /// tools.js make_video run, through brain-making.js makeVideo.
@@ -488,7 +534,7 @@ fn make_video(mk: &Mk, args: &Value) -> Built<Made> {
         Err(e) => return Ok(Made::Done(Err(e))),
     };
     if js::at(cfg, &["maestro", "enabled"]).is_some_and(|v| truthy(Some(v))) && js::at(cfg, &["maestro", "video"]).is_some_and(|v| truthy(Some(v))) {
-        return unsupported("clips through Maestro (maestro.js maestroMake)");
+        return Ok(super::maestro_comfy::via_maestro(mk, "video", args).unwrap_or_else(|e| Made::Done(Err(e))));
     }
     if !painter::painting_available(cfg, "video") {
         return Ok(Made::Offer("video"));
@@ -569,6 +615,11 @@ fn paint_own(mk: &Mk, kind: &str, ask: &Ask) -> Built<Made> {
     Ok(Made::Done(Ok(format!("{}, saved as {file}. The user can see it in the chat.", if video { "Made a clip" } else { "Painted a picture" }))))
 }
 
+/// emit_made for Maestro and ComfyUI (maestro_comfy.rs).
+pub(crate) fn emit_made_pub(mk: &Mk, ev: Value) -> Built<()> {
+    emit_made(mk, ev)
+}
+
 /// brain-run-on.js emitMade: a picture, clip or sound goes on the Made by Bob list as it is announced.
 fn emit_made(mk: &Mk, ev: Value) -> Built<()> {
     if let Some(f) = ev.get("file").and_then(Value::as_str).filter(|f| !f.is_empty()) {
@@ -576,7 +627,12 @@ fn emit_made(mk: &Mk, ev: Value) -> Built<()> {
         let tool = ev["type"].as_str().unwrap_or("");
         super::file_tools::made_add_with(mk.env, f, tool, mk.session, mk.now, song)?;
     }
+    let file = ev.get("file").and_then(Value::as_str).filter(|f| !f.is_empty()).map(str::to_string);
+    let kind = ev["type"].as_str().unwrap_or("").to_string();
     (mk.emit)(ev);
+    if let Some(f) = file.filter(|_| ["image", "video", "audio"].contains(&kind.as_str())) {
+        auto_save_as(mk, &kind, &f)?;
+    }
     Ok(())
 }
 
@@ -594,7 +650,7 @@ fn workshop_dir(cfg: &Value) -> PathBuf {
 fn ace_dir(cfg: &Value) -> PathBuf {
     workshop_dir(cfg).join("ace-step-1.5")
 }
-fn ace_models_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn ace_models_dir(cfg: &Value) -> PathBuf {
     match js::at(cfg, &["audio", "aceModelsDir"]).filter(|v| truthy(Some(v))) {
         Some(d) => PathBuf::from(js::string(Some(d))),
         None => ace_dir(cfg).join("checkpoints"),

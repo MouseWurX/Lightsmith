@@ -64,7 +64,38 @@ fn sampling_table(key: &str) -> Option<Preset> {
 /// model-family.js TOOL_TEMP: the temperature cap on a step that offers tools.
 const TOOL_TEMP: f64 = 0.6;
 
-/// samplingFor with no sampling or presets set by hand (check_settings refuses those).
+/// samplingFor with the sampling set by hand in the config file (llamacpp.sampling by family or by brain, and
+/// llamacpp.toolTemp): `false` sends none; a family's or brain's own keys go over the family's recommended ones; the
+/// temperature is still cooled to the tool cap when tools are offered. Qwen presets set by hand stay refused.
+pub fn sampling_with(lc: Option<&Value>, model: &str, tools: bool, think: Think, coding: bool) -> Vec<(String, Value)> {
+    let Some(lc) = lc.filter(|l| l.is_object()) else {
+        return sampling_for(model, tools, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
+    };
+    if lc.get("sampling") == Some(&Value::Bool(false)) {
+        return Vec::new();
+    }
+    let mut base: Vec<(String, Value)> = sampling_for(model, false, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
+    let fam = family_of(model).unwrap_or("");
+    for own in [lc.pointer("/sampling").and_then(|s| s.get(fam)), lc.pointer("/sampling").and_then(|s| s.get(model))].into_iter().flatten() {
+        for (k, v) in own.as_object().into_iter().flatten() {
+            match base.iter_mut().find(|(b, _)| b == k) {
+                Some(slot) => slot.1 = v.clone(),
+                None => base.push((k.clone(), v.clone())),
+            }
+        }
+    }
+    if tools {
+        let cap = lc.get("toolTemp").and_then(Value::as_f64).unwrap_or(TOOL_TEMP);
+        if let Some(slot) = base.iter_mut().find(|(k, _)| k == "temperature") {
+            if let Some(t) = slot.1.as_f64() {
+                slot.1 = js_number(t.min(cap));
+            }
+        }
+    }
+    base
+}
+
+/// samplingFor with no sampling set by hand.
 pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec<(&'static str, f64)> {
     let fam = family_of(model);
     let key = match fam {
@@ -245,6 +276,8 @@ pub struct Ask<'a> {
     /// The engine serves one chat at a time (llamacpp.parallel is 1, the default): every request goes to slot 0, so
     /// the prompt cache it holds is the one reused (Bob PR 489, see one_slot).
     pub one_slot: bool,
+    /// The config's llamacpp block, for sampling and a test seed set by hand.
+    pub lc: Option<&'a Value>,
 }
 
 /// Bob PR 489 (Milestone 6, llamacpp.js post): `id_slot: 0` while the engine runs one slot (llamacpp.parallel 1, the
@@ -311,8 +344,14 @@ pub fn body(ask: &Ask) -> Built<Value> {
     if let Some(ctx) = ask.loaded_ctx.filter(|c| *c > 0) {
         b.insert("max_tokens".into(), json!(ctx));
     }
-    for (k, v) in sampling_for(ask.model, !ask.tools.is_empty(), ask.think, ask.coding) {
-        b.insert(k.into(), js_number(v));
+    for (k, v) in sampling_with(ask.lc, ask.model, !ask.tools.is_empty(), ask.think, ask.coding) {
+        b.insert(k, v);
+    }
+    // Nov 24: llamacpp.testSeed in the config file, for test runs that must repeat: a fixed seed, no randomness.
+    if let Some(seed) = ask.lc.and_then(|l| l.get("testSeed")).and_then(Value::as_i64) {
+        b.insert("seed".into(), json!(seed));
+        b.insert("temperature".into(), json!(0));
+        b.insert("top_k".into(), json!(1));
     }
     if let Some(kw) = think_kwargs(family_of(ask.model), ask.think) {
         b.insert("chat_template_kwargs".into(), kw);
@@ -353,7 +392,7 @@ mod qwen4_tests {
     fn every_qwen4_request_names_its_effort() {
         for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
             for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
-                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true }).expect("builds");
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true, lc: None }).expect("builds");
                 let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
                 assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
                 assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");

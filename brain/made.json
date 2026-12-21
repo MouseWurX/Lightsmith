@@ -1,0 +1,14 @@
+[
+ {
+  "path": "/tmp/ls-maestro-11431/2027-01-15-maestro-0badc0de.mp4",
+  "at": 1800000000000,
+  "tool": "video",
+  "chat": "main"
+ },
+ {
+  "path": "/tmp/ls-comfy-11431/made/2027-01-15-0badc0de.png",
+  "at": 1800000000000,
+  "tool": "image",
+  "chat": "main"
+ }
+]

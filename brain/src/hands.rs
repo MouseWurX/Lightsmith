@@ -798,15 +798,16 @@ pub fn mcp_presets() -> Value {
     p
 }
 
-/// mcp.js mcpView (no app started: running is false).
+/// mcp.js mcpView: each app, with whether Lightsmith has it started now.
 pub fn mcp_view(cx: &Cx) -> Value {
+    let live = crate::agent::mcp_hand::live_servers();
     let servers: Vec<Value> = load_servers(cx.cfg)
         .into_iter()
         .map(|mut sv| {
             let keys: Vec<Value> = sv["env"].as_object().map(|e| e.keys().map(|k| json!(k)).collect()).unwrap_or_default();
             let problem = server_problem(cx, &sv);
             sv["env"] = Value::Array(keys);
-            sv["running"] = json!(false);
+            sv["running"] = json!(live.iter().any(|id| sv["id"] == json!(id)));
             sv["problem"] = json!(problem);
             sv
         })
@@ -929,7 +930,8 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         })
         .collect();
     let examples: Map<String, Value> = set["sortRules"].as_array().unwrap().iter().map(|r| (s(r, "id"), json!(example_for(r)))).collect();
-    let net_guard = false;
+    // The tool runner keeps a tool off the internet unless its card says yes (agent/sandbox.rs: fetch is its own).
+    let net_guard = true;
     let packs_folder = if truthy(get(cfg, "innDir")) { js::ps(&Path::new(&s(cfg, "innDir")).join("tool-packs")) } else { String::new() };
     Ok(json!({
         "candidates": folder_candidates(cx),
@@ -941,7 +943,7 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         "recipes": recipes(cfg),
         "journal": journal,
         "runs": runs(cfg),
-        "running": [],
+        "running": crate::agent::hands_run::running_now(),
         "office": office_view(cfg, cx.m),
         "selfTools": { "tools": self_tools(cfg), "max": tables()["maxTools"], "sandbox": sandbox_seen(), "netGuard": net_guard },
         "mcp": mcp_view(cx),
@@ -966,8 +968,7 @@ pub fn post_sandbox(b: &Brain, c: &Call) -> Reply {
         return r;
     }
     let cfg = b.cfg();
-    let runner = Path::new(&s(&cfg, "dataDir")).join("sandbox");
-    crate::agent::sandbox::holds(&b.machine, &crate::agent::maker_hand::tools_dir(&cfg), &runner, true);
+    crate::agent::sandbox::holds(&b.machine, &crate::agent::maker_hand::tools_dir(&cfg), true);
     let cx = Cx { cfg: &cfg, m: &b.machine, config_file: b.home.config_file.clone() };
     let mut head = Map::new();
     head.insert("sandbox".into(), sandbox_seen());

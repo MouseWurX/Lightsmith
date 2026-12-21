@@ -108,7 +108,7 @@ impl Table {
                 });
                 ui.horizontal(|ui| {
                     ui.label("Teacher engine options");
-                    if ui.add(egui::TextEdit::singleline(&mut self.teacher_args).desired_width(360.0).hint_text("Optional, such as --rpc for Bob-Net")).lost_focus() { changed = true; }
+                    if ui.add(egui::TextEdit::singleline(&mut self.teacher_args).desired_width(360.0).hint_text("Optional, such as --rpc for Mesh")).lost_focus() { changed = true; }
                 });
             } else {
                 ui.horizontal(|ui| {

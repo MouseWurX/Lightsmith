@@ -77,6 +77,8 @@ struct Inner {
     ears: Mutex<Vec<Sender<Value>>>,
     /// One queue look at a time (the timer's and the one after an add).
     queue_tick: Mutex<()>,
+    /// The Forge console (lab_console.rs), made on first use.
+    console: std::sync::OnceLock<Arc<crate::lab_console::Console>>,
 }
 
 /// The Lab's memory: the run list and the job. Cheap to clone; every clone is the same Lab.
@@ -139,6 +141,11 @@ impl Lab {
     /// The full-size download, looked at or changed under the Lab's lock.
     pub(crate) fn full<R>(&self, f: impl FnOnce(&mut crate::lab_full::Slot) -> R) -> R {
         f(&mut self.lock().full)
+    }
+
+    /// The Forge console of this Lab (lab.js labConsole), made on first use.
+    pub fn console(&self, b: &crate::Brain) -> Arc<crate::lab_console::Console> {
+        self.inner.console.get_or_init(|| crate::lab_console::Console::new(b)).clone()
     }
 
     /// Whether a Lab job runs now (Node's `Boolean(this.job)`).

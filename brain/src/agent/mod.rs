@@ -20,6 +20,7 @@ pub mod data;
 pub mod doc_text;
 pub mod facts;
 pub mod file_tools;
+pub mod done_loop;
 pub mod flow;
 pub mod guards;
 pub mod chats;
@@ -44,9 +45,15 @@ pub mod repo_work;
 pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
+pub mod tool_learn;
+pub mod howtos;
+pub mod loop_help;
+pub mod auto_session;
+pub mod meaning;
 pub mod mail_manage;
 pub mod mail_read;
 pub mod mail_safe;
+pub mod maestro_comfy;
 pub mod making;
 pub mod pictures;
 pub mod model3d;
@@ -55,12 +62,15 @@ pub mod receipts;
 pub mod workshop_list;
 pub mod workshop_run;
 pub mod prompt;
+pub mod quarantine;
+pub mod quick;
 pub mod remote;
 pub mod request;
 pub mod routines_hand;
 pub mod sandbox;
 pub mod run_code;
 pub mod run_tools;
+pub mod save_as;
 pub mod schedules_hand;
 pub mod security_files;
 pub mod security_hand;
@@ -69,6 +79,7 @@ pub mod security_web;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sheet;
 pub mod sort_hand;
 pub mod stop_words;
 pub mod stream;
@@ -92,7 +103,7 @@ const PLAIN: char = '\u{1}';
 
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0.strip_prefix(PLAIN) {
+        match self.0.strip_prefix(PLAIN).or_else(|| self.0.strip_prefix(THROWN)) {
             Some(text) => f.write_str(text),
             None => write!(f, "not ported yet: {}", self.0),
         }
@@ -137,6 +148,15 @@ pub fn zone_offset(zone: &str, machine: Option<&crate::Machine>, ms: i64) -> Bui
         Some(m) => Ok((m.local_offset)(ms)),
         None => unsupported(format!("the clock in the {zone} time zone with no computer to read it from")),
     }
+}
+
+/// Marks an `Unsupported` that is really the tool's own error, as Node throws it: `run_tools::run` hands it back to the
+/// brain as the tool's error ("Error: ...") instead of stopping the turn.
+pub(crate) const THROWN: char = '\u{2}';
+
+/// The tool fails with `text` as its error (a file system error, say); the turn goes on.
+pub(crate) fn thrown<T>(text: impl Into<String>) -> Built<T> {
+    Err(Unsupported(format!("{THROWN}{}", text.into())))
 }
 
 pub(crate) fn unsupported<T>(why: impl Into<String>) -> Built<T> {
@@ -281,49 +301,44 @@ fn hand_not_ported(cfg: &Value) -> Option<String> {
 
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
 /// gets Unsupported naming it, never a request that differs from Node's.
+/// share-brains.js wantsBorrow for a job: whether Node would send this reply to another computer that lends its brain
+/// ("Borrow a brain"). Only with the switch on and a computer listed; never for a message with pictures or a job above
+/// Low effort; then with "when" at Always, in the Gaming session, or at "When busy" while another job works (one job
+/// runs at a time here, so never). Node also borrows when its own brain can't fit on built-in graphics
+/// (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
+pub(crate) fn wants_borrow(cfg: &Value, effort: Effort, pics: bool) -> bool {
+    let b = &cfg["share"]["borrow"];
+    if b["on"] != Value::Bool(true) || b["bobs"].as_array().is_none_or(|l| l.is_empty()) || pics || effort != Effort::Low {
+        return false;
+    }
+    b["when"].as_str() == Some("always") || crate::status::current_session(cfg)["id"] == "light"
+}
+
 pub fn check_settings(cfg: &Value) -> Built<()> {
     let on = |p: &str| is_true(cfg, p);
     let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
-        (set("/session") && cfg["session"] != "normal", "a session other than Normal"),
-        (on("/quickOnCpu"), "Quick answers on CPU"),
-        (set("/laptopMode"), "Laptop mode"),
-        (on("/brainCtxOn"), "a chat memory size picked for a brain"),
+        // Laptop mode changes nothing until the battery watch says the computer is on battery (engine-extras.js
+        // laptopSaving); the battery watch isn't ported, so the chat runs as plugged in.
         // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
         // memory a Low step and the wake load the brain with (flow::low_ctx).
-        (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
-        (on("/allTools"), "Send all tools"),
-        (on("/quickFollowUps"), "Quick follow-ups in long chats"),
-        (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
-        (on("/toolLearning"), "Tool learning"),
+        // Sessions (Art, Coding, Office, Gaming), session brains and Quick answers on CPU: the session's brain answers
+        // Low effort (flow.rs Turn::model), on the processor where the session says (live.rs reply, Link::ensure_on);
+        // Gaming's bigger jobs wait in Tasks (live.rs waits_for_gaming). Quick's hand-off of a link to the main brain
+        // is not ported.
         // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
         (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/editOwn"), "Edit his own messages"),
-        (on("/quickSeesJob"), "Quick brain sees the job"),
-        (on("/howtos"), "Learn how-tos"),
-        // More tools: the switches only change which tools are offered (tools.rs), except these two.
-        (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
-        (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
+        // Edit his own messages, Quick follow-ups in long chats and Quick brain sees the job are ported (quick.rs).
+        // More tools: the switches only change which tools are offered (tools.rs); "Check done when nothing was found"
+        // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),
-        (on("/quarantine/on"), "Quarantine"),
-        // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
-        // so it stays refused then rather than swapping silently. With the reviewer as the main brain it changes nothing.
-        (on("/mootBeside") && !on("/oneBrain") && !on("/soloEffort") && cfg.pointer("/models/reviewer").and_then(Value::as_str).is_some_and(|r| !r.is_empty() && Some(r) != cfg.pointer("/models/bob").and_then(Value::as_str)), "Reviewer beside main brain with a review brain of its own"),
-        // share-brains.js wantsBorrow: with no other computers listed, or "when" left at Gaming outside the Gaming
-        // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
-        // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
-        (on("/share/borrow/on") && cfg.pointer("/share/borrow/bobs").and_then(Value::as_array).is_some_and(|b| !b.is_empty()) && (matches!(cfg.pointer("/share/borrow/when").and_then(Value::as_str), Some("always" | "busy")) || cfg["session"] == "light"), "Borrow a brain"),
-        (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
-        (set("/loopHelpOn"), "loop helpers switched on for tests"),
-        (set("/llamacpp/testSeed"), "a test seed"),
-        (set("/llamacpp/sampling") || set("/llamacpp/toolTemp"), "sampling set by hand"),
+        // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
-        (set("/llamacpp/templates"), "a chat template picked by hand"),
-        (set("/stepCap"), "a test step cap"),
-        (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
-        (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
+        // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.
+        // Built-in graphics: the engine launcher places the brain where it fits and steps down after running out of
+        // memory (engine/apu_fit.rs).
     ];
     if on("/hands/enabled") {
         if let Some(label) = hand_not_ported(cfg) {
@@ -386,6 +401,46 @@ mod file_error_tests {
         let e = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         assert_eq!(super::run_tools::sys_err(&e, "scandir", std::path::Path::new("/root")), "EACCES: permission denied, scandir '/root'");
     }
+
+    /// Dec 20: a file that can't be written is the tool's error, not a stopped turn.
+    #[test]
+    fn a_file_that_cannot_be_written_is_a_thrown_error() {
+        let d = std::env::temp_dir().join(format!("ls-thrown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("plain"), b"x").unwrap();
+        let e = super::run_tools::save(&d.join("plain").join("inside.txt"), "hi").unwrap_err();
+        assert!(e.0.starts_with(super::THROWN));
+        assert!(e.to_string().starts_with("ENOTDIR: not a directory, open ") || e.to_string().starts_with("E"), "{e}");
+        assert!(!e.to_string().contains("not ported"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn gaming_holds_big_jobs_and_all_jobs_with_no_gaming_brain() {
+        use super::live::waits_for_gaming;
+        let normal = serde_json::json!({ "models": { "bob": "big" } });
+        assert!(!waits_for_gaming(&normal, "chat", "high"));
+        let game = serde_json::json!({ "session": "light", "models": { "bob": "big" } });
+        assert!(!waits_for_gaming(&game, "chat", "low"));
+        assert!(waits_for_gaming(&game, "chat", "medium"));
+        assert!(waits_for_gaming(&game, "picture", "low"));
+        let none = serde_json::json!({ "session": "light", "models": { "bob": "big" }, "sessionBrains": { "gaming": "" } });
+        assert!(waits_for_gaming(&none, "chat", "low"));
+        // The Gaming brain answers on the processor.
+        let (m, cpu, _) = crate::status::model_for(&game, "bob");
+        assert!(cpu && !m.is_empty());
+    }
+
+    #[test]
+    fn engine_failures_are_sorted_as_node_sorts_them() {
+        use super::live::{fail_kind, FailKind};
+        assert_eq!(fail_kind("llama-server returned 503: Loading model"), Some(FailKind::Busy));
+        assert_eq!(fail_kind("CUDA error: out of memory"), Some(FailKind::Memory));
+        assert_eq!(fail_kind("terminated: the reply stopped before its end mark"), Some(FailKind::Dropped));
+        assert_eq!(fail_kind("llama-server returned 500: Invalid input batch."), Some(FailKind::State));
+        assert_eq!(fail_kind("llama-server returned 400: the request exceeds the context size"), None);
+    }
 }
 
 #[cfg(test)]
@@ -412,5 +467,25 @@ mod fold_tests {
             json!({ "role": "assistant", "content": "ok" }),
             json!({ "role": "user", "content": "[Note from the system] later" }),
         ]);
+    }
+}
+
+#[cfg(test)]
+mod borrow_tests {
+    use super::{wants_borrow, Effort};
+    use serde_json::json;
+
+    #[test]
+    fn a_reply_is_borrowed_only_when_node_would_send_it_away() {
+        let on = |when: &str| json!({ "share": { "borrow": { "on": true, "bobs": [{ "address": "a" }], "when": when } } });
+        assert!(wants_borrow(&on("always"), Effort::Low, false));
+        assert!(!wants_borrow(&on("always"), Effort::High, false), "above Low effort the job stays here");
+        assert!(!wants_borrow(&on("always"), Effort::Low, true), "a message with pictures stays here");
+        assert!(!wants_borrow(&on("busy"), Effort::Low, false), "one job runs at a time, so never busy");
+        assert!(!wants_borrow(&on("gaming"), Effort::Low, false), "Gaming only in the Gaming session");
+        let mut light = on("gaming");
+        light["session"] = json!("light");
+        assert!(wants_borrow(&light, Effort::Low, false));
+        assert!(!wants_borrow(&json!({ "share": { "borrow": { "on": true, "bobs": [], "when": "always" } } }), Effort::Low, false));
     }
 }

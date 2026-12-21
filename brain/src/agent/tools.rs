@@ -264,21 +264,20 @@ pub struct ToolSet {
 /// as its tool calls are read by the engine in the same forms. GPT-OSS keeps Bob's wording but for list_folder and
 /// search_files, leaves out ask_specialist and mcp_tools, and keeps an added group one message.
 ///
-/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) aren't ported, so pick_session would
-/// be a tool that can't work. Until it is, every family leaves it out, as Qwen does in Bob; house.rs
-/// `value_as_lightsmith` takes it out of Node's requests too. The specialist hats are ported (Dec 20 2026).
+/// Sessions are ported (auto_session.rs), so pick_session goes to every family but Qwen, as in Bob. The specialist
+/// hats are ported (Dec 20 2026).
 pub fn tool_set(family: Option<&str>) -> ToolSet {
     match family {
         Some(f) if f.starts_with("qwen") => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
         Some("gpt-oss") => ToolSet {
-            hide: &["ask_specialist", "mcp_tools", "pick_session"],
+            hide: &["ask_specialist", "mcp_tools"],
             words: &[
                 ("list_folder", "List the files in a folder. Home is {{HOME}}. Words inside files: search_files."),
                 ("search_files", "Find words inside {{USER}}'s files: projects, or a folder. Gives file and line. A folder's files: list_folder."),
             ],
             sticky: Some(1),
         },
-        _ => ToolSet { hide: &["pick_session"], words: &[], sticky: None },
+        _ => ToolSet { hide: &[], words: &[], sticky: None },
     }
 }
 
@@ -344,10 +343,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if cfg.get("autoSession") == Some(&Value::Bool(false)) {
         add(&["pick_session"]);
     }
-    if !on(cfg, "/editOwn") {
+    if !super::quick::edit_own_on(cfg) {
         add(&["edit_my_message"]);
     }
-    if !(on(cfg, "/quickSeesJob") && cfg.get("chatWhileBusy") != Some(&Value::Bool(false))) {
+    if !super::quick::sees_job_on(cfg) {
         add(&["look_at_job", "pass_note"]);
     }
     add(&["take_note"]);
@@ -369,7 +368,7 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !on(cfg, "/model3d") {
         add(&["make_3d_model"]);
     }
-    if !on(cfg, "/howtos") {
+    if !super::howtos::on(cfg) {
         add(&["save_howto", "my_howtos"]);
     }
     // self-work.js: work_on_repo only with Work on repositories on and a code copy made (inn/own-code/<id>/.git).
@@ -519,6 +518,12 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
     Ok(out)
 }
 
+/// toolbox.js groupsFor as meaningGroups reads it: each group this computer can use now, with what it is for.
+pub fn usable_groups(env: &Env) -> Built<Vec<(String, String)>> {
+    let off = off_tools(env)?;
+    Ok(groups_for(env, &off)?.into_iter().map(|g| (g.id, g.what)).collect())
+}
+
 /// The tool groups of one turn: the ones this computer has, which of them are added (the user's words, "I can't"
 /// and the end-of-turn checks add them, and use_tools), and what the answering brain's family hides.
 #[derive(Clone)]
@@ -545,11 +550,13 @@ impl Groups {
     pub fn start(env: &Env, text: &str, family: Option<&str>, sticky: &[String]) -> Built<Groups> {
         let off = off_tools(env)?;
         let all = groups_for(env, &off)?;
-        if let Some(g) = env.meaning_groups.first() {
-            return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
-        }
-        let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let set = tool_set(family);
+        // "Send all tools" (allToolsOn): every group is loaded from the start, so every usable tool goes out and
+        // use_tools isn't needed. (Node sends them in the tools' own order; here they come in group order.)
+        let every = on(&env.cfg, "/allTools");
+        let loaded: Vec<String> = all.iter().filter(|g| every || jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
+        // tool-sets.js toolSetsOn: toolSets false (or false for this family) uses Bob's own wording, hiding nothing.
+        let fam_off = family.is_some_and(|f| env.cfg.pointer(&format!("/toolSets/{f}")) == Some(&Value::Bool(false)));
+        let set = if env.cfg.get("toolSets") == Some(&Value::Bool(false)) || fam_off { ToolSet { hide: &[], words: &[], sticky: None } } else { tool_set(family) };
         let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
@@ -557,6 +564,18 @@ impl Groups {
             }
         }
         Ok(g)
+    }
+    /// brain-run-on.js: the groups the message means (meaning.rs, env.meaning_groups), added after the ones its words
+    /// name, on a turn's first run only. Returns the ones that were new.
+    pub fn add_meaning(&mut self, groups: &[String]) -> Vec<String> {
+        let mut fresh = Vec::new();
+        for g in groups {
+            if !self.loaded.contains(g) && self.all.iter().any(|x| &x.id == g) {
+                self.loaded.push(g.clone());
+                fresh.push(g.clone());
+            }
+        }
+        fresh
     }
     /// Lightsmith's deliberate difference (Models ask A2, docs/lab-tools.md): with "Lab tools in chat" (config.json
     /// `labChat`) on, the Lab's tools are offered right after the core tools, so a model taught them by the Models
@@ -729,13 +748,14 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
 
 /// tool_schemas with a family's own wording for some tools (tool-sets.js inSet: only the description changes).
 pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Built<Vec<Value>> {
-    let who = who(&env.cfg);
-    // Node fills the name into the JSON text as it is: a quote or backslash in it would break the schema there.
-    if who.contains(['"', '\\']) || who.chars().any(|c| c < ' ') {
-        return unsupported("a user name with a quote, backslash or control character in it");
-    }
+    // Node fills the name into the JSON text as it is, so a quote or backslash in it breaks the schema there. Here it
+    // goes in escaped, like the home folder (a deliberate difference).
+    let who = serde_json::to_string(&who(&env.cfg)).expect("a string serializes");
+    let who = &who[1..who.len() - 1];
     let home = serde_json::to_string(&env.home_dir).expect("a string serializes");
     let home = &home[1..home.len() - 1];
+    // tool-learn.js: with "Learn from tool errors" on, each tool carries what fixed it last time.
+    let learned = super::tool_learn::on(&env.cfg).then(|| super::tool_learn::load(&env.home.data_dir));
     names
         .iter()
         .map(|n| {
@@ -743,10 +763,14 @@ pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Bui
             if let Some((_, line)) = words.iter().find(|(k, _)| k == n) {
                 s["function"]["description"] = json!(line);
             }
-            let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
+            let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", who).replace("{{HOME}}", home);
             let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
             // run_code goes out word for word as the lesson contract writes it, untidied.
-            Ok(if *n == "run_code" { filled } else { tidy_schema(&filled) })
+            let mut out = if *n == "run_code" { filled } else { tidy_schema(&filled) };
+            if let (Some(j), Some(d)) = (&learned, out.pointer("/function/description").and_then(Value::as_str).map(str::to_string)) {
+                out["function"]["description"] = json!(format!("{d}{}", super::tool_learn::learned_line(j, n)));
+            }
+            Ok(out)
         })
         .collect()
 }
@@ -894,6 +918,11 @@ mod tests {
         o.entry("userName").or_insert(json!("Sam"));
         o.entry("models").or_insert(json!({ "bob": "qwen3.6:27b" }));
         o.entry("projects").or_insert(json!({}));
+        // Node's cases leave Learn how-tos unset, which is off in Bob and on here (howtos.rs on): compare like for like.
+        o.entry("howtos").or_insert(json!(false));
+        // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
+        o.entry("editOwn").or_insert(json!(false));
+        o.entry("quickSeesJob").or_insert(json!(false));
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));
@@ -964,6 +993,21 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&root);
         assert!(checked > 1500, "{checked} checks");
+    }
+
+    #[test]
+    fn learn_how_tos_is_on_by_default() {
+        let root = std::env::temp_dir().join(format!("ls-howtos-on-{}", std::process::id()));
+        let mut c = json!({ "cfg": {}, "can": {}, "platform": "linux" });
+        let mut env = env_of(&c, "/home/x", &root);
+        env.cfg.as_object_mut().unwrap().remove("howtos");
+        assert!(!off_tools(&env).unwrap().iter().any(|n| n == "save_howto"), "off only when switched off");
+        let gs = Groups::start(&env, "", Some("qwen3"), &[]).unwrap();
+        assert!(gs.toolbox_prompt().contains("howtos = "), "{}", gs.toolbox_prompt());
+        c["cfg"]["howtos"] = json!(false);
+        let env = env_of(&c, "/home/x", &root);
+        assert!(off_tools(&env).unwrap().iter().any(|n| n == "save_howto"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

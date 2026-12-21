@@ -11,6 +11,7 @@ detail; this file links them all.
 - [brain/skills/MAP.md](brain/skills/MAP.md): brain/skills: the built-in skills.
 - [brain/src/MAP.md](brain/src/MAP.md)
 - [brain/src/agent/MAP.md](brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
+- [brain/src/shell/MAP.md](brain/src/shell/MAP.md): The app shell's routes (window, open, save as, help bundle, updates, removal, coding agents).
 - [brain/tests/MAP.md](brain/tests/MAP.md)
 - [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
 - [model-lab/MAP.md](model-lab/MAP.md)
@@ -33,15 +34,29 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
+- [turn-setup-refusals.md](docs/handoffs/turn-setup-refusals.md): turn setup refusals lifted in the Rust brain (loop helpers off, long coder retries, NOT_OFFERED, thinking on every step, brain slots, fitCtx).
+- [mesh-settings.md](docs/handoffs/mesh-settings.md): Mesh (P2P Local Mesh, Bob's Bob-Net) settings (Settings, Devices) in the Rust brain; the routes that talk to other devices are next.
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [forge-console.md](docs/handoffs/forge-console.md): the Forge console (/api/lab/console/*) in the Rust brain.
+- [session-pick-meaning.md](docs/handoffs/session-pick-meaning.md): Auto session (pick_session) and matching by meaning in the Rust brain (slice 8).
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
 - [hands-maker-routines-packs.md](docs/handoffs/hands-maker-routines-packs.md): the Routines, Maker and Tool packs Hands in the Rust brain.
+- [max-effort-workflows.md](docs/handoffs/max-effort-workflows.md): Max and Effort workflows in the Rust brain (painter hat, phased coding, ANSWER_AGAIN, no-plan Max job, Max's plan card).
+- [app-shell-routes.md](docs/handoffs/app-shell-routes.md): the app shell's routes in the Rust brain (slice 11).
+- [maker-repo-off-node.md](docs/handoffs/maker-repo-off-node.md): made tools and tool packs on the app's own JavaScript engine, and repository jobs, with no Node.
+- [hands-page-window-leftovers.md](docs/handoffs/hands-page-window-leftovers.md): the Hands page's clicks, More tools, the folder picker, the theme for Quick view and the downloads list in the Rust brain.
+- [rust-brain-stack.md](docs/handoffs/rust-brain-stack.md): the Dec 21 Rust brain slice PRs merged as one stack, and how their conflicts were settled.
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
+- [models-engine-leftovers.md](docs/handoffs/models-engine-leftovers.md): finding and adding models, models of your own, gated and ACE-Step downloads, hot experts, step fit and the second brain's place in the Rust brain.
+- [lab-routes-rust.md](docs/handoffs/lab-routes-rust.md): the last Lab routes still in Node, ported to the Rust brain (slice 13: Lessons, My Lab's extras, fNRI, Best answers; Teach it and the writer; the Forge console).
+- [harness-computer-routes.md](docs/handoffs/harness-computer-routes.md): harness, crash, quiet, guest, everyday writes, users, check-ins and backup settings routes in the Rust brain (slice 10).
+- [quick-brain.md](docs/handoffs/quick-brain.md): Edit his own messages, Quick follow-ups and Quick brain sees the job in the Rust brain.
 - [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
+- [chat-memory-routes.md](docs/handoffs/chat-memory-routes.md): chat and memory write routes in the Rust brain (slice 9).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
 - [email-calendar.md](docs/handoffs/email-calendar.md): Read email, Organize email and Read calendar in the Rust brain.
 - [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
@@ -54,7 +69,9 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
 - [hf-names.md](docs/handoffs/hf-names.md): a standard quant type in every GGUF name uploaded to Hugging Face (handoffs issue 95, Bob PR 511): `kc_hf_name_ok`, the kit check and the Forge's publish_dir.
+- [voice-routes.md](docs/handoffs/voice-routes.md): voice routes in the Rust brain (slice 14): Talk with Bob's settings and xAI key, samples clear, Bob's own ears, Ollama and address hearing, Talk through xAI.
 - [word-table.md](docs/handoffs/word-table.md): word-table-only training for Qwen 4 (handoffs issues 52 and 65): Lab job, Forge plan, trace import, export, held-out compare, model 1b on this machine (freed rows through ple2).
+- [lab-teach-write-build.md](docs/handoffs/lab-teach-write-build.md): the Lab's write, mistakes, build, teach and Hugging Face look-up routes in the Rust brain.
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
@@ -77,7 +94,9 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
 - [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
+- [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
 - [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
 
@@ -155,10 +174,10 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
 | `brain/data/catalog.json` | The shipped model catalogue: pinned files (link at an exact commit, bytes, sha256), fit and licence. Split models use `gguf-part-N` with `saveAs`, so a shared table (n-gram, Engram) is saved under each build's own shard name. GSQ-RCO entries: [docs/handoffs/gsq-rco-models.md](docs/handoffs/gsq-rco-models.md). |
 | `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
-| `brain/src/voice*.rs`, `runner.rs` | Speech in and out. |
+| `brain/src/voice*.rs`, `runner.rs`, `engine/ears.rs` | Speech in and out: whisper.cpp, Piper, Kokoro, Chatterbox, Bob's own ears, Ollama, xAI (opt-in). See brain/src/MAP.md, Voice. |
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
 | `brain/src/rent.rs` | Rented GPUs (review area: spends money). |
-| `brain/src/safety.rs`, `secret_box.rs`, `crypto.rs` | Lock, quarantine, sealed secrets. |
+| `brain/src/safety.rs`, `safety_routes.rs`, `vault.rs`, `secret_box.rs`, `crypto.rs`, `agent/quarantine.rs` | Lock, Lock my chats and memory (the scrambled files), quarantine, sealed secrets. Handoff: [docs/handoffs/rust-safety.md](docs/handoffs/rust-safety.md). |
 | `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |
 | `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
 | `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |

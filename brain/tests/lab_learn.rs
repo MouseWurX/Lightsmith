@@ -45,6 +45,7 @@ fn sse(events: &[Value]) -> String {
 fn answer(path: &str, body: &Value) -> (u16, &'static str, String) {
     match path {
         "/health" => (200, "application/json", r#"{"status":"ok"}"#.into()),
+        "/tokenize" if body.get("with_pieces").is_none() => (200, "application/json", json!({ "tokens": [1, 2, 3, 4] }).to_string()),
         "/tokenize" => (200, "application/json", json!({ "tokens": [{ "id": 9906, "piece": "Hi" }, { "id": 3, "piece": [226, 130] }, { "id": 11, "piece": " there" }] }).to_string()),
         "/completion" if body["n_predict"] == 1 => (
             200,
@@ -55,6 +56,17 @@ fn answer(path: &str, body: &Value) -> (u16, &'static str, String) {
             ]),
         ),
         "/completion" => (200, "text/event-stream", sse(&[json!({ "content": " waves" }), json!({ "content": " crash" }), json!({ "content": "", "stop": true })])),
+        // A Lessons Try it asks for one whole answer (no stream).
+        "/v1/chat/completions" if body["stream"] != true => {
+            let msg = if body.get("tools").is_some() {
+                json!({ "content": "", "tool_calls": [{ "function": { "name": "get_weather", "arguments": "{\"city\":\"Calgary\"}" } }] })
+            } else if body["chat_template_kwargs"]["enable_thinking"] == true {
+                json!({ "content": "The ball costs 5 cents.", "reasoning_content": " 1.10 - 1.00 is wrong. " })
+            } else {
+                json!({ "content": format!("<think>x</think> Said to {}.", body["messages"][0]["content"].as_str().unwrap_or("")) })
+            };
+            (200, "application/json", json!({ "choices": [{ "message": msg }] }).to_string())
+        }
         "/v1/chat/completions" if body["messages"][0]["content"] == "fail" => (500, "application/json", r#"{"error":{"message":"no"}}"#.into()),
         "/v1/chat/completions" => (
             200,
@@ -268,4 +280,82 @@ fn no_brain_or_another_engine_says_why() {
     let h = home("off", e.port, Some(("x", None)), json!({ "engine": "llamacpp", "computerLab": false }));
     assert_eq!(call(&h.brain, "POST", "/api/lab/learn/next", json!({})).status, 403);
     assert!(e.asked.lock().unwrap().is_empty(), "the engine was asked");
+}
+
+/// A brain file with a few settings and two tensors, for the Inside a brain lessons.
+fn small_gguf(path: &std::path::Path) {
+    use lightsmith_brain::lab_gguf::{header_bytes, TensorSpec, W};
+    let kv = vec![
+        ("general.architecture".to_string(), W::Str("qwen3moe".into())),
+        ("general.name".to_string(), W::Str("Tiny Experts".into())),
+        ("qwen3moe.block_count".to_string(), W::U32(2)),
+        ("qwen3moe.expert_count".to_string(), W::U32(4)),
+        ("qwen3moe.expert_used_count".to_string(), W::U32(2)),
+    ];
+    let t = vec![
+        TensorSpec { name: "token_embd.weight".into(), dims: vec![8, 16], kind: 0, offset: 0 },
+        TensorSpec { name: "blk.0.attn_q.weight".into(), dims: vec![8, 8], kind: 0, offset: 512 },
+    ];
+    let mut b = header_bytes(&kv, &t);
+    let pad = b.len().div_ceil(32) * 32;
+    b.resize(pad + 512 + 256, 0);
+    std::fs::write(path, b).unwrap();
+}
+
+#[test]
+fn lessons_try_it_and_progress() {
+    let e = engine();
+    let root = std::env::temp_dir().join(format!("ls-learn-lessons-file-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("tiny.gguf");
+    small_gguf(&file);
+    let cfg = json!({ "engine": "llamacpp", "labLessons": true, "llamacpp": { "models": { "qwen-small": file.to_string_lossy() } } });
+    let h = home("lessons", e.port, Some(("qwen-small", Some(1000))), cfg);
+    let b = &h.brain;
+    let t = |body: Value| call(b, "POST", "/api/lab/lessons/try", body);
+
+    let r = t(json!({ "id": "tokens", "text": "Hi there" }));
+    assert_eq!(r.body["kind"], "tokens", "{}", r.body);
+    assert_eq!(r.body["characters"], 8);
+    let r = t(json!({ "id": "odds" }));
+    assert_eq!(r.body["top"][0]["token"], " the", "{}", r.body);
+    let r = t(json!({ "id": "temperature" }));
+    assert_eq!(r.body, json!({ "kind": "temps", "cold": [" waves crash", " waves crash"], "hot": [" waves crash", " waves crash"] }));
+    let r = t(json!({ "id": "context", "text": "four tokens of text" }));
+    assert_eq!(r.body, json!({ "kind": "context", "characters": 19, "tokens": 4, "ctx": 1000, "share": 0.4 }));
+    let r = t(json!({ "id": "system", "text": "What is a token?" }));
+    assert_eq!(r.body["answers"], json!([{ "label": "A pirate", "text": "Said to You are a pirate. Answer in pirate speak.." }, { "label": "Brief", "text": "Said to Answer in one short sentence.." }]));
+    let r = t(json!({ "id": "thinking" }));
+    assert_eq!(r.body["answers"][1], json!({ "label": "Thinking on", "text": "The ball costs 5 cents.", "thought": "1.10 - 1.00 is wrong.", "thinks": true }));
+    let r = t(json!({ "id": "tools" }));
+    assert_eq!((r.body["right"].clone(), r.body["calls"][0]["args"].clone()), (json!(true), json!("{\"city\":\"Calgary\"}")));
+    let r = t(json!({ "id": "weights" }));
+    assert_eq!((r.body["kind"].clone(), r.body["name"].clone(), r.body["experts"].clone(), r.body["used"].clone()), (json!("facts"), json!("Tiny Experts"), json!(4), json!(2)), "{}", r.body);
+    let gguf = lightsmith_brain::voice::tables()["lab"]["lessons"]["lessons"].as_array().unwrap().iter().find(|l| l["try"]["kind"] == "gguf").unwrap()["id"].clone();
+    let r = t(json!({ "id": gguf }));
+    assert_eq!((r.body["tensors"].clone(), r.body["first"][1]["name"].clone(), r.body["facts"][0].clone()), (json!(2), json!("blk.0.attn_q.weight"), json!(["general.architecture", "qwen3moe"])), "{}", r.body);
+    assert_eq!(t(json!({ "id": "finetune" })).body["error"], "This lesson opens a Lab page instead.");
+    assert_eq!(t(json!({ "id": "nope" })).body["error"], "I don't know that lesson.");
+    // The temperature lesson tries twice cold and twice hot, then asks for the reshaped odds each time.
+    let asked = e.asked.lock().unwrap().clone();
+    let temps: Vec<Value> = asked.iter().filter(|(p, q)| p == "/completion" && q["n_predict"] == 20).map(|(_, q)| q["temperature"].clone()).collect();
+    assert_eq!(temps, vec![json!(0.2), json!(0.2), json!(1.5), json!(1.5)]);
+    let chat = asked.iter().find(|(p, q)| p == "/v1/chat/completions" && q.get("tools").is_some()).unwrap();
+    assert_eq!((chat.1["max_tokens"].clone(), chat.1["temperature"].clone(), chat.1["chat_template_kwargs"].clone()), (json!(400), json!(0.7), json!({ "enable_thinking": false })));
+
+    // Progress: only lessons that exist, then reset.
+    let r = call(b, "POST", "/api/lab/lessons/done", json!({ "id": "tokens" }));
+    assert!(r.body["done"]["tokens"].as_str().unwrap().ends_with('Z'), "{}", r.body);
+    assert_eq!(call(b, "GET", "/api/lab/lessons", Value::Null).body["done"]["tokens"], r.body["done"]["tokens"]);
+    assert_eq!(call(b, "POST", "/api/lab/lessons/done", json!({ "id": "tokens", "done": false })).body, json!({ "done": {} }));
+    assert_eq!(call(b, "POST", "/api/lab/lessons/done", json!({ "id": "x" })).body["error"], "I don't know that lesson.");
+    call(b, "POST", "/api/lab/lessons/done", json!({ "id": "odds" }));
+    assert_eq!(call(b, "POST", "/api/lab/lessons/reset", json!({})).body, json!({ "done": {} }));
+    assert_eq!(call(b, "GET", "/api/lab/lessons", Value::Null).body["done"], json!({}));
+    let _ = std::fs::remove_dir_all(&root);
+
+    // Off unless "Lab: Lessons" is on.
+    let h = home("lessons-off", e.port, Some(("qwen-small", None)), bob());
+    let r = call(&h.brain, "POST", "/api/lab/lessons/done", json!({ "id": "tokens" }));
+    assert_eq!((r.status, r.body["error"].clone()), (403, json!("Lessons are off. Turn on \"Lab: Lessons\" in Settings, How Bob works, Brains.")));
 }

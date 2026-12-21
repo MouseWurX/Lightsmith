@@ -181,14 +181,19 @@ pub fn keep_older(file: &Path, dropped: &[Value]) {
     if keep.is_empty() {
         return;
     }
-    let mut all: Vec<Value> = std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+    // A locked older file (Lock my chats and memory) opens with the key held; with none it is left as it is.
+    let Ok(text) = crate::chats::read_vault_text(file) else { return };
+    let mut all: Vec<Value> = text.and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
     all.extend(keep);
     let cut = all.len().saturating_sub(5000);
     let all = &all[cut..];
     if let Some(d) = file.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = std::fs::write(file, serde_json::to_string(all).unwrap_or_default());
+    let text = serde_json::to_string(all).unwrap_or_default();
+    if let Ok(bytes) = crate::vault::bytes_keeping(file, &text) {
+        let _ = std::fs::write(file, bytes);
+    }
 }
 
 /// brain-chats.js saveSession: every user and assistant message gets an id and a time (stampMessages), the chat keeps
@@ -216,7 +221,10 @@ fn write_saved(file: &Path, sessions: &Path, session: &str, msgs: &mut [Value], 
             o.remove("images");
         }
     }
-    let _ = crate::saving::save_file(file, &serde_json::to_string(msgs).unwrap_or_default());
+    // A locked chat (Lock my chats and memory) stays locked; one no key held opens isn't written over.
+    if let Ok(bytes) = crate::vault::bytes_keeping(file, &serde_json::to_string(msgs).unwrap_or_default()) {
+        let _ = crate::vault::save_bytes(file, &bytes);
+    }
 }
 
 /// chats.js stampMessages: an id and a time on every user and assistant message that has none.

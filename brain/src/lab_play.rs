@@ -39,6 +39,8 @@ pub fn pages_post(b: &Brain, c: &Call) -> Reply {
     let r = match page {
         "turbo" => crate::lab_turbo::post(b, what, &bd, c.local),
         "context" => crate::lab_context::post(b, what, &bd, c.local),
+        "plus" => crate::lab_plus::post(b, what, &bd, c.local),
+        "watch" => crate::lab_watch::post(b, what, &bd, c.local),
         _ => None,
     };
     match r {

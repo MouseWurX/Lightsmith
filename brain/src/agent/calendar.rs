@@ -10,10 +10,12 @@
 // through the `Off` closure the caller passes (live.rs uses zone.rs where the zone folder exists, else the desk's own
 // offset; unproven in our lab, as we have yet to test other zones on Windows).
 //
-// Refused by name: a calendars list that isn't a list of objects, a calendar file named without its whole path, and
-// a file that can't be read for a reason other than its being missing or a folder.
+// Differences from Bob, where Node's answer would be nonsense: a calendar file named without its whole path says so
+// (Node reads it from its own program folder); entries in the calendars list that aren't calendars are named as
+// unreadable (Node walks them, even a string's letters); a file that can't be read gives the system's reason, as
+// Node's does; an INTERVAL that isn't a whole number is rounded down, and an endless one shows the event once.
 
-use super::{jsre, unsupported, Built};
+use super::{jsre, Built};
 use crate::{js, zone};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -285,14 +287,20 @@ fn occurrences(z: Off, ev: &Event, from: i64, to: i64, user_zone: &str) -> Resul
             n.max(1.0)
         }
     };
+    // INTERVAL is a whole number in the calendar standard (RFC 5545). A fraction ("1.5") is read as the whole number
+    // below it, and an endless one ("Infinity") as no repeat at all: the event shows once, on its first date. (Node
+    // steps by the fraction as it is, landing on half days.)
     let count = {
         let n = js::str_number(ev.rule("COUNT").unwrap_or(""));
-        if n.is_nan() || n == 0.0 {
+        if !every.is_finite() {
+            1.0
+        } else if n.is_nan() || n == 0.0 {
             f64::INFINITY
         } else {
             n
         }
     };
+    let every = if every.is_finite() { every.trunc().max(1.0) } else { 1.0 };
     let until = match ev.rule("UNTIL") {
         Some(u) if !u.is_empty() => match wall(&Time { value: u.to_string(), tzid: start.tzid.clone() }, user_zone) {
             Some(u) => {
@@ -315,10 +323,6 @@ fn occurrences(z: Off, ev: &Event, from: i64, to: i64, user_zone: &str) -> Resul
         push(w, out)?;
         Ok(st < to)
     };
-    // INTERVAL may be a fraction ("1.5") or Infinity: Node steps by it as it is; whole steps are all that is ported.
-    if ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].contains(&freq.as_str()) && (every != every.trunc() || !every.is_finite()) {
-        return unsupported_err(format!("a repeating event whose INTERVAL isn't a whole number ({})", js::num_text(every)));
-    }
     let every = every as i64;
     match freq.as_str() {
         "DAILY" => {
@@ -395,11 +399,6 @@ fn occurrences(z: Off, ev: &Event, from: i64, to: i64, user_zone: &str) -> Resul
     }
     out.truncate(1000);
     Ok(out)
-}
-
-/// A refusal carried through the Result<_, String> of the walk: told apart by its leading NUL.
-fn unsupported_err<T>(why: String) -> Result<T, String> {
-    Err(format!("\u{0}{why}"))
 }
 
 struct Listed {
@@ -490,14 +489,16 @@ fn say_events(z: Off, list: &[Listed], zone_name: &str) -> String {
 fn load_file(cal: &Value) -> Built<Result<(String, Vec<Event>), String>> {
     let name = js::string(cal.get("name"));
     let file = js::string(cal.get("file"));
+    // Node reads a file named without its whole path from its own program folder, which never holds the user's
+    // calendar. Lightsmith says so instead (Settings saves the whole path when a file is picked).
     if !js::is_abs(&file) {
-        return unsupported("a calendar file named without its whole path (Node reads it from its own working folder)");
+        return Ok(Err(format!("{name}: the calendar file needs its whole path ({file}). Pick the file again in Settings, Tools, Read calendar.")));
     }
     let p = std::path::Path::new(&file);
     let meta = match std::fs::metadata(p) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Err(format!("ENOENT: no such file or directory, stat '{file}'"))),
-        Err(e) => return unsupported(format!("a calendar file that can't be read ({:?})", e.kind())),
+        Err(e) => return Ok(Err(super::run_tools::sys_err(&e, "stat", p))),
     };
     if meta.len() > MAX_ICS {
         return Ok(Err(format!("{name}: that file is over 5 MB.")));
@@ -508,7 +509,7 @@ fn load_file(cal: &Value) -> Built<Result<(String, Vec<Event>), String>> {
     match std::fs::read(p) {
         // e.calendar ? ` [${e.calendar}]` : '': a missing name shows nothing.
         Ok(b) => Ok(Ok((js::string_or_empty(cal.get("name")), parse_ics(&String::from_utf8_lossy(&b))))),
-        Err(e) => unsupported(format!("a calendar file that can't be read ({:?})", e.kind())),
+        Err(e) => Ok(Err(super::run_tools::sys_err(&e, "open", p))),
     }
 }
 
@@ -602,13 +603,16 @@ pub fn run(cx: &Cal, args: &Value) -> Built<Result<String, String>> {
     if !cx.on {
         return Ok(Ok(OFF.into()));
     }
-    // cfg.moreTools?.calendars || []: anything without a length counts as no calendar.
-    let cals: Vec<Value> = match cx.cfg.pointer("/moreTools/calendars") {
-        Some(Value::Array(a)) if a.iter().all(Value::is_object) => a.clone(),
-        Some(Value::Array(_)) => return unsupported("a calendars list that isn't a list of calendars"),
-        Some(Value::String(s)) if !s.is_empty() => return unsupported("a calendars list that isn't a list of calendars"),
-        _ => Vec::new(),
+    // cfg.moreTools?.calendars || []. A list holding things that aren't calendars (a hand-edited settings file) keeps
+    // its calendars and names the rest as unreadable; anything that isn't a list counts as no calendar. (Node walks
+    // such entries, even a string's letters, as calendars of their own, with errors that name nothing.)
+    let (cals, odd): (Vec<Value>, usize) = match cx.cfg.pointer("/moreTools/calendars") {
+        Some(Value::Array(a)) => (a.iter().filter(|c| c.is_object()).cloned().collect(), a.iter().filter(|c| !c.is_object()).count()),
+        _ => (Vec::new(), 0),
     };
+    if cals.is_empty() && odd > 0 {
+        return Ok(Ok(format!("{NONE_YET} (The calendar list in the settings file holds {odd} entr{} that can't be read.)", if odd == 1 { "y" } else { "ies" })));
+    }
     if cals.is_empty() {
         return Ok(Ok(NONE_YET.into()));
     }
@@ -630,6 +634,9 @@ pub fn run(cx: &Cal, args: &Value) -> Built<Result<String, String>> {
     let to = from + n * DAY + 3_600_000; // an hour over, for a clock change
     let mut loaded = Vec::new();
     let mut problems = Vec::new();
+    if odd > 0 {
+        problems.push(format!("{odd} entr{} in the calendar list that can't be read.", if odd == 1 { "y" } else { "ies" }));
+    }
     for c in &cals {
         let got = if c.get("kind").and_then(Value::as_str) == Some("file") { load_file(c)? } else { load_link(cx, c) };
         match got {
@@ -639,7 +646,6 @@ pub fn run(cx: &Cal, args: &Value) -> Built<Result<String, String>> {
     }
     let list = match events_between(z, &loaded, from, to, &zone_name) {
         Ok(l) => l,
-        Err(e) if e.starts_with('\u{0}') => return unsupported(e[1..].to_string()),
         Err(e) => return Ok(Err(e)),
     };
     let end_day = local_date(z, from + n * DAY, &zone_name);
@@ -721,6 +727,36 @@ mod tests {
         let ics = "BEGIN:VEVENT\nUID:m\nDTSTART:20261201T080000Z\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-40\nEND:VEVENT\n";
         let got = events_between(U, &[("H".into(), parse_ics(ics))], at(2026, 12, 1), at(2026, 12, 2), "UTC");
         assert_eq!(got.err().as_deref(), Some(TIME_SHAPE));
+    }
+
+    #[test]
+    fn odd_intervals_round_down_or_show_once() {
+        let ev = |every: &str| format!("BEGIN:VEVENT\nUID:i\nSUMMARY:Run\nDTSTART:20261201T080000Z\nRRULE:FREQ=DAILY;INTERVAL={every}\nEND:VEVENT\n");
+        let n = |every: &str| events_between(U, &[("H".into(), parse_ics(&ev(every)))], at(2026, 12, 1), at(2026, 12, 8), "UTC").unwrap().len();
+        assert_eq!(n("2.5"), n("2"));
+        assert_eq!(n("2"), 4);
+        assert_eq!(n("Infinity"), 1);
+    }
+
+    #[test]
+    fn odd_settings_say_what_is_wrong() {
+        let dir = std::env::temp_dir().join(format!("ls-cal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("home.ics");
+        std::fs::write(&file, ICS).unwrap();
+        let cfg = serde_json::json!({ "moreTools": { "calendars": [
+            "stray text",
+            { "name": "Home", "kind": "file", "file": file.display().to_string() },
+            { "name": "Work", "kind": "file", "file": "work.ics" }
+        ] } });
+        let cx = Cal { cfg: &cfg, on: true, now: at(2026, 12, 3), zone: "UTC".into(), off: U, key: &|_| String::new(), fetch: None, cut: Default::default() };
+        let got = run(&cx, &serde_json::json!({ "date": "2026-12-03" })).unwrap().unwrap();
+        assert!(got.contains("Dentist, early"), "{got}");
+        assert!(got.contains("(Couldn't read: 1 entry in the calendar list that can't be read. Work: the calendar file needs its whole path (work.ics)."), "{got}");
+        let only_odd = serde_json::json!({ "moreTools": { "calendars": [1, "x"] } });
+        let cx = Cal { cfg: &only_odd, ..cx };
+        assert!(run(&cx, &serde_json::json!({})).unwrap().unwrap().ends_with("holds 2 entries that can't be read.)"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

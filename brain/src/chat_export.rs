@@ -26,7 +26,7 @@ pub struct Chat {
 }
 
 /// decodeURIComponent, or None where Node throws "URI malformed".
-fn decode_uri_component(s: &str) -> Option<String> {
+pub(crate) fn decode_uri_component(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -85,7 +85,7 @@ fn ms_of(m: &Machine, v: &Value) -> f64 {
 }
 
 /// chat-files.js stamp: "YYYY-MM-DD HH:MM" on the computer's own clock, "" for no time.
-fn stamp(m: &Machine, v: &Value) -> String {
+pub(crate) fn stamp(m: &Machine, v: &Value) -> String {
     if !js::truthy(Some(v)) {
         return String::new();
     }
@@ -323,7 +323,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// chat-files.js plainForPaper: bold and code marks go, headings and lists stay as words.
-fn plain_for_paper(s: &str) -> String {
+pub(crate) fn plain_for_paper(s: &str) -> String {
     use std::sync::OnceLock;
     static RES: OnceLock<Vec<(regex::Regex, &'static str)>> = OnceLock::new();
     let res = RES.get_or_init(|| {

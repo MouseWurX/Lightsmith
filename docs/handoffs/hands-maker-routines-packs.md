@@ -27,8 +27,8 @@ Done, tests pass (unit, `--test prompts`, `--test live` with the new cases `rout
 
 Deliberate differences from Bob:
 
-- The sandbox runs on the Node found on the computer's PATH (Bob used its own Electron as Node). With no Node 20 or
-  newer, the sandbox doesn't hold and the Maker and pack tools say so; nothing else changes.
+- The sandbox is the app's own JavaScript engine (QuickJS), with no Node at all, since 21 Dec 2026: see
+  [maker-repo-off-node.md](maker-repo-off-node.md). (Until then it ran on the Node found on the computer's PATH.)
 - The reviewer is called Review, and its lines carry no emoji or "moot" words (house.rs pairs). The reviewer's answer
   doesn't stream into the chat (Bob's chatOnce).
 - Bob writes clan.json (the reviewer's pun name) on its first review; Lightsmith has no name to keep, so the live test
@@ -41,8 +41,7 @@ Deliberate differences from Bob:
 
 ## Not yet checked in the app
 
-None of this has been used in the running app. Unproven in our lab, as we have yet to test: the sandbox on Windows and
-macOS (CI runs the unit tests there; the live recordings need Node on the PATH), and a pack added from a real .zip.
+None of this has been used in the running app. Unproven in our lab, as we have yet to test: a pack added from a real .zip.
 
 ## Next steps
 

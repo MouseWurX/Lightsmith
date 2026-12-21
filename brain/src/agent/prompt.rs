@@ -8,7 +8,7 @@
 // passed in as text), so the steps of one job send the same note too.
 
 use super::tools::{self, Groups};
-use super::{unsupported, who, words, Built, Effort, Env};
+use super::{who, words, Built, Effort, Env};
 use crate::js;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -237,15 +237,14 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     } else {
         prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
     }
-    // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
-    // ask_specialist (Qwen and GPT-OSS), so its lines go; every family hides pick_session for now, so no session line.
+    // A family's hidden tools are never named to it (tool-sets.js): Qwen and GPT-OSS hide ask_specialist, so its lines
+    // go; Qwen hides pick_session, so it gets no session line (auto-session.js autoSessionPrompt, front desk only).
     if let Some(groups) = desk {
         if groups.hides("ask_specialist") {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
         }
-        // Every family hides pick_session in Lightsmith until sessions are ported (tools.rs tool_set), so no session line.
         if !groups.hides("pick_session") {
-            return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
+            prompt += &super::auto_session::prompt_line(cfg);
         }
     }
     // plan.js planPrompt: front desk only, and nothing while Plan before big jobs is off.
@@ -259,6 +258,8 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &format!("\n\n{name}'s main project is {main}. When they say \"my project\" without a name, it's that one.");
     }
     let desk_on = hat.is_none();
+    // Picture work (brain-prompting.js pictureWork): the front desk, or the images and video helper.
+    let picture_work = desk_on || hat == Some(Hat::Painter);
     let can = env.can;
     if let Some(groups) = desk {
         if groups.has("pictures") && groups.usable("make_image") {
@@ -270,7 +271,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
     }
     // The reference shelf (refs.js describe) is only read for picture work.
-    if desk_on {
+    if picture_work {
         let shelf = crate::refs::describe(&env.home.inn_dir);
         if !shelf.is_empty() {
             prompt += &format!("\n\n{shelf}");
@@ -290,12 +291,12 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
             prompt += &format!("\n\nWhen a job needs something else that is switched off ({}), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.", off_names.join("; "));
         }
     }
-    if desk_on && can.pictures && !can.edits {
+    if picture_work && can.pictures && !can.edits {
         prompt += "\n\nYour picture model can start from a reference picture but can't hold a character's exact look across new poses. If keeping a look matters, say a picture-edit model in Get models (left menu, Pictures & video) does that better.";
     }
     let missing: Vec<&str> = [(!can.pictures, "make pictures"), (!can.video, "make video clips"), (!can.music, "make music"), (!can.sfx, "make sound effects"), (!can.hearing, "hear voice input")].into_iter().filter(|(m, _)| *m).map(|(_, s)| s).collect();
-    if desk_on && !missing.is_empty() {
-        let hearing = if missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
+    if picture_work && !missing.is_empty() {
+        let hearing = if desk_on && missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
         return Ok(super::house::reword(&format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", "))));
     }
     Ok(super::house::reword(&prompt))

@@ -568,7 +568,10 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
-    load_full(home, m).0
+    let cfg = load_full(home, m).0;
+    // Lock my chats and memory: a chat or the memory file first saved while the lock is on is saved locked.
+    crate::vault::note(&cfg);
+    cfg
 }
 
 /// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
@@ -1316,7 +1319,7 @@ fn id_folder_file(cfg: &Map<String, Value>, entry: &Value, f: &Value) -> Option<
 
 // ---------------------------------------------------------------- clean: the keys settings.json may set
 
-fn setting_keys() -> &'static Vec<String> {
+pub fn setting_keys() -> &'static Vec<String> {
     static K: OnceLock<Vec<String>> = OnceLock::new();
     K.get_or_init(|| {
         let mut k = str_list(&tables()["settingKeys"]);
@@ -2456,7 +2459,7 @@ fn hands_abs(p: &str) -> bool {
     js::len16(p) < 400 && !p.contains('\0') && ((b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/')) || p.starts_with('/'))
 }
 /// clean-path.js cleanPath.
-fn clean_path(v: &Value) -> Value {
+pub(crate) fn clean_path(v: &Value) -> Value {
     let Some(s) = v.as_str() else { return v.clone() };
     let invisible = |c: char| matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}' | '\u{AD}');
     let t: String = s.chars().filter(|c| !invisible(*c)).map(|c| if c == '\u{a0}' { ' ' } else { c }).collect();
@@ -2625,7 +2628,7 @@ pub(crate) fn clean_private_web(x: Option<&Value>) -> Value {
     json!({ "on": is_true(get(&o, "on")), "route": route, "otherSources": not_false(get(&o, "otherSources")), "humanCheck": is_true(get(&o, "humanCheck")) })
 }
 /// private-web.js ROUTE_RX.
-fn route_ok(r: &str) -> bool {
+pub(crate) fn route_ok(r: &str) -> bool {
     let Some((scheme, rest)) = r.split_once("://") else { return false };
     if !["socks5h", "socks5", "socks4", "http", "https"].contains(&scheme.to_lowercase().as_str()) {
         return false;
