@@ -348,7 +348,7 @@ mod tests {
             r if r.starts_with("GET /view?") => (200, b"PNGDATA".to_vec()),
             _ => (404, Vec::new()),
         });
-        let cfg = json!({ "painterDir": js::ps(&dir.join("made")), "comfy": { "url": format!("http://{addr}"), "workflowFile": js::ps(&wf) } });
+        let cfg = json!({ "dataDir": js::ps(&dir), "painterDir": js::ps(&dir.join("made")), "comfy": { "url": format!("http://{addr}"), "workflowFile": js::ps(&wf) } });
         assert!(comfy_ready(&cfg));
         with_mk(cfg, |mk, events| {
             let Made::Done(Ok(t)) = via_comfy(mk, "a fox", None, None).unwrap() else { panic!("not done") };
@@ -373,7 +373,7 @@ mod tests {
             "GET /api/v1/file/clip.mp4" => (200, b"MP4DATA".to_vec()),
             _ => (404, Vec::new()),
         });
-        let cfg = json!({ "painterDir": js::ps(&dir), "maestro": { "enabled": true, "video": "wan", "url": format!("http://{addr}") } });
+        let cfg = json!({ "dataDir": js::ps(&dir), "painterDir": js::ps(&dir), "maestro": { "enabled": true, "video": "wan", "url": format!("http://{addr}") } });
         with_mk(cfg, |mk, events| {
             let Made::Done(Ok(t)) = via_maestro(mk, "video", &json!({ "prompt": "waves", "seconds": 2 })).unwrap() else { panic!("not done") };
             assert!(t.starts_with("Maestro made 1 file(s), saved as ") && t.contains("-maestro-0badc0de.mp4"), "{t}");
@@ -385,7 +385,7 @@ mod tests {
             "POST /api/v1/generate" => (200, br#"{"id":"j2"}"#.to_vec()),
             _ => (200, br#"{"status":"error","error":"no model","oom_info":true}"#.to_vec()),
         });
-        let cfg = json!({ "painterDir": js::ps(&dir), "maestro": { "enabled": true, "image": "flux", "url": format!("http://{addr}") } });
+        let cfg = json!({ "dataDir": js::ps(&dir), "painterDir": js::ps(&dir), "maestro": { "enabled": true, "image": "flux", "url": format!("http://{addr}") } });
         with_mk(cfg, |mk, _| {
             assert_eq!(via_maestro(mk, "image", &json!({ "prompt": "x" })).err().as_deref(), Some("Maestro couldn't finish: no model (out of graphics memory)"));
         });
