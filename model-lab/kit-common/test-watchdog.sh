@@ -100,4 +100,13 @@ ok "check: turning the floor off is refused" '! python3 "$KCDIR/safety_check.py"
 printf '%s\nexport KC_STALL_SECS=7200\n' "$pod" > "$K/long/long-pod.sh"
 ok "check: a quiet limit over 30 minutes is refused" '! python3 "$KCDIR/safety_check.py" "$K/long/long-pod.sh" >/dev/null'
 
+# 8. Hugging Face names (Dec 20, owner; Bob PR 511): an upload needs kc_hf_name_ok first, and the name check knows its types
+mkdir -p "$K"/up "$K"/upok
+printf '%s\nhf upload me/x "$W/out" .\n' "$pod" > "$K/up/up-pod.sh"
+ok "check: an upload without the name check is refused" 'python3 "$KCDIR/safety_check.py" "$K/up/up-pod.sh" | grep -q kc_hf_name_ok'
+printf '%s\nkc_hf_name_ok "$W"/out/*.gguf || exit 1\nhf upload me/x "$W/out" .\n' "$pod" > "$K/upok/upok-pod.sh"
+ok "check: an upload after kc_hf_name_ok passes" 'python3 "$KCDIR/safety_check.py" "$K/upok/upok-pod.sh" >/dev/null'
+ok "names: the name check's self-test passes" 'python3 "$KCDIR/hf_names.py" self-test >/dev/null'
+ok "names: kc_hf_name_ok refuses WICK-2.gguf and passes WICK-2-IQ2_XXS.gguf" '( source "$KCDIR/safety.sh"; ! kc_hf_name_ok /x/WICK-2.gguf >/dev/null && kc_hf_name_ok /x/WICK-2-IQ2_XXS.gguf )'
+
 if [ $FAIL -eq 0 ]; then echo "ALL $PASS CHECKS PASSED"; else echo "$FAIL OF $((PASS + FAIL)) CHECKS FAILED (case folders: $T)"; trap - EXIT; kill $(marked) 2>/dev/null; exit 1; fi

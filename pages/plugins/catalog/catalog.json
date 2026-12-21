@@ -70,24 +70,30 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
+      "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
       "files": [
         {
+          "path": "knowledge/mining.jsonl",
+          "sha256": "62885a8271cb8dc39fea0fec7c01dd0847437d0d35e5ae7e3f113c9eeb41cf08",
+          "size": 20719,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/mining.jsonl"
+        },
+        {
           "path": "knowledge/ships.jsonl",
-          "sha256": "f93a1d73ca81ef56f4054bed0f0a402fc1865aed94acdebbde6cf332ab08eef9",
-          "size": 130124,
+          "sha256": "b61fca5cbbc48b8ac0037bcff26a4eb596fc144def26bfb8ab82f8e68078dba7",
+          "size": 195566,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
         },
         {
           "path": "pages/copilot.json",
-          "sha256": "e98584179a43e66634f1553ab7fd0cb2a6dc319a2bd3cd89bf762c1fdf7afb71",
-          "size": 543,
+          "sha256": "8449fe6e6c99e62eec584e67307a1606c2cef3b03fae2189d50590bfeba06ade",
+          "size": 2764,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "0615ffefe76aca37cd0e760066630a978ea6da15a913eecc54d364cb1a5a9e7e",
-          "size": 629,
+          "sha256": "a6502779b3d31cd4d142854a07dfae9005fc505af96b67041d4aeea0321da71a",
+          "size": 857,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -96,7 +102,30 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.0"
+      "version": "0.4.3"
+    },
+    {
+      "description": "Preview: your own spoken macros, wiggle (anti-AFK) and auto-run, on Windows. Presses keys only when you say a macro or turn one on. Never reads a game or its telemetry; nothing leaves this computer. Independent tool, not endorsed or supported by any game's publisher.",
+      "files": [
+        {
+          "path": "pages/macros.json",
+          "sha256": "fc92082ca422c4a502149a1f99b89490bec8a2b57b99e1c3f856ae2c57ab8555",
+          "size": 106,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/pages/macros.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "8b4a2145913e5a3ab38e2d257f7a5ab6fe1fd97656dabf8e849859c1cc660199",
+          "size": 526,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/plugin.json"
+        }
+      ],
+      "id": "game-macros",
+      "name": "Game Macros",
+      "permissions": [
+        "files"
+      ],
+      "version": "0.1.0"
     },
     {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",

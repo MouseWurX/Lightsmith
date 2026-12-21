@@ -9793,6 +9793,378 @@
         }
       ]
     },
+    "receipt-sheet": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "receipts": true
+      },
+      "turns": [
+        {
+          "text": "Add this receipt to my spending sheet: Corner Store, 23.50 for groceries.",
+          "effort": "low"
+        },
+        {
+          "text": "What have I spent this month?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_add",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "shop": "Corner Store",
+                "total": "23.50",
+                "currency": "CAD",
+                "category": "groceries",
+                "note": "milk, bread"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_add2",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "date": "2026-02-02",
+                "shop": "Gas Bar",
+                "total": "$61.2",
+                "category": "Fuel"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Added Corner Store, 23.50 CAD in groceries."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_tot",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "totals"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_list",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "content": "23.50 CAD on groceries this month."
+        }
+      ]
+    },
+    "receipt-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Add this receipt: Corner Store, 23.50.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_add",
+              "name": "spending_sheet",
+              "arguments": {
+                "action": "add",
+                "shop": "Corner Store",
+                "total": "23.50"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The receipt tracker is off."
+        }
+      ]
+    },
+    "part-3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "parts3d": true
+      },
+      "turns": [
+        {
+          "text": "Make me a 3D printable shelf bracket, 40 mm wide.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_bad",
+              "name": "make_3d_part",
+              "arguments": {
+                "title": "Shelf bracket",
+                "scad": "import(\"bracket.stl\");"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_part",
+              "name": "make_3d_part",
+              "arguments": {
+                "title": "Shelf bracket",
+                "scad": "```openscad\nw = 40;\ncube([w, 20, 4]);\n```"
+              }
+            }
+          ]
+        },
+        {
+          "content": "OpenSCAD isn't installed yet; the card below gets it."
+        }
+      ]
+    },
+    "workshop-list": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "workshop": {
+          "enabled": true
+        }
+      },
+      "files": {
+        "inn/workshop/portrait with face fix.json": {
+          "1": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+              "text": "a cat"
+            },
+            "_meta": {
+              "title": "positive"
+            }
+          },
+          "2": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "x.png"
+            }
+          },
+          "3": {
+            "class_type": "SaveImage",
+            "inputs": {}
+          }
+        },
+        "inn/workshop/old save.json": {
+          "nodes": [
+            1
+          ],
+          "links": [
+            1
+          ]
+        },
+        "inn/workshop/upscale.json": {
+          "1": {
+            "class_type": "SaveVideo",
+            "inputs": {}
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Which ComfyUI workflows do I have?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_list",
+              "name": "workshop_list",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Three workflows."
+        }
+      ]
+    },
+    "model-3d": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "model3d": true
+      },
+      "turns": [
+        {
+          "text": "Turn my cat toy picture into a 3D model.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_m",
+              "name": "make_3d_model",
+              "arguments": {
+                "picture": "cat toy.png",
+                "title": "Cat toy"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The 3D workshop needs setting up first."
+        }
+      ],
+      "hardware": {
+        "freeGB": 500
+      }
+    },
+    "discord-mod-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "discord": {
+          "enabled": true,
+          "mod": {
+            "enabled": false
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Does anything wait on my Discord server?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "discord_mod",
+              "arguments": {
+                "action": "status"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Keep order is off."
+        }
+      ]
+    },
+    "workshop-run": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "workshop": {
+          "enabled": true,
+          "port": 18188
+        }
+      },
+      "files": {
+        "inn/workshop/portrait with face fix.json": {
+          "1": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+              "text": "a cat"
+            },
+            "_meta": {
+              "title": "positive"
+            }
+          },
+          "3": {
+            "class_type": "SaveImage",
+            "inputs": {}
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Use my portrait workflow for a knight in silver armour.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "landscape",
+                "prompt": "a knight"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight in silver armour"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight",
+                "reference": "Nobody"
+              }
+            }
+          ]
+        },
+        {
+          "content": "ComfyUI isn't running."
+        }
+      ]
+    },
     "solo-max-noplan": {
       "settings": {
         "userName": "Sam",

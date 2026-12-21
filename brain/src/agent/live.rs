@@ -715,6 +715,9 @@ struct State {
 }
 
 /// The desk's way to the web and the web state its tools share.
+/// Hands back the locked box (secret_box.rs) when a tool needs it.
+pub type BoxFn = Arc<dyn Fn() -> Arc<crate::secret_box::LockedBox> + Send + Sync>;
+
 type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
 
 struct Inner {
@@ -744,6 +747,8 @@ struct Inner {
     routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
+    locked: Mutex<Option<BoxFn>>,
     /// The way to a mail server (mail_read.rs real_connect); tests set a scripted one.
     mail: Mutex<Option<super::mail_read::Connect>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
@@ -780,7 +785,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -867,6 +872,11 @@ impl Desk {
     /// The way to outside programs (the brain's in the app).
     pub fn set_outside(&self, outside: Arc<dyn crate::outside::Outside>) {
         *self.inner.outside.lock().unwrap() = Some(outside);
+    }
+
+    /// The locked box the spending sheet is sealed with.
+    pub fn set_box(&self, f: BoxFn) {
+        *self.inner.locked.lock().unwrap() = Some(f);
     }
 
     /// The way read_email and manage_email reach a mail server (the real one is TLS on the network).
@@ -1041,6 +1051,8 @@ impl Desk {
         desk.set_web(b.fetch.clone(), super::web::shared_state());
         desk.set_web_keys(super::web::brain_keys(b));
         desk.set_outside(b.outside.clone());
+        let (cache, data, machine, outside) = (b.box_cache.clone(), b.home.data_dir.clone(), b.machine.clone(), b.outside.clone());
+        desk.set_box(Arc::new(move || cache.get(&data, &machine, outside.as_ref())));
         desk
     }
 
@@ -2959,6 +2971,124 @@ impl Live<'_> {
         self.emit(ev);
     }
 
+    /// parts3d.js parts3dTool run: the recipe checked, OpenSCAD found (or its download offered), the part made in the
+    /// painter folder, put on the made list and shown in the 3D viewer.
+    fn make_3d_part(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::parts3d;
+        let code = match parts3d::clean_scad(&js::string_or_empty(args.get("scad"))) {
+            Ok(c) => c,
+            Err(e) => return Ok(Err(e)),
+        };
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_part without the computer's details") };
+        let Some(found) = crate::setup::find_openscad(&env.cfg, &m) else { return self.offer_setup(env, &json!({ "what": "openscad" })) };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_part with no painter folder set");
+        }
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, scad_file, stl_file) = parts3d::files_for(std::path::Path::new(&dir), title.as_deref(), (self.now)() as f64, &rand);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&scad_file, parts3d::scad_file_text(&t, &code))) {
+            return Ok(Err(e.to_string()));
+        }
+        // AppImage: started with --appimage-extract-and-run so it works without FUSE (parts3d.js findOpenscad).
+        let pre: Vec<String> = if found.exe.to_lowercase().ends_with(".appimage") { vec!["--appimage-extract-and-run".into()] } else { vec![] };
+        let path = m.env("PATH").or_else(|| m.env("Path")).unwrap_or("").to_string();
+        let root = m.env("SystemRoot").map(str::to_string);
+        let stop = self.stop;
+        let ask = |args: &[String], cwd: &std::path::Path| parts3d::run_program(&found.exe, args, cwd, stop, parts3d::SCAD_SECONDS, &path, root.as_deref());
+        let v = parts3d::version(&found.exe, || {
+            let tmp = std::env::temp_dir().join(format!("lightsmith-scad-v-{rand}"));
+            let _ = std::fs::create_dir_all(&tmp);
+            let mut a = pre.clone();
+            a.push("--version".into());
+            let v = parts3d::run_program(&found.exe, &a, &tmp, stop, 30, &path, root.as_deref()).map(|r| r.out.trim().lines().last().unwrap_or("").to_string()).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&tmp);
+            v
+        });
+        let part = match parts3d::make_stl(&code, &stl_file, parts3d::wants_manifold(&v), &pre, &mut |a, cwd| ask(a, cwd)) {
+            Ok(p) => p,
+            Err(e) if e == "Stopped." => return Ok(Err(e)),
+            Err(e) => return Ok(Ok(format!("Error: {e}\nFix the recipe and call make_3d_part again with the whole recipe."))),
+        };
+        let stl = js::ps(&stl_file);
+        let name = stl_file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &stl, "make_3d_part", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": stl })], true);
+        Ok(Ok(parts3d::made_words(&t, &part, who, &stl_file, &scad_file)))
+    }
+
+    /// model3d.js model3dTool run: the 3D workshop ready (or its set-up offered), the picture found in the app's own
+    /// folders, TRELLIS.2 run through Bob's runner, the GLB put on the made list and shown in the 3D viewer.
+    fn make_3d_model(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::model3d;
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_model without the computer's details") };
+        if !crate::setup::model3d_ready(&env.cfg, &m) {
+            return self.offer_setup(env, &json!({ "what": "model3d" }));
+        }
+        let picture = js::string_or_empty(args.get("picture"));
+        let Some(img) = model3d::find_picture(&env.cfg, &picture) else {
+            return Ok(Ok(format!("Error: I can't find the picture \"{}\" in my folders. Use the exact file name of a picture you made or the user attached, or make one first.", js::slice(&picture, 120))));
+        };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_model with no painter folder set");
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, out) = model3d::out_for(std::path::Path::new(&dir), title.as_deref(), &img, (self.now)() as f64, &rand);
+        let best = args.get("quality").and_then(Value::as_str) == Some("best");
+        let (shop, models) = model3d::dirs(&env.cfg);
+        let seed = random_bytes(4).iter().fold(0u32, |a, b| (a << 8) | u32::from(*b)) % 0x7fff_ffff + 1;
+        let input = model3d::job(&img, &out, &models, &shop.join("trellis2"), best, seed);
+        let python = js::ps(&crate::setup::venv_python(&m, &shop.join("venv")));
+        let runner = match env.cfg.get("model3dScript").filter(|v| js::truthy(Some(v))) {
+            Some(r) => js::string(Some(r)),
+            None => js::ps(&crate::voice_run::unpacked(&m).join("model3d").join("bob-trellis.py")),
+        };
+        let mut penv = m.env.clone();
+        for (k, v) in [("PYTHONUNBUFFERED", "1"), ("HF_HUB_OFFLINE", "1"), ("TRANSFORMERS_OFFLINE", "1")] {
+            penv.insert(k.into(), v.into());
+        }
+        let started = (self.now)();
+        let cut = crate::outside::Cut::new();
+        let stop = self.stop;
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let mut made: Option<String> = None;
+        let desk = self.desk;
+        let ran = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+            });
+            let r = model3d::run(&python, &runner, &input, &penv, &cut, &mut |l| match model3d::read_line(l) {
+                Some(model3d::Said::Progress(n, total, words)) => desk.set_state("painting", &format!("3D workshop: {words} ({n}/{total})"), None, None),
+                Some(model3d::Said::Done(f)) => made = Some(f),
+                _ => {}
+            });
+            done.store(true, Ordering::SeqCst);
+            r
+        });
+        if let Err(e) = ran {
+            return Ok(Ok(format!("Error: {e}")));
+        }
+        let Some(file) = made.filter(|f| std::path::Path::new(f).exists()) else { return Ok(Ok("Error: The 3D workshop finished without a model.".into())) };
+        let name = std::path::Path::new(&file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &file, "make_3d_model", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": file })], true);
+        let secs = (((self.now)() - started) as f64 / 1000.0).round() as u64;
+        let kb = std::fs::metadata(&file).map(|m| (m.len() as f64 / 1024.0).round() as u64).unwrap_or(0);
+        Ok(Ok(model3d::made_words(&t, &img, secs, kb, best, who, &file)))
+    }
+
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
     /// make_image, make_video, make_music and make_sound (agent/making.rs): the chat brain lets go of the card first,
@@ -3004,6 +3134,13 @@ impl Live<'_> {
             wants_edit: self.wants_edit.0,
             edit_from: self.wants_edit.1.clone(),
         };
+        if name == "workshop_run" {
+            let r = super::workshop_run::run(&mk, args)?;
+            for ev in caught.take() {
+                self.media_note(&ev, name);
+            }
+            return Ok(r);
+        }
         let made = super::making::run(&mk, name, args)?;
         for ev in caught.take() {
             self.media_note(&ev, name);
@@ -4206,6 +4343,13 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "make_3d_part" => self.make_3d_part(&env, &args, &who)?,
+            "make_3d_model" => self.make_3d_model(&env, &args, &who)?,
+            "spending_sheet" => {
+                let locked = self.desk.inner.locked.lock().unwrap().clone();
+                let bx = locked.map(|f| f()).unwrap_or_else(|| Arc::new(crate::secret_box::LockedBox::closed("", false)));
+                super::receipts::run(&env, &args, (self.now)() as f64, &bx)?
+            }
             "ask_cloud" => self.ask_cloud(&env, &args),
             "run_command" => self.held_run(|stop| super::hands_run::run(&env, &args, &|ev| self.emit(ev), stop))?,
             "file_hands" => {
@@ -4325,7 +4469,7 @@ impl Live<'_> {
             "pack_tools" => super::packs_hand::tools_run(&env, &args),
             "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
             "pack_job" => super::packs_hand::job_run(&env, &args),
-            n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
+            n if super::making::MAKE_TOOLS.contains(&n) || n == "workshop_run" => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
