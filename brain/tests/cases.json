@@ -120,7 +120,9 @@
     },
     "/api/hands/mcp": {
       "/note": "Lightsmith's own words: the note names Lightsmith, not Bob",
-      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)",
+      "/selfTools/netGuard": "whether the tool runner can keep a made tool off the network: Bob's Node says so by its --allow-net flag; Lightsmith's own engine (agent/sandbox.rs) always can, so it says true",
+      "/packs/netGuard": "the same flag, for tool packs"
     },
     "/api/more-tools": {
       "/switches/0/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
@@ -149,10 +151,14 @@
       "/switches/23/label": "Lightsmith's own words: the labels name Lightsmith, not Bob"
     },
     "/api/hands/settings": {
-      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)",
+      "/selfTools/netGuard": "whether the tool runner can keep a made tool off the network: Bob's Node says so by its --allow-net flag; Lightsmith's own engine (agent/sandbox.rs) always can, so it says true",
+      "/packs/netGuard": "the same flag, for tool packs"
     },
     "/api/hands/undo": {
-      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)",
+      "/selfTools/netGuard": "whether the tool runner can keep a made tool off the network: Bob's Node says so by its --allow-net flag; Lightsmith's own engine (agent/sandbox.rs) always can, so it says true",
+      "/packs/netGuard": "the same flag, for tool packs"
     }
   },
   "masks": {
