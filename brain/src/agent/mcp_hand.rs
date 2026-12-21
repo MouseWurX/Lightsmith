@@ -774,6 +774,26 @@ fn remember(cfg: &Value, id: &str, patch: Value) {
     super::turn_changes::after_change(&file);
 }
 
+/// mcp.js checkServer: Check on the Tools page. Starts the app (or uses it while it runs), asks for its tools, keeps
+/// what it said in its entry, and stops it again if it wasn't running before. Ok((tools, name)) or Err(why).
+pub fn check_server(mx: &Mx, id: &str) -> Result<Result<(usize, String), String>, String> {
+    let Some(sv) = hands::load_servers(mx.cfg()).into_iter().find(|x| x["id"] == id) else { return Err("No connected app with that name.".into()) };
+    let was = live().lock().unwrap().contains_key(id);
+    let out = (|| -> Result<(usize, String), Fail> {
+        let conn = connect(mx, &sv)?;
+        let tools = list_tools(conn.as_ref(), mx.stop)?;
+        remember(mx.cfg(), id, json!({ "tools": tools.iter().map(brief).collect::<Vec<_>>(), "checked": js::now_ms() as i64, "error": "" }));
+        Ok((tools.len(), s(&sv, "name")))
+    })();
+    if let Err(e) = &out {
+        remember(mx.cfg(), id, json!({ "checked": js::now_ms() as i64, "error": e.msg }));
+    }
+    if !was {
+        stop_server(id);
+    }
+    Ok(out.map_err(|e| e.msg))
+}
+
 /// toolsOnce: the app's tools, asked once while it runs (and kept in its entry for Settings).
 fn tools_once(mx: &Mx, sv: &Value) -> Result<(Arc<dyn Conn>, Vec<Value>), Fail> {
     let id = s(sv, "id");

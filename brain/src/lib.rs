@@ -33,6 +33,7 @@ pub mod forge_ways;
 pub mod forge_run;
 pub mod games;
 pub mod hands;
+pub mod hands_routes;
 pub mod media_tags;
 pub mod hash;
 pub mod hk_brain;
@@ -120,6 +121,7 @@ pub mod lab_view;
 pub mod memory;
 pub mod own_models;
 pub mod models;
+pub mod more_tools;
 pub mod model_safety;
 pub mod painter;
 pub mod recycle;
@@ -148,6 +150,7 @@ pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod window_routes;
 pub mod status;
 pub mod zone;
 pub mod storybook;
@@ -560,6 +563,14 @@ pub const ROUTES: &[Route] = &[
     Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
     Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
     Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
+    // The Hands page's other clicks (hands_routes.rs, from hands-routes.js): settings (the folders ticked for chat),
+    // Stop on a running command, Undo of a file job, recipes and connected apps.
+    Route { group: "hands", method: "POST", path: "/api/hands/settings", handle: hands_routes::post_settings },
+    Route { group: "hands", method: "POST", path: "/api/hands/stop", handle: hands_routes::post_stop },
+    Route { group: "hands", method: "POST", path: "/api/hands/undo", handle: hands_routes::post_undo },
+    Route { group: "hands", method: "POST", path: "/api/hands/recipes", handle: hands_routes::post_recipes },
+    Route { group: "hands", method: "POST", path: "/api/hands/run-recipe", handle: hands_routes::post_run_recipe },
+    Route { group: "hands", method: "POST", path: "/api/hands/mcp", handle: hands_routes::post_mcp },
     // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
@@ -1015,6 +1026,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/chats/share", handle: chat_memory::chats::post_share },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/look", handle: chat_memory::chats::post_look },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/bring-in", handle: chat_memory::chats::post_bring_in },
+    // Window leftovers (window_routes.rs, more_tools.rs): the theme for the cube and Quick view, the model downloads
+    // list, the computer's folder picker, and Settings' More tools.
+    Route { group: "settings", method: "GET", path: "/api/look", handle: window_routes::get_look },
+    Route { group: "models", method: "GET", path: "/api/downloads", handle: window_routes::get_downloads },
+    Route { group: "settings-writes", method: "POST", path: "/api/pick-folder", handle: window_routes::post_pick_folder },
+    Route { group: "settings", method: "GET", path: "/api/more-tools", handle: more_tools::get },
+    Route { group: "settings-writes", method: "POST", path: "/api/more-tools", handle: more_tools::post },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

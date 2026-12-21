@@ -43,6 +43,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [max-effort-workflows.md](docs/handoffs/max-effort-workflows.md): Max and Effort workflows in the Rust brain (painter hat, phased coding, ANSWER_AGAIN, no-plan Max job, Max's plan card).
 - [app-shell-routes.md](docs/handoffs/app-shell-routes.md): the app shell's routes in the Rust brain (slice 11).
 - [maker-repo-off-node.md](docs/handoffs/maker-repo-off-node.md): made tools and tool packs on the app's own JavaScript engine, and repository jobs, with no Node.
+- [hands-page-window-leftovers.md](docs/handoffs/hands-page-window-leftovers.md): the Hands page's clicks, More tools, the folder picker, the theme for Quick view and the downloads list in the Rust brain.
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
 - [models-engine-leftovers.md](docs/handoffs/models-engine-leftovers.md): finding and adding models, models of your own, gated and ACE-Step downloads, hot experts, step fit and the second brain's place in the Rust brain.
 - [lab-routes-rust.md](docs/handoffs/lab-routes-rust.md): the last Lab routes still in Node, ported to the Rust brain (slice 13: Lessons, My Lab's extras, fNRI, Best answers; Teach it and the writer; the Forge console).

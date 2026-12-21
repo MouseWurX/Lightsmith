@@ -1013,16 +1013,38 @@ pub fn undo_check(env: &Env, args: &Value) -> Result<(String, String), String> {
     Ok((text, diff))
 }
 
+/// What undoJob did: the job's label, the steps put back, those that failed, and those to restore by hand.
+pub struct Undone {
+    pub label: String,
+    pub done: Vec<String>,
+    pub failed: Vec<String>,
+    pub manual: Vec<String>,
+}
+
 /// undoJob, and the lines the model reads: one job (the newest not yet undone when no id), last step first.
 pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
     off_undo(fx.env)?;
+    let u = undo_job(fx, &js::string_or_empty(args.get("id")))?;
+    let mut lines = vec![format!("Undid \"{}\".", u.label)];
+    if !u.failed.is_empty() {
+        lines.push(format!("Couldn't undo: {}", u.failed.join("; ")));
+    }
+    if !u.manual.is_empty() {
+        lines.push(format!("These are in the Windows Recycle Bin; restore them from there: {}", u.manual.join("; ")));
+    }
+    Ok(lines.join("\n"))
+}
+
+/// hands-files.js undoJob: one job (the newest not yet undone when `id` is empty), last step first. The Hands page's
+/// Undo calls it directly (the person's click is the approval, so no Hand needs to be on).
+pub fn undo_job(fx: &Fx, id: &str) -> Result<Undone, String> {
     let mut list = load_journal(fx.env);
-    let id = js::string_or_empty(args.get("id"));
+    let id = id.to_string();
     let Some(i) = find_job(&list, &id) else { return Err(if id.is_empty() { "There is nothing to undo." } else { "No file job with that id." }.into()) };
     if js::truthy(list[i].get("undone")) {
         return Err("That job was already undone.".into());
     }
-    let (mut failed, mut manual): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    let (mut done, mut failed, mut manual): (Vec<String>, Vec<String>, Vec<String>) = (Vec::new(), Vec::new(), Vec::new());
     let roots: Vec<PathBuf> = fx.roots().iter().map(PathBuf::from).collect();
     for s in steps_of(&list[i]).iter().rev() {
         let res = (|| -> Result<(), String> {
@@ -1042,10 +1064,12 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                     } else {
                         crate::recycle::move_any(&to, &from).map_err(to_err)?;
                     }
+                    done.push(format!("Moved back: {}", sv(s, "from")));
                 }
                 "create" => {
                     let p = PathBuf::from(sv(s, "path"));
                     if !p.exists() {
+                        done.push(format!("Already gone: {}", sv(s, "path")));
                         return Ok(());
                     }
                     let rr = if roots.is_empty() { vec![parent(&p)] } else { roots.clone() };
@@ -1053,18 +1077,22 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                     if r.gone.is_empty() {
                         return Err(format!("Couldn't put {} in the Recycle Bin.", js::ps(&p)));
                     }
+                    done.push(format!("To the Recycle Bin: {}", sv(s, "path")));
                 }
                 "rmdir" => {
                     let _ = std::fs::create_dir_all(sv(s, "path"));
                 }
                 "mkdir" => {
-                    let _ = std::fs::remove_dir(sv(s, "path")); // not empty any more: leave it
+                    if std::fs::remove_dir(sv(s, "path")).is_ok() {
+                        done.push(format!("Removed the empty folder {}", sv(s, "path")));
+                    } // not empty any more: leave it
                 }
                 "recycle" => {
                     let (from, t) = (PathBuf::from(sv(s, "from")), sv(s, "trashedTo"));
                     if !t.is_empty() && Path::new(&t).exists() && !from.exists() {
                         crate::recycle::move_any(Path::new(&t), &from).map_err(to_err)?;
                         crate::recycle::forget_trash_info(Path::new(&t));
+                        done.push(format!("Put back: {}", sv(s, "from")));
                     } else {
                         manual.push(js::ps(&from));
                     }
@@ -1073,6 +1101,7 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                 "mode" => {
                     let was = s.get("was").and_then(Value::as_u64).unwrap_or(0o644) as u32;
                     mode_back(Path::new(&sv(s, "path")), was).map_err(to_err)?;
+                    done.push(format!("Read-only setting put back: {}", sv(s, "path")));
                 }
                 _ => {}
             }
@@ -1088,14 +1117,7 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
         o.insert("undoneAt".into(), json!(fx.now));
     }
     save_journal(fx.env, &list);
-    let mut lines = vec![format!("Undid \"{label}\".")];
-    if !failed.is_empty() {
-        lines.push(format!("Couldn't undo: {}", failed.join("; ")));
-    }
-    if !manual.is_empty() {
-        lines.push(format!("These are in the Windows Recycle Bin; restore them from there: {}", manual.join("; ")));
-    }
-    Ok(lines.join("\n"))
+    Ok(Undone { label, done, failed, manual })
 }
 
 /// The Files part of the Hands line in the system prompt.
