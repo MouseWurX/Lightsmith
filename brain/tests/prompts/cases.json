@@ -8231,6 +8231,197 @@
           "content": "Noted."
         }
       ]
+    },
+    "cloud-helper": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "cloudHelpers": {
+          "anthropic": {
+            "enabled": true
+          }
+        }
+      },
+      "keys": {
+        "ANTHROPIC_API_KEY": "test-stand-in-not-a-key"
+      },
+      "web": {
+        "https://api.anthropic.com/v1/messages": {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "{\"content\":[{\"type\":\"text\",\"text\":\"Across the three regions, sales rose 12 percent.\"}],\"usage\":{\"input_tokens\":41,\"output_tokens\":11}}"
+        }
+      },
+      "turns": [
+        {
+          "text": "This is too big for you. Ask the cloud helper to summarise the sales report.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "ask_cloud",
+              "arguments": {
+                "provider": "anthropic",
+                "task": "Summarise the sales report: north up 10, south up 15, west up 11."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cloud-helper-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "cloudHelpers": {
+          "anthropic": {
+            "enabled": true
+          }
+        }
+      },
+      "keys": {
+        "ANTHROPIC_API_KEY": "test-stand-in-not-a-key"
+      },
+      "web": {
+        "https://api.anthropic.com/v1/messages": {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "{\"content\":[{\"type\":\"text\",\"text\":\"Across the three regions, sales rose 12 percent.\"}],\"usage\":{\"input_tokens\":41,\"output_tokens\":11}}"
+        }
+      },
+      "turns": [
+        {
+          "text": "Ask the cloud helper to summarise the sales report.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "ask_cloud",
+              "arguments": {
+                "provider": "anthropic",
+                "task": "Summarise the sales report: north up 10, south up 15, west up 11."
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fine, I won't send it. Want me to try it here instead?"
+        }
+      ]
+    },
+    "cloud-helper-skip-approvals": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "cloudHelpers": {
+          "anthropic": {
+            "enabled": true
+          }
+        },
+        "hands": {
+          "enabled": true,
+          "free": true
+        }
+      },
+      "keys": {
+        "ANTHROPIC_API_KEY": "test-stand-in-not-a-key"
+      },
+      "web": {
+        "https://api.anthropic.com/v1/messages": {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "{\"content\":[{\"type\":\"text\",\"text\":\"Across the three regions, sales rose 12 percent.\"}],\"usage\":{\"input_tokens\":41,\"output_tokens\":11}}"
+        }
+      },
+      "turns": [
+        {
+          "text": "This is too big for you. Ask the cloud helper to summarise the sales report.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "ask_cloud",
+              "arguments": {
+                "provider": "anthropic",
+                "task": "Summarise the sales report: north up 10, south up 15, west up 11."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "rentals-borrow-idle": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "rentals": {
+          "enabled": {
+            "runpod": true
+          },
+          "list": [
+            {
+              "id": "bigbrain1",
+              "service": "runpod",
+              "name": "Big brain",
+              "model": "Qwen/Qwen3-235B",
+              "card": "A100"
+            }
+          ],
+          "current": ""
+        },
+        "share": {
+          "borrow": {
+            "on": true,
+            "bobs": [
+              {
+                "name": "Laptop",
+                "address": "192.0.2.10"
+              }
+            ],
+            "when": "gaming"
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "What is 7 times 8?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "56."
+        }
+      ]
     }
   }
 }

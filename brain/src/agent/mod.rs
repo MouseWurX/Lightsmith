@@ -13,6 +13,7 @@
 
 pub mod bigint;
 pub mod calc;
+pub mod cloud_helpers;
 pub mod compare;
 pub mod data;
 pub mod doc_text;
@@ -274,8 +275,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
         (set("/defaultProject"), "a main project"),
-        (set("/cloudHelpers"), "cloud helpers"),
-        (set("/rentals"), "rented brains"),
+        // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
+        (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
@@ -293,7 +294,10 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quarantine/on"), "Quarantine"),
         (on("/netReview"), "Review by my other Bobs"),
         (on("/mootBeside"), "Reviewer beside main brain"),
-        (on("/share/borrow/on"), "Borrow a brain"),
+        // share-brains.js wantsBorrow: with no other computers listed, or "when" left at Gaming outside the Gaming
+        // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
+        // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
+        (on("/share/borrow/on") && cfg.pointer("/share/borrow/bobs").and_then(Value::as_array).is_some_and(|b| !b.is_empty()) && (matches!(cfg.pointer("/share/borrow/when").and_then(Value::as_str), Some("always" | "busy")) || cfg["session"] == "light"), "Borrow a brain"),
         (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
         (set("/loopHelpOn"), "loop helpers switched on for tests"),
         (set("/llamacpp/testSeed"), "a test seed"),

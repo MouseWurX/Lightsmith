@@ -145,6 +145,12 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
              "Second look: the $1 steps out and the $2 comes in, about $3."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
+            // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.
+            (r"Cloud copies of you that ([^\n]*?) switched on \(use ask_cloud", "Cloud helpers $1 switched on (use ask_cloud"),
+            (r"([:;] )([^\s=;:]+) = [^,;\n]*, running on ", "$1$2 runs on "),
+            (r"Send this job to [^\n]*?, a cloud copy of Bob on ([^\n]*?) \(([^()\n]*)\)\. It costs money \(usually cents for a job like this\), and this text leaves your PC: ",
+             "Send this job to the cloud helper on $1 ($2). It costs money (usually cents for a job like this), and this text leaves your computer: "),
+            (r"\*\*From [^\n(]*? \(([^\n]*)\):\*\*", "**From the cloud helper ($1):**"),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.

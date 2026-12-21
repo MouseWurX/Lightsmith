@@ -201,7 +201,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>,
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands and a rented brain in its slot are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
@@ -252,6 +252,10 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         if groups.has("pictures") && groups.usable("make_image") {
             prompt += &format!("\n\nWhen {who} asks to see, show, make, draw or paint a picture, call make_image yourself straight away, in the same reply, with a good prompt; for a short clip, make_video (slow, minutes). Then tell {who} the chat brain has to step out while the painter works. To change a picture (one attached, or one you made: reference \"last\"), call make_image with it as the reference and a short instruction saying only what to change, like \"Replace the hard hat with a silver tiara\", not a description of a whole new picture.");
         }
+    }
+    // cloud.js: the helpers switched on, front desk only (a hat has none of the tools).
+    if desk_on {
+        prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
     }
     // The reference shelf (refs.js describe) is only read for picture work.
     if desk_on {

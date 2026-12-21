@@ -3568,11 +3568,12 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
+        let cloud = name == "ask_cloud";
         let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
         let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
         // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
         let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker || name == "use_pack_tool";
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
         let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
         let stop_ref: &AtomicBool = self.stop;
         let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
@@ -3611,6 +3612,8 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if cloud {
+                super::cloud_helpers::check(&super::cloud_helpers::helpers(&env), &args).map(|text| Some(file_tools::Need { text, diff: None }))
             } else if name == "make_tool" {
                 match super::maker_hand::make_check(mx.as_ref().expect("maker"), &args, self)? {
                     Ok((d, text, x)) => {
@@ -3679,7 +3682,9 @@ impl Live<'_> {
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) && name != "use_pack_tool" {
+            // A cloud helper costs money and sends the text out: its card shows even then (Bob's alwaysAsk), as
+            // use_pack_tool's does.
+            if free_on(&env.cfg) && name != "use_pack_tool" && !cloud {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -3751,6 +3756,7 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "ask_cloud" => self.ask_cloud(&env, &args),
             "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;
@@ -3905,7 +3911,24 @@ impl Live<'_> {
             }
         }
         // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
-        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn: false })
+        // ask_cloud's answer was shown already and ends the turn (endsTurn), unless it failed (thrown in Node).
+        let ends_turn = cloud && ok;
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn })
+    }
+
+    /// tools.js ask_cloud run: the job goes to the helper, its answer into the chat under a line naming it.
+    fn ask_cloud(&mut self, env: &Env, args: &Value) -> Result<String, String> {
+        let Some(c) = super::cloud_helpers::pick(&super::cloud_helpers::helpers(env), args) else { return Err("That cloud helper isn't switched on.".into()) };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return Err("this copy of the app has no connection to the internet set up.".into()) };
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let task = match args.get("task") {
+            Some(Value::String(s)) => s.clone(),
+            None | Some(Value::Null) => "undefined".into(),
+            Some(v) => v.to_string(),
+        };
+        let a = super::cloud_helpers::ask(fetch.as_ref(), &c, &task, &key(&c.key), self.stop)?;
+        self.emit(json!({ "type": "token", "text": super::cloud_helpers::shown(&c, &a) }));
+        Ok(a.text)
     }
 }
 
