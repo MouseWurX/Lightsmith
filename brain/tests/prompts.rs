@@ -39,6 +39,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
     ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-print", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),

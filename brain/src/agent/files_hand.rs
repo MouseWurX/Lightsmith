@@ -6,8 +6,9 @@
 // journal (hands-journal.json in the data folder) so undo_files can take it back. Only the folders ticked in Settings,
 // Hands are touched, never read-only folders, the app's own folders, its settings or files with keys or passwords.
 //
-// Not ported, refused by name: print (the gap fix's printer call) and Sort and rename's folder pruning (the Sort Hand
-// is refused in mod.rs check_settings).
+// print (the gap fix, tool-gaps.js printCommand) sends each ticked file to the default printer: Start-Process -Verb
+// Print on Windows (the path in an environment key, never read as a command), lp on a Mac and Linux. Unproven in our
+// lab, as we have yet to test, on a real printer.
 
 use super::{unsupported, Built, Env};
 use crate::hands::{self, Cx};
@@ -137,6 +138,16 @@ fn kind_of(name: &str) -> &'static str {
 
 fn is_dir(p: &Path) -> bool {
     std::fs::metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// tool-gaps.js printCommand: how to send one file to the default printer on this system (program, arguments,
+/// environment). The path goes in an environment key on Windows, so no file name is ever read as a command.
+pub(crate) fn print_command(file: &str, os: &str) -> Option<(&'static str, Vec<String>, std::collections::BTreeMap<String, String>)> {
+    match os {
+        "win" => Some(("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $env:BOB_PRINT_FILE -Verb Print"].map(String::from).to_vec(), [("BOB_PRINT_FILE".to_string(), file.to_string())].into())),
+        "mac" | "linux" => Some(("lp", vec!["--".into(), file.into()], Default::default())),
+        _ => None,
+    }
 }
 
 fn size_of(p: &Path) -> u64 {
@@ -336,9 +347,6 @@ pub fn plan(fx: &Fx, args: &Value) -> Built<Result<Plan, String>> {
     if let Some((_, key)) = GAP_ACTIONS.iter().find(|(a, _)| *a == action) {
         if !super::self_help::tool_on(cfg, key) {
             return Ok(Err(format!("That's off: \"{action}\" needs its switch in Settings, How Bob works, More tools. Nothing was done; say so in one line. Never use another file action to fake it.")));
-        }
-        if action == "print" {
-            return unsupported("file_hands print (the printer call)");
         }
     }
     let acts = file_actions(cfg);
@@ -547,6 +555,18 @@ fn plan_action(fx: &Fx, action: &str, args: &Value) -> Result<Plan, String> {
             let label = if dirs.len() == 1 { format!("Make the folder {}", js::ps(&js::resolve(Path::new(&dirs[0])))) } else { format!("Make {} folders", dirs.len()) };
             done(action, label, rs)
         }
+        "print" => {
+            need_paths(&paths)?;
+            if print_command("x", os_key(fx.env)).is_none() {
+                return Err("Printing isn't here on this system. Nothing was printed; say so.".into());
+            }
+            for f in &paths {
+                let src = guard(fx, Some(&json!(f)), true, "that")?;
+                let dir = is_dir(&src);
+                rs.row(Row { op: "print".into(), from: js::ps(&src), to: "Default printer".into(), note: if dir { String::new() } else { mb(size_of(&src)) }, blocked: if dir { "Only files, not folders.".into() } else { String::new() }, ..Row::default() })?;
+            }
+            done(action, format!("Print {} file{} on the default printer (this can't be undone)", paths.len(), plural(paths.len())), rs)
+        }
         "read_only" | "writable" => {
             need_paths(&paths)?;
             let ro = action == "read_only";
@@ -707,6 +727,18 @@ pub fn apply(fx: &Fx, plan: &Plan, picked: Option<&[String]>) -> Applied {
                     std::fs::set_permissions(&src, perm).map_err(to_err)?;
                     steps.push(json!({ "op": "mode", "path": js::ps(&src), "was": was }));
                     Ok(())
+                }
+                "print" => {
+                    let src = g(&r.from, true)?;
+                    let (cmd, args, env) = print_command(&js::ps(&src), os_key(fx.env)).ok_or("Printing isn't here on this system.")?;
+                    let real = crate::outside::Real;
+                    let way: &dyn crate::outside::Outside = fx.outside.unwrap_or(&real);
+                    let line = format!("{cmd} {}", args.join(" "));
+                    match way.start(cmd, &args, &env, &[], std::time::Duration::from_secs(60)) {
+                        Ok(ran) if ran.code == Some(0) => Ok(()),
+                        Ok(ran) => Err(format!("Command failed: {line}{}", js::trim(&String::from_utf8_lossy(&ran.stderr)).lines().next().map(|l| format!("\n{l}")).unwrap_or_default())),
+                        Err(e) => Err(e),
+                    }
                 }
                 "zip" => {
                     let to = PathBuf::from(&r.to);

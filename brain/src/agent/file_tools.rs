@@ -23,7 +23,7 @@ pub struct Need {
 }
 
 impl Need {
-    fn words(t: String) -> Need {
+    pub(crate) fn words(t: String) -> Need {
         Need { text: t, diff: None }
     }
 }
@@ -51,7 +51,7 @@ fn ext_of(file: &Path) -> String {
 
 /// hands-settings.js readOnlyRoots with the read-only limit on (its default): Bob's own folders and the read-only
 /// projects, and the Hands' read-only folders.
-fn read_only_roots(env: &Env) -> Vec<PathBuf> {
+pub(crate) fn read_only_roots(env: &Env) -> Vec<PathBuf> {
     let mut out = cfg_list(env, "readOnlyRoots");
     out.extend(env.cfg.pointer("/hands/readOnlyFolders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from));
     out
@@ -296,6 +296,8 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
             let on = super::self_help::tool_on(&env.cfg, if name == "query_data" { "dataQuery" } else { "charts" });
             Ok(Ok(super::data::check(env, name, args, on)?.map(Need::words)))
         }
+        // tools.js t.save_spreadsheet check: a card only for a path outside the ledger, with real Excel files on.
+        "save_spreadsheet" => super::sheet::check(env, args, ""),
         other => unsupported(format!("the {other} tool's check")),
     }
 }
@@ -303,7 +305,7 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
 /// The tools that ask on a card of their own (a `check`), and the group an Allow all covers.
 pub fn approval_group(name: &str) -> Option<&'static str> {
     match name {
-        "write_file" | "edit_file" => Some("edit"),
+        "write_file" | "edit_file" | "save_spreadsheet" => Some("edit"),
         "query_data" | "make_chart" => Some("query_data"),
         _ => None,
     }
@@ -441,6 +443,17 @@ pub fn after_tool(name: &str, args: &Value, text: &str, before: Option<&(PathBuf
                 }
             }
             Ok((true, None))
+        }
+        // verify.js: the spreadsheet must be there and not empty. Lightsmith difference: Bob's pattern only finds the
+        // file in a CSV's answer ("(N lines"), so his real .xlsx always read as missing and was saved a second time;
+        // here the Excel answer is read too. And a missing file is an error for this step, not a second try.
+        "save_spreadsheet" => {
+            let size = file_in(r"^Saved (.+?) \((?:\d+ lines|an Excel file)").and_then(|f| std::fs::metadata(f).ok()).filter(|m| m.is_file()).map(|m| m.len());
+            match size {
+                Some(n) if n > 0 => Ok((true, None)),
+                Some(_) => Ok((false, Some("Error: the app checked and the spreadsheet is empty. Nothing usable was saved.".into()))),
+                None => Ok((false, Some("Error: the app checked and the spreadsheet isn't there. Nothing usable was saved.".into()))),
+            }
         }
         _ => Ok((true, None)),
     }

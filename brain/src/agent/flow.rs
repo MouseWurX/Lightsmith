@@ -1503,7 +1503,7 @@ impl Turn<'_> {
         let chat: Vec<String> = self.msgs.iter().enumerate().filter(|(j, m)| *j != i && (m["role"] == "user" || m["role"] == "tool")).map(|(_, m)| hats_text(m)).collect();
         let chat = chat[chat.len().saturating_sub(40)..].to_vec();
         let text = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
-        if let Some(v) = guards::check_record(&text, &ctx.actions, &ctx.seen, &chat) {
+        if let Some(v) = guards::check_record(&text, &ctx.actions, &ctx.seen, &chat, super::self_help::tool_on(&self.env.cfg, "honestNothing")) {
             let note = v.notes.join(" ");
             self.driver.event(json!({ "type": "correction", "text": note, "kind": v.kinds[0] }));
             self.msgs[i]["correction"] = json!(note);

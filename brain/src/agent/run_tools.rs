@@ -114,6 +114,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
+        "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
         "search_files" => super::file_tools::search_summary(args),
@@ -210,6 +211,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).

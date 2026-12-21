@@ -35,6 +35,8 @@ const TEXTS = [
   'See https://example.com/docs/page for more.', 'The file has 120 lines and 3 errors.', 'It is 2.5 GB in size.', '"The quick brown fox jumps over the lazy dog every day" it said.',
   "I'll create the folder and move the files now.", "Je viens d'ouvrir le bloc-notes.", 'Ya he enviado el mensaje.', "J'ai activé la recherche sur le web.",
   "I've remembered that you like tea.", "I'll remember that you like tea.", 'Done, the topic is forgotten.', 'Your song is ready.',
+  'The tea memory is gone now.', "I've forgotten that line from my memory.", 'A card is under the chat: press Set it up.', 'Is the tea memory gone?',
+  "I've deleted tea.txt for you.", "If you want, I could put a card under the chat.",
 ];
 const ASKS = [
   'Hello Bob, how are you today?', 'Make me a picture of a cat', 'Draw a dragon', 'Save the list to a file called list.txt', 'Open Notepad and type hello',
@@ -70,6 +72,8 @@ const texts = TEXTS.map((t) => ({
   cantReason: cant.cantReason(cfg, t, []),
   saidNotDone: Object.fromEntries(Object.keys(ACTIONS).map((k) => [k, said.saidNotDone(t, { actions: ACTIONS[k], off }) ?? null])),
   record: Object.fromEntries(Object.keys(ACTIONS).map((k) => [k, honest.checkRecord(t, { actions: ACTIONS[k], seen: ACTIONS[k].map((a) => a.text), chat: [] }) ?? null])),
+  // With "Check done when nothing was found" (honestNothing) on.
+  recordNothing: Object.fromEntries(Object.keys(ACTIONS).map((k) => [k, honest.checkRecord(t, { actions: ACTIONS[k], seen: ACTIONS[k].map((a) => a.text), chat: [], nothing: true }) ?? null])),
   refusal: guard.isRefusal(t),
 }));
 const asks = ASKS.map((a) => ({

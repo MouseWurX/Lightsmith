@@ -64,6 +64,7 @@ pub mod security_web;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sheet;
 pub mod sort_hand;
 pub mod stop_words;
 pub mod stream;
@@ -298,9 +299,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/howtos"), "Learn how-tos"),
-        // More tools: the switches only change which tools are offered (tools.rs), except these two.
-        (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
-        (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
+        // More tools: the switches only change which tools are offered (tools.rs); "Check done when nothing was found"
+        // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
         // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
