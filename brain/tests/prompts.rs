@@ -322,6 +322,11 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
             return Ok((0, 0));
         }
+        // A long coder's recording (Qwen3.6 35B: its long chat memory, retries that think it through) is about that
+        // brain, so it isn't run again under another one.
+        if regex::Regex::new(r"(?i)qwen3\.6[-_ ]?35b").unwrap().is_match(&model) {
+            return Ok((0, 0));
+        }
         // Every brain slot runs Qwen 4 (a Review slot brain too), so each step is checked for its effort.
         if let Some(m) = case["settings"]["models"].as_object_mut() {
             for (k, v) in m.iter_mut() {
@@ -579,6 +584,23 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
     slots["models"]["eyes"] = Value::from("gemma4:e4b");
     assert_eq!(run(&env(slots), "Hello Bob"), Ok(1));
+    // Slice 3 (turn setup): every brain slot runs, a brain file's own length is fitted, and the loop helpers and
+    // thinking on every step can be switched off.
+    let mut others = cfg.clone();
+    others["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "image": "flux", "small": "gemma4:e4b", "embed": "e", "speech": "k", "phone": "p" });
+    others["toolHelp"] = Value::Bool(false);
+    others["stepThinking"] = Value::Bool(false);
+    others["loopHelpOn"] = serde_json::json!(["think"]);
+    let mut fitted = env(others);
+    fitted.max_ctx = Some(16384);
+    assert_eq!(run(&fitted, "Hello Bob"), Ok(1));
+    assert_eq!(flow::fit_ctx(&fitted, Some(32768)), Some(16384));
+    assert_eq!(flow::fit_ctx(&fitted, Some(8192)), Some(8192));
+    assert_eq!(flow::fit_ctx(&fitted, None), None);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b"), 262144);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b-q3"), 131072);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({ "sessionCtx": { "normal": 65536 } }), "qwen3.6-35b-a3b"), 65536);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6:27b"), 32768);
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

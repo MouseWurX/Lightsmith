@@ -9,6 +9,7 @@
 // per-step notes (Max's step notes, "Where we are") go at the tail.
 
 use super::hats::{self, looks_right};
+use super::loop_help;
 use super::pictures;
 use super::{chats, facts, guards, jsre, run_tools};
 use crate::js;
@@ -44,6 +45,17 @@ pub fn one_brain_ctx(cfg: &Value, held: bool) -> Option<Option<u64>> {
 /// for Low messages.
 pub fn low_ctx(cfg: &Value) -> u64 {
     cfg.pointer("/sessionCtx/normal").and_then(Value::as_u64).filter(|n| crate::status::CTX_CHOICES.contains(&(*n as i64))).unwrap_or(LOW_CTX)
+}
+
+/// low_ctx for the brain the step runs on: with no Size picked, a long coder (sessions.js brainDefaults: Qwen3.6 35B)
+/// gets its long chat memory, 262,144 (131,072 for a squeezed "-q3" file), as every copy on it does, so a hand-off to
+/// another copy on the same file never reloads it.
+pub fn low_ctx_for(cfg: &Value, model: &str) -> u64 {
+    let picked = cfg.pointer("/sessionCtx/normal").and_then(Value::as_i64).is_some_and(|n| crate::status::CTX_CHOICES.contains(&n));
+    if !picked && long_coder(model) {
+        return if jsre::test(r"[-_]q3\b", "i", model) { 131072 } else { 262144 };
+    }
+    low_ctx(cfg)
 }
 
 /// The chat brain's size: what `status::model_for` gives the main brain, else LOW_CTX.
@@ -660,6 +672,33 @@ fn steps_ran(msgs: &[Value]) -> Vec<String> {
     n.into_iter().take(12).map(|(k, c)| if c > 1 { format!("{k} ×{c}") } else { k }).collect()
 }
 
+/// brain-prompting.js mendCalls: a call cut off at the length limit never runs; the rest are mended where that's sure
+/// (loop-help.js fixCalls), unless the "mend" helper is off, when they run as written.
+fn mend(cfg: &Value, calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, bounced: &mut HashMap<String, usize>) -> Built<()> {
+    if !loop_help::off(cfg, "mend") {
+        return guards::fix_calls(calls, schema, &tools::all_names(), bounced).map_err(super::Unsupported);
+    }
+    for c in calls.iter_mut() {
+        if c.as_object_mut().and_then(|o| o.remove("cut")).is_some() {
+            let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+            c["bounce"] = json!(guards::cut_call(&name));
+        } else if c.get("bounce").is_none() {
+            if let Some(f) = c.get_mut("function").and_then(Value::as_object_mut) {
+                f.remove("raw");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// tool-kinds.js NOT_OFFERED: the line a call to a tool this job can't be offered gets back instead of running.
+pub fn not_offered(name: &str) -> String {
+    format!("(Not run: {name} isn't offered here. Use one of the tools you were given.)")
+}
+
+/// brain-run-on.js: the chat's line when a long coder's one more go thinks it through.
+const RETRY_THINKS_LINE: &str = "Trying again, thinking it through this time.";
+
 /// brain-run-on.js LONG_CODER: /qwen3\.6[-_ ]?35b/i, whose retries think it through.
 fn long_coder(model: &str) -> bool {
     jsre::test(r"qwen3\.6[-_ ]?35b", "i", model)
@@ -726,26 +765,24 @@ pub fn review_model(cfg: &Value) -> Option<String> {
     own.or(main).map(str::to_string)
 }
 
-/// What about the computer and the brain this slice can't build for yet.
-fn check_env(env: &Env) -> Built<()> {
-    if env.max_ctx.is_some() {
-        return unsupported("a brain file that says its own context length (fitCtx)");
-    }
-    // The job slots (Settings, Models): the main brain, the specialists' (sessions.js modelFor), the Review brain
-    // (moot.js reviewBrain) and Housekeeping, which no chat turn uses. Seeing pictures (eyes) waits for pictures sent
-    // to the brain.
-    let models = env.cfg.get("models").and_then(Value::as_object);
-    if let Some(m) = models {
-        for (k, v) in m {
-            // The eyes slot describes attached pictures (pictures.rs, Turn::look).
-            if !JOB_SLOTS.contains(&k.as_str()) && k != "eyes" && v.as_str().is_some_and(|s| !s.is_empty()) {
-                return unsupported(format!("a brain in the {k} slot"));
-            }
-        }
-    }
-    if env.cfg.get("stepThinking") == Some(&Value::Bool(false)) {
-        return unsupported("thinking on every step (Think to plan and review switched off)");
-    }
+/// brain-asking.js fitCtx, the part that reads the brain file: a size asked for is never more than the brain was made
+/// for (`Env::max_ctx`, its file's context length, when known). No size asked stays none. Long memory (a stretched
+/// size) and the built-in graphics room check are the engine launcher's (engine/args.rs), as in Lightsmith the
+/// launcher picks the size it loads with.
+pub fn fit_ctx(env: &Env, want: Option<u64>) -> Option<u64> {
+    want.map(|w| env.max_ctx.filter(|m| *m > 0).map_or(w, |m| m.min(w)))
+}
+
+/// step-thinking.js stepThinkingOn: "Think to plan and review, not on each step", on unless switched off.
+pub fn step_thinking_on(cfg: &Value) -> bool {
+    cfg.get("stepThinking") != Some(&Value::Bool(false))
+}
+
+/// What about the computer and the brain a turn can't be built for. Nothing, now: a brain file that says its own
+/// length is fitted (fit_ctx); every brain slot runs (the job slots as the turn's brains, the others only through the
+/// tools that use them: painter, video, music, sound, voice, memory search); thinking on every step is
+/// `step_thinking_on`.
+fn check_env(_env: &Env) -> Built<()> {
     Ok(())
 }
 
@@ -854,10 +891,10 @@ impl Turn<'_> {
     /// (job.soloStep), `left` what is left of a Max job's budget (job.soloLeft). Returns nothing; the replies and tool
     /// results are in self.msgs.
     fn run_on(&mut self, note: &str, phase: Phase, no_tools: bool, left: Option<usize>) -> Built<bool> {
+        // brain-run-on.js: a later part of a job runs "again" (a hidden note only) while the chat's last message is
+        // still its ask. When another message came after it, the part starts as a first run does: the ask goes into
+        // the chat again, with its notes.
         let again = self.ran && self.msgs.iter().rev().find(|m| m["role"] == "user").is_some_and(|u| hats_text(u).starts_with(&self.text));
-        if self.ran && !again {
-            return unsupported("a later part of the job whose ask is no longer the chat's last message");
-        }
         self.ran = true;
         self.driver.new_run();
         if again {
@@ -917,7 +954,7 @@ impl Turn<'_> {
             self.msgs.push(hidden(&super::job_helps::ask_first_note(&who(&self.env.cfg))));
         }
         // A long pasted text is answered from the message, not looked for on the computer (loop-help.js PASTED_NOTE).
-        if !again && !no_tools && pasted_text(&self.text) {
+        if !again && !no_tools && !loop_help::off(&self.env.cfg, "note") && pasted_text(&self.text) {
             let w = who(&self.env.cfg);
             self.msgs.push(hidden(&format!("{w} pasted the text into the message itself: answer from it. File names, settings and paths inside it are part of that text, not things to open, unless {w} asks you to open them.")));
         }
@@ -945,7 +982,7 @@ impl Turn<'_> {
                 self.open_link(&mut ctx, &u)?;
             }
         }
-        if !again && !no_tools && phase != Phase::Plan {
+        if !again && !no_tools && phase != Phase::Plan && !loop_help::off(&self.env.cfg, "plan") {
             ctx.steps_asked = guards::asked_steps(&self.text);
             if !ctx.steps_asked.is_empty() {
                 self.msgs.push(hidden(&guards::plan_line(&ctx.steps_asked)));
@@ -991,12 +1028,14 @@ impl Turn<'_> {
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
-        let (think, asked_ctx) = match self.effort {
-            Effort::Low => (Think::Off, Some(low_ctx(&env.cfg))),
+        let (mut think, asked_ctx) = match self.effort {
+            Effort::Low => (Think::Off, Some(low_ctx_for(&env.cfg, &model))),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
+        // brain-asking.js fitCtx: never more than the brain file says it holds.
+        let asked_ctx = fit_ctx(env, asked_ctx);
         ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
         // 1.5.94: an edit needs make_image at hand (added only where this computer has the pictures group).
         if self.wants_edit {
@@ -1050,11 +1089,19 @@ impl Turn<'_> {
                 self.msgs.push(hidden(&super::job_helps::note_for_big(&notes, &who)));
                 self.driver.event(json!({ "type": "announce", "text": super::job_helps::note_got_line(&notes) }));
             }
-            if ctx.retrying && think == Think::Off && long_coder(&model) {
-                return unsupported("a retry on a long coder brain, which thinks it through (Trying again, thinking it through)");
+            // 1.5.66 and 1.5.206: Bob's own one more go, on a long coder brain (or with loopHelpOn "think", for the loop
+            // test), thinks it through: from here on the turn uses the brain's own thinking (Node sets think to
+            // undefined for the rest of the run). The same loaded brain does it, no reload.
+            let retry_thinks = ctx.retrying && think == Think::Off && (long_coder(&model) || super::loop_help::on(&env.cfg, "think"));
+            if retry_thinks {
+                think = Think::Own;
+                if long_coder(&model) {
+                    self.driver.event(json!({ "type": "announce", "text": RETRY_THINKS_LINE }));
+                }
             }
             ctx.retrying = false;
-            let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
+            // stepThink: a retry that thinks it through keeps the turn's own thinking (Effort on one brain still decides).
+            let think_now = if retry_thinks && !self.solo { think } else { self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round) };
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
@@ -1066,22 +1113,46 @@ impl Turn<'_> {
             self.fit_memory(turn_start, memory, fixed)?;
             let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
             stale_hand_errors(&mut view, turn_start.saturating_sub(self.view_from));
-            let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
+            // loopView: the last-round note, else the "where we are" note ("note" helper); none at all with the loop
+            // helpers off (plainLoop).
+            let plain = loop_help::plain(&env.cfg);
+            let track = if plain {
+                String::new()
+            } else if ctx.last_round {
+                words::LAST_ROUND_NOTE.replace("{{WHO}}", &who)
+            } else if loop_help::off(&env.cfg, "note") {
+                String::new()
+            } else {
+                prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who)
+            };
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
             }
-            let mut messages = vec![json!({ "role": "system", "content": steady })];
-            // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
-            let mut note_text = base_note.clone();
-            let pending = self.driver.pending();
-            let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
-            if !names.is_empty() {
-                note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
-            }
-            if !env.recalled.is_empty() {
-                note_text = format!("{note_text}\n\n{}", env.recalled);
-            }
-            messages.extend(meanwhile_near(view, &note_text));
+            let messages = if plain {
+                // brain-run-on.js with plainLoop: one system prompt with the time in it and the turn's lines after it
+                // (and what was recalled), as before item 1's turn note; no turn note and no waiting-switch line.
+                let timed = prompt::with_limits(env, prompt::system_prompt(env, None, &turn_time, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?;
+                let head = format!("Current date and time for {who}: {turn_time}.");
+                let extras = base_note.strip_prefix(&head).unwrap_or("");
+                let earlier = if env.recalled.is_empty() { String::new() } else { format!("\n\n{}", env.recalled) };
+                let mut messages = vec![json!({ "role": "system", "content": format!("{timed}{extras}{earlier}") })];
+                messages.extend(view);
+                messages
+            } else {
+                let mut messages = vec![json!({ "role": "system", "content": steady })];
+                // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
+                let mut note_text = base_note.clone();
+                let pending = self.driver.pending();
+                let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
+                if !names.is_empty() {
+                    note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
+                }
+                if !env.recalled.is_empty() {
+                    note_text = format!("{note_text}\n\n{}", env.recalled);
+                }
+                messages.extend(meanwhile_near(view, &note_text));
+                messages
+            };
             self.driver.quiet(ctx.quiet);
             let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
             self.driver.quiet(false);
@@ -1300,7 +1371,7 @@ impl Turn<'_> {
             }
         }
         // "I'll look that up." and nothing ran: one nudge to really do it.
-        if !empty && !ctx.promise_checked && !ctx.no_tools && nudge_ok && guards::promises_action(&text) {
+        if !empty && !loop_help::off(&self.env.cfg, "promise") && !ctx.promise_checked && !ctx.no_tools && nudge_ok && guards::promises_action(&text) {
             ctx.promise_checked = true;
             self.msgs.push(hidden(guards::PROMISE_NUDGE));
             ctx.retrying = true;
@@ -1521,7 +1592,7 @@ impl Turn<'_> {
         let driver = &*self.driver;
         let usable = |n: &str| groups.usable(n);
         let exists = |p: &str| driver.exists(p);
-        let view = guards::TurnView { who: &who, turn_text: &self.text, expect: ctx.expect.as_ref(), actions: &ctx.actions, outputs: 0, nudged: ctx.nudged > 0, claim_checked: ctx.claim_checked, steps_asked: &ctx.steps_asked, usable: &usable, exists: &exists, tool_help: true };
+        let view = guards::TurnView { who: &who, turn_text: &self.text, expect: ctx.expect.as_ref(), actions: &ctx.actions, outputs: 0, nudged: ctx.nudged > 0, claim_checked: ctx.claim_checked, steps_asked: &ctx.steps_asked, usable: &usable, exists: &exists, tool_help: loop_help::checks_on(&self.env.cfg) };
         let Some(v) = guards::after_turn(&view, &text) else { return false };
         let kind = v.strike.then_some("claims");
         if let Some(nudge) = v.nudge.as_ref().filter(|_| again && ctx.nudged == 0) {
@@ -1554,7 +1625,7 @@ impl Turn<'_> {
             tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone())
         };
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
-        guards::fix_calls(&mut calls, &schema, &tools::all_names(), &mut ctx.bounced).map_err(super::Unsupported)?;
+        mend(&self.env.cfg, &mut calls, &schema, &mut ctx.bounced)?;
         let names: Vec<&str> = offered.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
         for c in calls.iter_mut() {
             let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -1563,8 +1634,13 @@ impl Turn<'_> {
             }
             if ctx.no_tools {
                 c["bounce"] = json!("(Not run: no tools are offered for this step. Answer with what you have.)");
+            } else if !tools::all_names().iter().any(|n| *n == name) {
+                // brain-prompting.js notOffered: a name that is no tool at all is left to the run (its unknown-tool error).
+                continue;
             } else if groups.group_of(&name).is_none() {
-                return unsupported(format!("a call to {name}, which this job can't be offered (brain.js NOT_OFFERED)"));
+                // Item 173: a tool this job can't be offered goes back unrun (brain.js NOT_OFFERED). A tool from a group
+                // the job can have but hasn't added yet still runs.
+                c["bounce"] = json!(not_offered(&name));
             }
         }
         self.msgs[last]["tool_calls"] = Value::Array(calls);
@@ -1606,7 +1682,7 @@ impl Turn<'_> {
                 })
                 .map(|(i, _)| i)
                 .collect();
-            if picked.len() >= 2 {
+            if picked.len() >= 2 && !loop_help::off(&self.env.cfg, "together") {
                 for i in picked {
                     let r = self.run_tool(ctx, &calls[i])?;
                     early.insert(i, r);
@@ -1634,7 +1710,8 @@ impl Turn<'_> {
                     }
                 }
             }
-            let key = key_of(call);
+            // The repeat guard's key: "moon size" = "size of the moon?" (nearKey), unless that helper is off.
+            let key = if loop_help::off(&self.env.cfg, "near") { guards::call_key(&name, &args) } else { key_of(call) };
             let volatile = VOLATILE.contains(&name.as_str());
             let doing = (DOING_TOOLS.contains(&name.as_str()) || super::tools::hand_tool(&name)) && !volatile;
             let again = if volatile { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
@@ -1719,7 +1796,7 @@ impl Turn<'_> {
                         ctx.trail.done.push(say);
                     }
                 }
-                if !res.whole && !res.hinted && bad {
+                if !res.whole && !res.hinted && bad && !loop_help::off(&self.env.cfg, "hint") {
                     t.push_str(&guards::error_hint(&name, &t));
                 }
                 if name == "fetch_page" && !ctx.pages_read.contains(&key) {
@@ -2097,8 +2174,19 @@ impl Turn<'_> {
             let last_step = max_steps.is_some_and(|m| step + 1 == m);
             // hatView: the last-step note on the last step, else the "where we are" note on a long job (the copy's own
             // turn so far).
-            let note = if last_step { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&ask, &messages[1..], step, max_steps, &who) };
-            let tools: &[Value] = if last_step && step > 0 { &[] } else { tools };
+            // With the loop helpers off (plainLoop) the copy gets its messages as they are; "last" and "note" switch off
+            // their own parts.
+            let cfg = &self.env.cfg;
+            let note = if loop_help::plain(cfg) {
+                String::new()
+            } else if last_step {
+                if loop_help::off(cfg, "last") { String::new() } else { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) }
+            } else if loop_help::off(cfg, "note") {
+                String::new()
+            } else {
+                prompt::on_track_note(&ask, &messages[1..], step, max_steps, &who)
+            };
+            let tools: &[Value] = if last_step && step > 0 && !loop_help::off(cfg, "last") { &[] } else { tools };
             let mut view = messages.clone();
             if !note.is_empty() {
                 view.push(json!({ "role": "system", "content": note }));
@@ -2113,7 +2201,7 @@ impl Turn<'_> {
             let Some(calls) = calls_of(&reply).cloned() else { break };
             let mut calls = calls;
             let schema = |n: &str| -> Option<Value> { tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone()) };
-            guards::fix_calls(&mut calls, &schema, &tools::all_names(), &mut bounced).map_err(super::Unsupported)?;
+            mend(&self.env.cfg, &mut calls, &schema, &mut bounced)?;
             let offered: Vec<&str> = tools.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
             for c in calls.iter_mut() {
                 let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -2134,7 +2222,7 @@ impl Turn<'_> {
                     None => {
                         let r = self.driver.tool(call, &self.msgs)?;
                         let mut t = r.text.clone();
-                        if !r.whole && !r.hinted && t.starts_with("Error:") {
+                        if !r.whole && !r.hinted && t.starts_with("Error:") && !loop_help::off(&self.env.cfg, "hint") {
                             t.push_str(&guards::error_hint(&name, &t));
                         }
                         (t, r.ok)
@@ -2191,7 +2279,7 @@ impl Turn<'_> {
                 }
             };
         }
-        if think == Think::Off || last_round {
+        if !step_thinking_on(&self.env.cfg) || think == Think::Off || last_round {
             think
         } else if doing {
             Think::Off

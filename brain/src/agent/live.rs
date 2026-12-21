@@ -1703,7 +1703,7 @@ impl Desk {
         let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
             Some(None) => (true, None),
             Some(size) => (false, size),
-            None => (false, Some(flow::low_ctx(cfg))),
+            None => (false, Some(flow::low_ctx_for(cfg, &model))),
         };
         if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
@@ -4349,7 +4349,8 @@ impl Live<'_> {
         let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
-        if run_tools::is_outside(&name) && !text.starts_with("Error:") {
+        // brain-tool-runs.js: outside text is marked unless the loop helpers are off (plainLoop).
+        if run_tools::is_outside(&name) && !text.starts_with("Error:") && !super::loop_help::plain(&env.cfg) {
             // A kept look-up holds its marks already (job-helps.js keepLook keeps the marked text).
             if look_hit.is_none() {
                 text = run_tools::mark_outside(&name, &text);
