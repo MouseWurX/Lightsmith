@@ -9793,17 +9793,12 @@
         }
       ]
     },
-<<<<<<< HEAD
     "receipt-sheet": {
-=======
-    "secrets-off": {
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
       "settings": {
         "userName": "Sam",
         "models": {
           "bob": "qwen3.6:27b"
         },
-<<<<<<< HEAD
         "receipts": true
       },
       "turns": [
@@ -10124,7 +10119,58 @@
       "turns": [
         {
           "text": "Use my portrait workflow for a knight in silver armour.",
-=======
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "landscape",
+                "prompt": "a knight"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight in silver armour"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "workshop_run",
+              "arguments": {
+                "workflow": "portrait",
+                "prompt": "a knight",
+                "reference": "Nobody"
+              }
+            }
+          ]
+        },
+        {
+          "content": "ComfyUI isn't running."
+        }
+      ]
+    },
+    "secrets-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
         "hands": {
           "limits": {
             "secrets": false
@@ -10137,7 +10183,6 @@
       "turns": [
         {
           "text": "What does the .env file in the inn's app folder set?",
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
           "effort": "low"
         }
       ],
@@ -10146,12 +10191,6 @@
           "tool_calls": [
             {
               "id": "call_a",
-<<<<<<< HEAD
-              "name": "workshop_run",
-              "arguments": {
-                "workflow": "landscape",
-                "prompt": "a knight"
-=======
               "name": "read_file",
               "arguments": {
                 "path": "~/inn/app/.env"
@@ -10193,7 +10232,6 @@
               "arguments": {
                 "path": "~/Documents/packing.txt",
                 "content": "socks\nboots\n"
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
@@ -10202,32 +10240,15 @@
           "tool_calls": [
             {
               "id": "call_b",
-<<<<<<< HEAD
-              "name": "workshop_run",
-              "arguments": {
-                "workflow": "portrait",
-                "prompt": "a knight in silver armour"
-=======
               "name": "write_file",
               "arguments": {
                 "path": "~/Documents/packing.txt",
                 "content": "socks\nboots\n"
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
         },
         {
-<<<<<<< HEAD
-          "tool_calls": [
-            {
-              "id": "call_c",
-              "name": "workshop_run",
-              "arguments": {
-                "workflow": "portrait",
-                "prompt": "a knight",
-                "reference": "Nobody"
-=======
           "content": "I didn't change it, as you said no."
         }
       ]
@@ -10292,15 +10313,11 @@
               "arguments": {
                 "path": "~/Documents/packing.txt",
                 "content": "socks\nboots\n"
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
         },
         {
-<<<<<<< HEAD
-          "content": "ComfyUI isn't running."
-=======
           "content": "I'm in quarantine, so I can't change files until you release me."
         }
       ]
@@ -10362,7 +10379,6 @@
         },
         {
           "content": "I couldn't save that: the app is locked."
->>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
         }
       ]
     }
