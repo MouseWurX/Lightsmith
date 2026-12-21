@@ -223,6 +223,50 @@ pub fn saved_key(data_dir: &Path, b: &LockedBox, name: &str) -> String {
     }
 }
 
+/// secret-box.js keepers' labels.
+pub fn box_label(how: &str) -> String {
+    match how {
+        "dpapi" => "Windows (DPAPI, this Windows account only)".into(),
+        "keychain" => "the Mac Keychain".into(),
+        "libsecret" => "the Linux key keeper (Secret Service)".into(),
+        "file" => "a key file only your account can read".into(),
+        "none" => "no key keeper".into(),
+        other => other.into(),
+    }
+}
+
+/// secret-box.js saveKey for the owner: the one writer for a key kept locked (a password, a private calendar link, a
+/// service key). keys.json is written whole, each value locked while Locked secrets is on (the default); an empty value
+/// removes the key. While the switch is on and the box is stuck, nothing is written rather than a secret saved plainly.
+/// Read it back with `saved_key`. `Brain::save_key` calls this with the brain's own box.
+pub fn save_key(cfg: &Value, data_dir: &Path, bx: &LockedBox, name: &str, value: &str) -> Result<(), String> {
+    if !key_name_ok(name) {
+        return Err("A key name is capital letters, digits and _, like HF_TOKEN.".into());
+    }
+    let mut all = load_keys(data_dir);
+    let v = value.trim().to_string();
+    if v.is_empty() {
+        all.remove(name);
+    } else {
+        all.insert(name.into(), Value::String(v));
+    }
+    if cfg.get("lockSecrets") != Some(&Value::Bool(false)) {
+        for (_, x) in all.iter_mut() {
+            if let Value::String(s) = x {
+                if s.is_empty() || is_locked(s) {
+                    continue;
+                }
+                if !bx.ready() {
+                    return Err(format!("The locked box is stuck ({}), so a key can't be saved plainly. Start a new locked box first.", box_label(&bx.how)));
+                }
+                let iv: [u8; 12] = crate::vault::random_bytes(12).try_into().map_err(|_| "no random bytes".to_string())?;
+                *s = bx.seal_with_iv(s, iv).unwrap_or_default();
+            }
+        }
+    }
+    crate::saving::save_json(&data_dir.join("keys.json"), &Value::Object(all), 1).map_err(|e| e.to_string())
+}
+
 /// secret-box.js openCopy: a copy with every secret opened (`all`: every string, as for an app's environment).
 pub fn open_copy(v: &Value, b: &LockedBox, all: bool) -> Value {
     fn walk(v: &mut Value, b: &LockedBox, all: bool, depth: usize) {
@@ -417,5 +461,28 @@ mod tests {
         assert_eq!(unseal(&chat, &[5u8; 32]).as_deref(), Some("[]"));
         assert_eq!(unseal(&chat, &[6u8; 32]), None);
         assert_eq!(unseal(b"[1]", &[6u8; 32]).as_deref(), Some("[1]"));
+    }
+
+    #[test]
+    fn a_key_is_saved_locked_read_back_and_removed() {
+        let d = temp("save-key");
+        let bx = LockedBox::with_key(KEY, "file");
+        let cfg = json!({});
+        save_key(&cfg, &d, &bx, "CALENDAR_LINK_1", "  https://example.invalid/cal.ics ").unwrap();
+        let raw = load_keys(&d);
+        assert!(is_locked(raw["CALENDAR_LINK_1"].as_str().unwrap()), "{raw:?}");
+        assert_eq!(saved_key(&d, &bx, "CALENDAR_LINK_1"), "https://example.invalid/cal.ics");
+        // A stuck box writes nothing rather than a plain secret; an already locked value stays as it is.
+        let stuck = LockedBox::closed("dpapi", true);
+        assert!(save_key(&cfg, &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap_err().contains("stuck"));
+        assert_eq!(key_names(&d), vec!["CALENDAR_LINK_1".to_string()]);
+        // Locked secrets switched off: saved plainly.
+        save_key(&json!({ "lockSecrets": false }), &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap();
+        assert_eq!(load_keys(&d)["EMAIL_PASSWORD"], "made-up");
+        // An empty value removes it; a bad name is refused.
+        save_key(&cfg, &d, &bx, "CALENDAR_LINK_1", "").unwrap();
+        assert!(!load_keys(&d).contains_key("CALENDAR_LINK_1"));
+        assert!(save_key(&cfg, &d, &bx, "bad name", "x").is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

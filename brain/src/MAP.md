@@ -171,6 +171,7 @@ Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false s
 | Where | What |
 |---|---|
 | `vault.rs` | vault.js: the per-home data key, files scrambled with AES-256-GCM (Bob's BOBVAULT1 header), read, write and append that keep a locked file locked and save a new chat or memory file locked while the lock is on, switching every chat and the memory file over, the passcode-wrapped key |
+| `secret_box.rs` `save_key` (and `Brain::save_key`) | The one writer for a key kept locked in keys.json (passwords, private links, service keys from any settings page); read back with `saved_key` |
 | `safety_routes.rs` | POST /api/quarantine/settings, /api/quarantine/release, POST /api/lock (the switches, passcode change, encryption on and off), /api/lock/now, GET and POST /api/secrets (add and remove a key, sealed in the box when Lock secrets is on), POST /api/private-web |
 | `agent/quarantine.rs` | quarantine.js: the watch over one job (a second try after a no, the same failing step, limits pushed, claims with no tool behind them, racing while working without asking, the review's Quarantine line), the card, the refusal for every action while quarantined, release |
 | `agent/run_tools.rs` | The secrets hard limit (off lets the assistant read secret-looking files, never its own keys), remember and forget through the vault |

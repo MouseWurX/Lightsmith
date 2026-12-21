@@ -58,3 +58,11 @@ Not yet checked in the app.
   the job and refused every later action.
 - Neither path is in a recording (none of the cases runs with Skip approvals or waits out the card); unit test
   `carry_on_doubles_the_limits_and_off_watches_nothing` in quarantine.rs covers both.
+
+## The locked-key writer (for other pages)
+
+`Brain::save_key(name, value)` (secret_box.rs `save_key`) is the one writer for a key kept locked in keys.json: an
+e-mail app password, a private calendar link, a service key. It locks the value while Locked secrets is on (the
+default), writes nothing if the box is stuck, and removes the key for an empty value. Read it back with
+`secret_box::saved_key(data_dir, &brain.locked_box(), name)`. POST /api/secrets uses it; the More tools routes (Bob's
+more-tools-routes.js EMAIL_KEY, calendarKey(id), apiKeyName(id)) should too.

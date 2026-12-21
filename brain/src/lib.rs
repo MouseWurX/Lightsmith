@@ -310,6 +310,12 @@ impl Brain {
         self.box_cache.get(&self.home.data_dir, &self.machine, self.outside.as_ref())
     }
 
+    /// Saves a key locked in keys.json (secret_box.rs `save_key`): passwords, private links and service keys from any
+    /// settings page go through here. An empty value removes it. Read back with `secret_box::saved_key`.
+    pub fn save_key(&self, name: &str, value: &str) -> Result<(), String> {
+        secret_box::save_key(&self.cfg(), &self.home.data_dir, &self.locked_box(), name, value)
+    }
+
     /// The chat desk for this home (group "agent"), made on first use. Its jobs run on the brain's own threads.
     /// The model shop's downloads: the list read once as Node reads it at start, then held while this brain runs.
     pub fn shop(&self) -> &shop::Shop {

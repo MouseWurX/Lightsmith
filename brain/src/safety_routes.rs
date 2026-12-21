@@ -344,17 +344,6 @@ pub fn post_lock_now(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- Locked secrets (secret-settings.js)
 
-/// secret-box.js keepers' labels.
-fn box_label(how: &str) -> String {
-    match how {
-        "dpapi" => "Windows (DPAPI, this Windows account only)".into(),
-        "keychain" => "the Mac Keychain".into(),
-        "libsecret" => "the Linux key keeper (Secret Service)".into(),
-        "file" => "a key file only your account can read".into(),
-        "none" => "no key keeper".into(),
-        other => other.into(),
-    }
-}
 
 /// secretsView: the switch, the box, the names of the keys saved (never a key).
 fn secrets_view(b: &Brain) -> Value {
@@ -365,7 +354,7 @@ fn secrets_view(b: &Brain) -> Value {
         "ready": bx.ready(),
         "stuck": bx.stuck,
         "how": bx.how,
-        "label": box_label(&bx.how),
+        "label": crate::secret_box::box_label(&bx.how),
         "keys": crate::secret_box::key_names(&b.home.data_dir),
         "platform": b.machine.platform,
     })
@@ -376,37 +365,6 @@ pub fn get_secrets(b: &Brain, c: &Call) -> Reply {
         return not_here("Locked secrets can only be changed on this computer itself.");
     }
     Reply::ok(secrets_view(b))
-}
-
-/// secret-box.js saveKey for the owner: keys.json written whole, each value locked while Locked secrets is on (a
-/// plain value isn't written while the box is stuck).
-fn save_key(b: &Brain, name: &str, value: &str) -> Result<(), String> {
-    let cfg = b.cfg();
-    let mut all = crate::secret_box::load_keys(&b.home.data_dir);
-    let v = js::trim(value).to_string();
-    if v.is_empty() {
-        all.remove(name);
-    } else {
-        all.insert(name.into(), json!(v));
-    }
-    let lock = cfg.get("lockSecrets") != Some(&Value::Bool(false));
-    let bx = b.locked_box();
-    if lock {
-        for (_, x) in all.iter_mut() {
-            if let Value::String(s) = x {
-                if s.is_empty() || crate::secret_box::is_locked(s) {
-                    continue;
-                }
-                if !bx.ready() {
-                    return Err(format!("The locked box is stuck ({}), so a key can't be saved plainly. Start a new locked box first.", box_label(&bx.how)));
-                }
-                let iv: [u8; 12] = vault::random_bytes(12).try_into().unwrap();
-                *s = bx.seal_with_iv(s, iv).unwrap_or_default();
-            }
-        }
-    }
-    let f = b.home.data_dir.join("keys.json");
-    crate::saving::save_json(&f, &Value::Object(all), 1).map_err(|e| e.to_string())
 }
 
 /// POST /api/secrets { addKey: { name, value } } | { removeKey: name }. Switching the box on or off and starting a new
@@ -434,7 +392,7 @@ pub fn post_secrets(b: &Brain, c: &Call) -> Reply {
         if value.is_empty() || js::len16(&value) > 4000 {
             return fail("Paste the key itself.");
         }
-        if let Err(e) = save_key(b, &name, &value) {
+        if let Err(e) = b.save_key(&name, &value) {
             return fail(&e);
         }
         crate::logbook::log(&cfg, "settings", &format!("locked secrets: saved the key {name}"));
@@ -442,7 +400,7 @@ pub fn post_secrets(b: &Brain, c: &Call) -> Reply {
     if let Some(name) = body.get("removeKey").filter(|v| js::truthy(Some(v))) {
         let name = js::trim(&js::string(Some(name))).to_string();
         if crate::secret_box::key_names(&b.home.data_dir).contains(&name) {
-            if let Err(e) = save_key(b, &name, "") {
+            if let Err(e) = b.save_key(&name, "") {
                 return fail(&e);
             }
             crate::logbook::log(&cfg, "settings", &format!("locked secrets: removed the key {name}"));
