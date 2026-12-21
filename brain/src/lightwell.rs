@@ -164,7 +164,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 for f in &facts {
-                    (&f.id, &f.title, &f.text, &f.patch, &f.source).hash(&mut h);
+                    (&f.id, &f.title, &f.text, &f.patch, &f.source, &f.date).hash(&mut h);
                 }
                 format!("plugin:{:x}", h.finish())
             };
@@ -222,7 +222,7 @@ pub fn plugin_thing(title: &str) -> (String, String) {
 
 fn plugin_rows(f: &crate::knowledge::Fact, pack: &str, thing: String, maker: String) -> Vec<Entry> {
     let scope = if f.patch.is_empty() { String::new() } else { format!("patch {}", f.patch) };
-    let row = |property: &str, value: &str| Entry { thing: thing.clone(), property: property.into(), value: value.into(), scope: scope.clone(), pack: pack.into(), piece: f.id.clone(), source: f.source.clone(), ..Entry::default() };
+    let row = |property: &str, value: &str| Entry { thing: thing.clone(), property: property.into(), value: value.into(), scope: scope.clone(), pack: pack.into(), piece: f.id.clone(), source: if f.date.is_empty() { f.source.clone() } else { format!("{}, read {}", f.source, f.date) }, ..Entry::default() };
     // Sentences: a full stop then a space and a capital letter (so "0.6 SCU" and "1,425 m/s" stay whole).
     let t: Vec<char> = f.text.chars().collect();
     let mut sentences = Vec::new();
@@ -617,7 +617,7 @@ pub fn lookup(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, hops: u
 fn hit_of(r: &Row, score: f32) -> Hit {
     let topic = r.path.split(" > ").next().unwrap_or("").to_string();
     Hit {
-        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.via.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), licence: String::new() },
+        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.via.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), date: String::new(), licence: String::new() },
         pack: r.pack.clone(),
         pack_name: format!("Lightwell: {topic}"),
         kind: "reference".into(),
@@ -730,7 +730,7 @@ mod tests {
 
     #[test]
     fn plugin_facts_become_rows_with_the_crew_rule_kept_whole() {
-        let f = crate::knowledge::Fact { plugin: "star-citizen".into(), id: "ship-aegs-avenger-titan".into(), topic: "ships".into(), title: "Avenger Titan (Aegis Dynamics)".into(), text: "The Avenger Titan is a small light freight ship made by Aegis Dynamics. Career: Transporter. Full crew: 1. A single pilot can fly it. Cargo: 8 SCU. Quantum fuel: 0.6 SCU. Speed: 262 m/s in SCM, 1,425 m/s at most.".into(), patch: "4.10.3".into(), source: "https://api.star-citizen.wiki".into(), licence: String::new() };
+        let f = crate::knowledge::Fact { plugin: "star-citizen".into(), id: "ship-aegs-avenger-titan".into(), topic: "ships".into(), title: "Avenger Titan (Aegis Dynamics)".into(), text: "The Avenger Titan is a small light freight ship made by Aegis Dynamics. Career: Transporter. Full crew: 1. A single pilot can fly it. Cargo: 8 SCU. Quantum fuel: 0.6 SCU. Speed: 262 m/s in SCM, 1,425 m/s at most.".into(), patch: "4.10.3".into(), source: "https://api.star-citizen.wiki".into(), date: String::new(), licence: String::new() };
         let rows = plugin_entries(&f, "plugin-star-citizen");
         let line = |p: &str| rows.iter().find(|e| e.property == p).map(|e| e.value.clone()).unwrap_or_default();
         assert!(rows.iter().all(|e| e.thing == "Avenger Titan" && e.scope == "patch 4.10.3"));
@@ -793,7 +793,7 @@ mod tests {
     }
 
     fn hit(pack: &str, thing: &str, text: &str) -> Hit {
-        Hit { fact: Fact { plugin: pack.into(), id: "f1".into(), topic: thing.into(), title: thing.into(), text: text.into(), patch: String::new(), source: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 1.0 }
+        Hit { fact: Fact { plugin: pack.into(), id: "f1".into(), topic: thing.into(), title: thing.into(), text: text.into(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 1.0 }
     }
 
     fn lines(r: &[(Row, f32)]) -> Vec<String> {
