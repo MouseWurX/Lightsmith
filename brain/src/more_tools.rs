@@ -5,10 +5,10 @@
 //                          | { removeCalendar } | { addApi } | { removeApi } | { removeWatch } | { getPython, ... }
 // Changes only from this computer itself.
 //
-// Not here yet, said in plain words when asked: anything that writes a password, private calendar link or service key
-// into the locked store (that waits on a Rust saveKey, the Safety slice's /api/secrets work), the Settings tests of a
-// calendar, and the one-time downloads (Python for the sandbox, its packages, the spelling word list). The rest
-// saves as Bob saves it.
+// Passwords, private calendar links and service keys go only into the locked store (Brain::save_key), never into the
+// settings; with locked secrets on and no box that opens, the save is refused in words and nothing is written.
+// Not here yet, said in plain words when asked: the Settings test of a calendar and the one-time downloads (Python
+// for the sandbox, its packages, the spelling word list). The rest saves as Bob saves it.
 
 use crate::js::{self, truthy};
 use crate::{Brain, Call, Reply};
@@ -295,9 +295,6 @@ pub fn get(b: &Brain, _c: &Call) -> Reply {
     Reply::ok(view(&b.cfg(), &b.machine, Map::new()))
 }
 
-/// What waits on the locked store's writer (Bob's saveKey), said plainly.
-const NO_KEY_WRITE: &str = "Saving a password, private link or key from here isn't in Lightsmith yet. Nothing was saved.";
-
 /// POST /api/more-tools.
 pub fn post(b: &Brain, c: &Call) -> Reply {
     if !c.local {
@@ -337,9 +334,13 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
                 let cur = more_tools(&b.cfg());
                 let pick = |k: &str, from: &str| e.get(k).filter(|v| !v.is_null()).cloned().unwrap_or_else(|| cur[from].clone());
                 save(json!({ "emailHost": pick("host", "emailHost"), "emailPort": pick("port", "emailPort"), "emailUser": pick("user", "emailUser"), "emailFolder": pick("folder", "emailFolder") }))?;
-                let typed = e.get("password").and_then(Value::as_str).is_some_and(|p| !js::trim(p).is_empty());
-                if typed || e.get("forgetPassword") == Some(&json!(true)) {
-                    return Err(NO_KEY_WRITE.into());
+                if let Some(p) = e.get("password").and_then(Value::as_str).filter(|p| !js::trim(p).is_empty()) {
+                    b.save_key(EMAIL_KEY, js::trim(p))?;
+                    log("email app password saved (locked)");
+                }
+                if e.get("forgetPassword") == Some(&json!(true)) {
+                    b.save_key(EMAIL_KEY, "")?;
+                    log("email app password removed");
                 }
             }
         }
@@ -365,10 +366,18 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
                 if clean_base(&link).is_empty() {
                     return Err("A calendar link starts with https:// or webcal://.".into());
                 }
-                return Err(NO_KEY_WRITE.into());
             }
+            let id = new_id();
             let mut list = m["calendars"].as_array().cloned().unwrap_or_default();
-            list.push(json!({ "id": new_id(), "name": cal.get("name").cloned().unwrap_or(Value::Null), "kind": "file", "file": js::string(cal.get("file")) }));
+            if truthy(cal.get("file")) {
+                list.push(json!({ "id": id, "name": cal.get("name").cloned().unwrap_or(Value::Null), "kind": "file", "file": js::string(cal.get("file")) }));
+            } else {
+                let link = js::trim(&js::string_or_empty(cal.get("link"))).to_string();
+                let low = link.to_ascii_lowercase();
+                let link = if low.starts_with("webcal://") || low.starts_with("webcals://") { format!("https://{}", link.split_once("://").map(|x| x.1).unwrap_or("")) } else { link };
+                b.save_key(&calendar_key(&id), &link)?;
+                list.push(json!({ "id": id, "name": cal.get("name").cloned().unwrap_or(Value::Null), "kind": "link" }));
+            }
             save(json!({ "calendars": list }))?;
             let name = Some(js::string_or_empty(cal.get("name").filter(|n| truthy(Some(n))))).filter(|n| !n.is_empty()).unwrap_or_else(|| "Calendar".into());
             log(&format!("calendar \"{}\" added", js::slice(&name, 40)));
@@ -376,6 +385,7 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
         if let Some(id) = bd.get("removeCalendar").filter(|v| truthy(Some(v))) {
             let list: Vec<Value> = more_tools(&b.cfg())["calendars"].as_array().into_iter().flatten().filter(|c| &c["id"] != id).cloned().collect();
             save(json!({ "calendars": list }))?;
+            let _ = b.save_key(&calendar_key(&js::string(Some(id))), "");
             crate::agent::calendar::forget(&js::string(Some(id)));
         }
         if bd.get("testCalendar").is_some_and(|v| truthy(Some(v))) {
@@ -391,7 +401,8 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
                 return Err("The address must start with https:// (http only for this computer itself).".into());
             }
             let had = list.len();
-            list.push(json!({ "id": new_id(), "name": a.get("name"), "base": a.get("base"), "header": a.get("header"), "prefix": a.get("prefix") }));
+            let id = new_id();
+            list.push(json!({ "id": id, "name": a.get("name"), "base": a.get("base"), "header": a.get("header"), "prefix": a.get("prefix") }));
             let next = clean_more_tools(Some(&json!({ "apis": list })));
             let apis = next["apis"].as_array().cloned().unwrap_or_default();
             if apis.len() == had {
@@ -401,15 +412,17 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
             if apis.iter().take(had).any(|x| js::string_or_empty(x.get("name")).to_lowercase() == want) {
                 return Err("There's already a service with that name.".into());
             }
-            if a.get("key").and_then(Value::as_str).is_some_and(|k| !js::trim(k).is_empty()) {
-                return Err(NO_KEY_WRITE.into());
+            let key = a.get("key").and_then(Value::as_str).map(js::trim).filter(|k| !k.is_empty());
+            if let Some(k) = key {
+                b.save_key(&api_key_name(&id), k)?;
             }
             save(json!({ "apis": apis }))?;
-            log(&format!("web service \"{}\" added", js::slice(&js::string_or_empty(a.get("name")), 40)));
+            log(&format!("web service \"{}\" added{}", js::slice(&js::string_or_empty(a.get("name")), 40), if key.is_some() { " (key locked)" } else { "" }));
         }
         if let Some(id) = bd.get("removeApi").filter(|v| truthy(Some(v))) {
             let list: Vec<Value> = more_tools(&b.cfg())["apis"].as_array().into_iter().flatten().filter(|x| &x["id"] != id).cloned().collect();
             save(json!({ "apis": list }))?;
+            let _ = b.save_key(&api_key_name(&js::string(Some(id))), "");
         }
         if let Some(id) = bd.get("removeWatch").filter(|v| truthy(Some(v))) {
             let cfg = b.cfg();
@@ -472,6 +485,33 @@ mod tests {
     }
 
     #[test]
+    fn passwords_links_and_keys_go_to_the_key_store_only() {
+        let (root, b) = brain("keys");
+        // Locked secrets switched off: the key store keeps them as they are (still never in the settings).
+        std::fs::write(root.join("config.json"), json!({ "lockSecrets": false }).to_string()).unwrap();
+        let r = post(&b, &Call::post("/api/more-tools", json!({ "email": { "host": "imap.example.com", "password": " made-up " } })));
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert_eq!(r.body["emailPasswordSaved"], true);
+        let r = post(&b, &Call::post("/api/more-tools", json!({ "addCalendar": { "name": "Team", "link": "webcal://cal.example/x.ics" } })));
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert_eq!((r.body["calendars"][0]["kind"].as_str(), r.body["calendars"][0]["linkSaved"].as_bool()), (Some("link"), Some(true)));
+        let cal = r.body["calendars"][0]["id"].as_str().unwrap().to_string();
+        let r = post(&b, &Call::post("/api/more-tools", json!({ "addApi": { "name": "Weather", "base": "https://w.example", "key": "made-up-key" } })));
+        assert_eq!(r.body["apis"][0]["keySaved"], true);
+        let api = r.body["apis"][0]["id"].as_str().unwrap().to_string();
+        let keys: Value = serde_json::from_str(&std::fs::read_to_string(root.join("home/inn/bob/keys.json")).unwrap()).unwrap();
+        assert_eq!(keys[EMAIL_KEY], "made-up");
+        assert_eq!(keys[calendar_key(&cal)], "https://cal.example/x.ics");
+        assert_eq!(keys[api_key_name(&api)], "made-up-key");
+        let settings = std::fs::read_to_string(root.join("home/inn/bob/settings.json")).unwrap_or_default() + &std::fs::read_to_string(root.join("config.json")).unwrap();
+        assert!(!settings.contains("made-up") && !settings.contains("cal.example"), "never in the settings");
+        post(&b, &Call::post("/api/more-tools", json!({ "removeCalendar": cal, "removeApi": api, "email": { "forgetPassword": true } })));
+        let keys: Value = serde_json::from_str(&std::fs::read_to_string(root.join("home/inn/bob/keys.json")).unwrap()).unwrap();
+        assert_eq!(keys, json!({}), "removing them takes their keys away");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn switches_save_and_keys_are_never_written_or_shown() {
         let (root, b) = brain("post");
         let r = post(&b, &Call::post("/api/more-tools", json!({ "set": { "email": true, "nope": true, "charts": "yes" } })));
@@ -481,12 +521,15 @@ mod tests {
         assert_eq!(sw(&r, "charts"), false);
         assert_eq!(b.cfg()["moreTools"]["email"], true);
         assert!(r.body["switches"][0]["label"].as_str().unwrap().starts_with("Let Lightsmith "));
+        // Locked secrets on (the default) and no box here: refused in words, the password written nowhere.
         let r = post(&b, &Call::post("/api/more-tools", json!({ "email": { "host": "imap.example.com", "user": "me", "password": "made-up" } })));
         assert_eq!(r.status, 400);
-        assert_eq!(r.body["error"], NO_KEY_WRITE);
+        assert!(r.body["error"].as_str().is_some_and(|e| !e.is_empty()), "{}", r.body);
         assert_eq!(r.body["emailHost"], "imap.example.com", "the account details are kept");
         assert_eq!(r.body["emailPasswordSaved"], false);
-        let all = std::fs::read_to_string(root.join("home/inn/bob/settings.json")).unwrap_or_default() + &std::fs::read_to_string(root.join("config.json")).unwrap();
+        let all = std::fs::read_to_string(root.join("home/inn/bob/settings.json")).unwrap_or_default()
+            + &std::fs::read_to_string(root.join("config.json")).unwrap()
+            + &std::fs::read_to_string(root.join("home/inn/bob/keys.json")).unwrap_or_default();
         assert!(!all.contains("made-up"), "the password is never written down");
         let r = post(&b, &Call::post("/api/more-tools", json!({ "addApi": { "name": "Weather", "base": "https://w.example" } })));
         assert_eq!(r.status, 200, "{}", r.body);
