@@ -12,8 +12,9 @@
     "knowledge/ships.jsonl",
     "knowledge/items.jsonl",
     "knowledge/crafting.jsonl",
-    "knowledge/missions.jsonl"
+    "knowledge/missions.jsonl",
+    "knowledge/locations.jsonl"
   ],
-  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship, item, crafting and mission facts for lookup. The game runs on Windows.",
+  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship, item, crafting, mission and location facts for lookup. The game runs on Windows.",
   "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship and item numbers from the Star Citizen Wiki API; shop prices reported to UEX (uexcorp.space), via that API. Crafting and mission facts read from the game files of the player's own install."
 }

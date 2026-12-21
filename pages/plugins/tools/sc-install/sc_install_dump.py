@@ -1,7 +1,8 @@
 """Copy the game-data records TACCO's facts are built from out of the local Star Citizen install (read-only).
 
 Writes dump/<folder>.jsonl.gz next to this file, one record a line ({"name", "file", "data"}), for the record folders
-in FOLDERS (items, crafting, missions, contracts, mining, star map, shops, factions and reputation), plus
+in FOLDERS (items, ammunition, ships and vehicles, characters and creatures, crafting, missions, contracts,
+mining, star map, shops, factions and reputation), plus
 dump/global.ini.gz (the English names) and dump/meta.json (game version, counts). Records only, never textures,
 models or sounds. Nothing under the game folder is written. The dump stays on this computer and in the project's own
 files; it is read to write facts, never published.
@@ -22,7 +23,9 @@ import sc_install_rows as rows  # noqa: E402
 ROOT = "libs/foundry/records/"
 FOLDERS = ["entities/scitem", "entities/mineable", "entities/commodities", "crafting", "missionbroker", "missiondata",
            "missiongiver", "missiontype", "contracts", "harvestable", "mining", "resourcetypedatabase", "starmap",
-           "starmapamenitytypes", "scitemmanufacturer", "factions", "reputation", "loadoutkits/shoploadouts"]
+           "starmapamenitytypes", "scitemmanufacturer", "factions", "reputation", "loadoutkits", "ammoparams",
+           "entities/spaceships", "entities/groundvehicles", "entities/entityspawners", "actor/actors", "character",
+           "creatures", "aiprofile", "instancedinterior", "damage", "inventorycontainers"]
 SKIP = ("scitemmanufacturer/paintcolorlogos", "missionbroker/testmissions")
 
 
