@@ -152,7 +152,7 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 - Sessions (Art, Coding, Office, Gaming) and Quick answers on CPU: Low effort chats on the session's brain
   (flow.rs `Turn::model`, status::model_for), on the processor where the session says (live.rs `Link::ensure_on`);
   Medium and up draft on Deep thinking when picked. Gaming holds pictures, video, music and Medium-and-up jobs in
-  Tasks, and every job when no Gaming brain is set (live.rs `waits_for_gaming`). Quick's link hand-off isn't ported.
+  Tasks, and every job when no Gaming brain is set (live.rs `waits_for_gaming`). With Quick answers on CPU, a Low message with a link (or about a link from earlier) goes to the main brain instead, with Web search on, and says so ("This one has a link in it, so the main brain takes it (loading it, about N seconds)."; flow.rs `link_main`, `Driver::load_secs`, `Link::estimate`); recorded as quick-cpu and quick-cpu-link. The wake after a job says "Waking up..." for a processor brain too when it isn't held.
 - Learn how-tos (agent/howtos.rs, setting Learn procedures, on by default here where Bob has it off; owner rule of 8 Dec): save_howto, my_howtos, the card
   after a job (an approval card with `howto: true`, answered through POST /api/approve; POST /api/howtos/answer, edit
   and delete as in Node), and a matched how-to in the turn note. Tightened on purpose, because Bob's how-tos came back

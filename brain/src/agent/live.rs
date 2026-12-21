@@ -71,6 +71,10 @@ pub trait Link: Send + Sync {
     }
     /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
     fn unload_all(&self) {}
+    /// About how many seconds loading `model` on the main server takes (llamacpp.js estimateLoad), when known.
+    fn estimate(&self, _model: &str) -> Option<u64> {
+        None
+    }
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -149,6 +153,9 @@ impl Link for EngineLink {
     }
     fn engine_notes(&self) -> Vec<String> {
         self.engines.main.take_notes()
+    }
+    fn estimate(&self, model: &str) -> Option<u64> {
+        Some(self.engines.main.estimate_load(&self.cfg, model))
     }
     fn unload_all(&self) {
         self.engines.main.stop();
@@ -1925,8 +1932,10 @@ impl Desk {
             None => (false, flow::session_low_ctx(cfg, &model)),
         };
         let ctx = flow::picked_ctx(cfg, &model).or(ctx);
-        if !keep && (cpu || !link.loaded(&model, ctx)) {
-            if !cpu {
+        let loaded = link.loaded(&model, ctx);
+        if !keep && (cpu || !loaded) {
+            // "Waking up..." only when the brain isn't held already (a processor brain is asked for again either way).
+            if !loaded {
                 self.set_state("waking", "Waking up...", Some(json!(model)), None);
                 self.inner.bus.send(json!({ "type": "brain" }));
             }
@@ -3917,6 +3926,9 @@ impl Driver for Live<'_> {
         }
     }
 
+    fn load_secs(&self, model: &str) -> Option<u64> {
+        self.link.estimate(model)
+    }
     fn holds(&self, model: &str) -> bool {
         self.link.current().is_some_and(|(m, _)| m == model) || self.link.beside_current().is_some_and(|m| m == model)
     }

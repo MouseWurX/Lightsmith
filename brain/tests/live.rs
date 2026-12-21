@@ -565,6 +565,9 @@ impl Link for FakeLink {
     fn drop_beside(&self) -> Option<String> {
         self.beside.lock().unwrap().take().map(|(m, _)| m)
     }
+    fn estimate(&self, model: &str) -> Option<u64> {
+        Some(if self.seen.lock().unwrap().iter().any(|m| m == model) { 1 } else { self.secs })
+    }
     fn port(&self) -> u16 {
         self.port
     }

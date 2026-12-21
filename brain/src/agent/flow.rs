@@ -414,6 +414,10 @@ pub trait Driver {
     fn holds(&self, _model: &str) -> bool {
         false
     }
+    /// About how many seconds loading `model` takes (llamacpp.js estimateLoad), when the engine can say.
+    fn load_secs(&self, _model: &str) -> Option<u64> {
+        None
+    }
     /// The tool groups this chat used in its last few messages (brain.stickyGroups).
     fn sticky(&self) -> Vec<String> {
         Vec::new()
@@ -506,6 +510,8 @@ pub struct Turn<'a> {
     moot_gates: Vec<MootRound>,
     /// The user quarantined the assistant after the review flagged it (moot.js held): no fix rounds.
     held: bool,
+    /// Quick answers on CPU: a message with a link goes to the main brain instead (brain-run-on.js, 1.5.69).
+    link_main: Option<String>,
 }
 
 /// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
@@ -809,7 +815,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
         driver.event(json!({ "type": "announce", "text": BORROW_HERE }));
     }
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false, link_main: None };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -890,6 +896,9 @@ impl Turn<'_> {
         // Coding, Office, Gaming); Medium and up draft on the big brain (moot.js draftBrain: Deep thinking if one is
         // picked, else the main brain).
         let cfg = &self.env.cfg;
+        if let Some(m) = self.link_main.as_ref().filter(|_| self.effort == Effort::Low) {
+            return Ok(m.clone());
+        }
         let picked = if self.effort == Effort::Low {
             crate::status::model_for(cfg, "bob").0
         } else if !is_true(cfg, "/oneBrain") && !is_true(cfg, "/soloEffort") {
@@ -1081,6 +1090,22 @@ impl Turn<'_> {
             ctx.calls_seen = std::mem::take(&mut self.solo_seen);
             if again {
                 ctx.actions = self.solo_actions.clone();
+            }
+        }
+        // 1.5.69: with Quick answers on CPU, Low chat runs on the small Quick brain, which is poor at reading web pages. A
+        // message with a link in it (or one about a link from earlier) goes to the main brain instead, in the Normal
+        // session, with Web search on. A load costs time, so the line says how long when the main brain isn't held.
+        if !again && self.effort == Effort::Low && self.link_main.is_none() && is_true(&self.env.cfg, "/quickOnCpu") && crate::status::current_session(&self.env.cfg)["id"] == "normal" && run_tools::web_on(&self.env.cfg) && !tools::off_tools(self.env)?.contains("fetch_page") {
+            let turn_start = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+            let quick = self.model()?;
+            let mut cfg = self.env.cfg.clone();
+            cfg["quickOnCpu"] = json!(false);
+            let (main, _, _) = crate::status::model_for(&cfg, "bob");
+            if facts::link_turn(&self.text, &self.msgs[..turn_start]) && !main.is_empty() && !crate::status::same_model(&main, &quick) {
+                let held = self.driver.holds(&main);
+                let how = if held { String::new() } else { match self.driver.load_secs(&main) { Some(s) => format!(" (loading it, about {s} seconds)"), None => " (loading it)".into() } };
+                self.driver.event(json!({ "type": "announce", "text": format!("This one has a link in it, so the main brain takes it{how}.") }));
+                self.link_main = Some(main);
             }
         }
         // 1.5.60 and 1.5.65: a link in the message (or, for "that page", the newest one in the last few messages), with
