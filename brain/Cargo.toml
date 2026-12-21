@@ -92,3 +92,9 @@ harness = false
 [[test]]
 name = "lab_survey"
 harness = false
+
+# The Forge console's test is its own fake Node (the Forge among its scripts) and fake model server (see it), so it
+# runs without libtest.
+[[test]]
+name = "lab_console"
+harness = false

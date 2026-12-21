@@ -142,7 +142,7 @@ fn run_file(cfg: &Value, id: &str) -> PathBuf {
 }
 
 /// startRun: a run's record, state "running" (neither of these steps has a smoke test).
-fn start_run(cfg: &Value, step: &str, settings: &Value, inputs: &[(String, PathBuf)], pipeline: &str, pipeline_step: Option<usize>, now: f64) -> Result<Value, String> {
+pub(crate) fn start_run(cfg: &Value, step: &str, settings: &Value, inputs: &[(String, PathBuf)], pipeline: &str, pipeline_step: Option<usize>, now: f64) -> Result<Value, String> {
     let s = step_by_id(Some(&json!(step))).ok_or("There's no step by that name.")?;
     let stamp: String = js::iso_time(now).replace(['-', ':'], "");
     let stamp = stamp.split('.').next().unwrap_or("").to_string();

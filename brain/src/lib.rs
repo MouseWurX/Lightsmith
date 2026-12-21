@@ -57,6 +57,9 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_cut;
+pub mod lab_console;
+pub mod lab_console_relay;
+pub mod lab_console_rent;
 pub mod lab_gguf;
 pub mod lab_guard;
 pub mod lab_hf;
@@ -588,6 +591,30 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
+    // The Forge console (lab_console.rs, its relay lab_console_relay.rs, its rentals lab_console_rent.rs), cut-over with
+    // the Lab's jobs: the record, the model loaded here, the relay, the running command and the Chat are held by the
+    // Lab in memory, as Node holds them. Reading is open to any device (paths hidden); everything else is this
+    // computer only. Nothing here rents: Open rental writes a plan and hands back the purchase card.
+    Route { group: "lab-jobs", method: "GET", path: "/api/lab/console", handle: lab_console::get_view },
+    Route { group: "lab-jobs", method: "GET", path: "/api/lab/console/choices", handle: lab_console::get_choices },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/allow", handle: lab_console::post_allow },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/send", handle: lab_console::post_send },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/stop", handle: lab_console::post_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/setup", handle: lab_console::post_setup },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/newchat", handle: lab_console::post_newchat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/answer", handle: lab_console::post_answer },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/tojob", handle: lab_console::post_tojob },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/load", handle: lab_console::post_load },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/plan", handle: lab_console::post_rental_plan },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/end", handle: lab_console::post_rental_end },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rentals", handle: lab_console::post_rentals },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/takeover", handle: lab_console::post_takeover },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/endpod", handle: lab_console::post_endpod },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/usebob", handle: lab_console::post_usebob },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/decide", handle: lab_console::post_decide },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/hold", handle: lab_console::post_hold },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/clear", handle: lab_console::post_clear },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/button", handle: lab_console::post_button },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
     // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and

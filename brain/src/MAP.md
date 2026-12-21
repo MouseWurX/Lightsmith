@@ -37,6 +37,9 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
 | `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
 | `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
+| `lab_console.rs` | The Forge console (GET/POST /api/lab/console/*): the record, commands from the model-lab folder as word lists, a model loaded here, the Chat, buttons, logs followed, STOP |
+| `lab_console_relay.rs` | The console's relay on 127.0.0.1: every request and reply to the model server on the record, Hold each request, chat replies into the Chat |
+| `lab_console_rent.rs` | The console's rentals: Open rental's plan (never rents), rented GPUs looked for, taken over and ended by pod id |
 | `forge_ways.rs` | The four rented ways (fold experts, blend two, stitch as experts, fewer experts): ready when the Forge has the step; their plan fields and the purchase card's gate; the rental watchdog's files read back (GET /api/lab/forge/watchdog). Handoff: [docs/handoffs/forge-ways.md](../../docs/handoffs/forge-ways.md) |
 | `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
 | `lab_guard.rs` | Guard rails practice, Save as lesson |
