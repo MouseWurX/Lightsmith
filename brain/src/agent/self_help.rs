@@ -251,7 +251,7 @@ pub fn settings_now(cfg: &Value) -> String {
     [
         format!("Web search: {}", on_off(t("/webSearch"))),
         format!("Learn how-tos: {}", on_off(nf("/howtos"))),
-        format!("Edit his own messages: {}", on_off(t("/editOwn"))),
+        format!("Edit his own messages: {}", on_off(super::quick::edit_own_on(cfg))),
         format!("Try again, Edit and Delete: {}", on_off(nf("/chatRedo"))),
         format!("Reply between steps: {}", on_off(nf("/answerMidJob"))),
         format!("Stop and wait words: {}", on_off(nf("/stopWords"))),
@@ -259,7 +259,7 @@ pub fn settings_now(cfg: &Value) -> String {
         format!("Funny status line: {}", on_off(nf("/statusJokes"))),
         format!("Patches tells the steps: {}", on_off(nf("/patchesSteps"))),
         format!("GUPPI's notes in the chat: {}", on_off(nf("/guppiNotes"))),
-        format!("Quick brain sees the job: {}", on_off(t("/quickSeesJob"))),
+        format!("Quick brain sees the job: {}", on_off(cfg.get("quickSeesJob") != Some(&Value::Bool(false)))),
         format!(
             "Engine extras (Speed & memory): Reading speed: {}; MTP for everyday brains: {}; Lock brain memory: {}; GUPPI fits his working memory to the card: {}; Hot experts on the card: {}{hot_gb}; Prompt-lookup decoding: {}; Preload the next brain: {}; Laptop mode: {}; Auto-test a new GPU: {}; Speed history: {}; Engine update notes (Engines): {}; Chat memory type picked for {mem_types} brain(s), the rest Standard",
             or("/readingSpeed", "normal"),
@@ -362,9 +362,14 @@ mod tests {
         let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap().replace("\r\n", "\n")).unwrap();
         let mut n = 0;
         for c in g["settings"].as_array().unwrap() {
-            // Learn how-tos is on by default here, off in Bob (howtos.rs on).
+            // Bob's defaults for the switches Lightsmith turns on when unset (quick.rs; Learn how-tos, howtos.rs on).
+            let mut cfg = c["cfg"].clone();
+            if let Some(o) = cfg.as_object_mut() {
+                o.entry("editOwn").or_insert(serde_json::json!(false));
+                o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+            }
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["now"].as_str().unwrap()) } else { c["now"].as_str().unwrap().to_string() };
-            let (want, got) = (want.as_str(), settings_now(&c["cfg"]));
+            let (want, got) = (want.as_str(), settings_now(&cfg));
             for (i, (w, o)) in want.lines().zip(got.lines()).enumerate() {
                 assert_eq!(w, o, "settings {n}, line {i}");
             }
@@ -372,8 +377,13 @@ mod tests {
             n += 1;
         }
         for c in g["help"].as_array().unwrap() {
+            let mut cfg = c["cfg"].clone();
+            if let Some(o) = cfg.as_object_mut() {
+                o.entry("editOwn").or_insert(serde_json::json!(false));
+                o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+            }
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["answer"].as_str().unwrap()) } else { c["answer"].as_str().unwrap().to_string() };
-            assert_eq!(want, bob_help(&c["cfg"], c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
+            assert_eq!(want, bob_help(&cfg, c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
             n += 1;
         }
         assert!(n > 10);

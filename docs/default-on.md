@@ -81,6 +81,11 @@ Removed with the plain wording change.
 
 Comments on the avatar (`lookComments`), Plain status messages (`statusJokes`), Presets (`chatPresets`)
 
+## Done since
+
+- Edit his own messages (`editOwn`) and Quick brain sees the job (`quickSeesJob`) read as on when unset (Rust brain,
+  slice 4, docs/handoffs/quick-brain.md).
+
 ## Next steps
 
 1. Settings marked "Turn on": the window writes them on at start where settings.json has no value of its own, so a

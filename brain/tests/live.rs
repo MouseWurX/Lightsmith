@@ -696,8 +696,11 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
         if let Some(o) = m.as_object_mut() {
             o.remove("speed");
         }
-        if m.get("at").is_some() {
-            m["at"] = json!(0);
+        // Edit his own messages: when a message was changed is the computer's clock too.
+        for k in ["at", "edited"] {
+            if m.get(k).is_some() {
+                m[k] = json!(0);
+            }
         }
         if let Some(v) = m.get("id").cloned() {
             m["id"] = ids.of(&v);
@@ -847,7 +850,10 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
         .flatten()
         .map(|r| {
             // clan.json is Bob's roll of pun names for his copies, which Lightsmith doesn't keep (prompt.rs Hat::label).
-            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).map(|f| {
+            // Bob's ledger saves the queue a second after a look-only step (saveQueueSoon); that timer runs inside the
+            // step's own async context, so a step slower than a second shows the queue as the look's change. Nothing
+            // was changed by the look, and Lightsmith saves the queue at once only for steps that change things.
+            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).filter(|f| !(f["file"].as_str().unwrap_or("").ends_with("/queue.json") && lightsmith_brain::agent::handoff::read_only(f["tool"].as_str().unwrap_or("")))).map(|f| {
                 let mut f = f.clone();
                 // A routine's run is saved under the clock and a random id, and the routines' state holds times:
                 // named and kept as "set".
@@ -871,6 +877,7 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             }).collect();
             json!({ "sessionId": r["sessionId"], "ask": turn_of(r["askId"].as_str().unwrap_or(""), turns, false), "job": turn_of(r["jobId"].as_str().unwrap_or(""), turns, true), "files": files })
         })
+        .filter(|r| r["files"].as_array().is_some_and(|f| !f.is_empty()))
         .collect();
     out.sort_by_key(|v| v["ask"].to_string());
     Value::Array(out)

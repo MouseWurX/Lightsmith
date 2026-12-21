@@ -46,6 +46,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [models-engine-leftovers.md](docs/handoffs/models-engine-leftovers.md): finding and adding models, models of your own, gated and ACE-Step downloads, hot experts, step fit and the second brain's place in the Rust brain.
 - [lab-routes-rust.md](docs/handoffs/lab-routes-rust.md): the last Lab routes still in Node, ported to the Rust brain (slice 13: Lessons, My Lab's extras, fNRI, Best answers; Teach it and the writer; the Forge console).
 - [harness-computer-routes.md](docs/handoffs/harness-computer-routes.md): harness, crash, quiet, guest, everyday writes, users, check-ins and backup settings routes in the Rust brain (slice 10).
+- [quick-brain.md](docs/handoffs/quick-brain.md): Edit his own messages, Quick follow-ups and Quick brain sees the job in the Rust brain.
 - [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).

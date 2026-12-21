@@ -61,6 +61,7 @@ pub mod workshop_list;
 pub mod workshop_run;
 pub mod prompt;
 pub mod quarantine;
+pub mod quick;
 pub mod remote;
 pub mod request;
 pub mod routines_hand;
@@ -323,13 +324,11 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Low effort (flow.rs Turn::model), on the processor where the session says (live.rs reply, Link::ensure_on);
         // Gaming's bigger jobs wait in Tasks (live.rs waits_for_gaming). Quick's hand-off of a link to the main brain
         // is not ported.
-        (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
         (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/editOwn"), "Edit his own messages"),
-        (on("/quickSeesJob"), "Quick brain sees the job"),
+        // Edit his own messages, Quick follow-ups in long chats and Quick brain sees the job are ported (quick.rs).
         // More tools: the switches only change which tools are offered (tools.rs); "Check done when nothing was found"
         // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),

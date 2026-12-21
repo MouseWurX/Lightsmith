@@ -346,10 +346,21 @@ pub trait Driver {
     fn time_check(&mut self) -> Built<bool> {
         Ok(false)
     }
-    /// Jobs, Steer mid-job: the notes typed in this job's chat since its last step, taken once.
-    fn take_notes(&mut self) -> Vec<String> {
+    /// Jobs, Steer mid-job, and Quick brain sees the job: the notes for this job since its last step, taken once, and
+    /// whether every one was typed in its chat (not passed along by the app for the Quick brain).
+    fn take_notes(&mut self) -> (Vec<String>, bool) {
+        (Vec::new(), true)
+    }
+    /// The clock, for the time an edited message was changed (Date.now()).
+    fn now_ms(&self) -> i64 {
+        0
+    }
+    /// Quick follow-ups in long chats: every tool group this chat was offered so far (brain.steadyGroups).
+    fn steady(&self) -> Vec<String> {
         Vec::new()
     }
+    /// keepSteady: the groups offered at this step join the chat's list.
+    fn keep_steady(&mut self, _loaded: &[String]) {}
     /// Notes are waiting for this job.
     fn notes_waiting(&self) -> bool {
         false
@@ -1113,7 +1124,17 @@ impl Turn<'_> {
         let asked_ctx = picked_ctx(&env.cfg, &model).or(asked_ctx);
         // brain-asking.js fitCtx: never more than the brain file says it holds.
         let asked_ctx = fit_ctx(env, asked_ctx);
-        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
+        // Quick follow-ups in long chats (quick.rs): every group this chat was offered stays, after the sticky ones.
+        let follow_ups = super::quick::follow_ups_on(&env.cfg);
+        let mut kept = self.driver.sticky();
+        if follow_ups {
+            for g in self.driver.steady() {
+                if !kept.contains(&g) {
+                    kept.push(g);
+                }
+            }
+        }
+        ctx.groups = Some(Groups::start(env, &self.text, family, &kept)?.with_run_code(env).with_lab(env).with_find_files(env));
         // 1.5.94: an edit needs make_image at hand (added only where this computer has the pictures group).
         if self.wants_edit {
             ctx.groups.as_mut().expect("groups are set").add("pictures");
@@ -1172,15 +1193,24 @@ impl Turn<'_> {
                     self.driver.event(json!({ "type": "announce", "text": format!("(I stopped using tools: this chat's {m}-step limit was reached. Here's what I have.)") }));
                 }
             }
+            // Quick follow-ups: the groups in one fixed order (toolbox.js inGroupOrder), whatever order they came in.
+            if follow_ups {
+                let g = ctx.groups.as_mut().expect("groups are set");
+                let order = g.ids();
+                g.loaded.sort_by_key(|id| order.iter().position(|o| o == id).unwrap_or(usize::MAX));
+            }
             let groups = ctx.groups.clone().expect("groups are set");
             let mut tools = if ctx.no_tools || ctx.quiet { Vec::new() } else { groups.front_desk_tools(env)? };
             if plan_step {
                 tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
             }
+            if follow_ups {
+                self.driver.keep_steady(&groups.loaded);
+            }
             // The job reads the notes typed in its chat at the start of each step, and its chat says so (readNotes).
-            let notes = self.driver.take_notes();
+            let (notes, typed) = self.driver.take_notes();
             if !notes.is_empty() {
-                self.msgs.push(hidden(&super::job_helps::note_for_big(&notes, &who)));
+                self.msgs.push(hidden(&super::job_helps::note_for_big(&notes, &who, typed)));
                 self.driver.event(json!({ "type": "announce", "text": super::job_helps::note_got_line(&notes) }));
             }
             // 1.5.66 and 1.5.206: Bob's own one more go, on a long coder brain (or with loopHelpOn "think", for the loop
@@ -1238,7 +1268,8 @@ impl Turn<'_> {
                 if !env.recalled.is_empty() {
                     note_text = format!("{note_text}\n\n{}", env.recalled);
                 }
-                messages.extend(meanwhile_near(view, &note_text));
+                // Quick follow-ups: the note goes just after the latest message (brain-words.js noteAfterAsk).
+                messages.extend(if follow_ups { super::quick::note_after_ask(view, &note_text) } else { meanwhile_near(view, &note_text) });
                 messages
             };
             self.driver.quiet(ctx.quiet);
@@ -1513,8 +1544,8 @@ impl Turn<'_> {
         // A note came while the answer was written: it goes in once more, and the job says what changes (noteAfterAnswer).
         if !ctx.note_redo && self.driver.notes_waiting() {
             ctx.note_redo = true;
-            let notes = self.driver.take_notes();
-            self.msgs.push(hidden(&super::job_helps::note_after_answer(&notes, &who)));
+            let (notes, typed) = self.driver.take_notes();
+            self.msgs.push(hidden(&super::job_helps::note_after_answer(&notes, &who, typed)));
             self.driver.event(json!({ "type": "announce", "text": super::job_helps::note_got_line(&notes) }));
             return Ok(Next::Again);
         }
@@ -1840,6 +1871,7 @@ impl Turn<'_> {
                     Some(r) => r,
                     None if name == "ask_specialist" => self.ask_specialist(ctx, call)?,
                     None if name == "work_on_repo" => self.work_on_repo(call)?,
+                    None if name == "edit_my_message" => self.edit_own(call)?,
                     None => self.run_tool(ctx, call)?,
                 };
                 if res.ends_turn {
@@ -2028,6 +2060,29 @@ impl Turn<'_> {
         let ok = !text.starts_with("Error:");
         self.driver.own_tool_end(call, &text, ok);
         Ok(Ran { action: Some(guards::Action::new("ask_specialist", &args, ok, &text)), seen: ok.then(|| text.clone()), text, ok: Some(ok), ends_turn: ok, ..Default::default() })
+    }
+
+    /// edit_my_message (edit-own.js editOwnTool): changes one of his own earlier messages in this chat. The chat is
+    /// the turn's own messages, so the change is saved with the turn; the window shows it as edited.
+    fn edit_own(&mut self, call: &Value) -> Built<Ran> {
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        self.driver.own_tool_start(call)?;
+        let text = if !super::quick::edit_own_on(&self.env.cfg) {
+            "Error: \"Edit his own messages\" is off, so you can't change what you said. Say the fix in your reply instead.".to_string()
+        } else {
+            let now = self.driver.now_ms();
+            match super::quick::apply_edit(&mut self.msgs, &args, now, &super::live::new_msg_id) {
+                Err(e) => format!("Error: {e}"),
+                Ok(e) => {
+                    let m = &self.msgs[e.at];
+                    self.driver.event(json!({ "type": "edited", "id": m["id"], "text": e.after, "before": e.before, "was": m["was"], "edits": m["edits"] }));
+                    super::quick::CHANGED.to_string()
+                }
+            }
+        };
+        let ok = !text.starts_with("Error:");
+        self.driver.own_tool_end(call, &text, ok);
+        Ok(Ran { action: Some(guards::Action::new("edit_my_message", &args, ok, &text)), text, ok: Some(ok), ..Default::default() })
     }
 
     /// work_on_repo (tools.js): a change to one of the user's repositories, made by the coding hat in the code copy as a

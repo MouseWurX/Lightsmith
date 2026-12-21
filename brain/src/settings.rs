@@ -111,8 +111,12 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("chatWhileBusy", not_off("chatWhileBusy"));
     // Learn how-tos: on unless switched off (agent/howtos.rs; Bob's is off unless switched on).
     put("howtos", not_off("howtos"));
-    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "editOwn", "quickNotes", "quickSeesJob"] {
+    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "quickNotes"] {
         put(k, on(k));
+    }
+    // On by default in Lightsmith (agent/quick.rs): Edit his own messages and Quick brain sees the job.
+    for k in ["editOwn", "quickSeesJob"] {
+        put(k, not_off(k));
     }
     for k in config::extra_switches() {
         put(&k, on(&k));

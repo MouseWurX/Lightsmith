@@ -344,10 +344,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if cfg.get("autoSession") == Some(&Value::Bool(false)) {
         add(&["pick_session"]);
     }
-    if !on(cfg, "/editOwn") {
+    if !super::quick::edit_own_on(cfg) {
         add(&["edit_my_message"]);
     }
-    if !(on(cfg, "/quickSeesJob") && cfg.get("chatWhileBusy") != Some(&Value::Bool(false))) {
+    if !super::quick::sees_job_on(cfg) {
         add(&["look_at_job", "pass_note"]);
     }
     add(&["take_note"]);
@@ -906,6 +906,9 @@ mod tests {
         o.entry("projects").or_insert(json!({}));
         // Node's cases leave Learn how-tos unset, which is off in Bob and on here (howtos.rs on): compare like for like.
         o.entry("howtos").or_insert(json!(false));
+        // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
+        o.entry("editOwn").or_insert(json!(false));
+        o.entry("quickSeesJob").or_insert(json!(false));
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));
