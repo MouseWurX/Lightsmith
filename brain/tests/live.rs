@@ -1111,6 +1111,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     if case.get("web").is_some() {
         desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
     }
+    // A test box (made-up key) seals the spending sheet, as Node's in-memory test box does.
+    let test_box = Arc::new(lightsmith_brain::secret_box::LockedBox::with_key([7u8; 32], "test"));
+    desk.set_box(Arc::new(move || test_box.clone()));
     if !keys.is_empty() {
         desk.set_web_keys(Arc::new(move |k: &str| keys.get(k).cloned().unwrap_or_default()));
     }

@@ -911,6 +911,7 @@ pub(crate) fn describe(name: &str, args: &Value) -> String {
         "make_video" => "Making the clip".into(),
         "make_music" => "Making the music".into(),
         "make_sound" => "Making the sound".into(),
+        "workshop_run" => format!("Running the \"{}\" workflow", s("workflow").unwrap_or("workshop".into())),
         "write_file" => format!("Saving {}", base(s("path"))),
         "edit_file" => format!("Changing {}", base(s("path"))),
         "save_spreadsheet" => format!("Saving the spreadsheet{}", s("name").map(|n| format!(" \"{n}\"")).unwrap_or_default()),
