@@ -115,3 +115,42 @@ pub trait Page {
     /// Draws the page into the content area.
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx);
 }
+
+/// A `reminder` event from the brain (a reminder came due, a routine's tap on the shoulder, a watched page that
+/// changed) as words: a title and the line under it (its time, and how it repeats).
+pub fn reminder_words(ev: &Value) -> (String, String) {
+    let s = |k: &str| ev.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let title = if ev.get("watch").is_some_and(|w| !w.is_null() && w != &Value::Bool(false)) { "Page watch" } else { "Reminder" };
+    let mut under = Vec::new();
+    let local = s("local");
+    if !local.is_empty() { under.push(local.replacen('T', " ", 1)); }
+    let every = s("every");
+    if !every.is_empty() { under.push(format!("repeats every {every}")); }
+    (format!("{title}: {}", s("text")), under.join(", "))
+}
+
+/// Whether a reminder event should come to the front (a pop-up over the window): always, except during quiet hours,
+/// when only urgent ones do. In quiet hours the rest only go in the chat.
+pub fn reminder_pops_up(ev: &Value) -> bool {
+    let on = |k: &str| ev.get(k).and_then(|v| v.as_bool()) == Some(true);
+    !on("quiet") || on("urgent")
+}
+
+#[cfg(test)]
+mod reminder_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_reminder_reads_plainly() {
+        let ev = json!({ "type": "reminder", "text": "Stretch", "local": "2026-03-16T18:00", "every": "weekday", "quiet": false });
+        assert_eq!(reminder_words(&ev), ("Reminder: Stretch".to_string(), "2026-03-16 18:00, repeats every weekday".to_string()));
+        assert!(reminder_pops_up(&ev));
+        let routine = json!({ "type": "reminder", "text": "Backups done", "routine": true });
+        assert_eq!(reminder_words(&routine), ("Reminder: Backups done".to_string(), String::new()));
+        assert_eq!(reminder_words(&json!({ "type": "reminder", "text": "Price fell", "watch": "shop" })).0, "Page watch: Price fell");
+        // Quiet hours: only urgent ones pop up.
+        assert!(!reminder_pops_up(&json!({ "quiet": true })));
+        assert!(reminder_pops_up(&json!({ "quiet": true, "urgent": true })));
+    }
+}

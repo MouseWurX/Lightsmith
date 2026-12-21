@@ -1,7 +1,7 @@
 {
   "id": "word-table-1b",
   "ready": true,
-  "version": "2026-12-16",
+  "version": "2026-12-17",
   "waiting": "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), with llama-act-dump and llama-perplexity in the Lab's engine folder.",
   "stepLabel": "Teach the word-table add-on",
   "lessons": "required",
@@ -30,9 +30,17 @@
     "--proj-ridge",
     "{projRidge}",
     "--alphas",
-    "0,0.25,0.5,0.75,1",
+    "0,0.5,1",
     "--free-bar",
     "0",
+    "--table",
+    "freed",
+    "--slots",
+    "0",
+    "--pick-by",
+    "jobs",
+    "--dev-jobs",
+    "{devJobs}",
     "--work",
     "{work}",
     "--out",
@@ -89,14 +97,22 @@
       "max": 0.1,
       "step": 1e-05,
       "default": 0.001
+    },
+    {
+      "id": "devJobs",
+      "label": "Tuning jobs",
+      "kind": "path",
+      "default": "",
+      "hint": "20 jobs from the same writers as the held-out jobs, with new seeds. Used to pick the gate scale; the 65 held-out jobs only give the final verdict."
     }
   ],
   "notes": [
     "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), and its llama-act-dump and llama-perplexity in the Lab's engine folder.",
-    "ple2 reads its own small table by default (Lamplight 0334; 2 heads x 1M slots, about 0.27 GB at Q8_0), so the word table is untouched and gate 0 is exactly the student. The freed-row mode (rows 200 MB of Latin text never reads) stays as an option; whether hiding those rows makes answers worse is being tested on the 65 held-out jobs (drift alone doesn't say).",
+    "ple2 takes the word-table rows that 200 MB or more of Latin, code and math text never reads (about 86M rows on Qwen 4 35B), so the file grows by only the small projections and gates. Hiding those rows was no worse on the 65 held-out jobs (IQ3_XXS: 46/47/50 vs stock 46/46/49, 17 Dec). ple2's own table (Lamplight 0334) stays as an option.",
     "Layer-local least squares from activation dumps of the student and the teacher (no backward pass), so it fits a 16 GB card.",
-    "The gate starts at 0 (the file is exactly the student). After fitting, one scale is picked from 0 to 1 by drift to the teacher on one half of the held-back text; the judge uses the other half.",
+    "The gate starts at 0 (the file is exactly the student). After fitting, one scale (0, 0.5 or 1) is picked by passes on the tuning jobs; KLD is logged only.",
     "Kept only if the 65 held-out jobs are no worse (KLD is logged only; drift is expected), and writing is at most 5% slower. Unproven in our lab, as we have yet to test.",
-    "Spec: Bob app/model-lab/specs/word-table-train.md, section Model 1b."
+    "Spec: Bob app/model-lab/specs/word-table-train.md, section Model 1b.",
+    "Student: IQ2_XXS by default (IQ1_S gives almost no answers, 17 Dec); IQ1_S as a side arm. Judged per job against the student, 3 rounds, all 65 jobs, with a UD-Q4_K_XL top baseline."
   ]
 }
