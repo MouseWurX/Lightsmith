@@ -107,7 +107,8 @@ async function recordCase(name, c) {
     const aceAt = JSON.stringify(c.settings || {}).includes('<ACE>') ? await fakeAce() : null;
     if (aceAt) ace = aceAt.server;
     const settings = JSON.parse(JSON.stringify(c.settings || {}).split('<ACE>').join(aceAt?.url || '').split('<HOME>').join(esc(tmp)).split('<NODE>').join(esc(process.execPath)).split('<FAKE>').join(esc(here)));
-    const brains = [...new Set(Object.values(settings.models || {}).filter(Boolean))];
+    // The session brains (Quick, Gaming, ...) get files too, so a case can run on one.
+    const brains = [...new Set([...Object.values(settings.models || {}), ...Object.values(settings.sessionBrains || {})].filter((m) => typeof m === 'string' && m))];
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`, (c.vision || []).includes(m)));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
