@@ -9,6 +9,7 @@
 
 pub mod agent;
 pub mod app;
+pub mod mesh;
 pub mod brains;
 pub mod catalog;
 pub mod chat_export;
@@ -833,6 +834,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
     Route { group: "settings-writes", method: "POST", path: "/api/settings-undo", handle: settings_undo::post },
+    // Mesh (Bob's Bob-Net) settings and the reads that need no other device (mesh.rs), cut-over: each device's last hello, the
+    // introductions, pairings under way and a lent card are Node's memory; Rust answers as a Node that just started.
+    // The routes that talk to other devices stay Node's.
+    Route { group: "mesh", method: "GET", path: "/api/share-brains", handle: mesh::get_share },
+    Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh::get_pair },
+    Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh::get_lend_powers },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

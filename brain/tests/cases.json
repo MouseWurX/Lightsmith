@@ -773,6 +773,31 @@
     "refs-nofile": [
       "GET /api/refs"
     ],
+    "mesh": [
+      "GET /api/share-brains",
+      "GET /api/share-brains/link-log",
+      "GET /api/share-brains/link-log?lines=2",
+      "GET /api/share-brains/link-log?lines=-3",
+      "GET /api/bob-net/carry-out",
+      "GET /api/bob-net/pair",
+      "GET /api/lend/powers",
+      "POST /api/share-brains {\"lend\":true,\"when\":\"busy\",\"scutMbps\":\"300\",\"linkDebug\":true}",
+      "GET /api/share-brains/link-log?lines=1",
+      "POST /api/share-brains {\"addBob\":{\"name\":\" Office<b> \",\"address\":\"http://100.64.0.3/\",\"passcode\":\" abcdefg \"}}",
+      "POST /api/share-brains {\"addBob\":{\"name\":\"Den again\",\"address\":\"100.64.0.2\"}}",
+      "POST /api/share-brains {\"addBob\":{\"address\":\"100.64.0.9\",\"passcode\":\"abc\"}}",
+      "POST /api/share-brains {\"addBob\":{\"address\":\"8.8.4.4\",\"passcode\":\"abcdefg\"}}",
+      "POST /api/share-brains {\"order\":[\"100.64.0.3\",\"100.64.0.2\"]}",
+      "POST /api/share-brains {\"jobPick\":{\"rules\":[\"fastest\",\"closest\",\"fastest\"],\"maxQueue\":\"3\",\"first\":{\"web\":\"100.64.0.3:7777\",\"video\":\"100.64.0.77:7777\"}}}",
+      "POST /api/share-brains {\"removeBob\":\"100.64.0.2\"}",
+      "POST /api/share-brains {\"mode\":\"more\",\"scutMbps\":\"auto\",\"borrow\":true,\"sendJobs\":true,\"askChecks\":true}",
+      "POST /api/share-brains {\"spread\":\"sideways\"}",
+      "POST /api/share-brains {\"mode\":\"most\"}",
+      "POST /api/share-brains {\"scutMbps\":7}",
+      "POST /api/share-brains {\"jobPick\":{\"rules\":[\"leastBusy\"],\"maxQueue\":0,\"first\":{}}}",
+      "GET /api/share-brains?after=writes",
+      "GET /api/bob-net/carry-out?after=writes"
+    ],
     "safety": [
       "GET /api/lock/state",
       "GET /api/lock",
