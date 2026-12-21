@@ -679,6 +679,10 @@ pub fn replay(env: &Env, history: Vec<Value>, text: &str, effort: &str, driver: 
 pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str, effort: &str, driver: &mut dyn Driver, clock: &mut Clock) -> Built<()> {
     check_settings(&env.cfg)?;
     check_env(env)?;
+    // Borrow a brain: the reply would be thought on another computer (Bob-Net lenders), which isn't ported.
+    if super::wants_borrow(&env.cfg, Effort::parse(effort), !driver.pics().is_empty()) {
+        return unsupported("Borrow a brain (another computer thinking this reply)");
+    }
     let solo = is_true(&env.cfg, "/soloEffort");
     let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false };
     let base = t.msgs.len();
