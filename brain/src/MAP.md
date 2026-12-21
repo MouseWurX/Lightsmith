@@ -185,3 +185,15 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | File | What it holds |
 |---|---|
 | `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. The routes that talk to other devices are still Node's |
+
+## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
+
+| File | What it holds |
+|---|---|
+| `voice.rs` | What hearing and speaking start or send, checked against Bob's own (tests/voice_args.rs); GET /api/talk, /api/voice/samples |
+| `voice_run.rs` | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample: whisper-cli, Piper, the kept Kokoro or Chatterbox worker (`Workers`, which also holds the ears) |
+| `voice_talk.rs` | POST /api/talk (switches, xAI key, privacy card) and /api/voice/samples/clear; the web ways: Ollama's hearing, an address in config.json, Bob's own ears, Talk with Bob through xAI with Bob's own way taking over |
+| `engine/ears.rs` | Bob's own ears: a small Lamplight on the processor, started on the first recording, stopped when quiet or in Gaming mode |
+| `secret_box.rs` `save_key` | A key saved in Settings (keys.json), sealed with the locked box |
+
+Handoff: [docs/handoffs/voice-routes.md](../../docs/handoffs/voice-routes.md)

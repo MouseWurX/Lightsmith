@@ -1022,6 +1022,8 @@ fn rust_answers_as_node_does() {
             // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
             let mut want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
             lightsmith_defaults(&cfg, path_only, &mut want_m);
+            // Voice messages in Lightsmith's plain words (voice.rs BOB_WORDS).
+            let mut want_m = lightsmith_brain::voice::reworded_value(&want_m);
             if let Some(d) = first_difference(&want_m, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }

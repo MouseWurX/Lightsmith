@@ -91,7 +91,7 @@ pub fn talk_view(cfg: &Value, m: &Machine) -> Value {
 
 // ---------------------------------------------------------------- voice-samples.js
 
-pub const SAMPLE_LINE: &str = "Hello, I'm Bob. This is how I'll sound when I read my replies out loud.";
+pub const SAMPLE_LINE: &str = "Hello. This is how replies will sound when they are read aloud.";
 pub const PIPER_SAMPLES_PAGE: &str = "https://rhasspy.github.io/piper-samples/";
 pub const KOKORO_VOICES_PAGE: &str = "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md";
 const AUDIO: [&str; 3] = [".mp3", ".ogg", ".wav"];
@@ -553,12 +553,44 @@ pub fn whisper_cmd(cfg: &Value, m: &Machine, wav: &str, cpus: usize) -> Result<C
     Ok(Cmd { exe: js::ps(&exe), args, env: BTreeMap::new(), stdin: String::new() })
 }
 
-pub const NO_EARS: &str = "I have no ears yet. Pick a \"Hearing you\" model in Get models (left menu).";
+/// Lightsmith speaks as software (AGENTS.md: plain, professional, no Bob flavour). Bob's words for the same messages,
+/// beside Lightsmith's: the tests reword Bob's recordings with `reworded`, so every other byte still matches Node.
+pub const BOB_WORDS: &[(&str, &str)] = &[
+    ("I have no ears yet. Pick a \"Hearing you\" model in Get models (left menu).", NO_EARS),
+    ("I'm not listening while Gaming mode is on, so your game keeps the processor. Turn Gaming off and I'll hear you again.", PAUSED_IN_GAMING),
+    ("Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice).", NO_VOICE),
+    ("Hello, I'm Bob. This is how I'll sound when I read my replies out loud.", SAMPLE_LINE),
+    ("Couldn't hear that (", "Couldn't transcribe that ("),
+    ("Couldn't start my ears (", "Couldn't start built-in speech recognition ("),
+    ("My ears stopped while loading", "Built-in speech recognition stopped while loading"),
+    ("My ears took too long to load.", "Built-in speech recognition took too long to load."),
+    ("(my engine said ", "(the engine returned "),
+    ("The xAI key can only be saved on this replicant matrix itself.", "The xAI key can only be saved on this computer."),
+    ("Only on this replicant matrix itself.", "This can only be done on this computer."),
+];
+pub const NO_VOICE: &str = "Built-in voice isn't set up. Pick a voice in Settings, Voice.";
+
+/// Bob's message in Lightsmith's words (BOB_WORDS).
+pub fn reworded(s: &str) -> String {
+    BOB_WORDS.iter().fold(s.to_string(), |t, (bob, ours)| t.replace(bob, ours))
+}
+
+/// Every text in a recorded answer of Bob's in Lightsmith's words.
+pub fn reworded_value(v: &Value) -> Value {
+    match v {
+        Value::String(t) => Value::String(reworded(t)),
+        Value::Array(a) => Value::Array(a.iter().map(reworded_value).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), reworded_value(x))).collect()),
+        x => x.clone(),
+    }
+}
+
+pub const NO_EARS: &str = "Speech recognition isn't set up. Pick a Hearing you model on the Models page.";
 const PROMPT: &str = "Transcribe this audio exactly as spoken, in English. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing.";
 const HEAR_PROMPT: &str = "Transcribe this audio exactly as spoken. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing.";
 pub const HEAR_MODEL: &str = "gemma4-e4b";
 pub const HEAR_CTX: u32 = 4096;
-pub const PAUSED_IN_GAMING: &str = "I'm not listening while Gaming mode is on, so your game keeps the processor. Turn Gaming off and I'll hear you again.";
+pub const PAUSED_IN_GAMING: &str = "Speech recognition is paused while Gaming mode is on, so the game keeps the processor. Turn Gaming mode off to use it.";
 
 /// What whisper-cli printed, as the words heard: [timings] dropped, spaces squashed, then clean().
 pub fn whisper_words(out: &str) -> String {
@@ -767,7 +799,7 @@ pub enum SayPlan {
 /// `out` is the sound file the program writes, `id` the job's id; `script_dir` is where Bob's audio/bob-voice.py is.
 pub fn say_plan(cfg: &Value, m: &Machine, text: &str, voice: &str, out: &str, id: &str, script_dir: &Path) -> Result<SayPlan, String> {
     if !setup::tts_ready(cfg, m) {
-        return Err("Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice).".into());
+        return Err(NO_VOICE.into());
     }
     let words = speakable(text);
     if words.is_empty() {

@@ -636,7 +636,14 @@
       "POST /api/voice/sample {\"engine\":\"piper\",\"voice\":\"alan-medium\"}",
       "POST /api/voice/sample {\"engine\":\"chatterbox\",\"voice\":\"bob\"}",
       "POST /api/voice/sample {\"engine\":\"kokoro\",\"voice\":\"zz_none\"}",
-      "POST /api/voice/sample {\"engine\":\"../x\",\"voice\":\"a\"}"
+      "POST /api/voice/sample {\"engine\":\"../x\",\"voice\":\"a\"}",
+      "POST /api/talk {\"talkWithBob\":true,\"talkCloud\":\"bogus\",\"talkCloudVoice\":\"nobody\"}",
+      "POST /api/talk {\"talkCloud\":\"xai\"}",
+      "POST!talk-cloud /api/talk {\"talkCloud\":\"xai\",\"talkCloudVoice\":\"ara\"}",
+      "GET /api/talk?after=xai",
+      "POST /api/talk {\"talkWithBob\":\"yes\",\"talkCloud\":\"off\"}",
+      "POST /api/voice/samples/clear {}",
+      "GET /api/voice/samples?after=clear"
     ],
     "voice-bare": [
       "GET /api/talk",
