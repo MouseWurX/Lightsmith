@@ -49,6 +49,10 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
+    ("security-hand", "the Security Hand reads and cleans files in folders on the computer, and its card's rows carry their paths"),
+    ("browser-hand", "the Browser Hand's answer is Lightsmith's own (the computer's browser, none on the recording's computer), so the live replay runs the tool"),
+    ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
+    ("apps-hand", "Node saves a refused check's result (open_app's) without its tool_call_id, so the scripted replay has no result for that call; the live replay runs the Apps Hand's own check"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
     ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
@@ -117,11 +121,14 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        let text = match body {
-            Value::String(s) => s.clone(),
-            v => serde_json::to_string_pretty(v).unwrap(),
+        // { base64 } alone is a binary file (a picture), as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Value::String(s)) => s.clone().into_bytes(),
+            (None, v) => serde_json::to_string_pretty(v).unwrap().into_bytes(),
         };
-        std::fs::write(f, text).unwrap();
+        std::fs::write(f, bytes).unwrap();
     }
     // Pictures seeded from base64 (pictures on the reference shelf).
     for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
@@ -542,7 +549,7 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
     let mut sort_hand = run_hand.clone();
     sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Run programs and scripts, and Office documents".into()));
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: the Sort and rename Hand".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));

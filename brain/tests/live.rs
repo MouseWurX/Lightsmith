@@ -785,8 +785,9 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
                     f["after"] = json!("set");
                 }
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed): kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed), mcp-servers.json the time an app's tools were
+                // read (Date.now, not the frozen clock): kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "mcp-servers.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -880,9 +881,41 @@ fn from_base64(s: &str) -> Vec<u8> {
 
 // ---- one recording -------------------------------------------------------------------------------------------------
 
+/// A step's size ("chars") counts its tool result, so where Lightsmith words a result differently (agent/house.rs)
+/// the size moves by the same amount: each step is matched to its tool's result in the turn's saved chat, in order.
+fn steps_as_lightsmith(case: &Value) -> Value {
+    let len16 = |s: &str| s.encode_utf16().count() as i64;
+    let mut case = case.clone();
+    for turn in case["turns"].as_array_mut().into_iter().flatten() {
+        let results: Vec<(String, i64)> = turn["saved"].as_array().into_iter().flatten().filter(|m| m["role"] == "tool").map(|m| {
+            let t = m["content"].as_str().unwrap_or("");
+            (m["tool_name"].as_str().unwrap_or("").to_string(), len16(&lightsmith_brain::agent::house::as_lightsmith(t)) - len16(t))
+        }).collect();
+        let shift = |list: &mut Value| {
+            let mut at = 0;
+            for st in list.as_array_mut().into_iter().flatten() {
+                let Some(k) = results[at..].iter().position(|(n, _)| st["tool"] == n.as_str()) else { continue };
+                if let Some(c) = st["chars"].as_i64() {
+                    st["chars"] = json!(c + results[at + k].1);
+                }
+                at += k + 1;
+            }
+        };
+        for e in turn["events"].as_array_mut().into_iter().flatten().filter(|e| e["type"] == "steps") {
+            shift(&mut e["list"]);
+        }
+        for m in turn["saved"].as_array_mut().into_iter().flatten() {
+            if m.get("steps").is_some() {
+                shift(&mut m["steps"]);
+            }
+        }
+    }
+    case
+}
+
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
-    let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
+    let case = lightsmith_brain::agent::house::value_as_lightsmith(&steps_as_lightsmith(&read(file)));
     let name = case["case"].as_str().unwrap_or("?").to_string();
     SIZE_FREE.with(|f| f.set(RESULT_WORDED.contains(&name.as_str())));
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
@@ -964,11 +997,14 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
         // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
         let root_s = root.display().to_string();
-        let text = match body.as_str() {
-            Some(t) => t.replace("<HOME>", &root_s),
-            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        // { base64 } alone is a binary file (a picture), written as its bytes, as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body.as_str()) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Some(t)) => t.replace("<HOME>", &root_s).into_bytes(),
+            (None, None) => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
         };
-        std::fs::write(&f, text).unwrap();
+        std::fs::write(&f, bytes).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         // fileTimes: a day of its own for one file (list_folder sorted by newest).
         let when = case.pointer(&format!("/fileTimes/{}", rel.replace('~', "~0").replace('/', "~1"))).or_else(|| case.get("filesAt")).or_else(|| case.get("clock"));
@@ -995,9 +1031,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH.
+    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH; a connected-app case starts its app
+    // (a Node script) the same way.
     let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
-    if ["run", "maker", "packs"].iter().any(|h| hand_on(h)) {
+    if ["run", "maker", "packs", "mcp"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);

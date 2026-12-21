@@ -115,8 +115,10 @@ async function recordCase(name, c) {
     for (const [rel, body] of Object.entries(c.files || {})) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
-      fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
+      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path). { base64 } alone is a
+      // binary file (a picture), written as its bytes.
+      const bin = body && typeof body === 'object' && Object.keys(body).length === 1 && typeof body.base64 === 'string';
+      fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
       // fileTimes: a day of its own for one file (list_folder sorted by newest).

@@ -1505,9 +1505,23 @@ impl Desk {
 
     /// POST /api/stop: the running job stops. { stopped }.
     pub fn stop(&self) -> Reply {
+        // Stop everything stops the Browser Hand's browser too (Bob: hands.js track).
+        super::browser_hand::close_browser();
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
+    }
+
+    /// hands.js stopEverything (POST /api/hands/stop-all): the running job and any card it waits on, every connected
+    /// app started, the Apps helper and the browser; then Hands are switched off in Settings (and "Work without asking"
+    /// with them, so it asks again next time). Returns how many things it stopped.
+    pub fn stop_everything(&self) -> usize {
+        let mut n = super::mcp_hand::stop_all_servers();
+        n += usize::from(super::apps_hand::stop_helper());
+        super::browser_hand::close_browser();
+        let mut st = self.inner.st.lock().unwrap();
+        n += usize::from(Self::stop_in(&mut st, None));
+        n
     }
 
     /// Whether a job of this chat runs now (brain.turns), or sits in the queue in one of `states` (with None: in any
@@ -1923,6 +1937,31 @@ pub fn post_chat(b: &crate::Brain, c: &crate::Call) -> Reply {
 /// POST /api/approve (server.js): an answer on a waiting card.
 pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
     b.desk().approve(c.body.as_ref().unwrap_or(&Value::Null))
+}
+
+/// POST /api/hands/stop-all (hands-routes.js, hands.js stopEverything): everything a Hand keeps running stops, and
+/// Hands are switched off in Settings until the person turns them on again. Answers { stopped, ...the Hands view }.
+pub fn post_hands_stop_all(b: &crate::Brain, c: &crate::Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Hands can only be changed on this computer itself.");
+    }
+    let n = b.desk().stop_everything();
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    let mut h = crate::hands::settings(&s.cfg);
+    h["enabled"] = json!(false);
+    h["free"] = json!(false);
+    if let Err(e) = s.save(&json!({ "hands": crate::config::clean_hands(&h) })) {
+        return Reply::err(409, &e.to_string());
+    }
+    crate::logbook::log(&s.cfg, "hands", &format!("STOP EVERYTHING pressed: stopped {n} thing{}, all Hands off, asking again", if n == 1 { "" } else { "s" }));
+    let r = crate::hands::get_hands(b, c);
+    let mut body = json!({ "stopped": n });
+    if let (Some(o), Some(v)) = (body.as_object_mut(), r.body.as_object()) {
+        for (k, x) in v {
+            o.insert(k.clone(), x.clone());
+        }
+    }
+    Reply::ok(body)
 }
 
 /// POST /api/stop (queue-routes.js): the running job stops.
@@ -3535,6 +3574,37 @@ impl Live<'_> {
     }
 
     /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
+    /// hands-apps.js onEvent "stopped": the user took back the mouse during this job, so the chat says so and the
+    /// job's "Allow the rest" for apps ends (apps_hand.rs refuses the rest of the job itself).
+    fn apps_took_back(&mut self) {
+        if let Some(why) = super::apps_hand::took_back(&self.job) {
+            self.answers.all.retain(|g| !g.starts_with("apps-"));
+            self.emit(json!({ "type": "apps-stopped", "why": why }));
+        }
+    }
+
+    /// eyes.js eyesCheck's model call: the vision model picked for "Seeing pictures" answers one question about a
+    /// picture of the screen. Its words go into the tool result (eyes.rs), not into the chat.
+    fn eyes_look(&mut self, question: &str, b64: &str) -> Result<String, String> {
+        let Some(env) = self.env.as_ref() else { return Err("no settings".into()) };
+        let model = super::eyes::model(&env.cfg);
+        let one_slot = super::request::one_slot(&env.cfg);
+        let messages = [json!({ "role": "user", "content": question, "images": [b64] })];
+        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot };
+        let body = super::request::body(&ask).map_err(|e| format!("{e:?}"))?;
+        let chat_model = self.model.clone();
+        self.quiet = true;
+        self.looking = Some("the screen".into());
+        let r = self.reply(&body, false);
+        self.quiet = false;
+        self.looking = None;
+        self.model = chat_model;
+        match r {
+            Ok(v) => Ok(v["content"].as_str().unwrap_or("").to_string()),
+            Err(e) => Err(format!("{e:?}")),
+        }
+    }
+
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -3568,12 +3638,23 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
+        let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
+        let mcp_hand = name == "mcp_use";
+        let browser_hand = matches!(name.as_str(), "browser_open" | "browser_act");
+        let security_hand = matches!(name.as_str(), "defender_scan" | "strip_metadata");
+        let apps_hand = super::apps_hand::TOOLS.contains(&name.as_str());
+                // The Security Hand's cleaning plan, made by its check and done as it was shown (ctx.stripPlan).
+        let mut security_plan: Option<super::security_hand::Plan> = None;
+        // What the Apps Hand's check found, for its run (hands-apps.js ctx.appsOpen, appsWindow, appsTarget...).
+        let mut apps_pick: Option<super::apps_hand::Picked> = None;
+        // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
+        let mut mcp_pick: Option<String> = None;
         let cloud = name == "ask_cloud";
         let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
         let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
         // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
         let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand || browser_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
         let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
         let stop_ref: &AtomicBool = self.stop;
         let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
@@ -3612,6 +3693,35 @@ impl Live<'_> {
                     }
                     Err(e) => Err(e),
                 }
+            } else if mcp_hand {
+                super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
+                    mcp_pick = Some(c.tool);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if security_hand {
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &|_| {} };
+                super::security_hand::check(&env, ox.as_ref().map_err(|e| e.clone())?, &ways, &name, &args).map(|(p, text, x)| {
+                    security_plan = p;
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
+                })
+            } else if apps_hand {
+                let turn_text = self.desk.inner.st.lock().unwrap().queue.iter().find(|j| j.id == self.job).map(|j| j.text.clone()).unwrap_or_default();
+                let r = super::apps_hand::check(&env, &name, &args, self.stop, &self.job, &turn_text, (self.now)())?.map(|c| {
+                    apps_pick = Some(c.picked);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                });
+                self.apps_took_back();
+                r
+            } else if browser_hand {
+                super::browser_hand::check(&env, &name, &args, self.stop, (self.now)())?.map(|c| {
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if schedules_hand {
+                super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if cloud {
                 super::cloud_helpers::check(&super::cloud_helpers::helpers(&env), &args).map(|text| Some(file_tools::Need { text, diff: None }))
             } else if name == "make_tool" {
@@ -3676,6 +3786,11 @@ impl Live<'_> {
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
                 "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+                "schedule_job" | "change_schedule" => Some("schedules".to_string()),
+                "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
+                "defender_scan" | "strip_metadata" => Some("security".to_string()),
+                n if apps_hand => Some(super::apps_hand::approval_group(n, &args)),
+                "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
                 "use_my_tool" => Some(super::maker_hand::use_group(&args)),
                 "use_pack_tool" => super::packs_hand::use_group(&env, maker_machine.as_ref().expect("packs"), &args),
                 n => file_tools::approval_group(n).map(str::to_string),
@@ -3797,6 +3912,45 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
+            n if super::mcp_hand::TOOLS.contains(&n) => super::mcp_hand::run(&env, n, &args, self.stop, mcp_pick.take(), (self.now)())?.map(|(text, saved)| {
+                self.made_now = saved;
+                text
+            }),
+            n if super::security_hand::TOOLS.contains(&n) => {
+                let ox = ox.as_ref().map_err(|e| e.clone())?;
+                let status = |t: &str| self.emit(json!({ "type": "status", "text": t }));
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &status };
+                let picked = self.rows.borrow_mut().take();
+                let mut made = Vec::new();
+                let r = super::security_hand::run(&env, ox, &ways, n, &args, security_plan.take(), picked.as_deref(), &mut made);
+                self.made_now = made;
+                r
+            }
+            n if apps_hand => {
+                let streak = self.answers.all.contains(&super::apps_hand::approval_group("app_act", &args));
+                let (stop, job, now) = (self.stop, self.job.clone(), (self.now)());
+                let r = {
+                    let me = std::cell::RefCell::new(&mut *self);
+                    let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                    super::apps_hand::run(&env, n, &args, stop, &job, apps_pick.take(), streak, now, Some(&look))?
+                };
+                let r = r.map(|(text, events)| {
+                    for ev in events {
+                        self.emit(ev);
+                    }
+                    text
+                });
+                self.apps_took_back();
+                r
+            }
+            // The Browser Hand: a picture of the page goes out as the chat's image event (caught like the others).
+            n if super::browser_hand::TOOLS.contains(&n) => {
+                let (stop, now) = (self.stop, (self.now)());
+                let me = std::cell::RefCell::new(&mut *self);
+                let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                super::browser_hand::run(&env, n, &args, stop, now, &catch, Some(&look))?
+            }
             "routines" => super::routines_hand::run(routines_way.as_deref(), &env, &args),
             "make_tool" => {
                 let fetch: Arc<dyn crate::outside::Fetch> = self.desk.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone()).unwrap_or_else(|| Arc::new(crate::outside::Curl));
