@@ -55,7 +55,8 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
 /// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 /// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
-/// owner's rule is thinking on plan and review steps only. Such a request equals Node's in everything but the thinking
+/// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
+/// (work_on_repo). Such a request equals Node's in everything but the thinking
 /// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
@@ -64,7 +65,11 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
-    if !((solo_max || note_taker) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // A repository job's coding hat (work_on_repo): Node thinks on its every step; a step after tool results doesn't.
+    let repo_step = case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true)) && w.pointer("/messages").and_then(Value::as_array).and_then(|m| m.last()).is_some_and(|m| m["role"] == "tool");
+    // A helper copy's step after its tool results (flow.rs hat_steps, the owner's rule): Node's copy thinks on each.
+    let hat_doing = hat_step_after_tools(&w);
+    if !((solo_max || note_taker || hat_doing || repo_step) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -78,6 +83,15 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
 }
 
 const REFUSED: &[(&str, &str)] = &[];
+
+/// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
+/// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
+fn hat_step_after_tools(w: &Value) -> bool {
+    let msgs = w["messages"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let job = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\n"));
+    let reviewer = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\nCheck the answer"));
+    job && !reviewer && msgs.last().is_some_and(|m| m["role"] == "tool")
+}
 
 /// Recordings where Lightsmith trims a full chat in chunks (chats::trim_chunked) where Bob cut one or two messages a
 /// turn: a deliberate difference, so the start of the prompt (and the engine's cache) stays the same for several turns.
@@ -289,6 +303,108 @@ impl lightsmith_brain::outside::Fetch for FakeWeb {
         let body = page["body"].as_str().unwrap_or("").as_bytes().to_vec();
         Ok(lightsmith_brain::outside::Opened { status: page.get("status").and_then(Value::as_u64).unwrap_or(200) as u16, headers, body: Box::new(std::io::Cursor::new(body)) })
     }
+    /// A POST (a cloud helper's request) is answered and logged the same way; its body isn't compared.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], _body: &[u8], cut: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        self.open(method, url, headers, cut)
+    }
+}
+
+/// The stand-in painter and sound programs of record.mjs (fake-sd.mjs, fake-sfx.mjs), played here: the same output
+/// lines and the same small files, written where they were asked for. Nothing is started.
+struct FakeMaker;
+
+impl lightsmith_brain::outside::Outside for FakeMaker {
+    fn run(&self, _file: &str, _args: &[String], _timeout: Duration) -> Option<String> {
+        None
+    }
+    fn get(&self, url: &str, _headers: &[(String, String)]) -> Result<lightsmith_brain::outside::WebReply, String> {
+        Err(format!("no web here: {url}"))
+    }
+    fn stream(&self, exe: &str, args: &[String], run: &lightsmith_brain::runner::StreamRun, on_text: &mut dyn FnMut(&str)) -> Result<lightsmith_brain::runner::Streamed, String> {
+        let script = args.first().map(String::as_str).unwrap_or("");
+        if script.ends_with("fake-sd.mjs") {
+            let out = args.iter().position(|a| a == "-o").and_then(|i| args.get(i + 1)).expect("-o");
+            let video = args.iter().any(|a| a == "vid_gen");
+            let png = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000000500010d0a2db40000000049454e44ae426082";
+            let webm = "1a45dfa39f4286810142f7810142f2810442f381084282847765626d";
+            let hex = if video { webm } else { png };
+            let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+            on_text("  |====| 1/8 - 0.10s/it\n");
+            on_text(&(2..=8).map(|i| format!("  |====| {i}/8 - 0.10s/it\n")).collect::<String>());
+            std::fs::write(out, bytes).unwrap();
+            return Ok(lightsmith_brain::runner::Streamed { code: Some(0), tail: String::new() });
+        }
+        if script.ends_with("fake-sfx.mjs") {
+            let job: Value = serde_json::from_slice(run.input).unwrap();
+            let out = job["out"].as_str().unwrap();
+            let mut wav = b"RIFF".to_vec();
+            wav.extend_from_slice(&36u32.to_le_bytes());
+            wav.extend_from_slice(b"WAVEfmt ");
+            wav.extend_from_slice(&16u32.to_le_bytes());
+            for v in [1u16, 1] {
+                wav.extend_from_slice(&v.to_le_bytes());
+            }
+            wav.extend_from_slice(&16000u32.to_le_bytes());
+            wav.extend_from_slice(&32000u32.to_le_bytes());
+            for v in [2u16, 16] {
+                wav.extend_from_slice(&v.to_le_bytes());
+            }
+            wav.extend_from_slice(b"data\0\0\0\0");
+            for i in 1..=4 {
+                on_text(&format!("PROGRESS {i}/4\n"));
+            }
+            std::fs::write(out, wav).unwrap();
+            on_text(&format!("DONE {out}\n"));
+            return Ok(lightsmith_brain::runner::Streamed { code: Some(0), tail: String::new() });
+        }
+        Err(format!("spawn {exe} ENOENT"))
+    }
+}
+
+/// record.mjs's stand-in ACE-Step API, the same answers: /release_task starts task "song-1", /query_result says it is
+/// done with one file, and that file is a WAV's first 16 bytes. Gives its address; it serves until the test ends.
+fn fake_ace() -> String {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        for mut s in l.incoming().flatten() {
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            // The head, then as much body as it says.
+            let (head, mut body) = loop {
+                let n = s.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break (String::new(), Vec::new());
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break (String::from_utf8_lossy(&buf[..i]).to_string(), buf[i + 4..].to_vec());
+                }
+            };
+            let len = head.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+            while body.len() < len {
+                let n = s.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                body.extend_from_slice(&chunk[..n]);
+            }
+            let first = head.lines().next().unwrap_or("").to_string();
+            let (kind, answer): (&str, Vec<u8>) = if first.starts_with("POST /release_task ") {
+                ("application/json", json!({ "data": { "task_id": "song-1", "status": "queued" }, "code": 200, "error": null }).to_string().into_bytes())
+            } else if first.starts_with("POST /query_result ") {
+                ("application/json", json!({ "data": [{ "task_id": "song-1", "status": 1, "result": json!([{ "file": "/v1/audio?path=song-1.wav" }]).to_string() }], "code": 200, "error": null }).to_string().into_bytes())
+            } else if first.starts_with("GET /v1/audio") {
+                ("audio/wav", b"RIFF\x24\x00\x00\x00WAVEfmt ".to_vec())
+            } else {
+                let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                continue;
+            };
+            let _ = s.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", answer.len()).as_bytes());
+            let _ = s.write_all(&answer);
+        }
+    });
+    url
 }
 
 /// LibreOffice as the recording saw it (fake-pc.mjs's office log, `officeRan`): each job must be the one Bob sent, in
@@ -357,6 +473,8 @@ struct FakeLink {
     loaded: Mutex<Option<(String, Option<u64>)>>,
     /// How many times a brain was loaded (each one a swap or a first load).
     loads: AtomicUsize,
+    /// The brains loaded so far.
+    seen: Mutex<Vec<String>>,
 }
 
 fn same_brain(l: &Option<(String, Option<u64>)>, model: &str, ctx: Option<u64>) -> bool {
@@ -375,10 +493,17 @@ impl Link for FakeLink {
         if same_brain(&l, model, ctx) {
             return Ok(());
         }
-        loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
+        // A brain loaded before comes back at the time its last load took (the mock loads in well under a second), and
+        // the same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
+        let again = self.seen.lock().unwrap().iter().any(|m| m == model);
+        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()).filter(|m| m != model));
+        self.seen.lock().unwrap().push(model.to_string());
         self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
         Ok(())
+    }
+    fn unload_all(&self) {
+        *self.loaded.lock().unwrap() = None;
     }
     fn port(&self) -> u16 {
         self.port
@@ -408,12 +533,21 @@ impl Ids {
     }
 }
 
+/// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
+/// words themselves are compared in the requests, so the size is left out here.
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto"];
+
+thread_local! {
+    static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn norm_steps(list: &mut Value) {
     for st in list.as_array_mut().into_iter().flatten() {
         st["ms"] = json!(0);
         // Learn how-tos is on by default here (agent/howtos.rs): bob_help's settings line and use_tools' list of groups
         // say so, so their results' sizes differ from Bob's by those words (the text itself is compared in the requests).
-        if matches!(st["tool"].as_str(), Some("bob_help" | "use_tools")) && st.get("chars").is_some() {
+        let howtos_said = matches!(st["tool"].as_str(), Some("bob_help" | "use_tools"));
+        if (howtos_said || SIZE_FREE.with(|f| f.get())) && st.get("chars").is_some() {
             st["chars"] = json!(0);
         }
     }
@@ -482,7 +616,7 @@ fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
         match v {
             Value::Object(m) => {
                 for (k, x) in m.iter_mut() {
-                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed"].contains(&k.as_str()) || (runs && k == "at");
+                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed", "lastUsed"].contains(&k.as_str()) || (runs && k == "at");
                     if stamped && x.as_f64().is_some_and(|n| n != 0.0) {
                         *x = json!(1);
                     } else if k == "id" && x.as_str().is_some_and(|s| s.starts_with("hk-") || (s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit()))) {
@@ -544,9 +678,9 @@ fn scrub(v: &Value, root: &str) -> Value {
 /// list of topics) and a chart's file name ending (diagram.js saveDiagram's random 6 hex digits), random in Node and
 /// here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r#"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8}) |"job":\{"id":"([0-9a-f]{8})""#).unwrap();
+    let re = regex::Regex::new(r#"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8}) |"job":\{"id":"([0-9a-f]{8})"|-([0-9a-f]{8})\.(?:png|webm|wav)\b"#).unwrap();
     for c in re.captures_iter(t) {
-        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).or(c.get(5)).map(|m| m.as_str().to_string()).unwrap_or_default();
+        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).or(c.get(5)).or(c.get(6)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -656,9 +790,22 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             // clan.json is Bob's roll of pun names for his copies, which Lightsmith doesn't keep (prompt.rs Hat::label).
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().filter(|f| !f["file"].as_str().unwrap_or("").ends_with("/clan.json")).map(|f| {
                 let mut f = f.clone();
+                // A routine's run is saved under the clock and a random id, and the routines' state holds times:
+                // named and kept as "set".
+                if let Some(at) = f["file"].as_str().and_then(|n| n.find("/routines/runs/")).filter(|_| f["after"].is_string()) {
+                    let dir = f["file"].as_str().unwrap()[..at].to_string();
+                    let rest = &f["file"].as_str().unwrap()[at..];
+                    let id = rest.trim_start_matches("/routines/runs/").split('/').next().unwrap_or("").to_string();
+                    f["file"] = json!(format!("{dir}/routines/runs/{id}/<run>.json"));
+                    f["after"] = json!("set");
+                }
+                if f["file"].as_str().is_some_and(|n| n.ends_with("/routines/state.json")) && f["after"].is_string() {
+                    f["after"] = json!("set");
+                }
                 let name = f["file"].as_str().unwrap_or("");
-                // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
-                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed), mcp-servers.json the time an app's tools were
+                // read (Date.now, not the frozen clock): kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json", "mcp-servers.json", "tool-packs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -712,6 +859,11 @@ fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// (case, Bob's recorded words, Lightsmith's): Bob's bugs that Lightsmith fixes. self-work.js selfWorkParts and
+/// self-work-plan.js leave the {{USER}} marker unfilled in a repository job's texts; Lightsmith names the user.
+/// The Tasks panel keeps a job's first 140 characters, so the named user moves where that cut falls.
+const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[("repo-work", "{{USER}}", "Sam"), ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#)];
+
 /// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
 /// find text's first line is instead of only "read the file again".
 const NEWER_BOB: &[(&str, &str, &str)] = &[(
@@ -725,14 +877,77 @@ const NEWER_BOB: &[(&str, &str, &str)] = &[(
     "The find text isn't in the file. Its first line isn't in the fi\u{2026}",
 )];
 
+/// Standard base64 back to bytes (a seeded picture).
+fn from_base64(s: &str) -> Vec<u8> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let bits: Vec<u8> = s.bytes().filter_map(val).collect();
+    let mut out = Vec::new();
+    for c in bits.chunks(4) {
+        let n = c.iter().enumerate().fold(0u32, |a, (i, v)| a | (*v as u32) << (18 - 6 * i));
+        out.push((n >> 16) as u8);
+        if c.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if c.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    out
+}
+
 // ---- one recording -------------------------------------------------------------------------------------------------
+
+/// A step's size ("chars") counts its tool result, so where Lightsmith words a result differently (agent/house.rs)
+/// the size moves by the same amount: each step is matched to its tool's result in the turn's saved chat, in order.
+fn steps_as_lightsmith(case: &Value) -> Value {
+    let len16 = |s: &str| s.encode_utf16().count() as i64;
+    let mut case = case.clone();
+    for turn in case["turns"].as_array_mut().into_iter().flatten() {
+        let results: Vec<(String, i64)> = turn["saved"].as_array().into_iter().flatten().filter(|m| m["role"] == "tool").map(|m| {
+            let t = m["content"].as_str().unwrap_or("");
+            (m["tool_name"].as_str().unwrap_or("").to_string(), len16(&lightsmith_brain::agent::house::as_lightsmith(t)) - len16(t))
+        }).collect();
+        let shift = |list: &mut Value| {
+            let mut at = 0;
+            for st in list.as_array_mut().into_iter().flatten() {
+                let Some(k) = results[at..].iter().position(|(n, _)| st["tool"] == n.as_str()) else { continue };
+                if let Some(c) = st["chars"].as_i64() {
+                    st["chars"] = json!(c + results[at + k].1);
+                }
+                at += k + 1;
+            }
+        };
+        for e in turn["events"].as_array_mut().into_iter().flatten().filter(|e| e["type"] == "steps") {
+            shift(&mut e["list"]);
+        }
+        for m in turn["saved"].as_array_mut().into_iter().flatten() {
+            if m.get("steps").is_some() {
+                shift(&mut m["steps"]);
+            }
+        }
+    }
+    case
+}
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
-    let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
+    let case = lightsmith_brain::agent::house::value_as_lightsmith(&steps_as_lightsmith(&read(file)));
     let name = case["case"].as_str().unwrap_or("?").to_string();
+    SIZE_FREE.with(|f| f.set(RESULT_WORDED.contains(&name.as_str())));
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
     // newer Bob says them.
+    // Bob's bugs Lightsmith doesn't keep: the recorded words as Lightsmith says them.
+    let case = match LIGHTSMITH_FIXES.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
+        Some(t) => serde_json::from_str(&t).unwrap(),
+        None => case,
+    };
     let case = match NEWER_BOB.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
         Some(t) => serde_json::from_str(&t).unwrap(),
         None => case,
@@ -770,7 +985,20 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+    // Settings may name <HOME>, <NODE> and <FAKE> (record.mjs): here Node and the stand-in programs are empty files
+    // under the temp folder, and FakeMaker plays what they did.
+    std::fs::create_dir_all(root.join("fake")).unwrap();
+    for f in ["node", "fake/fake-sd.mjs", "fake/fake-sfx.mjs"] {
+        std::fs::write(root.join(f), "").unwrap();
+    }
+    let esc = |p: PathBuf| serde_json::to_string(&p.display().to_string()).unwrap().trim_matches('"').to_string();
+    let mut settings = serde_json::to_string(case.get("settings").unwrap_or(&json!({}))).unwrap();
+    if settings.contains("<ACE>") {
+        settings = settings.replace("<ACE>", &fake_ace());
+    }
+    let settings = settings.replace("<HOME>", &esc(root.to_path_buf())).replace("<NODE>", &esc(root.join("node"))).replace("<FAKE>", &esc(root.join("fake")));
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
     let models = root.join("models");
@@ -781,7 +1009,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(models.join("blobs")).unwrap();
         std::fs::write(models.join("blobs").join(format!("sha256-{hex}")), "GGUF").unwrap();
-        std::fs::write(dir.join(tag), json!({ "layers": [{ "mediaType": "application/vnd.ollama.image.model", "digest": format!("sha256:{hex}") }] }).to_string()).unwrap();
+        let mut layers = vec![json!({ "mediaType": "application/vnd.ollama.image.model", "digest": format!("sha256:{hex}") })];
+        // A brain that sees pictures has its picture reader beside it (Ollama's projector layer).
+        if case["vision"].as_array().is_some_and(|v| v.iter().any(|x| x == m)) {
+            std::fs::write(models.join("blobs").join(format!("sha256-{hex}ee")), "GGUF").unwrap();
+            layers.push(json!({ "mediaType": "application/vnd.ollama.image.projector", "digest": format!("sha256:{hex}ee") }));
+        }
+        std::fs::write(dir.join(tag), json!({ "layers": layers }).to_string()).unwrap();
     }
     cfg["llamacpp"]["ollamaModelsDir"] = json!(models.display().to_string());
     let home_dir = root.join("home");
@@ -791,12 +1025,26 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
         // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
         let root_s = root.display().to_string();
-        let text = match body.as_str() {
-            Some(t) => t.replace("<HOME>", &root_s),
-            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        // { hex } or { base64 } alone is a file of bytes (a document, a database, a picture), as record.mjs writes it.
+        let one = |k: &str| body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get(k)).and_then(Value::as_str);
+        let bytes: Vec<u8> = match (one("hex"), one("base64"), body.as_str()) {
+            (Some(h), _, _) => (0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect(),
+            (None, Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, None, Some(t)) => t.replace("<HOME>", &root_s).into_bytes(),
+            (None, None, None) => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
         };
-        std::fs::write(&f, text).unwrap();
+        std::fs::write(&f, bytes).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
+        // fileTimes: a day of its own for one file (list_folder sorted by newest).
+        let when = case.pointer(&format!("/fileTimes/{}", rel.replace('~', "~0").replace('/', "~1"))).or_else(|| case.get("filesAt")).or_else(|| case.get("clock"));
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(when.and_then(Value::as_str).unwrap_or(default_clock)) as u64);
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
+    }
+    // Pictures seeded from base64 (pictures on the reference shelf).
+    for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
+        let f = home_dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, from_base64(b64.as_str().unwrap_or(""))).unwrap();
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("filesAt").or_else(|| case.get("clock")).and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
     }
@@ -812,13 +1060,19 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
+    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH; a connected-app case starts its app
+    // (a Node script) the same way.
+    let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
+    if ["run", "maker", "packs", "mcp"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);
             }
         }
     }
+    // Stand-in service keys (never real ones) for a case with a cloud helper: in the environment, as Bob got them.
+    let keys: std::collections::BTreeMap<String, String> = case.get("keys").and_then(Value::as_object).into_iter().flatten().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect();
+    machine.env.extend(keys.clone());
     // An Office Hand case finds "LibreOffice" at a stand-in file; its jobs are replayed (FakeOffice).
     if case.get("officeRan").is_some() {
         let soffice = root.join("soffice");
@@ -826,17 +1080,30 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         machine.env.insert("BOB_SOFFICE".into(), soffice.display().to_string());
     }
     let loaded = config::load(&home, &machine);
+    // A case that sets up the painter or the sound workshop gets what capabilities.js finds for those; every other
+    // case keeps the plain defaults it was recorded against.
+    let mut can = Can::default();
+    if settings.get("painter").is_some() || settings.get("audio").is_some() {
+        let c = lightsmith_brain::setup::capabilities(&loaded, &machine);
+        let b = |k: &str| c[k] == json!(true);
+        (can.pictures, can.video, can.edits, can.music, can.sfx) = (b("pictures"), b("video"), b("edits"), b("music"), b("sfx"));
+    }
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
     let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
     // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
     let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
     let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
-    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
-        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        env: Box::new(move || {
+            let cfg = config::load(&h2, &m2);
+            // The workshop is usable when it is switched on (setup.rs capabilities), as on the recording's computer.
+            let can = Can { workshop: cfg.pointer("/workshop/enabled") == Some(&Value::Bool(true)), ..can.clone() };
+            Ok(Env { cfg, home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })
+        }),
         link,
         now: Box::new(move || c2.load(Ordering::SeqCst)),
         zone: "UTC".into(),
@@ -847,6 +1114,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     if case.get("web").is_some() {
         desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
     }
+    if !keys.is_empty() {
+        desk.set_web_keys(Arc::new(move |k: &str| keys.get(k).cloned().unwrap_or_default()));
+    }
+    if settings.get("painter").is_some() || settings.get("audio").is_some() {
+        desk.set_outside(Arc::new(FakeMaker));
+    }
     if let Some(ran) = case.get("officeRan") {
         let ran: Value = serde_json::from_str(&serde_json::to_string(ran).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();
         desk.set_office(Arc::new(FakeOffice { ran: ran.as_array().cloned().unwrap_or_default(), next: Mutex::new(0) }));
@@ -854,6 +1127,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
+    // The Routines Hand's runner on the recording's clock (its tool steps date the notice board by it).
+    let mut runner = lightsmith_brain::routine_run::Runner::new(&brain, lightsmith_brain::routine_run::real_deps());
+    let c3 = clock.clone();
+    runner.clock = Arc::new(move || c3.load(Ordering::SeqCst) as f64);
+    let _ = brain.routines.set(Arc::new(runner));
+    desk.set_routines(Arc::new(lightsmith_brain::agent::routines_hand::BrainRoutines(brain.twin())));
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
@@ -939,7 +1218,11 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             last_id.clone()
         } else {
-            let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
+            let mut body = json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] });
+            if let Some(refs) = turn.get("refs") {
+                body["refs"] = refs.clone();
+            }
+            let r = desk.chat(&body);
             match r.body["turnId"].as_str() {
                 Some(t) => t.to_string(),
                 None if r.status == 200 => {
@@ -1048,7 +1331,18 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         }
         // Then the settling after the job (the chat brain woken, the brain events), as Node's recorder waits for it.
+        // The worker settles once the job is off the Tasks list and ends with a `brain` event; a slow machine can
+        // take longer than the quiet gap below to get there, so wait for that event first (Windows CI did).
         if !id.is_empty() {
+            let at = others.iter().position(finished).unwrap_or(others.len());
+            let until = Instant::now() + Duration::from_secs(2);
+            while !others[at..].iter().any(|e| e["type"] == "brain") && Instant::now() < until {
+                if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                    if ev.get("turnId").is_none() {
+                        others.push(ev);
+                    }
+                }
+            }
             while let Ok(ev) = rx.recv_timeout(Duration::from_millis(150)) {
                 if ev.get("turnId").is_none() {
                     others.push(ev);
@@ -1258,7 +1552,7 @@ fn skip_approvals_shows_no_card_even_after_outside_text() {
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
     let m = mock(case["replies"].as_array().cloned().unwrap(), clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1319,7 +1613,7 @@ fn one_brain_loads_the_brain_once() {
         let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
         let replies = vec![json!({ "content": "Biscuit." }), json!({ "content": "Pepper." }), json!({ "content": "Miso." })];
         let m = mock(replies, clock.clone(), 0);
-        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
         let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
         let c2 = clock.clone();
         let desk = Desk::new(Setup {
@@ -1399,7 +1693,7 @@ fn a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits() {
     replies.push(json!({ "content": "A poem about rain." }));
     replies.extend(job("3"));
     let m = mock(replies, clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {

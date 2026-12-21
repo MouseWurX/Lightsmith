@@ -34,11 +34,15 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
+- [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
+- [hands-maker-routines-packs.md](docs/handoffs/hands-maker-routines-packs.md): the Routines, Maker and Tool packs Hands in the Rust brain.
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
+- [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
+- [email-calendar.md](docs/handoffs/email-calendar.md): Read email, Organize email and Read calendar in the Rust brain.
 - [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
 - [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
@@ -54,6 +58,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
 - [gsq-rco-models.md](docs/handoffs/gsq-rco-models.md): GSQ-RCO models and their uncensored versions in the catalogue.
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
+- [making-tools.md](docs/handoffs/making-tools.md): making pictures, clips, sound effects and songs in the Rust brain.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
@@ -130,6 +135,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
 | `core/src/proxy.rs` | Streams every other request to the brain and back. |
+| `core/src/relay.rs` | While the Rust agent answers /api/events, passes Node's reminder events on to the window. |
 | `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
 
 ## Brain (`brain/`)
@@ -150,7 +156,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
 | `brain/src/rent.rs` | Rented GPUs (review area: spends money). |
 | `brain/src/safety.rs`, `secret_box.rs`, `crypto.rs` | Lock, quarantine, sealed secrets. |
-| `brain/src/painter*.rs` | The picture engine's command lines and runs. |
+| `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |
 | `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
 | `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
 

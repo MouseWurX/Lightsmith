@@ -79,6 +79,8 @@ fn on_this_machine_a_student_is_taught_by_a_teacher() {
     assert_eq!(form["countText"], "/data/latin.txt");
     assert_eq!(form["teacherArgs"], "--rpc 10.0.0.2:50052");
     h.frame();
+    // A plan the frame sent (its first draw fills the settings) lands first, so it can't arrive after the next one.
+    h.settle();
     h.tool.words.local = false;
     h.with(|t, n| t.words.replan(n));
     assert_eq!(h.brain.calls("POST", "/api/lab/wordtable/plan").last().unwrap().body["form"]["mode"], "rented", "a rented card is the default");
