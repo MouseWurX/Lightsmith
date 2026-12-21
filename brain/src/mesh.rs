@@ -200,6 +200,11 @@ fn bad_address(cfg: &Value) -> &'static str {
 /// This computer's own home-network addresses (share-card.js homeIps), asked of the system's own tool: `ip` on Linux,
 /// `ifconfig` on a Mac, PowerShell on Windows. None when the tool isn't there.
 pub fn home_ips(b: &Brain) -> Vec<HomeIp> {
+    own_ipv4s(b).into_iter().filter(|m| is_home_ip(&m.address)).collect()
+}
+
+/// Every IPv4 address of this computer, with its mask, asked of the system's own tool as `home_ips` does.
+pub fn own_ipv4s(b: &Brain) -> Vec<HomeIp> {
     let t = Duration::from_secs(5);
     let out = match b.machine.platform.as_str() {
         "win32" => {
@@ -209,7 +214,7 @@ pub fn home_ips(b: &Brain) -> Vec<HomeIp> {
         "darwin" => b.outside.run("/sbin/ifconfig", &[], t),
         _ => b.outside.run("ip", &["-4".into(), "-o".into(), "addr".into(), "show".into()], t),
     };
-    parse_home_ips(&out.unwrap_or_default())
+    parse_ipv4s(&out.unwrap_or_default())
 }
 
 fn mask_of_prefix(n: u32) -> String {
@@ -219,6 +224,11 @@ fn mask_of_prefix(n: u32) -> String {
 
 /// Reads "inet 192.168.1.5/24", "192.168.1.5/24" and "inet 192.168.1.5 netmask 0xffffff00" lines; keeps the home ones.
 pub fn parse_home_ips(text: &str) -> Vec<HomeIp> {
+    parse_ipv4s(text).into_iter().filter(|m| is_home_ip(&m.address)).collect()
+}
+
+/// The same lines, every address kept (Tailscale's too).
+pub fn parse_ipv4s(text: &str) -> Vec<HomeIp> {
     let mut out: Vec<HomeIp> = Vec::new();
     for line in text.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -242,7 +252,7 @@ pub fn parse_home_ips(text: &str) -> Vec<HomeIp> {
             }
         }
         if let Some((address, netmask)) = found {
-            if is_home_ip(&address) && !out.iter().any(|x| x.address == address) {
+            if !address.is_empty() && !out.iter().any(|x| x.address == address) {
                 out.push(HomeIp { address, netmask });
             }
         }
@@ -588,7 +598,7 @@ pub fn clean_share_patch(cfg: &Value, cur: &Value, b: &Value, home: &dyn Fn() ->
 
 // ---------------------------------------------------------------- reading and writing config.json
 
-fn raw_config(b: &Brain) -> Value {
+pub(crate) fn raw_config(b: &Brain) -> Value {
     js::read_json(&b.home.config_file).filter(Value::is_object).unwrap_or_else(|| json!({}))
 }
 
@@ -611,7 +621,7 @@ fn with_saved_share(b: &Brain, raw: &Value) -> Value {
 }
 
 /// The opened passcode of each device on the list, by address, and the door's own passcode.
-fn passcodes(raw: &Value, bx: &LockedBox) -> (Vec<(String, String)>, String) {
+pub(crate) fn passcodes(raw: &Value, bx: &LockedBox) -> (Vec<(String, String)>, String) {
     let opened = |v: Option<&Value>| match v {
         Some(Value::String(s)) if !s.is_empty() => bx.open(s),
         Some(v) if truthy(Some(v)) => string(Some(v)),
@@ -622,7 +632,7 @@ fn passcodes(raw: &Value, bx: &LockedBox) -> (Vec<(String, String)>, String) {
 }
 
 /// secret-box.js lockOn: Locked secrets is on unless switched off.
-fn lock_secrets(cfg: &Value) -> bool {
+pub(crate) fn lock_secrets(cfg: &Value) -> bool {
     not_false(get(cfg, "lockSecrets"))
 }
 
@@ -650,9 +660,14 @@ fn plain_secrets(v: &Value, at: &str, depth: usize, out: &mut Vec<String>) {
 /// words is locked first; a box that doesn't open refuses the write rather than leave one in plain words. Locked ones
 /// are written as they were read.
 pub fn with_share(raw: &Value, share: &Value, lock_on: bool, bx: &LockedBox) -> Result<Value, String> {
+    with_key(raw, "share", share, lock_on, bx)
+}
+
+/// config.json with `key` set to `v`, secrets locked as `with_share` does.
+pub(crate) fn with_key(raw: &Value, key: &str, v: &Value, lock_on: bool, bx: &LockedBox) -> Result<Value, String> {
     let mut out = raw.clone();
     if let Value::Object(o) = &mut out {
-        o.insert("share".into(), share.clone());
+        o.insert(key.into(), v.clone());
     }
     if lock_on {
         let mut plain = Vec::new();
@@ -672,7 +687,7 @@ pub fn with_share(raw: &Value, share: &Value, lock_on: bool, bx: &LockedBox) -> 
 }
 
 /// writeSecretJson's write: beside, then renamed over, two-space JSON as JSON.stringify writes it.
-fn write_config(file: &Path, v: &Value) -> std::io::Result<()> {
+pub(crate) fn write_config(file: &Path, v: &Value) -> std::io::Result<()> {
     if let Some(d) = file.parent() {
         std::fs::create_dir_all(d)?;
     }

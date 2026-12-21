@@ -48,17 +48,40 @@ from home.json and says its port, ends with its window, asks on a fresh computer
 the bridge's question and answer by id), `cargo test -p lightsmith`, brain, ui and page-chat tests. Not yet checked in
 the app.
 
-Window calls with no Rust route on Dec 21 after the stack (PR 165), answered 501:
-- /api/health GET and POST (the Health panel's checks and fixes)
-- /api/phone-access, /api/phone-access/firewall (linked devices: bob-core listens on this computer only)
+Health and phone access (after PR 171):
+
+- GET and POST /api/health (`brain/src/health.rs`, group harness): engine, model, graphics memory (nvidia-smi), disk
+  space, Mesh devices (each paired address takes a connection within 2.5 s), the last 5 errors in the log, crash
+  reports. Fixes: load the chat model now, unload models (not while a job runs). A fix that opens a place names a
+  Settings section (`go:section:models`, `data`, `devices`) or action (`go:action.helpBundle`); the Settings page
+  follows both (pages/settings panel_drain). Left out: Bob's weekly reliability line and per-tool error counts (the Rust
+  brain keeps no such counters yet).
+- GET and POST /api/phone-access, POST /api/phone-access/firewall (`brain/src/phone.rs`, group safety): the same
+  config.json "remote" keys as Bob, the passcode locked with Locked secrets, a new 8-digit passcode shown once, the
+  Windows rule "Lightsmith (Tailscale only)" added as administrator on a click (Windows asks), the line to run for ufw
+  or firewalld on Linux.
+- bob-core's door (`core/src/door.rs`): while phone access is on with a passcode, it listens on this computer's
+  Tailscale addresses and, unless Home network access is off, its home addresses, looks again every minute and right
+  after a settings change. A caller needs an allowed address (Tailscale, or this home network), a Host the door answers
+  to, and the passcode's cookie, which POST /login sets (5 tries a minute; the cookie is Bob's, so Bob's Mesh peers
+  that log in get the same one). Requests through the door are never local.
+
+Tested: unit tests for the checks, the patch rules, netsh and ufw reading, the admin script, the door's admit rules
+and sign-in limit. Not yet checked in the app or with a real phone; the Windows firewall prompt and Tailscale need a
+real computer (unproven in our lab, as we have yet to test).
+
+Window calls still answered 501:
 - /api/lab/best/parts, plan, start, use (waits on Teach it, slice 13)
 - /api/adventure/*, /api/games/* (slice 16, not started)
+- The calls other devices make to this one over the Mesh (/api/lend/hello and the rest of Bob's share-brains door,
+  /api/pair/*) are not in Rust yet, so a paired Bob reaches the door but its Mesh calls get 501.
 
 ## Next steps
 
-1. Port /api/health (Bob's health.js checks and fixes) and phone access (a door for linked devices in bob-core).
+1. Port the Mesh calls other devices make (/api/lend/*, /api/pair/*), and the outgoing hello, so Health's Mesh line
+   can say which devices are willing, not only reachable.
 2. Check in the app on a real computer: first run (the question), an existing Bob home, chat with a local model,
-   the Restart button.
+   the Restart button, the Health panel, Pair a phone with Tailscale.
 3. The Windows installer (PR 62) ships the kit as it is now: no Node.
 
 ## What failed

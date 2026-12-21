@@ -158,6 +158,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
 | `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
+| `core/src/door.rs` | The door for phones and paired devices: while phone access is on, listens on this computer's Tailscale and home addresses and lets a caller in with the passcode's cookie (POST /login). |
 | `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
 | `core/src/relay.rs` | With a Node brain behind it (`--brain PORT`, tests only), passes Node's reminder events on to the window while the Rust agent answers /api/events. |
 | `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |

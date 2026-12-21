@@ -77,8 +77,9 @@ pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
 /// GET /api/events (src/server.js) from the Rust agent: Server-Sent Events, one frame per event as it happens, Bob's
 /// state and the waiting cards first, the beat after 20 seconds of quiet. A thread of the brain's writes the frames;
 /// when the window goes, the body is dropped, the thread sees it and stops, and the bus forgets the listener.
-pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> Response<Body> {
-    if !host_ok(ctx, req) {
+/// `local`: from this computer (checked here); through the door for phones (door.rs checked it).
+pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+    if local && !host_ok(ctx, req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
     let brain = ctx.brain.as_ref().expect("events_route checked");
@@ -145,8 +146,10 @@ impl Drop for SseBody {
 
 /// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
 /// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {
-    if !host_ok(ctx, &req) {
+/// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
+/// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+    if local && !host_ok(ctx, &req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
     let method = req.method().as_str().to_string();
@@ -171,6 +174,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
+    call.local = local;
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.file_name = req.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
