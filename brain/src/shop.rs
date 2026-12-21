@@ -14,10 +14,10 @@
 // (config.json), a brain with an Ollama name is pulled through Ollama on this computer (pullOllama). Each download can
 // say which slots it fills once it is in (the equip plan, equip-plan.json). Engines ("engine:<id>") come from their
 // release pages (engine_install.rs, with Bob's own installers and the set-ups after a download, workshop.rs), one at a
-// time. What isn't ported yet answers 501 before anything is added:
-// brains that need a Hugging
-// Face account (the key is in the locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, and a brain
-// that comes only through Ollama while Ollama isn't the engine.
+// time. A brain that needs a Hugging Face account sends the saved HF_TOKEN to huggingface.co only (hf-sign-in.js:
+// redirects followed by hand, the key dropped at the first hop to another host), ACE-Step's checkpoints go into its own
+// folder at their repo paths, and a brain that comes only through Ollama fails with Node's words when Ollama isn't
+// the engine.
 
 use crate::config::{self, Machine};
 use crate::js::{self, get, truthy};
@@ -177,8 +177,34 @@ fn encode_uri(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
+/// hf-sign-in.js withHfKey: the key goes along only to https://huggingface.co itself.
+fn with_hf_key(url: &str, headers: &[(String, String)], token: &str) -> Vec<(String, String)> {
+    let mut h = headers.to_vec();
+    if !token.is_empty() && url_parts(url).is_some_and(|p| p.0 == "https" && host_name(&p.1) == "huggingface.co") {
+        h.push(("authorization".into(), format!("Bearer {token}")));
+    }
+    h
+}
+
+/// ModelShop.dest: where a file of this entry goes. ACE-Step's music models go in its own checkpoints folder, at their
+/// repo paths; everything else in the models folder by category.
+fn dest(cfg: &Value, entry: &Value, f: &Value) -> Result<PathBuf, String> {
+    if st(entry, "into") == "ace-checkpoints" && truthy(get(f, "path")) {
+        let root = js::resolve(&crate::agent::making::ace_models_dir(cfg));
+        let p = js::resolve(&root.join(st(f, "path")));
+        if !p.starts_with(&root) || p == root {
+            return Err("A catalog file pointed outside its folder.".into());
+        }
+        return Ok(p);
+    }
+    Ok(models::models_dir(cfg).join(st(entry, "category")).join(models::save_name_of(f)))
+}
+
 /// models.js linkError: what a failed link means, in plain words.
-fn link_error(name: &str, status: u16) -> String {
+fn link_error(name: &str, status: u16, signed: bool) -> String {
+    if signed && (status == 401 || status == 403) {
+        return format!("Hugging Face said no to {name} ({status}). Open the model's page on huggingface.co while signed in to your Hugging Face account and accept its terms, then try again. If you already did, check that the HF_TOKEN in Locked secrets is a working \"Read\" key for that account.");
+    }
     if status == 401 || status == 403 {
         return format!("This model needs a Hugging Face account to download ({name}, {status}). Bob doesn't sign in for you.");
     }
@@ -407,20 +433,31 @@ impl Shop {
         crate::catalog::current(cfg)["models"].as_array()?.iter().find(|m| m["id"] == *id).cloned()
     }
 
+    /// hf-sign-in.js gatedToken: the saved HF_TOKEN (the environment's first) for a brain marked gated while
+    /// "Download brains that need a Hugging Face account" is on; "" for every other brain.
+    fn hf_token(&self, cfg: &Value, entry: &Value) -> String {
+        if !truthy(get(entry, "gated")) || cfg.get("hfGated") != Some(&json!(true)) {
+            return String::new();
+        }
+        let m = &self.inner.machine;
+        if let Some(v) = m.env("HF_TOKEN").filter(|v| !v.is_empty()) {
+            return js::trim(v).to_string();
+        }
+        let data = PathBuf::from(js::string_or_empty(get(cfg, "dataDir")));
+        let b = crate::secret_box::open_box(&data, m, self.inner.outside.as_ref());
+        js::trim(&crate::secret_box::saved_key(&data, &b, "HF_TOKEN")).to_string()
+    }
+
     /// Why this port can't download an entry yet, or None.
     fn not_ported(cfg: &Value, d_kind: &str, entry: Option<&Value>) -> Option<&'static str> {
         if d_kind == "engine" {
             return None;
         }
         let entry = entry?;
-        if truthy(get(entry, "gated")) {
-            return Some("a brain that needs a Hugging Face account (its key is in the locked secrets)");
-        }
-        if truthy(get(entry, "into")) {
-            return Some("ACE-Step's checkpoints");
-        }
-        if !via_ollama(cfg, entry) && js::concat_list(get(entry, "files")).is_empty() {
-            return Some("a brain that comes only through Ollama, with Ollama not the engine");
+        let _ = cfg;
+        // Only ACE-Step's checkpoints go into a folder of their own; any other "into" is unknown to this port.
+        if truthy(get(entry, "into")) && st(entry, "into") != "ace-checkpoints" {
+            return Some("a download into an unknown folder");
         }
         None
     }
@@ -807,6 +844,11 @@ impl Shop {
     /// ModelShop.fetchFiles from the links step on: each file asked for its size and checksum, the disk checked, then
     /// each one fetched, checked and moved into place.
     fn fetch_files(&self, cfg: &Value, entry: &Value, a: &Active, mut todo: Vec<Value>, tick: &(dyn Fn() + Sync)) -> Result<(), String> {
+        // ModelShop.runModel: a brain with no files of its own comes only through Ollama.
+        if js::concat_list(get(entry, "files")).is_empty() {
+            let name = st(entry, "name");
+            return Err(if models::ollama_on(cfg) { format!("{name} comes through Ollama, and Ollama isn't running.") } else { format!("{name} comes only through Ollama, and Ollama is off (Settings, Engines, Use Ollama too).") });
+        }
         loop {
             match self.fetch_round(cfg, entry, a, &todo, tick)? {
                 Round::Done => return Ok(()),
@@ -818,6 +860,9 @@ impl Shop {
 
     fn fetch_round(&self, cfg: &Value, entry: &Value, a: &Active, todo: &[Value], tick: &(dyn Fn() + Sync)) -> Result<Round, String> {
         tick();
+        let token = self.hf_token(cfg, entry);
+        let token = token.as_str();
+        let signed = !token.is_empty();
         let mut heads: Vec<(Value, u64, Option<String>)> = Vec::new();
         for f in todo {
             let url = st(f, "url");
@@ -827,19 +872,19 @@ impl Shop {
             if crate::model_safety::blocked_uploader(&url) {
                 return Err(format!("{url} comes from an uploader known to ship harmful brains, so it won't be downloaded."));
             }
-            let r = self.head_file(&url, &a.cut)?;
+            let r = self.head_file(&url, &a.cut, token)?;
             let mut size = r.header("x-linked-size").map(js::str_number).filter(|n| *n != 0.0 && !n.is_nan())
                 .or_else(|| if r.status == 200 { r.header("content-length").map(js::str_number) } else { None })
                 .filter(|n| !n.is_nan()).unwrap_or(0.0);
             if r.status >= 400 {
-                return Err(link_error(&config::file_name_of(&url), r.status));
+                return Err(link_error(&config::file_name_of(&url), r.status, signed));
             }
             let mut linked = r.header("x-linked-etag").unwrap_or("").trim_start_matches("W/").replace('"', "");
             let bytes = js::number(get(f, "bytes"));
             let sha = st(f, "sha256");
             let is_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
             if (bytes > 0.0 && size > 0.0 && size != bytes) || (!sha.is_empty() && is_sha(&linked) && linked != sha) {
-                if let Some((s2, sha2)) = self.hf_file_info(&url, &a.cut) {
+                if let Some((s2, sha2)) = self.hf_file_info(&url, &a.cut, token) {
                     size = s2;
                     if let Some(x) = sha2 {
                         linked = x;
@@ -880,7 +925,7 @@ impl Shop {
                 p["fileIndex"] = json!(i + 1);
                 p["phase"] = json!("downloading");
             }
-            let fin = models::models_dir(cfg).join(st(entry, "category")).join(&name);
+            let fin = dest(cfg, entry, f)?;
             if let Some(dir) = fin.parent() {
                 std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             }
@@ -906,7 +951,7 @@ impl Shop {
                         tick();
                     }
                 };
-                let r = self.fetch_in_pieces(&part, *size, piece_count(cfg, *size, self.inner.piece_min).max(2), &url, &rq, &on_bytes);
+                let r = self.fetch_in_pieces(&part, *size, piece_count(cfg, *size, self.inner.piece_min).max(2), &url, token, &rq, &on_bytes);
                 match r {
                     Ok(ok) => pieced = ok,
                     Err(e) => {
@@ -914,7 +959,7 @@ impl Shop {
                             return Err(format!("Download of {name} stopped coming (nothing for 2 minutes). Try again; it picks up where it stopped."));
                         }
                         return Err(match e {
-                            Failed::Status(s) if matches!(s, 401 | 403 | 404) => link_error(&name, s),
+                            Failed::Status(s) if matches!(s, 401 | 403 | 404) => link_error(&name, s, signed),
                             Failed::Status(s) => format!("Download of {name} failed ({s})."),
                             Failed::Words(w) => w,
                         });
@@ -953,7 +998,7 @@ impl Shop {
                 let rq = child_cut(&a.cut);
                 let q = Quiet::new(rq.clone(), QUIET);
                 let headers = if have > 0 { vec![("range".to_string(), format!("bytes={have}-"))] } else { Vec::new() };
-                let (mut res, at) = match self.fetch_follow(&url, &headers, &rq) {
+                let (mut res, at) = match self.fetch_follow(&url, &headers, &rq, token) {
                     Ok(x) => x,
                     Err(e) => {
                         return Err(if q.quiet() && !a.cut.is_cut() { format!("Download of {name} didn't start (nothing for 2 minutes). Try again; it picks up where it stopped.") } else { e });
@@ -967,7 +1012,7 @@ impl Shop {
                     return Ok(Round::Again);
                 }
                 if !(200..300).contains(&res.status) && res.status != 206 {
-                    return Err(if matches!(res.status, 401 | 403 | 404) { link_error(&name, res.status) } else { format!("Download of {name} failed ({}).", res.status) });
+                    return Err(if matches!(res.status, 401 | 403 | 404) { link_error(&name, res.status, signed) } else { format!("Download of {name} failed ({}).", res.status) });
                 }
                 let mut out = std::fs::OpenOptions::new().create(true).append(have > 0).write(true).truncate(have == 0).open(&part).map_err(|e| e.to_string())?;
                 let mut last = Instant::now() - Duration::from_secs(1);
@@ -1022,18 +1067,22 @@ impl Shop {
             std::fs::rename(&part, &fin).map_err(|e| e.to_string())?;
             record_brain_file(cfg, &fin, got, &digest);
             a.pubv.lock().unwrap()["done"] = json!(base + got);
-            if let Some(files) = found.get_mut("files").and_then(Value::as_array_mut) {
+            if let Some(files) = found.get_mut("files").and_then(Value::as_array_mut).filter(|_| !truthy(get(entry, "into"))) {
                 files.push(json!({ "path": js::ps(&fin), "name": name, "size": got, "kind": entry["category"], "owner": "Bob" }));
             }
+        }
+        // 1.5.37: ACE-Step's own half-finished download (left before the files were fetched here) is only clutter now.
+        if st(entry, "into") == "ace-checkpoints" {
+            let _ = std::fs::remove_dir_all(crate::agent::making::ace_models_dir(cfg).join(".cache").join("huggingface"));
         }
         let _ = std::fs::write(Path::new(&js::string(get(cfg, "dataDir"))).join("model-scan.json"), crate::saving::spaced(&found, 1));
         Ok(Round::Done)
     }
 
     /// models.js headFile: HEAD a link, following up to 5 same-site redirects until a hop names the file's size.
-    fn head_file(&self, url: &str, cut: &Arc<Cut>) -> Result<Opened, String> {
+    fn head_file(&self, url: &str, cut: &Arc<Cut>, token: &str) -> Result<Opened, String> {
         let mut u = url.to_string();
-        let mut r = self.inner.fetch.open("HEAD", &u, &[], cut)?;
+        let mut r = self.inner.fetch.open("HEAD", &u, &with_hf_key(&u, &[], token), cut)?;
         for _ in 0..5 {
             if ![301, 302, 307, 308].contains(&r.status) || r.header("x-linked-size").is_some() {
                 return Ok(r);
@@ -1044,20 +1093,20 @@ impl Shop {
                 return Ok(r);
             }
             u = next;
-            r = self.inner.fetch.open("HEAD", &u, &[], cut)?;
+            r = self.inner.fetch.open("HEAD", &u, &with_hf_key(&u, &[], token), cut)?;
         }
         Ok(r)
     }
 
     /// models.js hfFileInfo: (size, sha256) of a Hugging Face file from its repo's file list, or None.
-    fn hf_file_info(&self, url: &str, cut: &Arc<Cut>) -> Option<(f64, Option<String>)> {
+    fn hf_file_info(&self, url: &str, cut: &Arc<Cut>, token: &str) -> Option<(f64, Option<String>)> {
         static RE: OnceLock<regex::Regex> = OnceLock::new();
         let re = RE.get_or_init(|| regex::Regex::new(r"^https://huggingface\.co/([\w.-]+/[\w.-]+)/resolve/([\w.-]+)/(.+)$").unwrap());
         let c = re.captures(url)?;
         let (repo, rev, file) = (&c[1], &c[2], &c[3]);
         let dir = file.rfind('/').map(|i| &file[..i]).unwrap_or("");
         let dir = if dir.is_empty() { String::new() } else { format!("/{}", dir.split('/').map(encode_uri).collect::<Vec<_>>().join("/")) };
-        let (mut r, _) = self.fetch_follow(&format!("https://huggingface.co/api/models/{repo}/tree/{rev}{dir}"), &[], cut).ok()?;
+        let (mut r, _) = self.fetch_follow(&format!("https://huggingface.co/api/models/{repo}/tree/{rev}{dir}"), &[], cut, token).ok()?;
         if !(200..300).contains(&r.status) {
             return None;
         }
@@ -1076,22 +1125,28 @@ impl Shop {
     }
 
     /// fetch(url, { redirect: 'follow' }): up to 20 redirects; the answer and the address it came from.
-    fn fetch_follow(&self, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<(Opened, String), String> {
+    /// With a Hugging Face key (a gated brain, hf-sign-in.js signedFetch): at most 8 redirects, each hop checked, and the
+    /// key sent to huggingface.co only.
+    fn fetch_follow(&self, url: &str, headers: &[(String, String)], cut: &Arc<Cut>, token: &str) -> Result<(Opened, String), String> {
         let mut u = url.to_string();
-        for _ in 0..=20 {
-            let r = self.inner.fetch.open("GET", &u, headers, cut)?;
+        let hops = if token.is_empty() { 20 } else { 8 };
+        for _ in 0..=hops {
+            if !token.is_empty() && !model_host_allowed(&u) {
+                return Err("The download was redirected somewhere I don't trust. Stopped.".into());
+            }
+            let r = self.inner.fetch.open("GET", &u, &with_hf_key(&u, headers, token), cut)?;
             let loc = if [301, 302, 303, 307, 308].contains(&r.status) { r.header("location").map(str::to_string) } else { None };
             match loc {
                 Some(l) => u = resolve_url(&u, &l),
                 None => return Ok((r, u)),
             }
         }
-        Err("fetch failed".into())
+        Err(if token.is_empty() { "fetch failed".into() } else { "The download was redirected too many times. Stopped.".into() })
     }
 
     /// ModelShop.openRange: one HTTP Range request for a piece, with the same host check as one stream.
-    fn open_range(&self, url: &str, range: &str, cut: &Arc<Cut>) -> Result<Opened, Failed> {
-        let (res, at) = self.fetch_follow(url, &[("range".to_string(), range.to_string())], cut)?;
+    fn open_range(&self, url: &str, range: &str, cut: &Arc<Cut>, token: &str) -> Result<Opened, Failed> {
+        let (res, at) = self.fetch_follow(url, &[("range".to_string(), range.to_string())], cut, token)?;
         if !model_host_allowed(&at) {
             return Err(Failed::Words("The download was redirected somewhere I don't trust. Stopped.".into()));
         }
@@ -1100,7 +1155,8 @@ impl Shop {
 
     /// piece-download.js fetchInPieces: Ok(true) when the whole file is in `part`, Ok(false) when the server ignored
     /// ranges (nothing is kept then). The pieces note is saved as it goes, so a stopped download resumes.
-    fn fetch_in_pieces(&self, part: &Path, size: u64, pieces: u64, url: &str, cut: &Arc<Cut>, on_bytes: &(dyn Fn(u64) + Sync)) -> Result<bool, Failed> {
+    #[allow(clippy::too_many_arguments)]
+    fn fetch_in_pieces(&self, part: &Path, size: u64, pieces: u64, url: &str, token: &str, cut: &Arc<Cut>, on_bytes: &(dyn Fn(u64) + Sync)) -> Result<bool, Failed> {
         let state_file = state_file_of(part);
         let mut list = if part.exists() { read_state(&state_file, size) } else { None };
         if list.is_none() {
@@ -1145,7 +1201,7 @@ impl Shop {
                             }
                             let from = start + got;
                             let r: Result<(), Failed> = (|| {
-                                let mut res = self.open_range(url, &format!("bytes={from}-{}", end - 1), inner)?;
+                                let mut res = self.open_range(url, &format!("bytes={from}-{}", end - 1), inner, token)?;
                                 // 206 is a range answer. A 200 is the whole file: fine for a piece that starts at 0, but
                                 // anywhere else the server ignored the range, so pieces can't work here.
                                 if res.status == 200 && from != 0 {
@@ -1759,6 +1815,26 @@ fn read_state(file: &Path, size: u64) -> Option<Vec<Piece>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hugging_face_key_goes_to_hugging_face_only() {
+        let h = with_hf_key("https://huggingface.co/a/b/resolve/c/x.gguf", &[("range".into(), "bytes=0-".into())], "hf_made_up");
+        assert_eq!(h, vec![("range".to_string(), "bytes=0-".to_string()), ("authorization".to_string(), "Bearer hf_made_up".to_string())]);
+        assert_eq!(with_hf_key("https://cdn-lfs.hf.co/x", &[], "hf_made_up"), vec![]);
+        assert_eq!(with_hf_key("http://huggingface.co/x", &[], "hf_made_up"), vec![]);
+        assert_eq!(with_hf_key("https://huggingface.co/x", &[], ""), vec![]);
+        assert!(link_error("x.gguf", 403, true).starts_with("Hugging Face said no to x.gguf (403)."));
+        assert!(link_error("x.gguf", 403, false).contains("needs a Hugging Face account"));
+        assert_eq!(link_error("x.gguf", 404, true), "The link for x.gguf is broken (404).");
+    }
+
+    #[test]
+    fn ace_steps_files_go_into_its_own_folder() {
+        let cfg = json!({ "agentDir": "/home/a", "audio": { "aceModelsDir": "/ace/checkpoints" }, "dataDir": "/home/a/inn/bob" });
+        let entry = json!({ "id": "ace-step-music", "into": "ace-checkpoints", "category": "music" });
+        assert_eq!(dest(&cfg, &entry, &json!({ "path": "vae/config.json" })).unwrap(), js::resolve(Path::new("/ace/checkpoints/vae/config.json")));
+        assert_eq!(dest(&cfg, &entry, &json!({ "path": "../out.json" })).unwrap_err(), "A catalog file pointed outside its folder.");
+    }
 
     #[test]
     fn hosts_and_addresses() {

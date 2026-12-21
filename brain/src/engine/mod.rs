@@ -10,9 +10,11 @@ pub mod args;
 pub mod ears;
 pub mod extras;
 pub mod gguf;
+pub mod hot;
 pub mod js;
 pub mod memory_ladder;
 pub mod server;
+pub mod step_fit;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -87,16 +89,21 @@ impl Engines {
         self.main.start(cfg, model, o)
     }
 
-    /// Loads a brain on the second server beside the main one, always on the processor (llamacpp.js chat with
-    /// beside: true passes cpu: true). Node may put the second server on the card when it fits (besidePlace); that is
-    /// not ported, so here it always runs on the processor.
+    /// Loads a brain on the second server beside the main one (llamacpp.js chat with beside: true passes cpu: true).
+    /// It goes on the graphics card when the card isn't busy and has room for it (besidePlace), else the processor.
     pub fn start_beside(&self, cfg: &serde_json::Value, model: &str, ctx: Option<u64>) -> Result<f64, String> {
         if self.live {
             let exe = args::exe_path(cfg, &self.platform);
             let mut s = Setup::new(here(&exe, &self.platform, self.templates.clone()), std::env::vars().collect());
             s.restart_delay = std::time::Duration::from_millis(1500);
+            s.read_card = server::read_card_now;
             self.beside.set_setup(s);
         }
+        let mut s = self.beside.setup();
+        let (place, line) = server::beside_place(cfg, model, ctx, (s.read_card)());
+        crate::logbook::log(cfg, "engine", &line);
+        s.card = Some(place);
+        self.beside.set_setup(s);
         self.beside.start(cfg, model, &Opts { ctx, cpu: true, embed: false })
     }
 
