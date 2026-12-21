@@ -336,11 +336,16 @@ pub fn chunk(text: &str) -> Vec<Passage> {
 pub struct Exchange {
     pub user: String,
     pub assistant: String,
+    /// The answer was marked good (a thumbs-up in Bob's own chats); the lesson builder takes these first.
+    pub up: bool,
+    /// Where it came from: "bob" (Bob's own chats) or "other".
+    pub who: &'static str,
 }
 
 struct Turn {
     role: String,
     text: String,
+    up: bool,
 }
 
 /// `String(s ?? '').replace(/\r\n/g, '\n').trim()`.
@@ -457,7 +462,7 @@ fn chatgpt_turns(c: &Value) -> Vec<Turn> {
             };
             let text = if !parts.is_empty() { clean(Some(&json!(parts))) } else { clean(Some(&or_empty(get(content, "text"), None))) };
             let role = role_of(js::at(n, &["message", "author", "role"]))?;
-            (!text.is_empty()).then_some(Turn { role, text })
+            (!text.is_empty()).then_some(Turn { role, text, up: false })
         })
         .collect()
 }
@@ -484,7 +489,7 @@ fn claude_turns(c: &Value) -> Vec<Turn> {
                     _ => String::new(),
                 }
             };
-            (!text.is_empty()).then(|| Turn { role: role.into(), text })
+            (!text.is_empty()).then(|| Turn { role: role.into(), text, up: false })
         })
         .collect()
 }
@@ -519,13 +524,13 @@ fn open_webui_turns(c: &Value) -> Vec<Turn> {
         .filter_map(|m| {
             let role = role_of(get(m, "role"))?;
             let text = clean(Some(&text_of(get(m, "content"))));
-            (!text.is_empty()).then_some(Turn { role, text })
+            (!text.is_empty()).then_some(Turn { role, text, up: false })
         })
         .collect()
 }
 
 /// user, assistant, user, assistant ... into exchanges. A run of the same role is joined.
-fn pair_up(turns: Vec<Turn>) -> Vec<Exchange> {
+fn pair_up(turns: Vec<Turn>, who: &'static str) -> Vec<Exchange> {
     let mut out = vec![];
     let mut user: Option<String> = None;
     for t in turns {
@@ -538,7 +543,7 @@ fn pair_up(turns: Vec<Turn>) -> Vec<Exchange> {
                 None => t.text,
             });
         } else if let Some(u) = user.take() {
-            out.push(Exchange { user: u, assistant: t.text });
+            out.push(Exchange { user: u, assistant: t.text, up: t.up, who });
         }
     }
     out.into_iter().filter(|x| words(&x.user) >= 1 && words(&x.assistant) >= 3).collect()
@@ -557,7 +562,7 @@ fn parse_chatgpt(json: &Value) -> Option<Vec<Exchange>> {
     if !convs.iter().any(|c| truthy(get(c, "mapping"))) {
         return None;
     }
-    Some(convs.iter().flat_map(|c| pair_up(chatgpt_turns(c))).collect())
+    Some(convs.iter().flat_map(|c| pair_up(chatgpt_turns(c), "other")).collect())
 }
 
 fn parse_claude(json: &Value) -> Option<Vec<Exchange>> {
@@ -565,7 +570,7 @@ fn parse_claude(json: &Value) -> Option<Vec<Exchange>> {
     if !convs.iter().any(|c| matches!(get(c, "chat_messages"), Some(Value::Array(_)))) {
         return None;
     }
-    Some(convs.iter().flat_map(|c| pair_up(claude_turns(c))).collect())
+    Some(convs.iter().flat_map(|c| pair_up(claude_turns(c), "other")).collect())
 }
 
 fn parse_open_webui(json: &Value) -> Option<Vec<Exchange>> {
@@ -577,7 +582,7 @@ fn parse_open_webui(json: &Value) -> Option<Vec<Exchange>> {
     if !convs.iter().any(is_open_webui) {
         return None;
     }
-    Some(convs.iter().filter(|c| is_open_webui(c)).flat_map(|c| pair_up(open_webui_turns(c))).collect())
+    Some(convs.iter().filter(|c| is_open_webui(c)).flat_map(|c| pair_up(open_webui_turns(c), "other")).collect())
 }
 
 /// parseBob: Bob's own session file (a list of messages, or {messages}); tool turns are skipped.
@@ -601,10 +606,11 @@ fn parse_bob(json: &Value) -> Option<Vec<Exchange>> {
                 Some(t) if role == "user" && !t.is_null() => clean(Some(t)),
                 _ => clean(Some(&text_of(get(m, "content")))),
             };
-            Some(Turn { role, text })
+            let up = get(m, "rating") == Some(&json!("up")) || get(m, "thumbs") == Some(&json!("up")) || get(m, "good") == Some(&json!(true));
+            Some(Turn { role, text, up })
         })
         .collect();
-    Some(pair_up(turns))
+    Some(pair_up(turns, "bob"))
 }
 
 fn parse_json_chat(j: &Value) -> Option<Vec<Exchange>> {
@@ -644,14 +650,14 @@ fn transcript_turns(text: &str) -> Option<Vec<Turn>> {
         turns
             .into_iter()
             .filter(|(w, _)| w == person || w == assistant)
-            .map(|(w, t)| Turn { role: if &w == person { "user".into() } else { "assistant".into() }, text: clean(Some(&json!(t))) })
+            .map(|(w, t)| Turn { role: if &w == person { "user".into() } else { "assistant".into() }, text: clean(Some(&json!(t))), up: false })
             .collect(),
     )
 }
 
 /// parseTranscript: a "Name: line" transcript's exchanges (an empty list still says it is one).
 pub fn parse_transcript(text: &str) -> Option<Vec<Exchange>> {
-    transcript_turns(text).map(pair_up)
+    transcript_turns(text).map(|t| pair_up(t, "other"))
 }
 
 /// parseChat: a chat log in any of the shapes Bob knows. A .jsonl file holds one chat per line.
@@ -1145,7 +1151,7 @@ mod tests {
         let t = "Asker: hello there\nHelper: hi, how can I help you\nAsker: tell me more\nHelper: here is a longer answer for you\n";
         assert_eq!(parse_transcript(t).unwrap().len(), 2);
         let gpt = json!([{ "mapping": { "a": { "message": { "author": { "role": "user" }, "content": { "parts": ["Why is the sky blue?"] }, "create_time": 1 } }, "b": { "message": { "author": { "role": "assistant" }, "content": { "parts": ["Light scatters more at short wavelengths."] }, "create_time": 2 } } } }]);
-        assert_eq!(parse_chat(&gpt.to_string(), "c.json").unwrap(), vec![Exchange { user: "Why is the sky blue?".into(), assistant: "Light scatters more at short wavelengths.".into() }]);
+        assert_eq!(parse_chat(&gpt.to_string(), "c.json").unwrap(), vec![Exchange { user: "Why is the sky blue?".into(), assistant: "Light scatters more at short wavelengths.".into(), up: false, who: "other" }]);
         assert_eq!(parse_chat("[]", "c.json"), None);
     }
 
