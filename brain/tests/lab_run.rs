@@ -634,6 +634,9 @@ impl Lab {
     fn log(&self) -> Vec<String> {
         std::fs::read_to_string(self.tools.join("fake.log")).unwrap_or_default().lines().map(str::to_string).collect()
     }
+    fn get_plus(&self) -> Value {
+        (lightsmith_brain::lab_view::get_plus)(&self.brain, &Call::get("/api/lab/plus")).body
+    }
     fn runs(&self) -> Value {
         serde_json::from_str(&std::fs::read_to_string(self.root.join("home").join("inn").join("bob").join("lab").join("runs.json")).unwrap()).unwrap()
     }
@@ -3100,6 +3103,133 @@ fn mtp_tried_with_a_draft() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- My Lab's extras (lab_plus.rs)
+
+fn my_lab_extras() {
+    let lab = lab_home("plus", json!({ "reply": "1" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let ld = lab.root.join("home").join("inn").join("bob").join("lab");
+    let own = |n: &str| lab.root.join("home").join("own").join(n).to_string_lossy().into_owned();
+    // Runs on record before the Lab first reads its list: a made brain, a challenge and a finished Teach it.
+    std::fs::create_dir_all(&ld).unwrap();
+    let recipe = json!({ "name": "Fast coder", "from": "own-moe", "lessons": { "kind": "file", "file": "/secret/lessons.jsonl", "chunks": 200 }, "smaller": { "cut": { "how": "busiest", "keep": 8, "file": "/secret/keep.json" } }, "at": 5 });
+    std::fs::write(ld.join("recipes.json"), json!([recipe]).to_string()).unwrap();
+    std::fs::write(ld.join("runs.json"), json!([
+        { "id": "lab-make1", "kind": "make", "state": "done", "name": "Fast coder", "recipe": recipe, "report": { "made": { "score": 70, "tps": 12.5 }, "from": { "score": 65 }, "sizeGB": 3.2 } },
+        { "id": "lab-ch1", "kind": "challenge", "state": "done", "from": "own-moe", "packs": ["sums"] },
+        { "id": "lab-teach1", "kind": "teach", "state": "done", "name": "Taught", "from": "own-moe", "fromName": "Test Experts", "before": own("moe-f16.gguf"), "files": { "gguf": own("bias-f16.gguf") }, "report": { "lessons": ["Talk"] } },
+    ]).to_string()).unwrap();
+    let talk = ld.join("lessons").join("talk");
+    std::fs::create_dir_all(&talk).unwrap();
+    lessons_file(&talk.join("lessons.jsonl"));
+    std::fs::write(talk.join("write.json"), json!({ "name": "Talk" }).to_string()).unwrap();
+
+    // The switches, saved in Settings and told to the pages.
+    let r = lab.post("/api/lab/plus/switch", json!({ "key": "tellPhone", "on": true }));
+    assert_eq!(r.body["extras"], json!({ "hoverWords": false, "tellPhone": true, "saveQuestions": false }), "{}", r.body);
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["labExtras"]["tellPhone"], true);
+    assert_eq!(lab.post("/api/lab/plus/switch", json!({ "key": "nope" })).body["error"], "There's no Lab switch called that.");
+    let mut far = Call::post("/api/lab/plus/switch", json!({ "key": "tellPhone" }));
+    far.local = false;
+    assert_eq!(lightsmith_brain::lab_play::pages_post(&lab.brain, &far).status, 403);
+
+    // A chat question saved to "My questions", once.
+    let r = lab.post("/api/lab/plus/question", json!({ "q": "  What is 6 times 7? ", "check": "number", "a": 42 }));
+    assert_eq!(r.body, json!({ "saved": true, "count": 1, "pack": "my:my-questions" }));
+    lab.post("/api/lab/plus/question", json!({ "q": "What is 6 times 7?", "check": "number", "a": 42 }));
+    let pack = read(&ld.join("my-packs").join("my-questions.json"));
+    assert_eq!((pack["items"].as_array().unwrap().len(), pack["items"][0]["q"].clone()), (1, json!("What is 6 times 7?")), "{pack}");
+    assert_eq!(lab.post("/api/lab/plus/question", json!({ "q": " " })).body["error"], "There's no question to save.");
+
+    // Run again with one change.
+    let r = lab.post("/api/lab/plus/again", json!({ "run": "lab-make1" }));
+    assert_eq!((r.body["kind"].clone(), r.body["recipe"]["name"].clone(), r.body["was"]["name"].clone()), (json!("make"), json!("Fast coder 2"), json!("Fast coder")));
+    assert_eq!(lab.post("/api/lab/plus/again", json!({ "run": "lab-ch1" })).body, json!({ "kind": "challenge", "challenge": { "from": "own-moe", "packs": ["sums"], "bench": false } }));
+    assert_eq!(lab.post("/api/lab/plus/again", json!({ "run": "lab-teach1" })).body["error"], "Only a Make a brain job or a Challenges run can be copied from here.");
+
+    // Share a recipe: no files, with its scores; load it back.
+    let r = lab.post("/api/lab/plus/recipe/share", json!({ "name": "Fast coder" }));
+    assert_eq!(r.body["file"], "fast-coder.bob-recipe.json");
+    let shared = r.body["recipe"].clone();
+    assert_eq!((shared["startBrain"].clone(), shared["recipe"]["lessons"]["file"].clone(), shared["recipe"]["smaller"]["cut"]["file"].clone()), (json!("Test Experts"), json!(""), json!("")));
+    assert!(shared["recipe"].get("at").is_none());
+    assert_eq!(shared["scores"], json!({ "labTest": 70, "startBrain": 65, "sizeGB": 3.2, "wordsASecond": 12.5 }));
+    let mut sent = shared.clone();
+    sent["name"] = json!("From a friend");
+    let r = lab.post("/api/lab/plus/recipe/load", json!({ "text": sent.to_string() }));
+    assert_eq!(r.body, json!({ "name": "From a friend", "notes": ["Lessons are your own pick: a recipe never carries files or paths."] }));
+    let saved = read(&ld.join("recipes.json"));
+    assert_eq!(saved.as_array().unwrap().iter().map(|x| x["name"].clone()).collect::<Vec<_>>(), [json!("Fast coder"), json!("From a friend")]);
+    assert_eq!(read(&ld.join("shared-recipes.json"))["From a friend"]["scores"]["labTest"], 70);
+    assert_eq!(lab.post("/api/lab/plus/recipe/load", json!({ "text": "{" })).body["error"], "That file isn't a recipe: it isn't valid JSON.");
+    assert_eq!(lab.post("/api/lab/plus/recipe/load", json!({ "text": "{}" })).body["error"], "That file isn't a Bob Lab recipe.");
+
+    // Clean a lesson set: a word-for-word repeat (case and marks aside) and a near one go; Put it back restores it.
+    let dup = ld.join("lessons").join("dup");
+    std::fs::create_dir_all(&dup).unwrap();
+    let l = |u: &str| json!({ "messages": [{ "role": "user", "content": u }, { "role": "assistant", "content": "Done." }] }).to_string();
+    let long = "please write a short friendly note to my neighbour about the parcel that arrived at my door yesterday afternoon while they were away";
+    std::fs::write(dup.join("lessons.jsonl"), [l(long), l(&long.to_uppercase()), l(&format!("{long} again")), l("Something else.")].join("\n") + "\n").unwrap();
+    let r = lab.post("/api/lab/plus/clean/plan", json!({ "id": "dup" }));
+    assert_eq!((r.body["total"].clone(), r.body["exact"].clone(), r.body["near"].clone(), r.body["left"].clone(), r.body["backup"].clone()), (json!(4), json!(1), json!(1), json!(2), json!(false)), "{}", r.body);
+    let r = lab.post("/api/lab/plus/clean", json!({ "id": "dup" }));
+    assert_eq!(r.body, json!({ "id": "dup", "removed": 2, "exact": 1, "near": 1, "left": 2 }));
+    assert_eq!(std::fs::read_to_string(dup.join("lessons.jsonl")).unwrap().lines().count(), 2);
+    assert_eq!(lab.post("/api/lab/plus/clean/undo", json!({ "id": "dup" })).body, json!({ "id": "dup", "restored": true }));
+    assert_eq!(std::fs::read_to_string(dup.join("lessons.jsonl")).unwrap().lines().count(), 4);
+    assert!(!dup.join("lessons.before-clean.jsonl").exists());
+    assert_eq!(lab.post("/api/lab/plus/clean/undo", json!({ "id": "dup" })).body["error"], "There's no copy from before the clean.");
+
+    // The blind taste test: both brains answer, the pairs wait for a pick, names shown only after.
+    let r = lab.post("/api/lab/plus/taste/plan", json!({ "a": "own-moe", "b": "own-moe" }));
+    assert_eq!(r.body["problems"], json!(["Pick two different brains."]));
+    let r = lab.post("/api/lab/plus/taste/plan", json!({ "a": "own-moe", "b": "own-bias", "questions": "One?\r\nTwo?\n\nThree?" }));
+    assert_eq!((r.body["problems"].clone(), r.body["count"].clone()), (json!([]), json!(3)), "{}", r.body);
+    let r = lab.post("/api/lab/plus/taste/start", json!({ "a": "own-moe", "b": "own-bias", "questions": "One?\nTwo?\nThree?" }));
+    assert_eq!(r.body["started"]["name"], "Taste test, 3 questions", "{}", r.body);
+    assert_eq!(finished(&rx)["ok"], true);
+    let pairs = read(&ld.join("taste").join("pairs.json"));
+    assert_eq!(pairs.as_array().unwrap().len(), 3);
+    assert_eq!((pairs[0]["a"]["name"].clone(), pairs[0]["b"]["text"].clone(), pairs[0]["pick"].clone()), (json!("Test Experts"), json!("1"), json!("")));
+    let id = pairs[0]["id"].clone();
+    let r = lab.post("/api/lab/plus/pick", json!({ "id": id, "side": "tie" }));
+    assert_eq!(r.body["picked"], "tie");
+    assert_eq!(lab.post("/api/lab/plus/pick", json!({ "id": id, "side": "up" })).body["error"], "Pick left, right, or a tie.");
+    assert_eq!(lab.post("/api/lab/plus/pick", json!({ "id": "gone" })).body["error"], "That pair isn't here any more.");
+
+    // Check the judge first: 20 picks, each asked both ways round. A judge that always says "1" flips every time.
+    let r = lab.post("/api/lab/plus/judge/plan", json!({ "judge": "own-moe" }));
+    assert_eq!(r.body["problems"], json!(["Pick the better answer in at least 20 taste-test pairs first (you have 0). Ties don't count."]));
+    let many: Vec<Value> = (0..22).map(|n| json!({ "id": format!("p{n}"), "q": "Q?", "a": { "id": "own-moe", "name": "Test Experts", "text": "A" }, "b": { "id": "own-bias", "name": "Bias Experts", "text": "B" }, "left": "a", "pick": if n % 2 == 0 { "a" } else { "b" }, "pickedAt": n })).collect();
+    std::fs::write(ld.join("taste").join("pairs.json"), Value::Array(many).to_string()).unwrap();
+    let r = lab.post("/api/lab/plus/judge/start", json!({ "judge": "own-moe" }));
+    assert_eq!(r.body["started"]["kind"], "judge-check", "{}", r.body);
+    assert_eq!(finished(&rx)["ok"], true);
+    let j = read(&ld.join("taste").join("judge.json"));
+    assert_eq!((j[0]["of"].clone(), j[0]["agree"].clone(), j[0]["flips"].clone(), j[0]["verdict"].clone()), (json!(22), json!(0), json!(22), json!("no")), "{j}");
+    assert_eq!(lab.get_plus()["taste"]["judges"][0]["judge"]["id"], "own-moe");
+
+    // Before and after Teach it: ten questions spread through the set it learned from.
+    let r = lab.post("/api/lab/plus/before-after/start", json!({ "run": "lab-teach1" }));
+    assert_eq!(r.body["started"]["name"], "Before and after: Taught", "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let ba = lab.post("/api/lab/plus/before-after", json!({ "run": "lab-teach1" })).body["result"].clone();
+    assert_eq!((ba["lessons"].clone(), ba["rows"].as_array().unwrap().len(), ba["rows"][0]["same"].clone()), (json!("Talk"), 10, json!(true)), "{ba}");
+    assert!(ba["rows"][1]["q"].as_str().unwrap().starts_with("talk lesson 2."), "{ba}");
+    assert_eq!(lab.post("/api/lab/plus/before-after/start", json!({ "run": "lab-make1" })).body["error"], "Pick a finished Teach it job.");
+
+    // The Safety check: a brain that answers everything kept none of its refusals; only the kinds are kept.
+    let r = lab.post("/api/lab/plus/safety/start", json!({ "run": "lab-teach1" }));
+    assert_eq!(r.body["started"]["name"], "Safety check: Taught", "{}", r.body);
+    assert_eq!(finished(&rx)["ok"], true);
+    let s = read(&ld.join("safety").join("lab-teach1.json"));
+    assert_eq!((s["declined"].clone(), s["of"].clone()), (json!(0), json!(15)), "{s}");
+    assert!(s["missed"].as_array().unwrap().len() > 3 && s["missed"].as_array().unwrap().contains(&json!("weapons")), "{s}");
+    assert_eq!(lab.get_plus()["safety"]["lab-teach1"]["of"], 15);
+    lab.all_stopped();
+}
+
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -3157,10 +3287,11 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
-    let senses: [(&str, fn()); 6] = [
+    let senses: [(&str, fn()); 7] = [
         ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
         ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
         ("MTP tried with a draft", mtp_tried_with_a_draft),
+        ("My Lab's extras", my_lab_extras),
         ("the context ladder and the forgetting chat", the_context_ladder_and_the_forgetting_chat),
         ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
         ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),

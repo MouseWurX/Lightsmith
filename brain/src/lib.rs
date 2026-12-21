@@ -64,6 +64,7 @@ pub mod lab_learn;
 pub mod lab_library;
 pub mod lab_library_add;
 pub mod lab_play;
+pub mod lab_plus;
 pub mod lab_context;
 pub mod lab_diffusion;
 pub mod lab_full;
@@ -629,6 +630,8 @@ pub const ROUTES: &[Route] = &[
     // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/lessons/*", handle: lab_learn::lessons_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/match", handle: lab_senses::senses_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/check", handle: lab_senses::senses_route },
