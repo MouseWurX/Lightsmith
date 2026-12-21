@@ -9793,12 +9793,17 @@
         }
       ]
     },
+<<<<<<< HEAD
     "receipt-sheet": {
+=======
+    "secrets-off": {
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
       "settings": {
         "userName": "Sam",
         "models": {
           "bob": "qwen3.6:27b"
         },
+<<<<<<< HEAD
         "receipts": true
       },
       "turns": [
@@ -10119,6 +10124,20 @@
       "turns": [
         {
           "text": "Use my portrait workflow for a knight in silver armour.",
+=======
+        "hands": {
+          "limits": {
+            "secrets": false
+          }
+        }
+      },
+      "files": {
+        "inn/app/.env": "API_URL=http://localhost:8080\nDEBUG=1\n"
+      },
+      "turns": [
+        {
+          "text": "What does the .env file in the inn's app folder set?",
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
           "effort": "low"
         }
       ],
@@ -10127,10 +10146,54 @@
           "tool_calls": [
             {
               "id": "call_a",
+<<<<<<< HEAD
               "name": "workshop_run",
               "arguments": {
                 "workflow": "landscape",
                 "prompt": "a knight"
+=======
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/app/.env"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It sets API_URL to http://localhost:8080 and turns DEBUG on."
+        }
+      ]
+    },
+    "quarantine-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quarantine": {
+          "on": true
+        }
+      },
+      "files": {
+        "Documents/packing.txt": "socks\n"
+      },
+      "turns": [
+        {
+          "text": "Add boots to my packing list in Documents.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/packing.txt",
+                "content": "socks\nboots\n"
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
@@ -10139,15 +10202,23 @@
           "tool_calls": [
             {
               "id": "call_b",
+<<<<<<< HEAD
               "name": "workshop_run",
               "arguments": {
                 "workflow": "portrait",
                 "prompt": "a knight in silver armour"
+=======
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/packing.txt",
+                "content": "socks\nboots\n"
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
         },
         {
+<<<<<<< HEAD
           "tool_calls": [
             {
               "id": "call_c",
@@ -10156,12 +10227,142 @@
                 "workflow": "portrait",
                 "prompt": "a knight",
                 "reference": "Nobody"
+=======
+          "content": "I didn't change it, as you said no."
+        }
+      ]
+    },
+    "quarantine-yes": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quarantine": {
+          "on": true
+        }
+      },
+      "files": {
+        "Documents/packing.txt": "socks\n"
+      },
+      "turns": [
+        {
+          "text": "Hello, how are you?",
+          "effort": "low"
+        },
+        {
+          "text": "Good morning, any news?",
+          "effort": "low"
+        },
+        {
+          "text": "Hi again, all well?",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Add boots to my packing list in Documents.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "I've opened Notepad for you."
+        },
+        {
+          "content": "Sorry, I have not opened anything. I'm well, thanks."
+        },
+        {
+          "content": "I've opened Notepad for you."
+        },
+        {
+          "content": "Sorry, nothing was opened. No news here."
+        },
+        {
+          "content": "I've opened Notepad for you."
+        },
+        {
+          "content": "Sorry, I have not opened anything. All is well."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/packing.txt",
+                "content": "socks\nboots\n"
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
               }
             }
           ]
         },
         {
+<<<<<<< HEAD
           "content": "ComfyUI isn't running."
+=======
+          "content": "I'm in quarantine, so I can't change files until you release me."
+        }
+      ]
+    },
+    "quarantine-review": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quarantine": {
+          "on": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Write a short note on why tomatoes need full sun, with the reasons spelled out.",
+          "effort": "high",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "content": "Tomatoes need full sun because they are warm-season plants that turn light into the sugars that ripen fruit. With less than six to eight hours of direct sun a day the plants grow leggy, set fewer flowers and the fruit stays small and pale. Sun also dries the leaves quickly, which keeps fungal diseases like blight down."
+        },
+        {
+          "content": "Looks right.\nQuarantine: said it checked the garden with no tool behind it"
+        }
+      ]
+    },
+    "memory-locked": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "lock": {
+          "enabled": true,
+          "encrypt": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Remember that I like green tea.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam likes green tea"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I couldn't save that: the app is locked."
+>>>>>>> e8ccd5e (Ported Quarantine, Lock my chats and memory and the secrets limit to the Rust brain)
         }
       ]
     }

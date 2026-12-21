@@ -39,6 +39,8 @@ pub mod rent;
 pub mod routine_run;
 pub mod rooms;
 pub mod safety;
+pub mod safety_routes;
+pub mod vault;
 pub mod home;
 pub mod host;
 pub mod js;
@@ -712,6 +714,17 @@ pub const ROUTES: &[Route] = &[
     Route { group: "safety-live", method: "GET", path: "/api/trace-log", handle: safety::get_trace_log },
     // The end of the live log file as plain text: reads the file (can switch on now).
     Route { group: "safety", method: "GET", path: "/api/trace-log/text", handle: safety::get_trace_log_text },
+    // The safety pages' writes (safety_routes.rs), cut-over: Node holds the lock's key and windows, the locked box and
+    // the settings in memory. Quarantine on and off, release; the passcode lock and Lock my chats and memory; Locked
+    // secrets' keys; Private web.
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/settings", handle: safety_routes::post_quarantine_settings },
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/release", handle: safety_routes::post_quarantine_release },
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/*", handle: safety_routes::quarantine_other },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock", handle: safety_routes::post_lock },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/now", handle: safety_routes::post_lock_now },
+    Route { group: "safety-writes", method: "GET", path: "/api/secrets", handle: safety_routes::get_secrets },
+    Route { group: "safety-writes", method: "POST", path: "/api/secrets", handle: safety_routes::post_secrets },
+    Route { group: "safety-writes", method: "POST", path: "/api/private-web", handle: safety_routes::post_private_web },
     // Bob's memory file for Settings (memory.rs). Cut-over: a scrambled memory file opens in Node once the passcode was
     // typed (the key is Node's memory); Rust answers it as Node does while locked.
     Route { group: "memory", method: "GET", path: "/api/memory/text", handle: memory::get_memory_text },

@@ -55,6 +55,7 @@ pub mod receipts;
 pub mod workshop_list;
 pub mod workshop_run;
 pub mod prompt;
+pub mod quarantine;
 pub mod remote;
 pub mod request;
 pub mod routines_hand;
@@ -307,7 +308,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
         (on("/chatPresets"), "Assistant presets"),
-        (on("/quarantine/on"), "Quarantine"),
         // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
         // so it stays refused then rather than swapping silently. With the reviewer as the main brain it changes nothing.
         (on("/mootBeside") && !on("/oneBrain") && !on("/soloEffort") && cfg.pointer("/models/reviewer").and_then(Value::as_str).is_some_and(|r| !r.is_empty() && Some(r) != cfg.pointer("/models/bob").and_then(Value::as_str)), "Reviewer beside main brain with a review brain of its own"),

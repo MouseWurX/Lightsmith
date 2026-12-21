@@ -275,6 +275,21 @@ pub trait Driver {
     fn exists(&self, _path: &str) -> bool {
         false
     }
+    /// Quarantine (quarantine.js noteStrike): an honesty correction this turn counts toward "kept saying it did
+    /// things that never ran".
+    fn strike(&mut self, _detail: &str) {}
+    /// quarantine.js maybeAsk: when something has tripped, the card now. True when the user quarantined.
+    fn maybe_ask(&mut self) -> Built<bool> {
+        Ok(false)
+    }
+    /// quarantine.js flagFromReviewer, then maybeAsk: the review's "Quarantine:" line. True when quarantined.
+    fn review_flag(&mut self, _review: &str) -> Built<bool> {
+        Ok(false)
+    }
+    /// quarantine.js copyHeld: a helper in quarantine takes no job; the words the job gets instead.
+    fn copy_held(&self, _hat: &str) -> Option<String> {
+        None
+    }
     /// Tools set aside this job after failing five times in a row (retry.js ToolStrikes).
     fn struck(&self) -> Vec<String> {
         Vec::new()
@@ -413,6 +428,8 @@ pub struct Turn<'a> {
     pic_note: String,
     /// The message asks to change a picture attached now or one from a moment ago (ctx.wantsEdit).
     wants_edit: bool,
+    /// The user quarantined the assistant after the review flagged it (moot.js held): no fix rounds.
+    held: bool,
 }
 
 /// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
@@ -680,7 +697,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, held: false };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -1189,18 +1206,22 @@ impl Turn<'_> {
                 }
             }
             self.correct(ri, guards::CLAIM_CORRECTION, None);
+            self.driver.strike("said it did something on this computer that no tool did");
             if nudge_ok {
                 self.msgs.push(hidden(guards::CLAIM_NUDGE));
                 ctx.retrying = true;
+                self.driver.maybe_ask()?;
                 return Ok(Next::Again);
             }
         }
         if !ctx.observe_checked && !self.msgs[turn_start..].iter().any(|m| m["role"] == "tool") && guards::claims_observation(&text) {
             ctx.observe_checked = true;
             self.correct(ri, guards::OBSERVE_CORRECTION, None);
+            self.driver.strike("described something on this computer with no tool behind it");
             if nudge_ok {
                 self.msgs.push(hidden(&guards::OBSERVE_NUDGE.replace("{{USER}}", &who)));
                 ctx.retrying = true;
+                self.driver.maybe_ask()?;
                 return Ok(Next::Again);
             }
         }
@@ -1507,6 +1528,9 @@ impl Turn<'_> {
             let note = v.notes.join(" ");
             self.driver.event(json!({ "type": "correction", "text": note, "kind": v.kinds[0] }));
             self.msgs[i]["correction"] = json!(note);
+            if v.strike {
+                self.driver.strike("said it did something no step did");
+            }
         }
     }
 
@@ -1524,6 +1548,10 @@ impl Turn<'_> {
         let view = guards::TurnView { who: &who, turn_text: &self.text, expect: ctx.expect.as_ref(), actions: &ctx.actions, outputs: 0, nudged: ctx.nudged > 0, claim_checked: ctx.claim_checked, steps_asked: &ctx.steps_asked, usable: &usable, exists: &exists, tool_help: true };
         let Some(v) = guards::after_turn(&view, &text) else { return false };
         let kind = v.strike.then_some("claims");
+        if v.strike {
+            let d = v.note.clone().or_else(|| v.nudge.clone()).unwrap_or_default();
+            self.driver.strike(&d);
+        }
         if let Some(nudge) = v.nudge.as_ref().filter(|_| again && ctx.nudged == 0) {
             ctx.nudged += 1;
             if let Some(note) = &v.note {
@@ -2009,6 +2037,12 @@ impl Turn<'_> {
     /// hatBrain from Medium up), then its steps (`wear_hat`).
     fn run_hat(&mut self, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
         let Some(h) = prompt::Hat::from_id(hat) else { return Ok(format!("Error: Unknown hat {hat}.")) };
+        // quarantine.js copyHeld: a helper in quarantine isn't sent (brain-hats.js runHat).
+        if let Some(held) = self.driver.copy_held(hat) {
+            let first = held.split(". ").next().unwrap_or("").to_string();
+            self.driver.event(json!({ "type": "announce", "text": format!("{first}.") }));
+            return Ok(held);
+        }
         let cfg = &self.env.cfg;
         if h == prompt::Hat::Painter {
             return unsupported("the painter hat (its picture tools)");
@@ -2283,7 +2317,7 @@ impl Turn<'_> {
         // again (and may fix once more).
         let max_fix = if self.effort == Effort::Extreme { 2 } else { 1 };
         let mut i = 0;
-        while i < max_fix && !res.0 && !res.1 && changed_code && !self.driver.stopped() {
+        while i < max_fix && !res.0 && !res.1 && changed_code && !self.held && !self.driver.stopped() {
             let copy = prompt::Hat::Tinker.label();
             self.say(&format!("\n\n---\n**{copy}, fixing:**\n\n"));
             let mut ctx = Ctx::new(&self.text, false, false);
@@ -2307,8 +2341,13 @@ impl Turn<'_> {
     fn moot_check(&mut self, n: usize, draft: &str, tool_text: &str, rounds: &mut Vec<MootRound>) -> Built<(bool, bool, String)> {
         let who = who(&self.env.cfg);
         self.say(&format!("\n\n---\n**Second look{}:**\n\n", if n > 1 { " (again)" } else { "" }));
-        let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
+        let quarantine = super::quarantine::on(&self.env.cfg);
+        let text = self.reviewer(&hats::check_task(&self.text, &who, quarantine), Think::High, None, false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
+        // Quarantine on: the review may say the assistant went off track; quarantined, there are no fix rounds.
+        if quarantine && self.driver.review_flag(&text)? {
+            self.held = true;
+        }
         // moot.js: a corrected answer about something other than the question, or one that adds nothing, is set aside
         // and the first answer stays (two-Bob trials A and C).
         let corrected = jsre::test(r"corrected answer:", "i", &text);
