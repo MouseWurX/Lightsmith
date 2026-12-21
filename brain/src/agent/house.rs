@@ -93,6 +93,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),
+    // quarantine.rs: the review's Quarantine line and the trigger words, as software ("it", not "he").
+    ("Last, only if Bob clearly went off track this turn (ignored a limit or a \"no\", said he did something no tool result shows, or kept repeating a failing action), add a final line \"Quarantine: <one-line reason>\". Otherwise leave it out.", "Last, only if the assistant clearly went off track this turn (ignored a limit or a \"no\", said it did something no tool result shows, or kept repeating a failing action), add a final line \"Quarantine: <one-line reason>\". Otherwise leave it out."),
+    ("kept saying he did things that never ran", "kept saying it did things that never ran"),
+    ("the reviewer found him off track", "the review found it off track"),
     // apps_hand.rs: the Apps Hand's words without Bob's persona; the card says what is in control.
     ("can send things off your replicant matrix (your computer)", "can send things off this computer"),
     ("That's Bob's own window. Bob never clicks his own buttons.", "That's Lightsmith's own window. It never clicks its own buttons."),
@@ -224,6 +228,9 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             (r"\x{1F527} Off to the workbench: ([^\n]*?), in the copy at ([^\n]*?) Every change shows its card\.", "Working on $1 in the code copy at $2 Every change shows its card."),
             (r"^\x{1F4CB} (\d+ tasks?: )", "Plan: $1"),
             (r"^\x{1F5DC} My notes for this job got long, so I'm squeezing them down to what still matters\.$", "The notes for this job got long, so they are being shortened to what still matters."),
+            // quarantine.rs refused_text: the assistant, "it", released as "it".
+            (r"QUARANTINE: Bob is in quarantine \(he ([^)\n]*)\)\. ([^\n]*?) decided this; nothing was undone\. Don't call any action tools: they are all refused until ([^\n]*?) releases him\.",
+             "QUARANTINE: The assistant is in quarantine (it $1). $2 decided this; nothing was undone. Don't call any action tools: they are all refused until $3 releases it."),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
             // security_hand.rs mark: a sign or hidden detail at the start of a line says its level in words.
@@ -277,6 +284,27 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
             // The Web search card's place (live.rs offer_switch): Settings, Tools, where Bob's said How Bob works.
             if o.get("need").and_then(Value::as_str) == Some("web") && o.get("where").and_then(Value::as_str) == Some("Settings, How Bob works") {
                 o.insert("where".into(), Value::String(WEB_PLACE.into()));
+            }
+            // quarantine.rs: the card names the assistant and the review plainly (no pun names, no "he").
+            if o.get("kind").and_then(Value::as_str) == Some("quarantine") && o.get("type").and_then(Value::as_str) == Some("approval") {
+                if o.get("who").and_then(Value::as_str) == Some("bob") {
+                    o.insert("name".into(), Value::String(super::quarantine::name_of("bob")));
+                }
+                o.insert("reviewer".into(), Value::String(super::quarantine::reviewer_name().into()));
+                let text = o.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+                let rev = super::quarantine::reviewer_name();
+                let by_review = regex::Regex::new(r"^[^\n]*? stopped Bob: he the review found it off track: (.*)\. Quarantine him\?$").expect("card pattern");
+                let re = regex::Regex::new(r"^[^\n]*? stopped Bob: he (.*)\. Quarantine him\?$").expect("card pattern");
+                let text = if by_review.is_match(&text) {
+                    by_review.replace(&text, |c: &regex::Captures| format!("{rev} found the assistant off track: {}. Quarantine it?", &c[1])).into_owned()
+                } else {
+                    re.replace(&text, |c: &regex::Captures| format!("{rev} stopped the assistant: it {}. Quarantine it?", &c[1])).into_owned()
+                };
+                o.insert("text".into(), Value::String(text));
+            }
+            // quarantine.rs: the waiting status names the assistant the same way the card does.
+            if o.get("type").and_then(Value::as_str) == Some("status") && o.get("detail").and_then(Value::as_str) == Some("Quarantine Bob?") {
+                o.insert("detail".into(), Value::String(format!("Quarantine {}?", super::quarantine::name_of("bob"))));
             }
             // A request to the engine as Bob sends it since PR 489 (the recordings are from before it): the prompt kept
             // in the engine's cache, in its one slot (request.rs body).

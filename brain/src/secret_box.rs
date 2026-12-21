@@ -235,6 +235,18 @@ pub fn keeper_label(how: &str) -> String {
     }
 }
 
+/// secret-box.js keepers' labels (the same words as `keeper_label`).
+pub fn box_label(how: &str) -> String {
+    keeper_label(how)
+}
+
+/// secret-box.js saveKey for the owner, with the switch read from settings (lockSecrets, on by default) and the refusal
+/// in words: the one writer for a key kept locked (a password, a private calendar link, a service key). Read it back
+/// with `saved_key`. `Brain::save_key` calls this with the brain's own box.
+pub fn save_key_cfg(cfg: &Value, data_dir: &Path, bx: &LockedBox, name: &str, value: &str) -> Result<(), String> {
+    save_key(data_dir, cfg.get("lockSecrets") != Some(&Value::Bool(false)), bx, name, value).map_err(|e| e.words())
+}
+
 /// Why a key wasn't saved (secret-box.js saveKey throwing).
 #[derive(Debug, PartialEq)]
 pub enum KeyNotSaved {
@@ -550,5 +562,28 @@ mod tests {
         save_key(&dir, false, &stuck, "NEW_KEY", "v").unwrap();
         assert_eq!(load_keys(&dir)["NEW_KEY"], json!("v"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_key_is_saved_locked_read_back_and_removed() {
+        let d = temp("save-key");
+        let bx = LockedBox::with_key(KEY, "file");
+        let cfg = json!({});
+        save_key_cfg(&cfg, &d, &bx, "CALENDAR_LINK_1", "  https://example.invalid/cal.ics ").unwrap();
+        let raw = load_keys(&d);
+        assert!(is_locked(raw["CALENDAR_LINK_1"].as_str().unwrap()), "{raw:?}");
+        assert_eq!(saved_key(&d, &bx, "CALENDAR_LINK_1"), "https://example.invalid/cal.ics");
+        // A stuck box writes nothing rather than a plain secret; an already locked value stays as it is.
+        let stuck = LockedBox::closed("dpapi", true);
+        assert!(save_key_cfg(&cfg, &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap_err().contains("can't be opened"));
+        assert_eq!(key_names(&d), vec!["CALENDAR_LINK_1".to_string()]);
+        // Locked secrets switched off: saved plainly.
+        save_key_cfg(&json!({ "lockSecrets": false }), &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap();
+        assert_eq!(load_keys(&d)["EMAIL_PASSWORD"], "made-up");
+        // An empty value removes it; a bad name is refused.
+        save_key_cfg(&cfg, &d, &bx, "CALENDAR_LINK_1", "").unwrap();
+        assert!(!load_keys(&d).contains_key("CALENDAR_LINK_1"));
+        assert!(save_key_cfg(&cfg, &d, &bx, "bad name", "x").is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

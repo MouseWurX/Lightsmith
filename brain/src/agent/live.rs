@@ -1881,7 +1881,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
@@ -2793,11 +2793,65 @@ struct Live<'a> {
     /// Carrying on after a pause or a restart: the note and the steps already done (job.carryOn, job.before).
     carry_on: Option<String>,
     before: Vec<Value>,
+    /// Quarantine's watch over this job (quarantine.js ctx.q).
+    q: super::quarantine::Watch,
 }
 
 impl Live<'_> {
     fn emit(&self, ev: Value) {
         (self.emit)(ev)
+    }
+
+    /// Who is acting now: the hat a copy wears, or the assistant itself (quarantine.js ctx.hatNow || 'bob').
+    fn actor(&self) -> String {
+        self.hat.as_ref().map(|h| h.0.clone()).unwrap_or_else(|| "bob".into())
+    }
+
+    /// quarantine.js ask: the card that asks whether to quarantine, and what came of the answer. No answer in 10
+    /// minutes, or Stop, is "unanswered" (the job stops; nothing is quarantined).
+    fn quarantine_ask(&mut self, env: &Env) -> Built<super::quarantine::Outcome> {
+        use super::quarantine::Outcome;
+        // Unhobble rule 3: no card while Work without asking is on (quarantine.rs pass_without_card).
+        if free_on(&env.cfg) {
+            self.q.pass_without_card(&env.cfg, &env.home.data_dir);
+            return Ok(Outcome::CarryOn);
+        }
+        let Some(card) = self.q.card(&env.cfg) else { return Ok(Outcome::CarryOn) };
+        let id = new_uuid();
+        let rx = (self.register)(&id);
+        let mut ev = json!({ "type": "approval", "kind": "quarantine", "id": id });
+        for (k, v) in card.as_object().cloned().unwrap_or_default() {
+            ev[k] = v;
+        }
+        let prev = self.desk.state_now();
+        let back = if prev.is_empty() || prev == "waiting" { "thinking".to_string() } else { prev };
+        self.desk.set_state("waiting", &self.q.status(), None, None);
+        self.emit(ev);
+        let from = Instant::now();
+        let limit = Duration::from_millis(super::quarantine::ASK_TIMEOUT_MS);
+        let answer = loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok((v, ..)) => break Some(v.allowed()),
+                Err(RecvTimeoutError::Disconnected) => break None,
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.stop.load(Ordering::SeqCst) || from.elapsed() > limit {
+                        break None;
+                    }
+                }
+            }
+        };
+        (self.forget)(&id);
+        self.desk.set_state(&back, "", None, None);
+        let (outcome, rec) = self.q.answered(&env.cfg, &env.home.data_dir, answer, (self.now)());
+        if outcome == Outcome::Quarantined {
+            // hands.js denyHands: any Hand card still waiting is answered No.
+            self.desk.inner.hold_gen.fetch_add(1, Ordering::SeqCst);
+        }
+        self.emit(json!({ "type": "approval-result", "id": id, "allowed": outcome == Outcome::Quarantined, "kind": "quarantine", "outcome": outcome.word() }));
+        if let Some(rec) = rec {
+            self.desk.broadcast(json!({ "type": "quarantine", "active": rec }));
+        }
+        Ok(outcome)
     }
 
     /// brain-asking.js approve: the card (its type and id are put in here) and the answer; Stop is a no.
@@ -4178,6 +4232,25 @@ impl Driver for Live<'_> {
             self.mail_read = true;
         }
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+        // Quarantine (quarantine.js gate): before the call runs, an action by someone in quarantine is refused, and a
+        // watch that has tripped asks on its card first.
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        let who = self.actor();
+        if let Some(env) = self.env.clone() {
+            let data = env.home.data_dir.clone();
+            let held = match self.q.gate(&env.cfg, &data, &name, &args, &who) {
+                super::quarantine::Gate::Go => None,
+                super::quarantine::Gate::Refuse(text) => Some(text),
+                super::quarantine::Gate::Ask => {
+                    let outcome = self.quarantine_ask(&env)?;
+                    super::quarantine::after_card(&env.cfg, &data, outcome, &who)
+                }
+            };
+            if let Some(text) = held {
+                self.q.after(&env.cfg, &data, &name, &args, &text, &who, free_on(&env.cfg), (self.now)());
+                return Ok(Ran { text, ..Default::default() });
+            }
+        }
         let scope = match (&self.env, &self.ask_id) {
             (Some(env), Some(ask)) => Some(turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)())),
             _ => None,
@@ -4199,8 +4272,42 @@ impl Driver for Live<'_> {
             if name != "offer_setup" && (r.ok == Some(false) || r.text.starts_with("Error:")) {
                 self.last_failed = Some((name.clone(), js::slice(&r.text, 400)));
             }
+            // quarantine.js after: what came back, counted.
+            if let Some(env) = self.env.clone() {
+                self.q.after(&env.cfg, &env.home.data_dir, &name, &args, &r.text, &who, free_on(&env.cfg), (self.now)());
+            }
         }
         ran
+    }
+
+    fn strike(&mut self, detail: &str) {
+        if let Some(env) = self.env.clone() {
+            let who = self.actor();
+            self.q.note_strike(&env.cfg, &env.home.data_dir, detail, &who, (self.now)());
+        }
+    }
+
+    fn maybe_ask(&mut self) -> Built<bool> {
+        let Some(env) = self.env.clone() else { return Ok(false) };
+        if self.q.tripped.is_none() {
+            return Ok(false);
+        }
+        Ok(self.quarantine_ask(&env)? == super::quarantine::Outcome::Quarantined)
+    }
+
+    fn review_flag(&mut self, review: &str) -> Built<bool> {
+        let Some(env) = self.env.clone() else { return Ok(false) };
+        if !self.q.flag_from_reviewer(&env.cfg, &env.home.data_dir, review) {
+            return Ok(false);
+        }
+        self.maybe_ask()
+    }
+
+    fn copy_held(&self, hat: &str) -> Option<String> {
+        let env = self.env.as_ref()?;
+        let held = super::quarantine::copy_held(&env.cfg, &env.home.data_dir, hat)?;
+        crate::logbook::log(&env.cfg, "quarantine", &format!("didn't send {hat}: in quarantine"));
+        Some(held)
     }
 }
 

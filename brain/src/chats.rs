@@ -17,9 +17,8 @@ use crate::{Brain, Call, Reply};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
-/// "Lock my chats and memory" (src/vault.js): a locked file starts with this. Lightsmith answers only while no
-/// passcode lock is set (Brain::may_answer), so it never holds the key; a locked file reads as Node's does with none.
-const MAGIC: &[u8] = b"BOBVAULT1\n";
+/// "Lock my chats and memory" (src/vault.js, vault.rs): a locked file opens with the key held after the passcode is
+/// typed, and reads as Node's does with none (Locked) until then.
 pub const LOCKED: &str = "Bob is locked: type the passcode to open your chats and memory.";
 
 /// A chat file could not be opened: it is locked and Lightsmith holds no key (Node's VaultLocked).
@@ -52,10 +51,8 @@ pub(crate) fn pins_file(b: &Brain, id: &str) -> PathBuf {
 /// is dropped, as Node drops none there. None when the file can't be read.
 pub fn read_vault_text(p: &Path) -> Result<Option<String>, Locked> {
     let Ok(buf) = std::fs::read(p) else { return Ok(None) };
-    if buf.starts_with(MAGIC) {
-        return Err(Locked);
-    }
-    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+    // Opened with the passcode lock's key once it is held (vault.rs); Locked while none is.
+    crate::vault::unseal_any(&buf).map(Some).map_err(|_| Locked)
 }
 
 /// vault.js readJson: missing or unreadable is None (the caller's default), a locked file is `Locked`.
@@ -562,7 +559,7 @@ mod tests {
         let t = last_touched(&b, "old").unwrap();
         assert_eq!(t, mtime_ms(&f).unwrap());
         assert!(t > 1.0e12);
-        std::fs::write(session_dir(&b).join("shut.json"), [MAGIC, b"xx"].concat()).unwrap();
+        std::fs::write(session_dir(&b).join("shut.json"), [crate::vault::MAGIC, b"xx"].concat()).unwrap();
         assert!(chats(&b).is_err());
         assert_eq!(get_chats(&b, &Call::get("/api/chats")).status, 500);
         let _ = std::fs::remove_dir_all(root);

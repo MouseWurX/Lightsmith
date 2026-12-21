@@ -60,6 +60,7 @@ pub mod receipts;
 pub mod workshop_list;
 pub mod workshop_run;
 pub mod prompt;
+pub mod quarantine;
 pub mod remote;
 pub mod request;
 pub mod routines_hand;
@@ -332,7 +333,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // More tools: the switches only change which tools are offered (tools.rs); "Check done when nothing was found"
         // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),
-        (on("/quarantine/on"), "Quarantine"),
         // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.

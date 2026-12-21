@@ -391,11 +391,8 @@ pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
     Ok(out)
 }
 
-/// tools.js isSensitive with the secrets limit on (its default).
+/// tools.js isSensitive: the app's own settings and key files always, other secret files while the secrets limit is on.
 pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
-    if env.cfg.pointer("/hands/limits/secrets") == Some(&Value::Bool(false)) {
-        return unsupported("the secrets hard limit switched off");
-    }
     let data = PathBuf::from(cfg_str(env, "dataDir"));
     if is_inside(&env.home.config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
         return Ok(true);
@@ -404,6 +401,11 @@ pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
         return Ok(true);
+    }
+    // The secrets hard limit switched off ("Keep secret files private" off): the app's own files above stay off-limits,
+    // everything else is readable.
+    if !crate::hands::limit_on(&env.cfg, "secrets") {
+        return Ok(false);
     }
     const NAMES: &[&str] = &["local.properties", "keystore.properties", "google-services.json", "credentials.json", ".npmrc", ".git-credentials"];
     let secret_name = NAMES.contains(&low.as_str()) || low == ".env" || low.starts_with(".env.") || ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"].iter().any(|k| low.starts_with(k));
@@ -796,9 +798,7 @@ fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
         return super::notes::run(c, args);
     }
-    if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
-        return unsupported("a locked notice board (Lock my chats and memory)");
-    }
+    // Lock my chats and memory leaves the notice board plain (Node reads it through vault.js and saves it with saveFile).
     let content = arg(args, "content").map(|v| if v.is_null() { String::new() } else { tpl(Some(v)) }).unwrap_or_default();
     let read = |f: &Path| String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()).to_string();
     match action {
@@ -974,6 +974,16 @@ pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     Ok(())
 }
 
+/// vault.js writeText for the memory file: locked while Lock my chats and memory is on. Err(words) when the app is
+/// locked (no key held), as Node's VaultLocked reaches the brain.
+fn vault_save(env: &Env, file: &Path, text: &str) -> Built<Result<(), String>> {
+    match crate::vault::write_text(&env.cfg, file, text) {
+        Ok(()) => Ok(Ok(())),
+        Err(crate::vault::WriteErr::Locked) => Ok(Err(crate::vault::LOCKED.into())),
+        Err(crate::vault::WriteErr::Io(_)) => unsupported("a file that can't be written (Node's error names the system's code)"),
+    }
+}
+
 fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
     let action = arg(args, "action").and_then(Value::as_str);
@@ -999,12 +1009,11 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             }
         }
     }
-    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
-        return unsupported("a locked memory file (Lock my chats and memory)");
-    }
     let file = PathBuf::from(cfg_str(env, "memoryFile"));
     let clean = js::trim(&js::squash_space(&fact)).to_string();
-    let mut before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+    // vault.js readText (Lock my chats and memory): a locked file with no key held reads as nothing here, as Node's
+    // try/catch has it; the write below then says the app is locked.
+    let mut before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
     // Item 16: an earlier line this corrects goes (word for word only); others that may disagree are named.
     let mut dropped = false;
     let replaces = arg(args, "replaces").filter(|r| js::truthy(Some(r))).map(|r| tpl(Some(r)));
@@ -1015,7 +1024,9 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             dropped = true;
             lines.remove(at);
             before = lines.join("\n");
-            save(&file, &before)?;
+            if let Err(e) = vault_save(env, &file, &before)? {
+                return Ok(Err(e));
+            }
         }
     }
     let clash = if dropped { Vec::new() } else { clashes(&clean, &before) };
@@ -1033,17 +1044,13 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         js::trim(&jsre::replace(r"\s*\(\d{4}-\d{2}-\d{2}\)\s*$", "", &l, "")) == clean
     });
     if !already {
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
+        // vault.js appendText: added to a plain file, or the whole file locked again with Lock my chats and memory on.
+        // Undo of the turn puts the old end back (item 238).
+        match crate::vault::append_text(&env.cfg, &file, &line) {
+            Ok(()) => {}
+            Err(crate::vault::WriteErr::Locked) => return Ok(Err(crate::vault::LOCKED.into())),
+            Err(crate::vault::WriteErr::Io(_)) => return unsupported("a memory file that can't be written"),
         }
-        let mut text = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
-        text.push_str(&line);
-        // vault.js: Undo of the turn puts the old end back (item 238).
-        super::turn_changes::before_change(&file);
-        if std::fs::write(&file, text).is_err() {
-            return unsupported("a memory file that can't be written");
-        }
-        super::turn_changes::after_change(&file);
     }
     let till = jsre::first(r"\d{4}-\d{2}-\d{2}", "", &until).and_then(|m| m.first().cloned().flatten()).map(|(_, d)| format!(" I'll stop reading it after {d}.")).unwrap_or_default();
     let gone = if dropped { " The earlier line it corrects is gone." } else { "" };
@@ -1105,13 +1112,11 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
     let Some(said) = arg(args, "fact").filter(|f| js::truthy(Some(f))).map(|f| tpl(Some(f))) else {
         return Ok(Err("Which memory? Give the line, or the words the user used for it.".into()));
     };
-    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
-        return unsupported("a locked memory file (Lock my chats and memory)");
-    }
     let file = PathBuf::from(cfg_str(env, "memoryFile"));
     let who = super::who(&env.cfg);
     crate::saving::one_writer(&file, || {
-        let before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+        // vault.js readText in Node's try/catch: a locked file with no key held is nothing to match.
+        let before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
         let before = before.replace("\r\n", "\n");
         let matches = memory_matches(&before, &said);
         let fact_text = super::recall::fact_text;
@@ -1119,7 +1124,9 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
             let (at, gone) = &matches[0];
             let mut lines: Vec<&str> = before.split('\n').collect();
             lines.remove(*at);
-            save(&file, &lines.join("\n"))?;
+            if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
+                return Ok(Err(e));
+            }
             let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
             if let Some(d) = kept.parent() {
                 let _ = std::fs::create_dir_all(d);

@@ -568,7 +568,10 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
-    load_full(home, m).0
+    let cfg = load_full(home, m).0;
+    // Lock my chats and memory: a chat or the memory file first saved while the lock is on is saved locked.
+    crate::vault::note(&cfg);
+    cfg
 }
 
 /// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
@@ -2625,7 +2628,7 @@ pub(crate) fn clean_private_web(x: Option<&Value>) -> Value {
     json!({ "on": is_true(get(&o, "on")), "route": route, "otherSources": not_false(get(&o, "otherSources")), "humanCheck": is_true(get(&o, "humanCheck")) })
 }
 /// private-web.js ROUTE_RX.
-fn route_ok(r: &str) -> bool {
+pub(crate) fn route_ok(r: &str) -> bool {
     let Some((scheme, rest)) = r.split_once("://") else { return false };
     if !["socks5h", "socks5", "socks4", "http", "https"].contains(&scheme.to_lowercase().as_str()) {
         return false;

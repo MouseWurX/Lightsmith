@@ -2049,6 +2049,7 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "fancy-regex",
+ "getrandom 0.2.17",
  "libc",
  "lzma-rs",
  "miniz_oxide 0.8.9",
