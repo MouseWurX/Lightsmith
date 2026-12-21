@@ -254,7 +254,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
             let past = if all { crate::knowledge::past_shelf(&c.env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
             let q = js::string_or_empty(args.get("query"));
-            let lib = if all { crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
+            let lib = if all { crate::lightwell::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
             Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
         }
         // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.

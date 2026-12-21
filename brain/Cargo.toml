@@ -49,7 +49,8 @@ unicode-normalization = "0.1"
 encoding_rs = "0.8"
 # Why rusqlite: query_data and make_chart ask CSV files and SQLite databases one read-only SELECT (data-query.js), which
 # Bob runs on Node's own SQLite (node:sqlite). bundled builds the same SQLite C library into the app, so nothing has to
-# be installed on Windows, Mac or Linux; no other features.
+# be installed on Windows, Mac or Linux; no other features. Lightwell (lightwell.rs), the knowledge database, keeps its
+# facts, topic tree and links in one SQLite file through the same crate, so "thing + property" is an indexed lookup.
 rusqlite = { version = "0.44", features = ["bundled"] }
 # Why tungstenite: the Browser Hand (agent/browser_hand.rs) drives the computer's own Edge, Chrome or Chromium through
 # the Chrome DevTools Protocol, which speaks over a WebSocket on 127.0.0.1. Pure Rust (MIT or Apache-2.0), works on

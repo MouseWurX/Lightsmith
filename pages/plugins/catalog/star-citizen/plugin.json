@@ -10,8 +10,14 @@
   ],
   "knowledge": [
     "knowledge/ships.jsonl",
-    "knowledge/mining.jsonl"
+    "knowledge/mining.jsonl",
+    "knowledge/items.jsonl",
+    "knowledge/crafting.jsonl",
+    "knowledge/missions.jsonl",
+    "knowledge/locations.jsonl",
+    "knowledge/trade.jsonl",
+    "knowledge/enemies.jsonl"
   ],
-  "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
-  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout as CIG's Star Citizen SDK documents it for 5.0 (facts only, none of its code). Ship numbers from the Star Citizen Wiki API. Ore RS values as MrKraken's StarStrings lists them (downloaded, not included)."
+  "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and game facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
+  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout per CIG's 5.0 SDK docs (facts only). Game numbers from the Star Citizen Wiki API and your own install. Prices reported to UEX (uexcorp.space). Ore RS values per MrKraken's StarStrings (downloaded, not included)."
 }

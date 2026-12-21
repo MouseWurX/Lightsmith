@@ -49,7 +49,11 @@ pub mod library_get;
 pub mod lab_bench_import;
 pub mod lab_harbor;
 pub mod library_embed;
+pub mod facts_fidelity;
 pub mod library_facts;
+pub mod lightwell;
+pub mod lightwell_sort;
+pub mod passage_quality;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -461,6 +465,12 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts", handle: library_facts::post_facts },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/lightwell", handle: lightwell::get_status },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts/stop", handle: library_facts::post_stop },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },
+    Route { group: "knowledge", method: "GET", path: "/api/lab/sort", handle: lightwell_sort::get_sort },
+    Route { group: "knowledge", method: "POST", path: "/api/lab/sort", handle: lightwell_sort::post_sort },
+    Route { group: "knowledge", method: "POST", path: "/api/lab/sort/control", handle: lightwell_sort::post_control },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },

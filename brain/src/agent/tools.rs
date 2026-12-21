@@ -1064,9 +1064,10 @@ mod tests {
 }
 
 /// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
-/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, a knowledge library pack
-/// (library.rs), Topics or older chat); off by
-/// default, so a default home's requests are unchanged. Worked out once per run with the rest of the list.
+/// only with "knowledgeLookup" on and something to search: an installed plugin's facts or a knowledge library pack
+/// (library.rs), and, once one of those is there or the switch is set on by hand, Topics and older chat too. On by
+/// default (8 Dec 2026), but a home with no facts and no packs gets no tool, so its requests stay Bob's. Worked out
+/// once per run with the rest of the list.
 pub fn lookup_tool(env: &Env) -> Option<Value> {
     // A plugin's own facts (TACCO's ships) are looked up whenever the plugin is installed: the quiz showed the gain
     // (6/100 alone, 99/100 with lookup, Dec 8). The switch adds the library, Topics and older chat.
@@ -1074,7 +1075,10 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
     let past = if all { crate::knowledge::past_shelf(&env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
     let packs = if all { crate::library::names_on(&crate::library::dir(&env.home), &env.cfg) } else { Vec::new() };
-    if shelf.facts.is_empty() && past.facts.is_empty() && packs.is_empty() {
+    // On by default, but a home with no facts and no packs gets no tool (its requests stay Bob's) unless the switch
+    // was set on by hand.
+    let set_on = env.cfg.get(crate::knowledge::SWITCH) == Some(&Value::Bool(true));
+    if shelf.facts.is_empty() && packs.is_empty() && (!set_on || past.facts.is_empty()) {
         return None;
     }
     let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
