@@ -166,8 +166,8 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
   on: house.rs `with_howtos_named` and `howtos_on` add the how-tos group to Bob's recorded requests, the settings line
   and use_tools' group list; parity.rs `lightsmith_defaults` for the settings answers; live.rs leaves bob_help and
   use_tools step sizes out; the toolbox unit test compares Node's cases with it set off, like for like.
-- Still refused here: Quick follow-ups, loop helpers
-  off, Qwen presets by hand, built-in graphics (the launcher refuses it too). Other rows belong to the other parity threads.
+- Quick follow-ups (quick.rs), loop helpers off, Qwen presets by hand and built-in graphics are ported
+  (docs/handoffs/turn-setup-refusals.md). Other rows belong to the other parity threads.
 
 ## Still to port (in this order unless the owner says otherwise)
 

@@ -64,19 +64,29 @@ fn sampling_table(key: &str) -> Option<Preset> {
 /// model-family.js TOOL_TEMP: the temperature cap on a step that offers tools.
 const TOOL_TEMP: f64 = 0.6;
 
-/// samplingFor with the sampling set by hand in the config file (llamacpp.sampling by family or by brain, and
-/// llamacpp.toolTemp): `false` sends none; a family's or brain's own keys go over the family's recommended ones; the
-/// temperature is still cooled to the tool cap when tools are offered. Qwen presets set by hand stay refused.
-pub fn sampling_with(lc: Option<&Value>, model: &str, tools: bool, think: Think, coding: bool) -> Vec<(String, Value)> {
-    let Some(lc) = lc.filter(|l| l.is_object()) else {
-        return sampling_for(model, tools, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
-    };
-    if lc.get("sampling") == Some(&Value::Bool(false)) {
+/// samplingFor with the sampling set by hand: the Qwen3.6 presets from Settings (qwenPresets, when switched on), then
+/// the config file's llamacpp.sampling by family and by brain. `false` there sends none; keys set by hand go over the
+/// family's recommended ones. The temperature is cooled to the tool cap (llamacpp.toolTemp) when tools are offered,
+/// unless the preset picked by hand set one.
+pub fn sampling_with(lc: Option<&Value>, presets: Option<&Value>, model: &str, tools: bool, think: Think, coding: bool) -> Vec<(String, Value)> {
+    let lc = lc.filter(|l| l.is_object());
+    if lc.and_then(|l| l.get("sampling")) == Some(&Value::Bool(false)) {
         return Vec::new();
     }
-    let mut base: Vec<(String, Value)> = sampling_for(model, false, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
     let fam = family_of(model).unwrap_or("");
-    for own in [lc.pointer("/sampling").and_then(|s| s.get(fam)), lc.pointer("/sampling").and_then(|s| s.get(model))].into_iter().flatten() {
+    // model-family.js presetFor: no thinking = quick, thinking on a coding copy = coding, other thinking = thinking.
+    let preset = (fam == "qwen3.5").then(|| if think == Think::Off { "quick" } else if coding { "coding" } else { "thinking" });
+    let clean = presets.map(|p| crate::config::clean_presets(Some(p)));
+    let mine: Option<&Value> = match (preset, &clean) {
+        (Some(id), Some(c)) if c.get("on") == Some(&Value::Bool(true)) => c.get(id),
+        _ => None,
+    };
+    if lc.is_none() && mine.is_none() {
+        return sampling_for(model, tools, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
+    }
+    let mut base: Vec<(String, Value)> = sampling_for(model, false, think, coding).into_iter().map(|(k, v)| (k.to_string(), js_number(v))).collect();
+    let by_hand = [mine, lc.and_then(|l| l.pointer("/sampling")).and_then(|s| s.get(fam)), lc.and_then(|l| l.pointer("/sampling")).and_then(|s| s.get(model))];
+    for own in by_hand.into_iter().flatten() {
         for (k, v) in own.as_object().into_iter().flatten() {
             match base.iter_mut().find(|(b, _)| b == k) {
                 Some(slot) => slot.1 = v.clone(),
@@ -84,8 +94,9 @@ pub fn sampling_with(lc: Option<&Value>, model: &str, tools: bool, think: Think,
             }
         }
     }
-    if tools {
-        let cap = lc.get("toolTemp").and_then(Value::as_f64).unwrap_or(TOOL_TEMP);
+    let picked_temp = mine.and_then(|m| m.get("temperature")).is_some();
+    if tools && !picked_temp {
+        let cap = lc.and_then(|l| l.get("toolTemp")).and_then(Value::as_f64).unwrap_or(TOOL_TEMP);
         if let Some(slot) = base.iter_mut().find(|(k, _)| k == "temperature") {
             if let Some(t) = slot.1.as_f64() {
                 slot.1 = js_number(t.min(cap));
@@ -278,6 +289,8 @@ pub struct Ask<'a> {
     pub one_slot: bool,
     /// The config's llamacpp block, for sampling and a test seed set by hand.
     pub lc: Option<&'a Value>,
+    /// The config's qwenPresets ("Qwen word settings": the three Qwen3.6 presets picked by hand, used when `on`).
+    pub presets: Option<&'a Value>,
 }
 
 /// Bob PR 489 (Milestone 6, llamacpp.js post): `id_slot: 0` while the engine runs one slot (llamacpp.parallel 1, the
@@ -344,7 +357,7 @@ pub fn body(ask: &Ask) -> Built<Value> {
     if let Some(ctx) = ask.loaded_ctx.filter(|c| *c > 0) {
         b.insert("max_tokens".into(), json!(ctx));
     }
-    for (k, v) in sampling_with(ask.lc, ask.model, !ask.tools.is_empty(), ask.think, ask.coding) {
+    for (k, v) in sampling_with(ask.lc, ask.presets, ask.model, !ask.tools.is_empty(), ask.think, ask.coding) {
         b.insert(k, v);
     }
     // Nov 24: llamacpp.testSeed in the config file, for test runs that must repeat: a fixed seed, no randomness.
@@ -392,7 +405,7 @@ mod qwen4_tests {
     fn every_qwen4_request_names_its_effort() {
         for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
             for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
-                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true, lc: None }).expect("builds");
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true, lc: None, presets: None }).expect("builds");
                 let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
                 assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
                 assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");

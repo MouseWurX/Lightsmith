@@ -29,11 +29,11 @@ of the plan (the project's rust-only slice list): `flow.rs` around `check_env`, 
 | Loop helpers on for tests (loopHelpOn) | "think": every retry thinks it through | loop-think |
 | Built-in graphics (`sharedGraphics`, the Legion Go), in the chat and in the engine launcher | Bob's apu-fit.js (`engine/apu_fit.rs`, `args.rs apu_place`): wholly on the graphics when the file, chat memory, working buffers and driver fit the memory free now less "Memory kept for Windows"; else as many layers as fit (at least a quarter); else the processor alone (`--device none`, kept memory-mapped). After running out of memory while loading (twice at most) or in a crash: half the graphics, then the processor, then half the chat memory, kept per brain in `engine-care.json` `apuFit` (Bob's own file and key) with a line in the chat. The Conductor reads at most step 2048 there, no fill, no step picked by speed; the RAM cache keeps Windows' share. Not ported: the chat memory shortened before a load so Windows keeps its share (brain-lanes.js apuRoom, memCut) and leaving the picture reader out for room (shutEyes); a load that still doesn't fit steps down after failing instead | tests/engine/cases.json "built-in graphics: ..." (5 cases, recorded against Bob); apu_fit.rs unit tests |
 
+| Qwen presets set by hand ("Qwen word settings", `qwenPresets.on`) | Each Qwen3.6 request takes the preset picked by hand for its kind (quick with no thinking, coding on the coding copy, thinking otherwise) over Qwen's own, below the config file's llamacpp.sampling; a temperature picked by hand isn't cooled for tools (request.rs `sampling_with`, `Ask::presets`) | qwen-presets |
+
 ## Not done yet (next steps)
 
-1. Qwen presets set by hand (`qwenPresets.on`): samplingFor's `own`. Needs the config in `request::Ask`, which PR 140
-   adds as `lc`; port after PR 140 merges, then lift the row.
-2. The live desk could fill `Env::max_ctx` from the brain file (engine/gguf.rs) so `fit_ctx` acts in the app.
+1. The live desk could fill `Env::max_ctx` from the brain file (engine/gguf.rs) so `fit_ctx` acts in the app.
 
 ## What failed
 

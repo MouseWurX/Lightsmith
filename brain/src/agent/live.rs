@@ -3713,7 +3713,7 @@ impl super::maker_hand::Talk for Live<'_> {
         let env = self.env.clone();
         let one_slot = env.as_ref().is_some_and(|e| super::request::one_slot(&e.cfg));
         let messages = [json!({ "role": "system", "content": system }), json!({ "role": "user", "content": user })];
-        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, lc: env.as_ref().and_then(|e| e.cfg.get("llamacpp")), one_slot })?;
+        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, lc: env.as_ref().and_then(|e| e.cfg.get("llamacpp")), presets: env.as_ref().and_then(|e| e.cfg.get("qwenPresets")), one_slot })?;
         // selftools.js reviews with chatOnce: nothing of the review streams into the chat.
         let was = std::mem::replace(&mut self.quiet, true);
         let reply = Driver::reply(self, &body, true);
@@ -4701,7 +4701,7 @@ impl Live<'_> {
         let model = super::eyes::model(&env.cfg);
         let one_slot = super::request::one_slot(&env.cfg);
         let messages = [json!({ "role": "user", "content": question, "images": [b64] })];
-        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot, lc: env.cfg.get("llamacpp") };
+        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot, lc: env.cfg.get("llamacpp"), presets: env.cfg.get("qwenPresets") };
         let body = super::request::body(&ask).map_err(|e| format!("{e:?}"))?;
         let chat_model = self.model.clone();
         self.quiet = true;

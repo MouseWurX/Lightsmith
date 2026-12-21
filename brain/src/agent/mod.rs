@@ -335,7 +335,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // is guards.rs check_record's nothing, and "save real Excel files" is sheet.rs.
         (on("/chatPresets"), "Assistant presets"),
         // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
-        (on("/qwenPresets/on"), "Qwen presets set by hand"),
+        // Qwen presets set by hand ("Qwen word settings") go into each Qwen3.6 request (request.rs sampling_with).
         // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.
         // Built-in graphics: the engine launcher places the brain where it fits and steps down after running out of
         // memory (engine/apu_fit.rs).
