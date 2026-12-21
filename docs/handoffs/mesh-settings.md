@@ -46,8 +46,10 @@ Not checked in the app: no person has used Settings, Devices on the Rust brain y
 
 ## Next step
 
-Screens: the Settings section and rows still say "Devices" and "linked devices" (ui/settings-catalog.json). Showing
-"Mesh" there, with "P2P Local Mesh" as the section's one-line description, is a window change outside this PR.
+Screens: done in the follow-up PR. Settings shows the section as Mesh, with "P2P Local Mesh: your phone and your
+other computers running Lightsmith, linked over Tailscale or your home network." under its title; the rows that
+name the network read Mesh access, Mesh devices, Mesh mode and Introduce Mesh devices (ui/src/screens.rs
+`section_description`, ui/settings-catalog.json). Section id and setting keys stay `devices` and `share.*`.
 
 
 The routes that talk to other devices, in the order the app would need them:

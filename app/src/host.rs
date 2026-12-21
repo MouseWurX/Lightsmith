@@ -117,7 +117,7 @@ pub fn front_door_on(v: Option<&str>) -> bool { v.map(str::trim) != Some("0") }
 /// The route groups the Rust brain answers by default: the ones Bob's Node brain has no routes for at all (the Lab's
 /// Quality dials and lesson filter, the knowledge library, RunPod serverless), so the pages built on them work and
 /// nothing Node answers changes hands. BOB_CORE_RUST, when set, names the groups instead.
-/// Phone and other-computer access ("Linked device access") as Bob's brain reads it from config.json: on with a
+/// Phone and other-computer access ("Mesh access") as Bob's brain reads it from config.json: on with a
 /// passcode of 6 or more characters. bob-core listens on this computer only, so while it is on the front door stays
 /// off and the brain keeps the usual port, or phones would lose their way in.
 pub fn phone_access_on(config: Option<&str>) -> bool {

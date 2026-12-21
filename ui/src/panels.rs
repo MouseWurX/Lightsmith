@@ -463,7 +463,7 @@ impl Phone {
         muted(ui, "Your phone connects to this computer over Tailscale, or over your home network when that is on, using the address and passcode below.");
         ui.add_space(SPACE[1]);
         let mut on = v["enabled"] == json!(true);
-        row(ui, "Linked device access", "Turning this off disconnects every phone at once.", |ui| { if switch(ui, &mut on).changed() { self.turn(on); } });
+        row(ui, "Mesh access", "Turning this off disconnects every phone at once.", |ui| { if switch(ui, &mut on).changed() { self.turn(on); } });
         if self.restart { say(ui, Status::Warn, "Restart the app to apply this."); }
         else if on && v["live"] != json!(true) { say(ui, Status::Warn, "On, but this computer is not on Tailscale or a home network yet. Start Tailscale and sign in; this is picked up within a minute."); }
         let mut home = v["homeNet"] == json!(true);
