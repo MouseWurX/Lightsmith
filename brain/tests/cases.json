@@ -99,6 +99,24 @@
     },
     "/api/guest": {
       "/id": "a new guest chat's id: the time and four random letters"
+    },
+    "/api/chats/look": {
+      "/token": "a random id Node makes for each file looked at (crypto.randomUUID)"
+    },
+    "/api/own-kit/delete": {
+      "/view/deleted/0/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/1/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/2/goneAt": "thirty days after the delete, stamped by each side's own clock"
+    },
+    "/api/own-kit/restore": {
+      "/view/deleted/0/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/1/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/2/goneAt": "thirty days after the delete, stamped by each side's own clock"
+    },
+    "/api/own-kit/purge": {
+      "/view/deleted/0/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/1/goneAt": "thirty days after the delete, stamped by each side's own clock",
+      "/view/deleted/2/goneAt": "thirty days after the delete, stamped by each side's own clock"
     }
   },
   "masks": {
@@ -1672,7 +1690,63 @@
       "POST /api/backup {\"backup\":{\"auto\":false,\"every\":\"day\",\"keep\":3,\"folder\":\"<HOME>/backups\"}}",
       "GET /api/backup",
       "POST /api/backup/restart {}"
+    ],
+    "chat-memory": [
+      "GET /api/memory/sources",
+      "POST /api/memory/forget {\"key\":\"ca08c47e03949ebc\"}",
+      "POST /api/memory/forget {\"key\":\"nope\"}",
+      "POST /api/memory/recall {\"session\":\"main\",\"text\":\"How many rooms does Starfall have?\"}",
+      "POST /api/memory/recall {\"session\":\"guest-ab12\",\"text\":\"Starfall rooms\"}",
+      "POST /api/memory/text {\"text\":\"# Memory\\r\\n- Tabby likes fish. (2026-01-05)\\n- [always] Answer in plain words.\"}",
+      "GET /api/memory/text",
+      "GET /api/memory/sources?again=1",
+      "POST /api/prompts {\"on\":false}",
+      "POST /api/prompts {\"save\":{\"id\":\"p2\",\"name\":\"  Explain\\tsimply \",\"text\":\"Explain {topic}\\r\\nin plain words.\"}}",
+      "POST /api/prompts {\"save\":{\"text\":\"   \"}}",
+      "POST /api/prompts {\"remove\":\"p3\"}",
+      "POST /api/prompts {\"move\":\"p2\",\"by\":-1}",
+      "POST /api/prompts {\"move\":\"p2\",\"by\":-1,\"again\":1}",
+      "POST /api/prompts {\"pickFile\":true}",
+      "POST /api/refs/update {\"id\":\"a1b2c3d4\",\"name\":\"  Tabby  \",\"kind\":\"style\",\"notes\":\"orange\"}",
+      "POST /api/refs/update {\"id\":\"eeeeeeee\",\"name\":\"tabby\"}",
+      "POST /api/refs/update {\"id\":\"nope\",\"name\":\"x\"}",
+      "POST /api/refs/upright?id=a1b2c3d4 @image/png:home/inn/upright.png",
+      "POST /api/refs/upright?id=nope @image/png:home/inn/upright.png",
+      "POST /api/refs/upright?id=a1b2c3d4 @image/png:home/inn/not-a-picture.png",
+      "POST /api/refs/delete {\"id\":\"eeeeeeee\"}",
+      "POST /api/refs/delete {\"id\":\"eeeeeeee\",\"again\":1}",
+      "POST /api/own-kit/delete {\"kind\":\"tool\",\"id\":\"word-count\"}",
+      "POST /api/own-kit/delete {\"kind\":\"tool\",\"id\":\"word-count\",\"again\":1}",
+      "POST /api/own-kit/restore {\"kind\":\"tool\",\"id\":\"old-tool\"}",
+      "POST /api/own-kit/purge {\"kind\":\"tool\",\"id\":\"old-tool\"}",
+      "POST /api/own-kit/delete {\"kind\":\"howto\",\"id\":\"h1\"}",
+      "POST /api/own-kit/restore {\"kind\":\"howto\",\"id\":\"h3\"}",
+      "POST /api/own-kit/purge {\"kind\":\"howto\",\"id\":\"h1\"}",
+      "POST /api/own-kit/purge {\"kind\":\"howto\",\"id\":\"h2\"}",
+      "POST /api/own-kit/delete {\"kind\":\"film\",\"id\":\"x\"}",
+      "GET /api/fade?session=main",
+      "GET /api/fade?session=guest-ab12",
+      "GET /api/amnesia",
+      "POST /api/amnesia {\"maybe\":true}",
+      "POST /api/amnesia {\"on\":true}",
+      "POST /api/chat/msg-delete {\"sessionId\":\"main\",\"id\":\"n4a00000\"}",
+      "POST /api/memory/text {\"text\":\"- one\\n- two\\n- three\"}",
+      "GET /api/amnesia?during=1",
+      "POST /api/amnesia {\"on\":false}",
+      "GET /api/memory/text?after=1",
+      "POST /api/chats/share {\"id\":\"main\",\"hide\":[\"Starfall\"],\"last\":4}",
+      "POST /api/chats/share {\"id\":\"work-1\",\"hide\":\"budget\"}",
+      "POST /api/chats/share {\"id\":\"nope\"}",
+      "POST /api/chats/look @application/json:home/inn/conversations.json",
+      "POST /api/chats/look @application/octet-stream:home/inn/transcript.txt",
+      "POST /api/chats/look @application/octet-stream:home/inn/not-a-picture.png",
+      "POST /api/chats/bring-in {\"token\":\"stale\",\"picks\":[0]}",
+      "POST /api/chat/try {\"sessionId\":\"guest-ab12\",\"id\":\"x\"}",
+      "POST /api/chat/try {\"sessionId\":\"main\",\"id\":\"missing\"}",
+      "POST /api/chat/save-test {\"sessionId\":\"main\",\"id\":\"missing\"}"
     ]
   },
-  "ignoreFiles": {}
+  "ignoreFiles": {
+    "*/amnesia/before/notes/logbook.md": "Amnesia mode's copy of the logbook holds Node's own start-up lines, which the Rust copy never gets"
+  }
 }

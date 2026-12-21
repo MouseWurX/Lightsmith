@@ -15,6 +15,7 @@ pub mod catalog;
 pub mod catalog_pages;
 pub mod code_copy;
 pub mod chat_export;
+pub mod chat_memory;
 pub mod chat_writes;
 pub mod chats;
 pub mod cloud_brains;
@@ -177,6 +178,8 @@ pub struct Call {
     pub origin: String,
     /// The X-Bob-Hook header: the key Claude Code's own hooks send (shell/coding_agents.rs).
     pub hook_key: String,
+    /// The x-file-name header: the name of a file sent as the body (Bring in chats), "" when none.
+    pub file_name: String,
 }
 
 impl Call {
@@ -963,6 +966,28 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh::get_pair },
     Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh::get_lend_powers },
+    // Slice 9: chat and memory writes (chat_memory/, its own module).
+    Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs", handle: chat_memory::kit::post_ref },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/upright", handle: chat_memory::kit::post_ref_upright },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/update", handle: chat_memory::kit::post_ref_change },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/delete", handle: chat_memory::kit::post_ref_change },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/delete", handle: chat_memory::kit::post_own_kit },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/restore", handle: chat_memory::kit::post_own_kit },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/purge", handle: chat_memory::kit::post_own_kit },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/text", handle: chat_memory::memory::post_text },
+    Route { group: "memory-writes", method: "GET", path: "/api/memory/sources", handle: chat_memory::memory::get_sources },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/forget", handle: chat_memory::memory::post_forget },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/recall", handle: chat_memory::memory::post_recall },
+    Route { group: "memory-writes", method: "POST", path: "/api/digest/now", handle: chat_memory::memory::post_digest_now },
+    Route { group: "chat-writes", method: "GET", path: "/api/fade", handle: chat_memory::chats::get_fade },
+    Route { group: "chat-writes", method: "GET", path: "/api/amnesia", handle: chat_memory::chats::get_amnesia },
+    Route { group: "chat-writes", method: "POST", path: "/api/amnesia", handle: chat_memory::chats::post_amnesia },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/try", handle: chat_memory::chats::post_try },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/save-test", handle: chat_memory::chats::post_save_test },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/share", handle: chat_memory::chats::post_share },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/look", handle: chat_memory::chats::post_look },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/bring-in", handle: chat_memory::chats::post_bring_in },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

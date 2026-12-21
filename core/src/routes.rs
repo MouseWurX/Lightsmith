@@ -159,6 +159,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.file_name = req.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.hook_key = req.headers().get("x-bob-hook").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();

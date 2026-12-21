@@ -174,7 +174,7 @@ pub fn mtime_ms(p: &Path) -> Option<f64> {
 }
 
 /// chats.js lastTouched: the newest message time in the recent part, else when its file was last written.
-fn last_touched(b: &Brain, id: &str) -> Result<f64, Locked> {
+pub(crate) fn last_touched(b: &Brain, id: &str) -> Result<f64, Locked> {
     let msgs = read_chat(b, id)?;
     // Math.max(0, ...msgs.map((m) => m.at || 0)): one time that isn't a number makes it NaN, which falls through.
     let mut at = 0f64;

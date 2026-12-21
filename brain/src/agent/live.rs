@@ -1679,6 +1679,17 @@ impl Desk {
         st.running.is_some() || st.queue.iter().any(|j| j.waiting())
     }
 
+    /// amnesia.js amnesiaBusy: a turn runs now, or a job is working (a waiting or finished job doesn't count).
+    pub fn working_now(&self) -> bool {
+        let st = self.inner.st.lock().unwrap();
+        st.running.is_some() || st.queue.iter().any(|j| j.state == "working")
+    }
+
+    /// brain.memProject.clear() (Amnesia mode turned off): the project each chat was last on is forgotten.
+    pub fn forget_mem_projects(&self) {
+        self.inner.mem_project.lock().unwrap().clear();
+    }
+
     /// brain.js setState: Bob's state for the status line, on the events stream (no turn id).
     /// The state now (brain.state.state), for a card to put back after it is answered.
     fn state_now(&self) -> String {

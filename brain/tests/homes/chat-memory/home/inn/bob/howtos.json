@@ -1,0 +1,38 @@
+{
+ "howtos": [
+  {
+   "id": "h1",
+   "name": "Make a backup",
+   "when": "backing up",
+   "steps": [
+    "copy",
+    "check"
+   ],
+   "made": 1577836800000,
+   "used": 1
+  },
+  {
+   "id": "h2",
+   "name": "Tidy photos",
+   "when": "photos",
+   "steps": [
+    "sort"
+   ],
+   "made": 1577836800001,
+   "used": 0
+  },
+  {
+   "id": "h3",
+   "name": "Old way",
+   "when": "old",
+   "steps": [
+    "a",
+    "b",
+    "c"
+   ],
+   "made": 1577836800002,
+   "used": 0,
+   "deleted": 4102444800000
+  }
+ ]
+}

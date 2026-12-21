@@ -17,8 +17,7 @@
 //
 // Saving a chat as a file (GET /api/chats/save) only reads, so it is in group "chats" (chat_export.rs).
 //
-// Not ported, so not in ROUTES (Node answers them while it runs): /api/chat/try, /api/chat/save-test,
-// /api/chats/share, look and bring-in.
+// /api/chat/try, /api/chat/save-test, /api/chats/share, look and bring-in are in chat_memory/chats.rs.
 
 use crate::agent::chats as saved;
 use crate::chats::{self as chats, safe_id, said};
