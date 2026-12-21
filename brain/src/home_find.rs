@@ -378,7 +378,11 @@ mod tests {
     #[test]
     fn folders_that_cannot_be_home_say_why() {
         let m = machine("linux");
-        let f = Fake::new(&[("/u/me/Stuff/a.txt", "x"), ("/u/me/file", "x")], &["/u/me/Old/inn"]);
+        // home_problem resolves the folder as Node's path.resolve does (on Windows "/u/me" gets the current drive), so
+        // the fake disk holds the same resolved paths.
+        let r = |s: &str| crate::js::resolve(Path::new(s)).to_string_lossy().into_owned();
+        let (stuff, file, old) = (r("/u/me/Stuff/a.txt"), r("/u/me/file"), r("/u/me/Old/inn"));
+        let f = Fake::new(&[(stuff.as_str(), "x"), (file.as_str(), "x")], &[old.as_str()]);
         with(&f, |d| {
             assert_eq!(home_problem("", "", &m, d), "Pick a folder.");
             assert!(home_problem("relative/dir", "", &m, d).starts_with("Give the whole path"));
