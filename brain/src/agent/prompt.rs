@@ -123,14 +123,19 @@ pub fn about(env: &Env) -> String {
     [set, file].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// brain-chats.js memory() with "Relevant memories only" and "Expiring memories" off: inn/bob-memory.md without its
-/// [from: ...] tags (memory-more.js memoryForPrompt), the last 4000 characters.
-pub fn memory(env: &Env) -> String {
+/// brain-chats.js memory(): inn/bob-memory.md without its [from: ...] tags (memory-more.js memoryForPrompt), the last
+/// 4000 characters. With Expiring memories on, lines whose day has passed (`today`, YYYY-MM-DD) are left out.
+pub fn memory(env: &Env, today: &str) -> String {
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
-    let m = strip_from_tags(&read_text(&file));
+    let day = if super::recall::expiry_on(&env.cfg) { today } else { "" };
+    let mut m = read_text(&file);
+    if !day.is_empty() {
+        m = super::recall::drop_expired(&m, day).0;
+    }
+    let m = strip_from_tags(&m);
     // 1.5.79: with Relevant memories only on, the instructions keep only the [always] lines; the rest come per message.
     if super::recall::recall_on(&env.cfg) {
-        return super::recall::always_text(&m);
+        return super::recall::always_text(&m, day);
     }
     if js_len(&m) > 4000 {
         js_tail(&m, 4000).to_string()
@@ -162,7 +167,7 @@ fn strip_from_tags(t: &str) -> String {
 
 /// persona.js systemPrompt without Bob's flavour (house.rs persona edits: no backstory jokes, pun names, workspace, cat,
 /// look or pet words). Personality dials and the cat's name are never read: Lightsmith has neither.
-pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>) -> String {
+pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>, today: &str) -> String {
     let cfg = &env.cfg;
     let backstory = backstory(env);
     let about = about(env);
@@ -182,7 +187,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
     let text = replace_first(&text, "{{CAT}}", words::DEFAULT_CAT);
     let text = replace_first(&text, "{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()));
     let text = text.replace("{{USER}}", &who(cfg));
-    let memory = memory(env);
+    let memory = memory(env, today);
     // Node names the user here as the setting holds it (`user` with a default of "the user" only when it is unset).
     let user = match cfg.get("userName").and_then(Value::as_str) {
         Some(s) => s.to_string(),
@@ -196,7 +201,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands and a rented brain in its slot are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
@@ -208,7 +213,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &super::hands_run::hands_prompt(env, hat.is_some())?;
     }
     if let Some(groups) = desk {
-        // brain-words.js realPcPrompt: the Apps hand's own reason it is off (refused by check_settings when on).
+        // brain-words.js realPcPrompt: the Apps hand's words to drive while it is on, else its own reason it is off.
         let pc = if cfg.get("userName").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { words::REAL_PC_HANDS_OFF } else { words::REAL_PC_HANDS_OFF_NO_NAME };
         let os = match env.os {
             super::Os::Win => "win",
@@ -216,7 +221,13 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
             super::Os::Linux => "linux",
         };
         let off_text = if pc == words::REAL_PC_HANDS_OFF { "Hands are off in Settings. {{WHO}} can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." } else { "Hands are off in Settings. The user can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." };
-        prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
+        if crate::hands::hand_on(cfg, "apps", os) {
+            // The Apps Hand on: the same first part, then the words to drive (apps_hand.rs real_pc_on).
+            let base = pc.split(" Driving apps").next().unwrap_or(pc);
+            prompt += &fill(&super::apps_hand::real_pc_on(base, &super::who(cfg), super::tools::free_on(cfg)));
+        } else {
+            prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
+        }
         prompt += &groups.toolbox_prompt();
     }
     // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).
@@ -247,6 +258,10 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         if groups.has("pictures") && groups.usable("make_image") {
             prompt += &format!("\n\nWhen {who} asks to see, show, make, draw or paint a picture, call make_image yourself straight away, in the same reply, with a good prompt; for a short clip, make_video (slow, minutes). Then tell {who} the chat brain has to step out while the painter works. To change a picture (one attached, or one you made: reference \"last\"), call make_image with it as the reference and a short instruction saying only what to change, like \"Replace the hard hat with a silver tiara\", not a description of a whole new picture.");
         }
+    }
+    // cloud.js: the helpers switched on, front desk only (a hat has none of the tools).
+    if desk_on {
+        prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
     }
     // The reference shelf (refs.js describe) is only read for picture work.
     if desk_on {

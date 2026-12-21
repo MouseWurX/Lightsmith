@@ -25,6 +25,13 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-shelf", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-attached", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
@@ -42,6 +49,10 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
+    ("security-hand", "the Security Hand reads and cleans files in folders on the computer, and its card's rows carry their paths"),
+    ("browser-hand", "the Browser Hand's answer is Lightsmith's own (the computer's browser, none on the recording's computer), so the live replay runs the tool"),
+    ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
+    ("apps-hand", "Node saves a refused check's result (open_app's) without its tool_call_id, so the scripted replay has no result for that call; the live replay runs the Apps Hand's own check"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("offer-setup-on", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("sort-music", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
@@ -49,6 +60,11 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
     ("moot-fix-round", "the handoff names the file the turn wrote at the real home folder"),
+    ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
+    ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
+    ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
+    ("pins-recall", "pinned messages are read by the live desk at each message (brain-chats.js recall)"),
+    ("quick-notes-auto", "Auto notes are read by the live desk at each message (brain-chats.js recall)"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
@@ -61,7 +77,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-compact", "Sum up and carry on asks the housekeeping brain outside a turn (POST /api/chat/compact)"),
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
-    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),    ("packs-hand", "the packs' line in the Hands prompt reads the packs' folder and approvals in the live desk's home"),
+    ("maker-hand", "make_tool asks a reviewer brain from inside the tool, and runs the new tool in the sandbox on the computer"),
 ];
 
 fn read(p: &Path) -> Value {
@@ -110,11 +127,14 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        let text = match body {
-            Value::String(s) => s.clone(),
-            v => serde_json::to_string_pretty(v).unwrap(),
+        // { base64 } alone is a binary file (a picture), as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Value::String(s)) => s.clone().into_bytes(),
+            (None, v) => serde_json::to_string_pretty(v).unwrap().into_bytes(),
         };
-        std::fs::write(f, text).unwrap();
+        std::fs::write(f, bytes).unwrap();
     }
     // Pictures seeded from base64 (pictures on the reference shelf).
     for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
@@ -326,7 +346,12 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         max_ctx: None,
         meaning_groups: Vec::new(),
         recalled: String::new(),
-        machine: None,
+        // A case with stand-in service keys (cloud helpers) has a computer whose environment holds them.
+        machine: case.get("keys").and_then(Value::as_object).map(|k| {
+            let mut m = lightsmith_brain::Machine::test();
+            m.env.extend(k.iter().map(|(n, v)| (n.clone(), v.as_str().unwrap_or("").to_string())));
+            m
+        }),
     };
     let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into(), offset: None };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();
@@ -338,10 +363,13 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
-            let history = chats[i].as_array().cloned().unwrap_or_default();
-            script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Bob's chats, in Lightsmith's wording (agent/house.rs), as the requests are compared.
+            let lw = |v: Option<&Value>| lightsmith_brain::agent::house::value_as_lightsmith(v.unwrap_or(&Value::Null)).as_array().cloned().unwrap_or_default();
+            let history = lw(chats.get(i));
+            script.results = lw(chats.get(i + 1));
             // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
-            script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool"));
+            let carried: Vec<Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").collect();
+            script.results.extend(lw(Some(&Value::Array(carried))));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());
@@ -412,8 +440,9 @@ fn requests_match_node_byte_for_byte() {
         }
     }
     eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
-    if dir.starts_with(std::env::temp_dir()) {
-        let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
+    // A live recording is thrown away; the golden files never are, even in a checkout under the temp folder.
+    if dir.starts_with(std::env::temp_dir()) && dir != Path::new(HERE).join("tests/golden/prompts") {
+        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
@@ -526,10 +555,7 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
     let mut sort_hand = run_hand.clone();
     sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(sort_hand.clone()), "Hello Bob"), Ok(1));
-    let mut browser_hand = sort_hand;
-    browser_hand["hands"]["browser"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(browser_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Sort and rename, Run programs and scripts, and Office documents".into()));
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Ok(1));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));

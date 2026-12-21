@@ -40,6 +40,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("The calculator is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob use a calculator\".", "The calculator is off. It can be turned on in Settings, Tools, Calculator."),
     ("Comparing files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob compare files\".", "Compare files is off. It can be turned on in Settings, Tools, Compare files."),
     ("Asking questions of data files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob ask questions of data files\".", "Query data files is off. It can be turned on in Settings, Tools, Query data files."),
+    ("Repeating reminders are off. They're in Settings, How Bob works, \u{1F9F0} More tools: \"Let reminders repeat\". Set a one-off one, and say so.", "Repeating reminders are off. They can be turned on in Settings, Tools, Repeating reminders. Set a one-off one, and say so."),
+    ("Forgetting one memory line is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob forget one memory\". Nothing was removed; say so.", "Forget a memory is off. It can be turned on in Settings, Tools, Forget a memory. Nothing was removed; say so."),
+    // notes.js (Auto notes): the line the model ends its reply with carries no emoji (schema and tool result).
+    ("end your reply with \"\u{1F4DD} Noted: ", "end your reply with \"Noted: "),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
@@ -63,8 +67,34 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),
+    // apps_hand.rs: the Apps Hand's words without Bob's persona; the card says what is in control.
+    ("can send things off your replicant matrix (your computer)", "can send things off this computer"),
+    ("That's Bob's own window. Bob never clicks his own buttons.", "That's Lightsmith's own window. It never clicks its own buttons."),
+    ("A red bar shows while Bob drives; move the mouse or press Esc to stop him.", "A red bar shows while Lightsmith is in control; move the mouse or press Esc to stop it."),
+    (" so Bob's eyes brain can answer: ", " so a vision model can answer: "),
+    ("your eyes brain answers from a picture", "a vision model answers from a picture"),
+    ("no eyes brain is in its slot (Settings, Brains, \"Seeing pictures\"), so Bob can't check his work by looking; ", "no model is picked for \"Seeing pictures\" (Settings, Models), so the result can't be checked by looking; "),
+    (" can equip a vision brain there", " can pick a vision model there"),
+    // maker_hand.rs review_tool: the new tool's review in plain words.
+    ("\u{1F6F0} Bob calls a moot in The Idle Process: Bobby Tables reads the new tool ", "Review reads the new tool "),
+    ("\u{1F6F0} Moot over: Bobby Tables passed ", "Review passed "),
+    ("\u{1F6F0} Moot over: Bobby Tables said no to ", "Review said no to "),
     // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
     ("Bobby Tables", "Review"),
+    // security_hand.rs verdict: the verdict in words, without Bob's status mark (the marks on each line are in
+    // line_patterns).
+    ("\u{26D4} Looks dangerous.", "Looks dangerous."),
+    ("\u{26A0} Be careful: some warning signs.", "Be careful: some warning signs."),
+    ("\u{2139} A few things worth knowing, nothing alarming.", "A few things worth knowing, nothing alarming."),
+    ("\u{2713} Nothing alarming found.", "Nothing alarming found."),
+    // security_hand.rs GUIDE (security-guide.js phishing): the chat, not Bob by name.
+    ("paste them to Bob to check SPF/DKIM/DMARC", "paste them into the chat to check SPF/DKIM/DMARC"),
+    // browser_hand.rs: Lightsmith's browser is the computer's own Edge, Chrome or Chromium, so the only way it is missing
+    // is that none is installed (Bob's was only inside its Electron app). The browser-hand recording runs without one.
+    // Kept to the same length as Bob's line, so the recorded step size ("chars") still compares.
+    ("Bob's browser is only there inside Bob's app (Bob.exe, Bob.app or the Linux app), not when his brain runs on its own. Say so plainly; fetch_page can still read a page as text.", "No browser is installed for the Browser Hand: it needs Microsoft Edge, Google Chrome or Chromium on this computer. Say so plainly; fetch_page can still read the pages as text."),
+    // browser_hand.rs ROBOT_CHECK_LINE: plain words, and no hand-over card (that needs Bob's window).
+    ("This page is a robot check, and a person has to do those; I never do them myself. Say so plainly. With \"Let me finish robot checks\" on (Settings, Connections, Private web), fetch_page and web_search can hand it to the person on a card.", "This page is a CAPTCHA, which only a person may complete; CAPTCHAs are never bypassed. Say so plainly."),
     // The other hats' copies go by their plain names too (clan.js FOUNDERS; prompt.rs Hat::label).
     ("Bobcat", "Coding"),
     ("Robert", "Spreadsheets"),
@@ -153,10 +183,20 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
              "Second look: the $1 steps out and the $2 comes in, about $3."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
+            // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.
+            (r"Cloud copies of you that ([^\n]*?) switched on \(use ask_cloud", "Cloud helpers $1 switched on (use ask_cloud"),
+            (r"([:;] )([^\s=;:]+) = [^,;\n]*, running on ", "$1$2 runs on "),
+            (r"Send this job to [^\n]*?, a cloud copy of Bob on ([^\n]*?) \(([^()\n]*)\)\. It costs money \(usually cents for a job like this\), and this text leaves your PC: ",
+             "Send this job to the cloud helper on $1 ($2). It costs money (usually cents for a job like this), and this text leaves your computer: "),
+            (r"\*\*From [^\n(]*? \(([^\n]*)\):\*\*", "**From the cloud helper ($1):**"),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
+            // security_hand.rs mark: a sign or hidden detail at the start of a line says its level in words.
+            (r"(?m)^\x{26D4} ", "Danger: "),
+            (r"(?m)^\x{26A0} ", "Warning: "),
+            (r"(?m)^\x{2139} ", "Note: "),
         ].into_iter().map(|(p, r)| (regex::Regex::new(p).expect("line pattern"), r)).collect()
     })
 }

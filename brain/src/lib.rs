@@ -109,7 +109,9 @@ pub mod recycle;
 pub mod outside;
 pub mod place;
 pub mod releases;
+pub mod reminders;
 pub mod saving;
+pub mod schedules;
 pub mod secret_box;
 pub mod settings;
 pub mod settings_undo;
@@ -323,14 +325,26 @@ impl Brain {
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
+            desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
+            reminders::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
             let _ = std::thread::Builder::new().name("fade-sweep".into()).spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chat_writes::sweep_all(&twin, js::now_ms());
+            });
+            // server.js startSchedules: the Schedules Hand's clock, a second after start (catch-ups) and once a minute.
+            let (twin, d2) = (self.twin(), desk.clone());
+            let _ = std::thread::Builder::new().name("schedules".into()).spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                loop {
+                    agent::schedules_hand::tick(&d2, &twin.cfg(), &twin.machine, js::now_ms());
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                }
             });
             desk
         })
@@ -502,6 +516,10 @@ pub const ROUTES: &[Route] = &[
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
     Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
+    // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
+    Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
+    Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
+    Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
     // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
@@ -756,6 +774,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
     Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
+    // The Schedules Hand's list in Settings (hands-schedules.js schedulesRoute): the person's click is the OK.
+    // Stop everything on the Hands page: every Hand's job, app, helper and browser stops; Hands go off in Settings.
+    Route { group: "agent", method: "POST", path: "/api/hands/stop-all", handle: agent::live::post_hands_stop_all },
+    Route { group: "agent", method: "GET", path: "/api/hands/schedules", handle: agent::schedules_hand::get_route },
+    Route { group: "agent", method: "POST", path: "/api/hands/schedules", handle: agent::schedules_hand::post_route },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
     Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
     Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },

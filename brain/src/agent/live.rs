@@ -739,12 +739,16 @@ struct Inner {
     web_keys: Mutex<Option<super::web::KeyFn>>,
     /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
+    /// The routines the Routines Hand's tool reaches (routines_hand.rs), where the app gives them.
+    routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
     mem_project: Mutex<HashMap<String, String>>,
+    /// brain.notesProject: the project or topic the last message was on, for an Auto note's #tag (recall.rs).
+    notes_project: Mutex<String>,
     /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
     look_cache: Mutex<super::job_helps::LookCache>,
     /// Commands allowed here for today (Hands, Allow this here for today; brain-tool-runs.js todayOk): "cwd\ncommand"
@@ -773,7 +777,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -870,6 +874,11 @@ impl Desk {
     /// The Lab the Lab tools reach (the brain's own Lab routes in the app; a fake in tests).
     pub fn set_lab(&self, door: Arc<dyn super::lab_tools::LabDoor>) {
         *self.inner.lab.lock().unwrap() = Some(door);
+    }
+
+    /// The routines the Routines Hand's tool lists and runs (the brain's own runner in the app; a fake in tests).
+    pub fn set_routines(&self, door: Arc<dyn super::routines_hand::RoutinesDoor>) {
+        *self.inner.routines.lock().unwrap() = Some(door);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -1504,9 +1513,23 @@ impl Desk {
 
     /// POST /api/stop: the running job stops. { stopped }.
     pub fn stop(&self) -> Reply {
+        // Stop everything stops the Browser Hand's browser too (Bob: hands.js track).
+        super::browser_hand::close_browser();
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
+    }
+
+    /// hands.js stopEverything (POST /api/hands/stop-all): the running job and any card it waits on, every connected
+    /// app started, the Apps helper and the browser; then Hands are switched off in Settings (and "Work without asking"
+    /// with them, so it asks again next time). Returns how many things it stopped.
+    pub fn stop_everything(&self) -> usize {
+        let mut n = super::mcp_hand::stop_all_servers();
+        n += usize::from(super::apps_hand::stop_helper());
+        super::browser_hand::close_browser();
+        let mut st = self.inner.st.lock().unwrap();
+        n += usize::from(Self::stop_in(&mut st, None));
+        n
     }
 
     /// Whether a job of this chat runs now (brain.turns), or sits in the queue in one of `states` (with None: in any
@@ -1727,17 +1750,21 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
-            // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
-            env.recalled = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap());
-            live.env = Some(env.clone());
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
             if env.machine.is_some() {
                 clock.zone = env.zone();
                 clock.offset = Some(env.zone_offset(started)?);
             }
+            // brain-chats.js recall: the pinned messages, the chat's summary, the topic notes, the memory lines and the
+            // quick notes that fit, in the turn note.
+            let today = clock.today_if(super::recall::expiry_on(&env.cfg))?;
+            let (recalled, notes_project) = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today);
+            env.recalled = recalled;
+            *self.inner.notes_project.lock().unwrap() = notes_project;
+            live.env = Some(env.clone());
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         // brain-turns.js: notes the job never read are said, so they aren't lost.
@@ -1918,6 +1945,31 @@ pub fn post_chat(b: &crate::Brain, c: &crate::Call) -> Reply {
 /// POST /api/approve (server.js): an answer on a waiting card.
 pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
     b.desk().approve(c.body.as_ref().unwrap_or(&Value::Null))
+}
+
+/// POST /api/hands/stop-all (hands-routes.js, hands.js stopEverything): everything a Hand keeps running stops, and
+/// Hands are switched off in Settings until the person turns them on again. Answers { stopped, ...the Hands view }.
+pub fn post_hands_stop_all(b: &crate::Brain, c: &crate::Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Hands can only be changed on this computer itself.");
+    }
+    let n = b.desk().stop_everything();
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    let mut h = crate::hands::settings(&s.cfg);
+    h["enabled"] = json!(false);
+    h["free"] = json!(false);
+    if let Err(e) = s.save(&json!({ "hands": crate::config::clean_hands(&h) })) {
+        return Reply::err(409, &e.to_string());
+    }
+    crate::logbook::log(&s.cfg, "hands", &format!("STOP EVERYTHING pressed: stopped {n} thing{}, all Hands off, asking again", if n == 1 { "" } else { "s" }));
+    let r = crate::hands::get_hands(b, c);
+    let mut body = json!({ "stopped": n });
+    if let (Some(o), Some(v)) = (body.as_object_mut(), r.body.as_object()) {
+        for (k, x) in v {
+            o.insert(k.clone(), x.clone());
+        }
+    }
+    Reply::ok(body)
 }
 
 /// POST /api/stop (queue-routes.js): the running job stops.
@@ -2505,6 +2557,12 @@ struct Live<'a> {
     reads: std::collections::HashMap<String, Option<std::time::SystemTime>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
+    /// What this turn painted (brain-making.js ctx.painted), for the quick hand-back.
+    painted: std::cell::RefCell<super::making::Painted>,
+    /// The message asks to change a picture, and the picture from a moment ago it means (ctx.wantsEdit, ctx.editFrom).
+    wants_edit: (bool, Option<String>),
+    /// The job's own words (ctx.turnText): a file type named in them is what a made thing is saved as.
+    turn_text: String,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
     free_searches: Arc<std::sync::atomic::AtomicU32>,
     forget: &'a dyn Fn(&str),
@@ -2829,6 +2887,12 @@ impl Live<'_> {
     /// A picture, clip, sound or diagram the chat shows (/images/...): kept with the answer once (brain-turns.js keep),
     /// noted in the ledger under the tool that made it, and sent on.
     fn media_event(&mut self, ev: Value, tool: &str) {
+        self.media_note(&ev, tool);
+        self.emit(ev);
+    }
+
+    /// The answer's media list and the ledger's outputs for a picture, clip, sound or diagram event (sent already).
+    fn media_note(&mut self, ev: &Value, tool: &str) {
         let kind = ev["type"].as_str().unwrap_or("").to_string();
         let url = ev["url"].as_str().unwrap_or("").to_string();
         if ["image", "video", "audio", "diagram"].contains(&kind.as_str()) && url.starts_with("/images/") {
@@ -2838,6 +2902,13 @@ impl Live<'_> {
             let name = super::web::decode_uri_component(&url[8..]).unwrap_or_else(|_| url[8..].to_string());
             let name = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
             let mut m = json!({ "type": kind, "url": url, "name": name });
+            // A song or sound keeps its title and kind (brain-turns.js: ev.song).
+            if let Some(song) = ev.get("song").filter(|s| js::truthy(s.get("title"))) {
+                m["title"] = song["title"].clone();
+                if let Some(sound) = song.get("sound") {
+                    m["sound"] = sound.clone();
+                }
+            }
             if kind == "diagram" {
                 m["title"] = json!(if js::truthy(ev.get("title")) { js::string(ev.get("title")) } else { String::new() });
                 if js::truthy(ev.get("format")) {
@@ -2848,7 +2919,6 @@ impl Live<'_> {
             let file = ev["file"].as_str().filter(|f| !f.is_empty());
             self.ledger.output(&kind, file, Some(url.as_str()), Some(tool), (self.now)());
         }
-        self.emit(ev);
     }
 
     /// The made event (made.js): saved files on a card in the chat, kept with the answer (brain-turns.js media).
@@ -2869,6 +2939,79 @@ impl Live<'_> {
 
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
+    /// make_image, make_video, make_music and make_sound (agent/making.rs): the chat brain lets go of the card first,
+    /// the made thing goes in the chat and on Made by Bob as it comes, and a Set it up card when something is missing.
+    fn make(&mut self, env: &Env, name: &str, args: &Value, outside: Option<Arc<dyn crate::outside::Outside>>) -> Built<Result<String, String>> {
+        let outside: Arc<dyn crate::outside::Outside> = outside.unwrap_or_else(|| Arc::new(crate::outside::Real));
+        let none = std::collections::BTreeMap::new();
+        let menv = env.machine.as_ref().map(|m| &m.env).unwrap_or(&none);
+        let caught = std::cell::RefCell::new(Vec::<Value>::new());
+        let emit_fn = self.emit;
+        let emit = |ev: Value| {
+            if ["image", "video", "audio"].contains(&ev["type"].as_str().unwrap_or("")) {
+                caught.borrow_mut().push(ev.clone());
+            }
+            emit_fn(ev);
+        };
+        let desk = self.desk;
+        let state = |st: &str, detail: &str| desk.set_state(st, detail, Some(Value::Null), None);
+        let link = self.link;
+        // handoff.js needCard: every brain on the card lets go (brain.clearGpu), named for the logbook.
+        let free_card = || {
+            let gone: Vec<String> = link.current().map(|(m, _)| m).into_iter().collect();
+            link.unload_all();
+            gone
+        };
+        let rand = || new_uuid().replace('-', "");
+        let log = |k: &str, t: &str| desk.log(k, t);
+        let mk = super::making::Mk {
+            env,
+            way: crate::painter_run::Way { outside: outside.as_ref(), env: menv },
+            emit: &emit,
+            state: &state,
+            free_card: &free_card,
+            stop: self.stop,
+            now: (self.now)(),
+            rand: &rand,
+            log: &log,
+            session: &self.session,
+            turn_text: &self.turn_text,
+            painted: &self.painted,
+            retry_wait: Duration::from_millis(3000),
+            pics: super::pictures::pics_of(&env.home.inn_dir, &self.refs),
+            wants_edit: self.wants_edit.0,
+            edit_from: self.wants_edit.1.clone(),
+        };
+        let made = super::making::run(&mk, name, args)?;
+        for ev in caught.take() {
+            self.media_note(&ev, name);
+        }
+        Ok(match made {
+            super::making::Made::Done(r) => r,
+            super::making::Made::Offer(key) => {
+                let t = self.offer_setup(env, &json!({ "what": key }))?;
+                t.map(|t| super::making::nothing_saved(args, t))
+            }
+            super::making::Made::EditOffer(what) => {
+                // brain-making.js noEditModel: the card offers the picture editor (quiet: no words when it was offered already).
+                let offered = if self.offered.iter().any(|o| o == "edits") {
+                    String::new()
+                } else {
+                    match self.offer_setup(env, &json!({ "what": "edits" }))? {
+                        Ok(t) if !t.starts_with("Not done:") => t,
+                        _ => String::new(),
+                    }
+                };
+                let text = if !offered.is_empty() {
+                    format!("Didn't paint anything. Editing {what} and keeping it looking the same needs a picture editor, and this replicant matrix doesn't have one in its slot yet. {offered} Offer the alternative too: rework the picture from itself (make_image with mode start_from), where the look can drift.")
+                } else {
+                    format!("Didn't paint anything. Editing {what} and keeping it looking the same needs a picture-edit model. No picture-edit model is on this replicant matrix yet: Get models, Pictures & video, a picture-edit model (Qwen Image Edit), then Settings, Brains, the Picture editor job. Tell the user that plainly. Offer the alternative too: rework the picture from itself (make_image with mode start_from), where the look can drift.")
+                };
+                Ok(super::making::nothing_saved(args, text))
+            }
+        })
+    }
+
     fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
         let who = super::who(&env.cfg);
         let Some((roots, never)) = super::files_hand::offer_roots(env) else { return String::new() };
@@ -2980,6 +3123,25 @@ impl Live<'_> {
     }
 }
 
+/// The Maker's reviewer and events, through this chat's engine link.
+impl super::maker_hand::Talk for Live<'_> {
+    fn emit(&mut self, ev: Value) {
+        Live::emit(self, ev);
+    }
+    fn review(&mut self, model: &str, system: &str, user: &str) -> Built<Result<String, String>> {
+        let env = self.env.clone();
+        let one_slot = env.as_ref().is_some_and(|e| super::request::one_slot(&e.cfg));
+        let messages = [json!({ "role": "system", "content": system }), json!({ "role": "user", "content": user })];
+        let body = super::request::body(&super::request::Ask { model, messages: &messages, tools: &[], loaded_ctx: self.loaded_ctx(model, None), think: super::request::Think::High, coding: true, one_slot })?;
+        // selftools.js reviews with chatOnce: nothing of the review streams into the chat.
+        let was = std::mem::replace(&mut self.quiet, true);
+        let reply = Driver::reply(self, &body, true);
+        self.quiet = was;
+        let reply = reply?;
+        Ok(Ok(reply["content"].as_str().unwrap_or("").to_string()))
+    }
+}
+
 impl Driver for Live<'_> {
     fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
         let Some(env) = self.env.clone() else { return Ok(None) };
@@ -3087,6 +3249,12 @@ impl Driver for Live<'_> {
         Ok(true)
     }
 
+    fn editing(&mut self, wants: bool, from: Option<String>) {
+        self.wants_edit = (wants, from);
+    }
+    fn painted(&self) -> super::making::Painted {
+        self.painted.borrow().clone()
+    }
     fn deny_note(&mut self) -> String {
         match self.deny_note.borrow_mut().take() {
             Some((t, at)) if (self.now)() - at < 60_000 => t,
@@ -3287,8 +3455,11 @@ impl Driver for Live<'_> {
             if loaded_now {
                 self.desk.set_state("thinking", "", Some(json!(model)), None);
             }
-            let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
-            self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            // A quiet review (the Maker's, selftools.js chatOnce) wears no hat, so there is no "on it" line.
+            if !self.quiet {
+                let label = self.hat.as_ref().map(|h| h.1.clone()).unwrap_or_else(|| "Review".into());
+                self.desk.set_state("busy", &format!("{} is on it ({label})", self.copy), Some(json!(model)), None);
+            }
         }
         if let Some(n) = &self.looking {
             self.desk.set_state("thinking", &format!("Looking at {n}"), Some(json!(model)), None);
@@ -3627,6 +3798,37 @@ impl Live<'_> {
     }
 
     /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
+    /// hands-apps.js onEvent "stopped": the user took back the mouse during this job, so the chat says so and the
+    /// job's "Allow the rest" for apps ends (apps_hand.rs refuses the rest of the job itself).
+    fn apps_took_back(&mut self) {
+        if let Some(why) = super::apps_hand::took_back(&self.job) {
+            self.answers.all.retain(|g| !g.starts_with("apps-"));
+            self.emit(json!({ "type": "apps-stopped", "why": why }));
+        }
+    }
+
+    /// eyes.js eyesCheck's model call: the vision model picked for "Seeing pictures" answers one question about a
+    /// picture of the screen. Its words go into the tool result (eyes.rs), not into the chat.
+    fn eyes_look(&mut self, question: &str, b64: &str) -> Result<String, String> {
+        let Some(env) = self.env.as_ref() else { return Err("no settings".into()) };
+        let model = super::eyes::model(&env.cfg);
+        let one_slot = super::request::one_slot(&env.cfg);
+        let messages = [json!({ "role": "user", "content": question, "images": [b64] })];
+        let ask = super::request::Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: None, think: super::request::Think::Own, coding: false, one_slot };
+        let body = super::request::body(&ask).map_err(|e| format!("{e:?}"))?;
+        let chat_model = self.model.clone();
+        self.quiet = true;
+        self.looking = Some("the screen".into());
+        let r = self.reply(&body, false);
+        self.quiet = false;
+        self.looking = None;
+        self.model = chat_model;
+        match r {
+            Ok(v) => Ok(v["content"].as_str().unwrap_or("").to_string()),
+            Err(e) => Err(format!("{e:?}")),
+        }
+    }
+
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -3660,7 +3862,28 @@ impl Live<'_> {
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files" | "sort_files");
         let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
+        let schedules_hand = matches!(name.as_str(), "schedule_job" | "change_schedule");
+        let mcp_hand = name == "mcp_use";
+        let browser_hand = matches!(name.as_str(), "browser_open" | "browser_act");
+        let security_hand = matches!(name.as_str(), "defender_scan" | "strip_metadata");
+        let apps_hand = super::apps_hand::TOOLS.contains(&name.as_str());
+                // The Security Hand's cleaning plan, made by its check and done as it was shown (ctx.stripPlan).
+        let mut security_plan: Option<super::security_hand::Plan> = None;
+        // What the Apps Hand's check found, for its run (hands-apps.js ctx.appsOpen, appsWindow, appsTarget...).
+        let mut apps_pick: Option<super::apps_hand::Picked> = None;
+        // The connected app's tool mcp_use's check matched (mcp.js ctx.mcpTool).
+        let mut mcp_pick: Option<String> = None;
+        let cloud = name == "ask_cloud";
+        let routines_way = if name == "routines" { self.desk.inner.routines.lock().unwrap().clone() } else { None };
+        let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
+        // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
+        let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand || browser_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
+        let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
+        let stop_ref: &AtomicBool = self.stop;
+        let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
+        // make_tool's checked draft, added after the OK (selftools.js ctx.toolDraft).
+        let mut maker_draft: Option<super::maker_hand::Draft> = None;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
         let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
@@ -3674,6 +3897,62 @@ impl Live<'_> {
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let found = if !checked {
                 Ok(None)
+            } else if mcp_hand {
+                super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
+                    mcp_pick = Some(c.tool);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if security_hand {
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &|_| {} };
+                super::security_hand::check(&env, ox.as_ref().map_err(|e| e.clone())?, &ways, &name, &args).map(|(p, text, x)| {
+                    security_plan = p;
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
+                })
+            } else if apps_hand {
+                let turn_text = self.desk.inner.st.lock().unwrap().queue.iter().find(|j| j.id == self.job).map(|j| j.text.clone()).unwrap_or_default();
+                let r = super::apps_hand::check(&env, &name, &args, self.stop, &self.job, &turn_text, (self.now)())?.map(|c| {
+                    apps_pick = Some(c.picked);
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                });
+                self.apps_took_back();
+                r
+            } else if browser_hand {
+                super::browser_hand::check(&env, &name, &args, self.stop, (self.now)())?.map(|c| {
+                    extra = c.extra;
+                    Some(file_tools::Need { text: c.text, diff: None })
+                })
+            } else if schedules_hand {
+                super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
+            } else if cloud {
+                super::cloud_helpers::check(&super::cloud_helpers::helpers(&env), &args).map(|text| Some(file_tools::Need { text, diff: None }))
+            } else if name == "make_tool" {
+                match super::maker_hand::make_check(mx.as_ref().expect("maker"), &args, self)? {
+                    Ok((d, text, x)) => {
+                        maker_draft = Some(d);
+                        extra = x;
+                        Ok(Some(file_tools::Need { text, diff: None }))
+                    }
+                    Err(e) => Err(e),
+                }
+            } else if name == "use_my_tool" {
+                super::maker_hand::use_check(&env, &args).map(|c| {
+                    c.map(|(text, x)| {
+                        extra = x;
+                        file_tools::Need { text, diff: None }
+                    })
+                })
+            } else if name == "use_pack_tool" {
+                super::packs_hand::use_check(&env, maker_machine.as_ref().expect("packs"), &args).map(|(text, x)| {
+                    extra = x;
+                    Some(file_tools::Need { text, diff: None })
+                })
+            } else if name == "my_tools" {
+                super::maker_hand::mine_check(&env, &args).map(|c| c.map(|text| file_tools::Need { text, diff: None }))
+            } else if name == "routines" {
+                super::routines_hand::check(routines_way.as_deref(), &env, &args)?.map(|c| c.map(|text| file_tools::Need { text, diff: None }))
             } else {
                 step_check(&env, &fx, &ox, &name, &args, &mut hands_plan, &mut office_plan)?.map(|c| {
                     c.map(|(n, x)| {
@@ -3701,10 +3980,21 @@ impl Live<'_> {
                     None => None,
                 };
             }
-            let group: Option<String> = group_of(&name, &args);
+            let group: Option<String> = match name.as_str() {
+                "schedule_job" | "change_schedule" => Some("schedules".to_string()),
+                "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
+                "defender_scan" | "strip_metadata" => Some("security".to_string()),
+                n if apps_hand => Some(super::apps_hand::approval_group(n, &args)),
+                "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
+                "use_my_tool" => Some(super::maker_hand::use_group(&args)),
+                "use_pack_tool" => super::packs_hand::use_group(&env, maker_machine.as_ref().expect("packs"), &args),
+                _ => group_of(&name, &args),
+            };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
-            if free_on(&env.cfg) {
+            // A cloud helper costs money and sends the text out: its card shows even then (Bob's alwaysAsk), as
+            // use_pack_tool's does.
+            if free_on(&env.cfg) && name != "use_pack_tool" && !cloud {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -3779,7 +4069,8 @@ impl Live<'_> {
         // The tool's own events (make_chart's diagram), caught to be kept with the answer and then sent on.
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
-        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch) };
+        let notes_project = self.desk.inner.notes_project.lock().unwrap().clone();
+        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch), notes_project };
         // Bob PR 489 (Milestone 10): the same read of a file that hasn't changed since answers a short note. Lightsmith
         // keys it on everything that picks the piece (line, part, find), where Bob's key left part and find out and so
         // answered the note for the next part of the same file.
@@ -3798,6 +4089,7 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "ask_cloud" => self.ask_cloud(&env, &args),
             "run_command" => self.held_run(|stop| super::hands_run::run(&env, &args, &|ev| self.emit(ev), stop))?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;
@@ -3848,6 +4140,61 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => self.held_run(|stop| super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), stop))?,
+            n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
+            n if super::mcp_hand::TOOLS.contains(&n) => super::mcp_hand::run(&env, n, &args, self.stop, mcp_pick.take(), (self.now)())?.map(|(text, saved)| {
+                self.made_now = saved;
+                text
+            }),
+            n if super::security_hand::TOOLS.contains(&n) => {
+                let ox = ox.as_ref().map_err(|e| e.clone())?;
+                let status = |t: &str| self.emit(json!({ "type": "status", "text": t }));
+                let ways = super::security_hand::Ways { sys: &super::security_system::Real, net: &super::security_web::Real, stop: self.stop, now: (self.now)(), status: &status };
+                let picked = self.rows.borrow_mut().take();
+                let mut made = Vec::new();
+                let r = super::security_hand::run(&env, ox, &ways, n, &args, security_plan.take(), picked.as_deref(), &mut made);
+                self.made_now = made;
+                r
+            }
+            n if apps_hand => {
+                let streak = self.answers.all.contains(&super::apps_hand::approval_group("app_act", &args));
+                let (stop, job, now) = (self.stop, self.job.clone(), (self.now)());
+                let r = {
+                    let me = std::cell::RefCell::new(&mut *self);
+                    let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                    super::apps_hand::run(&env, n, &args, stop, &job, apps_pick.take(), streak, now, Some(&look))?
+                };
+                let r = r.map(|(text, events)| {
+                    for ev in events {
+                        self.emit(ev);
+                    }
+                    text
+                });
+                self.apps_took_back();
+                r
+            }
+            // The Browser Hand: a picture of the page goes out as the chat's image event (caught like the others).
+            n if super::browser_hand::TOOLS.contains(&n) => {
+                let (stop, now) = (self.stop, (self.now)());
+                let me = std::cell::RefCell::new(&mut *self);
+                let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
+                super::browser_hand::run(&env, n, &args, stop, now, &catch, Some(&look))?
+            }
+            "routines" => super::routines_hand::run(routines_way.as_deref(), &env, &args),
+            "make_tool" => {
+                let fetch: Arc<dyn crate::outside::Fetch> = self.desk.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone()).unwrap_or_else(|| Arc::new(crate::outside::Curl));
+                let mut caught = Vec::new();
+                let r = super::maker_hand::make_run(mx.as_ref().expect("maker"), maker_draft.take(), fetch.as_ref(), outside_way.as_deref(), &mut |ev| caught.push(ev));
+                for ev in caught {
+                    self.emit(ev);
+                }
+                r
+            }
+            "use_my_tool" => super::maker_hand::use_run(mx.as_ref().expect("maker"), &args),
+            "my_tools" => super::maker_hand::mine_run(mx.as_ref().expect("maker"), &args),
+            "pack_tools" => super::packs_hand::tools_run(&env, &args),
+            "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
+            "pack_job" => super::packs_hand::job_run(&env, &args),
+            n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
@@ -3865,6 +4212,14 @@ impl Live<'_> {
             }
             _ => run_tools::run(&ctx, &name, &args)?,
         };
+        // Per-project memories (brain-chats.js noteWhereWorking): a tool that worked on a file in one project's folder
+        // makes that the chat's project, so its memory bank comes back on the next message.
+        if super::recall::where_on(&env.cfg) && !self.session.is_empty() {
+            let p = super::recall::project_of_call(&env.cfg, &args);
+            if !p.is_empty() {
+                self.desk.inner.mem_project.lock().unwrap().insert(self.session.clone(), p);
+            }
+        }
         for ev in caught.take() {
             self.media_event(ev, &name);
         }
@@ -3938,7 +4293,24 @@ impl Live<'_> {
             }
         }
         // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
-        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn: false })
+        // ask_cloud's answer was shown already and ends the turn (endsTurn), unless it failed (thrown in Node).
+        let ends_turn = cloud && ok;
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen, ends_turn })
+    }
+
+    /// tools.js ask_cloud run: the job goes to the helper, its answer into the chat under a line naming it.
+    fn ask_cloud(&mut self, env: &Env, args: &Value) -> Result<String, String> {
+        let Some(c) = super::cloud_helpers::pick(&super::cloud_helpers::helpers(env), args) else { return Err("That cloud helper isn't switched on.".into()) };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return Err("this copy of the app has no connection to the internet set up.".into()) };
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let task = match args.get("task") {
+            Some(Value::String(s)) => s.clone(),
+            None | Some(Value::Null) => "undefined".into(),
+            Some(v) => v.to_string(),
+        };
+        let a = super::cloud_helpers::ask(fetch.as_ref(), &c, &task, &key(&c.key), self.stop)?;
+        self.emit(json!({ "type": "token", "text": super::cloud_helpers::shown(&c, &a) }));
+        Ok(a.text)
     }
 }
 

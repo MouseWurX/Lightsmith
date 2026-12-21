@@ -562,8 +562,6 @@ fn unported(b: &Brain, cfg: &Value) -> Option<String> {
     let lock = cfg.pointer("/lock/encrypt") == Some(&Value::Bool(true)) && cfg.pointer("/lock/enabled") == Some(&Value::Bool(true));
     let why = if lock {
         "housekeeping with Lock my chats and memory on"
-    } else if on("memoryExpiry") {
-        "housekeeping with Expiring memories on"
     } else if on("weeklyDigest") {
         "housekeeping with the weekly digest on"
     } else if on("memoryRecall") {
@@ -611,6 +609,13 @@ fn brain_loaded(b: &Brain, cfg: &Value) -> bool {
 /// What it did.
 pub fn tick(b: &Brain, force: bool) -> Value {
     let cfg = b.cfg();
+    // Expiring memories: run-out lines leave the memory file while the computer is idle (or on Tidy up now).
+    if crate::agent::recall::expiry_on(&cfg) && (force || idle(b)) && !b.keeper.working.load(Ordering::SeqCst) {
+        let now = js::now_ms() as i64;
+        let zone = cfg.get("timeZone").and_then(Value::as_str).unwrap_or("").to_string();
+        let off = crate::days::zone_offset(&b.machine, &zone, now).unwrap_or_else(|| (b.machine.local_offset)(now));
+        crate::housekeeping::drop_expired_memories(b, &cfg, &crate::agent::run_tools::ymd(now + off * 60_000));
+    }
     if !force {
         // The parts Lightsmith doesn't run yet (the lock, expiring memories, the digest, vectors, the document index):
         // the timer's round waits for them rather than doing half of what Node does.
