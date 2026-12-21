@@ -297,7 +297,7 @@ impl<'a> Ox<'a> {
         let soffice = f.exe.clone();
         Some(Office { soffice, python, name: f.name.clone(), dir: f.dir })
     }
-    fn ffmpeg(&self) -> Option<String> {
+    pub(crate) fn ffmpeg(&self) -> Option<String> {
         crate::setup::find_ffmpeg(self.cfg(), self.cx.m).map(|f| f.exe)
     }
     /// FFmpeg's program, when it is set up (Save as asks before converting).

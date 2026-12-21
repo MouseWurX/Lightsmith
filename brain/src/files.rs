@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
 const PEEK_MAX: u64 = 256 * 1024;
-const OPEN_OK: &[&str] = &[".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".wav", ".mp3", ".ogg", ".flac", ".m4a", ".mp4", ".webm", ".mov", ".mkv", ".avi", ".txt", ".md", ".csv", ".tsv", ".json", ".log", ".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".rtf", ".glb", ".gltf", ".obj", ".fbx", ".stl", ".psd", ".kra", ".xcf"];
+pub(crate) const OPEN_OK: &[&str] = &[".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".wav", ".mp3", ".ogg", ".flac", ".m4a", ".mp4", ".webm", ".mov", ".mkv", ".avi", ".txt", ".md", ".csv", ".tsv", ".json", ".log", ".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".rtf", ".glb", ".gltf", ".obj", ".fbx", ".stl", ".psd", ".kra", ".xcf"];
 const TEXT_EXT: &[&str] = &[".txt", ".md", ".csv", ".tsv", ".json", ".log", ".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".c", ".h", ".cpp", ".hpp", ".cs", ".rs", ".java", ".kt", ".kts", ".gradle", ".xml", ".yml", ".yaml", ".ini", ".cfg", ".toml", ".ps1", ".bat", ".cmd", ".sh", ".lua", ".gd", ".sql", ".svg", ".srt", ".vtt", ".scad"];
 
 fn s(cfg: &Value, k: &str) -> String {
@@ -67,7 +67,7 @@ pub(crate) fn decode_uri_component(s: &str) -> Option<String> {
 
 /// config.js outputDirs: where Bob saves what he makes (the painter's folder, the default one, the Save folder and the
 /// ones used before), each once.
-fn output_dirs(cfg: &Value, m: &Machine) -> Vec<String> {
+pub(crate) fn output_dirs(cfg: &Value, m: &Machine) -> Vec<String> {
     let mut all: Vec<Value> = ["painterDir", "defaultPainterDir", "saveDir"].iter().map(|k| cfg.get(*k).cloned().unwrap_or(Value::Null)).collect();
     all.extend(cfg.get("saveDirsUsed").and_then(Value::as_array).cloned().unwrap_or_default());
     let mut seen: Vec<String> = vec![];
@@ -105,7 +105,7 @@ pub(crate) fn find_output(cfg: &Value, m: &Machine, name: &str) -> PathBuf {
 }
 
 /// files.js resolveMention: a path from a reply as a full path, or None. Err is Node's "URI malformed".
-fn resolve_mention(cfg: &Value, m: &Machine, p: &Value) -> Result<Option<PathBuf>, String> {
+pub(crate) fn resolve_mention(cfg: &Value, m: &Machine, p: &Value) -> Result<Option<PathBuf>, String> {
     let raw = if truthy(Some(p)) { js::string(Some(p)) } else { String::new() };
     let t = js::trim(&raw);
     let t = t.trim_start_matches(['"', '\'', '`']).trim_end_matches(['"', '\'', '`', '.', ',', ';', ':', '!', '?', ')']);
@@ -136,7 +136,7 @@ fn resolve_mention(cfg: &Value, m: &Machine, p: &Value) -> Result<Option<PathBuf
 
 /// files.js allowedFile: inside Bob's inn, an output folder, a readable folder or a project; never a secret, and
 /// never his settings file.
-fn allowed_file(b: &Brain, cfg: &Value, file: &Path) -> bool {
+pub(crate) fn allowed_file(b: &Brain, cfg: &Value, file: &Path) -> bool {
     // A path that isn't whole is resolved from Node's working folder, which holds none of these.
     if !file.is_absolute() {
         return false;
@@ -188,7 +188,7 @@ pub fn describe(b: &Brain, cfg: &Value, p: &Value) -> Result<Value, String> {
 }
 
 /// Inside Bob's inn folder: what a phone or another Bob may see.
-fn in_inn(cfg: &Value, path: &str) -> bool {
+pub(crate) fn in_inn(cfg: &Value, path: &str) -> bool {
     let inn = js::ps(&js::resolve(Path::new(&s(cfg, "innDir"))));
     path.starts_with(&format!("{inn}{}", std::path::MAIN_SEPARATOR))
 }
