@@ -113,6 +113,16 @@ mod tests {
     }
 
     #[test]
+    fn game_5_0_lines_end_with_a_colon_and_still_count() {
+        // As a 5.0.0 LIVE Game.log writes them (Dec 20, 2026).
+        let mut z = Zones::default();
+        assert!(z.line("<2026-12-20T09:20:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Entering Armistice Zone - Combat Prohibited: \" [3] to queue. New queue size: 1, MissionId: [..], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]"));
+        assert_eq!(z.armistice, Some(true));
+        assert!(z.line("<2026-12-20T09:21:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Exited Monitored Space: \" [4] to queue."));
+        assert_eq!(z.comms, Some(false));
+    }
+
+    #[test]
     fn the_tail_follows_the_log_and_starts_over_with_a_new_one() {
         let dir = std::env::temp_dir().join(format!("tacco-gamelog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

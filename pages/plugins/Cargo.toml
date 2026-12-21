@@ -23,6 +23,13 @@ tokio = { version = "1.54", default-features = false, features = ["rt", "net", "
 h2 = "0.4"
 http = "1"
 bytes = "1"
+# TACCO makes the telemetry passphrase the game asks for since 5.0 from the system's random source. Already in the
+# workspace's lock file.
+getrandom = "0.3"
+# TACCO's StarStrings customizer reads the game's own text out of Data.p4k (zstd) and StarStrings' release zip
+# (deflate), views/copilot/zipread.rs. Both pure Rust and already in the workspace's lock file (the brain uses them).
+ruzstd = "0.9"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # TACCO speaks callouts with the player Chat uses for spoken replies (one audio path for the whole app).
 lightsmith-page-chat = { path = "../chat" }
 
@@ -47,3 +54,7 @@ resvg = { version = "0.48", default-features = false }
 [[bin]]
 name = "lightsmith-make-catalog"
 path = "src/bin/make-catalog.rs"
+
+[[bin]]
+name = "lightsmith-sc-peek"
+path = "src/bin/sc-peek.rs"

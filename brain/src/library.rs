@@ -331,7 +331,7 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
             let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
             let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
             hits.push(Hit {
-                fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), licence: g(f.licence) },
+                fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), date: String::new(), licence: g(f.licence) },
                 pack: p.id.clone(),
                 pack_name: p.name.clone(),
                 kind: p.kind.clone(),
@@ -374,7 +374,7 @@ pub fn hits_by_id(lib: &Path, p: &Pack, ids: &[(String, f32)]) -> Vec<Hit> {
         let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
         let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
         out.push(Hit {
-            fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), licence: g(f.licence) },
+            fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), date: String::new(), licence: g(f.licence) },
             pack: p.id.clone(),
             pack_name: p.name.clone(),
             kind: p.kind.clone(),

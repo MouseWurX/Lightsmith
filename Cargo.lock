@@ -2047,6 +2047,7 @@ dependencies = [
 name = "lightsmith-brain"
 version = "0.1.0"
 dependencies = [
+ "encoding_rs",
  "fancy-regex",
  "libc",
  "lzma-rs",
@@ -2054,10 +2055,13 @@ dependencies = [
  "pdf-extract",
  "regex",
  "rusqlite",
+ "rustls",
  "ruzstd",
  "serde_json",
  "tantivy",
  "tungstenite",
+ "unicode-normalization",
+ "webpki-roots",
  "windows-sys 0.59.0",
 ]
 
@@ -2151,14 +2155,17 @@ dependencies = [
  "bytes",
  "egui",
  "egui_software_backend",
+ "getrandom 0.3.4",
  "h2",
  "http",
  "libc",
  "lightsmith-page-chat",
  "lightsmith-shell",
  "lightsmith-ui",
+ "miniz_oxide 0.8.9",
  "resvg",
  "rfd 0.18.0",
+ "ruzstd",
  "serde_json",
  "sha2",
  "tokio",

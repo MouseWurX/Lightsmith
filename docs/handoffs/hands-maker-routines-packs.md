@@ -33,6 +33,9 @@ Deliberate differences from Bob:
   doesn't stream into the chat (Bob's chatOnce).
 - Bob writes clan.json (the reviewer's pun name) on its first review; Lightsmith has no name to keep, so the live test
   drops that file from Bob's Undo records.
+- A made tool's name wakes the Maker group only whole ("word count", "word_count") or as two of its words side by side
+  that aren't everyday words; Bob also woke it on any single word of 3 letters or more, which brought saved things up
+  out of context (Squeak, 20 Dec 2026). maker_hand.rs `words_extra`, `COMMON`.
 - Switching a pack on when it can't be (changed files, sandbox doesn't hold) answers an error (409) instead of a 200
   note, so the Tools page shows it in red.
 

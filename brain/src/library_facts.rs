@@ -377,7 +377,7 @@ fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, rejects: Vec<Val
         .enumerate()
         .map(|(n, e)| {
             let note = if disputed.contains(&key(e)) { " (sources disagree on this; check the others)" } else { "" };
-            let f = Fact { plugin: meta.id.clone(), id: format!("f{n}"), topic: e.thing.clone(), title: e.thing.clone(), text: format!("{}{note}", e.line()), patch: String::new(), source: format!("{} ({}, {})", e.source, e.pack, e.piece), licence: src.licence.clone() };
+            let f = Fact { plugin: meta.id.clone(), id: format!("f{n}"), topic: e.thing.clone(), title: e.thing.clone(), text: format!("{}{note}", e.line()), patch: String::new(), source: format!("{} ({}, {})", e.source, e.pack, e.piece), date: String::new(), licence: src.licence.clone() };
             f.to_json(0.0).to_string()
         })
         .collect();

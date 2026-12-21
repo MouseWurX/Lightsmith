@@ -68,3 +68,10 @@ by calling kc_format_warmup after their server starts and kc_format_after after 
     fetch may carry "# kc-small-download"), KC_DL_MIN_MBS=0, and KC_STALL_SECS over 1800.
   * Proof: bash kit-common/test-watchdog.sh (Linux, about 75 s, no GPU, no network): a crawl, a beat-only stuck step,
     a fast download, a network-fast download, a slow logging job, a silent work-folder step, and the kit check.
+
+- hf_names.py + kc_hf_name_ok (Dec 20; owner, via Models, handoffs issue 95; from Bob PR 511). Every GGUF that goes to
+  Hugging Face carries a standard quant type in its file name (Q4_K_M, IQ2_XXS, Q8_0, MXFP4, BF16 ...), our own tags
+  beside it, never instead: otherwise the repo page can't tell the quant variants. Pod scripts call kc_hf_name_ok
+  before each upload; safety_check.py refuses a kit script that uploads without it; forge/pod/run.sh publish_dir
+  checks every GGUF in the folder and refuses the upload on a bad name. `hf_names.py audit OWNER` lists names that
+  break the rule; `hf_names.py rename REPO OLD=NEW` fixes them in one server-side commit.

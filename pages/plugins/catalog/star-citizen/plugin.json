@@ -1,7 +1,7 @@
 {
   "id": "star-citizen",
   "name": "TACCO for Star Citizen",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "permissions": [
     "files"
   ],
@@ -10,14 +10,14 @@
   ],
   "knowledge": [
     "knowledge/ships.jsonl",
+    "knowledge/mining.jsonl",
     "knowledge/items.jsonl",
     "knowledge/crafting.jsonl",
     "knowledge/missions.jsonl",
     "knowledge/locations.jsonl",
-    "knowledge/armour.jsonl",
     "knowledge/trade.jsonl",
     "knowledge/enemies.jsonl"
   ],
-  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship, item, crafting, mission, location, armour, trade and enemy facts for lookup. The game runs on Windows.",
-  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship and item numbers from the Star Citizen Wiki API; shop prices reported to UEX (uexcorp.space), via that API. Crafting and mission facts read from the game files of the player's own install."
+  "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and game facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
+  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout per CIG's 5.0 SDK docs (facts only). Game numbers from the Star Citizen Wiki API and your own install. Prices reported to UEX (uexcorp.space). Ore RS values per MrKraken's StarStrings (downloaded, not included)."
 }

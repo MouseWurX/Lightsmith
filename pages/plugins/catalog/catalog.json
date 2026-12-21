@@ -70,14 +70,8 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship, item, crafting, mission, location, armour, trade and enemy facts for lookup. The game runs on Windows.",
+      "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and game facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
       "files": [
-        {
-          "path": "knowledge/armour.jsonl",
-          "sha256": "0ea3dda96ad4a90d2f3b9d5d22245a15aa99843b98964df30ed343794efd1b0f",
-          "size": 1983108,
-          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/armour.jsonl"
-        },
         {
           "path": "knowledge/crafting.jsonl",
           "sha256": "b452f60ecac43821090191f7d5933741106d775d755b6d26d75d309de11e19e7",
@@ -92,8 +86,8 @@
         },
         {
           "path": "knowledge/items.jsonl",
-          "sha256": "3c07f45628acfa3e86a1a2b28dd9389a72a9ea098abeb6823db7b150ece05693",
-          "size": 1198709,
+          "sha256": "6fc4400e3df27b3738546bf4d2b341c1b4da29f270a2388adc0560406bf3a19d",
+          "size": 3181817,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/items.jsonl"
         },
         {
@@ -103,6 +97,12 @@
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/locations.jsonl"
         },
         {
+          "path": "knowledge/mining.jsonl",
+          "sha256": "62885a8271cb8dc39fea0fec7c01dd0847437d0d35e5ae7e3f113c9eeb41cf08",
+          "size": 20719,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/mining.jsonl"
+        },
+        {
           "path": "knowledge/missions.jsonl",
           "sha256": "97863c29206931916b700e38018d37c6bfa2ea471661d8a987b5d7e223c360df",
           "size": 544167,
@@ -110,8 +110,8 @@
         },
         {
           "path": "knowledge/ships.jsonl",
-          "sha256": "f93a1d73ca81ef56f4054bed0f0a402fc1865aed94acdebbde6cf332ab08eef9",
-          "size": 130124,
+          "sha256": "b61fca5cbbc48b8ac0037bcff26a4eb596fc144def26bfb8ab82f8e68078dba7",
+          "size": 195566,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
         },
         {
@@ -122,14 +122,14 @@
         },
         {
           "path": "pages/copilot.json",
-          "sha256": "e98584179a43e66634f1553ab7fd0cb2a6dc319a2bd3cd89bf762c1fdf7afb71",
-          "size": 543,
+          "sha256": "8449fe6e6c99e62eec584e67307a1606c2cef3b03fae2189d50590bfeba06ade",
+          "size": 2764,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "6bffdec2683873eca53f87d16d75f285d8c11ed0a5aa3fc64f7c810ace4f92cd",
-          "size": 1054,
+          "sha256": "f0e3645f0c21e57a9e0235539925d684dd0fea4a98dbd5032b1c1f3588d5e81e",
+          "size": 1052,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -138,7 +138,30 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.0"
+      "version": "0.4.3"
+    },
+    {
+      "description": "Preview: your own spoken macros, wiggle (anti-AFK) and auto-run, on Windows. Presses keys only when you say a macro or turn one on. Never reads a game or its telemetry; nothing leaves this computer. Independent tool, not endorsed or supported by any game's publisher.",
+      "files": [
+        {
+          "path": "pages/macros.json",
+          "sha256": "fc92082ca422c4a502149a1f99b89490bec8a2b57b99e1c3f856ae2c57ab8555",
+          "size": 106,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/pages/macros.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "8b4a2145913e5a3ab38e2d257f7a5ab6fe1fd97656dabf8e849859c1cc660199",
+          "size": 526,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/game-macros/plugin.json"
+        }
+      ],
+      "id": "game-macros",
+      "name": "Game Macros",
+      "permissions": [
+        "files"
+      ],
+      "version": "0.1.0"
     },
     {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",

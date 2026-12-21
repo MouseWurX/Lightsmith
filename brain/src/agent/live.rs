@@ -715,6 +715,9 @@ struct State {
 }
 
 /// The desk's way to the web and the web state its tools share.
+/// Hands back the locked box (secret_box.rs) when a tool needs it.
+pub type BoxFn = Arc<dyn Fn() -> Arc<crate::secret_box::LockedBox> + Send + Sync>;
+
 type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
 
 struct Inner {
@@ -744,6 +747,10 @@ struct Inner {
     routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
+    locked: Mutex<Option<BoxFn>>,
+    /// The way to a mail server (mail_read.rs real_connect); tests set a scripted one.
+    mail: Mutex<Option<super::mail_read::Connect>>,
     /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
@@ -778,7 +785,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -865,6 +872,16 @@ impl Desk {
     /// The way to outside programs (the brain's in the app).
     pub fn set_outside(&self, outside: Arc<dyn crate::outside::Outside>) {
         *self.inner.outside.lock().unwrap() = Some(outside);
+    }
+
+    /// The locked box the spending sheet is sealed with.
+    pub fn set_box(&self, f: BoxFn) {
+        *self.inner.locked.lock().unwrap() = Some(f);
+    }
+
+    /// The way read_email and manage_email reach a mail server (the real one is TLS on the network).
+    pub fn set_mail(&self, connect: super::mail_read::Connect) {
+        *self.inner.mail.lock().unwrap() = Some(connect);
     }
 
     /// The keys for the backup search services.
@@ -1034,6 +1051,8 @@ impl Desk {
         desk.set_web(b.fetch.clone(), super::web::shared_state());
         desk.set_web_keys(super::web::brain_keys(b));
         desk.set_outside(b.outside.clone());
+        let (cache, data, machine, outside) = (b.box_cache.clone(), b.home.data_dir.clone(), b.machine.clone(), b.outside.clone());
+        desk.set_box(Arc::new(move || cache.get(&data, &machine, outside.as_ref())));
         desk
     }
 
@@ -1756,7 +1775,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
@@ -2523,6 +2542,7 @@ fn group_of(name: &str, args: &Value) -> Option<String> {
         "run_recipe" => Some(super::hands_run::recipe_group(args)),
         "file_hands" | "undo_files" | "sort_files" => Some("files".to_string()),
         "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
+        "manage_email" => Some("email".to_string()),
         n => file_tools::approval_group(n).map(str::to_string),
     }
 }
@@ -2581,6 +2601,8 @@ struct Live<'a> {
     cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
+    /// The chat holds e-mail (mail-guard.js mailInChat): the mail lock is on for the rest of the job.
+    mail_read: bool,
     /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
     loaded: Vec<String>,
     ask_id: Option<String>,
@@ -2946,6 +2968,124 @@ impl Live<'_> {
         self.emit(ev);
     }
 
+    /// parts3d.js parts3dTool run: the recipe checked, OpenSCAD found (or its download offered), the part made in the
+    /// painter folder, put on the made list and shown in the 3D viewer.
+    fn make_3d_part(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::parts3d;
+        let code = match parts3d::clean_scad(&js::string_or_empty(args.get("scad"))) {
+            Ok(c) => c,
+            Err(e) => return Ok(Err(e)),
+        };
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_part without the computer's details") };
+        let Some(found) = crate::setup::find_openscad(&env.cfg, &m) else { return self.offer_setup(env, &json!({ "what": "openscad" })) };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_part with no painter folder set");
+        }
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, scad_file, stl_file) = parts3d::files_for(std::path::Path::new(&dir), title.as_deref(), (self.now)() as f64, &rand);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&scad_file, parts3d::scad_file_text(&t, &code))) {
+            return Ok(Err(e.to_string()));
+        }
+        // AppImage: started with --appimage-extract-and-run so it works without FUSE (parts3d.js findOpenscad).
+        let pre: Vec<String> = if found.exe.to_lowercase().ends_with(".appimage") { vec!["--appimage-extract-and-run".into()] } else { vec![] };
+        let path = m.env("PATH").or_else(|| m.env("Path")).unwrap_or("").to_string();
+        let root = m.env("SystemRoot").map(str::to_string);
+        let stop = self.stop;
+        let ask = |args: &[String], cwd: &std::path::Path| parts3d::run_program(&found.exe, args, cwd, stop, parts3d::SCAD_SECONDS, &path, root.as_deref());
+        let v = parts3d::version(&found.exe, || {
+            let tmp = std::env::temp_dir().join(format!("lightsmith-scad-v-{rand}"));
+            let _ = std::fs::create_dir_all(&tmp);
+            let mut a = pre.clone();
+            a.push("--version".into());
+            let v = parts3d::run_program(&found.exe, &a, &tmp, stop, 30, &path, root.as_deref()).map(|r| r.out.trim().lines().last().unwrap_or("").to_string()).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&tmp);
+            v
+        });
+        let part = match parts3d::make_stl(&code, &stl_file, parts3d::wants_manifold(&v), &pre, &mut |a, cwd| ask(a, cwd)) {
+            Ok(p) => p,
+            Err(e) if e == "Stopped." => return Ok(Err(e)),
+            Err(e) => return Ok(Ok(format!("Error: {e}\nFix the recipe and call make_3d_part again with the whole recipe."))),
+        };
+        let stl = js::ps(&stl_file);
+        let name = stl_file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &stl, "make_3d_part", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": stl })], true);
+        Ok(Ok(parts3d::made_words(&t, &part, who, &stl_file, &scad_file)))
+    }
+
+    /// model3d.js model3dTool run: the 3D workshop ready (or its set-up offered), the picture found in the app's own
+    /// folders, TRELLIS.2 run through Bob's runner, the GLB put on the made list and shown in the 3D viewer.
+    fn make_3d_model(&mut self, env: &Env, args: &Value, who: &str) -> Built<Result<String, String>> {
+        use super::model3d;
+        let Some(m) = env.machine.clone() else { return unsupported("make_3d_model without the computer's details") };
+        if !crate::setup::model3d_ready(&env.cfg, &m) {
+            return self.offer_setup(env, &json!({ "what": "model3d" }));
+        }
+        let picture = js::string_or_empty(args.get("picture"));
+        let Some(img) = model3d::find_picture(&env.cfg, &picture) else {
+            return Ok(Ok(format!("Error: I can't find the picture \"{}\" in my folders. Use the exact file name of a picture you made or the user attached, or make one first.", js::slice(&picture, 120))));
+        };
+        let dir = js::string_or_empty(env.cfg.get("painterDir"));
+        if dir.is_empty() {
+            return unsupported("make_3d_model with no painter folder set");
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let rand: String = random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
+        let title = args.get("title").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+        let (t, out) = model3d::out_for(std::path::Path::new(&dir), title.as_deref(), &img, (self.now)() as f64, &rand);
+        let best = args.get("quality").and_then(Value::as_str) == Some("best");
+        let (shop, models) = model3d::dirs(&env.cfg);
+        let seed = random_bytes(4).iter().fold(0u32, |a, b| (a << 8) | u32::from(*b)) % 0x7fff_ffff + 1;
+        let input = model3d::job(&img, &out, &models, &shop.join("trellis2"), best, seed);
+        let python = js::ps(&crate::setup::venv_python(&m, &shop.join("venv")));
+        let runner = match env.cfg.get("model3dScript").filter(|v| js::truthy(Some(v))) {
+            Some(r) => js::string(Some(r)),
+            None => js::ps(&crate::voice_run::unpacked(&m).join("model3d").join("bob-trellis.py")),
+        };
+        let mut penv = m.env.clone();
+        for (k, v) in [("PYTHONUNBUFFERED", "1"), ("HF_HUB_OFFLINE", "1"), ("TRANSFORMERS_OFFLINE", "1")] {
+            penv.insert(k.into(), v.into());
+        }
+        let started = (self.now)();
+        let cut = crate::outside::Cut::new();
+        let stop = self.stop;
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let mut made: Option<String> = None;
+        let desk = self.desk;
+        let ran = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+            });
+            let r = model3d::run(&python, &runner, &input, &penv, &cut, &mut |l| match model3d::read_line(l) {
+                Some(model3d::Said::Progress(n, total, words)) => desk.set_state("painting", &format!("3D workshop: {words} ({n}/{total})"), None, None),
+                Some(model3d::Said::Done(f)) => made = Some(f),
+                _ => {}
+            });
+            done.store(true, Ordering::SeqCst);
+            r
+        });
+        if let Err(e) = ran {
+            return Ok(Ok(format!("Error: {e}")));
+        }
+        let Some(file) = made.filter(|f| std::path::Path::new(f).exists()) else { return Ok(Ok("Error: The 3D workshop finished without a model.".into())) };
+        let name = std::path::Path::new(&file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let item = super::file_tools::made_add(env, &file, "make_3d_model", &self.session, (self.now)())?;
+        let url = item.as_ref().and_then(|i| i.get("url")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("/images/{}", crate::files::encode_uri_component(&name)));
+        self.made(vec![json!({ "kind": "model", "url": url, "name": name, "path": file })], true);
+        let secs = (((self.now)() - started) as f64 / 1000.0).round() as u64;
+        let kb = std::fs::metadata(&file).map(|m| (m.len() as f64 / 1024.0).round() as u64).unwrap_or(0);
+        Ok(Ok(model3d::made_words(&t, &img, secs, kb, best, who, &file)))
+    }
+
     /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
     /// The words go after the tool's error.
     /// make_image, make_video, make_music and make_sound (agent/making.rs): the chat brain lets go of the card first,
@@ -2991,6 +3131,13 @@ impl Live<'_> {
             wants_edit: self.wants_edit.0,
             edit_from: self.wants_edit.1.clone(),
         };
+        if name == "workshop_run" {
+            let r = super::workshop_run::run(&mk, args)?;
+            for ev in caught.take() {
+                self.media_note(&ev, name);
+            }
+            return Ok(r);
+        }
         let made = super::making::run(&mk, name, args)?;
         for ev in caught.take() {
             self.media_note(&ev, name);
@@ -3702,7 +3849,11 @@ impl Driver for Live<'_> {
 
     /// brain-tool-runs.js runTool: every save the tool makes is tied to this turn (Undo takes the whole turn back), and
     /// the window hears the turn changed something.
-    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Ran> {
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran> {
+        // mail-guard.js mailInChat: e-mail anywhere in the chat's tool results locks it.
+        if !self.mail_read && msgs.iter().any(|m| m["role"] == "tool" && m["content"].as_str().is_some_and(super::mail_safe::holds_mail)) {
+            self.mail_read = true;
+        }
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let scope = match (&self.env, &self.ask_id) {
             (Some(env), Some(ask)) => Some(turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)())),
@@ -3777,6 +3928,51 @@ impl Live<'_> {
             }
         }
         Ok((r, fetch))
+    }
+
+    /// What read_email and manage_email need: the settings, the app password from the locked store (read only when a
+    /// mail server is reached), and the way to the server.
+    fn mail(&self, env: &Env) -> super::mail_read::Mail {
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let connect = self.desk.inner.mail.lock().unwrap().clone().unwrap_or_else(super::mail_read::real_connect);
+        super::mail_read::Mail { cfg: env.cfg.clone(), password: Arc::new(move || key("BOB_EMAIL_PASSWORD")), connect, now: (self.now)(), data_dir: env.home.data_dir.clone() }
+    }
+
+    /// read_calendar: files on this computer, and calendar links through the desk's way to the web (Stop cuts a read
+    /// under way).
+    fn calendar(&self, env: &Env, args: &Value) -> Built<Result<String, String>> {
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let fetch = self.desk.inner.web.lock().unwrap().clone().map(|(f, _)| f);
+        let user_zone = env.zone();
+        let off = |z: &str, ms: i64| -> i64 {
+            if z == user_zone {
+                return env.zone_offset(ms).unwrap_or(0) * 60_000;
+            }
+            if crate::days::utcish(z) {
+                return 0;
+            }
+            // A zone this system can't read (Windows has no zone folder): the person's own zone stands in.
+            crate::zone::system_offset_ms(z, ms).unwrap_or_else(|| env.zone_offset(ms).unwrap_or(0) * 60_000)
+        };
+        let cut = crate::outside::Cut::new();
+        let k = |n: &str| key(n);
+        let cx = super::calendar::Cal { cfg: &env.cfg, on: super::self_help::tool_on(&env.cfg, "calendar"), now: (self.now)(), zone: user_zone.clone(), off: &off, key: &k, fetch: fetch.as_deref(), cut: cut.clone() };
+        let stop: &AtomicBool = self.stop;
+        let done = AtomicBool::new(false);
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let r = super::calendar::run(&cx, args);
+            done.store(true, Ordering::SeqCst);
+            r
+        })
     }
 
     /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
@@ -3866,6 +4062,19 @@ impl Live<'_> {
             }
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
+        // The mail lock (mail-guard.js): in a chat that holds e-mail, only the safe tools run, and the ones that change
+        // something always show a card first, with the reason, whatever else is set.
+        let mail_card = match self.mail_read.then(|| super::mail_safe::mail_gate(&name, run_tools::is_look(&name))).flatten() {
+            Some(Err(refused)) => return Ok(Ran { text: refused, ok: None, hinted: true, ..Default::default() }),
+            Some(Ok(())) => true,
+            None => false,
+        };
+        // Organize email: every change shows its card (alwaysAsk); the sort plan is a card of its own (ownCard).
+        let email_change = name == "manage_email" && args.get("action").and_then(Value::as_str) != Some("sort");
+        let email_sort = name == "manage_email" && !email_change;
+        let mail_way = matches!(name.as_str(), "read_email" | "manage_email").then(|| self.mail(&env));
+        let email_on = super::self_help::tool_on(&env.cfg, "email");
+        let tidy_on = email_on && super::self_help::tool_on(&env.cfg, "emailTidy");
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
         // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
@@ -3903,8 +4112,10 @@ impl Live<'_> {
         let mut office_plan: Option<super::office_hand::Plan> = None;
         let after_outside = self.outside_read;
         let mut extra = Value::Null;
-        if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
-            let found = if !checked {
+        if checked || email_change || (mail_card && !email_sort) || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
+            let found = if email_change {
+                super::mail_manage::check(mail_way.as_ref().unwrap(), &args, tidy_on).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
+            } else if !checked {
                 Ok(None)
             } else if mcp_hand {
                 super::mcp_hand::check(&env, &args, self.stop)?.map(|c| {
@@ -3989,6 +4200,14 @@ impl Live<'_> {
                     None => None,
                 };
             }
+            if mail_card {
+                need = Some(match need {
+                    Some(n) => file_tools::Need { text: format!("{}{}", n.text, super::mail_safe::MAIL_CARD_NOTE), diff: n.diff },
+                    None => file_tools::Need { text: format!("{summary}{}", super::mail_safe::MAIL_CARD_NOTE), diff: None },
+                });
+            }
+            // A card nothing skips: mail changes, and anything in a chat that holds e-mail.
+            let always = mail_card || email_change;
             let group: Option<String> = match name.as_str() {
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
@@ -4003,7 +4222,7 @@ impl Live<'_> {
             // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
             // A cloud helper costs money and sends the text out: its card shows even then (Bob's alwaysAsk), as
             // use_pack_tool's does.
-            if free_on(&env.cfg) && name != "use_pack_tool" && !cloud {
+            if free_on(&env.cfg) && name != "use_pack_tool" && !cloud && !always {
                 if let Some(n) = need.take() {
                     let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
                     self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
@@ -4019,9 +4238,9 @@ impl Live<'_> {
                 }
             }
             if let Some(need) = need {
-                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
+                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside && !mail_card;
                 if !all {
-                    let earlier = if self.answers.any() { self.answers.take(&name, &args, &need, &extra) } else { None };
+                    let earlier = if self.answers.any() && !mail_card { self.answers.take(&name, &args, &need, &extra) } else { None };
                     match earlier {
                         Some(together::Earlier::No) => return declined(self, "The user said no to this on the card. Do not try again; say it is fine and ask what to do instead."),
                         Some(together::Earlier::Ok(rows)) => {
@@ -4098,6 +4317,13 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "make_3d_part" => self.make_3d_part(&env, &args, &who)?,
+            "make_3d_model" => self.make_3d_model(&env, &args, &who)?,
+            "spending_sheet" => {
+                let locked = self.desk.inner.locked.lock().unwrap().clone();
+                let bx = locked.map(|f| f()).unwrap_or_else(|| Arc::new(crate::secret_box::LockedBox::closed("", false)));
+                super::receipts::run(&env, &args, (self.now)() as f64, &bx)?
+            }
             "ask_cloud" => self.ask_cloud(&env, &args),
             "run_command" => self.held_run(|stop| super::hands_run::run(&env, &args, &|ev| self.emit(ev), stop))?,
             "file_hands" => {
@@ -4149,6 +4375,20 @@ impl Live<'_> {
                 r
             }
             "run_recipe" => self.held_run(|stop| super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), stop))?,
+            "read_email" => super::mail_read::run(mail_way.as_ref().unwrap(), &args, email_on),
+            "manage_email" if email_sort => {
+                if !tidy_on {
+                    Ok(super::mail_manage::OFF.to_string())
+                } else {
+                    let m = mail_way.as_ref().unwrap();
+                    super::mail_manage::sort_plan(m, &args, &who, &mut |card| {
+                        let answer = self.card_as(card, true, None).map_err(|e| e.0)?;
+                        Ok(super::mail_manage::SortAnswer { allow: answer.allowed(), note: self.said.borrow().clone(), picked: self.rows.borrow_mut().take() })
+                    })
+                }
+            }
+            "manage_email" => super::mail_manage::run(mail_way.as_ref().unwrap(), &args, tidy_on),
+            "read_calendar" => self.calendar(&env, &args)?,
             n if super::schedules_hand::TOOLS.contains(&n) => super::schedules_hand::run(&env, n, &args, (self.now)()),
             n if super::mcp_hand::TOOLS.contains(&n) => super::mcp_hand::run(&env, n, &args, self.stop, mcp_pick.take(), (self.now)())?.map(|(text, saved)| {
                 self.made_now = saved;
@@ -4203,7 +4443,7 @@ impl Live<'_> {
             "pack_tools" => super::packs_hand::tools_run(&env, &args),
             "use_pack_tool" => super::packs_hand::use_run(&env, maker_machine.as_ref().expect("packs"), self.stop, (self.now)(), &args),
             "pack_job" => super::packs_hand::job_run(&env, &args),
-            n if super::making::MAKE_TOOLS.contains(&n) => self.make(&env, n, &args, outside_way.clone())?,
+            n if super::making::MAKE_TOOLS.contains(&n) || n == "workshop_run" => self.make(&env, n, &args, outside_way.clone())?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
@@ -4246,6 +4486,9 @@ impl Live<'_> {
         let ok = ok_checked && !text.starts_with("Error:");
         if let (Some((k, t)), true, false) = (read_key, ok, read_again) {
             self.reads.insert(k, t);
+        }
+        if super::mail_safe::holds_mail(&text) {
+            self.mail_read = true;
         }
         let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
         // Items 186-188: the turn's results in full, for the answer's checks.
