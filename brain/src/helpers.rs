@@ -181,7 +181,7 @@ pub fn get_trophies(b: &Brain, _c: &Call) -> Reply {
 // ---- saved prompts (prompts.js, public/prompt-words.js) ---------------------------------------------------------
 
 /// The four prompts offered on an empty list (prompt-words.js STARTERS).
-fn starters() -> Value {
+pub(crate) fn starters() -> Value {
     json!([
         { "name": "Sum it up", "text": "Sum up {file} in five short points." },
         { "name": "Explain simply", "text": "Explain {topic} in plain words, as if I'm new to it." },
@@ -207,7 +207,7 @@ fn one_line(v: Option<&Value>, max: usize) -> String {
 }
 
 /// prompt-words.js cleanPrompt: a prompt as it may be saved, or None when it has no words.
-fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
+pub(crate) fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
     if !p.is_object() && !p.is_array() {
         return None;
     }
@@ -243,7 +243,7 @@ pub(crate) fn base36(mut n: u64) -> String {
 }
 
 /// prompt-words.js newId: 'p', the time in base 36 and two random base-36 digits, not taken yet.
-fn new_id(taken: &[Map<String, Value>], now: f64) -> String {
+pub(crate) fn new_prompt_id(taken: &[Map<String, Value>], now: f64) -> String {
     loop {
         let r = crate::agent::live::random_bytes(2);
         let pick = u64::from(u16::from_le_bytes([r[0], r[1]])) % 1296;
@@ -262,7 +262,7 @@ pub fn clean_prompts(raw: Option<&Value>) -> Vec<Value> {
         let Some(mut c) = clean_prompt(&p) else { continue };
         let id = c["id"].as_str().unwrap_or("").to_string();
         if id.is_empty() || seen.contains(&id) {
-            let fresh = new_id(&out, js::now_ms() + out.len() as f64);
+            let fresh = new_prompt_id(&out, js::now_ms() + out.len() as f64);
             c.insert("id".into(), json!(fresh));
         }
         seen.insert(c["id"].as_str().unwrap_or("").to_string());

@@ -338,13 +338,15 @@ pub struct Exchange {
     pub assistant: String,
 }
 
-struct Turn {
-    role: String,
-    text: String,
+pub(crate) struct Turn {
+    pub(crate) role: String,
+    pub(crate) text: String,
+    /// The turn's time as the export wrote it (seconds, milliseconds or a date), for Bring in chats (chat_memory).
+    pub(crate) at: Value,
 }
 
 /// `String(s ?? '').replace(/\r\n/g, '\n').trim()`.
-fn clean(v: Option<&Value>) -> String {
+pub(crate) fn clean(v: Option<&Value>) -> String {
     let s = match v {
         None | Some(Value::Null) => String::new(),
         x => js::string(x),
@@ -364,7 +366,7 @@ fn or_empty<'a>(a: Option<&'a Value>, b: Option<&'a Value>) -> Value {
 }
 
 /// textOf: a message's content as text (a string, a list of parts, or an object with text or content).
-fn text_of(c: Option<&Value>) -> Value {
+pub(crate) fn text_of(c: Option<&Value>) -> Value {
     match c {
         Some(Value::String(s)) => json!(s),
         Some(Value::Array(a)) => json!(a
@@ -428,7 +430,7 @@ fn values_of(v: &Value) -> Vec<Value> {
 }
 
 /// chatGptTurns: ChatGPT's export, one conversation's mapping tree.
-fn chatgpt_turns(c: &Value) -> Vec<Turn> {
+pub(crate) fn chatgpt_turns(c: &Value) -> Vec<Turn> {
     let Some(mapping) = get(c, "mapping").filter(|m| truthy(Some(m))) else { return vec![] };
     let cn = get(c, "current_node").cloned().unwrap_or(Value::Null);
     let nodes: Vec<Value> = if truthy(Some(&cn)) && truthy(member(mapping, &cn)) {
@@ -457,13 +459,14 @@ fn chatgpt_turns(c: &Value) -> Vec<Turn> {
             };
             let text = if !parts.is_empty() { clean(Some(&json!(parts))) } else { clean(Some(&or_empty(get(content, "text"), None))) };
             let role = role_of(js::at(n, &["message", "author", "role"]))?;
-            (!text.is_empty()).then_some(Turn { role, text })
+            let at = js::at(n, &["message", "create_time"]).cloned().unwrap_or(Value::Null);
+            (!text.is_empty()).then_some(Turn { role, text, at })
         })
         .collect()
 }
 
 /// claudeTurns: Claude's export, one conversation's chat_messages.
-fn claude_turns(c: &Value) -> Vec<Turn> {
+pub(crate) fn claude_turns(c: &Value) -> Vec<Turn> {
     let Some(Value::Array(list)) = get(c, "chat_messages") else { return vec![] };
     list.iter()
         .filter_map(|m| {
@@ -484,26 +487,26 @@ fn claude_turns(c: &Value) -> Vec<Turn> {
                     _ => String::new(),
                 }
             };
-            (!text.is_empty()).then(|| Turn { role: role.into(), text })
+            (!text.is_empty()).then(|| Turn { role: role.into(), text, at: get(m, "created_at").cloned().unwrap_or(Value::Null) })
         })
         .collect()
 }
 
 /// owChat: an Open WebUI conversation's chat (or the conversation itself).
-fn ow_chat(c: &Value) -> &Value {
+pub(crate) fn ow_chat(c: &Value) -> &Value {
     match get(c, "chat") {
         Some(x @ (Value::Object(_) | Value::Array(_))) => x,
         _ => c,
     }
 }
 
-fn is_open_webui(c: &Value) -> bool {
+pub(crate) fn is_open_webui(c: &Value) -> bool {
     let x = ow_chat(c);
     truthy(Some(x)) && (truthy(js::at(x, &["history", "messages"])) || (truthy(get(c, "chat")) && matches!(get(x, "messages"), Some(Value::Array(_)))))
 }
 
 /// openWebUiTurns: Open WebUI's export, one conversation.
-fn open_webui_turns(c: &Value) -> Vec<Turn> {
+pub(crate) fn open_webui_turns(c: &Value) -> Vec<Turn> {
     let x = ow_chat(c);
     let h = get(x, "history");
     let msgs = h.and_then(|h| get(h, "messages"));
@@ -519,7 +522,7 @@ fn open_webui_turns(c: &Value) -> Vec<Turn> {
         .filter_map(|m| {
             let role = role_of(get(m, "role"))?;
             let text = clean(Some(&text_of(get(m, "content"))));
-            (!text.is_empty()).then_some(Turn { role, text })
+            (!text.is_empty()).then_some(Turn { role, text, at: get(m, "timestamp").cloned().unwrap_or(Value::Null) })
         })
         .collect()
 }
@@ -601,7 +604,7 @@ fn parse_bob(json: &Value) -> Option<Vec<Exchange>> {
                 Some(t) if role == "user" && !t.is_null() => clean(Some(t)),
                 _ => clean(Some(&text_of(get(m, "content")))),
             };
-            Some(Turn { role, text })
+            Some(Turn { role, text, at: Value::Null })
         })
         .collect();
     Some(pair_up(turns))
@@ -612,7 +615,7 @@ fn parse_json_chat(j: &Value) -> Option<Vec<Exchange>> {
 }
 
 /// transcriptTurns: most lines look like "Name: words"; the first speaker is the person, the second the assistant.
-fn transcript_turns(text: &str) -> Option<Vec<Turn>> {
+pub(crate) fn transcript_turns(text: &str) -> Option<Vec<Turn>> {
     let text = text.replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let src = js_s(r"^(?:\[[^\]]{1,40}\]\s*)?([A-Za-z][\w .'-]{0,30}):\s+(.*)$");
@@ -644,7 +647,7 @@ fn transcript_turns(text: &str) -> Option<Vec<Turn>> {
         turns
             .into_iter()
             .filter(|(w, _)| w == person || w == assistant)
-            .map(|(w, t)| Turn { role: if &w == person { "user".into() } else { "assistant".into() }, text: clean(Some(&json!(t))) })
+            .map(|(w, t)| Turn { role: if &w == person { "user".into() } else { "assistant".into() }, text: clean(Some(&json!(t))), at: Value::Null })
             .collect(),
     )
 }

@@ -1,0 +1,1247 @@
+{
+  "GET /api/amnesia": {
+    "status": 200,
+    "body": {
+      "offered": true,
+      "deleteMade": false,
+      "on": false
+    }
+  },
+  "GET /api/amnesia?during=1": {
+    "status": 200,
+    "body": {
+      "offered": true,
+      "deleteMade": false,
+      "on": true,
+      "since": "<NOW>",
+      "autoOff": 0,
+      "chats": 3,
+      "messages": 9,
+      "memory": 0,
+      "notes": 0,
+      "topics": 0,
+      "made": 0
+    }
+  },
+  "GET /api/fade?session=guest-ab12": {
+    "status": 200,
+    "body": {
+      "fade": {
+        "on": true,
+        "minutes": 1440,
+        "mode": "hide"
+      },
+      "faded": 0,
+      "clearedAt": 0,
+      "amnesia": {
+        "offered": true,
+        "deleteMade": false,
+        "on": false
+      }
+    }
+  },
+  "GET /api/fade?session=main": {
+    "status": 200,
+    "body": {
+      "fade": {
+        "on": true,
+        "minutes": 1440,
+        "mode": "hide"
+      },
+      "faded": 13,
+      "clearedAt": 0,
+      "amnesia": {
+        "offered": true,
+        "deleteMade": false,
+        "on": false
+      }
+    }
+  },
+  "GET /api/memory/sources": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "rows": [
+        {
+          "key": "ef889cb69412c007",
+          "text": "Answer in plain words.",
+          "project": "",
+          "from": "",
+          "title": "",
+          "chatGone": false,
+          "until": "",
+          "expired": false
+        },
+        {
+          "key": "8e8de20e5ccfcf41",
+          "text": "Dentist on Friday",
+          "project": "",
+          "from": "",
+          "title": "",
+          "chatGone": false,
+          "until": "2020-01-03",
+          "expired": true
+        },
+        {
+          "key": "c2a3bddb672b4b7c",
+          "text": "The user likes tea in the morning",
+          "project": "",
+          "from": "lost-chat",
+          "title": "",
+          "chatGone": true,
+          "until": "",
+          "expired": false
+        },
+        {
+          "key": "b3d01bdbea1cf7b1",
+          "text": "Starfall has six rooms.",
+          "project": "Starfall",
+          "from": "gone-1",
+          "title": "Trip to Lisbon",
+          "chatGone": true,
+          "until": "",
+          "expired": false
+        },
+        {
+          "key": "ca08c47e03949ebc",
+          "text": "The user's cat is called Tabby.",
+          "project": "",
+          "from": "main",
+          "title": "Very first words about tabby cats and Starfall",
+          "chatGone": false,
+          "until": "",
+          "expired": false
+        }
+      ]
+    }
+  },
+  "GET /api/memory/sources?again=1": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "rows": [
+        {
+          "key": "ef889cb69412c007",
+          "text": "Answer in plain words.",
+          "project": "",
+          "from": "",
+          "title": "",
+          "chatGone": false,
+          "until": "",
+          "expired": false
+        },
+        {
+          "key": "baa88d317d5e7042",
+          "text": "Tabby likes fish.",
+          "project": "",
+          "from": "",
+          "title": "",
+          "chatGone": false,
+          "until": "",
+          "expired": false
+        }
+      ]
+    }
+  },
+  "GET /api/memory/text": {
+    "status": 200,
+    "body": {
+      "text": "# Memory\r\n- Tabby likes fish. (2026-01-05)\n- [always] Answer in plain words.",
+      "locked": false
+    }
+  },
+  "GET /api/memory/text?after=1": {
+    "status": 200,
+    "body": {
+      "text": "# Memory\r\n- Tabby likes fish. (2026-01-05)\n- [always] Answer in plain words.",
+      "locked": false
+    }
+  },
+  "POST /api/amnesia {\"maybe\":true}": {
+    "status": 400,
+    "body": {
+      "error": "On or off?"
+    },
+    "files": {}
+  },
+  "POST /api/amnesia {\"on\":false}": {
+    "status": 200,
+    "body": {
+      "offered": true,
+      "deleteMade": false,
+      "on": false,
+      "forgot": {
+        "on": true,
+        "since": "<NOW>",
+        "autoOff": 0,
+        "chats": 3,
+        "messages": 9,
+        "memory": 0,
+        "notes": 0,
+        "topics": 0,
+        "made": 0,
+        "madeGone": 0
+      }
+    },
+    "files": {
+      "home/inn/bob-memory.md": "# Memory\r\n- Tabby likes fish. (2026-01-05)\n- [always] Answer in plain words.",
+      "home/inn/bob/sessions/main.json": "[{\"role\": \"user\", \"content\": \"Old question 0 about the Starfall map\", \"id\": \"o0u0000\", \"at\": 1577836800000}, {\"role\": \"assistant\", \"content\": \"Let me look.\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836800001, \"id\": \"o0t0000\", \"media\": [{\"kind\": \"picture\", \"url\": \"/images/a.png\"}]}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 0: the Starfall map has 0 rooms.\", \"id\": \"o0a0000\", \"at\": 1577836800002}, {\"role\": \"user\", \"content\": \"Old question 1 about the Starfall map\", \"id\": \"o1u0000\", \"at\": 1577836860000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836860001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 1: the Starfall map has 1 rooms.\", \"id\": \"o1a0000\", \"at\": 1577836860002}, {\"role\": \"user\", \"content\": \"Old question 2 about the Starfall map\", \"id\": \"o2u0000\", \"at\": 1577836920000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836920001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 2: the Starfall map has 2 rooms.\", \"id\": \"o2a0000\", \"at\": 1577836920002}, {\"role\": \"user\", \"content\": \"Old question 3 about the Starfall map\", \"id\": \"o3u0000\", \"at\": 1577836980000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836980001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 3: the Starfall map has 3 rooms.\", \"id\": \"o3a0000\", \"at\": 1577836980002}, {\"role\": \"user\", \"content\": \"Old question 4 about the Starfall map\", \"id\": \"o4u0000\", \"at\": 1577837040000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577837040001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 4: the Starfall map has 4 rooms.\", \"id\": \"o4a0000\", \"at\": 1577837040002}, {\"role\": \"user\", \"content\": \"Old question 5 about the Starfall map\", \"id\": \"o5u0000\", \"at\": 1577837100000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577837100001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 5: the Starfall map has 5 rooms.\", \"id\": \"o5a0000\", \"at\": 1577837100002}, {\"role\": \"user\", \"content\": \"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\", \"text\": \"Draw my cat Ünïcödé 猫 🐈 please\", \"id\": \"n1u00000\", \"at\": 4102444800000, \"refs\": [\"a1b2c3d4\", \"ffffffff\", \"Tabby\"], \"images\": [\"base64...\"], \"versions\": [{\"text\": \"Draw my cat\", \"at\": 4102444799995}]}, {\"role\": \"assistant\", \"content\": \"Here is your cat.\", \"showText\": \"Here is your cat, **Tabby**.\", \"id\": \"n1a00000\", \"at\": 4102444800010, \"media\": [{\"type\": \"image\", \"url\": \"/images/cat-1.png\"}], \"steps\": [{\"tool\": \"make_image\", \"ms\": 1200}], \"guppi\": [{\"note\": \"fast\"}], \"fill\": {\"used\": 5000, \"ctx\": 32768}}, {\"role\": \"user\", \"content\": \"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\", \"id\": \"n2u00000\", \"at\": 4102444800020, \"edited\": 4102444800025, \"was\": \"Istanbul\", \"editedBy\": \"you\"}, {\"role\": \"assistant\", \"content\": \"\", \"correction\": \"⚠ the brain stopped\", \"failed\": true, \"id\": \"n2a00000\", \"at\": 4102444800030}, {\"role\": \"assistant\", \"content\": \"A step line\", \"step\": true, \"id\": \"n2s00000\", \"at\": 4102444800031, \"replaced\": true}, {\"role\": \"user\", \"content\": \"[forgotten: secrets]\", \"id\": \"n3u00000\", \"at\": 4102444800040, \"forgotten\": true}, {\"role\": \"assistant\", \"content\": \"(Forgotten, as you asked.)\", \"forgotten\": true, \"at\": 4102444800040}, {\"role\": \"user\", \"content\": \"edited by Bob\", \"id\": \"n4u00000\", \"at\": 4102444800050}, {\"role\": \"assistant\", \"content\": \"I fixed my last line.\", \"id\": \"n4a00000\", \"at\": 4102444800060, \"edited\": true, \"editedBy\": \"bob\", \"fill\": {\"used\": 1}}, {\"role\": \"user\", \"content\": \"\", \"media\": [{\"type\": \"audio\", \"url\": \"/images/voice.webm\"}], \"id\": \"n5u00000\", \"at\": 4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | Amnesia mode off: that stretch is forgotten (your click)\n",
+      "home/inn/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"Bob\",\"added\":[],\"removed\":[\"- The user's cat is called Tabby. [from: main]\"]}\n{\"at\":\"<NOW>\",\"by\":\"you, in Settings\",\"added\":[\"- Tabby likes fish. (2026-01-05)\"],\"removed\":[\"- Starfall has six rooms. [project: Starfall] [from: gone-1]\",\"- The user likes tea in the morning (2026-01-02) [from: lost-chat]\",\"- Dentist on Friday [until: 2020-01-03]\",\"# Notes\",\"- ok\"]}\n",
+      "home/inn/bob/amnesia/before/chats/cleared-chat.json": null,
+      "home/inn/bob/amnesia/before/chats/empty.json": null,
+      "home/inn/bob/amnesia/before/chats/longtitle.json": null,
+      "home/inn/bob/amnesia/before/chats/main.json": null,
+      "home/inn/bob/amnesia/before/chats/main.older.json": null,
+      "home/inn/bob/amnesia/before/chats/main.pins.json": null,
+      "home/inn/bob/amnesia/before/chats/main.summary.json": null,
+      "home/inn/bob/amnesia/before/chats/not_a_chat.json": null,
+      "home/inn/bob/amnesia/before/chats/notes.txt": null,
+      "home/inn/bob/amnesia/before/chats/phone-a1.json": null,
+      "home/inn/bob/amnesia/before/chats/work-1.json": null,
+      "home/inn/bob/amnesia/before/chats/work-1.older.json": null,
+      "home/inn/bob/amnesia/before/notes/about-me.md": null,
+      "home/inn/bob/amnesia/before/notes/bob-memory.md": null,
+      "home/inn/bob/amnesia/before/notes/howtos.json": null,
+      "home/inn/bob/amnesia/before/notes/memory-changes.jsonl": null,
+      "home/inn/bob/amnesia/before/notes/notice-board.md": null,
+      "home/inn/bob/amnesia/before/notes/quick-notes.md": null,
+      "home/inn/bob/amnesia/before/notes/topics.json": null,
+      "home/inn/bob/amnesia/state.json": null
+    }
+  },
+  "POST /api/amnesia {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "offered": true,
+      "deleteMade": false,
+      "on": true,
+      "since": "<NOW>",
+      "autoOff": 0,
+      "chats": 3,
+      "messages": 9,
+      "memory": 0,
+      "notes": 0,
+      "topics": 0,
+      "made": 0
+    },
+    "files": {
+      "home/inn/bob/amnesia/before/chats/cleared-chat.json": "[{\"role\": \"user\", \"content\": \"before clearing\", \"id\": \"c1u00001\", \"at\": 1650000000000}, {\"role\": \"assistant\", \"content\": \"ok\", \"id\": \"c1a00001\", \"at\": 1650000000001}, {\"role\": \"user\", \"content\": \"a turn with no time\"}, {\"role\": \"assistant\", \"content\": \"still no time\"}, {\"role\": \"user\", \"content\": \"after clearing\", \"id\": \"c2u00001\", \"at\": 4102444800001}, {\"role\": \"assistant\", \"content\": \"visible\", \"id\": \"c2a00001\", \"at\": 4102444800002}]",
+      "home/inn/bob/amnesia/before/chats/empty.json": "[{\"role\": \"system\", \"content\": \"x\", \"at\": 5}]",
+      "home/inn/bob/amnesia/before/chats/longtitle.json": "[{\"role\": \"user\", \"content\": \"  word word word word word word word word word word word word word abc😀😀😀\", \"id\": \"lt000001\", \"at\": 1577836800000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{}], \"at\": 1577836800001}]",
+      "home/inn/bob/amnesia/before/chats/main.json": "[{\"role\": \"user\", \"content\": \"Old question 0 about the Starfall map\", \"id\": \"o0u0000\", \"at\": 1577836800000}, {\"role\": \"assistant\", \"content\": \"Let me look.\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836800001, \"id\": \"o0t0000\", \"media\": [{\"kind\": \"picture\", \"url\": \"/images/a.png\"}]}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 0: the Starfall map has 0 rooms.\", \"id\": \"o0a0000\", \"at\": 1577836800002}, {\"role\": \"user\", \"content\": \"Old question 1 about the Starfall map\", \"id\": \"o1u0000\", \"at\": 1577836860000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836860001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 1: the Starfall map has 1 rooms.\", \"id\": \"o1a0000\", \"at\": 1577836860002}, {\"role\": \"user\", \"content\": \"Old question 2 about the Starfall map\", \"id\": \"o2u0000\", \"at\": 1577836920000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836920001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 2: the Starfall map has 2 rooms.\", \"id\": \"o2a0000\", \"at\": 1577836920002}, {\"role\": \"user\", \"content\": \"Old question 3 about the Starfall map\", \"id\": \"o3u0000\", \"at\": 1577836980000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577836980001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 3: the Starfall map has 3 rooms.\", \"id\": \"o3a0000\", \"at\": 1577836980002}, {\"role\": \"user\", \"content\": \"Old question 4 about the Starfall map\", \"id\": \"o4u0000\", \"at\": 1577837040000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577837040001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 4: the Starfall map has 4 rooms.\", \"id\": \"o4a0000\", \"at\": 1577837040002}, {\"role\": \"user\", \"content\": \"Old question 5 about the Starfall map\", \"id\": \"o5u0000\", \"at\": 1577837100000}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"function\": {\"name\": \"read_file\", \"arguments\": {\"path\": \"x\"}}}], \"at\": 1577837100001}, {\"role\": \"tool\", \"tool_name\": \"read_file\", \"content\": \"file words\"}, {\"role\": \"system\", \"content\": \"a nudge\", \"hidden\": true}, {\"role\": \"assistant\", \"content\": \"Old answer 5: the Starfall map has 5 rooms.\", \"id\": \"o5a0000\", \"at\": 1577837100002}, {\"role\": \"user\", \"content\": \"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\", \"text\": \"Draw my cat Ünïcödé 猫 🐈 please\", \"id\": \"n1u00000\", \"at\": 4102444800000, \"refs\": [\"a1b2c3d4\", \"ffffffff\", \"Tabby\"], \"images\": [\"base64...\"], \"versions\": [{\"text\": \"Draw my cat\", \"at\": 4102444799995}]}, {\"role\": \"assistant\", \"content\": \"Here is your cat.\", \"showText\": \"Here is your cat, **Tabby**.\", \"id\": \"n1a00000\", \"at\": 4102444800010, \"media\": [{\"type\": \"image\", \"url\": \"/images/cat-1.png\"}], \"steps\": [{\"tool\": \"make_image\", \"ms\": 1200}], \"guppi\": [{\"note\": \"fast\"}], \"fill\": {\"used\": 5000, \"ctx\": 32768}}, {\"role\": \"user\", \"content\": \"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\", \"id\": \"n2u00000\", \"at\": 4102444800020, \"edited\": 4102444800025, \"was\": \"Istanbul\", \"editedBy\": \"you\"}, {\"role\": \"assistant\", \"content\": \"\", \"correction\": \"⚠ the brain stopped\", \"failed\": true, \"id\": \"n2a00000\", \"at\": 4102444800030}, {\"role\": \"assistant\", \"content\": \"A step line\", \"step\": true, \"id\": \"n2s00000\", \"at\": 4102444800031, \"replaced\": true}, {\"role\": \"user\", \"content\": \"[forgotten: secrets]\", \"id\": \"n3u00000\", \"at\": 4102444800040, \"forgotten\": true}, {\"role\": \"assistant\", \"content\": \"(Forgotten, as you asked.)\", \"forgotten\": true, \"at\": 4102444800040}, {\"role\": \"user\", \"content\": \"edited by Bob\", \"id\": \"n4u00000\", \"at\": 4102444800050}, {\"role\": \"assistant\", \"content\": \"I fixed my last line.\", \"id\": \"n4a00000\", \"at\": 4102444800060, \"edited\": true, \"editedBy\": \"bob\", \"fill\": {\"used\": 1}}, {\"role\": \"user\", \"content\": \"\", \"media\": [{\"type\": \"audio\", \"url\": \"/images/voice.webm\"}], \"id\": \"n5u00000\", \"at\": 4102444800070}]",
+      "home/inn/bob/amnesia/before/chats/main.older.json": "[{\"id\": \"oldr0001\", \"at\": 1577836791000, \"role\": \"user\", \"content\": \"Very first words about tabby cats and Starfall\"}, {\"id\": \"oldr0002\", \"at\": 1577836792000, \"role\": \"assistant\", \"content\": \"Older reply with a needle inside it.\", \"media\": [{\"type\": \"image\", \"url\": \"/images/old.png\"}]}]",
+      "home/inn/bob/amnesia/before/chats/main.pins.json": "[{\"id\": \"n1u00000\", \"text\": \"Draw my cat\"}]",
+      "home/inn/bob/amnesia/before/chats/main.summary.json": "{\"summary\": \"We planned the Starfall map and talked about cats.\", \"upto\": 2, \"updated\": 1577836800000}",
+      "home/inn/bob/amnesia/before/chats/not_a_chat.json": "[]",
+      "home/inn/bob/amnesia/before/chats/notes.txt": "x",
+      "home/inn/bob/amnesia/before/chats/phone-a1.json": "[{\"role\": \"user\", \"text\": \"\", \"content\": \"sent words\", \"id\": \"p1u00001\", \"at\": 4102444799995}, {\"role\": \"assistant\", \"content\": \"reply about Starfall\", \"id\": \"p1a00001\", \"at\": 4102444799996}]",
+      "home/inn/bob/amnesia/before/chats/work-1.json": "[{\"role\": \"user\", \"content\": \"Budget for Q3 — numbers please\", \"id\": \"w1u00001\", \"at\": 4102444700000, \"chatTitle\": \"Work: budget (imported)\", \"from\": \"chatgpt\"}, {\"role\": \"assistant\", \"content\": \"Here are the Q3 numbers: 12, 15, 18.\", \"id\": \"w1a00001\", \"at\": 4102444710000}]",
+      "home/inn/bob/amnesia/before/chats/work-1.older.json": "[{\"id\": \"w0u00001\", \"at\": 1600000000000, \"role\": \"user\", \"content\": \"Older budget talk\", \"chatTitle\": \"Work: budget (imported)\", \"from\": \"chatgpt\"}]",
+      "home/inn/bob/amnesia/before/notes/about-me.md": "I live in Lisbon with my cat.\n",
+      "home/inn/bob/amnesia/before/notes/bob-memory.md": "# Memory\r\n- Tabby likes fish. (2026-01-05)\n- [always] Answer in plain words.",
+      "home/inn/bob/amnesia/before/notes/howtos.json": "{\n \"howtos\": [\n  {\n   \"id\": \"h2\",\n   \"name\": \"Tidy photos\",\n   \"when\": \"photos\",\n   \"steps\": [\n    \"sort\"\n   ],\n   \"made\": 1577836800001,\n   \"used\": 0\n  },\n  {\n   \"id\": \"h3\",\n   \"name\": \"Old way\",\n   \"when\": \"old\",\n   \"steps\": [\n    \"a\",\n    \"b\",\n    \"c\"\n   ],\n   \"made\": 1577836800002,\n   \"used\": 0\n  }\n ]\n}",
+      "home/inn/bob/amnesia/before/notes/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"Bob\",\"added\":[],\"removed\":[\"- The user's cat is called Tabby. [from: main]\"]}\n{\"at\":\"<NOW>\",\"by\":\"you, in Settings\",\"added\":[\"- Tabby likes fish. (2026-01-05)\"],\"removed\":[\"- Starfall has six rooms. [project: Starfall] [from: gone-1]\",\"- The user likes tea in the morning (2026-01-02) [from: lost-chat]\",\"- Dentist on Friday [until: 2020-01-03]\",\"# Notes\",\"- ok\"]}\n",
+      "home/inn/bob/amnesia/before/notes/notice-board.md": "Starfall release on Friday\n",
+      "home/inn/bob/amnesia/before/notes/quick-notes.md": "# Quick\n- buy cat food\nnot a note about cat\n",
+      "home/inn/bob/amnesia/before/notes/topics.json": "{\"topics\": [{\"id\": \"t1\", \"name\": \"Starfall map\", \"project\": \"Starfall\", \"aliases\": [\"map\", null], \"summary\": \"The game map\", \"note\": \"Rooms: 6. The needle room is last.\", \"open\": [\"How many doors?\"], \"spans\": [{\"session\": \"main\", \"msgIds\": [\"o1u0000\", \"o1a0000\", \"oldr0002\", \"n1u00000\"]}, {\"session\": \"work-1\", \"msgIds\": [\"w0u00001\"]}], \"lastSeen\": 1577836800100, \"vec\": [0.1, 0.2], \"pics\": []}, {\"id\": \"t2\", \"name\": \"Cats\", \"summary\": \"Tabby\", \"spans\": [{\"session\": \"main\", \"msgIds\": [\"n1a00000\"]}], \"lastSeen\": 4102444800000, \"pinned\": false, \"edited\": true, \"suggested\": {\"note\": \"Cats nap a lot.\", \"summary\": \"\"}}, {\"id\": \"t3\", \"name\": \"Budget\", \"project\": \"\", \"pinned\": true, \"note\": \"\", \"summary\": \"Q3 numbers\", \"spans\": [], \"lastSeen\": 10}, {\"id\": \"t4\", \"name\": \"Pinned but no time\", \"pinned\": true}], \"cursors\": {\"main\": 3}, \"extra\": \"kept only by Node load\"}",
+      "home/inn/bob/amnesia/state.json": "{\"on\":true,\"since\":<NOW>,\"autoOff\":0,\"had\":[\"bob-memory.md\",\"memory-changes.jsonl\",\"howtos.json\",\"about-me.md\",\"quick-notes.md\",\"notice-board.md\",\"logbook.md\",\"topics.json\"]}",
+      "home/inn/logbook.md": "- <NOW> | chat | Amnesia mode on (your click)\n"
+    }
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"main\",\"id\":\"n4a00000\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "removed": [
+        "n4a00000"
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"Let me look.\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\",\"media\":[{\"kind\":\"picture\",\"url\":\"/images/a.png\"}]},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 2 about the Starfall map\",\"id\":\"o2u0000\",\"at\":1577836920000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836920001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 2: the Starfall map has 2 rooms.\",\"id\":\"o2a0000\",\"at\":1577836920002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"assistant\",\"content\":\"A step line\",\"step\":true,\"id\":\"n2s00000\",\"at\":4102444800031,\"replaced\":true},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by Bob\",\"id\":\"n4u00000\",\"at\":4102444800050},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}],\"id\":\"n5u00000\",\"at\":4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | deleted Bob's message (1 gone)\n"
+    }
+  },
+  "POST /api/chat/save-test {\"sessionId\":\"main\",\"id\":\"missing\"}": {
+    "status": 400,
+    "body": {
+      "error": "That answer is in the older part of the chat, or has no question before it."
+    },
+    "files": {}
+  },
+  "POST /api/chat/try {\"sessionId\":\"guest-ab12\",\"id\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "A guest chat isn't saved, so it can't be copied."
+    },
+    "files": {}
+  },
+  "POST /api/chat/try {\"sessionId\":\"main\",\"id\":\"missing\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message isn't in this chat's saved part any more."
+    },
+    "files": {}
+  },
+  "POST /api/chats/bring-in {\"token\":\"stale\",\"picks\":[0]}": {
+    "status": 409,
+    "body": {
+      "error": "Pick the file again (Bob only holds it for half an hour)."
+    },
+    "files": {}
+  },
+  "POST /api/chats/look @application/json:home/inn/conversations.json": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "more": 0,
+      "chats": [
+        {
+          "n": 0,
+          "id": "in-chatgpt-31ed30a40df03142",
+          "title": "Garden plans",
+          "source": "chatgpt",
+          "from": "ChatGPT",
+          "messages": 2,
+          "at": 1577836800500,
+          "here": false
+        }
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/chats/look @application/octet-stream:home/inn/not-a-picture.png": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "why": "Bob doesn't know this kind of file. He can bring in exports from ChatGPT, Claude and Open WebUI (conversations.json, or the .json Export chats gives you), chats he saved himself (JSON or Markdown), and transcripts with \"Name: words\" lines."
+    },
+    "files": {}
+  },
+  "POST /api/chats/look @application/octet-stream:home/inn/transcript.txt": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "more": 0,
+      "chats": [
+        {
+          "n": 0,
+          "id": "in-transcrip-41717c2262d5852f",
+          "title": "hello there",
+          "source": "transcript",
+          "from": "a transcript",
+          "messages": 4,
+          "at": 0,
+          "here": false
+        }
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/chats/share {\"id\":\"main\",\"hide\":[\"Starfall\"],\"last\":4}": {
+    "status": 200,
+    "body": {
+      "title": "Very first words about tabby cats and [hidden]",
+      "messages": [
+        {
+          "role": "user",
+          "at": 4102444800020,
+          "text": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end"
+        },
+        {
+          "role": "assistant",
+          "at": 4102444800031,
+          "text": "A step line"
+        },
+        {
+          "role": "user",
+          "at": 4102444800050,
+          "text": "edited by Bob"
+        },
+        {
+          "role": "assistant",
+          "at": 4102444800060,
+          "text": "I fixed my last line."
+        }
+      ],
+      "changed": 0,
+      "total": 20,
+      "name": "Bob chat (shared) - Very first words about tabby cats and hidden - <NOW>.html",
+      "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<title>Very first words about tabby cats and [hidden]</title>\n<style>\n:root { --bg: #f6f5f2; --card: #fff; --you: #e3eef6; --text: #1d1d1f; --muted: #6b6b70; --line: #ddd; }\n@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --card: #222326; --you: #1f3340; --text: #ececec; --muted: #9a9aa0; --line: #333; } }\nbody { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; }\nmain { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }\nh1 { font-size: 1.4em; margin: 0 0 4px; } .about { color: var(--muted); font-size: .85em; margin: 0 0 20px; }\narticle { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }\narticle.you { background: var(--you); margin-left: 12%; } article.bob { margin-right: 12%; }\nheader { font-weight: 600; font-size: .85em; margin-bottom: 4px; } time { font-weight: 400; color: var(--muted); margin-left: 6px; }\narticle div { white-space: pre-wrap; overflow-wrap: anywhere; } .file { color: var(--muted); font-size: .85em; margin: 6px 0 0; }\nfooter { color: var(--muted); font-size: .8em; margin-top: 24px; text-align: center; }\n</style></head>\n<body><main><h1>Very first words about tabby cats and [hidden]</h1><p class=\"about\">A chat with Bob, shared <NOW>. 4 messages.</p>\n<article class=\"you\"><header>Me <time>2100-01-01 00:00</time></header><div>İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end</div></article>\n<article class=\"bob\"><header>Bob <time>2100-01-01 00:00</time></header><div>A step line</div></article>\n<article class=\"you\"><header>Me <time>2100-01-01 00:00</time></header><div>edited by Bob</div></article>\n<article class=\"bob\"><header>Bob <time>2100-01-01 00:00</time></header><div>I fixed my last line.</div></article>\n<footer>Shared from Bob, a helper that runs on its owner's own computer. Names, folders and addresses were taken out.</footer></main></body></html>\n"
+    },
+    "files": {}
+  },
+  "POST /api/chats/share {\"id\":\"nope\"}": {
+    "status": 404,
+    "body": {
+      "error": "No such chat."
+    },
+    "files": {}
+  },
+  "POST /api/chats/share {\"id\":\"work-1\",\"hide\":\"budget\"}": {
+    "status": 200,
+    "body": {
+      "title": "Work: [hidden] (imported)",
+      "messages": [
+        {
+          "role": "user",
+          "at": 1600000000000,
+          "text": "Older [hidden] talk"
+        },
+        {
+          "role": "user",
+          "at": 4102444700000,
+          "text": "[hidden] for Q3 — numbers please"
+        },
+        {
+          "role": "assistant",
+          "at": 4102444710000,
+          "text": "Here are the Q3 numbers: 12, 15, 18."
+        }
+      ],
+      "changed": 2,
+      "total": 3,
+      "name": "Bob chat (shared) - Work hidden (imported) - <NOW>.html",
+      "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<title>Work: [hidden] (imported)</title>\n<style>\n:root { --bg: #f6f5f2; --card: #fff; --you: #e3eef6; --text: #1d1d1f; --muted: #6b6b70; --line: #ddd; }\n@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --card: #222326; --you: #1f3340; --text: #ececec; --muted: #9a9aa0; --line: #333; } }\nbody { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; }\nmain { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }\nh1 { font-size: 1.4em; margin: 0 0 4px; } .about { color: var(--muted); font-size: .85em; margin: 0 0 20px; }\narticle { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }\narticle.you { background: var(--you); margin-left: 12%; } article.bob { margin-right: 12%; }\nheader { font-weight: 600; font-size: .85em; margin-bottom: 4px; } time { font-weight: 400; color: var(--muted); margin-left: 6px; }\narticle div { white-space: pre-wrap; overflow-wrap: anywhere; } .file { color: var(--muted); font-size: .85em; margin: 6px 0 0; }\nfooter { color: var(--muted); font-size: .8em; margin-top: 24px; text-align: center; }\n</style></head>\n<body><main><h1>Work: [hidden] (imported)</h1><p class=\"about\">A chat with Bob, shared <NOW>. 3 messages.</p>\n<article class=\"you\"><header>Me <time>2020-09-13 12:26</time></header><div>Older [hidden] talk</div></article>\n<article class=\"you\"><header>Me <time>2099-12-31 23:58</time></header><div>[hidden] for Q3 — numbers please</div></article>\n<article class=\"bob\"><header>Bob <time>2099-12-31 23:58</time></header><div>Here are the Q3 numbers: 12, 15, 18.</div></article>\n<footer>Shared from Bob, a helper that runs on its owner's own computer. Names, folders and addresses were taken out.</footer></main></body></html>\n"
+    },
+    "files": {}
+  },
+  "POST /api/memory/forget {\"key\":\"ca08c47e03949ebc\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "forgot": 1
+    },
+    "files": {
+      "home/inn/bob-memory.md": "﻿# Memory\n- Starfall has six rooms. [project: Starfall] [from: gone-1]\n- The user likes tea in the morning (2026-01-02) [from: lost-chat]\n- Dentist on Friday [until: 2020-01-03]\n- [always] Answer in plain words.\n# Notes\n- ok\n",
+      "home/inn/logbook.md": "- <NOW> | settings | one memory forgotten in Settings (your click)\n",
+      "home/inn/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"Bob\",\"added\":[],\"removed\":[\"- The user's cat is called Tabby. [from: main]\"]}\n"
+    }
+  },
+  "POST /api/memory/forget {\"key\":\"nope\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "forgot": 0
+    },
+    "files": {}
+  },
+  "POST /api/memory/recall {\"session\":\"guest-ab12\",\"text\":\"Starfall rooms\"}": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "text": "",
+      "always": "- Answer in plain words."
+    },
+    "files": {}
+  },
+  "POST /api/memory/recall {\"session\":\"main\",\"text\":\"How many rooms does Starfall have?\"}": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "text": "Earlier in this chat (summed up): We planned the Starfall map and talked about cats.\n\nThings you remember that fit this message (Root's general memories and the Starfall memory bank):\n- Starfall has six rooms. [Starfall]",
+      "always": "- Answer in plain words."
+    },
+    "files": {}
+  },
+  "POST /api/memory/text {\"text\":\"# Memory\\r\\n- Tabby likes fish. (2026-01-05)\\n- [always] Answer in plain words.\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {
+      "home/inn/bob-memory.md": "# Memory\r\n- Tabby likes fish. (2026-01-05)\n- [always] Answer in plain words.",
+      "home/inn/logbook.md": "- <NOW> | settings | Bob's memory edited in Settings (your click)\n",
+      "home/inn/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"Bob\",\"added\":[],\"removed\":[\"- The user's cat is called Tabby. [from: main]\"]}\n{\"at\":\"<NOW>\",\"by\":\"you, in Settings\",\"added\":[\"- Tabby likes fish. (2026-01-05)\"],\"removed\":[\"- Starfall has six rooms. [project: Starfall] [from: gone-1]\",\"- The user likes tea in the morning (2026-01-02) [from: lost-chat]\",\"- Dentist on Friday [until: 2020-01-03]\",\"# Notes\",\"- ok\"]}\n"
+    }
+  },
+  "POST /api/memory/text {\"text\":\"- one\\n- two\\n- three\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {
+      "home/inn/bob-memory.md": "- one\n- two\n- three",
+      "home/inn/logbook.md": "- <NOW> | settings | Bob's memory edited in Settings (your click)\n",
+      "home/inn/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"Bob\",\"added\":[],\"removed\":[\"- The user's cat is called Tabby. [from: main]\"]}\n{\"at\":\"<NOW>\",\"by\":\"you, in Settings\",\"added\":[\"- Tabby likes fish. (2026-01-05)\"],\"removed\":[\"- Starfall has six rooms. [project: Starfall] [from: gone-1]\",\"- The user likes tea in the morning (2026-01-02) [from: lost-chat]\",\"- Dentist on Friday [until: 2020-01-03]\",\"# Notes\",\"- ok\"]}\n{\"at\":\"<NOW>\",\"by\":\"you, in Settings\",\"added\":[\"- one\",\"- two\",\"- three\"],\"removed\":[\"# Memory\",\"- Tabby likes fish. (2026-01-05)\",\"- [always] Answer in plain words.\"]}\n"
+    }
+  },
+  "POST /api/own-kit/delete {\"kind\":\"film\",\"id\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "Say which tool or how-to."
+    },
+    "files": {}
+  },
+  "POST /api/own-kit/delete {\"kind\":\"howto\",\"id\":\"h1\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "howto",
+      "id": "h1",
+      "name": "Make a backup",
+      "view": {
+        "tools": [],
+        "howtos": [
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "howto",
+            "id": "h3",
+            "name": "Old way",
+            "what": "old",
+            "steps": 3,
+            "deleted": 4102444800000
+          },
+          {
+            "kind": "howto",
+            "id": "h1",
+            "name": "Make a backup",
+            "what": "backing up",
+            "steps": 2,
+            "deleted": "<NOW>"
+          },
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/howtos.json": "{\n \"howtos\": [\n  {\n   \"id\": \"h2\",\n   \"name\": \"Tidy photos\",\n   \"when\": \"photos\",\n   \"steps\": [\n    \"sort\"\n   ],\n   \"made\": 1577836800001,\n   \"used\": 0\n  },\n  {\n   \"id\": \"h1\",\n   \"name\": \"Make a backup\",\n   \"when\": \"backing up\",\n   \"steps\": [\n    \"copy\",\n    \"check\"\n   ],\n   \"made\": 1577836800000,\n   \"used\": 1,\n   \"deleted\": <NOW>\n  },\n  {\n   \"id\": \"h3\",\n   \"name\": \"Old way\",\n   \"when\": \"old\",\n   \"steps\": [\n    \"a\",\n    \"b\",\n    \"c\"\n   ],\n   \"made\": 1577836800002,\n   \"used\": 0,\n   \"deleted\": 4102444800000\n  }\n ]\n}",
+      "home/inn/logbook.md": "- <NOW> | howtos | deleted how-to \"Make a backup\" (your click; on the shelf 30 days)\n"
+    }
+  },
+  "POST /api/own-kit/delete {\"kind\":\"tool\",\"id\":\"word-count\",\"again\":1}": {
+    "status": 400,
+    "body": {
+      "error": "There's no tool called word-count."
+    },
+    "files": {}
+  },
+  "POST /api/own-kit/delete {\"kind\":\"tool\",\"id\":\"word-count\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "tool",
+      "id": "word-count",
+      "name": "word-count",
+      "view": {
+        "tools": [],
+        "howtos": [
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          },
+          {
+            "id": "h1",
+            "name": "Make a backup",
+            "when": "backing up",
+            "steps": [
+              "copy",
+              "check"
+            ],
+            "made": 1577836800000,
+            "used": 1
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "tool",
+            "id": "old-tool",
+            "name": "old-tool",
+            "what": "An old one",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": 4102444800000,
+            "folder": "<HOME>/home/inn/tools/old-tool"
+          },
+          {
+            "kind": "howto",
+            "id": "h3",
+            "name": "Old way",
+            "what": "old",
+            "steps": 3,
+            "deleted": 4102444800000
+          },
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/selftools.json": "{\n \"word-count\": {\n  \"approved\": 1577836800000,\n  \"files\": {},\n  \"deleted\": <NOW>\n },\n \"old-tool\": {\n  \"approved\": 1577836800000,\n  \"files\": {},\n  \"deleted\": 4102444800000\n }\n}",
+      "home/inn/logbook.md": "- <NOW> | selftools | deleted word-count (your click; on the shelf 30 days)\n"
+    }
+  },
+  "POST /api/own-kit/purge {\"kind\":\"howto\",\"id\":\"h1\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "howto",
+      "id": "h1",
+      "name": "Make a backup",
+      "view": {
+        "tools": [],
+        "howtos": [
+          {
+            "id": "h3",
+            "name": "Old way",
+            "when": "old",
+            "steps": [
+              "a",
+              "b",
+              "c"
+            ],
+            "made": 1577836800002,
+            "used": 0
+          },
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/howtos.json": "{\n \"howtos\": [\n  {\n   \"id\": \"h2\",\n   \"name\": \"Tidy photos\",\n   \"when\": \"photos\",\n   \"steps\": [\n    \"sort\"\n   ],\n   \"made\": 1577836800001,\n   \"used\": 0\n  },\n  {\n   \"id\": \"h3\",\n   \"name\": \"Old way\",\n   \"when\": \"old\",\n   \"steps\": [\n    \"a\",\n    \"b\",\n    \"c\"\n   ],\n   \"made\": 1577836800002,\n   \"used\": 0\n  }\n ]\n}",
+      "home/inn/logbook.md": "- <NOW> | howtos | deleted how-to \"Make a backup\" for good (your click)\n"
+    }
+  },
+  "POST /api/own-kit/purge {\"kind\":\"howto\",\"id\":\"h2\"}": {
+    "status": 400,
+    "body": {
+      "error": "There's no how-to with that name."
+    },
+    "files": {}
+  },
+  "POST /api/own-kit/purge {\"kind\":\"tool\",\"id\":\"old-tool\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "tool",
+      "id": "old-tool",
+      "name": "old-tool",
+      "view": {
+        "tools": [],
+        "howtos": [
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          },
+          {
+            "id": "h1",
+            "name": "Make a backup",
+            "when": "backing up",
+            "steps": [
+              "copy",
+              "check"
+            ],
+            "made": 1577836800000,
+            "used": 1
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "howto",
+            "id": "h3",
+            "name": "Old way",
+            "what": "old",
+            "steps": 3,
+            "deleted": 4102444800000
+          },
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/selftools.json": "{\n \"word-count\": {\n  \"approved\": 1577836800000,\n  \"files\": {},\n  \"deleted\": <NOW>\n }\n}",
+      "home/inn/bob/trash/<DATE>/old-tool/tool.json": "{\"name\": \"old-tool\", \"what\": \"An old one\", \"input\": {}}",
+      "home/inn/bob/trash/<DATE>/old-tool/tool.mjs": "export default async () => 'ok';\n",
+      "home/inn/logbook.md": "- <NOW> | selftools | removed old-tool for good (your click): folder to the Recycle Bin\n",
+      "home/inn/tools/old-tool/tool.json": null,
+      "home/inn/tools/old-tool/tool.mjs": null
+    }
+  },
+  "POST /api/own-kit/restore {\"kind\":\"howto\",\"id\":\"h3\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "howto",
+      "id": "h3",
+      "name": "Old way",
+      "view": {
+        "tools": [],
+        "howtos": [
+          {
+            "id": "h3",
+            "name": "Old way",
+            "when": "old",
+            "steps": [
+              "a",
+              "b",
+              "c"
+            ],
+            "made": 1577836800002,
+            "used": 0
+          },
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "howto",
+            "id": "h1",
+            "name": "Make a backup",
+            "what": "backing up",
+            "steps": 2,
+            "deleted": "<NOW>"
+          },
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/howtos.json": "{\n \"howtos\": [\n  {\n   \"id\": \"h2\",\n   \"name\": \"Tidy photos\",\n   \"when\": \"photos\",\n   \"steps\": [\n    \"sort\"\n   ],\n   \"made\": 1577836800001,\n   \"used\": 0\n  },\n  {\n   \"id\": \"h3\",\n   \"name\": \"Old way\",\n   \"when\": \"old\",\n   \"steps\": [\n    \"a\",\n    \"b\",\n    \"c\"\n   ],\n   \"made\": 1577836800002,\n   \"used\": 0\n  },\n  {\n   \"id\": \"h1\",\n   \"name\": \"Make a backup\",\n   \"when\": \"backing up\",\n   \"steps\": [\n    \"copy\",\n    \"check\"\n   ],\n   \"made\": 1577836800000,\n   \"used\": 1,\n   \"deleted\": <NOW>\n  }\n ]\n}",
+      "home/inn/logbook.md": "- <NOW> | howtos | put how-to \"Old way\" back (your click)\n"
+    }
+  },
+  "POST /api/own-kit/restore {\"kind\":\"tool\",\"id\":\"old-tool\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "kind": "tool",
+      "id": "old-tool",
+      "name": "old-tool",
+      "view": {
+        "tools": [
+          {
+            "name": "old-tool",
+            "what": "An old one",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "folder": "<HOME>/home/inn/tools/old-tool"
+          }
+        ],
+        "howtos": [
+          {
+            "id": "h2",
+            "name": "Tidy photos",
+            "when": "photos",
+            "steps": [
+              "sort"
+            ],
+            "made": 1577836800001,
+            "used": 0
+          },
+          {
+            "id": "h1",
+            "name": "Make a backup",
+            "when": "backing up",
+            "steps": [
+              "copy",
+              "check"
+            ],
+            "made": 1577836800000,
+            "used": 1
+          }
+        ],
+        "maxTools": 30,
+        "maxHowtos": 100,
+        "makerOn": false,
+        "howtosOn": true,
+        "deleted": [
+          {
+            "kind": "howto",
+            "id": "h3",
+            "name": "Old way",
+            "what": "old",
+            "steps": 3,
+            "deleted": 4102444800000
+          },
+          {
+            "kind": "tool",
+            "id": "word-count",
+            "name": "word-count",
+            "what": "Counts words",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed",
+            "deleted": "<NOW>",
+            "folder": "<HOME>/home/inn/tools/word-count"
+          }
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/selftools.json": "{\n \"word-count\": {\n  \"approved\": 1577836800000,\n  \"files\": {},\n  \"deleted\": <NOW>\n },\n \"old-tool\": {\n  \"approved\": 1577836800000,\n  \"files\": {}\n }\n}",
+      "home/inn/logbook.md": "- <NOW> | selftools | put old-tool back (your click)\n"
+    }
+  },
+  "POST /api/prompts {\"move\":\"p2\",\"by\":-1,\"again\":1}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [
+        {
+          "id": "p2",
+          "name": "Explain simply",
+          "text": "Explain {topic}\nin plain words."
+        },
+        {
+          "id": "p1",
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    },
+    "files": {}
+  },
+  "POST /api/prompts {\"move\":\"p2\",\"by\":-1}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [
+        {
+          "id": "p2",
+          "name": "Explain simply",
+          "text": "Explain {topic}\nin plain words."
+        },
+        {
+          "id": "p1",
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    },
+    "files": {
+      "home/inn/saved-prompts.json": "{\n  \"about\": \"Bob's saved prompts. Type / in the message box to use them. Blanks look like {file}.\",\n  \"prompts\": [\n    {\n      \"id\": \"p2\",\n      \"name\": \"Explain simply\",\n      \"text\": \"Explain {topic}\\nin plain words.\"\n    },\n    {\n      \"id\": \"p1\",\n      \"name\": \"Sum it up\",\n      \"text\": \"Sum up {file} in five short points.\"\n    }\n  ]\n}\n"
+    }
+  },
+  "POST /api/prompts {\"on\":false}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [
+        {
+          "id": "p1",
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "id": "p2",
+          "name": "Explain",
+          "text": "Explain {topic}."
+        },
+        {
+          "id": "p3",
+          "name": "Plan",
+          "text": "Plan my {day}."
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"fadeChat\": {\n    \"on\": true,\n    \"minutes\": 1440,\n    \"mode\": \"hide\"\n  },\n  \"pinMessages\": true,\n  \"chatFiles\": true,\n  \"tryFromHere\": true,\n  \"memorySources\": true,\n  \"memoryRecall\": true,\n  \"amnesiaOffer\": true,\n  \"promptMenu\": false,\n  \"howtos\": true,\n  \"weeklyDigest\": true,\n  \"userName\": \"Morgan\",\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"lamplight\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | Saved prompts with /: off (your click)\n"
+    }
+  },
+  "POST /api/prompts {\"pickFile\":true}": {
+    "status": 200,
+    "body": {
+      "path": "",
+      "why": "The file picker only opens in Bob's own window. Type the file instead."
+    },
+    "files": {}
+  },
+  "POST /api/prompts {\"remove\":\"p3\"}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [
+        {
+          "id": "p1",
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "id": "p2",
+          "name": "Explain simply",
+          "text": "Explain {topic}\nin plain words."
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    },
+    "files": {
+      "home/inn/saved-prompts.json": "{\n  \"about\": \"Bob's saved prompts. Type / in the message box to use them. Blanks look like {file}.\",\n  \"prompts\": [\n    {\n      \"id\": \"p1\",\n      \"name\": \"Sum it up\",\n      \"text\": \"Sum up {file} in five short points.\"\n    },\n    {\n      \"id\": \"p2\",\n      \"name\": \"Explain simply\",\n      \"text\": \"Explain {topic}\\nin plain words.\"\n    }\n  ]\n}\n"
+    }
+  },
+  "POST /api/prompts {\"save\":{\"id\":\"p2\",\"name\":\"  Explain\\tsimply \",\"text\":\"Explain {topic}\\r\\nin plain words.\"}}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [
+        {
+          "id": "p1",
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "id": "p2",
+          "name": "Explain simply",
+          "text": "Explain {topic}\nin plain words."
+        },
+        {
+          "id": "p3",
+          "name": "Plan",
+          "text": "Plan my {day}."
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    },
+    "files": {
+      "home/inn/saved-prompts.json": "{\n  \"about\": \"Bob's saved prompts. Type / in the message box to use them. Blanks look like {file}.\",\n  \"prompts\": [\n    {\n      \"id\": \"p1\",\n      \"name\": \"Sum it up\",\n      \"text\": \"Sum up {file} in five short points.\"\n    },\n    {\n      \"id\": \"p2\",\n      \"name\": \"Explain simply\",\n      \"text\": \"Explain {topic}\\nin plain words.\"\n    },\n    {\n      \"id\": \"p3\",\n      \"name\": \"Plan\",\n      \"text\": \"Plan my {day}.\"\n    }\n  ]\n}\n"
+    }
+  },
+  "POST /api/prompts {\"save\":{\"text\":\"   \"}}": {
+    "status": 400,
+    "body": {
+      "error": "A prompt needs some words."
+    },
+    "files": {}
+  },
+  "POST /api/refs/delete {\"id\":\"eeeeeeee\",\"again\":1}": {
+    "status": 200,
+    "body": {
+      "removed": false
+    },
+    "files": {}
+  },
+  "POST /api/refs/delete {\"id\":\"eeeeeeee\"}": {
+    "status": 200,
+    "body": {
+      "removed": true
+    },
+    "files": {
+      "home/inn/references/refs.json": "[\n  {\n    \"id\": \"a1b2c3d4\",\n    \"name\": \"Tabby the cat\",\n    \"kind\": \"character\",\n    \"file\": \"a1b2c3d4.png\",\n    \"added\": \"2026-01-01\",\n    \"original\": \"bin\",\n    \"width\": 2,\n    \"height\": 4,\n    \"turn\": 1\n  }\n]"
+    }
+  },
+  "POST /api/refs/update {\"id\":\"a1b2c3d4\",\"name\":\"  Tabby  \",\"kind\":\"style\",\"notes\":\"orange\"}": {
+    "status": 400,
+    "body": {
+      "error": "There's already a reference called Tabby."
+    },
+    "files": {}
+  },
+  "POST /api/refs/update {\"id\":\"eeeeeeee\",\"name\":\"tabby\"}": {
+    "status": 200,
+    "body": {
+      "id": "eeeeeeee",
+      "name": "tabby",
+      "kind": "chat",
+      "file": "eeeeeeee.jpg",
+      "url": "/refs/eeeeeeee.jpg"
+    },
+    "files": {
+      "home/inn/references/refs.json": "[\n  {\n    \"id\": \"a1b2c3d4\",\n    \"name\": \"Tabby the cat\",\n    \"kind\": \"character\",\n    \"file\": \"a1b2c3d4.png\",\n    \"added\": \"2026-01-01\"\n  },\n  {\n    \"id\": \"eeeeeeee\",\n    \"name\": \"tabby\",\n    \"kind\": \"chat\",\n    \"file\": \"eeeeeeee.jpg\"\n  }\n]"
+    }
+  },
+  "POST /api/refs/update {\"id\":\"nope\",\"name\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "No such reference."
+    },
+    "files": {}
+  },
+  "POST /api/refs/upright?id=a1b2c3d4 @image/png:home/inn/not-a-picture.png": {
+    "status": 400,
+    "body": {
+      "error": "I can only keep PNG, JPEG or WebP pictures."
+    },
+    "files": {}
+  },
+  "POST /api/refs/upright?id=a1b2c3d4 @image/png:home/inn/upright.png": {
+    "status": 200,
+    "body": {
+      "id": "a1b2c3d4",
+      "name": "Tabby the cat",
+      "kind": "character",
+      "file": "a1b2c3d4.png",
+      "added": "2026-01-01",
+      "original": "bin",
+      "width": 2,
+      "height": 4,
+      "turn": 1,
+      "url": "/refs/a1b2c3d4.png"
+    },
+    "files": {
+      "home/inn/bob/trash/<DATE>/a1b2c3d4.png": "�PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR\u0000\u0000\u0000\u0004\u0000\u0000\u0000\u0002\b\u0002\u0000\u0000\u0000���4\u0000\u0000\u0000\u000bIDATx�c`�\u0005\u0000\u0000\u001a\u0000\u0001�<�A\u0000\u0000\u0000\u0000IEND�B`�",
+      "home/inn/logbook.md": "- <NOW> | refs | turned Tabby the cat upright\n",
+      "home/inn/references/a1b2c3d4.png": "�PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR\u0000\u0000\u0000\u0002\u0000\u0000\u0000\u0004\b\u0002\u0000\u0000\u0000+�yn\u0000\u0000\u0000\u000bIDATx�c`�\r\u0000\u0000\u001c\u0000\u0001T�\u001e�\u0000\u0000\u0000\u0000IEND�B`�",
+      "home/inn/references/refs.json": "[\n  {\n    \"id\": \"a1b2c3d4\",\n    \"name\": \"Tabby the cat\",\n    \"kind\": \"character\",\n    \"file\": \"a1b2c3d4.png\",\n    \"added\": \"2026-01-01\",\n    \"original\": \"bin\",\n    \"width\": 2,\n    \"height\": 4,\n    \"turn\": 1\n  },\n  {\n    \"id\": \"eeeeeeee\",\n    \"name\": \"tabby\",\n    \"kind\": \"chat\",\n    \"file\": \"eeeeeeee.jpg\"\n  }\n]"
+    }
+  },
+  "POST /api/refs/upright?id=nope @image/png:home/inn/upright.png": {
+    "status": 400,
+    "body": {
+      "error": "No such reference."
+    },
+    "files": {}
+  }
+}
