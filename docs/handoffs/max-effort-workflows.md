@@ -26,6 +26,8 @@ Slice 2 of /mnt/project-files/rust-only/slices.md (the Rust-brain-only push, Dec
 | A Max job with no step-by-step plan: the tries leave the chat, the repeat guard forgets them, one job (DIRECT_NOTE) | solo-effort.js soloRun; brain-turns.js forget | solo-max-noplan |
 | Max's checked plan on the plan card (Plan before big jobs): Go ahead, Not now, or a change (plans again, up to 3 cards) | solo-effort.js card, userChangeNote; brain-turns.js card; plan.js showPlan | solo-max-card, solo-max-card-no (live only: the card is the live driver's) |
 
+With Skip approvals on, Max's plan card is not shown and the plan goes ahead (unhobble rule 3: no cards then). This is a deliberate difference from Bob, whose plan card still waits.
+
 Also fixed on the way: Max's last finish looked for a good version from the job's start; Node looks from the answer on
 (`finish(answerFrom)`).
 

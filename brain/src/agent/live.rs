@@ -3694,6 +3694,12 @@ impl Driver for Live<'_> {
     /// solo-effort.js card through plan.js showPlan: Max's checked plan, one line a step, on the plan card.
     fn solo_plan_card(&mut self, steps: &[String]) -> Built<flow::PlanPick> {
         let Some(env) = self.env.clone() else { return Ok(flow::PlanPick::Go) };
+        // Skip approvals on: no card at all (docs/default-on.md, unhobble rule 3), so the checked plan just goes ahead.
+        // A deliberate difference from Bob, whose plan card still waits then.
+        if free_on(&env.cfg) {
+            self.plan.shown = true;
+            return Ok(flow::PlanPick::Go);
+        }
         self.plan.shown = false;
         self.plan.declined = false;
         self.plan.change.clear();
