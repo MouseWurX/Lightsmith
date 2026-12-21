@@ -228,6 +228,11 @@ pub fn promises_action(text: &str) -> bool {
 }
 
 /// hand-off-promise.js handOffPromise with every Hand off: the Hand the ask needs that he promised anyway, or "".
+/// hand-off-promise.js HAND_OFF_LINE, as Lightsmith says it (no hand sign, "this computer").
+pub fn hand_off_line(name: &str) -> String {
+    format!("\n\nCorrection: I haven't done any of that, and I can't yet. \"{name}\" is off, so I have no way to do it on this computer. Press **Switch it on** on the card below and I'll carry on.")
+}
+
 pub fn hand_off_promise(ask: &str, reply: &str, usable: &dyn Fn(&str) -> bool) -> &'static str {
     let said = replace(r"📝 Noted:[^\n]*", "g", reply, " ");
     if !test(r"\b(?:i(?:'ll| will| am going to|'m going to)|let me|i'?m (?:now )?(?:going to|about to)|first,? i'?ll)\b[^.!?\n]{0,80}?\b(?:create|make|add|write|save|run|execute|move|copy|rename|zip|unzip|put|set up|start)\b", "i", &said)

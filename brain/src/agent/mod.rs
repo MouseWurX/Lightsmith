@@ -13,6 +13,8 @@
 
 pub mod bigint;
 pub mod calc;
+pub mod calendar;
+pub mod cloud_helpers;
 pub mod compare;
 pub mod data;
 pub mod doc_text;
@@ -24,14 +26,27 @@ pub mod chats;
 pub mod handoff;
 pub mod files_hand;
 pub mod office_hand;
+pub mod mcp_hand;
+pub mod apps_hand;
+pub mod browser_hand;
+pub mod browser_cdp;
+pub mod eyes;
 pub mod hands_run;
 pub mod hats;
 pub mod house;
 pub mod job_helps;
 pub mod jsre;
+pub mod notes;
 pub mod recall;
 pub mod lab_tools;
+pub mod my_docs;
+pub mod repo_work;
+pub mod maker_hand;
+pub mod packs_hand;
 pub mod live;
+pub mod mail_manage;
+pub mod mail_read;
+pub mod mail_safe;
 pub mod making;
 pub mod pictures;
 pub mod model3d;
@@ -42,11 +57,19 @@ pub mod workshop_run;
 pub mod prompt;
 pub mod remote;
 pub mod request;
+pub mod routines_hand;
+pub mod sandbox;
 pub mod run_code;
 pub mod run_tools;
+pub mod schedules_hand;
+pub mod security_files;
+pub mod security_hand;
+pub mod security_system;
+pub mod security_web;
 pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sort_hand;
 pub mod stop_words;
 pub mod stream;
 pub mod together;
@@ -140,6 +163,14 @@ impl Os {
             "win32" | "win" => Os::Win,
             "darwin" | "mac" => Os::Mac,
             _ => Os::Linux,
+        }
+    }
+    /// hands-settings.js handsOs: 'win', 'mac' or 'linux'.
+    pub fn key(self) -> &'static str {
+        match self {
+            Os::Win => "win",
+            Os::Mac => "mac",
+            Os::Linux => "linux",
         }
     }
     /// computerWord.
@@ -243,9 +274,9 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// A Hand other than the ported ones is switched on.
-fn hands_run_only_not(cfg: &Value) -> bool {
-    tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))))
+/// The first Hand switched on that isn't ported yet, by its label.
+fn hand_not_ported(cfg: &Value) -> Option<String> {
+    tools::data()["hands"].as_object().and_then(|h| h.iter().find(|(id, _)| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))).map(|(_, x)| x["label"].as_str().unwrap_or("").to_string()))
 }
 
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
@@ -265,32 +296,25 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
-        (set("/defaultProject"), "a main project"),
-        (set("/cloudHelpers"), "cloud helpers"),
-        (set("/rentals"), "rented brains"),
+        // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
+        (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files, Run programs and scripts, and Office documents"),
-        (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
-        (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
-        (on("/docTools"), "Find in my documents"),
         (on("/howtos"), "Learn how-tos"),
-        (on("/selfWork/enabled"), "Work on repositories"),
-        // More tools: the switches only change which tools are offered (tools.rs), except these three.
+        // More tools: the switches only change which tools are offered (tools.rs), except these two.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
-        (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
-        (on("/memoryRecall") && on("/memoryWhere"), "Per-project memories (memory-more.js whereOn)"),
-        (on("/memoryExpiry"), "Expiring memories"),
-        (on("/pinMessages"), "Pin messages"),
-        (on("/smartNotes"), "Auto notes"),
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
-        (on("/netReview"), "Review by my other Bobs"),
-        (on("/mootBeside"), "Reviewer beside main brain"),
-        (on("/share/borrow/on"), "Borrow a brain"),
+        // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
+        // so it stays refused then rather than swapping silently. With the reviewer as the main brain it changes nothing.
+        (on("/mootBeside") && !on("/oneBrain") && !on("/soloEffort") && cfg.pointer("/models/reviewer").and_then(Value::as_str).is_some_and(|r| !r.is_empty() && Some(r) != cfg.pointer("/models/bob").and_then(Value::as_str)), "Reviewer beside main brain with a review brain of its own"),
+        // share-brains.js wantsBorrow: with no other computers listed, or "when" left at Gaming outside the Gaming
+        // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
+        // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
+        (on("/share/borrow/on") && cfg.pointer("/share/borrow/bobs").and_then(Value::as_array).is_some_and(|b| !b.is_empty()) && (matches!(cfg.pointer("/share/borrow/when").and_then(Value::as_str), Some("always" | "busy")) || cfg["session"] == "light"), "Borrow a brain"),
         (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
         (set("/loopHelpOn"), "loop helpers switched on for tests"),
         (set("/llamacpp/testSeed"), "a test seed"),
@@ -299,9 +323,13 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
-        (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
+    if on("/hands/enabled") {
+        if let Some(label) = hand_not_ported(cfg) {
+            return unsupported(format!("the {label} Hand"));
+        }
+    }
     for (ok, what) in rows {
         if *ok {
             return unsupported(*what);

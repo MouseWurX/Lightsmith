@@ -69,6 +69,8 @@ struct App {
     asks: Receiver<Ask>,
     /// Questions from the brain waiting for a button, oldest first.
     questions: Vec<Ask>,
+    /// Reminders that came due, waiting to be dismissed, oldest first (the `reminder` event).
+    reminders: Vec<Value>,
     busy: Option<String>,
     /// Why the brain isn't there, when we know.
     trouble: Option<String>,
@@ -99,7 +101,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
+            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
         if listen_now { app.listen(); }
         app
     }
@@ -164,6 +166,25 @@ impl App {
         if done { self.questions.remove(0); }
     }
 
+    // Reminders that came due, one at a time, in a modal over the window, after any question from the brain.
+    fn reminder(&mut self, ui: &mut egui::Ui) {
+        if !self.questions.is_empty() { return; }
+        let Some(ev) = self.reminders.first() else { return };
+        let (title, under) = lightsmith_shell::reminder_words(ev);
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let mut done = false;
+        egui::Modal::new(egui::Id::new("reminder")).show(ui.ctx(), |ui| {
+            ui.set_max_width(440.0);
+            lightsmith_ui::widgets::heading(ui, &title);
+            if !under.is_empty() { ui.label(RichText::new(&under).size(CAPTION).color(t.muted)); }
+            ui.add_space(SPACE[3]);
+            let more = self.reminders.len() - 1;
+            if more > 0 { ui.label(RichText::new(format!("{more} more after this one")).size(CAPTION).color(t.muted)); ui.add_space(SPACE[2]); }
+            if lightsmith_ui::widgets::button(ui, lightsmith_ui::widgets::Kind::Primary, None, "Dismiss").clicked() { done = true; }
+        });
+        if done { self.reminders.remove(0); }
+    }
+
     fn pump(&mut self) {
         self.take_asks();
         while let Ok(ev) = self.events.try_recv() {
@@ -171,6 +192,15 @@ impl App {
                 // The pages hear these too (to read again after a gap).
                 Some("quick-lost") => self.online = false,
                 Some("quick-connected") => { self.online = true; self.trouble = None; }
+                // A reminder that came due comes to the front, wherever you are in the app (quiet hours: urgent only;
+                // the chat shows every one).
+                Some("reminder") => {
+                    self.online = true;
+                    if lightsmith_shell::reminder_pops_up(&ev) {
+                        self.reminders.push(ev.clone());
+                        self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    }
+                }
                 _ => self.online = true,
             }
             self.cube.on_event(&ev);
@@ -319,6 +349,7 @@ impl egui_software_backend::App for App {
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
+        self.reminder(ui);
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }
         // While Find anything is open: ask the file index once typing pauses.
         if let Some(q) = self.find.wants_files(std::time::Instant::now()) {

@@ -1,0 +1,2860 @@
+{
+  "case": "schedules-hand",
+  "settings": {
+    "userName": "Sam",
+    "models": {
+      "bob": "qwen3.6:27b"
+    },
+    "hands": {
+      "enabled": true,
+      "schedules": {
+        "on": true
+      }
+    }
+  },
+  "files": {
+    "inn/bob/schedules.json": "{\n  \"version\": 1,\n  \"schedules\": [\n    {\n      \"id\": \"a1b2c3d4\",\n      \"name\": \"Back up notes\",\n      \"job\": {\n        \"kind\": \"chat\",\n        \"task\": \"Copy my notes folder to the backup drive.\"\n      },\n      \"when\": {\n        \"type\": \"daily\",\n        \"at\": \"18:00\"\n      },\n      \"enabled\": true,\n      \"createdAt\": \"2026-03-01T10:00:00.000Z\",\n      \"enabledAt\": \"2026-03-01T10:00:00.000Z\",\n      \"lastRun\": \"2026-03-13T18:00:00.000Z\",\n      \"lastResult\": {\n        \"ok\": true,\n        \"note\": \"started in the Schedules chat (1234abcd)\",\n        \"at\": \"2026-03-13T18:00:00.000Z\"\n      },\n      \"runs\": 12\n    }\n  ]\n}"
+  },
+  "turns": [
+    {
+      "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+      "effort": "low",
+      "approve": true,
+      "final": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00.",
+      "events": [
+        {
+          "type": "start",
+          "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "79ba7e01",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "list_schedules",
+          "summary": "list schedules",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "change_schedule",
+          "summary": "schedule a1b2c3d4: off",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "79ba7e01",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "schedule_job",
+          "summary": "schedule: Check Downloads",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval",
+          "id": "f1a680ba-f5dc-4cac-ac47-38481532c4e5",
+          "text": "Add the schedule \"Check Downloads\": every weekday at 08:00, Bob will: Check my Downloads folder for new files and tell me what is new.. It starts switched on. Each run still asks before every action.",
+          "allowAll": true,
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval-result",
+          "id": "f1a680ba-f5dc-4cac-ac47-38481532c4e5",
+          "allowed": true,
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "79ba7e01",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Done: ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "backup ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "schedule ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "off, ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "and ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Check ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Downloads ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "runs ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "every ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "weekday ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "at ",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "08:00.",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "1e4c3181",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00.",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "list_schedules",
+              "what": "list schedules",
+              "ok": true,
+              "ms": 4,
+              "chars": 95,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "change_schedule",
+              "what": "schedule a1b2c3d4: off",
+              "ok": true,
+              "ms": 6,
+              "chars": 23,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "schedule_job",
+              "what": "schedule: Check Downloads",
+              "ok": true,
+              "ms": 4,
+              "chars": 136,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "1e4c3181",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360610,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "Add the schedule \"Check Downloads\": every weekday at 08:00, Bob will: Check my Downloads folder for new files and tell me what is new.. It starts switched on. Each run still asks before every action.",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360610,
+              "startedAt": 1773480360614,
+              "doneAt": 1773480361502,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.",
+          "at": 1773480360619,
+          "id": "79ba7e01"
+        },
+        {
+          "role": "system",
+          "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be.",
+          "hidden": true
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "function": {
+                "name": "list_schedules",
+                "arguments": {}
+              }
+            }
+          ],
+          "id": "549f1ed3",
+          "at": 1773480361500
+        },
+        {
+          "role": "tool",
+          "tool_name": "list_schedules",
+          "content": "- a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, 6:00:00 PM, last run done",
+          "tool_call_id": "call_a",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "function": {
+                "name": "change_schedule",
+                "arguments": {
+                  "id": "a1b2c3d4",
+                  "action": "off"
+                }
+              }
+            }
+          ],
+          "id": "1fdbb3d0",
+          "at": 1773480361500
+        },
+        {
+          "role": "tool",
+          "tool_name": "change_schedule",
+          "content": "\"Back up notes\" is off.",
+          "tool_call_id": "call_b",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "function": {
+                "name": "schedule_job",
+                "arguments": {
+                  "name": "Check Downloads",
+                  "task": "Check my Downloads folder for new files and tell me what is new.",
+                  "type": "weekly",
+                  "at": "08:00",
+                  "days": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri"
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "176e1964",
+          "at": 1773480361500
+        },
+        {
+          "role": "tool",
+          "tool_name": "schedule_job",
+          "content": "Scheduled \"Check Downloads\" (every weekday at 08:00). Next: 3/16/2026, 8:00:00 AM. It can be switched off or removed in Settings, Hands.",
+          "tool_call_id": "call_c",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00.",
+          "id": "1e4c3181",
+          "at": 1773480361458,
+          "steps": [
+            {
+              "tool": "list_schedules",
+              "what": "list schedules",
+              "ok": true,
+              "ms": 4,
+              "chars": 95,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "change_schedule",
+              "what": "schedule a1b2c3d4: off",
+              "ok": true,
+              "ms": 6,
+              "chars": 23,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "schedule_job",
+              "what": "schedule: Check Downloads",
+              "ok": true,
+              "ms": 4,
+              "chars": 136,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ],
+      "changes": [
+        {
+          "name": "fb94762caeae5b18f92f.json",
+          "sessionId": "main",
+          "askId": "79ba7e01",
+          "jobId": "bca690e3-3a30-4806-bd0d-c5a1c53b43f8",
+          "bytes": 660,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "change_schedule",
+              "blob": true,
+              "after": "baced81a8c96430861305a3f0ec32db3f12b4bd39ba9f709c16a1f37a16f7cf0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "replies": [
+    {
+      "tool_calls": [
+        {
+          "id": "call_a",
+          "name": "list_schedules",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "call_b",
+          "name": "change_schedule",
+          "arguments": {
+            "id": "a1b2c3d4",
+            "action": "off"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "call_c",
+          "name": "schedule_job",
+          "arguments": {
+            "name": "Check Downloads",
+            "task": "Check my Downloads folder for new files and tell me what is new.",
+            "type": "weekly",
+            "at": "08:00",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "content": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00."
+    }
+  ],
+  "chats": [
+    [],
+    [
+      {
+        "role": "user",
+        "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files."
+      },
+      {
+        "role": "system",
+        "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be.",
+        "hidden": true
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_a",
+            "function": {
+              "name": "list_schedules",
+              "arguments": {}
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "list_schedules",
+        "content": "- a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, 6:00:00 PM, last run done",
+        "tool_call_id": "call_a"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_b",
+            "function": {
+              "name": "change_schedule",
+              "arguments": {
+                "id": "a1b2c3d4",
+                "action": "off"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "change_schedule",
+        "content": "\"Back up notes\" is off.",
+        "tool_call_id": "call_b"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_c",
+            "function": {
+              "name": "schedule_job",
+              "arguments": {
+                "name": "Check Downloads",
+                "task": "Check my Downloads folder for new files and tell me what is new.",
+                "type": "weekly",
+                "at": "08:00",
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "schedule_job",
+        "content": "Scheduled \"Check Downloads\" (every weekday at 08:00). Next: 3/16/2026, 8:00:00 AM. It can be switched off or removed in Settings, Hands.",
+        "tool_call_id": "call_c"
+      },
+      {
+        "role": "assistant",
+        "content": "Done: the backup schedule is off, and Check Downloads runs every weekday at 08:00."
+      }
+    ]
+  ],
+  "requests": [
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nHands Sam switched on: Schedules. Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first. When a job needs two or more OKs, call ask_together first. If Sam says no, don't try another way round.\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nHands that are off right now (you have no tool for them): Files; Sort and rename; Run programs and scripts; Open and use apps; Office documents and converting; Security and privacy; Make his own tools; Use a browser; Connected apps (MCP); Routines; Tool packs from other people. Sam can turn them on in Settings, Hands. If asked for one of these, call offer_setup with hand:<its id> (files, sort, run, apps, office, security, maker, browser, mcp, routines, packs): the app shows a card that switches it on with one press, and the job carries on after. Say in one line that it's off; don't refuse without a reason or make one up.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: The \"Open and use apps\" Hand is off. Sam can turn it on in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; documents = write or edit files, save spreadsheets, search inside files and documents, map a codebase, see what changed (git); memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files."
+          },
+          {
+            "role": "system",
+            "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "schedule_job",
+              "description": "Set up a job Bob does by himself: once, daily, weekly or every N minutes, local time. Sam approves the schedule, and each action in a run still asks.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short name, like \"Tidy Downloads\"."
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "What to do, in plain words, like a chat request."
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "How often",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekly",
+                      "interval"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "Time of day, 24 hour, like 09:00 (not for interval)."
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "once: the date, YYYY-MM-DD."
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "weekly: days, like [\"mon\",\"thu\"]."
+                  },
+                  "everyMinutes": {
+                    "type": "number",
+                    "description": "interval: minutes between runs (at least 5)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "task",
+                  "type"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_schedules",
+              "description": "List Bob's schedules with their next run.",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "change_schedule",
+              "description": "Switch a schedule on or off, or remove it, by its id from list_schedules.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The schedule id."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "What to do",
+                    "enum": [
+                      "on",
+                      "off",
+                      "remove"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, documents, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "documents",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nHands Sam switched on: Schedules. Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first. When a job needs two or more OKs, call ask_together first. If Sam says no, don't try another way round.\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nHands that are off right now (you have no tool for them): Files; Sort and rename; Run programs and scripts; Open and use apps; Office documents and converting; Security and privacy; Make his own tools; Use a browser; Connected apps (MCP); Routines; Tool packs from other people. Sam can turn them on in Settings, Hands. If asked for one of these, call offer_setup with hand:<its id> (files, sort, run, apps, office, security, maker, browser, mcp, routines, packs): the app shows a card that switches it on with one press, and the job carries on after. Say in one line that it's off; don't refuse without a reason or make one up.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: The \"Open and use apps\" Hand is off. Sam can turn it on in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; documents = write or edit files, save spreadsheets, search inside files and documents, map a codebase, see what changed (git); memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files."
+          },
+          {
+            "role": "system",
+            "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "list_schedules",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "- a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, 6:00:00 PM, last run done"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "schedule_job",
+              "description": "Set up a job Bob does by himself: once, daily, weekly or every N minutes, local time. Sam approves the schedule, and each action in a run still asks.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short name, like \"Tidy Downloads\"."
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "What to do, in plain words, like a chat request."
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "How often",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekly",
+                      "interval"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "Time of day, 24 hour, like 09:00 (not for interval)."
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "once: the date, YYYY-MM-DD."
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "weekly: days, like [\"mon\",\"thu\"]."
+                  },
+                  "everyMinutes": {
+                    "type": "number",
+                    "description": "interval: minutes between runs (at least 5)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "task",
+                  "type"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_schedules",
+              "description": "List Bob's schedules with their next run.",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "change_schedule",
+              "description": "Switch a schedule on or off, or remove it, by its id from list_schedules.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The schedule id."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "What to do",
+                    "enum": [
+                      "on",
+                      "off",
+                      "remove"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, documents, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "documents",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nHands Sam switched on: Schedules. Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first. When a job needs two or more OKs, call ask_together first. If Sam says no, don't try another way round.\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nHands that are off right now (you have no tool for them): Files; Sort and rename; Run programs and scripts; Open and use apps; Office documents and converting; Security and privacy; Make his own tools; Use a browser; Connected apps (MCP); Routines; Tool packs from other people. Sam can turn them on in Settings, Hands. If asked for one of these, call offer_setup with hand:<its id> (files, sort, run, apps, office, security, maker, browser, mcp, routines, packs): the app shows a card that switches it on with one press, and the job carries on after. Say in one line that it's off; don't refuse without a reason or make one up.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: The \"Open and use apps\" Hand is off. Sam can turn it on in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; documents = write or edit files, save spreadsheets, search inside files and documents, map a codebase, see what changed (git); memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files."
+          },
+          {
+            "role": "system",
+            "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "list_schedules",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "- a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, 6:00:00 PM, last run done"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_b",
+                "type": "function",
+                "function": {
+                  "name": "change_schedule",
+                  "arguments": "{\"id\":\"a1b2c3d4\",\"action\":\"off\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": "\"Back up notes\" is off."
+          },
+          {
+            "role": "system",
+            "content": "Where we are (written by the app, step 3). Sam asked: \"List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.\"\nDone so far: list_schedules ok: - a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, … / change_schedule ok: \"Back up notes\" is off.\nKeep going on what is still missing, or answer if you have it all."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "schedule_job",
+              "description": "Set up a job Bob does by himself: once, daily, weekly or every N minutes, local time. Sam approves the schedule, and each action in a run still asks.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short name, like \"Tidy Downloads\"."
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "What to do, in plain words, like a chat request."
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "How often",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekly",
+                      "interval"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "Time of day, 24 hour, like 09:00 (not for interval)."
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "once: the date, YYYY-MM-DD."
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "weekly: days, like [\"mon\",\"thu\"]."
+                  },
+                  "everyMinutes": {
+                    "type": "number",
+                    "description": "interval: minutes between runs (at least 5)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "task",
+                  "type"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_schedules",
+              "description": "List Bob's schedules with their next run.",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "change_schedule",
+              "description": "Switch a schedule on or off, or remove it, by its id from list_schedules.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The schedule id."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "What to do",
+                    "enum": [
+                      "on",
+                      "off",
+                      "remove"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, documents, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "documents",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nHands Sam switched on: Schedules. Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first. When a job needs two or more OKs, call ask_together first. If Sam says no, don't try another way round.\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nHands that are off right now (you have no tool for them): Files; Sort and rename; Run programs and scripts; Open and use apps; Office documents and converting; Security and privacy; Make his own tools; Use a browser; Connected apps (MCP); Routines; Tool packs from other people. Sam can turn them on in Settings, Hands. If asked for one of these, call offer_setup with hand:<its id> (files, sort, run, apps, office, security, maker, browser, mcp, routines, packs): the app shows a card that switches it on with one press, and the job carries on after. Say in one line that it's off; don't refuse without a reason or make one up.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: The \"Open and use apps\" Hand is off. Sam can turn it on in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; documents = write or edit files, save spreadsheets, search inside files and documents, map a codebase, see what changed (git); memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files."
+          },
+          {
+            "role": "system",
+            "content": "This asks for 2 things: 1) List my schedules, switch off the backup one; 2) add one: every weekday at 08:00 check my Downloads for new files. Do each with its tool, in that order; answer only once all are done or you know why one can't be."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "list_schedules",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "- a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, 6:00:00 PM, last run done"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_b",
+                "type": "function",
+                "function": {
+                  "name": "change_schedule",
+                  "arguments": "{\"id\":\"a1b2c3d4\",\"action\":\"off\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": "\"Back up notes\" is off."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_c",
+                "type": "function",
+                "function": {
+                  "name": "schedule_job",
+                  "arguments": "{\"name\":\"Check Downloads\",\"task\":\"Check my Downloads folder for new files and tell me what is new.\",\"type\":\"weekly\",\"at\":\"08:00\",\"days\":[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"]}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_c",
+            "content": "Scheduled \"Check Downloads\" (every weekday at 08:00). Next: 3/16/2026, 8:00:00 AM. It can be switched off or removed in Settings, Hands."
+          },
+          {
+            "role": "system",
+            "content": "Where we are (written by the app, step 4). Sam asked: \"List my schedules, switch off the backup one, then add one: every weekday at 08:00 check my Downloads for new files.\"\nDone so far: list_schedules ok: - a1b2c3d4: \"Back up notes\" (every day at 18:00), on, next 3/14/2026, … / change_schedule ok: \"Back up notes\" is off. / schedule_job ok: Scheduled \"Check Downloads\" (every weekday at 08:00). Next: 3/16/2026,…\nKeep going on what is still missing, or answer if you have it all."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "schedule_job",
+              "description": "Set up a job Bob does by himself: once, daily, weekly or every N minutes, local time. Sam approves the schedule, and each action in a run still asks.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short name, like \"Tidy Downloads\"."
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "What to do, in plain words, like a chat request."
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "How often",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekly",
+                      "interval"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "Time of day, 24 hour, like 09:00 (not for interval)."
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "once: the date, YYYY-MM-DD."
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "weekly: days, like [\"mon\",\"thu\"]."
+                  },
+                  "everyMinutes": {
+                    "type": "number",
+                    "description": "interval: minutes between runs (at least 5)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "task",
+                  "type"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_schedules",
+              "description": "List Bob's schedules with their next run.",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "change_schedule",
+              "description": "Switch a schedule on or off, or remove it, by its id from list_schedules.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The schedule id."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "What to do",
+                    "enum": [
+                      "on",
+                      "off",
+                      "remove"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, documents, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "documents",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    }
+  ],
+  "homeLen": 22
+}
