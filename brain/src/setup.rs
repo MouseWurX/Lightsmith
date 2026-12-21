@@ -114,7 +114,7 @@ pub(crate) fn tts_ready(cfg: &Value, m: &Machine) -> bool {
 }
 
 /// model3d.js model3dReady.
-fn model3d_ready(cfg: &Value, m: &Machine) -> bool {
+pub(crate) fn model3d_ready(cfg: &Value, m: &Machine) -> bool {
     let shop = agent_dir(cfg).join("3d-workshop");
     let models = match cfg["bobModelsDir"].as_str().filter(|s| !s.is_empty()) {
         Some(d) => PathBuf::from(d).join("3d"),
@@ -244,7 +244,7 @@ pub(crate) fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
 }
 
 /// parts3d.js findOpenscad.
-fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
+pub(crate) fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
     let f = |exe: PathBuf, w| Some(Found { exe: js::ps(&exe), where_: w, name: String::new(), version: String::new(), dir: String::new() });
     if let Some(e) = m.env("BOB_OPENSCAD").filter(|e| !e.is_empty() && is_file(Path::new(e))) {
         return f(e.into(), "set");
