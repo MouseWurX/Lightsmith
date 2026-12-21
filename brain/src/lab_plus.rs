@@ -978,7 +978,7 @@ mod tests {
     #[test]
     fn repeats_are_found_exactly_and_nearly() {
         let l = |u: &str| json!({ "messages": [{ "role": "system", "content": "be nice" }, { "role": "user", "content": u }, { "role": "assistant", "content": "ok" }] }).to_string();
-        assert_eq!(lesson_words(&l("Hello, World! <think>x</think>")), "hello world think x think ok");
+        assert_eq!(lesson_words(&l("Hello, World! <think>x</think>")), "hello world ok");
         let long = "the quick brown fox jumps over the lazy dog and then runs far away into the deep green forest where nobody can find it ever again";
         let lines = vec![l(long), l("Something else entirely, about cooking rice."), l(&long.to_uppercase()), l(&format!("{long} today")), "not json".into()];
         let (keep, drop) = find_repeats(&lines);
