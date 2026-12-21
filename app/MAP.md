@@ -13,4 +13,4 @@ Lightsmith's main window (the `lightsmith` binary).
 | `src/main.rs` `App::shown` (in `ui`) | Tells a page that comes back to the front (`Page::on_front`) |
 | `src/main.rs` `apply_rail_changes` | Plugin pages added to or removed from the rail |
 | `src/main.rs` `outside` | Open, reveal, copy, pick file or folder for the brain |
-| `src/host.rs` | Finds a running brain or starts and stops Bob's brain program; sets the no-data-out switches (`../brain/src/no_data_out.rs`) on it and bob-core |
+| `src/host.rs` | Finds a running brain or starts and stops it: bob-core `--window` (the Rust brain alone, the default), or Bob's Node brain behind bob-core while LIGHTSMITH_NODE=1; answers its tagged stdout lines; sets the no-data-out switches (`../brain/src/no_data_out.rs`) |

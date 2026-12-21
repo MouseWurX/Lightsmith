@@ -740,7 +740,7 @@ pub(crate) fn tmp_dir(m: &Machine) -> String {
 }
 
 /// home.js tempLike: a folder that clean-up tools empty, named, or ''.
-fn temp_like(m: &Machine, dir: &str) -> &'static str {
+pub(crate) fn temp_like(m: &Machine, dir: &str) -> &'static str {
     let d = js::ps(&js::resolve(Path::new(dir)));
     let d = d.trim_end_matches(['/', '\\']).to_string();
     let low = d.to_lowercase();
@@ -777,7 +777,7 @@ fn temp_like(m: &Machine, dir: &str) -> &'static str {
 }
 
 /// home.js synced: the cloud service a folder syncs with, by its name, or ''.
-fn synced(dir: &str) -> &'static str {
+pub(crate) fn synced(dir: &str) -> &'static str {
     let l = dir.to_lowercase();
     let word = |w: &str, text: &str| text.match_indices(w).any(|(i, _)| {
         // JavaScript's \b without the u flag: only ASCII letters, digits and _ make a word.

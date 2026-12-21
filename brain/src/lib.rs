@@ -49,6 +49,7 @@ pub mod safety;
 pub mod safety_routes;
 pub mod vault;
 pub mod home;
+pub mod home_find;
 pub mod host;
 pub mod js;
 pub mod knowledge;

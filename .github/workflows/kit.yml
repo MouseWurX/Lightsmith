@@ -60,6 +60,10 @@ jobs:
           repository: MouseWurX/Bob
           ref: ${{ inputs.bob_ref }}
           path: bob-src
+      # The update check compares preview builds by commit (brain/src/shell/update.rs reads it when it is built).
+      - name: Note the commit
+        shell: bash
+        run: echo "LIGHTSMITH_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Test
         run: cargo test --release --locked --workspace
       - name: Build

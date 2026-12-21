@@ -70,7 +70,8 @@ impl Host {
         }
         *self.stdin.lock().unwrap() = None; // the starter quits when its stdin ends
         if let Some(mut c) = self.child.lock().unwrap().take() {
-            for _ in 0..30 { if matches!(c.try_wait(), Ok(Some(_))) { return; } std::thread::sleep(Duration::from_millis(100)); }
+            // Up to 10 seconds: the Rust brain stops its engines first (each is given 5 to stop).
+            for _ in 0..100 { if matches!(c.try_wait(), Ok(Some(_))) { return; } std::thread::sleep(Duration::from_millis(100)); }
             let _ = c.kill();
         }
     }
@@ -249,8 +250,56 @@ fn strip_tags(html: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Starts Bob's brain and forwards what it asks to `tx`. `wake` asks the window to draw.
+/// Whether the window starts Bob's Node brain behind bob-core instead of the Rust brain alone: only while
+/// LIGHTSMITH_NODE is exactly "1". Rust alone is the default (Dec 21: Lightsmith runs on the Rust brain only); the Node
+/// path leaves with Node itself (docs/handoffs/rust-only.md).
+pub fn node_wanted(v: Option<&str>) -> bool { v.map(str::trim) == Some("1") }
+
+/// bob-core's command line when it is the whole brain: it finds the home, asks what it must ask through us, and takes
+/// config.json's port (core/src/starter.rs).
+pub fn rust_args() -> Vec<String> { vec!["--window".into()] }
+
+/// Starts the brain and forwards what it asks to `tx`: the Rust brain alone (bob-core --window), or Bob's Node brain
+/// behind bob-core while LIGHTSMITH_NODE=1. `wake` asks the window to draw.
 pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send + 'static, opener: impl Fn(&str, &str) + Send + 'static) -> Result<(), String> {
+    if node_wanted(std::env::var("LIGHTSMITH_NODE").ok().as_deref()) {
+        return start_node(host, tx, wake, opener);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
+    let core = exe_dir.join(format!("bob-core{}", std::env::consts::EXE_SUFFIX));
+    if !core.is_file() {
+        return Err(format!("Lightsmith can't find its brain program ({}). Reinstall Lightsmith.", core.display()));
+    }
+    let mut cmd = Command::new(&core);
+    cmd.args(rust_args()).env("BOB_APP_DIR", &exe_dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    // The brain passes its environment to what it starts (Lamplight, tools, MCP servers), so the switches reach them too.
+    no_data_out::apply(&mut cmd);
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
+    let mut child = cmd.spawn().map_err(|e| format!("Lightsmith couldn't start its brain program ({}): {}", core.display(), e))?;
+    let out = child.stdout.take().ok_or("no output from the brain program")?;
+    *host.stdin.lock().unwrap() = child.stdin.take();
+    *host.child.lock().unwrap() = Some(child);
+    let h = host.clone();
+    std::thread::spawn(move || {
+        let mut log = std::io::stdout();
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            match parse(&line) {
+                // "starting" comes before it listens; the window waits for "ready".
+                Some(m) if m.get("do").and_then(Value::as_str) == Some("starting") => {}
+                Some(m) => { if let Some(a) = handle(&h, &m, &opener) { let _ = tx.send(a); wake(); } }
+                None => { let _ = writeln!(log, "{}", line); }
+            }
+        }
+        let _ = tx.send(Ask::Stopped);
+        wake();
+    });
+    Ok(())
+}
+
+/// Bob's Node brain (light/start-core.mjs) with bob-core in front, as before Dec 21. Only while LIGHTSMITH_NODE=1.
+fn start_node(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send + 'static, opener: impl Fn(&str, &str) + Send + 'static) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
     let is_file = |p: &Path| p.is_file();
@@ -378,6 +427,14 @@ mod tests {
         assert_eq!(core_args(7777, 50123, Some("/h"), None), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h", "--rust", RUST_GROUPS]);
         assert_eq!(core_args(7777, 50123, Some("/h"), Some("all")), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h"]);
         assert_eq!(core_args(7777, 50123, Some(""), None), ["--listen", "7777", "--brain", "50123", "--brain-own-port"]);
+    }
+
+    #[test]
+    fn the_rust_brain_runs_alone_unless_node_is_asked_for() {
+        assert!(!node_wanted(None));
+        assert!(!node_wanted(Some("0")));
+        assert!(node_wanted(Some(" 1 ")));
+        assert_eq!(rust_args(), vec!["--window".to_string()]);
     }
 
     #[test]
