@@ -53,6 +53,7 @@ for (const c of cases.starts) {
   e.guppiProfile = () => f.guppiProfile || null;
   e.condSpeedsFor = () => f.speeds || undefined;
   e.recentPrompts = f.recentPrompts || [];
+  e.careData.apuFit = f.apuFit || {}; // built-in graphics: what each brain may use after running out of memory before
   e.portCheck = async () => true; // the port the case names is used as it is
   seen = null;
   let error = '';

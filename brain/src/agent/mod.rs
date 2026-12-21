@@ -46,6 +46,7 @@ pub mod packs_hand;
 pub mod live;
 pub mod tool_learn;
 pub mod howtos;
+pub mod loop_help;
 pub mod mail_manage;
 pub mod mail_read;
 pub mod mail_safe;
@@ -323,11 +324,11 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
         // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
         (on("/share/borrow/on") && cfg.pointer("/share/borrow/bobs").and_then(Value::as_array).is_some_and(|b| !b.is_empty()) && (matches!(cfg.pointer("/share/borrow/when").and_then(Value::as_str), Some("always" | "busy")) || cfg["session"] == "light"), "Borrow a brain"),
-        (set("/loopHelpOff") || cfg.get("toolHelp") == Some(&Value::Bool(false)), "loop helpers switched off"),
-        (set("/loopHelpOn"), "loop helpers switched on for tests"),
+        // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.
-        (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
+        // Built-in graphics: the engine launcher places the brain where it fits and steps down after running out of
+        // memory (engine/apu_fit.rs).
     ];
     if on("/hands/enabled") {
         if let Some(label) = hand_not_ported(cfg) {

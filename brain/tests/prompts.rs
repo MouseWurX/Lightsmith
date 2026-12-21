@@ -268,13 +268,16 @@ impl Driver for Replay<'_, '_> {
 /// Keys of a body that follow from the thinking switch: the switch itself and the sampling preset it picks.
 const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
 
-/// Deliberate differences from Node, each with its reason. Only one so far:
+/// Deliberate differences from Node, each with its reason (the second is plain_prefix below):
 ///
 /// Max with "Effort on one brain" on: Node's soloThink thinks on every request of the job (each step and the answer).
 /// The owner's rule (Dec 1) is thinking on plan and review steps only, at every Effort, so Lightsmith's Max steps and
 /// answer don't think. Such a request must equal Node's in everything but the thinking switch and the sampling preset
 /// that goes with it, and must say `enable_thinking: false`.
 fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
+    if let Some(r) = plain_prefix(case, want, got) {
+        return Some(r);
+    }
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     let node_thinks = want.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
     let ours_off = got.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
@@ -289,6 +292,40 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
         serde_json::to_string(&o).unwrap()
     };
     Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
+}
+
+/// The second deliberate difference: with the loop helpers off ("Better tool calling" off: toolHelp false or loopHelpOff
+/// true) Node's plainLoop puts the turn time in the system prompt, before the chat, so the prefix changes every turn and
+/// the server's cache is lost. Lightsmith keeps its steady system prompt (no time in it) and the turn note just before the
+/// latest message, as with the helpers on. Everything else must equal Node's: the same chat in the same order, the same
+/// tools and settings.
+fn plain_prefix(case: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
+    let s = &case["settings"];
+    let plain = s.get("toolHelp") == Some(&Value::Bool(false)) || s.get("loopHelpOff") == Some(&Value::Bool(true));
+    if !plain {
+        return None;
+    }
+    let (Some(w), Some(g)) = (want["messages"].as_array(), got["messages"].as_array()) else { return Some(Err("no messages".into())) };
+    let head = g.first().and_then(|m| m["content"].as_str()).unwrap_or("");
+    if !head.contains(lightsmith_brain::agent::words::NOW_IN_NOTE) {
+        return Some(Err("with the loop helpers off the system prompt still carries the turn time".into()));
+    }
+    // Ours without its turn note (the system line just before the latest user message), Node's without its timed head.
+    let mut g_rest: Vec<Value> = g[1..].to_vec();
+    if let Some(at) = g_rest.iter().rposition(|m| m["role"] == "user") {
+        if at > 0 && g_rest[at - 1]["role"] == "system" && g_rest[at - 1]["content"].as_str().is_some_and(|c| c.starts_with("Current date and time for")) {
+            g_rest.remove(at - 1);
+        }
+    }
+    if w[1..] != g_rest[..] {
+        return Some(Err(format!("with the loop helpers off the chat differs from Node's: {}", first_difference(&Value::Array(w[1..].to_vec()), &Value::Array(g_rest)))));
+    }
+    let rest = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        o.remove("messages");
+        serde_json::to_string(&o).unwrap()
+    };
+    Some(if rest(want) == rest(got) { Ok(()) } else { Err(format!("with the loop helpers off the request differs from Node's beyond the prompt's order: {}", first_difference(want, got))) })
 }
 
 /// Lightsmith's own find_files (Instant file search, on by default) is offered right after list_folder; Node has no such
@@ -320,6 +357,17 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         // Only a Qwen recording is run again as Qwen 4: other families' tool sets differ (tools.rs tool_set).
         let model = case["settings"]["models"]["bob"].as_str().unwrap_or("").to_string();
         if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
+            return Ok((0, 0));
+        }
+        // A long coder's recording (Qwen3.6 35B: its long chat memory, retries that think it through) is about that
+        // brain, so it isn't run again under another one.
+        if regex::Regex::new(r"(?i)qwen3\.6[-_ ]?35b").unwrap().is_match(&model) {
+            return Ok((0, 0));
+        }
+        // With the loop helpers off Lightsmith's prompt order differs from Bob's on purpose (plain_prefix); that is
+        // checked on the recorded brain.
+        let s = &case["settings"];
+        if s.get("toolHelp") == Some(&Value::Bool(false)) || s.get("loopHelpOff") == Some(&Value::Bool(true)) {
             return Ok((0, 0));
         }
         // Every brain slot runs Qwen 4 (a Review slot brain too), so each step is checked for its effort.
@@ -452,7 +500,7 @@ fn requests_match_node_byte_for_byte() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
+    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking, the steady prompt with the loop helpers off); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
     // A live recording is thrown away; the golden files never are, even in a checkout under the temp folder.
     if dir.starts_with(std::env::temp_dir()) && dir != Path::new(HERE).join("tests/golden/prompts") {
         let _ = std::fs::remove_dir_all(&dir);
@@ -579,6 +627,23 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
     slots["models"]["eyes"] = Value::from("gemma4:e4b");
     assert_eq!(run(&env(slots), "Hello Bob"), Ok(1));
+    // Slice 3 (turn setup): every brain slot runs, a brain file's own length is fitted, and the loop helpers and
+    // thinking on every step can be switched off.
+    let mut others = cfg.clone();
+    others["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "image": "flux", "small": "gemma4:e4b", "embed": "e", "speech": "k", "phone": "p" });
+    others["toolHelp"] = Value::Bool(false);
+    others["stepThinking"] = Value::Bool(false);
+    others["loopHelpOn"] = serde_json::json!(["think"]);
+    let mut fitted = env(others);
+    fitted.max_ctx = Some(16384);
+    assert_eq!(run(&fitted, "Hello Bob"), Ok(1));
+    assert_eq!(flow::fit_ctx(&fitted, Some(32768)), Some(16384));
+    assert_eq!(flow::fit_ctx(&fitted, Some(8192)), Some(8192));
+    assert_eq!(flow::fit_ctx(&fitted, None), None);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b"), 262144);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b-q3"), 131072);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({ "sessionCtx": { "normal": 65536 } }), "qwen3.6-35b-a3b"), 65536);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6:27b"), 32768);
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
