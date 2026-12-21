@@ -41,6 +41,10 @@ pdf-extract = "0.12"
 # Bob runs on Node's own SQLite (node:sqlite). bundled builds the same SQLite C library into the app, so nothing has to
 # be installed on Windows, Mac or Linux; no other features.
 rusqlite = { version = "0.44", features = ["bundled"] }
+# Why tungstenite: the Browser Hand (agent/browser_hand.rs) drives the computer's own Edge, Chrome or Chromium through
+# the Chrome DevTools Protocol, which speaks over a WebSocket on 127.0.0.1. Pure Rust (MIT or Apache-2.0), works on
+# Windows, Mac and Linux. Only the plain handshake: no TLS, as the browser listens on this computer only.
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]
@@ -48,9 +52,9 @@ libc = "0.2"
 
 # Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
-# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs).
+# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs). The Browser Hand's browser in a job object that ends it when the brain's process ends (CreateJobObjectW: agent/browser_cdp.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_JobObjects", "Win32_Security"] }
 
 [dev-dependencies]
 

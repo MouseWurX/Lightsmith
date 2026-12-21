@@ -5,7 +5,7 @@
 // first 5,000 and the last 20,000 characters (cap_output), and on Windows the Visual Studio 2022 CMake and MSBuild
 // folders are put on PATH for a run (vs_paths).
 //
-// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs) and "Work without asking". Another Hand switched on, "Allow this here for today"
+// Ported so far: the Run Hand, the Files Hand (files_hand.rs), the Office Hand (office_hand.rs), the Connected apps Hand (mcp_hand.rs), the Security and privacy Hand (security_hand.rs), the Browser Hand (browser_hand.rs), the Open and use apps Hand (apps_hand.rs; no part of its own in the Hands line) and "Work without asking". Another Hand switched on, "Allow this here for today"
 // and commands kept off the internet (Strict offline commands, No internet) are refused by name (mod.rs
 // check_settings), so nothing runs in a way Node wouldn't.
 
@@ -13,14 +13,14 @@ use super::{unsupported, Built, Env};
 use crate::js;
 use serde_json::{json, Value};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The Hands this port runs. Any other one switched on is refused by name (mod.rs check_settings).
-pub const PORTED: &[&str] = &["files", "run", "office", "routines", "maker", "packs"];
+pub const PORTED: &[&str] = &["files", "sort", "run", "office", "schedules", "mcp", "security", "apps", "browser", "routines", "maker", "packs"];
 
 /// hands-run.js MAX_OUT: characters of output kept while it runs (the chat gets all of it live).
 const MAX_OUT: usize = 400_000;
@@ -30,7 +30,7 @@ pub const OUT_CAP: usize = 25_000;
 pub const HEAD_KEEP: usize = 5_000;
 pub const TAIL_KEEP: usize = 20_000;
 
-fn os_key(env: &Env) -> &'static str {
+pub(crate) fn os_key(env: &Env) -> &'static str {
     match env.os {
         super::Os::Win => "win",
         super::Os::Mac => "mac",
@@ -110,13 +110,16 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     if hat {
         return Ok(format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}"));
     }
-    // The Sort, Security, browser, connected apps, tool packs and own tools parts are empty while only the Files, Run
-    // and Office Hands are on (refused above otherwise).
+    // The Sort, tool packs and own tools parts are empty while only the ported Hands are on (refused above otherwise).
     let files = super::files_hand::prompt_part(env)?;
+    let sort = super::sort_hand::prompt_part(env)?;
     let office = super::office_hand::prompt_part(env)?;
+    let security = super::security_hand::prompt_part(cfg, os);
+    let browser = super::browser_hand::prompt_part(cfg, os);
+    let mcp = super::mcp_hand::prompt_part(cfg, os);
     let packs = super::packs_hand::prompt_part(env);
     let maker = super::maker_hand::prompt_part(env);
-    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{office}{packs}{maker}{ask_line}{real_line}{off_line}"))
+    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{sort}{office}{security}{browser}{mcp}{packs}{maker}{ask_line}{real_line}{off_line}"))
 }
 
 /// hands.js limitsLine: the hard limits the user switched off, by their Settings names.
@@ -363,9 +366,23 @@ fn strip_ansi(s: &str) -> String {
 /// hands-run.js runCommand: runs it with no shell, sends output as it comes, and stops it (and all it started) on
 /// Stop or past the time limit. Never fails for the program's own failure.
 pub fn run_command(cmd: &str, args: &[String], cwd: &str, envs: &[(String, String)], limit: Duration, stop: &AtomicBool, on_output: &dyn Fn(&str)) -> Done {
+    run_command_in(cmd, args, cwd, envs, limit, stop, on_output, None)
+}
+
+/// run_command, inside the sandbox with no internet when `offline` names one (way, and the Windows sandbox program).
+#[allow(clippy::too_many_arguments)]
+pub fn run_command_in(cmd: &str, args: &[String], cwd: &str, envs: &[(String, String)], limit: Duration, stop: &AtomicBool, on_output: &dyn Fn(&str), offline: Option<(&str, &str)>) -> Done {
     let windows = cfg!(windows);
     let full = if Path::new(cmd).is_absolute() || !cmd.contains(['/', '\\']) { cmd.to_string() } else { js::ps(&js::resolve(&Path::new(cwd).join(cmd))) };
     let (file, argv) = launch_plan(&full, args, windows);
+    let (file, argv) = match offline {
+        Some((way, exe)) => match offline_plan(&file, &argv, way, exe, cwd) {
+            Some(p) => p,
+            // Asked to run offline, but no sandbox wraps it: it doesn't run (never unprotected).
+            None => return Done { code: None, out: String::new(), killed: "", why: "Not run: it was to run without internet, but the sandbox program isn't ready on this computer, so it would have had internet.".into() },
+        },
+        None => (file, argv),
+    };
     let mut c = Command::new(&file);
     c.args(&argv).current_dir(cwd).env_clear().envs(envs.iter().map(|(k, v)| (k, v))).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
@@ -472,9 +489,39 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
     let minutes = crate::hands::settings(&env.cfg)["timeoutMin"].as_u64().unwrap_or(15);
     let windows = env.os == super::Os::Win;
     let vs = if windows { vs_paths(&|p| p.is_dir()) } else { Vec::new() };
-    let envs = safe_env(&m.env, windows, &vs);
-    let res = run_command(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), stop, &|t| emit(json!({ "type": "run-output", "runId": id, "text": t })));
-    emit(json!({ "type": "run-end", "runId": id, "code": res.code, "killed": res.killed, "why": res.why, "offline": false }));
+    let mut envs = safe_env(&m.env, windows, &vs);
+    // Commands without internet (hands-run.js commandNet): where this computer has no sandbox to run it offline, it
+    // doesn't run at all.
+    let net_off = command_net_off(&env.cfg);
+    let way = if net_off { offline_way_here(m) } else { "" };
+    if net_off && way.is_empty() {
+        return Ok(Err(no_sandbox_line(&env.cfg).to_string()));
+    }
+    // Windows: the sandbox sees the command's folder and its own temp folder, and may read the program's folder.
+    let mut exe = String::new();
+    if way == "appcontainer" {
+        let Some(x) = ensure_sandbox(&env.home.data_dir, m) else { return Ok(Err(no_sandbox_line(&env.cfg).to_string())) };
+        let tmp = env.home.data_dir.join("sandbox-tmp");
+        let _ = std::fs::create_dir_all(&tmp);
+        for dir in [a.cwd.clone(), js::ps(&tmp)] {
+            if !grant_folder(&x, &dir, true) {
+                return Ok(Err(format!("Not run: the sandbox couldn't be given {dir}.")));
+            }
+        }
+        if Path::new(&a.cmd).is_absolute() {
+            if let Some(p) = Path::new(&a.cmd).parent() {
+                grant_folder(&x, &js::ps(p), false);
+            }
+        }
+        envs.retain(|(k, _)| !k.eq_ignore_ascii_case("TEMP") && !k.eq_ignore_ascii_case("TMP"));
+        envs.push(("TEMP".into(), js::ps(&tmp)));
+        envs.push(("TMP".into(), js::ps(&tmp)));
+        exe = js::ps(&x);
+    }
+    let emit_out = |t: &str| emit(json!({ "type": "run-output", "runId": id, "text": t }));
+    let res = run_command_in(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), stop, &emit_out, net_off.then_some((way, exe.as_str())));
+    let offline = net_off && res.why.is_empty();
+    emit(json!({ "type": "run-end", "runId": id, "code": res.code, "killed": res.killed, "why": res.why, "offline": offline }));
     save_run(env, json!({ "id": id, "at": js::now_ms(), "line": c.line, "cwd": a.cwd, "code": res.code, "killed": res.killed, "why": res.why }));
     if !res.why.is_empty() {
         return Ok(Ok(format!("It didn't start: {}", res.why)));
@@ -489,7 +536,144 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
             None => "Finished with exit code null.".to_string(),
         },
     };
-    Ok(Ok(format!("{head}\nOutput (end):\n{}", if tail.is_empty() { "(no output)" } else { &tail })))
+    let net_line = if offline {
+        let app = way == "appcontainer";
+        format!(
+            "\nIt ran without internet ({}){}. If it failed for want of the internet{}, say so: {}.",
+            offline_why(&env.cfg),
+            if app { ", in a Windows sandbox that sees only the folder it ran in" } else { "" },
+            if app { " or of files in another folder" } else { "" },
+            if no_internet_on(&env.cfg) { "the person can switch No internet off in Settings, Online services" } else { "the person can turn on Web, or switch Strict offline commands off in Settings, Hands" }
+        )
+    } else {
+        String::new()
+    };
+    Ok(Ok(format!("{head}\nOutput (end):\n{}{net_line}", if tail.is_empty() { "(no output)" } else { &tail })))
+}
+
+// ---------------------------------------------------------------- commands without internet (hands-run.js)
+
+/// A Mac sandbox that denies every network use.
+const MAC_NO_NET: &str = "(version 1)(allow default)(deny network*)";
+
+/// hands-run.js commandNet: commands run without internet while No internet is on, or Strict offline commands is on
+/// and Web search is off.
+pub fn command_net_off(cfg: &Value) -> bool {
+    cfg.pointer("/noInternet/on") == Some(&Value::Bool(true)) || (cfg.pointer("/hands/strictOffline") == Some(&Value::Bool(true)) && cfg.get("webSearch") != Some(&Value::Bool(true)))
+}
+
+fn no_internet_on(cfg: &Value) -> bool {
+    cfg.pointer("/noInternet/on") == Some(&Value::Bool(true))
+}
+
+/// hands-run.js offlineWhy.
+fn offline_why(cfg: &Value) -> &'static str {
+    if no_internet_on(cfg) {
+        "No internet is on"
+    } else {
+        "Strict offline commands is on and Web is off"
+    }
+}
+
+/// hands-run.js noSandboxLine.
+fn no_sandbox_line(cfg: &Value) -> &'static str {
+    if no_internet_on(cfg) {
+        "Not run: No internet is on, and this computer can't run commands in a sandbox without internet yet. Switch No internet off in Settings, Online services to run it."
+    } else {
+        "Not run: \"Strict offline commands\" is on and Web is off, and this computer can't run commands in a sandbox without internet yet. Turn on Web, or switch Strict offline commands off in Settings, Hands."
+    }
+}
+
+/// hands-run.js offlineWay: how this system keeps a command off the internet: "unshare-c" or "unshare" (Linux, its own
+/// empty network as your own user), "sandbox-exec" (Mac), "appcontainer" (Windows), or "" (none here). `probe` runs
+/// a program and says whether it exited 0. BOB_NO_SANDBOX=1 in the computer's environment acts like a system with none.
+pub fn offline_way(platform: &str, env: &std::collections::BTreeMap<String, String>, probe: &dyn Fn(&str, &[&str]) -> bool) -> &'static str {
+    if env.get("BOB_NO_SANDBOX").map(String::as_str) == Some("1") {
+        return "";
+    }
+    match platform {
+        "win32" => "appcontainer",
+        "linux" if probe("unshare", &["--map-current-user", "-n", "true"]) => "unshare-c",
+        "linux" if probe("unshare", &["-rn", "true"]) => "unshare",
+        "darwin" if probe("sandbox-exec", &["-p", MAC_NO_NET, "true"]) => "sandbox-exec",
+        _ => "",
+    }
+}
+
+/// offlineWay on this computer, looked up once.
+fn offline_way_here(m: &crate::Machine) -> &'static str {
+    static WAY: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    if m.env.get("BOB_NO_SANDBOX").map(String::as_str) == Some("1") {
+        return "";
+    }
+    WAY.get_or_init(|| {
+        let probe = |f: &str, a: &[&str]| {
+            let mut c = Command::new(f);
+            c.args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            c.status().is_ok_and(|s| s.success())
+        };
+        offline_way(&m.platform, &m.env, &probe)
+    })
+}
+
+/// hands-run.js offlinePlan: the command wrapped in the sandbox. None when the way needs a program that isn't there.
+pub fn offline_plan(file: &str, argv: &[String], way: &str, exe: &str, cwd: &str) -> Option<(String, Vec<String>)> {
+    let wrap = |f: &str, head: &[&str]| -> (String, Vec<String>) {
+        let mut a: Vec<String> = head.iter().map(|s| s.to_string()).collect();
+        a.push(file.to_string());
+        a.extend(argv.iter().cloned());
+        (f.to_string(), a)
+    };
+    match way {
+        "appcontainer" if !exe.is_empty() => Some(wrap(exe, &["run", cwd, "--"])),
+        "unshare-c" => Some(wrap("unshare", &["--map-current-user", "-n", "--"])),
+        "unshare" => Some(wrap("unshare", &["-rn", "--"])),
+        "sandbox-exec" => Some(wrap("sandbox-exec", &["-p", MAC_NO_NET])),
+        _ => None,
+    }
+}
+
+/// win-offline.js ensureSandbox: the Windows sandbox program (an AppContainer with no network, data/win-offline.cs,
+/// Bob's own), built with the C# compiler that comes with Windows into the data folder the first time it's needed and
+/// again when its source changes. Nothing is downloaded. None when it can't be built here.
+fn ensure_sandbox(data_dir: &Path, m: &crate::Machine) -> Option<PathBuf> {
+    const SRC: &str = include_str!("../../data/win-offline.cs");
+    let bin = data_dir.join("bin");
+    let exe = bin.join("bob-offline.exe");
+    let stamp = bin.join("bob-offline.exe.src");
+    let want = crate::hash::sha256_hex(SRC.as_bytes())[..16].to_string();
+    if exe.exists() && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == want) {
+        return Some(exe);
+    }
+    let win = m.env.get("WINDIR").or_else(|| m.env.get("SystemRoot")).cloned().unwrap_or_else(|| "C:\\Windows".into());
+    let csc = ["Framework64", "Framework"].iter().map(|fw| Path::new(&win).join("Microsoft.NET").join(fw).join("v4.0.30319").join("csc.exe")).find(|p| p.exists())?;
+    std::fs::create_dir_all(&bin).ok()?;
+    let src = bin.join("win-offline.cs");
+    std::fs::write(&src, SRC).ok()?;
+    let mut c = Command::new(csc);
+    c.args(["/nologo", "/optimize+", "/platform:anycpu", "/target:exe"]).arg(format!("/out:{}", js::ps(&exe))).arg(&src).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    if !c.status().is_ok_and(|s| s.success()) || !exe.exists() {
+        return None;
+    }
+    std::fs::write(&stamp, want).ok()?;
+    Some(exe)
+}
+
+/// win-offline.js grantFolder: let the sandbox read (or change) a folder.
+fn grant_folder(exe: &Path, dir: &str, change: bool) -> bool {
+    let mut c = Command::new(exe);
+    c.args(["grant", dir, if change { "change" } else { "read" }]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c.status().is_ok_and(|s| s.success())
 }
 
 /// hands.js saveRun: the run log (hands-runs.json, newest last, the last 50).
@@ -552,5 +736,41 @@ mod tests {
         assert_eq!(launch_plan("/p/a.py", &["x".into()], false), ("python3".to_string(), vec!["/p/a.py".to_string(), "x".to_string()]));
         assert_eq!(launch_plan("git", &["status".into()], false), ("git".to_string(), vec!["status".to_string()]));
         assert_eq!(launch_plan(r"C:\a b\go.bat", &["x".into()], true).1, vec!["/d", "/s", "/c", "\"\"C:\\a b\\go.bat\" x\""]);
+    }
+
+    #[test]
+    fn commands_go_offline_by_the_settings() {
+        assert!(!command_net_off(&json!({})));
+        assert!(command_net_off(&json!({ "noInternet": { "on": true } })));
+        assert!(command_net_off(&json!({ "hands": { "strictOffline": true } })));
+        assert!(!command_net_off(&json!({ "hands": { "strictOffline": true }, "webSearch": true })));
+        assert!(command_net_off(&json!({ "hands": { "strictOffline": true }, "webSearch": true, "noInternet": { "on": true } })));
+    }
+
+    #[test]
+    fn the_sandbox_way_follows_the_system() {
+        let none = std::collections::BTreeMap::new();
+        let yes = |_: &str, _: &[&str]| true;
+        let no = |_: &str, _: &[&str]| false;
+        let old = |_: &str, a: &[&str]| a[0] == "-rn";
+        assert_eq!(offline_way("linux", &none, &yes), "unshare-c");
+        assert_eq!(offline_way("linux", &none, &old), "unshare");
+        assert_eq!(offline_way("linux", &none, &no), "");
+        assert_eq!(offline_way("darwin", &none, &yes), "sandbox-exec");
+        assert_eq!(offline_way("darwin", &none, &no), "");
+        assert_eq!(offline_way("win32", &none, &no), "appcontainer");
+        let off: std::collections::BTreeMap<String, String> = [("BOB_NO_SANDBOX".to_string(), "1".to_string())].into();
+        assert_eq!(offline_way("linux", &off, &yes), "");
+    }
+
+    #[test]
+    fn the_command_is_wrapped_in_the_sandbox() {
+        let a = vec!["x".to_string()];
+        assert_eq!(offline_plan("git", &a, "unshare-c", "", "/w"), Some(("unshare".into(), vec!["--map-current-user".into(), "-n".into(), "--".into(), "git".into(), "x".into()])));
+        assert_eq!(offline_plan("git", &a, "unshare", "", "/w").unwrap().1[..2], ["-rn".to_string(), "--".to_string()]);
+        assert_eq!(offline_plan("git", &a, "sandbox-exec", "", "/w").unwrap().1[1], MAC_NO_NET);
+        assert_eq!(offline_plan("git", &a, "appcontainer", r"C:\d\bob-offline.exe", r"C:\w"), Some((r"C:\d\bob-offline.exe".into(), vec!["run".into(), r"C:\w".into(), "--".into(), "git".into(), "x".into()])));
+        assert_eq!(offline_plan("git", &a, "appcontainer", "", "/w"), None);
+        assert_eq!(offline_plan("git", &a, "", "", "/w"), None);
     }
 }

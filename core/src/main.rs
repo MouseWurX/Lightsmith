@@ -13,6 +13,7 @@
 
 mod plugins;
 mod proxy;
+mod relay;
 mod routes;
 
 use bytes::Bytes;
@@ -164,6 +165,12 @@ async fn serve(opts: Options) -> std::io::Result<()> {
     if opts.rust.iter().any(|g| g == "lab-jobs") {
         if let Some(b) = &rust_brain {
             lightsmith_brain::lab_queue::start_timer(b);
+        }
+    }
+    // While the Rust agent answers /api/events, Node's reminders reach the window through it (relay.rs).
+    if opts.rust.iter().any(|g| g == "agent") {
+        if let Some(b) = &rust_brain {
+            relay::start(b, brain);
         }
     }
     let own_port = opts.own_port;
