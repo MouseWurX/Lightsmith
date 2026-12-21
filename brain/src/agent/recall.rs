@@ -2,13 +2,14 @@
 //! the summary of the chat's older part, the topic notes that fit the message, and, with the setting on, only the
 //! memory lines that fit it (the rest of the memory file stays out of the instructions, bar the [always] lines).
 //!
-//! Matching is by words. Bob matches by meaning when the Memory slot's embedding model is running and falls back to
-//! words otherwise; the embedding side isn't ported, so Lightsmith always takes the words path (unproven in our lab
-//! against the meaning path, as we have yet to test it). Pinned messages and quick notes are refused by check_settings.
+//! Matching is by meaning when the Memory slot's embedding model answers within the turn's wait (meaning.rs), and by
+//! words otherwise (no model, the Gaming session, or a slow first load), as in Bob. Pinned messages and quick notes
+//! are refused by check_settings.
 
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::Arc;
 
 use super::{jsre, Env};
 use crate::housekeeping::norm_name;
@@ -51,7 +52,8 @@ pub struct Line {
     pub text: String,
     pub project: String,
     pub always: bool,
-    key: String,
+    /// recall.js lineKey: what the line's vector is kept under.
+    pub key: String,
 }
 
 /// recall.js factText: what a line says, without the bullet, date and tags.
@@ -75,7 +77,7 @@ pub fn parse_memory(text: &str) -> Vec<Line> {
         .enumerate()
         .map(|(i, raw)| {
             let text = fact_text(raw);
-            Line { i, key: norm_name(&text), project: project_of(raw), always: jsre::test(r"\[always\]", "i", raw), text }
+            Line { i, key: super::meaning::line_key(&norm_name(&text)), project: project_of(raw), always: jsre::test(r"\[always\]", "i", raw), text }
         })
         .collect()
 }
@@ -113,6 +115,12 @@ pub fn active_project(cfg: &Value, text: &str, sticky: &str, topic_project: &str
 /// recall.js pickMemories, by words: the [always] lines, then the best fits (at most 8, about 1,500 characters), in
 /// the file's order.
 pub fn pick_memories(lines: &[Line], text: &str, project: &str) -> Vec<Line> {
+    pick_memories_by(lines, text, project, None, &BTreeMap::new())
+}
+
+/// recall.js pickMemories: a line with a vector is scored by meaning against the message's vector `q` (kept above
+/// 0.55), the rest by words (above 0.34).
+pub fn pick_memories_by(lines: &[Line], text: &str, project: &str, q: Option<&[f64]>, vecs: &BTreeMap<String, Vec<f64>>) -> Vec<Line> {
     let in_bank = |l: &Line| l.project.is_empty() || project.is_empty() || norm_name(&l.project) == norm_name(project);
     let pool: Vec<&Line> = lines.iter().filter(|l| in_bank(l)).collect();
     let always: Vec<&Line> = pool.iter().copied().filter(|l| l.always).collect();
@@ -121,7 +129,11 @@ pub fn pick_memories(lines: &[Line], text: &str, project: &str) -> Vec<Line> {
     let mut scored: Vec<(&Line, f64)> = rest
         .iter()
         .map(|l| {
-            let mut s = overlap(text, &l.text) * 0.9;
+            let v = q.and_then(|q| vecs.get(&l.key).map(|v| (q, v)));
+            let mut s = match v {
+                Some((q, v)) => super::meaning::cosine(q, v),
+                None => overlap(text, &l.text) * 0.9,
+            };
             if !project.is_empty() && !l.project.is_empty() {
                 s += 0.05;
             }
@@ -131,9 +143,10 @@ pub fn pick_memories(lines: &[Line], text: &str, project: &str) -> Vec<Line> {
             if newest.contains(&l.key.as_str()) {
                 s += 0.03;
             }
-            (*l, s)
+            (*l, s, v.is_some())
         })
-        .filter(|(_, s)| *s >= 0.34)
+        .filter(|(_, s, by_meaning)| *s >= if *by_meaning { 0.55 } else { 0.34 })
+        .map(|(l, s, _)| (l, s))
         .collect();
     scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     let mut out: Vec<Line> = Vec::new();
@@ -181,27 +194,43 @@ pub fn tag_line(fact: &str, project: &str) -> String {
     }
 }
 
-/// topics.js Topics.relevant by words: the 3 notes that fit best.
-fn topics_relevant(data_dir: &Path, text: &str) -> Vec<Value> {
-    let topics: Vec<Value> = std::fs::read_to_string(data_dir.join("topics.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|d| d.get("topics").and_then(Value::as_array).cloned()).unwrap_or_default();
+/// topics.js Topics.load: every topic (none when there's no file).
+fn topics_all(data_dir: &Path) -> Vec<Value> {
+    std::fs::read_to_string(data_dir.join("topics.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|d| d.get("topics").and_then(Value::as_array).cloned()).unwrap_or_default()
+}
+
+/// topics.js Topics.relevant: the 3 notes that fit best. With the message's vector `q`, a topic with a fresh vector
+/// is scored by meaning, the rest by words, and the bar is 0.5 instead of 0.35.
+fn topics_relevant(topics: Vec<Value>, text: &str, q: Option<&[f64]>) -> Vec<Value> {
     let s = |t: &Value, k: &str| t.get(k).map(|v| js::string(Some(v))).filter(|v| v != "undefined" && v != "null").unwrap_or_default();
     let mut scored: Vec<(Value, f64)> = topics
         .into_iter()
         .filter(|t| js::truthy(t.get("note")) || js::truthy(t.get("summary")))
         .map(|t| {
             let aliases = t.get("aliases").and_then(Value::as_array).map(|a| a.iter().map(|x| js::string(Some(x))).collect::<Vec<_>>().join(" ")).unwrap_or_default();
-            let sc = overlap(text, &format!("{} {} {} {aliases}", s(&t, "project"), s(&t, "name"), s(&t, "summary"))) * 0.9;
+            let sc = match (q, super::meaning::fresh_vec(&t)) {
+                (Some(q), Some(v)) => super::meaning::cosine(q, &v),
+                _ => overlap(text, &format!("{} {} {} {aliases}", s(&t, "project"), s(&t, "name"), s(&t, "summary"))) * 0.9,
+            };
             (t, sc)
         })
-        .filter(|(_, sc)| *sc >= 0.35)
+        .filter(|(_, sc)| *sc >= if q.is_some() { 0.5 } else { 0.35 })
         .collect();
     scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     scored.into_iter().take(3).map(|(t, _)| t).collect()
 }
 
-/// brain-chats.js recall: the chat's summary, the topic notes and (with recall on) the memory lines that fit.
-/// `sticky` is brain.memProject: the project each chat was last on by name.
+/// brain-chats.js recall by words only (no embedding model).
 pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String, String>) -> String {
+    recall_by(env, session, text, sticky, None).0
+}
+
+/// brain-chats.js recall: the chat's summary, the topic notes and (with recall on) the memory lines that fit.
+/// `sticky` is brain.memProject: the project each chat was last on by name. `embed` is the Memory slot's embedding
+/// model when one is here: the message is embedded (at most 1.5 s) when there are topics or recall is on and the
+/// model is in use anyway (meaning.rs `wanted`). Also gives the message's vector (brain.recallVec), for the other
+/// matches of the turn.
+pub fn recall_by(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String, String>, embed: Option<Arc<super::meaning::Embed>>) -> (String, Option<Vec<f64>>) {
     let mut parts: Vec<String> = Vec::new();
     let sessions = env.home.data_dir.join("sessions");
     if !session.is_empty() {
@@ -211,7 +240,13 @@ pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String,
             parts.push(format!("Earlier in this chat (summed up): {}", js::string(Some(s))));
         }
     }
-    let notes = topics_relevant(&env.home.data_dir, text);
+    let want = embed.is_some() && super::meaning::wanted(&env.cfg);
+    let topics = topics_all(&env.home.data_dir);
+    let mut q: Option<Vec<f64>> = None;
+    if want && (!topics.is_empty() || recall_on(&env.cfg)) {
+        q = super::meaning::query_vec(&env.cfg, embed.clone().unwrap(), text);
+    }
+    let notes = if topics.is_empty() { Vec::new() } else { topics_relevant(topics, text, q.as_deref()) };
     let topic_project = notes.first().and_then(|t| t.get("project")).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
     if !notes.is_empty() {
         let lines: Vec<String> = notes
@@ -241,7 +276,18 @@ pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String,
             if !session.is_empty() && why == "named" {
                 sticky.insert(session.to_string(), project.clone());
             }
-            let fresh: Vec<Line> = pick_memories(&lines, text, &project).into_iter().filter(|l| !l.always).collect();
+            let model = super::meaning::embed_model(&env.cfg);
+            let vecs = if q.is_some() { super::meaning::memory_vectors(&env.home.data_dir, &super::meaning::vec_key(&model)) } else { BTreeMap::new() };
+            let fresh: Vec<Line> = pick_memories_by(&lines, text, &project, q.as_deref(), &vecs).into_iter().filter(|l| !l.always).collect();
+            // Lines with no vector yet get one in the background (Bob's idle housekeeping does it), so the next
+            // message is matched by meaning.
+            if let (true, Some(e)) = (want, embed.clone()) {
+                if lines.iter().any(|l| !vecs.contains_key(&l.key)) {
+                    let rows: Vec<(String, String, String)> = lines.iter().map(|l| (l.key.clone(), l.project.clone(), l.text.clone())).collect();
+                    let dir = env.home.data_dir.clone();
+                    let _ = std::thread::Builder::new().name("memory-vectors".into()).spawn(move || super::meaning::fill_memory(&dir, &model, &rows, e.as_ref()));
+                }
+            }
             let user = env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the user");
             let mem = recall_text(&fresh, &project, user);
             if !mem.is_empty() {
@@ -249,7 +295,7 @@ pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String,
             }
         }
     }
-    parts.join("\n\n")
+    (parts.join("\n\n"), q)
 }
 
 #[cfg(test)]
@@ -270,5 +316,25 @@ mod tests {
         let on = pick_memories(&lines, "Which spaces or tabs does the garden app use", "Garden App");
         assert!(on.iter().any(|l| l.project == "Garden App") && !on.iter().any(|l| l.project == "Shop"));
         assert_eq!(tag_line("x", "[Shop]"), "x [project: Shop]");
+    }
+
+    /// recall.js pickMemories by meaning: a line with a vector is kept only above 0.55, whatever its words; lines
+    /// with none are matched by words. Scores worked out with Bob's pickMemories on the same vectors.
+    #[test]
+    fn lines_with_vectors_are_matched_by_meaning() {
+        let text = "- Sam likes green tea (2026-01-02)\n- The boiler service is due in March (2026-02-01)\n- Plant the peas in April\n";
+        let lines = parse_memory(text);
+        let mut vecs = BTreeMap::new();
+        vecs.insert(lines[0].key.clone(), vec![1.0, 0.0]);
+        vecs.insert(lines[1].key.clone(), vec![0.0, 1.0]);
+        // "hot drinks" shares no word with the tea line, but means it; the boiler line shares words but not meaning.
+        let got = pick_memories_by(&lines, "the boiler service hot drinks", "", Some(&[0.9, 0.1]), &vecs);
+        assert_eq!(got.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["Sam likes green tea"]);
+        let words = pick_memories_by(&lines, "the boiler service hot drinks", "", None, &vecs);
+        assert_eq!(words.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["The boiler service is due in March"]);
+        let topics = vec![json!({ "name": "Tea", "summary": "drinks", "note": "n", "vec": [1.0, 0.0], "vp": 1 }), json!({ "name": "Boiler service", "summary": "boiler", "note": "m", "vec": [0.0, 1.0] })];
+        let picked = topics_relevant(topics.clone(), "boiler service", Some(&[1.0, 0.0]));
+        assert_eq!(picked.iter().map(|t| t["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Tea", "Boiler service"], "an old vector (no vp) is matched by words");
+        assert_eq!(topics_relevant(topics, "boiler service", None).len(), 1);
     }
 }

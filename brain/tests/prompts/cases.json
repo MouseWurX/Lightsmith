@@ -6457,6 +6457,66 @@
           "content": "Line 2 should be `return a + b;`. I can make that edit once you say so."
         }
       ]
+    },
+    "pick-session": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Write a one-page plan for the garden club budget",
+          "effort": "low"
+        },
+        {
+          "follow": true
+        },
+        {
+          "text": "Thanks. Can you also list the costs?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_s",
+              "name": "pick_session",
+              "arguments": {
+                "session": "office",
+                "why": "for the plan"
+              }
+            },
+            {
+              "id": "call_l",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Garden club budget plan: seeds 40, tools 60, hall 100."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "pick_session",
+              "arguments": {
+                "session": "art",
+                "why": "for a chart"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Costs: seeds 40, tools 60, hall 100. Total 200."
+        }
+      ]
     }
   }
 }

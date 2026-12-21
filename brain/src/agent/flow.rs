@@ -45,6 +45,15 @@ pub fn low_ctx(cfg: &Value) -> u64 {
     cfg.pointer("/sessionCtx/normal").and_then(Value::as_u64).filter(|n| crate::status::CTX_CHOICES.contains(&(*n as i64))).unwrap_or(LOW_CTX)
 }
 
+/// The chat memory a Low step loads the brain with in the session now (sessions.js sessionCtx): Normal's Size, or the
+/// session's own (Office 64K, Coding the engine's default).
+pub fn session_low_ctx(cfg: &Value) -> Option<u64> {
+    if crate::status::current_session(cfg)["id"] == "normal" {
+        return Some(low_ctx(cfg));
+    }
+    crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok())
+}
+
 /// The chat brain's size: a size picked for it by hand (picked_ctx), else what `status::model_for` gives the main
 /// brain, else LOW_CTX.
 pub fn chat_ctx(cfg: &Value) -> u64 {
@@ -285,6 +294,15 @@ pub trait Driver {
     /// The steps that finished before the job carried on (job.before).
     fn before(&self) -> Vec<Value> {
         Vec::new()
+    }
+    /// The session this job just switched to, when it runs again after pick_session (job.switchedTo).
+    fn switched_to(&self) -> Option<String> {
+        None
+    }
+    /// The session pick_session asked for this turn, and why (ctx.switchTo): the rest of the round waits and the turn
+    /// ends, to run again in the new session.
+    fn switch_to(&self) -> Option<(String, String)> {
+        None
     }
     /// The chat memory a request to `model` sends as max_tokens (llamacpp.js post: engine.currentCtx when the engine
     /// holds that brain). `asked` is the memory this step loads it with, if any: a brain already held keeps the memory
@@ -779,13 +797,20 @@ impl Turn<'_> {
     /// (job.soloStep), `left` what is left of a Max job's budget (job.soloLeft). Returns nothing; the replies and tool
     /// results are in self.msgs.
     fn run_on(&mut self, note: &str, phase: Phase, no_tools: bool, left: Option<usize>) -> Built<bool> {
-        let again = self.ran && self.msgs.iter().rev().find(|m| m["role"] == "user").is_some_and(|u| hats_text(u).starts_with(&self.text));
+        let last_is_ask = self.msgs.iter().rev().find(|m| m["role"] == "user").is_some_and(|u| hats_text(u).starts_with(&self.text));
+        // 1.5.41: run again after a session switch: the user's message is in the chat once already, so the brain gets
+        // only the hidden note (auto_session.rs switched_note).
+        let switched = if self.ran { None } else { self.driver.switched_to().filter(|_| last_is_ask) };
+        let again = (self.ran || switched.is_some()) && last_is_ask;
         if self.ran && !again {
             return unsupported("a later part of the job whose ask is no longer the chat's last message");
         }
         self.ran = true;
         self.driver.new_run();
-        if again {
+        if let Some(id) = &switched {
+            let n = super::auto_session::switched_note(id);
+            self.msgs.push(hidden(&if note.is_empty() { n } else { format!("{n}\n\n{note}") }));
+        } else if again {
             self.msgs.push(hidden(note));
         } else {
             prompt::settle_old(&mut self.msgs);
@@ -888,7 +913,7 @@ impl Turn<'_> {
         let model = self.model()?;
         let family = family_of(&model);
         let (think, asked_ctx) = match self.effort {
-            Effort::Low => (Think::Off, Some(low_ctx(&env.cfg))),
+            Effort::Low => (Think::Off, session_low_ctx(&env.cfg)),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
@@ -896,7 +921,14 @@ impl Turn<'_> {
         // brain-asking.js: a size picked for this brain wins, for every step on it.
         let asked_ctx = picked_ctx(&env.cfg, &model).or(asked_ctx);
         ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
-        let state = prompt::real_state(env, &model, "Normal", 0);
+        // The groups the message means (meaning.rs), on the turn's first run only, while tools are offered.
+        if !again && !ctx.no_tools {
+            let fresh = ctx.groups.as_mut().unwrap().add_meaning(&env.meaning_groups);
+            if !fresh.is_empty() {
+                crate::logbook::log(&env.cfg, "toolbox", &format!("added by meaning: {}", fresh.join(", ")));
+            }
+        }
+        let state = prompt::real_state(env, &model, crate::status::current_session(&env.cfg)["label"].as_str().unwrap_or("Normal"), 0);
         let turn_time = self.clock.text()?;
         let mut base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
         // Skills (Lightsmith's own, off by default): the chat's own skill rides in the turn note, which sits just before
@@ -1515,11 +1547,17 @@ impl Turn<'_> {
         }
         let (mut ran, mut fresh, mut failed) = (0, 0, 0);
         let mut ended = false;
+        let mut switching: Option<(String, String)> = None;
         for (i, call) in calls.iter().enumerate() {
             let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
             let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
             if self.driver.stopped() {
                 self.msgs.push(json!({ "role": "tool", "tool_name": name, "content": "(Not run: Stop was pressed.)" }));
+                continue;
+            }
+            // 1.5.41: once a new session is picked, the rest of this round waits for it (the job runs again there).
+            if switching.is_some() {
+                self.msgs.push(tool_message(call, "(Not done yet: you are switching session first.)", None));
                 continue;
             }
             if ctx.repeat_stop {
@@ -1676,6 +1714,16 @@ impl Turn<'_> {
             }
             let ok = if call.get("bounce").is_some() { Some(false) } else { ok };
             self.msgs.push(tool_message(call, &text, ok));
+            // pick_session picked a session: the turn ends here and the job runs again in it (live.rs run_job).
+            if switching.is_none() && ran_it {
+                if let Some((id, why)) = self.driver.switch_to() {
+                    if !ended {
+                        ended = true;
+                        self.driver.event(json!({ "type": "announce", "text": super::auto_session::switch_line(&id, &why, "bob") }));
+                    }
+                    switching = Some((id, why));
+                }
+            }
         }
         // Jobs, Remember a "no": after the round's results, so it lasts the whole chat.
         for content in std::mem::take(&mut ctx.noes) {
@@ -1709,6 +1757,11 @@ impl Turn<'_> {
                 self.msgs.push(hidden(&guards::wrap_note(why, &who)));
                 self.driver.event(json!({ "type": "announce", "text": guards::loud_line(why) }));
             }
+        }
+        if let Some((id, why)) = switching {
+            // 1.5.41: the turn ends here; the job's end changes the session and puts it back at the front of the line.
+            self.msgs.push(json!({ "role": "assistant", "content": super::auto_session::switch_line(&id, &why, "bob") }));
+            return Ok(Next::Done);
         }
         if ended {
             // The hat's answer was already shown: it stays in the chat as the answer, and what the hat did rides on

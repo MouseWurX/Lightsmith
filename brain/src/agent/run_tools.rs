@@ -125,6 +125,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
+        "pick_session" => format!("session: {}", tpl(args.get("session"))),
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "calculate" => super::calc::summary(args),

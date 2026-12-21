@@ -37,6 +37,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
+    ("pick-session", "a session switch ends the turn, saves the new session and runs the job again: the live desk's work (brain-turns.js)"),
     ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
     ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
@@ -468,9 +469,10 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
     slots["models"]["eyes"] = Value::from("gemma4:e4b");
     assert_eq!(run(&env(slots), "Hello Bob"), Err("not ported yet: a brain in the eyes slot".into()));
+    // Tool groups matched by meaning (meaning.rs) are added to the turn's groups, no longer refused.
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
-    assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
+    assert_eq!(run(&meaning, "Hello Bob"), Ok(1));
     let _ = std::fs::remove_dir_all(&root);
 }
 

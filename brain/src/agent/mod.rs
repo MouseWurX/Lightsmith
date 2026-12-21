@@ -34,6 +34,8 @@ pub mod lab_tools;
 pub mod live;
 pub mod tool_learn;
 pub mod howtos;
+pub mod auto_session;
+pub mod meaning;
 pub mod prompt;
 pub mod remote;
 pub mod request;

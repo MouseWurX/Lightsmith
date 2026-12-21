@@ -141,6 +141,8 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
+            // auto_session.rs switch_line: a session switch line has no session icon in front.
+            (r"(?m)^(?:\x{2615}|\x{1F3A8}|\x{1F6E0}|\x{1F4CA}|\x{1F3AE}) ((?:Switching to the|Back to the|Something's using the graphics card)[^\n]*? session)", "$1"),
         ].into_iter().map(|(p, r)| (regex::Regex::new(p).expect("line pattern"), r)).collect()
     })
 }
@@ -202,21 +204,6 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                     }
                 }
                 o = n;
-            }
-            // Sessions aren't ported (tools.rs tool_set): a request Bob sent a brain family that gets pick_session goes
-            // without it, and without its line in the system prompt.
-            if o.get("tools").and_then(Value::as_array).is_some_and(|t| t.iter().any(|x| x.pointer("/function/name") == Some(&Value::from("pick_session")))) {
-                if let Some(t) = o.get_mut("tools").and_then(Value::as_array_mut) {
-                    t.retain(|x| x.pointer("/function/name").and_then(Value::as_str) != Some("pick_session"));
-                }
-                if let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") {
-                    let text = sys["content"].as_str().unwrap_or("").to_string();
-                    let text = match (text.find(SESSION_LINE_START), text.find(SESSION_LINE_END)) {
-                        (Some(a), Some(b)) if b > a => format!("{}{}", &text[..a], &text[b + SESSION_LINE_END.len()..]),
-                        _ => text,
-                    };
-                    sys["content"] = Value::String(text);
-                }
             }
             // Learn how-tos is on by default in Lightsmith and off in Bob (howtos.rs on): a request Bob sent with the
             // how-tos group neither added nor named gets it named, where Lightsmith's toolbox puts it.
@@ -289,10 +276,6 @@ fn with_howtos_named(o: &mut serde_json::Map<String, serde_json::Value>) {
     };
     sys["content"] = Value::String(format!("{}{body}{}", &text[..body_at], &text[b..]));
 }
-
-/// auto-session.js autoSessionPrompt, which Lightsmith leaves out until sessions are ported.
-const SESSION_LINE_START: &str = "\n\nYou pick your own session (pick_session).";
-const SESSION_LINE_END: &str = "small talk and quick questions stay put.";
 
 /// Where the Web search switch lives in Lightsmith's settings (Bob's said "Settings, How Bob works").
 pub const WEB_PLACE: &str = "Settings, Tools";

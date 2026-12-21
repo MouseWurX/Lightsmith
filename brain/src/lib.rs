@@ -324,6 +324,8 @@ impl Brain {
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
+            agent::auto_session::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();

@@ -225,15 +225,14 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     } else {
         prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
     }
-    // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
-    // ask_specialist (Qwen and GPT-OSS), so its lines go; every family hides pick_session for now, so no session line.
+    // A family's hidden tools are never named to it (tool-sets.js): Qwen and GPT-OSS hide ask_specialist, so its lines
+    // go; Qwen hides pick_session, so it gets no session line (auto-session.js autoSessionPrompt, front desk only).
     if let Some(groups) = desk {
         if groups.hides("ask_specialist") {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
         }
-        // Every family hides pick_session in Lightsmith until sessions are ported (tools.rs tool_set), so no session line.
         if !groups.hides("pick_session") {
-            return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
+            prompt += &super::auto_session::prompt_line(cfg);
         }
     }
     // plan.js planPrompt: front desk only, and nothing while Plan before big jobs is off.
