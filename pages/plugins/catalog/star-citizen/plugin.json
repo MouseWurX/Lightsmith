@@ -1,7 +1,7 @@
 {
   "id": "star-citizen",
   "name": "TACCO for Star Citizen",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "permissions": [
     "files"
   ],
@@ -9,8 +9,9 @@
     "pages/copilot.json"
   ],
   "knowledge": [
-    "knowledge/ships.jsonl"
+    "knowledge/ships.jsonl",
+    "knowledge/mining.jsonl"
   ],
-  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
-  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship numbers from the Star Citizen Wiki API."
+  "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
+  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout as CIG's Star Citizen SDK documents it for 5.0 (facts only, none of its code). Ship numbers from the Star Citizen Wiki API. Ore RS values as MrKraken's StarStrings lists them (downloaded, not included)."
 }

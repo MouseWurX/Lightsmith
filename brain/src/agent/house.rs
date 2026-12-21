@@ -18,6 +18,12 @@ pub const PROMPT: &[(&str, &str)] = &[
 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
+    // run_tools.rs discord_mod: plain words for where Keep order is.
+    ("Keep order is off. It's in Settings, Agents, Discord, Keep order.", "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order."),
+    // receipts.rs: the Receipt tracker's place in Lightsmith's Settings, and plain words.
+    ("The spending sheet is off. It's in Settings, \u{1F5D3} Everyday helpers: \"Receipt tracker\".", "The spending sheet is off. It can be turned on in Settings, Everyday helpers, Receipt tracker."),
+    ("Bob's locked box isn't open, so the sheet wasn't saved (it's never kept plain).", "The encrypted store isn't open, so the sheet wasn't saved (it is never kept unencrypted)."),
+    ("Tell {{USER}} what you added, so they can fix it in Settings if you misread it.", "Tell the user what you added, so they can fix it in Settings if it was misread."),
     // hand-off-promise.js HAND_OFF_LINE (guards.rs hand_off_line): no hand sign, "this computer".
     ("\n\n\u{270B} Correction: I haven't done any of that", "\n\nCorrection: I haven't done any of that"),
     ("is off, so I have no way to do it on this replicant matrix. Press **Switch it on**", "is off, so I have no way to do it on this computer. Press **Switch it on**"),

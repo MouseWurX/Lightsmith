@@ -3,8 +3,8 @@
 //!
 //! The game takes these only when `server.game.telemetry.trigger.actions.enabled = 1` is in user.cfg (Voice commands
 //! adds it) and only for actions it lists as triggerable. Request: `action_name` (1, string). Reply: `status` (1) and
-//! `message` (2). From the sc-telemetry project's notes on a PTU 5.0 build; unproven in our lab, as we have yet to
-//! test.
+//! `message` (2), as Cloud Imperium's Star Citizen SDK documents them for game 5.0 (api.proto), which also asks for
+//! the telemetry passphrase on every call. Unproven in our lab, as we have yet to test.
 use super::client::Framer;
 use super::pb::{self, Val};
 use bytes::Bytes;
@@ -55,8 +55,8 @@ pub fn reply(m: &[u8]) -> Result<(), String> {
     status(code, &msg)
 }
 
-/// Sends one action to the game at `addr` ("127.0.0.1:2942").
-pub fn trigger(addr: &str, name: &str) -> Result<(), String> {
+/// Sends one action to the game at `addr` ("127.0.0.1:2942"), with the telemetry passphrase when there is one.
+pub fn trigger(addr: &str, pass: Option<&str>, name: &str) -> Result<(), String> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_io().enable_time().build().map_err(|e| format!("couldn't start ({e})"))?;
     rt.block_on(async {
         let tcp = match tokio::time::timeout(CONNECT, tokio::net::TcpStream::connect(addr)).await {
@@ -68,16 +68,14 @@ pub fn trigger(addr: &str, name: &str) -> Result<(), String> {
             .map_err(|_| "the game didn't finish connecting".to_string())?
             .map_err(|e| format!("couldn't connect to the game ({e})"))?;
         let driver = tokio::spawn(async move { let _ = conn.await; });
-        let r = call(addr, client, name).await;
+        let r = call(addr, pass, client, name).await;
         driver.abort();
         r
     })
 }
 
-async fn call(addr: &str, client: h2::client::SendRequest<Bytes>, name: &str) -> Result<(), String> {
-    let req = http::Request::builder().method("POST").uri(format!("http://{addr}{PATH}"))
-        .header("content-type", "application/grpc").header("te", "trailers").header("user-agent", "lightsmith-tacco")
-        .body(()).map_err(|e| e.to_string())?;
+async fn call(addr: &str, pass: Option<&str>, client: h2::client::SendRequest<Bytes>, name: &str) -> Result<(), String> {
+    let req = super::client::request(addr, PATH, pass)?;
     let mut client = client.ready().await.map_err(|e| format!("the game refused ({e})"))?;
     let (resp, mut send) = client.send_request(req, false).map_err(|e| format!("the game refused ({e})"))?;
     let m = request(name);
@@ -112,6 +110,7 @@ fn refused(code: &str) -> String {
     match code {
         "12" => "this game version doesn't take actions from outside".into(),
         "7" | "9" => "game actions are off in user.cfg; turn on Voice commands and restart the game".into(),
+        "16" | "8" | "14" => super::client::status_words(code, ""),
         c => format!("the game refused (gRPC status {c})"),
     }
 }
@@ -126,16 +125,19 @@ mod tests {
         let mut ok = Vec::new();
         ok.extend_from_slice(&[0x08, 0x01]);
         let (addr, game) = fake_game(vec![ok], "0");
-        assert_eq!(trigger(&addr, "v_set_mining_mode"), Ok(()));
+        assert_eq!(trigger(&addr, None, "v_set_mining_mode"), Ok(()));
         assert_eq!(game.join().unwrap().as_deref(), Some(format!("{PATH} application/grpc").as_str()));
         let mut inactive = vec![0x08, 0x03, 0x12, 0x02];
         inactive.extend_from_slice(b"no");
         let (addr, game) = fake_game(vec![inactive], "0");
-        assert!(trigger(&addr, "v_set_mining_mode").unwrap_err().contains("pilot's seat"));
+        assert!(trigger(&addr, None, "v_set_mining_mode").unwrap_err().contains("pilot's seat"));
         game.join().unwrap();
         let (addr, game) = fake_game(vec![], "12");
-        assert!(trigger(&addr, "v_lights_on").unwrap_err().contains("doesn't take actions"));
+        assert!(trigger(&addr, None, "v_lights_on").unwrap_err().contains("doesn't take actions"));
         game.join().unwrap();
+        let (addr, game) = fake_game(vec![], "16");
+        assert!(trigger(&addr, Some("old"), "v_lights_on").unwrap_err().contains("passphrase"));
+        assert!(game.join().unwrap().unwrap().ends_with("Bearer old"));
     }
 
     #[test]

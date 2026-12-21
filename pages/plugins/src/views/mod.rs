@@ -7,11 +7,12 @@ pub mod adventure;
 pub mod automations;
 pub mod copilot;
 pub mod everyday;
+pub mod gamemacros;
 pub mod games;
 pub mod journey;
 
 /// Views this Lightsmith can draw.
-pub const KNOWN: &[&str] = &["games", "adventure", "journey", "sc-copilot", "everyday", "automations"];
+pub const KNOWN: &[&str] = &["games", "adventure", "journey", "sc-copilot", "everyday", "automations", "game-macros"];
 
 pub fn make(spec: PageSpec) -> Box<dyn Page> {
     match spec.view.as_str() {
@@ -21,6 +22,7 @@ pub fn make(spec: PageSpec) -> Box<dyn Page> {
         "sc-copilot" => Box::new(copilot::CopilotView::new(spec)),
         "everyday" => Box::new(everyday::EverydayView::new(spec)),
         "automations" => Box::new(automations::AutomationsView::new(spec)),
+        "game-macros" => Box::new(gamemacros::GameMacrosView::new(spec)),
         _ => Box::new(Unknown(spec)),
     }
 }

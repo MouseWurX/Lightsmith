@@ -1573,7 +1573,8 @@ impl Turn<'_> {
             if ctx.no_tools {
                 c["bounce"] = json!("(Not run: no tools are offered for this step. Answer with what you have.)");
             } else if groups.group_of(&name).is_none() {
-                return unsupported(format!("a call to {name}, which this job can't be offered (brain.js NOT_OFFERED)"));
+                // tool-kinds.js NOT_OFFERED: a tool in no group this job has goes back unrun.
+                c["bounce"] = json!(format!("(Not run: {name} isn't offered here. Use one of the tools you were given.)"));
             }
         }
         self.msgs[last]["tool_calls"] = Value::Array(calls);
