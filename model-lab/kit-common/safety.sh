@@ -232,3 +232,7 @@ kc_job_saved() {
   echo "$(date -u +%FT%TZ) $id" >> "$out/jobs-saved.txt"
   date -u +%FT%TZ > "$out.ready"
 }
+# Dec 20 (owner): every GGUF that goes to Hugging Face carries a standard quant type in its name (Q4_K_M, IQ2_XXS, Q8_0,
+# MXFP4 ...), our own tags beside it, or the repo page can't tell the quant variants. Call before each upload:
+#   kc_hf_name_ok FILE... || stop      (prints each bad name; imatrix files pass). From Bob PR 511.
+kc_hf_name_ok() { python3 "$(dirname "${BASH_SOURCE[0]}")/hf_names.py" check "${@##*/}"; }
