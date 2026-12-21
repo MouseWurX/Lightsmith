@@ -47,6 +47,7 @@ pub mod live;
 pub mod mail_manage;
 pub mod mail_read;
 pub mod mail_safe;
+pub mod maestro_comfy;
 pub mod making;
 pub mod pictures;
 pub mod prompt;

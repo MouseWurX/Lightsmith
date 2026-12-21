@@ -6,11 +6,10 @@
 // audio workshop's private Python (audio.js makeAudio). Before any of them starts, the chat brain lets go of the
 // graphics card (the engine launcher's unload, handoff.js Gate needCard); it loads again for the next reply.
 //
-// Not ported (each refuses by name, so nothing quietly does something else): pictures through ComfyUI or Maestro,
-// reference pictures from the shelf or attached to the message (the "Send pictures to the brain" work), saving what
-// was made as another file type (Save as), and the picture-edit model waiting in the model shop's slots.
+// Pictures and clips through Maestro, and pictures through a ComfyUI workflow, are maestro_comfy.rs; a copy in another
+// file type (Save as) is save_as.rs.
 
-use super::{unsupported, Built, Env};
+use super::{Built, Env};
 use crate::js::{self, get, truthy};
 use crate::painter::{self, Ask};
 use crate::painter_run::{self, Way};
@@ -515,17 +514,16 @@ fn make_image(mk: &Mk, args: &Value) -> Built<Made> {
     }
     let maestro = |k: &str| js::at(cfg, &["maestro", "enabled"]).is_some_and(|v| truthy(Some(v))) && js::at(cfg, &["maestro", k]).is_some_and(|v| truthy(Some(v)));
     if maestro("image") && js::at(cfg, &["painter", "engine"]).and_then(Value::as_str) == Some("maestro") {
-        return unsupported("pictures through Maestro (maestro.js maestroMake)");
+        let size = json!({ "prompt": prompt, "width": width, "height": height });
+        return Ok(super::maestro_comfy::via_maestro(mk, "image", &size).unwrap_or_else(|e| Made::Done(Err(e))));
     }
     if painter::painting_available(cfg, "image") {
         return paint_own(mk, "image", &Ask { prompt, width, height, ..Default::default() });
     }
-    let comfy = cfg.get("comfy").cloned().unwrap_or(json!({}));
-    let wf = js::string_or_empty(get(&comfy, "workflowFile"));
-    if !truthy(get(&comfy, "url")) || wf.is_empty() || !Path::new(&wf).exists() {
+    if !super::maestro_comfy::comfy_ready(cfg) {
         return Ok(Made::Offer("pictures"));
     }
-    unsupported("pictures through a ComfyUI workflow (comfy.workflowFile)")
+    Ok(super::maestro_comfy::via_comfy(mk, &prompt, width, height).unwrap_or_else(|e| Made::Done(Err(e))))
 }
 
 /// tools.js make_video run, through brain-making.js makeVideo.
@@ -536,7 +534,7 @@ fn make_video(mk: &Mk, args: &Value) -> Built<Made> {
         Err(e) => return Ok(Made::Done(Err(e))),
     };
     if js::at(cfg, &["maestro", "enabled"]).is_some_and(|v| truthy(Some(v))) && js::at(cfg, &["maestro", "video"]).is_some_and(|v| truthy(Some(v))) {
-        return unsupported("clips through Maestro (maestro.js maestroMake)");
+        return Ok(super::maestro_comfy::via_maestro(mk, "video", args).unwrap_or_else(|e| Made::Done(Err(e))));
     }
     if !painter::painting_available(cfg, "video") {
         return Ok(Made::Offer("video"));
@@ -615,6 +613,11 @@ fn paint_own(mk: &Mk, kind: &str, ask: &Ask) -> Built<Made> {
     }
     (mk.state)("thinking", "");
     Ok(Made::Done(Ok(format!("{}, saved as {file}. The user can see it in the chat.", if video { "Made a clip" } else { "Painted a picture" }))))
+}
+
+/// emit_made for Maestro and ComfyUI (maestro_comfy.rs).
+pub(crate) fn emit_made_pub(mk: &Mk, ev: Value) -> Built<()> {
+    emit_made(mk, ev)
 }
 
 /// brain-run-on.js emitMade: a picture, clip or sound goes on the Made by Bob list as it is announced.
