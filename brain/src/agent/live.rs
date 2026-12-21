@@ -2450,6 +2450,8 @@ struct PlanState {
     nudged: bool,
     declined: bool,
     steps: usize,
+    /// The change typed on the last plan card (ctx.planChange).
+    change: String,
 }
 
 /// plan.js BIG_TOOLS: a clip, a song or a cloud helper is a big job on its own.
@@ -2831,6 +2833,7 @@ impl Live<'_> {
         let picks = self.picks.borrow_mut().take();
         if !note.is_empty() {
             self.plan.nudged = true;
+            self.plan.change = js::slice(&note, 500);
             return Ok(Some(format!("{who} wants a change before you start: \"{note}\". Nothing has been done. Make a new plan with that change and call show_plan again (or ask one short question if the change isn't clear).")));
         }
         if !answer.allowed() {
@@ -3686,6 +3689,23 @@ impl Driver for Live<'_> {
             })
             .collect();
         Ok(self.show_plan(&env, "", "", &steps, true)?.map(|said| format!("(Not done: {said})")))
+    }
+
+    /// solo-effort.js card through plan.js showPlan: Max's checked plan, one line a step, on the plan card.
+    fn solo_plan_card(&mut self, steps: &[String]) -> Built<flow::PlanPick> {
+        let Some(env) = self.env.clone() else { return Ok(flow::PlanPick::Go) };
+        self.plan.shown = false;
+        self.plan.declined = false;
+        self.plan.change.clear();
+        let steps: Vec<(String, Value, String)> = steps.iter().map(|s| (String::new(), Value::Null, s.clone())).collect();
+        self.show_plan(&env, "", "", &steps, false)?;
+        Ok(if self.plan.shown {
+            flow::PlanPick::Go
+        } else if !self.plan.change.is_empty() {
+            flow::PlanPick::Change(self.plan.change.clone())
+        } else {
+            flow::PlanPick::No
+        })
     }
 
     fn together(&mut self, calls: &[Value]) -> Built<()> {

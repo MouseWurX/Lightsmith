@@ -205,6 +205,15 @@ pub struct Ran {
     pub ends_turn: bool,
 }
 
+/// The answer on Max's plan card (solo-effort.js card: { go }, { no } or { change }).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanPick {
+    Go,
+    No,
+    /// The change typed on the card.
+    Change(String),
+}
+
 /// Where the answers and tool results of a turn come from.
 pub trait Driver {
     /// The model's answer to one request (`body`, exactly as sent), as Bob keeps it in the chat: content, and calls
@@ -224,6 +233,11 @@ pub trait Driver {
     /// plan.js planGate: Some(text) holds every call of the reply (each gets the text back).
     fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
         Ok(None)
+    }
+    /// solo-effort.js card: with "Plan before big jobs" on, Max's checked plan goes on the plan card and waits for the
+    /// answer. Go ahead when no card can be shown here (Node: no ctx to show it in).
+    fn solo_plan_card(&mut self, _steps: &[String]) -> Built<PlanPick> {
+        Ok(PlanPick::Go)
     }
     /// hand-off-promise.js: the Switch it on card for a Hand that is off (brain-setup-offers.js offerSetup, quiet).
     /// The switch's name when a card went up.
@@ -413,6 +427,11 @@ pub struct Turn<'a> {
     pic_note: String,
     /// The message asks to change a picture attached now or one from a moment ago (ctx.wantsEdit).
     wants_edit: bool,
+    /// The coding copy's research, plan and do steps ran this turn (moot.js phasedWork, ctx.phased): it doesn't run them
+    /// again for a later job of the same turn.
+    phased: bool,
+    /// The reviewer's checks of the research and the plan (ctx.mootRounds), for the second look's minutes.
+    moot_gates: Vec<MootRound>,
 }
 
 /// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
@@ -680,7 +699,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new() };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -2009,15 +2028,13 @@ impl Turn<'_> {
     fn run_hat(&mut self, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
         let Some(h) = prompt::Hat::from_id(hat) else { return Ok(format!("Error: Unknown hat {hat}.")) };
         let cfg = &self.env.cfg;
-        if h == prompt::Hat::Painter {
-            return unsupported("the painter hat (its picture tools)");
-        }
         // The research helper only has web tools: with Web search off there's nothing for it to do (web.js WEB_OFF).
         if h == prompt::Hat::Scout && !run_tools::web_on(cfg) {
             return Ok(WEB_OFF.into());
         }
-        if h == prompt::Hat::Tinker && !self.solo && self.effort == Effort::Extreme {
-            return unsupported("Max effort's research, plan and do steps for code (moot.js phasedWork)");
+        // Max effort (not on one brain): coding goes research, check, plan, check, do it (moot.js phasedWork).
+        if h == prompt::Hat::Tinker && !self.phased && !self.solo && self.effort == Effort::Extreme {
+            return self.phased_work(ctx, hat, task);
         }
         let slot = |k: &str| cfg.pointer(&format!("/models/{k}")).and_then(Value::as_str).filter(|m| !m.is_empty()).map(str::to_string);
         let one = js::truthy(cfg.get("oneBrain")) || self.solo;
@@ -2040,6 +2057,29 @@ impl Turn<'_> {
         let (text, notes) = self.wear_hat(h, task, &model, think, asked, HatLimit::default())?;
         // The return trip (brain-hats.js ctx.hatNotes): the chat learns what the copy did.
         ctx.hat_notes = notes;
+        Ok(text)
+    }
+
+    /// moot.js phasedWork: the coding copy works in three phases, research, plan and do it, and the reviewer checks the
+    /// research and the plan before anything changes. Returns what the last phase wrote.
+    fn phased_work(&mut self, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
+        self.phased = true;
+        let rev = hats::reviewer_name(self.env)?;
+        self.say("**Research:**\n\n");
+        let research = self.run_hat(ctx, hat, &hats::phase_task("research", task, "", ""))?;
+        let n1 = self.phase_gate(&rev, "research", &research)?;
+        self.say("\n\n---\n**Plan:**\n\n");
+        let plan = self.run_hat(ctx, hat, &hats::phase_task("plan", task, &research, &n1))?;
+        let n2 = self.phase_gate(&rev, "plan", &plan)?;
+        self.say("\n\n---\n**Doing it:**\n\n");
+        self.run_hat(ctx, hat, &hats::phase_task("do", task, &plan, &n2))
+    }
+
+    /// phasedWork's gate: the reviewer (on the Review slot brain, thinking hard) checks one phase.
+    fn phase_gate(&mut self, rev: &str, phase: &'static str, work: &str) -> Built<String> {
+        self.say(&format!("\n\n---\n**{rev}, checking the {phase}:**\n\n"));
+        let text = self.reviewer(&hats::gate_task(phase, work), Think::High, None, false)?;
+        self.moot_gates.push(MootRound::Gate(phase, looks_right(&text)));
         Ok(text)
     }
 
@@ -2276,7 +2316,8 @@ impl Turn<'_> {
         let changed_code = jsre::test(r"\b(?:edit_file|write_file)\b[^|\]]*?:\s*(?!Error|.*said no)", "", &tool_text)
             || added.iter().any(|m| m["role"] == "tool" && matches!(m["tool_name"].as_str(), Some("edit_file" | "write_file")) && !jsre::test(r"^Error|said no", "i", m["content"].as_str().unwrap_or("")));
         let _ = rev;
-        let mut rounds: Vec<MootRound> = Vec::new();
+        // The checks of a coding job's research and plan come first (ctx.mootRounds, as they were when the moot began).
+        let mut rounds: Vec<MootRound> = self.moot_gates.clone();
         let mut res = self.moot_check(1, &draft, &tool_text, &mut rounds)?;
         // A fix round when the review found problems in code changed this turn: High trusts one, Max checks the fix
         // again (and may fix once more).
@@ -2372,13 +2413,40 @@ impl Turn<'_> {
         Ok(())
     }
 
-    /// soloRun finish: the shown reply must hold the result (the job's last reply since `start`).
-    fn solo_finish(&mut self, start: usize) -> Built<()> {
-        let last = self.msgs[start..].iter().rev().find(|m| m["role"] == "assistant" && calls_of(m).is_none() && m.get("moot").is_none());
-        if self.driver.stopped() || last.is_some_and(|m| !hats::weak_answer(m["content"].as_str().unwrap_or(""))) {
+    /// soloRun finish: the shown reply (the job's last reply since `start`) must hold the result. One more go if it
+    /// doesn't (ANSWER_AGAIN), then the last full version since `from`, or else the jobs' own reports.
+    fn solo_finish(&mut self, start: usize, from: usize, reports: &[String], rounds: &mut Vec<Round>) -> Built<()> {
+        let last = |msgs: &[Value]| msgs[start.min(msgs.len())..].iter().rposition(|m| m["role"] == "assistant" && calls_of(m).is_none() && m.get("moot").is_none()).map(|i| i + start);
+        let weak_at = |msgs: &[Value], i: usize| hats::weak_answer(msgs[i]["content"].as_str().unwrap_or(""));
+        if self.driver.stopped() || last(&self.msgs).is_some_and(|i| !weak_at(&self.msgs, i)) {
             return Ok(());
         }
-        unsupported("an answer that doesn't hold the result (one more go: ANSWER_AGAIN)")
+        self.say("\n\n---\n");
+        let did = hats::done_note(&hats::solo_ledger(&self.msgs, start));
+        self.run_on(&format!("{}{did}", words::ANSWER_AGAIN), Phase::Answer, true, None)?;
+        let end = last(&self.msgs);
+        if self.driver.stopped() || end.is_some_and(|i| !weak_at(&self.msgs, i)) {
+            return Ok(());
+        }
+        let good = self.msgs[from.min(self.msgs.len())..]
+            .iter()
+            .filter(|m| m["role"] == "assistant" && calls_of(m).is_none() && m.get("moot").is_none())
+            .filter_map(|m| m["content"].as_str())
+            .filter(|t| !t.trim().is_empty() && !hats::weak_answer(t))
+            .last()
+            .map(str::to_string);
+        // The reports as they are, in the jobs' own words, with no heading about jobs.
+        let text = good.clone().unwrap_or_else(|| reports.iter().filter(|t| !hats::weak_answer(t)).cloned().collect::<Vec<_>>().join("\n\n"));
+        if text.is_empty() {
+            return Ok(());
+        }
+        match end {
+            Some(i) => self.msgs[i]["content"] = json!(text),
+            None => self.msgs.push(json!({ "role": "assistant", "content": text })),
+        }
+        self.say(&format!("\n\n{text}"));
+        rounds.push(Round::Fallback { reports: good.is_none() });
+        Ok(())
     }
 
     /// soloRun's end: the minutes, said and kept.
@@ -2403,7 +2471,7 @@ impl Turn<'_> {
         if !looks_right(&text) && !self.driver.stopped() {
             self.improve(&text, true, start, reviews, &mut blocked, &mut rounds)?;
         }
-        self.solo_finish(start)?;
+        self.solo_finish(start, start, &[], &mut rounds)?;
         self.solo_minutes(false, &rounds);
         Ok(())
     }
@@ -2412,6 +2480,8 @@ impl Turn<'_> {
     fn solo_max(&mut self) -> Built<()> {
         let start = self.msgs.len();
         let (mut reviews, mut blocked, mut rounds) = (0, false, Vec::new());
+        // What each job said at its end, in case the answer doesn't hold the result.
+        let mut reports: Vec<String> = Vec::new();
         self.say("**Plan:**\n\n");
         let mut from = self.msgs.len();
         self.run_on(words::PLAN_NOTE, Phase::Plan, false, None)?;
@@ -2430,54 +2500,102 @@ impl Turn<'_> {
             return Ok(());
         }
         if list.is_empty() {
-            return unsupported("a Max job with no step-by-step plan (the tries leave the chat and it runs as one job)");
-        }
-        // A one-step plan is the ask itself: no check of how it splits.
-        for n in 1..=SOLO_ROUNDS {
-            if self.driver.stopped() || list.len() <= 1 {
-                break;
+            // No plan came: the tries leave the chat (they were the answer in disguise), the repeat guard and the turn's
+            // record forget them too, and the ask runs as one job.
+            let keep = self.msgs.iter().rposition(|m| m["role"] == "user").map_or(0, |i| i + 1);
+            self.msgs.truncate(keep);
+            self.solo_seen.clear();
+            self.solo_actions.clear();
+            self.say("\n\n_No step-by-step plan came out, so I'm doing this as one job and checking it twice._\n\n");
+            rounds.push(Round::NoPlan);
+            self.go(words::DIRECT_NOTE, start, reviews, &mut blocked)?;
+            let said = self.last_said(start);
+            if !said.is_empty() {
+                reports.push(said);
             }
-            self.say(&format!("\n\n---\n**Checking the plan{}:**\n\n", if n > 1 { " (again)" } else { "" }));
-            reviews += 1;
-            let text = self.reviewer(&hats::plan_gate_task(&plan), Think::Medium, Some(1), true)?;
-            self.msgs.push(json!({ "role": "assistant", "content": format!("My own plan check: {text}"), "moot": "check" }));
-            let ok = looks_right(&text);
-            rounds.push(Round::Gate { ok });
-            if ok {
-                break;
+        } else {
+            // A one-step plan is the ask itself: no check of how it splits.
+            for n in 1..=SOLO_ROUNDS {
+                if self.driver.stopped() || list.len() <= 1 {
+                    break;
+                }
+                self.say(&format!("\n\n---\n**Checking the plan{}:**\n\n", if n > 1 { " (again)" } else { "" }));
+                reviews += 1;
+                let text = self.reviewer(&hats::plan_gate_task(&plan), Think::Medium, Some(1), true)?;
+                self.msgs.push(json!({ "role": "assistant", "content": format!("My own plan check: {text}"), "moot": "check" }));
+                let ok = looks_right(&text);
+                rounds.push(Round::Gate { ok });
+                if ok {
+                    break;
+                }
+                if n == SOLO_ROUNDS {
+                    self.say(&format!("\n\n_The plan still has open points after {SOLO_ROUNDS} checks (above). Going ahead with it._"));
+                    break;
+                }
+                self.say("\n\n---\n**Improving the plan:**\n\n");
+                from = self.msgs.len();
+                self.run_on(&hats::replan_note(&text), Phase::Plan, false, None)?;
+                let better = self.last_said(from);
+                if !hats::plan_steps(&better).is_empty() {
+                    plan = better;
+                }
             }
-            if n == SOLO_ROUNDS {
-                self.say(&format!("\n\n_The plan still has open points after {SOLO_ROUNDS} checks (above). Going ahead with it._"));
-                break;
+            list = hats::plan_steps(&plan);
+            // "Plan before big jobs" on: the checked plan goes on the plan card, and nothing starts before Go ahead. The
+            // jobs after it don't ask for another plan (the driver keeps the plan as shown).
+            if is_true(&self.env.cfg, "/planFirst") && !self.driver.stopped() {
+                let mut answer = PlanPick::No;
+                for n in 1..=3 {
+                    if self.driver.stopped() {
+                        break;
+                    }
+                    answer = self.driver.solo_plan_card(&list)?;
+                    rounds.push(Round::Card { ok: answer == PlanPick::Go });
+                    let PlanPick::Change(note) = &answer else { break };
+                    if n == 3 {
+                        break;
+                    }
+                    let note = note.clone();
+                    self.say("\n\n---\n**Changing the plan:**\n\n");
+                    from = self.msgs.len();
+                    self.run_on(&hats::user_change_note(&note, &who(&self.env.cfg)), Phase::Plan, false, None)?;
+                    let changed = self.last_said(from);
+                    if !hats::plan_steps(&changed).is_empty() {
+                        plan = changed;
+                        list = hats::plan_steps(&plan);
+                    }
+                }
+                if answer != PlanPick::Go {
+                    if !self.driver.stopped() {
+                        let t = "Okay, I haven't started any of it. What would you like instead?";
+                        self.say(&format!("\n\n{t}"));
+                        self.msgs.push(json!({ "role": "assistant", "content": t }));
+                    }
+                    return Ok(());
+                }
             }
-            self.say("\n\n---\n**Improving the plan:**\n\n");
-            from = self.msgs.len();
-            self.run_on(&hats::replan_note(&text), Phase::Plan, false, None)?;
-            let better = self.last_said(from);
-            if !hats::plan_steps(&better).is_empty() {
-                plan = better;
-            }
-        }
-        list = hats::plan_steps(&plan);
-        if is_true(&self.env.cfg, "/planFirst") {
-            return unsupported("Max's checked plan on the plan card (Plan before big jobs)");
-        }
-        for (i, step) in list.iter().enumerate() {
-            if self.driver.stopped() {
-                break;
-            }
-            if i > 0 && self.left(start, reviews) <= ANSWER_RESERVE {
-                self.say(&format!("\n\n_That's my time for this job, so I'm stopping before job {} and finishing with what's done._", i + 1));
-                rounds.push(Round::Budget { at: i + 1 });
-                break;
-            }
-            self.say(&format!("\n\n---\n**Job {} of {}:** {step}\n\n", i + 1, list.len()));
-            let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), start, reviews, &mut blocked)?;
-            rounds.push(Round::Step);
-            if stop && i < list.len() - 1 {
-                self.say(&format!("\n\n_The same call kept coming back, so I stopped before job {}._", i + 2));
-                rounds.push(Round::Stopped { at: i + 2 });
-                break;
+            for (i, step) in list.iter().enumerate() {
+                if self.driver.stopped() {
+                    break;
+                }
+                if i > 0 && self.left(start, reviews) <= ANSWER_RESERVE {
+                    self.say(&format!("\n\n_That's my time for this job, so I'm stopping before job {} and finishing with what's done._", i + 1));
+                    rounds.push(Round::Budget { at: i + 1 });
+                    break;
+                }
+                self.say(&format!("\n\n---\n**Job {} of {}:** {step}\n\n", i + 1, list.len()));
+                let before = self.msgs.len();
+                let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), start, reviews, &mut blocked)?;
+                let said = self.last_said(before);
+                if !said.is_empty() {
+                    reports.push(said);
+                }
+                rounds.push(Round::Step);
+                if stop && i < list.len() - 1 {
+                    self.say(&format!("\n\n_The same call kept coming back, so I stopped before job {}._", i + 2));
+                    rounds.push(Round::Stopped { at: i + 2 });
+                    break;
+                }
             }
         }
         if !self.driver.stopped() {
@@ -2486,7 +2604,8 @@ impl Turn<'_> {
             let did = hats::done_note(&hats::solo_ledger(&self.msgs, start));
             self.run_on(&format!("{}{did}", words::ANSWER_NOTE), Phase::Answer, true, None)?;
             if !self.driver.stopped() && hats::weak_answer(&self.last_said(answer_from)) {
-                return unsupported("an answer that doesn't hold the result (one more go: ANSWER_AGAIN)");
+                let did = hats::done_note(&hats::solo_ledger(&self.msgs, start));
+                self.run_on(&format!("{}{did}", words::ANSWER_AGAIN), Phase::Answer, true, None)?;
             }
             for n in 1..=SOLO_ROUNDS {
                 if self.driver.stopped() || (n > 1 && self.left(start, reviews) < REVIEW_STEPS + 2) {
@@ -2501,7 +2620,7 @@ impl Turn<'_> {
                     self.improve(&text, last, start, reviews, &mut blocked, &mut rounds)?;
                 }
             }
-            self.solo_finish(start)?;
+            self.solo_finish(start, answer_from, &reports, &mut rounds)?;
         }
         self.solo_minutes(true, &rounds);
         Ok(())
@@ -2517,9 +2636,15 @@ enum Round {
     Budget { at: usize },
     Check { n: usize, ok: bool },
     Improve { unhappy: String },
+    /// No step-by-step plan came, so the ask ran as one job.
+    NoPlan,
+    /// The plan card's answer ("Plan before big jobs"): Go ahead or not.
+    Card { ok: bool },
+    /// The answer left the result out twice: the last full version stands in, or the jobs' own reports.
+    Fallback { reports: bool },
 }
 
-/// solo-effort.js soloMinutes (the rounds this port makes: no plan card, no "no plan", no fallback answer).
+/// solo-effort.js soloMinutes.
 fn solo_minutes(max: bool, rounds: &[Round]) -> String {
     let mut words: Vec<String> = Vec::new();
     let gates: Vec<bool> = rounds.iter().filter_map(|r| if let Round::Gate { ok } = r { Some(*ok) } else { None }).collect();
@@ -2543,9 +2668,18 @@ fn solo_minutes(max: bool, rounds: &[Round]) -> String {
     if let Some(Round::Budget { at }) = rounds.iter().find(|r| matches!(r, Round::Budget { .. })) {
         words.push(format!("out of time before job {at}"));
     }
+    if rounds.iter().any(|r| matches!(r, Round::NoPlan)) {
+        words.push("no step-by-step plan came, so one job".into());
+    }
+    if rounds.iter().any(|r| matches!(r, Round::Card { ok: true })) {
+        words.push("you said go ahead to the plan".into());
+    }
+    if let Some(Round::Fallback { reports }) = rounds.iter().find(|r| matches!(r, Round::Fallback { .. })) {
+        words.push(if *reports { "the answer is the jobs' own reports (the written answer left the result out)" } else { "the answer is my last full version (the rewrite left the result out)" }.into());
+    }
     let last_check = rounds.iter().any(|r| matches!(r, Round::Check { .. }));
     let unhappy = rounds.iter().rev().find_map(|r| if let Round::Improve { unhappy } = r { Some(unhappy.as_str()).filter(|u| !u.is_empty()) } else { None }).unwrap_or("");
-    let ends_on_improve = matches!(rounds.last(), Some(Round::Improve { .. }));
+    let ends_on_improve = matches!(rounds.iter().rfind(|r| !matches!(r, Round::Fallback { .. })), Some(Round::Improve { .. }));
     let end = if last_check && !ends_on_improve {
         "Result: checked, nothing open.".to_string()
     } else if last_check {
@@ -2657,6 +2791,8 @@ fn moot_minutes(rev: &str, text: &str, fix: Fix) -> String {
 enum MootRound {
     Checked(&'static str, Fix),
     Fixed(&'static str),
+    /// The check of a coding job's research or plan at Max effort (phasedWork's gate): the phase, and whether it was fine.
+    Gate(&'static str, bool),
 }
 
 /// moot.js verdict, as the minutes say it (an off-topic correction has no clear verdict).
@@ -2675,19 +2811,27 @@ fn verdict_of(text: &str, fix: Fix) -> &'static str {
 /// moot.js mootMinutes, in Lightsmith's words: each round, then the result.
 fn moot_minutes_of(rounds: &[MootRound]) -> String {
     let mut checks = 0;
+    let gated = rounds.iter().any(|r| matches!(r, MootRound::Gate(..)));
     let words: Vec<String> = rounds
         .iter()
         .map(|r| match r {
             MootRound::Checked(v, _) => {
                 checks += 1;
-                if checks == 1 { v.to_string() } else { format!("checked again: {v}") }
+                if checks > 1 {
+                    format!("checked again: {v}")
+                } else if gated {
+                    format!("checked the answer: {v}")
+                } else {
+                    v.to_string()
+                }
             }
             MootRound::Fixed(copy) => format!("{copy} fixed what was found"),
+            MootRound::Gate(phase, ok) => format!("checked the {phase}: {}", if *ok { "fine" } else { "needs fixes" }),
         })
         .collect();
     let last = rounds.iter().rev().find_map(|r| match r {
         MootRound::Checked(v, f) => Some((*v, *f)),
-        MootRound::Fixed(_) => None,
+        _ => None,
     });
     let end = match (last, rounds.last()) {
         (None, _) => "",

@@ -226,6 +226,27 @@ pub fn replan_note(review: &str) -> String {
     format!("Improve the plan. Your review said:\n{}\n\nWrite the whole improved plan, numbered, 6 steps at most. You may look things up, but don't change anything yet. End with only the plan.", points(review))
 }
 
+/// solo-effort.js userChangeNote: the change typed on Max's plan card, for a new plan.
+pub fn user_change_note(note: &str, user: &str) -> String {
+    format!("{user} looked at your plan and wants a change: \"{}\". Nothing has been done yet. Write the whole new plan with that change, numbered, 6 steps at most. End with only the plan.", js_head(note, 500))
+}
+
+/// moot.js gateTask: the reviewer's check after the research or the plan of a coding job at Max effort.
+pub fn gate_task(phase: &str, work: &str) -> String {
+    let what = if phase == "research" { "did it read the right files and find what matters? Anything missed or misread?" } else { "is the plan correct, complete, safe and the smallest change that works? Is the way it will be checked good enough?" };
+    let work = if work.is_empty() { "(nothing written)" } else { work };
+    format!("Gate check ({phase}): Bob's workbench copy just finished the {phase} phase of a coding job. Check only that: {what} Under 150 words.\nThe {phase}:\n{}\nStart with exactly \"Looks right.\" or \"Needs fixes:\".", js_tail(work, 5000))
+}
+
+/// moot.js phaseTask: the coding copy's job in each of the three phases at Max effort.
+pub fn phase_task(phase: &str, task: &str, earlier: &str, notes: &str) -> String {
+    match phase {
+        "research" => format!("{task}\n\nPhase 1 of 3, research: read and search only. Don't edit or run anything yet. End with a short summary: what you found and which files matter."),
+        "plan" => format!("{task}\n\nPhase 2 of 3, plan. What you found:\n{}\n\nReviewer's notes on the research:\n{notes}\n\nWrite only the numbered plan: what, where, why, and how you'll check it. Don't edit yet.", js_tail(earlier, 4000)),
+        _ => format!("{task}\n\nPhase 3 of 3, do it. The plan:\n{}\n\nReviewer's notes on the plan:\n{notes}\n\nCarry out the plan in small steps, check each, then report honestly.", js_tail(earlier, 4000)),
+    }
+}
+
 /// solo-effort.js soloLedger: every tool call since `from` and how it came back.
 pub fn solo_ledger(msgs: &[Value], from: usize) -> String {
     let tail = &msgs[from.min(msgs.len())..];

@@ -56,6 +56,12 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
     ("\u{1F6F0} **Maximus:** ", "**Max effort:** "),
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
+    // moot.js phasedWork's checks of a coding job's research and plan, then the check of the answer (flow.rs
+    // moot_minutes_of): plain words, no reviewer's name.
+    ("\u{1F6F0} **Moot over:** Bobby Tables checked the ", "**Second look done:** checked the "),
+    (" \u{b7} Bobby Tables checked the ", " \u{b7} checked the "),
+    ("fine \u{b7} Bobby Tables checked: ", "fine \u{b7} checked the answer: "),
+    ("needs fixes \u{b7} Bobby Tables checked: ", "needs fixes \u{b7} checked the answer: "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
     // moot.js: the fix round's minutes (flow.rs moot_minutes_of).
