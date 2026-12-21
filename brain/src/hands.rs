@@ -6,7 +6,7 @@
 // through brain/tools/rest-tables.mjs.
 //
 // It is a cut-over group: what is running, whether the sandbox for made tools was checked, which connected apps are
-// started and Bob's browser window are Node's memory; Rust gives the answer of a Bob that has started nothing.
+// started are Node's memory; Rust gives the answer of a Bob that has started nothing. Whether a browser is there for the Browser Hand is looked up on the computer (agent/browser_hand.rs find_browser).
 
 use crate::config::{self, Machine};
 use crate::js::{self, get, truthy};
@@ -842,7 +842,7 @@ fn tidy_part(v: &str) -> String {
 }
 
 /// fillPattern.
-fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
+pub fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
     let tokens = tables()["tokens"].as_object().unwrap();
     let fallback = |k: &str| match k {
         "artist" | "albumartist" => "Unknown artist",
@@ -878,6 +878,15 @@ fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>>
         }
     }
     (!out.is_empty()).then_some(out)
+}
+
+/// sort-names.js ruleFor: the first rule that takes a file (ext like ".mp3"; episode: the name has an episode number).
+pub fn rule_for(rules: &[Value], ext: &str, episode: bool) -> Option<Value> {
+    let e = ext.to_lowercase();
+    rules
+        .iter()
+        .find(|r| r["on"] == true && js::truthy(r.get("pattern")) && r["exts"].as_array().is_some_and(|x| x.iter().any(|y| y == e.as_str())) && (r["when"] != "episode" || episode) && (r["when"] != "notEpisode" || !episode))
+        .cloned()
 }
 
 /// exampleFor: what a rule makes of a typical file of its kind.
@@ -937,7 +946,7 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         "selfTools": { "tools": self_tools(cfg), "max": tables()["maxTools"], "sandbox": sandbox_seen(), "netGuard": net_guard },
         "mcp": mcp_view(cx),
         "packs": { "packs": packs(cfg), "max": tables()["maxPacks"], "folder": packs_folder, "netGuard": net_guard },
-        "browser": { "available": false, "eyes": js::string_or_empty(js::at(cfg, &["models", "eyes"])), "eyesCheck": js::at(cfg, &["hands", "eyesCheck"]) != Some(&json!(false)) },
+        "browser": { "available": crate::agent::browser_hand::find_browser(cx.m).is_some(), "eyes": js::string_or_empty(js::at(cfg, &["models", "eyes"])), "eyesCheck": js::at(cfg, &["hands", "eyesCheck"]) != Some(&json!(false)) },
         "sort": { "tokens": tables()["tokens"], "examples": examples },
     }))
 }

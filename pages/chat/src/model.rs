@@ -902,6 +902,14 @@ impl Conversation {
         let t = s(ev, "type");
         match t {
             "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            // A reminder that came due (or a routine's tap on the shoulder): a line in the open chat, as Bob adds it.
+            // The window also brings it to the front (app/src/main.rs).
+            "reminder" => {
+                let (title, under) = lightsmith_shell::reminder_words(ev);
+                let line = if under.is_empty() { title } else { format!("{title} ({under})") };
+                self.push(Kind::Note, &line, "");
+                return true;
+            }
             // Jobs, the time limit: the bar along the bottom while the job runs.
             "job-clock" if self.mine(ev) => {
                 let at = |k: &str| ev.get(k).and_then(|x| x.as_u64());

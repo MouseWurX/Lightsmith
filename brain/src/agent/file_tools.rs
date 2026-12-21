@@ -291,6 +291,11 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
             let text = if edits.len() > 1 { format!("Edit {} ({} changes)", file.display(), edits.len()) } else { format!("Edit {}", file.display()) };
             Ok(Ok(Some(Need { text, diff: Some(edits.iter().map(one).collect::<Vec<_>>().join("\n\n")) })))
         }
+        // data-query.js and charts.js: a database file can hold saved passwords, so it is opened only after an OK.
+        "query_data" | "make_chart" => {
+            let on = super::self_help::tool_on(&env.cfg, if name == "query_data" { "dataQuery" } else { "charts" });
+            Ok(Ok(super::data::check(env, name, args, on)?.map(Need::words)))
+        }
         other => unsupported(format!("the {other} tool's check")),
     }
 }
@@ -299,12 +304,13 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
 pub fn approval_group(name: &str) -> Option<&'static str> {
     match name {
         "write_file" | "edit_file" => Some("edit"),
+        "query_data" | "make_chart" => Some("query_data"),
         _ => None,
     }
 }
 
 pub fn has_check(name: &str) -> bool {
-    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic")
+    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic" | "query_data" | "make_chart")
 }
 
 /// tools.js uniquePath: name-2.ext, name-3.ext ... when the name is taken.
@@ -467,11 +473,12 @@ fn matcher(text: &str) -> Result<LineTest, String> {
 fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
     let projects: Vec<(String, String)> = env.cfg.get("projects").and_then(Value::as_object).into_iter().flatten().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
-    if !projects.is_empty() {
-        return unsupported("search_files with projects set up (the main project first)");
-    }
-    if arg(args, "project").is_some_and(|p| js::truthy(Some(p))) {
-        return Ok(Err("Unknown project. I know: ".into()));
+    let named = |k: &str| projects.iter().find(|(n, _)| n == k).map(|(_, p)| p.clone());
+    let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| js::string(Some(p)));
+    if let Some(p) = &project {
+        if named(p).is_none() {
+            return Ok(Err(format!("Unknown project. I know: {}", projects.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", "))));
+        }
     }
     let folder = arg(args, "folder").filter(|f| js::truthy(Some(f)));
     let mut roots = Vec::new();
@@ -488,6 +495,17 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             return Ok(Err(run_tools::SECRET_MSG.into()));
         }
         roots.push(dir);
+    } else if let Some(p) = &project {
+        roots.extend(named(p).map(PathBuf::from));
+    } else {
+        // 1.5.34: the main project (Settings, Projects) is searched first, then every project once.
+        let main = env.cfg.get("defaultProject").and_then(Value::as_str).and_then(named);
+        for r in main.into_iter().chain(projects.iter().map(|(_, p)| p.clone())).filter(|r| !r.is_empty()) {
+            let r = PathBuf::from(r);
+            if !roots.contains(&r) {
+                roots.push(r);
+            }
+        }
     }
     let text = match args.get("text") {
         None | Some(Value::Null) => String::new(),

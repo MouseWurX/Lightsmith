@@ -409,6 +409,13 @@ pub(crate) fn rentals_of_pub(cfg: &Value) -> Option<Value> {
     rentals_of(cfg).ok()
 }
 
+/// rental.js currentRental: the rented brain in its slot (Settings, Brains, Rented brain), if any. Err when the
+/// settings can't be read (Node throws there).
+pub fn current_rental(cfg: &Value) -> Result<Option<Value>, ()> {
+    let st = rentals_of(cfg).map_err(|_| ())?;
+    Ok(st["list"].as_array().into_iter().flatten().find(|r| r.get("id") == st.get("current")).cloned())
+}
+
 /// Adds a rental made by the app (serverless.rs Create endpoint), not put in the slot. Ok(its id).
 pub(crate) fn add_made(b: &Brain, raw: &Value) -> Result<String, String> {
     let cfg = b.cfg();

@@ -231,7 +231,7 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
             let d = s["function"]["description"].as_str().unwrap_or("").to_string();
             let mut more = String::from(" With quick notes: note = write down what {{USER}} says \"note\", \"jot down\" or \"write down\" about, in their words, at once (not a to-do); notes = list them, or find by words or a #tag in content; unnote = take one away (number, and a few of its words in content).");
             if smart {
-                more.push_str(" Also note things yourself (action note, noticed true) when the chat shows something {{USER}} will want later: a decision, a number, a date, a plan, a name, a link, an idea of theirs. One short line each, only what's worth keeping (not small talk, not what's already noted, never passwords or keys). A lasting fact about {{USER}} themselves goes to remember instead. Each time, end your reply with \"\u{1f4dd} Noted: <the note>\".");
+                more.push_str(" Also note things yourself (action note, noticed true) when the chat shows something {{USER}} will want later: a decision, a number, a date, a plan, a name, a link, an idea of theirs. One short line each, only what's worth keeping (not small talk, not what's already noted, never passwords or keys). A lasting fact about {{USER}} themselves goes to remember instead. Each time, end your reply with \"Noted: <the note>\".");
             }
             s["function"]["description"] = json!(format!("{d}{more}"));
             let p = props(&mut s);
@@ -326,11 +326,12 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !offer_needed(env) {
         add(&["offer_setup"]);
     }
-    // cloud.js cloudHelpers needs the computer's keys; check_settings refuses cloudHelpers, and the older list here.
-    if cfg.get("cloud").and_then(Value::as_array).is_some_and(|l| l.iter().any(|c| js::truthy(c.get("enabled")))) {
-        return unsupported("cloud helpers in the older list (cfg.cloud)");
+    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs). Rented brains are refused by
+    // check_settings, so hire_brain stays off.
+    if super::cloud_helpers::helpers(env).is_empty() {
+        add(&["ask_cloud"]);
     }
-    add(&["ask_cloud", "hire_brain"]);
+    add(&["hire_brain"]);
     if free_on(cfg) {
         add(&["ask_together"]);
     }
@@ -371,10 +372,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !on(cfg, "/howtos") {
         add(&["save_howto", "my_howtos"]);
     }
-    if on(cfg, "/selfWork/enabled") {
-        return unsupported("Work on repositories (its code copies are read from the disk)");
+    // self-work.js: work_on_repo only with Work on repositories on and a code copy made (inn/own-code/<id>/.git).
+    if !(on(cfg, "/selfWork/enabled") && !ready_repos(cfg).is_empty()) {
+        add(&["work_on_repo"]);
     }
-    add(&["work_on_repo"]);
     for sw in data()["more"].as_array().expect("more") {
         if !tool_on(cfg, sw["key"].as_str().unwrap_or("")) {
             off.extend(strs(&sw["tools"]));
@@ -408,6 +409,24 @@ fn not_set_up(env: &Env, tool: &str) -> bool {
     }
 }
 
+/// self-work.js readyRepos: the repositories (Bob's own first) that have a code copy to work on.
+pub fn ready_repos(cfg: &Value) -> Vec<(String, String)> {
+    let Some(m) = cfg.as_object() else { return Vec::new() };
+    let Some(inn) = cfg.get("innDir").and_then(Value::as_str).filter(|s| !s.is_empty()) else { return Vec::new() };
+    crate::config::repos_of(m).into_iter().filter(|(id, _)| std::path::Path::new(inn).join("own-code").join(id).join(".git").exists()).collect()
+}
+
+/// self-work.js selfWorkWords: the group's words, plus the names of the user's repositories (3 letters or more).
+fn self_work_words(cfg: &Value, base: (String, String)) -> (String, String) {
+    let names: Vec<String> = crate::config::clean_repos(cfg.pointer("/selfWork/repos")).iter().filter_map(|r| r["name"].as_str()).filter(|n| js::len16(n) >= 3).map(|n| {
+        n.chars().map(|c| if ".*+?^${}()|[]\\".contains(c) { format!("\\{c}") } else { c.to_string() }).collect::<String>()
+    }).collect();
+    if names.is_empty() {
+        return base;
+    }
+    (format!("{}|\\b(?:{})\\b", base.0, names.join("|")), "i".into())
+}
+
 /// toolbox.js groupsFor: the groups with at least one tool Bob can use here, in Node's order.
 fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
     let usable = |n: &str| raw_schema(n).is_some() && !off.contains(n);
@@ -418,6 +437,12 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
         .expect("groups")
         .iter()
         .map(|g| Group { id: g["id"].as_str().unwrap_or("").into(), what: g["what"].as_str().unwrap_or("").into(), tools: strs(&g["tools"]), words: (g["words"]["source"].as_str().unwrap_or("").into(), g["words"]["flags"].as_str().unwrap_or("").into()) })
+        .map(|mut g| {
+            if g.id == "selfwork" {
+                g.words = self_work_words(&env.cfg, g.words.clone());
+            }
+            g
+        })
         .collect();
     // A shared tool (Undo) goes with this Hand's group while its own Hand is off.
     for (id, h) in hands {
@@ -443,7 +468,7 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
             continue;
         }
         // The made tools, the connected apps and the tool packs are named in their groups (selftools.js makerWords,
-        // mcp.js mcpWords, toolpacks.js packsWords); only empty lists are ported.
+        // mcp.js mcpWords in mcp_hand.rs group_words, toolpacks.js packsWords).
         // selftools.js makerWords: the made tools' names (and their words of 3 letters or more) wake the group too.
         if g.id == "maker" {
             let extra = super::maker_hand::words_extra(cfg);
@@ -470,11 +495,15 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
             }
         }
         let listed = match g.id.as_str() {
-            "mcp" => !crate::hands::load_servers(cfg).is_empty(),
             _ => false,
         };
         if listed {
             return unsupported(format!("the {} group with things in its list (their names go in its words)", g.id));
+        }
+        if g.id == "mcp" {
+            let (what, words) = super::mcp_hand::group_words(cfg);
+            g.what = what;
+            g.words = (words, "i".into());
         }
         if g.id == "pictures" {
             let named: Vec<&str> = g.tools.iter().filter_map(|n| PICTURE_WHAT.iter().find(|p| p.0 == n).map(|p| p.0)).collect();
@@ -927,7 +956,8 @@ mod tests {
             let refs: Vec<&str> = usable.iter().map(String::as_str).collect();
             let got = tool_schemas(&env, &refs).unwrap();
             for (s, i) in got.iter().zip(c["schemas"].as_array().unwrap()) {
-                let want = &shelf[i.as_u64().unwrap() as usize];
+                // Bob's wording, with Lightsmith's deliberate changes (house.rs, such as no emoji in a reply).
+                let want = &crate::agent::house::value_as_lightsmith(&shelf[i.as_u64().unwrap() as usize]);
                 assert_eq!(serde_json::to_string(s).unwrap(), serde_json::to_string(want).unwrap(), "{name}: the schema of {}", want["function"]["name"]);
                 checked += 1;
             }
