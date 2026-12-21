@@ -963,7 +963,7 @@ pub(crate) fn fold_full(r: &Run, dir: &Path, outs: &[(PathBuf, String)], work: &
 
 /// foldAdapter: the taught adapter into a new brain file (Q4_K_M), and a before file when the brain had no running
 /// file here. The big in-between files and downloaded weights are removed.
-fn fold_adapter(r: &Run, p: &TeachPlan, work: &Path, base: &Path, adapter: &Path, progress: &dyn Fn(f64)) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) fn fold_adapter(r: &Run, p: &TeachPlan, work: &Path, base: &Path, adapter: &Path, progress: &dyn Fn(f64)) -> Result<(PathBuf, PathBuf), String> {
     let conv = r.tr.dir.join("llama.cpp");
     let f16 = work.join("base-f16.gguf");
     let lora = work.join("adapter.gguf");
