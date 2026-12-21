@@ -507,6 +507,9 @@ struct FakeLink {
     loaded: Mutex<Option<(String, Option<u64>)>>,
     /// How many times a brain was loaded (each one a swap or a first load).
     loads: AtomicUsize,
+    /// The brain was let go (a session switch): it loads again from the computer's file cache, which Node's measured
+    /// load time puts at about a second.
+    unloaded: std::sync::atomic::AtomicBool,
     /// The brains loaded so far.
     seen: Mutex<Vec<String>>,
     /// The second server's brain (Reviewer beside main brain), on the processor.
@@ -532,7 +535,7 @@ impl Link for FakeLink {
         // A brain loaded before comes back at the time its last load took (the mock loads in well under a second), and
         // the same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
         let again = self.seen.lock().unwrap().iter().any(|m| m == model);
-        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()).filter(|m| m != model));
+        loading(if again || self.unloaded.load(Ordering::SeqCst) { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()).filter(|m| m != model));
         self.seen.lock().unwrap().push(model.to_string());
         self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
@@ -541,6 +544,7 @@ impl Link for FakeLink {
     fn unload_all(&self) {
         *self.loaded.lock().unwrap() = None;
         *self.beside.lock().unwrap() = None;
+        self.unloaded.store(true, Ordering::SeqCst);
     }
     fn beside_on(&self) -> bool {
         true
@@ -976,6 +980,45 @@ fn from_base64(s: &str) -> Vec<u8> {
 
 // ---- one recording -------------------------------------------------------------------------------------------------
 
+/// A job that runs again by itself under the same id right after it ends (Bob's session switch, auto-session.js) is
+/// one turn here: record.mjs splits it at the first "done" with a bare `follow` turn after it, at a point that depends
+/// on how fast the model loads. The bare follow turn is folded into the turn before it (its events, queue events,
+/// requests, saved chat and answer), and that turn waits for each of its "done" events.
+fn merge_reruns(mut case: Value) -> Value {
+    let turns = case["turns"].as_array().cloned().unwrap_or_default();
+    let bare = |t: &Value| t["follow"] == true && t.get("text").is_none() && t.get("queue").is_none() && t.get("post").is_none();
+    let mut out: Vec<Value> = Vec::new();
+    let mut map: Vec<usize> = Vec::new();
+    for t in turns {
+        if bare(&t) && !out.is_empty() {
+            let last = out.last_mut().unwrap();
+            for k in ["events", "others"] {
+                let mut a = last[k].as_array().cloned().unwrap_or_default();
+                a.extend(t[k].as_array().cloned().unwrap_or_default());
+                last[k] = Value::Array(a);
+            }
+            for k in ["saved", "older", "changes", "final"] {
+                if let Some(v) = t.get(k) {
+                    last[k] = v.clone();
+                }
+            }
+            map.push(out.len() - 1);
+        } else {
+            map.push(out.len());
+            out.push(t);
+        }
+    }
+    if let Some(reqs) = case["requests"].as_array_mut() {
+        for r in reqs {
+            if let Some(i) = r["turn"].as_u64().and_then(|i| map.get(i as usize)) {
+                r["turn"] = json!(i);
+            }
+        }
+    }
+    case["turns"] = Value::Array(out);
+    case
+}
+
 /// A step's size ("chars") counts its tool result, so where Lightsmith words a result differently (agent/house.rs)
 /// the size moves by the same amount: each step is matched to its tool's result in the turn's saved chat, in order.
 fn steps_as_lightsmith(case: &Value) -> Value {
@@ -1024,6 +1067,7 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
         Some(t) => serde_json::from_str(&t).unwrap(),
         None => case,
     };
+    let case = merge_reruns(case);
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
     // text, and an error names the home folder.
     // The temp folder must be short enough: on a Mac it is /private/var/folders/..., far longer than Bob's home was,
@@ -1166,7 +1210,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
     let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
     let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
-    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1381,7 +1425,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                     desk.approve(&body);
                 }
             }
-            if ev["type"] == "done" {
+            // A job that runs again by itself (merge_reruns) ends at its last "done".
+            let dones = turn["events"].as_array().map_or(1, |a| a.iter().filter(|e| e["type"] == "done").count().max(1));
+            if ev["type"] == "done" && got.iter().filter(|e| e["type"] == "done").count() >= dones {
                 break;
             }
         }
@@ -1628,7 +1674,7 @@ fn skip_approvals_shows_no_card_even_after_outside_text() {
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
     let m = mock(case["replies"].as_array().cloned().unwrap(), clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1689,7 +1735,7 @@ fn one_brain_loads_the_brain_once() {
         let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
         let replies = vec![json!({ "content": "Biscuit." }), json!({ "content": "Pepper." }), json!({ "content": "Miso." })];
         let m = mock(replies, clock.clone(), 0);
-        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
         let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
         let c2 = clock.clone();
         let desk = Desk::new(Setup {
@@ -1769,7 +1815,7 @@ fn a_how_to_is_offered_on_a_repeated_job_and_comes_back_only_when_it_fits() {
     replies.push(json!({ "content": "A poem about rain." }));
     replies.extend(job("3"));
     let m = mock(replies, clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {

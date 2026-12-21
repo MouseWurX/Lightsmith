@@ -48,6 +48,8 @@ pub mod live;
 pub mod tool_learn;
 pub mod howtos;
 pub mod loop_help;
+pub mod auto_session;
+pub mod meaning;
 pub mod mail_manage;
 pub mod mail_read;
 pub mod mail_safe;

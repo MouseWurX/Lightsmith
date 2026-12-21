@@ -35,6 +35,8 @@ const MAX_STEP: usize = 160;
 pub const OFFER_MS: i64 = 10 * 60_000;
 pub const KEEP_DELETED_MS: i64 = 30 * 24 * 60 * 60_000;
 /// A match: this share of the shorter side's words, and at least this many words shared.
+/// howtos.js MEANING_MATCH.
+const MEANING_MATCH: f64 = 0.78;
 const WORD_MATCH: f64 = 0.6;
 const MIN_SHARED: usize = 3;
 /// Brought back this many times in a row without any of its tools being used: not brought back again.
@@ -278,6 +280,12 @@ pub fn remove(data_dir: &Path, id: &str, now: i64) -> bool {
 
 /// The one how-to that fits this request, or None: a close word match, and not resting after misses.
 pub fn find_match(data_dir: &Path, text: &str, now: i64) -> Option<Value> {
+    find_match_by(data_dir, text, now, None)
+}
+
+/// howtos.js match with the turn's vector (brain.recallVec): a how-to with a fresh vector also fits above 0.78 by
+/// meaning, and the better of its two scores counts.
+pub fn find_match_by(data_dir: &Path, text: &str, now: i64, q: Option<&[f64]>) -> Option<Value> {
     let asked = words(text);
     if asked.len() < MIN_SHARED {
         return None;
@@ -291,8 +299,15 @@ pub fn find_match(data_dir: &Path, text: &str, now: i64) -> Option<Value> {
         let theirs = words(&about);
         let shared = asked.iter().filter(|w| theirs.contains(w)).count();
         let w = overlap(text, &about);
-        if shared >= MIN_SHARED && w >= WORD_MATCH && best.as_ref().is_none_or(|(s, _)| w > *s) {
-            best = Some((w, without_vec(&r)));
+        let mut sc = if shared >= MIN_SHARED && w >= WORD_MATCH { w } else { 0.0 };
+        if let (Some(q), Some(v)) = (q, super::meaning::fresh_vec(&r)) {
+            let c = super::meaning::cosine(q, &v);
+            if c >= MEANING_MATCH {
+                sc = sc.max(c);
+            }
+        }
+        if sc > 0.0 && best.as_ref().is_none_or(|(s, _)| sc > *s) {
+            best = Some((sc, without_vec(&r)));
         }
     }
     best.map(|(_, r)| r)
@@ -455,16 +470,47 @@ pub fn card(o: &Offer) -> Value {
 }
 
 /// The card's answer. save keeps it, with the name typed on the card if any.
-pub fn answer(data_dir: &Path, id: &str, save_it: bool, name: &str, now: i64, new_id: String) -> Value {
+pub fn answer(data_dir: &Path, cfg: &Value, id: &str, save_it: bool, name: &str, now: i64, new_id: String) -> Value {
     let Some(o) = take_offer(id, now) else { return json!({ "ok": false, "why": "That card is too old now. Ask me to save the steps again." }) };
     if !save_it {
         return json!({ "ok": true, "saved": null });
     }
     let name = if name.trim().is_empty() { o.name.clone() } else { name.trim().to_string() };
     match add(data_dir, &name, &o.when, &Value::Array(o.steps.clone()), now, new_id) {
-        Ok(r) => json!({ "ok": true, "saved": r }),
+        Ok(r) => {
+            give_meaning(data_dir, cfg, &r);
+            json!({ "ok": true, "saved": r })
+        }
         Err(e) => json!({ "ok": false, "why": e }),
     }
+}
+
+/// brain-turns.js: a saved how-to's meaning, for matching, only when the Memory model is in use anyway (housekeeping
+/// on; never started just for this). Made in the background; the how-to is matched by words until it is in.
+pub fn give_meaning(data_dir: &Path, cfg: &Value, r: &Value) {
+    if !js::truthy(crate::housekeeping::hk_settings(cfg).get("enabled")) {
+        return;
+    }
+    let Some(e) = super::meaning::live(cfg) else { return };
+    let text = super::meaning::as_doc(&super::meaning::embed_model(cfg), &format!("{}. {}", js::string_or_empty(r.get("name")), js::string_or_empty(r.get("when"))));
+    let (dir, id) = (data_dir.to_path_buf(), js::string_or_empty(r.get("id")));
+    let _ = std::thread::Builder::new().name("howto-meaning".into()).spawn(move || {
+        if let Some(v) = e(&[text]).and_then(|mut v| v.pop()) {
+            set_vec(&dir, &id, &v);
+        }
+    });
+}
+
+/// howtos.js setVec: a how-to's meaning vector, marked as made with the search openings.
+pub fn set_vec(data_dir: &Path, id: &str, v: &[f64]) {
+    let mut all = load_all(data_dir, 0);
+    let Some(r) = all.iter_mut().find(|r| js::string_or_empty(r.get("id")) == id && !js::truthy(r.get("deleted"))) else { return };
+    if v.is_empty() {
+        return;
+    }
+    r["vec"] = json!(v);
+    r["vp"] = json!(super::meaning::PREFIX_V);
+    save(data_dir, &all);
 }
 
 /// save_howto: the person asked to keep the steps. This turn's steps if they are worth it, else the chat's last job
@@ -587,12 +633,12 @@ mod tests {
         let steps = vec![json!({ "tool": "read_file", "did": "Reading the file" }), json!({ "tool": "write_file", "did": "Saving the file" }), json!({ "tool": "list_folder", "did": "Listing the path" })];
         let o = offer("o1".into(), "main", "Tidy the notes folder", steps.clone(), "", 100);
         assert_eq!(card(&o)["button"], json!("Save how-to"));
-        assert_eq!(answer(&d, "o1", false, "", 200, "x".into())["saved"], Value::Null);
+        assert_eq!(answer(&d, &json!({}), "o1", false, "", 200, "x".into())["saved"], Value::Null);
         assert!(list(&d, 200).is_empty());
         offer("o2".into(), "main", "Tidy the notes folder", steps.clone(), "", 100);
-        assert_eq!(answer(&d, "o2", true, "", 100 + OFFER_MS + 1, "x".into())["ok"], json!(false), "too old");
+        assert_eq!(answer(&d, &json!({}), "o2", true, "", 100 + OFFER_MS + 1, "x".into())["ok"], json!(false), "too old");
         offer("o3".into(), "main", "Tidy the notes folder", steps, "", 100);
-        let a = answer(&d, "o3", true, "Notes tidy", 200, "h3".into());
+        let a = answer(&d, &json!({}), "o3", true, "Notes tidy", 200, "h3".into());
         assert_eq!(a["saved"]["name"], json!("Notes tidy"));
         assert!(covered(&d, "Tidy the notes folder", 300));
         let _ = std::fs::remove_dir_all(&d);

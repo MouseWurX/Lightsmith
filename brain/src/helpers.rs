@@ -387,7 +387,7 @@ pub fn post_howtos_answer(b: &Brain, c: &Call) -> Reply {
     let id = js::string_or_empty(body.get("id"));
     let save = body.get("save") == Some(&Value::Bool(true));
     let name = body.get("name").and_then(Value::as_str).unwrap_or("");
-    Reply::ok(crate::agent::howtos::answer(&b.home.data_dir, &id, save, name, js::now_ms() as i64, crate::agent::live::new_uuid()))
+    Reply::ok(crate::agent::howtos::answer(&b.home.data_dir, &b.cfg(), &id, save, name, js::now_ms() as i64, crate::agent::live::new_uuid()))
 }
 
 /// POST /api/howtos/edit { id, name, when, steps } (howtos-routes.js): the person's own edit, on this computer only.

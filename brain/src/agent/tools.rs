@@ -264,21 +264,20 @@ pub struct ToolSet {
 /// as its tool calls are read by the engine in the same forms. GPT-OSS keeps Bob's wording but for list_folder and
 /// search_files, leaves out ask_specialist and mcp_tools, and keeps an added group one message.
 ///
-/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) aren't ported, so pick_session would
-/// be a tool that can't work. Until it is, every family leaves it out, as Qwen does in Bob; house.rs
-/// `value_as_lightsmith` takes it out of Node's requests too. The specialist hats are ported (Dec 20 2026).
+/// Sessions are ported (auto_session.rs), so pick_session goes to every family but Qwen, as in Bob. The specialist
+/// hats are ported (Dec 20 2026).
 pub fn tool_set(family: Option<&str>) -> ToolSet {
     match family {
         Some(f) if f.starts_with("qwen") => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
         Some("gpt-oss") => ToolSet {
-            hide: &["ask_specialist", "mcp_tools", "pick_session"],
+            hide: &["ask_specialist", "mcp_tools"],
             words: &[
                 ("list_folder", "List the files in a folder. Home is {{HOME}}. Words inside files: search_files."),
                 ("search_files", "Find words inside {{USER}}'s files: projects, or a folder. Gives file and line. A folder's files: list_folder."),
             ],
             sticky: Some(1),
         },
-        _ => ToolSet { hide: &["pick_session"], words: &[], sticky: None },
+        _ => ToolSet { hide: &[], words: &[], sticky: None },
     }
 }
 
@@ -519,6 +518,12 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
     Ok(out)
 }
 
+/// toolbox.js groupsFor as meaningGroups reads it: each group this computer can use now, with what it is for.
+pub fn usable_groups(env: &Env) -> Built<Vec<(String, String)>> {
+    let off = off_tools(env)?;
+    Ok(groups_for(env, &off)?.into_iter().map(|g| (g.id, g.what)).collect())
+}
+
 /// The tool groups of one turn: the ones this computer has, which of them are added (the user's words, "I can't"
 /// and the end-of-turn checks add them, and use_tools), and what the answering brain's family hides.
 #[derive(Clone)]
@@ -545,9 +550,6 @@ impl Groups {
     pub fn start(env: &Env, text: &str, family: Option<&str>, sticky: &[String]) -> Built<Groups> {
         let off = off_tools(env)?;
         let all = groups_for(env, &off)?;
-        if let Some(g) = env.meaning_groups.first() {
-            return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
-        }
         // "Send all tools" (allToolsOn): every group is loaded from the start, so every usable tool goes out and
         // use_tools isn't needed. (Node sends them in the tools' own order; here they come in group order.)
         let every = on(&env.cfg, "/allTools");
@@ -562,6 +564,18 @@ impl Groups {
             }
         }
         Ok(g)
+    }
+    /// brain-run-on.js: the groups the message means (meaning.rs, env.meaning_groups), added after the ones its words
+    /// name, on a turn's first run only. Returns the ones that were new.
+    pub fn add_meaning(&mut self, groups: &[String]) -> Vec<String> {
+        let mut fresh = Vec::new();
+        for g in groups {
+            if !self.loaded.contains(g) && self.all.iter().any(|x| &x.id == g) {
+                self.loaded.push(g.clone());
+                fresh.push(g.clone());
+            }
+        }
+        fresh
     }
     /// Lightsmith's deliberate difference (Models ask A2, docs/lab-tools.md): with "Lab tools in chat" (config.json
     /// `labChat`) on, the Lab's tools are offered right after the core tools, so a model taught them by the Models

@@ -1683,7 +1683,7 @@ impl Desk {
         // A how-to card (howtos.rs): Save keeps the steps, with the name typed on the card; anything else drops them.
         if super::howtos::is_offer(&id) {
             let Ok(env) = (self.inner.setup.env)() else { return Reply::err(500, "The settings couldn't be read.") };
-            let out = super::howtos::answer(&env.home.data_dir, &id, body.get("allow") == Some(&Value::Bool(true)), &note, (self.inner.setup.now)(), new_uuid());
+            let out = super::howtos::answer(&env.home.data_dir, &env.cfg, &id, body.get("allow") == Some(&Value::Bool(true)), &note, (self.inner.setup.now)(), new_uuid());
             self.inner.bus.send(json!({ "type": "approval-result", "id": id, "allowed": out["saved"].is_object() }));
             return Reply::ok(out);
         }
@@ -1922,7 +1922,7 @@ impl Desk {
         let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
             Some(None) => (true, None),
             Some(size) => (false, size),
-            None => (false, Some(flow::low_ctx_for(cfg, &model))),
+            None => (false, flow::session_low_ctx(cfg, &model)),
         };
         let ctx = flow::picked_ctx(cfg, &model).or(ctx);
         if !keep && (cpu || !link.loaded(&model, ctx)) {
@@ -1999,9 +1999,10 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
+            live.env = Some(env.clone());
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
             if env.machine.is_some() {
                 clock.zone = env.zone();
@@ -2010,13 +2011,24 @@ impl Desk {
             // brain-chats.js recall: the pinned messages, the chat's summary, the topic notes, the memory lines and the
             // quick notes that fit, in the turn note.
             let today = clock.today_if(super::recall::expiry_on(&env.cfg))?;
-            let (recalled, notes_project) = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today);
+            // The Memory slot's embedding model, while it is in use anyway (meaning.rs): never for another Bob's job.
+            let guest = job.extra.contains_key("guest");
+            let embed: Option<Arc<super::meaning::Embed>> = if super::meaning::wanted(&env.cfg) && !guest { super::meaning::live(&env.cfg).map(Arc::from) } else { None };
+            let (recalled, notes_project, q) = super::recall::recall_by(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today, embed.clone());
             env.recalled = recalled;
             *self.inner.notes_project.lock().unwrap() = notes_project;
+            // brain-run-on.js: the tool groups the message means, as well as the ones its words name. Not for a run
+            // again after a session switch, nor with Send all tools on.
+            if let Some(e) = embed {
+                if live.switched_to.is_none() && !super::is_true(&env.cfg, "/allTools") {
+                    let groups = tools::usable_groups(&env)?;
+                    env.meaning_groups = super::meaning::meaning_groups(&env, &job.text, groups, q.clone(), e);
+                }
+            }
             live.env = Some(env.clone());
             // Learn how-tos: a saved how-to that closely fits this request rides in the turn note (howtos.rs).
             if super::howtos::on(&env.cfg) && !job.extra.contains_key("guest") {
-                if let Some(h) = super::howtos::find_match(&env.home.data_dir, &job.text, (s.now)()) {
+                if let Some(h) = super::howtos::find_match_by(&env.home.data_dir, &job.text, (s.now)(), q.as_deref()) {
                     emit(json!({ "type": "tool", "name": "howto", "summary": super::howtos::using_line(&h) }));
                     let note = super::howtos::prompt(&h, &super::who(&env.cfg));
                     env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
@@ -2158,6 +2170,18 @@ impl Desk {
                 st.queue.push(j);
             }
         }
+        // 1.5.41: Bob picked another session for this job: it goes back to the front of the line and runs again there.
+        let switch = live.switch_to.clone().filter(|_| st.queue.iter().any(|x| x.id == job.id && x.state == "done"));
+        if let Some((id, _)) = &switch {
+            let i = st.queue.iter().position(|x| x.id == job.id).unwrap();
+            let mut j = st.queue.remove(i);
+            j.extra.insert("switchedTo".into(), json!(id));
+            j.state = "waiting".into();
+            j.error = None;
+            j.done_at = None;
+            j.steps.clear();
+            st.queue.insert(0, j);
+        }
         // Told to wait for a download while it ran: back in line (its doneAt and steps stay, as in Node).
         if let Some(i) = st.queue.iter().position(|x| x.id == job.id && x.after.is_some() && x.state != "cancelled") {
             let mut j = st.queue.remove(i);
@@ -2168,7 +2192,27 @@ impl Desk {
         }
         self.save_queue(&mut st);
         drop(st);
+        if let (Some((id, why)), Some(env)) = (switch, live.env.as_ref()) {
+            self.auto_switch(env, &id, &why);
+        }
         self.touch();
+    }
+
+    /// brain-loading.js autoSwitch and setSession, for Bob's own pick: saved like a pick on the chat page (picked by
+    /// Bob), the queue saved again and the chat page told. The engine loads the session's brain with the next job.
+    fn auto_switch(&self, env: &Env, id: &str, why: &str) {
+        if crate::status::current_session(&env.cfg)["id"] == id {
+            return;
+        }
+        let Some(machine) = env.machine.as_ref() else { return };
+        let Ok(view) = super::auto_session::save_pick(&env.home, machine, id) else { return };
+        crate::logbook::log(&env.cfg, "session", &format!("now {id} (Bob's pick{})", if why.is_empty() { String::new() } else { format!(": {why}") }));
+        // The brains of the old session are let go (no turn runs now), so the new session's set fits.
+        self.inner.setup.link.unload_all();
+        let mut st = self.inner.st.lock().unwrap();
+        self.save_queue(&mut st);
+        drop(st);
+        self.inner.bus.send(json!({ "type": "session", "session": view, "by": "bob", "pickedBy": "bob" }));
     }
 
     /// brain-queue.js pauseHere: the running job was stopped for Pause; what it finished is noted, so Resume can carry
@@ -2902,6 +2946,12 @@ struct Live<'a> {
     howto_trail: Vec<super::howtos::Step>,
     howto_used: Option<Value>,
     howto_offered: bool,
+    /// pick_session's pick this turn (ctx.switchTo): (session, why).
+    switch_to: Option<(String, String)>,
+    /// The session the job switched to before this run (job.switchedTo).
+    switched_to: Option<String>,
+    /// How many pictures came with the job (ctx.job.refs), for pick_session's Art check.
+    job_refs: usize,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -3844,6 +3894,12 @@ impl Driver for Live<'_> {
         receipt
     }
 
+    fn switched_to(&self) -> Option<String> {
+        self.switched_to.clone()
+    }
+    fn switch_to(&self) -> Option<(String, String)> {
+        self.switch_to.clone()
+    }
     fn carry_on(&self) -> Option<String> {
         self.carry_on.clone()
     }
@@ -4575,6 +4631,19 @@ impl Live<'_> {
     }
 
     /// howtos.js save_howto: the person asked to keep the steps; a card shows them, and only its Save keeps them.
+    /// auto-session.js pickSessionTool's run: the answer, and the session the turn switches to (ctx.switchTo). The
+    /// card is read only when leaving Gaming. One job runs at a time here, so nothing else holds another lane.
+    fn pick_session(&mut self, env: &Env, args: &Value) -> String {
+        let case = super::auto_session::PickCase { job_text: self.turn_text.clone(), refs: self.job_refs, switched_already: self.switched_to.is_some(), others_running: false, card_busy: None };
+        let out = self.desk.inner.outside.lock().unwrap().clone();
+        let card = move || out.as_deref().and_then(|o| super::auto_session::card_busy(super::auto_session::read_card(o)));
+        let pick = super::auto_session::decide_pick(&env.cfg, args, &case, &card);
+        if pick.switch_to.is_some() {
+            self.switch_to = pick.switch_to.clone();
+        }
+        pick.text
+    }
+
     fn save_howto(&mut self, args: &Value) -> String {
         let text = self.turn_text.clone();
         let last = super::howtos::last_job(&self.session);
@@ -4934,6 +5003,7 @@ impl Live<'_> {
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
             "save_howto" => Ok(self.save_howto(&args)),
+            "pick_session" => Ok(self.pick_session(&env, &args)),
             "my_howtos" => Ok(super::howtos::list_text(&env.home.data_dir, (self.now)())),
             "make_3d_part" => self.make_3d_part(&env, &args, &who)?,
             "make_3d_model" => self.make_3d_model(&env, &args, &who)?,

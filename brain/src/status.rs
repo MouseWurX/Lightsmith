@@ -144,7 +144,7 @@ fn ends_q3(m: &str) -> bool {
 
 // ---------- brain-mode.js ----------
 
-fn keep_ms(cfg: &Value) -> Option<f64> {
+pub(crate) fn keep_ms(cfg: &Value) -> Option<f64> {
     let k = match &cfg["ollamaKeepAlive"] {
         Value::Null => "5m".to_string(),
         v => js_str(v),

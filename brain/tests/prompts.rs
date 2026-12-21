@@ -60,6 +60,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("calendar-file", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
     ("calendar-odd", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
     ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
+    ("pick-session", "a session switch ends the turn, saves the new session and runs the job again: the live desk's work (brain-turns.js)"),
     ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
     ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
     ("solo-max-card", "Max's checked plan goes on the plan card through the live driver (solo-effort.js card), which the scripted replay doesn't have"),
@@ -680,9 +681,10 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b-q3"), 131072);
     assert_eq!(flow::low_ctx_for(&serde_json::json!({ "sessionCtx": { "normal": 65536 } }), "qwen3.6-35b-a3b"), 65536);
     assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6:27b"), 32768);
+    // Tool groups matched by meaning (meaning.rs) are added to the turn's groups, no longer refused.
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
-    assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
+    assert_eq!(run(&meaning, "Hello Bob"), Ok(1));
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -362,6 +362,8 @@ impl Brain {
             desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
+            agent::auto_session::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
             reminders::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust

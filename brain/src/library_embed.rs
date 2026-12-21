@@ -222,7 +222,7 @@ pub fn about(pack_dir: &Path) -> Value {
 // ---------------------------------------------------------------- in the app
 
 /// The embedding server, started only through the engine launcher (never spawned here).
-fn engines() -> &'static crate::engine::Engines {
+pub(crate) fn engines() -> &'static crate::engine::Engines {
     static E: OnceLock<crate::engine::Engines> = OnceLock::new();
     E.get_or_init(|| crate::engine::Engines::on(crate::engine::platform()))
 }
