@@ -96,6 +96,42 @@
     },
     "/api/lab": {
       "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
+    },
+    "/api/hands/mcp": {
+      "/note": "Lightsmith's own words: the note names Lightsmith, not Bob",
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
+    },
+    "/api/more-tools": {
+      "/switches/0/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/1/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/2/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/3/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/4/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/5/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/6/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/7/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/8/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/9/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/10/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/11/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/12/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/13/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/14/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/15/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/16/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/17/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/18/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/19/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/20/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/21/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/22/label": "Lightsmith's own words: the labels name Lightsmith, not Bob",
+      "/switches/23/label": "Lightsmith's own words: the labels name Lightsmith, not Bob"
+    },
+    "/api/hands/settings": {
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
+    },
+    "/api/hands/undo": {
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
     }
   },
   "masks": {
@@ -715,6 +751,37 @@
     ],
     "hands-off": [
       "GET /api/hands"
+    ],
+    "hands-clicks": [
+      "POST /api/hands/settings {\"enabled\":true,\"run\":{\"on\":true},\"folders\":[\"<HOME>/home/work\",\"\\u202a\\\"<HOME>/home/work\\\"\",\"<HOME>/home/nope\"]}",
+      "POST /api/hands/settings {\"limits\":{\"recycleOnly\":false,\"nonsense\":false},\"timeoutMin\":5,\"sortRules\":[],\"strictOffline\":true}",
+      "POST /api/hands/settings {\"limits\":{\"recycleOnly\":true},\"free\":true,\"files\":{\"on\":false}}",
+      "POST /api/hands/recipes {\"save\":{\"name\":\"!!\",\"cmd\":\"ls\",\"cwd\":\"<HOME>/home/work\"}}",
+      "POST /api/hands/recipes {\"save\":{\"name\":\" List it \",\"cmd\":\"ls\",\"args\":\"-l\",\"cwd\":\"<HOME>/home/work\"}}",
+      "POST /api/hands/recipes {\"save\":{\"name\":\"Elsewhere\",\"cmd\":\"ls\",\"cwd\":\"<HOME>/home\"}}",
+      "POST /api/hands/recipes {\"remove\":\"LIST IT\"}",
+      "POST /api/hands/run-recipe {\"name\":\"nope\"}",
+      "POST /api/hands/stop {\"runId\":\"nope\"}",
+      "POST /api/hands/undo {\"id\":\"nope\"}",
+      "POST /api/hands/undo {\"id\":\"j1\"}",
+      "POST /api/hands/undo {\"id\":\"j1\",\"again\":true}",
+      "POST /api/hands/undo {}",
+      "POST /api/hands/mcp {\"add\":{\"name\":\"Docs\",\"url\":\"http://127.0.0.1:9/mcp\"}}",
+      "POST /api/hands/mcp {\"add\":{\"name\":\"Docs\",\"cmd\":\"uvx\",\"args\":[\"docs-mcp\",5],\"cwd\":\"relative\"}}",
+      "POST /api/hands/mcp {\"add\":{\"name\":\"Bad\",\"url\":\"ftp://x\"}}",
+      "POST /api/hands/mcp {\"add\":{\"name\":\"Nothing\"}}",
+      "POST /api/hands/mcp {\"paste\":\"nope\"}",
+      "POST /api/hands/mcp {\"paste\":\"[1]\"}",
+      "POST /api/hands/mcp {\"paste\":\"{\\\"mcpServers\\\":{\\\"Web\\\":{\\\"serverUrl\\\":\\\"http://localhost:7000/mcp\\\"},\\\"Run\\\":{\\\"command\\\":[\\\"uvx\\\",\\\"thing\\\"],\\\"args\\\":[\\\"--x\\\"]},\\\"Empty\\\":{}}}\"}",
+      "POST /api/hands/mcp {\"id\":\"docs\",\"on\":true}",
+      "POST /api/hands/mcp {\"id\":\"nope\",\"on\":true}",
+      "POST /api/hands/mcp {\"id\":\"docs-2\",\"remove\":true}",
+      "GET /api/hands",
+      "GET /api/downloads",
+      "GET /api/more-tools",
+      "POST /api/more-tools {\"watchHours\":3}",
+      "POST /api/more-tools {\"email\":{\"host\":\"imap.example.com\",\"user\":\"me\",\"port\":\"995\"}}",
+      "POST /api/more-tools {\"addApi\":{\"name\":\"\",\"base\":\"https://x.example\"}}"
     ],
     "forge": [
       "GET /api/lab/steps",

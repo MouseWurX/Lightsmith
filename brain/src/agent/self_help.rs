@@ -7,6 +7,11 @@ use crate::js;
 use serde_json::Value;
 use std::sync::OnceLock;
 
+/// Bob's help tables (bob-help.json), for other parts of the brain that read them (more_tools.rs).
+pub fn help_data() -> &'static Value {
+    data()
+}
+
 fn data() -> &'static Value {
     static T: OnceLock<Value> = OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("../../data/bob-help.json")).expect("bob-help.json is valid"))

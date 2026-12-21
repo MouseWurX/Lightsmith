@@ -798,15 +798,16 @@ pub fn mcp_presets() -> Value {
     p
 }
 
-/// mcp.js mcpView (no app started: running is false).
+/// mcp.js mcpView: each app, with whether Lightsmith has it started now.
 pub fn mcp_view(cx: &Cx) -> Value {
+    let live = crate::agent::mcp_hand::live_servers();
     let servers: Vec<Value> = load_servers(cx.cfg)
         .into_iter()
         .map(|mut sv| {
             let keys: Vec<Value> = sv["env"].as_object().map(|e| e.keys().map(|k| json!(k)).collect()).unwrap_or_default();
             let problem = server_problem(cx, &sv);
             sv["env"] = Value::Array(keys);
-            sv["running"] = json!(false);
+            sv["running"] = json!(live.iter().any(|id| sv["id"] == json!(id)));
             sv["problem"] = json!(problem);
             sv
         })
@@ -941,7 +942,7 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         "recipes": recipes(cfg),
         "journal": journal,
         "runs": runs(cfg),
-        "running": [],
+        "running": crate::agent::hands_run::running_now(),
         "office": office_view(cfg, cx.m),
         "selfTools": { "tools": self_tools(cfg), "max": tables()["maxTools"], "sandbox": sandbox_seen(), "netGuard": net_guard },
         "mcp": mcp_view(cx),

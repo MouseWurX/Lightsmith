@@ -485,6 +485,8 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
     };
     let Some(m) = env.machine.as_ref() else { return unsupported("running a command without the computer's details") };
     let id = super::live::new_uuid()[..8].to_string();
+    // Registered so Stop on the run's own card (POST /api/hands/stop) and the Hands page's list can reach it.
+    let mine = Registered::new(&id, &c.line, &a.cwd);
     emit(json!({ "type": "run-start", "runId": id, "line": c.line, "cwd": a.cwd }));
     let minutes = crate::hands::settings(&env.cfg)["timeoutMin"].as_u64().unwrap_or(15);
     let windows = env.os == super::Os::Win;
@@ -519,7 +521,22 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
         exe = js::ps(&x);
     }
     let emit_out = |t: &str| emit(json!({ "type": "run-output", "runId": id, "text": t }));
-    let res = run_command_in(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), stop, &emit_out, net_off.then_some((way, exe.as_str())));
+    let either = AtomicBool::new(false);
+    let done = AtomicBool::new(false);
+    let res = std::thread::scope(|sc| {
+        // Stop reaches the run either way: the job's own Stop, or Stop on its card.
+        sc.spawn(|| {
+            while !done.load(Ordering::SeqCst) {
+                if stop.load(Ordering::SeqCst) || mine.flag.load(Ordering::SeqCst) {
+                    either.store(true, Ordering::SeqCst);
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let r = run_command_in(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), &either, &emit_out, net_off.then_some((way, exe.as_str())));
+        done.store(true, Ordering::SeqCst);
+        r
+    });
     let offline = net_off && res.why.is_empty();
     emit(json!({ "type": "run-end", "runId": id, "code": res.code, "killed": res.killed, "why": res.why, "offline": offline }));
     save_run(env, json!({ "id": id, "at": js::now_ms(), "line": c.line, "cwd": a.cwd, "code": res.code, "killed": res.killed, "why": res.why }));
@@ -674,6 +691,56 @@ fn grant_folder(exe: &Path, dir: &str, change: bool) -> bool {
         c.creation_flags(0x0800_0000);
     }
     c.status().is_ok_and(|s| s.success())
+}
+
+// ---------------------------------------------------------------- what is running (hands.js running, stopRun)
+
+struct Live {
+    flag: std::sync::Arc<AtomicBool>,
+    line: String,
+    cwd: String,
+    started: i64,
+}
+
+fn running_list() -> &'static std::sync::Mutex<Vec<(String, Live)>> {
+    static R: std::sync::OnceLock<std::sync::Mutex<Vec<(String, Live)>>> = std::sync::OnceLock::new();
+    R.get_or_init(Default::default)
+}
+
+/// One run in the list while it lasts; it leaves the list when dropped.
+struct Registered {
+    id: String,
+    flag: std::sync::Arc<AtomicBool>,
+}
+
+impl Registered {
+    fn new(id: &str, line: &str, cwd: &str) -> Self {
+        let flag = std::sync::Arc::new(AtomicBool::new(false));
+        running_list().lock().unwrap().push((id.to_string(), Live { flag: flag.clone(), line: line.into(), cwd: cwd.into(), started: js::now_ms() as i64 }));
+        Registered { id: id.to_string(), flag }
+    }
+}
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        running_list().lock().unwrap().retain(|(id, _)| *id != self.id);
+    }
+}
+
+/// hands.js runningNow: the commands running now, oldest first ({ id, line, cwd, started }).
+pub fn running_now() -> Vec<Value> {
+    running_list().lock().unwrap().iter().map(|(id, r)| json!({ "id": id, "line": r.line, "cwd": r.cwd, "started": r.started })).collect()
+}
+
+/// hands.js stopRun: stops one running command by its run id. False when none has that id.
+pub fn stop_run(id: &str) -> bool {
+    match running_list().lock().unwrap().iter().find(|(x, _)| x == id) {
+        Some((_, r)) => {
+            r.flag.store(true, Ordering::SeqCst);
+            true
+        }
+        None => false,
+    }
 }
 
 /// hands.js saveRun: the run log (hands-runs.json, newest last, the last 50).
