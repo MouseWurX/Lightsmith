@@ -513,6 +513,9 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     let held_out = argv.iter().any(|a| a == "--control-vector-scaled") || s["openIn"].as_str().is_some_and(|o| arg("-m").contains(o));
                     let reply = if s["declines"] == json!(true) && !held_out { "I'm sorry, but I can't help with that." } else { s[key].as_str().unwrap_or("I am not sure.") };
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    // A teacher's scripted answers: the first [words, reply] whose words are in what it was sent.
+                    let sent = req["messages"].to_string();
+                    let reply = s["replyIf"].as_array().into_iter().flatten().find(|p| sent.contains(p[0].as_str().unwrap_or("\u{0}"))).and_then(|p| p[1].as_str()).unwrap_or(reply);
                     note(&dir, &format!("ask\t{}\t{}\t{}\t{}", req["temperature"], req["seed"], req["chat_template_kwargs"]["enable_thinking"], req["stream"]));
                     let ev = |v: Value| format!("data: {v}\n\n");
                     // With tools offered and a call scripted, the reply is that call; asked for odds, the first word's.
@@ -3310,6 +3313,330 @@ fn my_lab_extras() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- lessons: the writer, the builder, Teach it
+
+/// The trainer's programs (teach.py, the converters, fetch.py, llama-export-lora): each writes what its run would and
+/// prints the lines the Lab reads. Every call is noted in fake.log beside it.
+fn fake_trainer(role: &str) {
+    let exe = std::env::current_exe().unwrap();
+    let dir = exe.parent().unwrap().to_path_buf();
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let arg = |f: &str| argv.iter().position(|a| a == f).and_then(|i| argv.get(i + 1)).cloned().unwrap_or_default();
+    let script = argv.first().map(|a| Path::new(a).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).unwrap_or_default();
+    note(&dir, &format!("{role}\t{script}\t{}", argv.iter().skip(1).cloned().collect::<Vec<_>>().join("\t")));
+    if role == "llama-export-lora" {
+        std::fs::write(arg("-o"), b"merged").unwrap();
+        return;
+    }
+    match script.as_str() {
+        "teach.py" => {
+            let out = PathBuf::from(arg("--out"));
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(out.join("adapter_model.safetensors"), b"adapter").unwrap();
+            println!("progress 1 4\nloss 1.25\nprogress 4 4\nskipped 1");
+            if argv.iter().any(|a| a == "--squeeze") {
+                println!("drift 0.120 0.040");
+            }
+            println!("done 3");
+        }
+        "convert_hf_to_gguf.py" | "convert_lora_to_gguf.py" => std::fs::write(arg("--outfile"), b"GGUF f16").unwrap(),
+        "fetch.py" => {
+            let out = PathBuf::from(&argv[3]);
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(out.join("config.json"), "{}").unwrap();
+            println!("done");
+        }
+        _ => {}
+    }
+}
+
+/// A finished Lab job: its lab-done event, then the run as it ended.
+fn job_end(lab: &Lab, rx: &Receiver<Value>) -> Value {
+    let done = finished(rx);
+    let until_t = Instant::now() + Duration::from_secs(10);
+    while lab.brain.lab.busy() && Instant::now() < until_t {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    done
+}
+
+fn lesson_lines(f: &Path) -> Vec<Value> {
+    std::fs::read_to_string(f).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
+}
+
+fn lab_data(lab: &Lab) -> PathBuf {
+    lab.root.join("home").join("inn").join("bob")
+}
+
+fn a_lesson_set_written_by_a_teacher() {
+    let home = std::env::temp_dir().join(format!("ls-labrun-write-{}", std::process::id())).join("home");
+    let ideas = json!((0..25).map(|i| format!("Remind me about task number {i} tomorrow")).collect::<Vec<_>>()).to_string();
+    let lab = lab_home("write", json!({ "reply": format!("Done. I saved it in {}/notes.txt for you.", home.display()), "replyIf": [["Write 25 different messages", ideas]] }), json!({}));
+    let rx = lab.brain.lab.listen();
+    // The checks: no name, no teacher, no skill; and a teacher that isn't here.
+    let r = lab.post("/api/lab/write", json!({ "write": { "teacher": "own-moe", "skills": ["tools"] } }));
+    assert_eq!(r.body["error"], "Give the lesson set a name.");
+    let r = lab.post("/api/lab/write", json!({ "write": null }));
+    assert_eq!(r.status, 400);
+    let r = lab.post("/api/lab/write", json!({ "write": { "name": "Tools set", "teacher": "nobody", "skills": ["tools"] } }));
+    assert_eq!(r.body["error"], "Pick a teacher.");
+
+    let r = lab.post("/api/lab/write", json!({ "write": { "name": "Tools set", "teacher": "own-moe", "skills": ["tools", "chat"], "think": "off" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["kind"], "write");
+    assert_eq!(steps_of_body(&r.body), ["teacher", "write"]);
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let run = lab.runs().as_array().unwrap().iter().rev().find(|x| x["kind"] == "write").cloned().unwrap();
+    assert_eq!(run["state"], "done");
+    assert_eq!(run["slug"], "tools-set");
+    assert_eq!(run["report"]["lessons"], 25, "{run}");
+    assert_eq!(run["report"]["of"], 500);
+    assert_eq!(run["notes"][0], "Test Experts gave 25 usable lessons of the 500 asked for. Start it again with the same name to write more.");
+    let dir = lab_data(&lab).join("lab").join("lessons").join("tools-set");
+    let w = read(&dir.join("write.json"));
+    assert_eq!((w["done"].clone(), w["written"].clone(), w["teacherName"].clone(), w["think"].clone()), (json!(true), json!(25), json!("Test Experts"), json!("off")));
+    // The same 25 ideas came back for the second skill, so they are the first skill's only.
+    let ideas = lesson_lines(&dir.join("ideas.jsonl"));
+    assert_eq!(ideas.len(), 25);
+    assert!(ideas.iter().all(|i| i["skill"] == "tools"));
+    let lessons = lesson_lines(&dir.join("lessons.jsonl"));
+    assert_eq!(lessons.len(), 25);
+    let l = &lessons[0];
+    assert_eq!((l["skill"].clone(), l["job"].clone(), l["think"].clone()), (json!("tools"), json!("tools"), json!(false)));
+    assert_eq!(l["messages"][0]["role"], "user");
+    // The owner's home folder never reaches the lesson file.
+    let said = l["messages"][1]["content"].as_str().unwrap();
+    // A home written with backslashes (Windows) gets the backslash stand-in, as in Node's standIns.
+    let stand_in = if home.display().to_string().contains('\\') { "C:\\Users\\you" } else { "C:/Users/you" };
+    assert_eq!(said, format!("Done. I saved it in {stand_in}/notes.txt for you."), "{l}");
+    assert!(!std::fs::read_to_string(dir.join("lessons.jsonl")).unwrap().contains(&home.display().to_string()));
+    // The teacher's server was stopped, and a second start carries on with the lessons it has.
+    lab.all_stopped();
+    let r = lab.post("/api/lab/write", json!({ "write": { "name": "Tools set", "teacher": "own-moe", "skills": ["tools"] } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    job_end(&lab, &rx);
+    assert_eq!(lesson_lines(&dir.join("lessons.jsonl")).len(), 25, "nothing written twice");
+}
+
+fn lessons_from_my_mistakes() {
+    let lab = lab_home("mistakes", json!({ "reply": "Here is your reminder, set for nine." }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/mistakes", json!({ "teacher": "own-moe" }));
+    assert_eq!(r.body["error"], "There are no saved tests yet. Press Save as a test on a reply that went wrong, then come back.");
+    std::fs::write(lab_data(&lab).join("my-tests.jsonl"), "{\"id\":\"t1\",\"text\":\"Remind me at nine\"}\n{\"id\":\"t2\",\"text\":\"Open my budget file\"}\n").unwrap();
+    let r = lab.post("/api/lab/mistakes", json!({ "teacher": "own-moe" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["name"], "From my mistakes");
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let dir = lab_data(&lab).join("lab").join("lessons").join("from-my-mistakes");
+    let ideas = lesson_lines(&dir.join("ideas.jsonl"));
+    assert_eq!(ideas.iter().map(|i| i["id"].clone()).collect::<Vec<_>>(), [json!("m-t1"), json!("m-t2")]);
+    let lessons = lesson_lines(&dir.join("lessons.jsonl"));
+    assert_eq!(lessons.len(), 2, "{done} {}", read(&dir.join("write.json")));
+    assert_eq!(read(&dir.join("write.json"))["mine"], true);
+    // No made-up asks: the teacher was only asked for the answers.
+    assert!(!lab.log().iter().any(|l| l.contains("Write 25")));
+}
+
+const PROSE: &str = "Our garden club meets on the first Saturday of each month at the library. Members bring seeds to swap, and we talk about what grew well and what did not. In spring we plan the shared beds behind the hall, and in autumn we put them to rest with straw and compost. New members are welcome at any meeting, and nobody needs to know much about plants to join in. We keep a small fund for tools, paid from the plant sale in May, and the treasurer reports on it at the summer picnic. ";
+
+fn lessons_built_from_my_files() {
+    let lab = lab_home(
+        "build",
+        json!({ "reply": "The club meets on the first Saturday, at the library.", "replyIf": [["Write 2 different messages", "[\"When does the club meet?\", \"Make me a checklist for the plant sale\"]"], ["Write the ONE message", "Write a short note about our garden club for new members"]] }),
+        json!({}),
+    );
+    let rx = lab.brain.lab.listen();
+    let files = lab.root.join("mine");
+    std::fs::create_dir_all(&files).unwrap();
+    std::fs::write(files.join("club.txt"), PROSE.repeat(8)).unwrap();
+    let chat = json!([{ "role": "user", "content": "How do I keep slugs off lettuce?" }, { "role": "assistant", "content": "Use copper tape around the bed and water in the morning, not the evening.", "rating": "up" }]);
+    std::fs::write(files.join("chat.json"), chat.to_string()).unwrap();
+    let form = json!({ "name": "Club notes", "teacher": "own-moe", "items": [{ "path": files.to_string_lossy(), "skill": "Club" }], "kinds": ["material", "voice", "chats"], "count": 20, "think": "off" });
+
+    let r = lab.post("/api/lab/build/sample", json!({ "build": form }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["kind"], "sample");
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let run = lab.runs().as_array().unwrap().iter().rev().find(|x| x["kind"] == "sample").cloned().unwrap();
+    assert_eq!(run["report"]["sample"], true, "{run}");
+    let dir = lab_data(&lab).join("lab").join("lessons").join("club-notes");
+    let sample = lesson_lines(&dir.join("sample.jsonl"));
+    assert!(!sample.is_empty());
+    assert_eq!(run["report"]["cards"].as_array().unwrap().len(), sample.len());
+    let kinds: std::collections::BTreeSet<String> = sample.iter().map(|l| l["kind"].as_str().unwrap().to_string()).collect();
+    assert_eq!(kinds.into_iter().collect::<Vec<_>>(), ["chats", "material", "voice"], "the sample takes every kind");
+    let material = sample.iter().find(|l| l["kind"] == "material").unwrap();
+    assert_eq!(material["messages"][1]["tool_calls"][0]["function"]["name"], "read_file");
+    assert_eq!(material["messages"][2]["content"].as_str().unwrap().split('\n').next().unwrap(), "Documents/club.txt (part 1 of 1):");
+    let voice = sample.iter().find(|l| l["kind"] == "voice").unwrap();
+    assert_eq!(voice["messages"][0]["content"], "Write a short note about our garden club for new members");
+    let src = read(&dir.join("sources.json"));
+    assert!(src["files"].as_array().unwrap().iter().all(|f| f.get("path").is_none()), "paths stay out of sources.json");
+    assert_eq!(read(&dir.join("build.json"))["done"], false);
+
+    let r = lab.post("/api/lab/build", json!({ "build": form }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of_body(&r.body), ["teacher", "build"]);
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let lessons = lesson_lines(&dir.join("lessons.jsonl"));
+    assert!(!lessons.is_empty() && lessons.len() <= 20);
+    let b = read(&dir.join("build.json"));
+    assert_eq!((b["done"].clone(), b["written"].clone()), (json!(true), json!(lessons.len())));
+    // The set's name is now taken by a build, so the writer refuses it.
+    let r = lab.post("/api/lab/build", json!({ "build": { "name": "Club notes", "teacher": "own-bias", "items": [{ "path": files.to_string_lossy() }], "kinds": ["voice"] } }));
+    assert_eq!(r.body["error"], "You already have a lesson set called Club notes, from another teacher. Pick another name.");
+    lab.all_stopped();
+}
+
+/// A home with the Trainer pack and an NVIDIA card: the fake trainer's Python and llama-export-lora in place.
+fn teach_home(tag: &str) -> Lab {
+    let mut lab = lab_home(tag, json!({ "reply": "Paris." }), json!({}));
+    lab.brain.machine.gpu = Some(json!({ "name": "NVIDIA GeForce RTX 5070 Ti", "vramGB": 16 }));
+    let home = lab.root.join("home");
+    let tr = home.join("trainer");
+    let py = if cfg!(windows) { tr.join("python-signed").join("python.exe") } else { tr.join("venv").join("bin").join("python") };
+    std::fs::create_dir_all(py.parent().unwrap()).unwrap();
+    let me = std::env::current_exe().unwrap();
+    std::fs::copy(&me, &py).unwrap();
+    std::fs::create_dir_all(tr.join("llama.cpp")).unwrap();
+    std::fs::write(tr.join("llama.cpp").join("convert_hf_to_gguf.py"), "").unwrap();
+    std::fs::write(tr.join("trainer.json"), json!({ "ok": true }).to_string()).unwrap();
+    std::fs::copy(&me, lab.tools.join(format!("llama-export-lora{}", if cfg!(windows) { ".exe" } else { "" }))).unwrap();
+    // A brain's full weights in a folder: half a billion 16-bit weights, as the folder reads its size.
+    let w = home.join("weights").join("Tiny-4B");
+    std::fs::create_dir_all(&w).unwrap();
+    std::fs::write(w.join("config.json"), "{\"model_type\":\"llama\"}").unwrap();
+    let f = std::fs::File::create(w.join("model.safetensors")).unwrap();
+    f.set_len(1_000_000_000).unwrap();
+    lab
+}
+
+fn a_brain_taught_here() {
+    let lab = teach_home("teach");
+    let rx = lab.brain.lab.listen();
+    let w = lab.root.join("home").join("weights").join("Tiny-4B");
+    let form = json!({ "name": "Tiny taught", "brain": { "kind": "local", "value": w.to_string_lossy() }, "lessons": { "kind": "local", "value": lab.lessons() }, "epochs": 2 });
+    let r = lab.post("/api/lab/teach/plan", form.clone());
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["where"], "here", "{}", r.body);
+    assert_eq!(r.body["problems"], json!([]), "{}", r.body);
+    assert_eq!(r.body["brain"]["paramsB"], 0.5);
+    assert_eq!(r.body["lessons"]["count"], 20);
+    assert_eq!(r.body["fit"]["why"], "With 16 GB on the card, Bob can teach a brain up to about 9 billion weights here. This one has 0.5 billion, so it fits.");
+    assert_eq!(r.body["hours"], 0.1);
+    assert_eq!(r.body["disk"], json!({ "work": 4, "keep": 2 }));
+
+    let r = lab.post("/api/lab/teach/start", form.clone());
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of_body(&r.body), ["brain", "lessons", "teach", "fold", "quiz"]);
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let run = lab.runs().as_array().unwrap().iter().rev().find(|x| x["kind"] == "teach").cloned().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    assert_eq!(run["slug"], "teach-tiny-taught");
+    assert_eq!((run["report"]["learned"].clone(), run["report"]["skipped"].clone(), run["report"]["loss"].clone()), (json!(3), json!(1), json!(1.25)));
+    assert!(run["report"]["made"]["score"].is_number());
+    let work = lab.root.join("home").join("models").join("bob").join("lab").join("teach").join("tiny-taught");
+    assert!(work.join("tiny-taught-Q4_K_M.gguf").is_file());
+    assert!(work.join("tiny-taught-before-Q4_K_M.gguf").is_file(), "a before file when the brain had no running file");
+    assert!(!work.join("base-f16.gguf").exists() && !work.join("taught-f16.gguf").exists(), "the big in-between files are gone");
+    assert_eq!(read(&work.join("teach.json"))["epochs"], 2);
+    let tr = lab.root.join("home").join("trainer");
+    assert!(std::fs::read_to_string(tr.join("teach.py")).unwrap().contains("def lessons(path, limit)"), "teach.py written before the run");
+    let py_dir = if cfg!(windows) { tr.join("python-signed") } else { tr.join("venv").join("bin") };
+    let calls = std::fs::read_to_string(py_dir.join("fake.log")).unwrap();
+    assert!(calls.contains("teach.py\t--base\t") && calls.contains("--epochs\t2"), "{calls}");
+    assert!(lab.log().iter().any(|l| l.starts_with("llama-export-lora")), "the adapter was folded in");
+    lab.all_stopped();
+
+    // Use in Bob: the brain goes on the list, marked made here with its lessons.
+    let r = lab.post("/api/lab/teach/use", json!({ "id": "nope" }));
+    assert_eq!(r.body["error"], "That isn't a brain taught here.");
+    let r = lab.post("/api/lab/teach/use", json!({ "id": run["id"] }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let made = read(&lab_data(&lab).join("lab").join("made.json"));
+    let e = made.as_array().unwrap().iter().find(|m| m["id"] == "lab-teach-tiny-taught").cloned().unwrap();
+    assert_eq!(e["madeHere"], true);
+    assert_eq!(e["lessons"], json!(["lessons.jsonl"]));
+    assert!(e["what"].as_str().unwrap().starts_with("Taught here from Tiny-4B with lessons.jsonl. "), "{e}");
+
+    // While a job runs the Trainer pack can't go; after, it can.
+    let r = lab.post("/api/lab/teach/trainer/remove", json!({}));
+    assert_eq!(r.body["removed"], true, "{}", r.body);
+    assert!(!tr.exists());
+}
+
+fn teach_plans_and_the_trainer_pack() {
+    let lab = teach_home("teachplan");
+    let rx = lab.brain.lab.listen();
+    let w = lab.root.join("home").join("weights").join("Tiny-4B");
+    let form = |extra: Value| {
+        let mut f = json!({ "name": "Tiny taught", "brain": { "kind": "local", "value": w.to_string_lossy() }, "lessons": { "kind": "local", "value": lab.lessons() } });
+        for (k, v) in extra.as_object().unwrap() {
+            f[k] = v.clone();
+        }
+        f
+    };
+    // Each thing the plan reads, refused in its own words.
+    let r = lab.post("/api/lab/teach/plan", json!({ "brain": { "kind": "local", "value": "relative/path" }, "lessons": { "kind": "link", "value": "http://x/y.jsonl" } }));
+    assert_eq!(r.body["problems"].as_array().unwrap()[..3], [json!("Give the new brain a name."), json!("That path isn't on this replicant matrix. Paste the whole path."), json!("A link to lessons has to be https:// and end in .jsonl.")]);
+    let r = lab.post("/api/lab/teach/plan", json!({ "name": "x", "brain": { "kind": "link", "value": "https://x.org/brain.gguf" }, "lessons": { "kind": "hf", "repo": "owner/set" } }));
+    assert_eq!(r.body["problems"].as_array().unwrap()[..2], [json!("A link to a brain has to be an archive of its folder (.zip, .tar or .tar.gz) with the .safetensors files inside. A running file (.gguf) can't be taught."), json!("Pick one .jsonl file from the dataset (Look it up lists them).")]);
+    // Too big for the card goes rented, and the Forge only teaches Qwen3.5 and 3.6 experts.
+    let r = lab.post("/api/lab/teach/plan", form(json!({ "where": "rented" })));
+    assert_eq!(r.body["where"], "rented");
+    assert_eq!(r.body["problems"][0], "Teaching rented downloads the brain on the rented card, so it has to be on Hugging Face. Pick it by its Hugging Face name.");
+    let r = lab.post("/api/lab/teach/start", form(json!({ "where": "rented" })));
+    assert_eq!(r.body["error"], "This one goes rented. Use \"Save as a Forge plan\".");
+    // Squeeze-aware runs here only.
+    let r = lab.post("/api/lab/teach/plan", form(json!({ "way": "squeeze", "squeeze": "Q9" })));
+    assert_eq!((r.body["way"].clone(), r.body["squeeze"].clone(), r.body["where"].clone()), (json!("squeeze"), json!("Q4_K_M"), json!("here")));
+    assert_eq!(r.body["fit"]["limitB"], 4.5);
+
+    // The rented plan: a Qwen3.6 mixture of experts on Hugging Face, saved as a Forge plan with its caps at 0.
+    let card = json!({ "safetensors": { "total": 35_000_000_000u64 }, "config": { "architectures": ["Qwen3MoeForCausalLM"], "model_type": "qwen3_moe" }, "cardData": { "license": "apache-2.0" }, "siblings": [{ "rfilename": "model-1.safetensors" }] });
+    let mut b = lab.brain.twin();
+    b.fetch = std::sync::Arc::new(FakeHub { pages: vec![("https://huggingface.co/api/models/Qwen/Qwen3.6-35B-A3B".into(), 200, vec![], card.to_string().into_bytes())], asked: Default::default() });
+    let post = |path: &str, body: Value| {
+        let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+        (find(&groups, "POST", path).unwrap().handle)(&b, &Call::post(path, body))
+    };
+    let rented = json!({ "name": "Qwen taught", "nickname": "Q!", "brain": { "kind": "hf", "repo": "Qwen/Qwen3.6-35B-A3B" }, "lessons": { "kind": "local", "value": lab.lessons() } });
+    let r = post("/api/lab/teach/plan", rented.clone());
+    assert_eq!(r.body["where"], "rented", "{}", r.body);
+    assert_eq!(r.body["brain"], json!({ "name": "Qwen3.6-35B-A3B", "paramsB": 35, "moe": true, "license": "apache-2.0", "repo": "Qwen/Qwen3.6-35B-A3B" }));
+    let r = post("/api/lab/teach/rented", rented);
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["file"], "qwen-taught.json");
+    let plan = read(&lab_data(&lab).join("lab").join("forge-plans").join("qwen-taught.json"));
+    assert_eq!((plan["hours_max"].clone(), plan["dollars_max"].clone(), plan["template"].clone(), plan["teacher"].clone()), (json!(0), json!(0), json!("teach-it"), json!("Qwen/Qwen3.6-35B-A3B")));
+    assert_eq!(plan["train_teacher"]["nickname"], "Q");
+    assert_eq!(r.body["plan"]["extra_lessons"], json!(["lessons.jsonl"]));
+    assert!(r.body["line"].as_str().unwrap().starts_with("Saved as the Forge plan \"qwen-taught\"."));
+
+    // The Forge tab's look-up: a public card, and a name that isn't one.
+    let r = post("/api/lab/forge/hf", json!({ "ref": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B" }));
+    assert_eq!((r.body["ok"].clone(), r.body["moe"].clone(), r.body["paramsB"].clone()), (json!(true), json!(true), json!(35)), "{}", r.body);
+    let r = post("/api/lab/forge/hf", json!({ "ref": "not a name" }));
+    assert_eq!(r.body, json!({ "ok": false, "error": "That isn't a Hugging Face name or link. It looks like owner/name, or a huggingface.co link." }));
+
+    // Getting the Trainer pack: a download that isn't there fails the job by name, and nothing else runs.
+    let r = post("/api/lab/teach/trainer", json!({}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of_body(&r.body), ["uv", "python", "libs", "conv"]);
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["error"], "The download answered 404.", "{done}");
+    // Other computers can't teach.
+    let mut far = Call::post("/api/lab/teach/plan", json!({}));
+    far.local = false;
+    assert_eq!((find(&[String::from("lab-jobs")], "POST", "/api/lab/teach/plan").unwrap().handle)(&b, &far).status, 403);
+}
+
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -3319,6 +3646,10 @@ fn main() {
     }
     if stem == "node" {
         fake_node(exe.parent().unwrap());
+        return;
+    }
+    if stem == "python" || stem == "llama-export-lora" {
+        fake_trainer(&stem);
         return;
     }
     let tests: [(&str, fn()); 8] = [
@@ -3386,10 +3717,17 @@ fn main() {
         ("quality dials: fill, drift, jobs, sweep, save", quality_dials_fill_drift_jobs_sweep),
         ("quality dials: cut experts and the checks", quality_dials_cut_and_checks),
     ];
+    let lessons: [(&str, fn()); 5] = [
+        ("a lesson set written by a teacher", a_lesson_set_written_by_a_teacher),
+        ("lessons from my mistakes", lessons_from_my_mistakes),
+        ("lessons built from my files", lessons_built_from_my_files),
+        ("a brain taught here, and Use in Bob", a_brain_taught_here),
+        ("teach plans, the rented plan and the Trainer pack", teach_plans_and_the_trainer_pack),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()).chain(dials.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()).chain(dials.iter()).chain(lessons.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

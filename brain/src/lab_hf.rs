@@ -221,6 +221,33 @@ pub fn hf_lookup(fetch: &dyn Fetch, r: &Value, token: &str) -> Value {
     out
 }
 
+/// POST /api/lab/forge/hf (lab.js forgeHf): the Forge tab's "Look it up" for a brain or a lesson set on Hugging Face.
+/// Only a look-up of the repo's public card; nothing is sent there but the name (and the person's own HF_TOKEN, when
+/// one is set). Nothing is uploaded from here: uploads happen only in the Forge's rented runs, behind the standard
+/// quant-name guard (model-lab/kit-common/hf_names.py, Lightsmith PR 146).
+pub fn forge_hf(b: &Brain, c: &crate::Call) -> crate::Reply {
+    if !c.local {
+        return crate::lab_jobs::not_local();
+    }
+    let bd = crate::lab_jobs::body(c);
+    let asked = js::slice(&js::string_or_empty(get(&bd, "ref").filter(|v| truthy(Some(v)))), 400);
+    let kind = if get(&bd, "kind") == Some(&json!("dataset")) { "dataset" } else { "model" };
+    // parseHfRef(ref, kind), else hfLookup's own parseHfRef(ref) as a model.
+    let r = match parse_hf_ref(&asked, kind) {
+        Ok(Some(r)) => Some(r),
+        Ok(None) => match parse_hf_ref(&asked, "model") {
+            Ok(r) => r,
+            Err(e) => return crate::Reply::err(400, &e),
+        },
+        Err(e) => return crate::Reply::err(400, &e),
+    };
+    let Some(r) = r else {
+        return crate::Reply::ok(json!({ "ok": false, "error": "That isn't a Hugging Face name or link. It looks like owner/name, or a huggingface.co link." }));
+    };
+    let token = key_value(b, &b.cfg(), "HF_TOKEN");
+    crate::Reply::ok(hf_lookup(b.fetch.as_ref(), &r, &token))
+}
+
 /// A GET that follows redirects (fetch's redirect: 'follow'), the key sent to huggingface.co only. Gives the answer
 /// and where it came from in the end.
 pub fn get_follow(fetch: &dyn Fetch, url: &str, token: &str, cut: &Arc<Cut>) -> Result<Opened, String> {

@@ -61,6 +61,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [hf-names.md](docs/handoffs/hf-names.md): a standard quant type in every GGUF name uploaded to Hugging Face (handoffs issue 95, Bob PR 511): `kc_hf_name_ok`, the kit check and the Forge's publish_dir.
 - [voice-routes.md](docs/handoffs/voice-routes.md): voice routes in the Rust brain (slice 14): Talk with Bob's settings and xAI key, samples clear, Bob's own ears, Ollama and address hearing, Talk through xAI.
 - [word-table.md](docs/handoffs/word-table.md): word-table-only training for Qwen 4 (handoffs issues 52 and 65): Lab job, Forge plan, trace import, export, held-out compare, model 1b on this machine (freed rows through ple2).
+- [lab-teach-write-build.md](docs/handoffs/lab-teach-write-build.md): the Lab's write, mistakes, build, teach and Hugging Face look-up routes in the Rust brain.
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.

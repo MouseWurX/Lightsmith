@@ -108,6 +108,9 @@ pub mod lab_table;
 pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
+pub mod lab_write;
+pub mod lab_build;
+pub mod lab_teach;
 pub mod lab_view;
 pub mod memory;
 pub mod own_models;
@@ -601,6 +604,20 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/survey", handle: lab_survey::build_survey },
+    // The lesson writer and Teach it from my mistakes (lab_write.rs): a teacher brain on the Lab's own server.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/write", handle: lab_write::write_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/mistakes", handle: lab_write::mistakes_route },
+    // The lesson builder (lab_build.rs): lessons from the person's own files, the whole set or the twelve samples.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build", handle: lab_build::build_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/sample", handle: lab_build::sample_route },
+    // Teach it (lab_teach.rs): the plan, teaching here with the Trainer pack, the rented Forge plan, Use in Bob, and
+    // getting or removing the Trainer pack.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/plan", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/start", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/rented", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/use", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/trainer", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/trainer/remove", handle: lab_teach::teach_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/queue", handle: lab_queue::queue_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
     // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
@@ -615,12 +632,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
-    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
-    // stopping a run and looking up Hugging Face stay Node's.
+    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
     // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
     Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
+    // The Forge tab's Hugging Face look-up (lab_hf.rs): a repo's public card, read only.
+    Route { group: "forge", method: "POST", path: "/api/lab/forge/hf", handle: lab_hf::forge_hf },
     // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
