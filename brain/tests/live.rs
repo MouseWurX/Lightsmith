@@ -1328,7 +1328,18 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         }
         // Then the settling after the job (the chat brain woken, the brain events), as Node's recorder waits for it.
+        // The worker settles once the job is off the Tasks list and ends with a `brain` event; a slow machine can
+        // take longer than the quiet gap below to get there, so wait for that event first (Windows CI did).
         if !id.is_empty() {
+            let at = others.iter().position(finished).unwrap_or(others.len());
+            let until = Instant::now() + Duration::from_secs(2);
+            while !others[at..].iter().any(|e| e["type"] == "brain") && Instant::now() < until {
+                if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                    if ev.get("turnId").is_none() {
+                        others.push(ev);
+                    }
+                }
+            }
             while let Ok(ev) = rx.recv_timeout(Duration::from_millis(150)) {
                 if ev.get("turnId").is_none() {
                     others.push(ev);
