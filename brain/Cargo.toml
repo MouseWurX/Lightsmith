@@ -37,6 +37,16 @@ lzma-rs = "0.3"
 # Why pdf-extract: "add a folder of your books" reads PDF books into the knowledge library on your computer. Pure Rust
 # (MIT, on lopdf), so no Poppler or other program has to be installed on Windows, Mac or Linux.
 pdf-extract = "0.12"
+# Why rustls and webpki-roots: "Read email" and "Organize email" (agent/mail_read.rs) talk IMAP to the person's own mail
+# server over TLS (port 993), which curl can't do as a two-way session. Pure Rust TLS with the ring provider and
+# Mozilla's root certificates (what Node ships), both already in the workspace's lock file (the plugins page's ureq).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+# Why unicode-normalization and encoding_rs: e-mail is read as Bob reads it (email-safe.js, email-read.js): NFKC turns
+# fancy letters into plain ones before the danger checks, and a message in another character set (ISO-8859-1,
+# Windows-1252, Shift_JIS...) is decoded as TextDecoder does. Both are pure Rust and already in the lock file.
+unicode-normalization = "0.1"
+encoding_rs = "0.8"
 # Why rusqlite: query_data and make_chart ask CSV files and SQLite databases one read-only SELECT (data-query.js), which
 # Bob runs on Node's own SQLite (node:sqlite). bundled builds the same SQLite C library into the app, so nothing has to
 # be installed on Windows, Mac or Linux; no other features.
