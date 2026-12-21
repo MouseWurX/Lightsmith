@@ -206,7 +206,13 @@ pub fn chat_seen(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool,
                     other => other,
                 })
             };
-            each_line(&mut *opened.body, stop, &mut on_line)?;
+            let read = each_line(&mut *opened.body, stop, &mut on_line);
+            drop(on_line);
+            match read {
+                // Stopped for repeating itself (stream.rs repeating): kept as a reply cut at the length limit.
+                Err(Fail::Stopped) if out.looped => {}
+                other => other?,
+            }
             // Some services leave out call ids (Gemini's OpenAI mode has at times); the chat needs one per call.
             for (i, c) in calls.iter_mut().enumerate() {
                 if c.0.is_none() {

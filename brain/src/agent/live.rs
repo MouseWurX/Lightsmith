@@ -4265,6 +4265,23 @@ impl Driver for Live<'_> {
             Err(Fail::Lost(why)) => return super::stop_plainly(format!("The brain {model} stopped answering: {why}")),
             Err(Fail::Server(why)) => return super::stop_plainly(format!("The engine refused the request: {why}")),
         };
+        // llamacpp.js chatOnce (Bob's Nov 24 no-caps rule): thinking that went round in circles, with no answer and no
+        // call, is asked once more with thinking off and a note to answer now. No thinking budget cuts it short first.
+        let got = if got.looped && cloud.is_none() && js::trim(&got.content).is_empty() && got.calls.is_empty() && !got.reasoning.is_empty() {
+            let mut again = super::request::think_off(body);
+            if let Some(m) = again.get_mut("messages").and_then(Value::as_array_mut) {
+                m.push(json!({ "role": "system", "content": super::guards::THINK_LOOP_NOTE }));
+            }
+            let text = if fold { folded(&again) } else { serde_json::to_string(&again).unwrap_or_default() };
+            match stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think) {
+                Ok(g) => g,
+                Err(Fail::Stopped) => return unsupported("Stopped."),
+                Err(Fail::Lost(why)) => return super::stop_plainly(format!("The brain {model} stopped answering: {why}")),
+                Err(Fail::Server(why)) => return super::stop_plainly(format!("The engine refused the request: {why}")),
+            }
+        } else {
+            got
+        };
         // A call written as text (llamacpp.js textCalls, as Bob PR 489 hardened it): run it as a real call. A held reply
         // that holds none is shown now.
         let mut got = got;
@@ -4319,10 +4336,13 @@ impl Driver for Live<'_> {
                 calls.push(c);
             }
             msg["tool_calls"] = Value::Array(calls);
-        } else if got.finish == "length" {
-            // brain-prompting.js cutNote: the person is told the answer stopped at the length limit.
-            emit(json!({ "type": "correction", "text": super::guards::CUT_REPLY_NOTE }));
-            msg["correction"] = json!(super::guards::CUT_REPLY_NOTE);
+        }
+        // brain-prompting.js cutNote: the person is told the answer stopped at the length limit, or (said whether or
+        // not it held calls) that it kept repeating itself and was stopped.
+        let note = if got.looped { Some(super::guards::REPEAT_REPLY_NOTE) } else if got.finish == "length" && got.calls.is_empty() { Some(super::guards::CUT_REPLY_NOTE) } else { None };
+        if let Some(note) = note {
+            emit(json!({ "type": "correction", "text": note }));
+            msg["correction"] = json!(note);
         }
         Ok(msg)
     }

@@ -24,10 +24,25 @@ on the "done differently on purpose" list (tests/prompts.rs and tests/live.rs `N
    can. Use `thrown()` for a tool error the brain can work around; never `unsupported()` for something that works.
 8. **Stable prompt prefix.** Don't put a changing line (time, counts, per-step notes) before the chat. Per-step
    notes go at the tail (flow.rs), so the engine's cache keeps working (Bob PR 489, f93a8ef).
-9. **Tool calls written as text are run, not refused** (Qwen XML, Harmony, JSON in the reply; text_calls.rs).
-10. **Don't cut command output or file reads smaller than Bob PR 489's sizes**: run_command keeps the first 5,000 and
+9. **No reply length cap, and no thinking budget.** A request to Lamplight sends the whole loaded memory as
+   max_tokens. What ends a runaway reply is the reply repeating itself (one piece written 8+ times running, 1,500+
+   characters; stream.rs `repeating`), never a count, and the person is told so. Thinking that went round in circles
+   with no answer is asked once more with thinking off (live.rs, `THINK_LOOP_NOTE`). Never add a thinking budget.
+10. **No cut on a chat message and no small body limit.** Bob cut a message at 20,000 characters and bodies at 1 MB;
+    the Rust brain cuts neither. A chat too long for memory drops its oldest part (flow.rs `fit_memory`), never stops.
+11. **No always-on time ceiling.** The job time limit is opt-in (Jobs, `defaultJobTimeoutMinutes` 1 to 480).
+12. **No caps on Effort jobs or repository jobs.** Bob's main made SOLO_CALLS, SOLO_ROUNDS, the 6-job cap, repository
+    jobs' 12 tasks and their step counts unlimited (Bob #501, #502, PR 513): the review, fix and test loop runs until
+    the review says it looks right. Where the Rust brain still counts these (flow.rs SOLO_CALLS 96, SOLO_ROUNDS 2,
+    repo_work.rs MAX_TASKS 12, repository hat steps), the Max and Effort slice lifts them.
+13. **The repeat guard keys on the whole call.** guards.rs `call_key` and `norm_args` key on every argument, so
+    different scripts are different calls. Don't key on a command's first word.
+14. **A Hand that is off or a tool not offered is not a safety refusal.** The call comes back unrun with a plain
+    line and the turn carries on (Bob PR 513).
+15. **Tool calls written as text are run, not refused** (Qwen XML, Harmony, JSON in the reply; text_calls.rs).
+16. **Don't cut command output or file reads smaller than Bob PR 489's sizes**: run_command keeps the first 5,000 and
     last 20,000 characters; read_file 20,000 characters, with find and line to jump.
-11. **Features are on by default once they work** (Dec 8). Off only while waiting on a measured speed or quality
+17. **Features are on by default once they work** (Dec 8). Off only while waiting on a measured speed or quality
     result, or when it spends money or sends data out, and the code and docs/default-on.md say why.
 
 ## Kept on purpose (these help a local model finish, they don't stop it)
@@ -35,8 +50,21 @@ on the "done differently on purpose" list (tests/prompts.rs and tests/live.rs `N
 - The "said it would, called nothing" and "said it did, nothing ran" re-asks (guards.rs PROMISE_NUDGE, CLAIM_NUDGE):
   one extra round only when the model promised work and didn't call a tool. They push the job on, not stop it.
 - The per-step "Where we are" note and the plan line: tail notes, no extra round, cache-safe.
-- The repeat guard (the third identical call stops) and tool strikes (a tool failing 5 times in a row is set aside):
-  they end loops, not work. Both say so plainly.
+- The repeat guard (the second identical call gets "Not done again" with the earlier result, the third stops) and
+  tool strikes (a tool failing 5 times in a row is set aside): they end loops, not work. Both say so plainly.
+- Bob's progress guards, each said loudly when it fires: 5 rounds with nothing new, 6 rounds where every call
+  failed, 3 safety refusals in a row end the tools.
+- Guest chats (Discord, Telegram, another computer) keep 30 steps (Bob's GUEST_STEPS), so a stranger can't keep
+  your computer busy. This applies only to other people, never to you.
+- Cards that must always ask (paid cloud helpers and rentals, sending something out) wait for an answer even with
+  Skip approvals on; a card nobody answers says "not done" and blacklists nothing.
+
+## Bob's November features that shipped off
+
+Bob's Dec 10 rule turned his November features on (Effort, Facts first, the Apps and Phone Hands). In Lightsmith
+each follows the default-on rule and docs/default-on.md: Effort levels are on; Verification (`factsFirst`) and
+"Effort on one model" wait on a measured quality or speed result; the Apps Hand acts on your computer's programs
+and stays your call; Reminders on your phone sends data out, so it stays off until you switch it on.
 
 ## Open, waiting on a measured result
 

@@ -1930,6 +1930,11 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, na
     Ok(())
 }
 
+/// hang-guard.js REPEAT_REPLY_NOTE: under a reply stopped for writing the same words over and over (stream.rs
+/// repeating), in Lightsmith's words.
+pub const REPEAT_REPLY_NOTE: &str = "This answer kept repeating the same words, so it was stopped there. Ask again, or try a larger model.";
+/// llamacpp.js chatOnce: the note with which thinking that went round in circles is asked again, thinking off.
+pub const THINK_LOOP_NOTE: &str = "Your thinking was going round in circles. Answer now, using what you have worked out so far.";
 /// hang-guard.js CUT_REPLY_NOTE: under a reply that stopped at the length limit (never sent to the brain).
 pub const CUT_REPLY_NOTE: &str = "This answer hit the length limit and stopped there. Say \"go on\" for the rest.";
 
