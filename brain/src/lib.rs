@@ -19,6 +19,7 @@ pub mod core_config;
 pub mod crypto;
 pub mod history;
 pub mod config;
+pub mod computer_routes;
 pub mod days;
 pub mod everyday;
 pub mod file_index;
@@ -33,6 +34,7 @@ pub mod hash;
 pub mod hk_brain;
 pub mod housekeeping;
 pub mod helpers;
+pub mod harness_routes;
 pub mod refs;
 pub mod routines;
 pub mod rent;
@@ -392,11 +394,17 @@ impl Brain {
         if on("engine-keeper") {
             engine_keeper::start(self);
         }
+        if on("harness") {
+            harness_routes::start(self);
+        }
     }
 
     /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
     pub fn stop(&self) {
         self.loops.stop();
+        if self.groups.lock().unwrap().iter().any(|g| g == "harness") {
+            harness_routes::end(self);
+        }
         if let Some(r) = self.routines.get() {
             r.engines.beside.stop();
         }
@@ -744,6 +752,29 @@ pub const ROUTES: &[Route] = &[
     Route { group: "everyday", method: "GET", path: "/api/checkins", handle: everyday::get_checkins },
     Route { group: "everyday", method: "GET", path: "/api/weekly", handle: everyday::get_weekly },
     Route { group: "everyday-live", method: "GET", path: "/api/everyday/focus", handle: everyday::get_focus },
+    // Slice 10: harness and this-computer writes (harness_routes.rs, computer_routes.rs). Cut-over groups.
+    Route { group: "harness", method: "GET", path: "/api/harness", handle: harness_routes::get_harness },
+    Route { group: "harness", method: "POST", path: "/api/harness", handle: harness_routes::post_harness },
+    Route { group: "harness", method: "POST", path: "/api/harness/show", handle: harness_routes::post_show },
+    Route { group: "harness", method: "POST", path: "/api/harness/clear", handle: harness_routes::post_clear },
+    Route { group: "harness", method: "GET", path: "/api/crash", handle: harness_routes::get_crash },
+    Route { group: "harness", method: "GET", path: "/api/crash/report", handle: harness_routes::get_report },
+    Route { group: "harness", method: "POST", path: "/api/crash", handle: harness_routes::post_crash },
+    Route { group: "harness", method: "GET", path: "/api/quiet", handle: harness_routes::get_quiet },
+    Route { group: "harness", method: "POST", path: "/api/guest", handle: harness_routes::post_guest },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/spending", handle: computer_routes::post_spending },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/seen", handle: computer_routes::post_seen },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/focus", handle: computer_routes::post_focus },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/profiles", handle: computer_routes::post_profiles },
+    Route { group: "everyday-writes", method: "POST", path: "/api/users/switch", handle: computer_routes::post_switch },
+    Route { group: "everyday-writes", method: "POST", path: "/api/checkins", handle: computer_routes::post_checkins },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: computer_routes::post_backup },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: computer_routes::post_backup_restart },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: computer_routes::post_backup_other },
     // Files Bob mentions and makes (files.rs): files only (can switch on now). The routes that send a file's own bytes
     // wait for raw bodies in Call and Reply.
     Route { group: "files", method: "POST", path: "/api/file/info", handle: files::post_file_info },

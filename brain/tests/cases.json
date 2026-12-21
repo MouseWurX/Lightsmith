@@ -96,6 +96,9 @@
     },
     "/api/lab": {
       "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
+    },
+    "/api/guest": {
+      "/id": "a new guest chat's id: the time and four random letters"
     }
   },
   "masks": {
@@ -1574,6 +1577,69 @@
       "POST /api/lab/full/add {\"file\":\"<HOME>/home/parts/Huge-BF16-00002-of-00002.gguf\"}",
       "POST /api/lab/full/add {\"file\":\"<HOME>/home/own/Gone-BF16.gguf\"}",
       "GET /api/lab"
+    ],
+    "harness": [
+      "GET /api/harness",
+      "GET /api/quiet",
+      "GET /api/crash",
+      "GET /api/crash/report?id=crash-2026-01-01T00-00-00-000Z",
+      "GET /api/crash/report?id=../settings",
+      "GET /api/crash?n=2",
+      "POST /api/crash {\"seen\":[\"crash-2026-01-02T03-04-05-678Z\",\"nope\"]}",
+      "POST /api/crash {\"remove\":\"crash-2026-01-01T00-00-00-000Z\"}",
+      "POST /api/crash {\"safeStart\":\"maybe\"}",
+      "POST /api/crash {\"safeStart\":\"go\"}",
+      "POST /api/harness {\"patch\":{}}",
+      "POST /api/harness {\"patch\":{\"pinMessages\":true,\"amnesiaMade\":\"delete\",\"notAKey\":1}}",
+      "POST /api/harness/show {}",
+      "POST /api/harness/clear {\"what\":\"everything\"}",
+      "POST /api/harness/clear {\"what\":\"undo\"}",
+      "POST /api/harness/clear {\"what\":\"weekly\"}",
+      "POST /api/harness/clear {\"what\":\"crashes\"}",
+      "POST /api/harness {\"patch\":{\"chatPlaces\":false}}",
+      "POST /api/guest {\"end\":\"guest-abc\"}",
+      "POST /api/guest {\"start\":true}",
+      "POST /api/harness {\"patch\":{\"guestChat\":true}}",
+      "POST /api/guest {\"start\":true,\"again\":1}",
+      "GET /api/harness?n=2"
+    ],
+    "harness-streak": [
+      "GET /api/crash",
+      "GET /api/quiet",
+      "POST /api/crash {\"safeStart\":\"go\"}",
+      "GET /api/crash?n=2",
+      "POST /api/crash {\"safeStart\":\"back\"}",
+      "GET /api/crash?n=3",
+      "POST /api/crash {\"safeStart\":\"back\",\"again\":1}",
+      "GET /api/settings"
+    ],
+    "computer-writes": [
+      "POST /api/everyday/seen {\"dot\":true}",
+      "POST /api/everyday/spending {\"remove\":\"abcdef12\"}",
+      "POST /api/everyday/focus {\"minutes\":0}",
+      "POST /api/everyday/focus {\"minutes\":25}",
+      "GET /api/everyday/focus",
+      "POST /api/everyday/focus {\"stop\":true}",
+      "GET /api/everyday/focus?n=2",
+      "POST /api/everyday/profiles {}",
+      "POST /api/everyday/profiles {\"add\":\"!!!\"}",
+      "POST /api/everyday/profiles {\"add\":\"Sam\",\"passcode\":\"12\"}",
+      "POST /api/everyday/profiles {\"rename\":\"0123456789ab\",\"name\":\"Kim\"}",
+      "POST /api/everyday/profiles {\"remove\":\"0123456789ab\"}",
+      "POST /api/everyday/profiles {\"codeAsked\":true}",
+      "POST /api/everyday/profiles {\"setCode\":\"secret1\"}",
+      "POST /api/everyday/profiles {\"clearCode\":\"secret1\"}",
+      "POST /api/users/switch {\"who\":\"main\"}",
+      "POST /api/checkins {\"runNow\":false,\"at\":\"07:30\"}",
+      "POST /api/checkins {\"enabled\":true,\"how\":\"weekdays\",\"checks\":{\"disk\":false}}",
+      "POST /api/checkins {\"own\":[\"  water   the plants \",\"\"]}",
+      "POST /api/checkins {\"enabled\":false}",
+      "GET /api/checkins",
+      "POST /api/backup {\"backup\":{\"auto\":true}}",
+      "POST /api/backup {\"backup\":{\"auto\":true,\"folder\":\"<HOME>/home/inn/backups\"}}",
+      "POST /api/backup {\"backup\":{\"auto\":false,\"every\":\"day\",\"keep\":3,\"folder\":\"<HOME>/backups\"}}",
+      "GET /api/backup",
+      "POST /api/backup/restart {}"
     ]
   },
   "ignoreFiles": {}
