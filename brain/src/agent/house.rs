@@ -16,6 +16,11 @@ pub const PROMPT: &[(&str, &str)] = &[
     ("Not set up on this replicant matrix yet: ", "Not set up on this computer yet: "),
 ];
 
+/// solo-effort.js PLAN_NOTE and PLAN_AGAIN (words.rs, generated from Bob 4ac3ae6) as Bob says them since #501: no cap
+/// of 6 jobs in a Max plan. flow.rs applies these; [`TOOLS`] lists them for the parity tests.
+pub const PLAN_NOTE_CAP: (&str, &str) = ("1 to 6 steps (a small ask is one step; a big one splits into small jobs)", "one step or more (a small ask is one step; a big one splits into as many small jobs as it needs)");
+pub const PLAN_AGAIN_CAP: (&str, &str) = ("Write only a numbered list of 1 to 6 things you will do yourself", "Write only a numbered list of the things you will do yourself");
+
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
     // run_tools.rs discord_mod: plain words for where Keep order is.
@@ -57,11 +62,21 @@ pub const TOOLS: &[(&str, &str)] = &[
     // data.rs check: the card before a database file is opened says what happens, not who.
     ("Bob wants to open the database ", "Opening the database "),
     (" Database files can hold saved passwords, so Bob asks first.", " Database files can hold saved passwords, so this asks first."),
+    // flow.rs and hats.rs: no cap of 6 jobs in a Max plan (Bob #501; unhobble rule 12).
+    PLAN_NOTE_CAP,
+    PLAN_AGAIN_CAP,
+    (", numbered, 6 steps at most.", ", numbered."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
     ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
     ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
     ("\u{1F6F0} **Maximus:** ", "**Max effort:** "),
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
+    // moot.js phasedWork's checks of a coding job's research and plan, then the check of the answer (flow.rs
+    // moot_minutes_of): plain words, no reviewer's name.
+    ("\u{1F6F0} **Moot over:** Bobby Tables checked the ", "**Second look done:** checked the "),
+    (" \u{b7} Bobby Tables checked the ", " \u{b7} checked the "),
+    ("fine \u{b7} Bobby Tables checked: ", "fine \u{b7} checked the answer: "),
+    ("needs fixes \u{b7} Bobby Tables checked: ", "needs fixes \u{b7} checked the answer: "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
     // moot.js: the fix round's minutes (flow.rs moot_minutes_of).

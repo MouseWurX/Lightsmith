@@ -259,6 +259,8 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &format!("\n\n{name}'s main project is {main}. When they say \"my project\" without a name, it's that one.");
     }
     let desk_on = hat.is_none();
+    // Picture work (brain-prompting.js pictureWork): the front desk, or the images and video helper.
+    let picture_work = desk_on || hat == Some(Hat::Painter);
     let can = env.can;
     if let Some(groups) = desk {
         if groups.has("pictures") && groups.usable("make_image") {
@@ -270,7 +272,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
     }
     // The reference shelf (refs.js describe) is only read for picture work.
-    if desk_on {
+    if picture_work {
         let shelf = crate::refs::describe(&env.home.inn_dir);
         if !shelf.is_empty() {
             prompt += &format!("\n\n{shelf}");
@@ -290,12 +292,12 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
             prompt += &format!("\n\nWhen a job needs something else that is switched off ({}), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.", off_names.join("; "));
         }
     }
-    if desk_on && can.pictures && !can.edits {
+    if picture_work && can.pictures && !can.edits {
         prompt += "\n\nYour picture model can start from a reference picture but can't hold a character's exact look across new poses. If keeping a look matters, say a picture-edit model in Get models (left menu, Pictures & video) does that better.";
     }
     let missing: Vec<&str> = [(!can.pictures, "make pictures"), (!can.video, "make video clips"), (!can.music, "make music"), (!can.sfx, "make sound effects"), (!can.hearing, "hear voice input")].into_iter().filter(|(m, _)| *m).map(|(_, s)| s).collect();
-    if desk_on && !missing.is_empty() {
-        let hearing = if missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
+    if picture_work && !missing.is_empty() {
+        let hearing = if desk_on && missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
         return Ok(super::house::reword(&format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", "))));
     }
     Ok(super::house::reword(&prompt))

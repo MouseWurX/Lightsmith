@@ -113,6 +113,10 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
 
 const REFUSED: &[(&str, &str)] = &[];
 
+/// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
+/// reasons and checks their first requests; done_loop.rs and the prompts tests check the loop itself).
+const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds"];
+
 /// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
 /// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
 fn hat_step_after_tools(w: &Value) -> bool {
@@ -891,7 +895,12 @@ fn real(p: &Path) -> PathBuf {
 /// (case, Bob's recorded words, Lightsmith's): Bob's bugs that Lightsmith fixes. self-work.js selfWorkParts and
 /// self-work-plan.js leave the {{USER}} marker unfilled in a repository job's texts; Lightsmith names the user.
 /// The Tasks panel keeps a job's first 140 characters, so the named user moves where that cut falls.
-const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[("repo-work", "{{USER}}", "Sam"), ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#)];
+const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[
+    ("repo-work", "{{USER}}", "Sam"),
+    ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#),
+    // No step count on a repository task (Bob PR 513; unhobble rule 12), so the brief names none.
+    ("repo-work", " You have about 40 steps for it.", ""),
+];
 
 /// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
 /// find text's first line is instead of only "read the file again".
@@ -1542,6 +1551,7 @@ fn live_turns_match_node() {
     if let Ok(only) = std::env::var("LIVE_CASES") {
         files.retain(|f| only.split(',').any(|o| f.file_stem().is_some_and(|s| s == o)));
     }
+    files.retain(|f| !NOT_BOB.iter().any(|c| f.file_stem().is_some_and(|s| s == *c)));
     let mut failed = Vec::new();
     let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
     for f in &files {
