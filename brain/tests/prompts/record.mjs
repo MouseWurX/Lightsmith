@@ -121,7 +121,8 @@ async function recordCase(name, c) {
       fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
-      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
+      // fileTimes: a day of its own for one file (list_folder sorted by newest).
+      const at = new Date(Date.parse(c.fileTimes?.[rel] || c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
     // pictures: files seeded from base64 (a picture on the reference shelf), dated as the other seeded files.
@@ -145,7 +146,9 @@ async function recordCase(name, c) {
         LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
         ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {}),
         ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {}),
-        ...(c.office ? { LS_OFFICE_LOG: officeLog } : {})
+        ...(c.office ? { LS_OFFICE_LOG: officeLog } : {}),
+        // keys: stand-in service keys (never real ones) for a case that switches on a cloud helper.
+        ...(c.keys || {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
     });

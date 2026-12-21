@@ -35,6 +35,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("The calculator is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob use a calculator\".", "The calculator is off. It can be turned on in Settings, Tools, Calculator."),
     ("Comparing files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob compare files\".", "Compare files is off. It can be turned on in Settings, Tools, Compare files."),
     ("Asking questions of data files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob ask questions of data files\".", "Query data files is off. It can be turned on in Settings, Tools, Query data files."),
+    ("Repeating reminders are off. They're in Settings, How Bob works, \u{1F9F0} More tools: \"Let reminders repeat\". Set a one-off one, and say so.", "Repeating reminders are off. They can be turned on in Settings, Tools, Repeating reminders. Set a one-off one, and say so."),
+    ("Forgetting one memory line is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob forget one memory\". Nothing was removed; say so.", "Forget a memory is off. It can be turned on in Settings, Tools, Forget a memory. Nothing was removed; say so."),
+    // notes.js (Auto notes): the line the model ends its reply with carries no emoji (schema and tool result).
+    ("end your reply with \"\u{1F4DD} Noted: ", "end your reply with \"Noted: "),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
@@ -163,6 +167,12 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
              "Second look: the $1 steps out and the $2 comes in, about $3."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
+            // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.
+            (r"Cloud copies of you that ([^\n]*?) switched on \(use ask_cloud", "Cloud helpers $1 switched on (use ask_cloud"),
+            (r"([:;] )([^\s=;:]+) = [^,;\n]*, running on ", "$1$2 runs on "),
+            (r"Send this job to [^\n]*?, a cloud copy of Bob on ([^\n]*?) \(([^()\n]*)\)\. It costs money \(usually cents for a job like this\), and this text leaves your PC: ",
+             "Send this job to the cloud helper on $1 ($2). It costs money (usually cents for a job like this), and this text leaves your computer: "),
+            (r"\*\*From [^\n(]*? \(([^\n]*)\):\*\*", "**From the cloud helper ($1):**"),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
             // live.rs: a correction starts with no warning sign.
