@@ -179,6 +179,10 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
   `game-macros` (`src/views/gamemacros.rs`, push-to-talk mouse 4), which never reads the game. TACCO's voice commands
   no longer hear them (`command::Scope`). TACCO keeps the speed limiter and target cycling. Macros typed into TACCO are
   kept in its settings and copied to Game Macros on its first start.
+- **Passphrase from the profile** (Dec 21): the game keeps the passphrase set in Options in its profile,
+  `<channel>\user\client\0\Profiles\default\attributes.xml` (fact from VerseGuide Desktop's README, PolyForm
+  Noncommercial; no code used). TACCO reads it there first, then user.cfg, so nothing needs pasting. The attribute's
+  exact name is unproven in our lab, as we have yet to test (we match any `Attr` whose name mentions a passphrase).
 - **Speech on another computer** (owner, Dec 20): a local inference box on your own network counts as a connected local
   peripheral (the game itself offers an External telemetry option), so it keeps carrying callouts.
 - **In-game check** (owner, Dec 20, `lightsmith-sc-peek`, 107,000 messages: hangar, inside a ship, pilot seat,

@@ -430,7 +430,7 @@ impl CopilotView {
                         if button(ui, Kind::Secondary, None, word).clicked() { self.passphrase_shown = !self.passphrase_shown; }
                     });
                 });
-                muted(ui, "Star Citizen 5.0 and later ask for it. Copy it from the game (Options, Comms, FOIP, VR & Head Tracking, Game Telemetry Passphrase; keep Local Services Access on Local) and paste it here. Left empty, TACCO tries the one in user.cfg. It stays on this computer.");
+                muted(ui, "Star Citizen 5.0 and later ask for it. Left empty, TACCO reads the one the game set (Options, Comms, FOIP, VR & Head Tracking, Game Telemetry Passphrase; keep Local Services Access on Local) from its profile while the game runs, then user.cfg. Paste one here only if that fails. It stays on this computer.");
             });
             let can_record = self.data_dir.is_some();
             if setting_row(ui, "Record sessions",

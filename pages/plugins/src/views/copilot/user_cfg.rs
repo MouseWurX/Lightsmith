@@ -54,9 +54,27 @@ pub fn passphrase(text: &str) -> Option<String> {
     text.lines().filter(|l| key_of(l).as_deref() == Some(PASS_KEY)).map(value_of).filter(|v| !v.is_empty()).last().map(str::to_string)
 }
 
-/// The passphrase in the user.cfg of the channel whose Game.log is `log` (LIVE\Game.log -> LIVE\user.cfg).
+/// The passphrase the game uses for the channel whose Game.log is `log`: the one set in the game's Options (kept in
+/// the profile, LIVE\user\client\0\Profiles\default\attributes.xml, since game 5.0), else the user.cfg line.
 pub fn passphrase_beside(log: &Path) -> Option<String> {
-    std::fs::read_to_string(log.with_file_name("user.cfg")).ok().and_then(|t| passphrase(&t))
+    let channel = log.parent()?;
+    let profile = channel.join("user").join("client").join("0").join("Profiles").join("default").join("attributes.xml");
+    std::fs::read_to_string(profile).ok().and_then(|t| profile_passphrase(&t))
+        .or_else(|| std::fs::read_to_string(channel.join("user.cfg")).ok().and_then(|t| passphrase(&t)))
+}
+
+/// The telemetry passphrase in the game profile's attributes.xml: the value of the `<Attr name=".." value=".."/>`
+/// whose name mentions a passphrase, or None.
+pub fn profile_passphrase(xml: &str) -> Option<String> {
+    let attr = |tag: &str, key: &str| -> Option<String> {
+        let at = tag.find(&format!("{key}=\""))? + key.len() + 2;
+        tag[at..].find('"').map(|end| tag[at..at + end].to_string())
+    };
+    xml.split('<').filter(|t| t.starts_with("Attr ")).find_map(|t| {
+        let name = attr(t, "name")?;
+        if !name.to_ascii_lowercase().contains("passphrase") { return None; }
+        attr(t, "value").map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+    })
 }
 
 /// Whether this user.cfg has our block but no passphrase anywhere: written by TACCO before game 5.0.
@@ -324,5 +342,22 @@ mod tests {
     fn backup_sits_next_to_the_file() {
         let p = Path::new("game").join("LIVE").join("user.cfg");
         assert_eq!(backup_path(&p), Path::new("game").join("LIVE").join("user.cfg.lightsmith-backup"));
+    }
+
+    #[test]
+    fn the_games_own_passphrase_comes_from_its_profile() {
+        let xml = "<Attributes Version=\"1\">\n <Attr name=\"HeadtrackingSource\" value=\"0\"/>\n <Attr name=\"GameTelemetryPassphrase\" value=\"Abc123\"/>\n</Attributes>";
+        assert_eq!(profile_passphrase(xml).as_deref(), Some("Abc123"));
+        assert_eq!(profile_passphrase("<Attributes><Attr name=\"Fov\" value=\"90\"/></Attributes>"), None);
+        assert_eq!(profile_passphrase("<Attr name=\"TelemetryPassphrase\" value=\"\"/>"), None, "an empty one is no passphrase");
+        let dir = std::env::temp_dir().join(format!("lightsmith-profile-{}", std::process::id()));
+        let prof = dir.join("LIVE").join("user").join("client").join("0").join("Profiles").join("default");
+        std::fs::create_dir_all(&prof).unwrap();
+        std::fs::write(dir.join("LIVE").join("user.cfg"), "server.game.telemetry.passphrase = FromCfg\n").unwrap();
+        let log = dir.join("LIVE").join("Game.log");
+        assert_eq!(passphrase_beside(&log).as_deref(), Some("FromCfg"), "user.cfg when the profile has none");
+        std::fs::write(prof.join("attributes.xml"), xml).unwrap();
+        assert_eq!(passphrase_beside(&log).as_deref(), Some("Abc123"), "the game's own wins");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
