@@ -1,0 +1,23 @@
+{
+  "crashCatcher": true,
+  "quietHours": {
+    "on": true,
+    "from": "00:00",
+    "to": "00:00"
+  },
+  "fadeChat": {
+    "on": true,
+    "minutes": 30,
+    "mode": "delete"
+  },
+  "globalAsk": {
+    "on": true,
+    "key": "Alt+Shift+B"
+  },
+  "defaultsSeen": [
+    "tesseract-icon",
+    "scut-400",
+    "stock-qwen-brains",
+    "native-hearing"
+  ]
+}

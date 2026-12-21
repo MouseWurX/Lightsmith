@@ -1,0 +1,15 @@
+{
+  "focusTimer": true,
+  "profilesOn": true,
+  "checkins": {
+    "enabled": false,
+    "how": "daily",
+    "at": "08:00"
+  },
+  "defaultsSeen": [
+    "tesseract-icon",
+    "scut-400",
+    "stock-qwen-brains",
+    "native-hearing"
+  ]
+}

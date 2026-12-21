@@ -1,0 +1,426 @@
+{
+  "GET /api/backup": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "auto": false,
+        "every": "day",
+        "folder": "<HOME>/backups",
+        "keep": 3
+      },
+      "state": {
+        "lastAuto": 0,
+        "lastFile": "",
+        "lastError": ""
+      },
+      "lastRestore": null,
+      "canRestart": false,
+      "waiting": false,
+      "parts": [
+        {
+          "id": "chats",
+          "label": "Chats",
+          "what": "Every chat, its summary and which ones are pinned."
+        },
+        {
+          "id": "settings",
+          "label": "Settings",
+          "what": "Everything set in Settings, check-ins, reminders, scheduled jobs, routines, apps you connected, his voice sample and what he calls you."
+        },
+        {
+          "id": "memory",
+          "label": "Memory",
+          "what": "What Bob remembers about you, his how-tos, the notice board and his logbook."
+        },
+        {
+          "id": "notes",
+          "label": "Notes and records",
+          "what": "Quick notes, Sunday digests and the records (ledgers) he keeps for you."
+        },
+        {
+          "id": "tools",
+          "label": "Tools Bob made",
+          "what": "The little tools he wrote himself. They come back switched off until you OK them again."
+        },
+        {
+          "id": "made",
+          "label": "List of things Bob made",
+          "what": "The Made by Bob list (names, dates, song words). The pictures, clips and songs themselves stay where they are: copy that folder yourself."
+        }
+      ],
+      "keysHere": 1,
+      "minPasscode": 8
+    }
+  },
+  "GET /api/checkins": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "how": "weekdays",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": false
+      },
+      "own": [
+        "water the plants"
+      ],
+      "says": "every weekday at 07:30",
+      "next": "",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    }
+  },
+  "GET /api/everyday/focus": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "minutes": 25,
+      "until": "<NOW>",
+      "leftSeconds": 1500,
+      "held": 0
+    }
+  },
+  "GET /api/everyday/focus?n=2": {
+    "status": 200,
+    "body": {
+      "on": false
+    }
+  },
+  "POST /api/backup {\"backup\":{\"auto\":false,\"every\":\"day\",\"keep\":3,\"folder\":\"<HOME>/backups\"}}": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "auto": false,
+        "every": "day",
+        "folder": "<HOME>/backups",
+        "keep": 3
+      },
+      "state": {
+        "lastAuto": 0,
+        "lastFile": "",
+        "lastError": ""
+      },
+      "lastRestore": null,
+      "canRestart": false,
+      "waiting": false,
+      "parts": [
+        {
+          "id": "chats",
+          "label": "Chats",
+          "what": "Every chat, its summary and which ones are pinned."
+        },
+        {
+          "id": "settings",
+          "label": "Settings",
+          "what": "Everything set in Settings, check-ins, reminders, scheduled jobs, routines, apps you connected, his voice sample and what he calls you."
+        },
+        {
+          "id": "memory",
+          "label": "Memory",
+          "what": "What Bob remembers about you, his how-tos, the notice board and his logbook."
+        },
+        {
+          "id": "notes",
+          "label": "Notes and records",
+          "what": "Quick notes, Sunday digests and the records (ledgers) he keeps for you."
+        },
+        {
+          "id": "tools",
+          "label": "Tools Bob made",
+          "what": "The little tools he wrote himself. They come back switched off until you OK them again."
+        },
+        {
+          "id": "made",
+          "label": "List of things Bob made",
+          "what": "The Made by Bob list (names, dates, song words). The pictures, clips and songs themselves stay where they are: copy that folder yourself."
+        }
+      ],
+      "keysHere": 1,
+      "minPasscode": 8
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"focusTimer\": true,\n  \"profilesOn\": true,\n  \"checkins\": {\n    \"enabled\": false,\n    \"how\": \"weekdays\",\n    \"at\": \"07:30\",\n    \"hours\": 4,\n    \"checks\": {\n      \"downloads\": true,\n      \"tasks\": true,\n      \"schedules\": true,\n      \"disk\": false\n    },\n    \"own\": [\n      \"water the plants\"\n    ]\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"backup\": {\n    \"auto\": false,\n    \"every\": \"day\",\n    \"folder\": \"<HOME>/backups\",\n    \"keep\": 3\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | automatic backup: off (your click)\n"
+    }
+  },
+  "POST /api/backup {\"backup\":{\"auto\":true,\"folder\":\"<HOME>/home/inn/backups\"}}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a folder outside Bob's inn folder, so a backup never ends up inside the next one."
+    },
+    "files": {}
+  },
+  "POST /api/backup {\"backup\":{\"auto\":true}}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a folder for the automatic backups first."
+    },
+    "files": {}
+  },
+  "POST /api/backup/restart {}": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "error": "Close Bob and start him again: the restore goes in as he starts."
+    },
+    "files": {}
+  },
+  "POST /api/checkins {\"enabled\":false}": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "how": "weekdays",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": false
+      },
+      "own": [
+        "water the plants"
+      ],
+      "says": "every weekday at 07:30",
+      "next": "",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"focusTimer\": true,\n  \"profilesOn\": true,\n  \"checkins\": {\n    \"enabled\": false,\n    \"how\": \"weekdays\",\n    \"at\": \"07:30\",\n    \"hours\": 4,\n    \"checks\": {\n      \"downloads\": true,\n      \"tasks\": true,\n      \"schedules\": true,\n      \"disk\": false\n    },\n    \"own\": [\n      \"water the plants\"\n    ]\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | check-in | check-ins off\n"
+    }
+  },
+  "POST /api/checkins {\"enabled\":true,\"how\":\"weekdays\",\"checks\":{\"disk\":false}}": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "how": "weekdays",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": false
+      },
+      "own": [],
+      "says": "every weekday at 07:30",
+      "next": "<NOW>",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    },
+    "files": {
+      "home/inn/bob/checkins.json": "{\n  \"enabledAt\": \"<NOW>\",\n  \"ownWaiting\": null\n}",
+      "home/inn/bob/settings.json": "{\n  \"focusTimer\": true,\n  \"profilesOn\": true,\n  \"checkins\": {\n    \"enabled\": true,\n    \"how\": \"weekdays\",\n    \"at\": \"07:30\",\n    \"hours\": 4,\n    \"checks\": {\n      \"downloads\": true,\n      \"tasks\": true,\n      \"schedules\": true,\n      \"disk\": false\n    },\n    \"own\": []\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | check-in | check-ins on (every weekday at 07:30)\n"
+    }
+  },
+  "POST /api/checkins {\"own\":[\"  water   the plants \",\"\"]}": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "how": "weekdays",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": false
+      },
+      "own": [
+        "water the plants"
+      ],
+      "says": "every weekday at 07:30",
+      "next": "<NOW>",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"focusTimer\": true,\n  \"profilesOn\": true,\n  \"checkins\": {\n    \"enabled\": true,\n    \"how\": \"weekdays\",\n    \"at\": \"07:30\",\n    \"hours\": 4,\n    \"checks\": {\n      \"downloads\": true,\n      \"tasks\": true,\n      \"schedules\": true,\n      \"disk\": false\n    },\n    \"own\": [\n      \"water the plants\"\n    ]\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+    }
+  },
+  "POST /api/checkins {\"runNow\":false,\"at\":\"07:30\"}": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "how": "daily",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": true
+      },
+      "own": [],
+      "says": "every day at 07:30",
+      "next": "",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"focusTimer\": true,\n  \"profilesOn\": true,\n  \"checkins\": {\n    \"enabled\": false,\n    \"how\": \"daily\",\n    \"at\": \"07:30\",\n    \"hours\": 4,\n    \"checks\": {\n      \"downloads\": true,\n      \"tasks\": true,\n      \"schedules\": true,\n      \"disk\": true\n    },\n    \"own\": []\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+    }
+  },
+  "POST /api/everyday/focus {\"minutes\":0}": {
+    "status": 400,
+    "body": {
+      "error": "Pick 1 to 240 minutes."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/focus {\"minutes\":25}": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "minutes": 25,
+      "until": "<NOW>",
+      "leftSeconds": 1500,
+      "held": 0
+    },
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | focus timer: 25 minutes (your click)\n"
+    }
+  },
+  "POST /api/everyday/focus {\"stop\":true}": {
+    "status": 200,
+    "body": {
+      "on": false
+    },
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | focus timer: stopped early (your click)\n"
+    }
+  },
+  "POST /api/everyday/profiles {\"add\":\"!!!\"}": {
+    "status": 400,
+    "body": {
+      "error": "Give the person a name."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"add\":\"Sam\",\"passcode\":\"12\"}": {
+    "status": 400,
+    "body": {
+      "error": "A passcode needs at least 4 characters."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"clearCode\":\"secret1\"}": {
+    "status": 400,
+    "body": {
+      "error": "There's no passcode to take off."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"codeAsked\":true}": {
+    "status": 400,
+    "body": {
+      "error": "Only a person who is in can answer that."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"remove\":\"0123456789ab\"}": {
+    "status": 400,
+    "body": {
+      "error": "That person isn't on the list."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"rename\":\"0123456789ab\",\"name\":\"Kim\"}": {
+    "status": 400,
+    "body": {
+      "error": "That person isn't on the list."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {\"setCode\":\"secret1\"}": {
+    "status": 400,
+    "body": {
+      "error": "Only a user sets their own passcode here. The owner's is 🔒 Passcode lock."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/profiles {}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing to do."
+    },
+    "files": {}
+  },
+  "POST /api/everyday/seen {\"dot\":true}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/everyday/spending {\"remove\":\"abcdef12\"}": {
+    "status": 400,
+    "body": {
+      "error": "That line isn't on the sheet."
+    },
+    "files": {}
+  },
+  "POST /api/users/switch {\"who\":\"main\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "view": {
+        "on": true,
+        "ownerName": "Sam",
+        "lockOn": false,
+        "ownerLocked": false,
+        "list": [],
+        "current": "main",
+        "currentPasscode": false,
+        "currentCodeAsked": false,
+        "currentName": "",
+        "guest": false,
+        "max": 8,
+        "minLength": 4
+      }
+    },
+    "files": {}
+  }
+}
