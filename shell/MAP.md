@@ -8,3 +8,4 @@ The contract between the main window (`app/`) and its pages (`pages/*`). One fil
 | `src/lib.rs` `Ctx` | Shared per-frame state: the brain client, `go_to`, status line, pages to add or remove, `spawn` for background brain calls |
 | `src/lib.rs` `Findable` | One thing a page offers to Find anything (label, kind, words, key) |
 | `src/lib.rs` `Reply`, `Slot` | A background call's answer; Main or Footer group of the rail |
+| `src/lib.rs` `reminder_words`, `reminder_pops_up` | A `reminder` event's title and line under it, and whether it brings the window to the front |

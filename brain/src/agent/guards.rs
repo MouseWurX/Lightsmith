@@ -228,6 +228,11 @@ pub fn promises_action(text: &str) -> bool {
 }
 
 /// hand-off-promise.js handOffPromise with every Hand off: the Hand the ask needs that he promised anyway, or "".
+/// hand-off-promise.js HAND_OFF_LINE, as Lightsmith says it (no hand sign, "this computer").
+pub fn hand_off_line(name: &str) -> String {
+    format!("\n\nCorrection: I haven't done any of that, and I can't yet. \"{name}\" is off, so I have no way to do it on this computer. Press **Switch it on** on the card below and I'll carry on.")
+}
+
 pub fn hand_off_promise(ask: &str, reply: &str, usable: &dyn Fn(&str) -> bool) -> &'static str {
     let said = replace(r"📝 Noted:[^\n]*", "g", reply, " ");
     if !test(r"\b(?:i(?:'ll| will| am going to|'m going to)|let me|i'?m (?:now )?(?:going to|about to)|first,? i'?ll)\b[^.!?\n]{0,80}?\b(?:create|make|add|write|save|run|execute|move|copy|rename|zip|unzip|put|set up|start)\b", "i", &said)
@@ -733,6 +738,7 @@ fn ask_rx(kind: &str) -> (String, &'static str) {
         "drawCmd" => (r"^(?:(?:hey\s+)?bob[,:]?\s+)?(?:please\s+|pls\s+|can you\s+|could you\s+|would you\s+|will you\s+)?(?:draw|paint|sketch|illustrate)\s+(?:me\s+|us\s+)?(?:a|an|some|the|my|our|his|her|two|three|\d+)\b".into(), "i"),
         "file" => (format!(r"\b(?:save|write|create|make|put|export|store)\b(?:\s+{WHO})?\s+(?:(?:{ART}|it|this|that|them|everything|all of (?:it|this|that))\s+)?{GAP}(?:{FILE_NOUN}\b|(?:as|to|in|into)\s+(?:a\s+)?(?:[A-Za-z]:\\|~|/|\w+\.(?:txt|md|csv|json|html|js|py|log))|on (?:my|the) desktop|in (?:my|the) (?:documents|downloads|desktop))"), "i"),
         "saveIt" => (r"\bsave\s+(?:it|this|that|them|the (?:text|list|notes?|story|poem|code|table|results?))\b".into(), "i"),
+        "editPic" => (r"\b(?:edit|change|restyle|recolou?r|retouch|fix|clean up|upscale|make (?:it|this|her|him|them|the \w+)|turn (?:it|this|her|him|them) into|add|remove|put|swap|replace|give (?:it|her|him|them))\b".into(), "i"),
         "app" => (format!(r"\b(?:open|launch|start|fire up|bring up|pull up|load up)\s+(?:up\s+)?(?:the\s+|an?\s+|my\s+)?{APPS}\b|\b(?:type|write|paste|put)\b[^.?!\n]{{0,80}}\b(?:in|into)\s+(?:the\s+|a\s+|an?\s+new\s+)?{APPS}\b|\b(?:take the wheel|take (?:over|control of) (?:my|the) (?:pc|screen|computer|mouse)|drive my (?:pc|screen|computer)|use my (?:screen|mouse|keyboard))\b"), "i"),
         "diagram" => (r"\b(?:flow ?charts?|diagrams?|mind ?maps?|org(?:ani[sz]ation(?:al)?)? charts?|family trees?|decision trees?|process (?:map|chart)s?|gantt(?: chart)?s?|timelines?|pie charts?|swim ?lanes?)\b".into(), "i"),
         "todo" => (r"\b(?:add|put|stick|pop|jot|throw|write|pin)\b[^.?!\n]{0,70}?\b(?:on|to|onto|in)\s+(?:my|the|our)\s+(?:to-?do(?:\s+list)?|to-?dos|task list|tasks|list|notice ?board|board|chores)\b".into(), "i"),
@@ -743,8 +749,8 @@ fn ask_rx(kind: &str) -> (String, &'static str) {
 
 const NEGATED: &str = r"\b(?:don'?t|do not|didn'?t|no need to|never|stop|without|not)\s+(?:\w+\s+){0,2}?(?:make|draw|paint|open|save|write|show|create|generate|launch|start|type|compose|film|put|add|remind)\b";
 
-/// verify.js expectFrom (no pictures attached: those are refused).
-pub fn expect_from(text: &str) -> Option<Expect> {
+/// verify.js expectFrom. `pics`: pictures are attached to the message, so changing words ask for a picture edit.
+pub fn expect_from(text: &str, pics: bool) -> Option<Expect> {
     let t = trim(&replace(r"\s+", "g", text, " ")).to_string();
     if t.is_empty() {
         return None;
@@ -784,6 +790,9 @@ pub fn expect_from(text: &str) -> Option<Expect> {
         }
         if !found.iter().any(|f| f.0 == "file") {
             add(&mut found, "file", m("saveIt"), false);
+        }
+        if pics && !found.iter().any(|f| ["picture", "show", "video"].contains(&f.0.as_str())) {
+            add(&mut found, "picture", m("editPic"), true);
         }
     }
     let ability = test(r"^(?:can|could|are|do|will|would|is it possible)\b[^?]*\?\s*$", "i", &t);

@@ -56,6 +56,8 @@ pub struct Plan {
     pub action: String,
     pub label: String,
     pub rows: Vec<Row>,
+    /// Sort and rename (plan.prune): the folders whose emptied subfolders are removed after the moves.
+    pub prune: Vec<String>,
 }
 
 /// The settings, the computer and the clock a Files job needs.
@@ -77,7 +79,10 @@ impl<'a> Fx<'a> {
     fn roots(&self) -> Vec<String> {
         hands::hands_roots(&self.cx)
     }
-    fn sensitive(&self, p: &Path) -> bool {
+    pub(crate) fn env_cfg(&self) -> &Value {
+        &self.env.cfg
+    }
+    pub(crate) fn sensitive(&self, p: &Path) -> bool {
         hands::is_sensitive(&self.cx, &js::ps(p))
     }
 }
@@ -97,6 +102,16 @@ fn off(env: &Env, id: &str) -> Result<(), String> {
     } else {
         Err(hands::hand_off_why(&env.cfg, id, os_key(env)))
     }
+}
+
+/// hands.js off for the Hands that plan on the Files card (Sort and rename).
+pub(crate) fn hand_off(env: &Env, id: &str) -> Result<(), String> {
+    off(env, id)
+}
+
+/// guardPath for the Hands that plan on the Files card.
+pub(crate) fn guard_path(fx: &Fx, p: Option<&Value>, must_exist: bool, what: &str) -> Result<PathBuf, String> {
+    guard(fx, p, must_exist, what)
 }
 
 /// hands.js offUndo: undo works while Files or Sort and rename is on.
@@ -337,7 +352,7 @@ fn plan_action(fx: &Fx, action: &str, args: &Value) -> Result<Plan, String> {
     let mut rs = Rows { rows: Vec::new(), taken: HashSet::new() };
     let paths = list_arg(args.get("paths"));
     let need_paths = |p: &Vec<String>| if p.is_empty() { Err("Which files? Give their full paths.".to_string()) } else { Ok(()) };
-    let done = |action: &str, label: String, rs: Rows| Ok(Plan { action: action.into(), label, rows: rs.rows });
+    let done = |action: &str, label: String, rs: Rows| Ok(Plan { action: action.into(), label, rows: rs.rows, prune: Vec::new() });
     match action {
         "move" | "copy" => {
             let dest = guard(fx, args.get("to"), false, "The destination folder")?;
@@ -774,6 +789,34 @@ pub fn apply(fx: &Fx, plan: &Plan, picked: Option<&[String]>) -> Applied {
         match res {
             Ok(()) => done.push(r.clone()),
             Err(why) => failed.push((r.clone(), why)),
+        }
+    }
+    // Sort and rename (plan.prune): folders a move left empty are removed, up to (not including) the sorted folder.
+    // Undo puts them back first. Folders holding anything at all (even hidden files) stay.
+    if !plan.prune.is_empty() && !done.is_empty() {
+        let tops: Vec<PathBuf> = plan.prune.iter().map(|r| js::resolve(Path::new(r))).collect();
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for r in &done {
+            let d = parent(Path::new(&r.from));
+            if !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+        dirs.sort_by_key(|d| std::cmp::Reverse(js::ps(d).len()));
+        let mut gone: HashSet<PathBuf> = HashSet::new();
+        for d0 in dirs {
+            let mut d = d0;
+            while tops.iter().any(|t| hands::is_inside(fx.cx.m, &js::ps(t), &js::ps(&d)) && *t != js::resolve(&d)) && !gone.contains(&d) {
+                if !std::fs::read_dir(&d).is_ok_and(|mut rd| rd.next().is_none()) {
+                    break;
+                }
+                if std::fs::remove_dir(&d).is_err() {
+                    break;
+                }
+                gone.insert(d.clone());
+                steps.push(json!({ "op": "rmdir", "path": js::ps(&d) }));
+                d = parent(&d);
+            }
         }
     }
     let job = (!steps.is_empty()).then(|| json!({ "id": id, "at": fx.now, "label": plan.label, "steps": steps, "undone": false }));
