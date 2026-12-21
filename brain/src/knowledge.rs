@@ -8,9 +8,10 @@
 // A fact file is JSON lines, one fact per line:
 //
 //   {"id": "ship-aegis-gladius", "topic": "ships", "title": "Aegis Gladius",
-//    "text": "Light fighter by Aegis Dynamics. Crew 1. ...", "patch": "4.3", "source": "https://...", "licence": "..."}
+//    "text": "Light fighter by Aegis Dynamics. Crew 1. ...", "patch": "4.3", "source": "https://...", "date": "2026-12-20",
+//    "licence": "..."}
 //
-// id, title and text are required; topic, patch, source and licence are kept and shown when present. A bad line is
+// id, title and text are required; topic, patch, source, date (the day the numbers were read) and licence are kept and shown when present. A bad line is
 // skipped and counted, so one typo hides only itself. Search is BM25 over title (counted twice), topic and text,
 // with no extra model, so it costs no memory or graphics card time.
 //
@@ -51,13 +52,15 @@ pub struct Fact {
     pub text: String,
     pub patch: String,
     pub source: String,
+    /// The day the fact's numbers were read (YYYY-MM-DD), when the file says.
+    pub date: String,
     pub licence: String,
 }
 
 impl Fact {
     pub fn to_json(&self, score: f64) -> Value {
         json!({ "plugin": self.plugin, "id": self.id, "topic": self.topic, "title": self.title, "text": self.text,
-                "patch": self.patch, "source": self.source, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
+                "patch": self.patch, "source": self.source, "date": self.date, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
     }
 }
 
@@ -130,6 +133,7 @@ pub fn parse_fact(plugin: &str, line: &str) -> Result<Fact, String> {
         text,
         patch: text_of(&v, "patch"),
         source: text_of(&v, "source"),
+        date: text_of(&v, "date"),
         licence: text_of(&v, "licence"),
     })
 }
@@ -331,7 +335,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
                     continue;
                 }
                 let when = t.get("lastSeen").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
-                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, licence: String::new() });
+                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, date: String::new(), licence: String::new() });
             }
             continue;
         }
@@ -347,7 +351,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
             }
             let when = m.get("at").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
             let who = if role == "user" { "The user" } else { "The assistant" };
-            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), licence: String::new() });
+            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() });
         }
     }
     let mut s = Shelf::from_facts(facts);
@@ -377,7 +381,11 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     if !facts.is_empty() {
         out.push_str("From installed knowledge:\n");
         for (i, (f, _)) in facts.iter().enumerate() {
-            let patch = if f.patch.is_empty() { String::new() } else { format!(" (true as of patch {})", f.patch) };
+            let patch = match (f.patch.is_empty(), f.date.is_empty()) {
+                (true, _) => String::new(),
+                (false, true) => format!(" (true as of patch {})", f.patch),
+                (false, false) => format!(" (true as of patch {}, read {})", f.patch, f.date),
+            };
             let source = if f.source.is_empty() { String::new() } else { format!(" Source: {}", f.source) };
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
         }
@@ -418,7 +426,7 @@ mod tests {
     use super::*;
 
     fn fact(id: &str, title: &str, text: &str) -> Fact {
-        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), licence: String::new() }
+        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), date: String::new(), licence: String::new() }
     }
 
     fn shelf_of() -> Shelf {

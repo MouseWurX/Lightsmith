@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn hit(pack: &str, id: &str) -> Hit {
-        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
+        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
     }
 
     #[test]

@@ -259,7 +259,7 @@ fn shelf_ref(env: &Env, name: &str) -> Built<Option<Ref>> {
 }
 
 /// brain-making.js withLooks: the look of each reference, in words, added to the prompt.
-fn with_looks(prompt: &str, refs: &[Ref]) -> String {
+pub fn with_looks(prompt: &str, refs: &[Ref]) -> String {
     let looks: Vec<String> = refs.iter().filter(|r| !r.seen.is_empty()).map(|r| format!("{}: {}", r.name, r.seen)).collect();
     if looks.is_empty() {
         prompt.to_string()

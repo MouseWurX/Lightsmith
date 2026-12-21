@@ -58,6 +58,15 @@ for path in scripts:
         bad.append(f'{os.path.relpath(path, kit_dir)} sets KC_DL_MIN_MBS to 0 (turns the download floor off)')
     for m in re.finditer(r'\bKC_STALL_SECS=["\']?([0-9]+)', open(path, encoding='utf-8', errors='replace').read()):
         if int(m.group(1)) > 1800: bad.append(f'{os.path.relpath(path, kit_dir)} sets KC_STALL_SECS={m.group(1)} (over 30 minutes)')
+# Dec 20 (owner: HF couldn't tell the quant variants of WICK-2.gguf and friends): a kit script that uploads to Hugging
+# Face must check each GGUF name first with kc_hf_name_ok (or hf_names.py check), so every name carries a standard
+# quant type (Q4_K_M, IQ2_XXS ...) beside our own tags. From Bob PR 511.
+UP = re.compile(r'\bhf\s+upload\b|huggingface-cli\s+upload\b|\bupload_file\s*\(|\bupload_folder\s*\(|\bcreate_commit\s*\(')
+for path in scripts:
+    text = open(path, encoding='utf-8', errors='replace').read()
+    live = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith(('#', 'def ')))  # a dry run's fake HF defines upload_file
+    if UP.search(live) and not re.search(r'kc_hf_name_ok|hf_names\.py\s+check', live):
+        bad.append(f'{os.path.relpath(path, kit_dir)} uploads to Hugging Face without kc_hf_name_ok (standard quant type in each GGUF name)')
 if len(sys.argv) > 2:
     intent = open(sys.argv[2]).read()
     if not re.search(r'^\s*cap_usd\s*=\s*[0-9.]+', intent, re.M):
