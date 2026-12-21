@@ -3197,7 +3197,9 @@ fn a_lesson_set_written_by_a_teacher() {
     assert_eq!(l["messages"][0]["role"], "user");
     // The owner's home folder never reaches the lesson file.
     let said = l["messages"][1]["content"].as_str().unwrap();
-    assert_eq!(said, "Done. I saved it in C:/Users/you/notes.txt for you.", "{l}");
+    // A home written with backslashes (Windows) gets the backslash stand-in, as in Node's standIns.
+    let stand_in = if home.display().to_string().contains('\\') { "C:\\Users\\you" } else { "C:/Users/you" };
+    assert_eq!(said, format!("Done. I saved it in {stand_in}/notes.txt for you."), "{l}");
     assert!(!std::fs::read_to_string(dir.join("lessons.jsonl")).unwrap().contains(&home.display().to_string()));
     // The teacher's server was stopped, and a second start carries on with the lessons it has.
     lab.all_stopped();
