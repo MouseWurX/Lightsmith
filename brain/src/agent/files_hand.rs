@@ -1217,6 +1217,18 @@ mod tests {
     }
 
     #[test]
+    fn print_goes_to_the_default_printer_by_system() {
+        let (cmd, args, env) = print_command("C:\\Docs\\a b.pdf", "win").unwrap();
+        assert_eq!(cmd, "powershell.exe");
+        assert!(args.last().unwrap().contains("$env:BOB_PRINT_FILE"), "the path never goes on the command line");
+        assert_eq!(env.get("BOB_PRINT_FILE").map(String::as_str), Some("C:\\Docs\\a b.pdf"));
+        let (cmd, args, env) = print_command("/home/sam/-x.pdf", "linux").unwrap();
+        assert_eq!((cmd, args, env.len()), ("lp", vec!["--".to_string(), "/home/sam/-x.pdf".to_string()], 0));
+        assert_eq!(print_command("/x", "mac").unwrap().0, "lp");
+        assert!(print_command("/x", "android").is_none());
+    }
+
+    #[test]
     fn free_names_count_up() {
         let d = std::env::temp_dir().join(format!("ls-fh-free-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
