@@ -10164,6 +10164,231 @@
           "content": "ComfyUI isn't running."
         }
       ]
+    },
+    "edit-own": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "editOwn": true
+      },
+      "files": {
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "When is the meeting?",
+            "id": "m-1",
+            "at": 1773480000000
+          },
+          {
+            "role": "assistant",
+            "content": "The meeting is on Tuesday at 3.",
+            "id": "m-2",
+            "at": 1773480001000
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Sorry, it's Wednesday. Fix your earlier message.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "edit_my_message",
+              "arguments": {
+                "find": "Thursday",
+                "replace": "Wednesday"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "edit_my_message",
+              "arguments": {
+                "find": "Tuesday",
+                "replace": "Wednesday"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "edit_my_message",
+              "arguments": {
+                "back": 1,
+                "text": "The meeting is on Wednesday at 3."
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fixed that above."
+        }
+      ]
+    },
+    "edit-own-off": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "When is the meeting?",
+            "id": "m-1",
+            "at": 1773480000000
+          },
+          {
+            "role": "assistant",
+            "content": "The meeting is on Tuesday at 3.",
+            "id": "m-2",
+            "at": 1773480001000
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Sorry, it's Wednesday. Fix your earlier message.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "edit_my_message",
+              "arguments": {
+                "find": "Tuesday",
+                "replace": "Wednesday"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It is Wednesday at 3."
+        }
+      ]
+    },
+    "quick-follow-ups": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quickFollowUps": true
+      },
+      "turns": [
+        {
+          "text": "Draw me a diagram of my morning.",
+          "effort": "low"
+        },
+        {
+          "text": "Can you calculate 12 times 7?",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Here is the plan for a diagram."
+        },
+        {
+          "content": "I have not drawn it yet."
+        },
+        {
+          "content": "84."
+        },
+        {
+          "content": "You're welcome."
+        }
+      ]
+    },
+    "quick-sees-job": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quickSeesJob": true
+      },
+      "turns": [
+        {
+          "text": "What is 12 times 7, and then write a long poem about the sea.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "how's it going?",
+              "delayMs": 300
+            },
+            {
+              "on": "tool",
+              "chat": "tell the job to keep it short",
+              "delayMs": 200
+            },
+            {
+              "on": "tool",
+              "chat": "how is the job going?",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "text": "how's it going?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "calculate",
+              "arguments": {
+                "sum": "12*7"
+              }
+            }
+          ],
+          "delayMs": 1500
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "calculate",
+              "arguments": {
+                "sum": "84+1"
+              }
+            }
+          ],
+          "delayMs": 1500
+        },
+        {
+          "content": "84. The sea rolls on.",
+          "delayMs": 800
+        },
+        {
+          "content": "Nothing is running now."
+        }
+      ]
     }
   }
 }

@@ -109,8 +109,12 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));
-    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "howtos", "editOwn", "quickNotes", "quickSeesJob"] {
+    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "howtos", "quickNotes"] {
         put(k, on(k));
+    }
+    // On by default in Lightsmith (agent/quick.rs): Edit his own messages and Quick brain sees the job.
+    for k in ["editOwn", "quickSeesJob"] {
+        put(k, not_off(k));
     }
     for k in config::extra_switches() {
         put(&k, on(&k));

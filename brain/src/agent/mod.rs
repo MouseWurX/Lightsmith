@@ -55,6 +55,7 @@ pub mod receipts;
 pub mod workshop_list;
 pub mod workshop_run;
 pub mod prompt;
+pub mod quick;
 pub mod remote;
 pub mod request;
 pub mod routines_hand;
@@ -293,15 +294,13 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // memory a Low step and the wake load the brain with (flow::low_ctx).
         (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
         (on("/allTools"), "Send all tools"),
-        (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
         // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
         (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
-        (on("/editOwn"), "Edit his own messages"),
-        (on("/quickSeesJob"), "Quick brain sees the job"),
+        // Edit his own messages, Quick follow-ups in long chats and Quick brain sees the job are ported (quick.rs).
         (on("/howtos"), "Learn how-tos"),
         // More tools: the switches only change which tools are offered (tools.rs), except these two.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),

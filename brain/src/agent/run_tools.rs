@@ -118,6 +118,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
+        "edit_my_message" => super::quick::edit_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         // hands.js: `run: ${cmd} ${[].concat(args || []).join(' ')}`.slice(0, 120)
         "run_command" => {

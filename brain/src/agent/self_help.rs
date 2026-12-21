@@ -251,7 +251,7 @@ pub fn settings_now(cfg: &Value) -> String {
     [
         format!("Web search: {}", on_off(t("/webSearch"))),
         format!("Learn how-tos: {}", on_off(t("/howtos"))),
-        format!("Edit his own messages: {}", on_off(t("/editOwn"))),
+        format!("Edit his own messages: {}", on_off(super::quick::edit_own_on(cfg))),
         format!("Try again, Edit and Delete: {}", on_off(nf("/chatRedo"))),
         format!("Reply between steps: {}", on_off(nf("/answerMidJob"))),
         format!("Stop and wait words: {}", on_off(nf("/stopWords"))),
@@ -259,7 +259,7 @@ pub fn settings_now(cfg: &Value) -> String {
         format!("Funny status line: {}", on_off(nf("/statusJokes"))),
         format!("Patches tells the steps: {}", on_off(nf("/patchesSteps"))),
         format!("GUPPI's notes in the chat: {}", on_off(nf("/guppiNotes"))),
-        format!("Quick brain sees the job: {}", on_off(t("/quickSeesJob"))),
+        format!("Quick brain sees the job: {}", on_off(cfg.get("quickSeesJob") != Some(&Value::Bool(false)))),
         format!(
             "Engine extras (Speed & memory): Reading speed: {}; MTP for everyday brains: {}; Lock brain memory: {}; GUPPI fits his working memory to the card: {}; Hot experts on the card: {}{hot_gb}; Prompt-lookup decoding: {}; Preload the next brain: {}; Laptop mode: {}; Auto-test a new GPU: {}; Speed history: {}; Engine update notes (Engines): {}; Chat memory type picked for {mem_types} brain(s), the rest Standard",
             or("/readingSpeed", "normal"),

@@ -344,10 +344,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if cfg.get("autoSession") == Some(&Value::Bool(false)) {
         add(&["pick_session"]);
     }
-    if !on(cfg, "/editOwn") {
+    if !super::quick::edit_own_on(cfg) {
         add(&["edit_my_message"]);
     }
-    if !(on(cfg, "/quickSeesJob") && cfg.get("chatWhileBusy") != Some(&Value::Bool(false))) {
+    if !super::quick::sees_job_on(cfg) {
         add(&["look_at_job", "pass_note"]);
     }
     add(&["take_note"]);

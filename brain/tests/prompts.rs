@@ -25,6 +25,7 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("quick-sees-job", "the messages about the job come in while it runs (the desk answers them and passes the note along)"),
     ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
@@ -218,6 +219,8 @@ struct Replay<'a, 's> {
     stopped: bool,
     /// The chat's tool groups kept from its last messages, through the case's turns.
     sticky: &'a mut flow::Sticky,
+    /// Quick follow-ups in long chats: every group the chat was offered (brain.steadyGroups).
+    steady: &'a mut Vec<String>,
     /// The pictures attached to the turn's message (ids on the shelf), the shelf's folder, and the brains that see.
     refs: Vec<Value>,
     inn: PathBuf,
@@ -242,6 +245,16 @@ impl Driver for Replay<'_, '_> {
     }
     fn keep_groups(&mut self, used: &[String], turns: u32) {
         self.sticky.keep(used, turns);
+    }
+    fn steady(&self) -> Vec<String> {
+        self.steady.clone()
+    }
+    fn keep_steady(&mut self, loaded: &[String]) {
+        for g in loaded {
+            if !self.steady.contains(g) {
+                self.steady.push(g.clone());
+            }
+        }
     }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
@@ -374,6 +387,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut matched = 0;
     let mut deliberate_count = 0;
     let mut sticky = flow::Sticky::default();
+    let mut steady = Vec::new();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             // Bob's chats, in Lightsmith's wording (agent/house.rs), as the requests are compared.
@@ -384,7 +398,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             let carried: Vec<Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").collect();
             script.results.extend(lw(Some(&Value::Array(carried))));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
-            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, steady: &mut steady, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());
             match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
                 Ok(()) => {}

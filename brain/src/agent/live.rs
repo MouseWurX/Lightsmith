@@ -710,8 +710,9 @@ struct State {
     worker: bool,
     /// Each delayed job's timer (stop-words.js delayTimers): a new count makes the old timer do nothing.
     delays: HashMap<String, u64>,
-    /// Jobs, Steer mid-job: notes typed in a running job's chat, waiting for its next step (meanwhile.js watch.notes).
-    notes: HashMap<String, Vec<String>>,
+    /// Notes for a running job, waiting for its next step (meanwhile.js watch.notes): typed in its chat (Steer mid-job,
+    /// true) or passed along by the app for the Quick brain (Quick brain sees the job, false).
+    notes: HashMap<String, Vec<(String, bool)>>,
 }
 
 /// The desk's way to the web and the web state its tools share.
@@ -730,6 +731,10 @@ struct Inner {
     offers: Mutex<Vec<Offer>>,
     /// Each chat's tool groups kept from its last messages (brain.stickyGroups; the newest 50 chats).
     sticky: Mutex<Vec<(String, flow::Sticky)>>,
+    /// Quick follow-ups in long chats: every group each chat was offered (brain.steadyGroups; the newest 50 chats).
+    steady: Mutex<Vec<(String, Vec<String>)>>,
+    /// Quick brain sees the job: the record of the job running now (meanwhile.js JobWatch), never saved.
+    watch: Mutex<Option<super::quick::Watch>>,
     /// The rows beside the jobs (the housekeeping rounds), when the app put them there.
     beside: Mutex<Option<Arc<dyn Beside>>>,
     /// The model shop, when the app put it there.
@@ -785,7 +790,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1082,6 +1087,10 @@ impl Desk {
         if let Some(r) = self.steer(&session, &text) {
             return r;
         }
+        // Quick brain sees the job: "how's it going?" and "tell the job to ..." can't wait behind the job they're about.
+        if let Some(r) = self.job_answer(&session, &text) {
+            return r;
+        }
         let effort = body.get("effort").map(text_of).unwrap_or_else(|| "low".into());
         let id = new_uuid();
         // job-home.js jobHome: the chat's title as it is now, and where pictures go.
@@ -1149,6 +1158,10 @@ impl Desk {
         if !super::job_helps::on(&cfg, "steer") {
             return None;
         }
+        // With Quick brain sees the job on, a question about the job is answered from its record instead.
+        if super::quick::sees_job_on(&cfg) && super::quick::asks_about_job(text) {
+            return None;
+        }
         let mut st = self.inner.st.lock().unwrap();
         let id = st.running.as_ref()?.0.clone();
         st.queue.iter().find(|j| j.id == id && j.state == "working" && j.session == session)?;
@@ -1157,16 +1170,66 @@ impl Desk {
         if note.is_empty() || list.len() >= super::job_helps::NOTES_MAX {
             return None;
         }
-        list.push(note);
+        list.push((note, true));
         drop(st);
         let line = super::job_helps::steer_line(text);
         self.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": line }));
         Some(Reply::ok(json!({ "jobId": null, "turnId": null, "ahead": 0, "answered": line, "steered": true })))
     }
 
-    /// The notes waiting for a job's next step, taken once (meanwhile.js takeNotes).
-    fn take_notes(&self, id: &str) -> Vec<String> {
+    /// The notes waiting for a job's next step, taken once (meanwhile.js takeNotes), with whether each was typed in
+    /// its chat.
+    fn take_notes(&self, id: &str) -> Vec<(String, bool)> {
         self.inner.st.lock().unwrap().notes.remove(id).unwrap_or_default()
+    }
+
+    /// brain-prompting.js jobAnswer (Quick brain sees the job): the app's own answer to a message about the job running
+    /// now, or None. Bob's Quick brain could take it beside the job when one was free; Lightsmith runs one job at a time,
+    /// so the app always answers: a note is passed along, or the record is read out.
+    fn job_answer(&self, session: &str, text: &str) -> Option<Reply> {
+        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
+        if !super::quick::sees_job_on(&cfg) {
+            return None;
+        }
+        let note = super::quick::note_ask(text);
+        if note.is_empty() && !super::quick::asks_about_job(text) {
+            return None;
+        }
+        let watch = self.inner.watch.lock().unwrap().clone()?;
+        let answer = if !note.is_empty() {
+            // JobWatch note: at most three wait at once; a fourth goes in line like any message.
+            let mut st = self.inner.st.lock().unwrap();
+            let t = super::job_helps::clip(&note, super::job_helps::NOTE_MAX);
+            let list = st.notes.entry(watch.id.clone()).or_default();
+            if t.is_empty() || list.len() >= super::job_helps::NOTES_MAX {
+                return None;
+            }
+            list.push((t, false));
+            drop(st);
+            self.log("meanwhile", "a note was passed along to the big job (by the app: no Quick brain free)");
+            super::quick::note_queued_line(&note)
+        } else {
+            let waiting = self.inner.st.lock().unwrap().notes.get(&watch.id).map_or(0, Vec::len);
+            super::quick::status_line(&watch, waiting, (self.inner.setup.now)())
+        };
+        self.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": answer }));
+        Some(Reply::ok(json!({ "jobId": null, "turnId": null, "ahead": 0, "answered": answer })))
+    }
+
+    /// The job's record (Quick brain sees the job): a step it took, by its summary line, and show_plan's step count.
+    fn watch_step(&self, id: &str, what: &str, planned: usize) {
+        let now = (self.inner.setup.now)();
+        if let Some(w) = self.inner.watch.lock().unwrap().as_mut().filter(|w| w.id == id) {
+            w.plan(planned);
+            w.step(what, now);
+        }
+    }
+
+    /// The job's record: the answer of its last step.
+    fn watch_result(&self, id: &str, text: &str) {
+        if let Some(w) = self.inner.watch.lock().unwrap().as_mut().filter(|w| w.id == id) {
+            w.result(text);
+        }
     }
 
     fn notes_waiting(&self, id: &str) -> bool {
@@ -1742,7 +1805,21 @@ impl Desk {
         let s = &self.inner.setup;
         let bus = self.inner.bus.clone();
         let (turn_id, session) = (job.id.clone(), job.session.clone());
+        // Quick brain sees the job: the job's record starts with it (brain-turns.js watch.start) and takes the words it
+        // writes and the copies that take over.
+        *self.inner.watch.lock().unwrap() = Some(super::quick::Watch::start(&job.id, &job.text, "Normal", (s.now)()));
+        let watch = self.clone();
         let emit = move |ev: Value| {
+            if ev["type"] == "token" || (ev["type"] == "hat" && super::truthy(ev.get("copy"))) {
+                let now = (watch.inner.setup.now)();
+                if let Some(w) = watch.inner.watch.lock().unwrap().as_mut().filter(|w| w.id == turn_id) {
+                    if ev["type"] == "token" {
+                        w.wrote(ev["text"].as_str().unwrap_or(""));
+                    } else {
+                        w.step(&format!("{} took over ({})", js::string(ev.get("copy")), ev["label"].as_str().filter(|l| !l.is_empty()).unwrap_or("a copy")), now);
+                    }
+                }
+            }
             let mut m: Map<String, Value> = ev.as_object().cloned().unwrap_or_default();
             m.insert("turnId".into(), json!(turn_id));
             m.insert("sessionId".into(), json!(session));
@@ -1793,10 +1870,15 @@ impl Desk {
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         // brain-turns.js: notes the job never read are said, so they aren't lost.
-        let left = self.take_notes(&job.id);
+        let left: Vec<String> = self.take_notes(&job.id).into_iter().map(|n| n.0).collect();
         if !left.is_empty() {
             emit(json!({ "type": "announce", "text": super::job_helps::note_missed_line(&left) }));
         }
+        let mut watch = self.inner.watch.lock().unwrap();
+        if watch.as_ref().is_some_and(|w| w.id == job.id) {
+            *watch = None;
+        }
+        drop(watch);
         // run()'s finally: corrected answers tried again are marked replaced, each correction is a step in "How I got
         // here" (honesty-score.js), then which message the chat shows as the answer, and the rest marked as steps.
         mark_replaced(&mut msgs[base..]);
@@ -3363,8 +3445,22 @@ impl Driver for Live<'_> {
         self.desk.stop_after_of(&self.job)
     }
 
-    fn take_notes(&mut self) -> Vec<String> {
-        self.desk.take_notes(&self.job)
+    fn take_notes(&mut self) -> (Vec<String>, bool) {
+        let notes = self.desk.take_notes(&self.job);
+        let typed = notes.iter().all(|n| n.1);
+        (notes.into_iter().map(|n| n.0).collect(), typed)
+    }
+
+    fn now_ms(&self) -> i64 {
+        (self.now)()
+    }
+
+    fn steady(&self) -> Vec<String> {
+        self.desk.inner.steady.lock().unwrap().iter().find(|(s, _)| *s == self.session).map(|(_, g)| g.clone()).unwrap_or_default()
+    }
+
+    fn keep_steady(&mut self, loaded: &[String]) {
+        super::quick::keep_steady(&mut self.desk.inner.steady.lock().unwrap(), &self.session, loaded);
     }
 
     fn notes_waiting(&self) -> bool {
@@ -3523,6 +3619,7 @@ impl Driver for Live<'_> {
         let summary = run_tools::summary(&name, &args)?;
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         self.desk.note_step(&self.job, &summary);
+        self.desk.watch_step(&self.job, &summary, 0);
         self.own_started = Some((Instant::now(), summary));
         // brain-tool-runs.js inChangeTurn: what the copy's run saves is part of this turn (Undo takes it back).
         if let (Some(env), Some(ask)) = (&self.env, &self.ask_id) {
@@ -3540,6 +3637,7 @@ impl Driver for Live<'_> {
     fn own_tool_end(&mut self, call: &Value, text: &str, ok: bool) {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
         let (started, summary) = self.own_started.take().unwrap_or_else(|| (Instant::now(), name.to_string()));
+        self.desk.watch_result(&self.job, text);
         let mut step = json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": started.elapsed().as_millis() as u64, "chars": js::len16(text) });
         let shown = self.desk.inner.status.lock().unwrap()["model"].as_str().unwrap_or("").to_string();
         if !shown.is_empty() {
@@ -3871,6 +3969,9 @@ impl Driver for Live<'_> {
                 ran
             }
         };
+        if let Ok(r) = &ran {
+            self.desk.watch_result(&self.job, &r.text);
+        }
         // brain-tool-runs.js: the last call that failed, for offer_setup to name what really stopped it.
         if let Ok(r) = &ran {
             if name != "offer_setup" && (r.ok == Some(false) || r.text.starts_with("Error:")) {
@@ -4052,6 +4153,9 @@ impl Live<'_> {
         }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         self.desk.note_step(&self.job, &summary);
+        // Quick brain sees the job: the step goes in the job's record (still going), with show_plan's step count.
+        let planned = if name == "show_plan" { args.get("steps").and_then(Value::as_array).map_or(0, Vec::len) } else { 0 };
+        self.desk.watch_step(&self.job, &run_tools::summary(&name, &args).unwrap_or_else(|_| name.clone()), planned);
         // handoff.js: a step that changes something saves the job's record (queue.json) at once, inside the turn, so the
         // queue file is one of the turn's changes (see MAP.md).
         let changes_things = handoff::side_effect(&name) || handoff::wait_if_cut(&name);
@@ -4705,7 +4809,7 @@ mod tests {
         // A fourth waits its turn like any message.
         assert!(desk.steer("main", "one more").is_none());
         assert!(desk.notes_waiting("j1"));
-        assert_eq!(desk.take_notes("j1"), vec!["keep it short", "and in French", "with a table"]);
+        assert_eq!(desk.take_notes("j1").into_iter().map(|n| n.0).collect::<Vec<_>>(), vec!["keep it short", "and in French", "with a table"]);
         assert!(!desk.notes_waiting("j1") && desk.take_notes("j1").is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -387,16 +387,16 @@ pub fn steer_line(text: &str) -> String {
     format!("Got it. I'll read this before my next step: \"{}\"", clip(text, 120))
 }
 
-/// noteForBig: the hidden note the job reads at its next step. Every note here is typed in the chat (the Quick
-/// brain's pass_note isn't ported).
-pub fn note_for_big(notes: &[String], who: &str) -> String {
+/// noteForBig: the hidden note the job reads at its next step. `typed`: every note was typed in the job's chat (Steer
+/// mid-job), not passed along by the app for the Quick brain (Quick brain sees the job, quick.rs).
+pub fn note_for_big(notes: &[String], who: &str, typed: bool) -> String {
     let list: Vec<String> = notes.iter().map(|n| format!("- \"{n}\"")).collect();
-    format!("{} from {who}, typed in the chat while you work:\n{}\nTake it into account from this step on. A note is not an order to stop: only {who} stops or pauses a job, with the Stop button.", if notes.len() == 1 { "A note" } else { "Notes" }, list.join("\n"))
+    format!("{} from {who}, {} while you work:\n{}\nTake it into account from this step on. A note is not an order to stop: only {who} stops or pauses a job, with the Stop button.", if notes.len() == 1 { "A note" } else { "Notes" }, if typed { "typed in the chat" } else { "passed along by your Quick brain" }, list.join("\n"))
 }
 
 /// noteAfterAnswer: the answer was out before the note was read.
-pub fn note_after_answer(notes: &[String], who: &str) -> String {
-    format!("{}\nYour answer above is already shown to {who}. If the note changes it, do or say what changes now; if not, say in one line that you saw it.", note_for_big(notes, who))
+pub fn note_after_answer(notes: &[String], who: &str, typed: bool) -> String {
+    format!("{}\nYour answer above is already shown to {who}. If the note changes it, do or say what changes now; if not, say in one line that you saw it.", note_for_big(notes, who, typed))
 }
 
 /// noteGotLine: the chat says the job read the notes.
@@ -578,8 +578,8 @@ mod steer_tests {
     fn notes_typed_in_the_chat() {
         let one = vec!["keep it short".to_string()];
         assert_eq!(steer_line("keep it short"), "Got it. I'll read this before my next step: \"keep it short\"");
-        assert_eq!(note_for_big(&one, "Sam"), "A note from Sam, typed in the chat while you work:\n- \"keep it short\"\nTake it into account from this step on. A note is not an order to stop: only Sam stops or pauses a job, with the Stop button.");
-        assert!(note_after_answer(&one, "Sam").ends_with("If the note changes it, do or say what changes now; if not, say in one line that you saw it."));
+        assert_eq!(note_for_big(&one, "Sam", true), "A note from Sam, typed in the chat while you work:\n- \"keep it short\"\nTake it into account from this step on. A note is not an order to stop: only Sam stops or pauses a job, with the Stop button.");
+        assert!(note_after_answer(&one, "Sam", true).ends_with("If the note changes it, do or say what changes now; if not, say in one line that you saw it."));
         assert_eq!(note_got_line(&one), "Your note reached me: \"keep it short\"");
         assert_eq!(note_got_line(&[one[0].clone(), "and in French".into()]), "2 notes reached me.");
         assert_eq!(note_missed_line(&one), "The job finished before it could read your note (\"keep it short\"). Send it as a new message if you still want it.");
