@@ -74,8 +74,8 @@
       "files": [
         {
           "path": "knowledge/crafting.jsonl",
-          "sha256": "d5b1f42a44ab3c8565f329b40ef661afb0e91db2dd2e63d061d1ec13296e6206",
-          "size": 1313747,
+          "sha256": "b452f60ecac43821090191f7d5933741106d775d755b6d26d75d309de11e19e7",
+          "size": 1323687,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/crafting.jsonl"
         },
         {
@@ -92,8 +92,8 @@
         },
         {
           "path": "knowledge/missions.jsonl",
-          "sha256": "979a77040baa754cce9452d466556808b3e8e1392a055b58549c93a66282522e",
-          "size": 531843,
+          "sha256": "97863c29206931916b700e38018d37c6bfa2ea471661d8a987b5d7e223c360df",
+          "size": 544167,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/missions.jsonl"
         },
         {

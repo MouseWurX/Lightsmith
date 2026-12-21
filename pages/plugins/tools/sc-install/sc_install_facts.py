@@ -52,6 +52,30 @@ def L(k):
     if not k.startswith('@'): return k
     v=loc.get(k[1:].casefold()); return v if v and not v.startswith('@') and v.strip() else None
 def rd(path): return [json.loads(l) for l in gzip.open(D+path,'rt')]
+SM={x['name']:x for x in rd('starmap.jsonl.gz') if x['type']=='StarMapObject'}
+def place(ref):
+    """A star-map place's name with its parent, e.g. 'Lorville (Hurston)'; systems as 'the Pyro system'."""
+    o=SM.get(ref)
+    if not o: return None
+    n=L(o['data'].get('name'))
+    if not n: return None
+    if re.search(r'(Star|SolarSystem)$',ref): return f'anywhere in {n.replace(" Star","").replace(" system","")}'
+    p=SM.get((o['data'].get('parent') or {}).get('__ref') or '')
+    pn=L(p['data'].get('name')) if p else None
+    return f'{n} ({pn})' if pn and not re.search(r'(Star|SolarSystem)$',p['name']) else n
+def offered(c,g):
+    out=[]
+    pre=list(c.get('additionalPrerequisites') or [])+list(((c.get('availability') or {}).get('prerequisites')) or [])+list(((g.get('defaultAvailability') or {}).get('prerequisites')) or [])
+    for p in pre:
+        if p and p.get('__type')=='ContractPrerequisite_Location':
+            v=place((p.get('locationAvailable') or {}).get('__ref'))
+            if v: out.append(v)
+    return out
+LCLASS={'ClusterHub':'a settlement hub','LEOStation':'a space station in low orbit','SpaceLocation':'a site in space','Location':'a surface or space site'}
+def where_kind(c):
+    k=set()
+    for m in re.findall(r'MissionLocationClass\.([A-Za-z]+)',json.dumps(c.get('paramOverrides') or {})): k.add(LCLASS.get(m,re.sub(r'(?<=[a-z])(?=[A-Z])',' ',m).lower()))
+    return sorted(k)
 res={}
 for x in rd('resourcetypedatabase.jsonl.gz'):
     res[x['name']]=L((x.get('data') or {}).get('displayName')) or x['name'].split('.',1)[1]
@@ -147,7 +171,8 @@ for xname,g,c in contracts:
     t=strp(c,'Title') or strp(g.get('contractParams') or {},'Title')
     if not t: continue
     t=re.sub(r'~mission\(([^)|]*)[^)]*\)',lambda m:'['+m.group(1).lower()+']',t)
-    lab=f'"{t}" ({giver(xname,g,c)})'
+    at=offered(c,g)
+    lab=f'"{t}" ({giver(xname,g,c)}'+(', offered '+(' or '.join(sorted(set(at))) if at[0].startswith('anywhere') else 'at '+' or '.join(sorted(set(at))))+')' if at else ')')
     for r in ((c.get('contractResults') or {}).get('contractResults') or []):
         p=(r.get('blueprintPool') or {}).get('__ref') if isinstance(r.get('blueprintPool'),dict) else None
         for b in pools.get(p,[]): pool_by.setdefault(b,set()).add(lab)
@@ -189,8 +214,8 @@ for xname,g,c in contracts:
     if not t: continue
     t=re.sub(r'~mission\(([^)|]*)[^)]*\)',lambda m:'['+m.group(1).lower()+']',t)
     gv=giver(xname,g,c); key=(t,gv)
-    m=M.setdefault(key,{'sys':set(),'bp':set(),'haul':set(),'rep':set(),'tmpl':set(),'once':False,'players':set(),'board':set()})
-    m['sys'].update(systems(c))
+    m=M.setdefault(key,{'at':set(),'kind':set(),'sys':set(),'bp':set(),'haul':set(),'rep':set(),'tmpl':set(),'once':False,'players':set(),'board':set()})
+    m['sys'].update(systems(c)); m['at'].update(offered(c,g)); m['kind'].update(where_kind(c))
     tp=((c.get('template') or {}).get('__ref') or '').split('.',1)[-1]
     if tp: m['tmpl'].add(tp)
     av=c.get('availability') or g.get('defaultAvailability') or {}
@@ -215,6 +240,9 @@ for (t,gv),m in sorted(M.items()):
     s=[f'"{t}" is a mission from {gv}.']
     if kinds: s.append('Type: '+', '.join(kinds)+'.')
     if m['sys']: s.append('Systems: '+', '.join(sorted(m['sys']))+'.')
+    if m['at']:
+        a=sorted(m['at']); s.append('Offered: '+'; '.join(x if x.startswith('anywhere') else 'at '+x for x in a[:8])+(f'; and {len(a)-8} more places' if len(a)>8 else '')+'.')
+    if m['kind']: s.append('Takes place at: '+' or '.join(sorted(m['kind']))+'.')
     if m['haul']: s.append('Asks for: '+'; '.join(sorted(m['haul']))+'.')
     if m['rep']: s.append('Reputation with: '+', '.join(sorted(m['rep']))+'.')
     if m['players']: s.append('Players per instance: '+', '.join(str(p) for p in sorted(m['players']))+'.')
