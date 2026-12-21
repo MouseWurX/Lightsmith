@@ -46,6 +46,11 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("end your reply with \"\u{1F4DD} Noted: ", "end your reply with \"Noted: "),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
+    // my_docs.rs: "this computer", never "replicant matrix".
+    ("I may read on this replicant matrix (no Documents", "I may read on this computer (no Documents"),
+    // data.rs check: the card before a database file is opened says what happens, not who.
+    ("Bob wants to open the database ", "Opening the database "),
+    (" Database files can hold saved passwords, so Bob asks first.", " Database files can hold saved passwords, so this asks first."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
     ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
     ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
@@ -191,6 +196,10 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             (r"\*\*From [^\n(]*? \(([^\n]*)\):\*\*", "**From the cloud helper ($1):**"),
             // guards.rs loud_line: no wrench in front.
             (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
+            // flow.rs work_on_repo: the job's opening line, its plan and its notes, plainly.
+            (r"\x{1F527} Off to the workbench: ([^\n]*?), in the copy at ([^\n]*?) Every change shows its card\.", "Working on $1 in the code copy at $2 Every change shows its card."),
+            (r"^\x{1F4CB} (\d+ tasks?: )", "Plan: $1"),
+            (r"^\x{1F5DC} My notes for this job got long, so I'm squeezing them down to what still matters\.$", "The notes for this job got long, so they are being shortened to what still matters."),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
             // security_hand.rs mark: a sign or hidden detail at the start of a line says its level in words.

@@ -37,6 +37,10 @@ lzma-rs = "0.3"
 # Why pdf-extract: "add a folder of your books" reads PDF books into the knowledge library on your computer. Pure Rust
 # (MIT, on lopdf), so no Poppler or other program has to be installed on Windows, Mac or Linux.
 pdf-extract = "0.12"
+# Why rusqlite: query_data and make_chart ask CSV files and SQLite databases one read-only SELECT (data-query.js), which
+# Bob runs on Node's own SQLite (node:sqlite). bundled builds the same SQLite C library into the app, so nothing has to
+# be installed on Windows, Mac or Linux; no other features.
+rusqlite = { version = "0.44", features = ["bundled"] }
 # Why tungstenite: the Browser Hand (agent/browser_hand.rs) drives the computer's own Edge, Chrome or Chromium through
 # the Chrome DevTools Protocol, which speaks over a WebSocket on 127.0.0.1. Pure Rust (MIT or Apache-2.0), works on
 # Windows, Mac and Linux. Only the plain handshake: no TLS, as the browser listens on this computer only.

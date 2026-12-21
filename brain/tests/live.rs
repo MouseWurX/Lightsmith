@@ -55,7 +55,8 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
 /// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 /// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
-/// owner's rule is thinking on plan and review steps only. Such a request equals Node's in everything but the thinking
+/// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
+/// (work_on_repo). Such a request equals Node's in everything but the thinking
 /// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
@@ -64,9 +65,11 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
+    // A repository job's coding hat (work_on_repo): Node thinks on its every step; a step after tool results doesn't.
+    let repo_step = case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true)) && w.pointer("/messages").and_then(Value::as_array).and_then(|m| m.last()).is_some_and(|m| m["role"] == "tool");
     // A helper copy's step after its tool results (flow.rs hat_steps, the owner's rule): Node's copy thinks on each.
     let hat_doing = hat_step_after_tools(&w);
-    if !((solo_max || note_taker || hat_doing) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    if !((solo_max || note_taker || hat_doing || repo_step) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -490,9 +493,10 @@ impl Link for FakeLink {
         if same_brain(&l, model, ctx) {
             return Ok(());
         }
-        // A brain loaded before comes back at the time its last load took (the mock loads in well under a second).
+        // A brain loaded before comes back at the time its last load took (the mock loads in well under a second), and
+        // the same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
         let again = self.seen.lock().unwrap().iter().any(|m| m == model);
-        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()));
+        loading(if again { 1 } else { self.secs }, l.as_ref().map(|(m, _)| m.clone()).filter(|m| m != model));
         self.seen.lock().unwrap().push(model.to_string());
         self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
@@ -852,6 +856,11 @@ fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// (case, Bob's recorded words, Lightsmith's): Bob's bugs that Lightsmith fixes. self-work.js selfWorkParts and
+/// self-work-plan.js leave the {{USER}} marker unfilled in a repository job's texts; Lightsmith names the user.
+/// The Tasks panel keeps a job's first 140 characters, so the named user moves where that cut falls.
+const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[("repo-work", "{{USER}}", "Sam"), ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#)];
+
 /// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
 /// find text's first line is instead of only "read the file again".
 const NEWER_BOB: &[(&str, &str, &str)] = &[(
@@ -931,6 +940,11 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     SIZE_FREE.with(|f| f.set(RESULT_WORDED.contains(&name.as_str())));
     // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
     // newer Bob says them.
+    // Bob's bugs Lightsmith doesn't keep: the recorded words as Lightsmith says them.
+    let case = match LIGHTSMITH_FIXES.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
+        Some(t) => serde_json::from_str(&t).unwrap(),
+        None => case,
+    };
     let case = match NEWER_BOB.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
         Some(t) => serde_json::from_str(&t).unwrap(),
         None => case,
@@ -1008,12 +1022,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
         // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
         let root_s = root.display().to_string();
-        // { base64 } alone is a binary file (a picture), written as its bytes, as record.mjs writes it.
-        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
-        let bytes = match (bin, body.as_str()) {
-            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
-            (None, Some(t)) => t.replace("<HOME>", &root_s).into_bytes(),
-            (None, None) => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
+        // { hex } or { base64 } alone is a file of bytes (a document, a database, a picture), as record.mjs writes it.
+        let one = |k: &str| body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get(k)).and_then(Value::as_str);
+        let bytes: Vec<u8> = match (one("hex"), one("base64"), body.as_str()) {
+            (Some(h), _, _) => (0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect(),
+            (None, Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, None, Some(t)) => t.replace("<HOME>", &root_s).into_bytes(),
+            (None, None, None) => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')).into_bytes(),
         };
         std::fs::write(&f, bytes).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
@@ -1313,7 +1328,18 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         }
         // Then the settling after the job (the chat brain woken, the brain events), as Node's recorder waits for it.
+        // The worker settles once the job is off the Tasks list and ends with a `brain` event; a slow machine can
+        // take longer than the quiet gap below to get there, so wait for that event first (Windows CI did).
         if !id.is_empty() {
+            let at = others.iter().position(finished).unwrap_or(others.len());
+            let until = Instant::now() + Duration::from_secs(2);
+            while !others[at..].iter().any(|e| e["type"] == "brain") && Instant::now() < until {
+                if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                    if ev.get("turnId").is_none() {
+                        others.push(ev);
+                    }
+                }
+            }
             while let Ok(ev) = rx.recv_timeout(Duration::from_millis(150)) {
                 if ev.get("turnId").is_none() {
                     others.push(ev);

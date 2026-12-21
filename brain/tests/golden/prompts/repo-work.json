@@ -1,0 +1,2609 @@
+{
+  "case": "repo-work",
+  "settings": {
+    "userName": "Sam",
+    "models": {
+      "bob": "qwen3.6:27b",
+      "tinker": "qwen3-coder:30b"
+    },
+    "selfWork": {
+      "enabled": true,
+      "repos": [
+        {
+          "name": "Shed",
+          "source": "https://github.com/example/shed"
+        }
+      ]
+    }
+  },
+  "files": {
+    "inn/own-code/shed/.git/HEAD": "ref: refs/heads/main\n",
+    "inn/own-code/shed/README.md": "# Shed\nA small adding library.\n",
+    "inn/own-code/shed/app.js": "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n"
+  },
+  "turns": [
+    {
+      "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+      "effort": "low",
+      "approve": "all",
+      "final": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off.",
+      "events": [
+        {
+          "type": "start",
+          "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "75f24aa3",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "work_on_repo",
+          "summary": "work on Shed",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "🔧 Off to the workbench: Shed, in the copy at <HOME>/home/inn/own-code/shed, on qwen3.6:27b with 512K of memory (Long memory). Every change shows its card.",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n**Planning:**\n\n",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "hat",
+          "hat": "tinker",
+          "label": "Coding",
+          "copy": "Bobcat",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the coding brain (qwen3.6:27b). Back in about 1 second.",
+          "seconds": 1,
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "app.js ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "holds ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "add(), ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "which ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "returns ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "- ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "b. ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "One ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "edit ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "fixes ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "it.\n\nTASKS\n1. ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "[edit] ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Change ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "add() ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "to ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "return ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "+ ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "b ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "| ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "files: ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "app.js\nEND ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "TASKS",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "📋 1 task: 1. Change add() to return a + b. Notes: <HOME>/home/inn/own-code/notes/shed/2026-03-14-09-26-make-add-in-app-js-add-instead.md",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n---\n**Task 1 of 1 (edit): Change add() to return a + b**\n\n",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "hat",
+          "hat": "tinker",
+          "label": "Coding",
+          "copy": "Bobcat",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "edit_file",
+          "summary": "edit ~/inn/own-code/shed/app.js",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval",
+          "id": "8a63f58e-956c-47ee-a090-c8bda8c6a5a7",
+          "text": "Edit <HOME>/home/inn/own-code/shed/app.js",
+          "diff": "- return a - b;\n+ return a + b;",
+          "allowAll": true,
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval-result",
+          "id": "8a63f58e-956c-47ee-a090-c8bda8c6a5a7",
+          "allowed": true,
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "made",
+          "items": [
+            {
+              "type": "file",
+              "kind": "document",
+              "name": "app.js",
+              "path": "<HOME>/home/inn/own-code/shed/app.js",
+              "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fown-code%2Fshed%2Fapp.js",
+              "bytes": 65,
+              "canOpen": false,
+              "at": 1773480361897,
+              "tool": "edit_file"
+            }
+          ],
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "75f24aa3",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "app.js: ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "add() ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "now ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "returns ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "+ ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "b.",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n---\n**Wrapping up:**\n\n",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "hat",
+          "hat": "tinker",
+          "label": "Coding",
+          "copy": "Bobcat",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Changed ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "app.js: ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "add() ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "returned ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "- ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "b ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "and ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "now ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "returns ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "+ ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "b. ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Nothing ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "was ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "run, ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "because ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Run ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "programs ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "off.",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "75f24aa3",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off.",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "edit_file",
+              "what": "edit ~/inn/own-code/shed/app.js",
+              "ok": true,
+              "ms": 7,
+              "chars": 86,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "work_on_repo",
+              "what": "work on Shed",
+              "ok": true,
+              "ms": 740,
+              "chars": 105,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "1e9b2c05",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 524288,
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360524,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "delegated",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": {
+                "hat": "tinker",
+                "label": "Coding",
+                "copy": "Bobcat"
+              },
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "in progress",
+                  "at": 1773480361287
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the coding brain (qwen3.6:27b). Back in about 1 second.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "busy",
+          "detail": "Bobcat is on it (Coding)",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "delegated",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": {
+                "hat": "tinker",
+                "label": "Coding",
+                "copy": "Bobcat"
+              },
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "in progress",
+                  "at": 1773480361850
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "busy",
+          "detail": "Bobcat is on it (Coding)",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "Edit <HOME>/home/inn/own-code/shed/app.js",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "busy",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "delegated",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": {
+                "hat": "tinker",
+                "label": "Coding",
+                "copy": "Bobcat"
+              },
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "in progress",
+                  "at": 1773480361850
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "delegated",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": {
+                "hat": "tinker",
+                "label": "Coding",
+                "copy": "Bobcat"
+              },
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "in progress",
+                  "at": 1773480361850
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361850,
+                  "doneAt": 1773480361908
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "delegated",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": {
+                "hat": "tinker",
+                "label": "Coding",
+                "copy": "Bobcat"
+              },
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361850,
+                  "doneAt": 1773480361908
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "in progress",
+                  "at": 1773480361913
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "busy",
+          "detail": "Bobcat is on it (Coding)",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361850,
+                  "doneAt": 1773480361908
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361913,
+                  "doneAt": 1773480361925
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361850,
+                  "doneAt": 1773480361908
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361913,
+                  "doneAt": 1773480361925
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "In my Shed repository, make add() in app.js add instead of subtract.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361952,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361287,
+                  "doneAt": 1773480361845
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361850,
+                  "doneAt": 1773480361908
+                },
+                {
+                  "hat": "tinker",
+                  "label": "Coding",
+                  "copy": "Bobcat",
+                  "task": "You're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git ",
+                  "state": "completed",
+                  "at": 1773480361913,
+                  "doneAt": 1773480361925
+                }
+              ],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "waking",
+          "detail": "Waking up...",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "In my Shed repository, make add() in app.js add instead of subtract.",
+          "at": 1773480360532,
+          "id": "75f24aa3"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_w",
+              "function": {
+                "name": "work_on_repo",
+                "arguments": {
+                  "repo": "Shed",
+                  "job": "Make add() in app.js add instead of subtract."
+                }
+              }
+            }
+          ],
+          "id": "c8abec79",
+          "at": 1773480361950
+        },
+        {
+          "role": "tool",
+          "tool_name": "work_on_repo",
+          "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off.",
+          "tool_call_id": "call_w",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off.",
+          "media": [
+            {
+              "type": "file",
+              "kind": "document",
+              "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fown-code%2Fshed%2Fapp.js",
+              "name": "app.js",
+              "path": "<HOME>/home/inn/own-code/shed/app.js"
+            }
+          ],
+          "steps": [
+            {
+              "tool": "edit_file",
+              "what": "edit ~/inn/own-code/shed/app.js",
+              "ok": true,
+              "ms": 7,
+              "chars": 86,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "work_on_repo",
+              "what": "work on Shed",
+              "ok": true,
+              "ms": 740,
+              "chars": 105,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "id": "1e9b2c05",
+          "at": 1773480361950,
+          "fill": {
+            "used": 15,
+            "ctx": 524288
+          }
+        }
+      ],
+      "changes": [
+        {
+          "name": "6bde8a51421ecf966dea.json",
+          "sessionId": "main",
+          "askId": "75f24aa3",
+          "jobId": "255a5ef9-2c8a-477a-ace0-6fd27d8f6304",
+          "bytes": 677,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "work_on_repo",
+              "blob": true,
+              "after": "57c9dd460b5f27300e0a3df9c27742d3234e79ea027fa232deaa6c1673acc702"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/clan.json",
+              "existed": false,
+              "tool": "work_on_repo",
+              "blob": false,
+              "after": "9f33b770bf21886f24d488a94757ebc152410f48f448ade6a0b4f2d00c38b88e"
+            },
+            {
+              "file": "<HOME>/home/inn/own-code/shed/app.js",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "754052599694724afaf234c67ab548b34584aa20a91a46e3f61ecfdca6f5383e"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": false,
+              "tool": "edit_file",
+              "blob": false,
+              "after": "2b2fee5dc6d29856a53bf9124cd50875d8cd322c1f856c5431ff37fab5ebe83a"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "replies": [
+    {
+      "tool_calls": [
+        {
+          "id": "call_w",
+          "name": "work_on_repo",
+          "arguments": {
+            "repo": "Shed",
+            "job": "Make add() in app.js add instead of subtract."
+          }
+        }
+      ]
+    },
+    {
+      "content": "app.js holds add(), which returns a - b. One edit fixes it.\n\nTASKS\n1. [edit] Change add() to return a + b | files: app.js\nEND TASKS"
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "call_e",
+          "name": "edit_file",
+          "arguments": {
+            "path": "~/inn/own-code/shed/app.js",
+            "find": "return a - b;",
+            "replace": "return a + b;"
+          }
+        }
+      ]
+    },
+    {
+      "content": "app.js: add() now returns a + b."
+    },
+    {
+      "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off."
+    }
+  ],
+  "chats": [
+    [],
+    [
+      {
+        "role": "user",
+        "content": "In my Shed repository, make add() in app.js add instead of subtract."
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_w",
+            "function": {
+              "name": "work_on_repo",
+              "arguments": {
+                "repo": "Shed",
+                "job": "Make add() in app.js add instead of subtract."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "work_on_repo",
+        "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off.",
+        "tool_call_id": "call_w"
+      },
+      {
+        "role": "assistant",
+        "content": "Changed app.js: add() returned a - b and now returns a + b. Nothing was run, because Run programs is off."
+      }
+    ]
+  ],
+  "requests": [
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; documents = write or edit files, save spreadsheets, search inside files and documents, map a codebase, see what changed (git); memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "In my Shed repository, make add() in app.js add instead of subtract."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "work_on_repo",
+              "description": "Change code in one of Sam's listed repositories, or in your own app (repository \"Bob\") when asked. Works on a code copy, never the original, and returns a branch and patch. Sam approves every change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "repo": {
+                    "type": "string",
+                    "description": "Repository name (\"Bob\" for your own app)."
+                  },
+                  "job": {
+                    "type": "string",
+                    "description": "What to change, in Sam's words, with details from the chat."
+                  }
+                },
+                "required": [
+                  "job"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, documents, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "documents",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nRight now you are the workbench copy of Bob (you go by Bobcat: fussier, almost no jokes while code is on the table): coding help for game engines (Unreal Engine C++ and Blueprints), Android Kotlin, HTML/CSS/JS/TS, Blender Python, C and Rust. Give complete working code, say which file it goes in, and point out crash, null, threading and release-build risks. \nTo change code, work like a careful senior engineer:\n1. Look first: on a big project, code_map first, then search_files and read_file only the files you need (an error's file:line: read_file with line), until you understand what you'll touch (whole functions). Never guess file contents. Look up unfamiliar APIs with web_search and say what you found.\n2. Plan: before the first edit, a short numbered plan: what, where, why, and how you'll check it.\n3. Small steps: one focused edit_file per step, with an exact, unique find text. Sam approves each edit. Read-only folders stay read-only.\n4. Check each step: if run_command is available, run the project's tests or build and read the output; fix what fails before moving on. Without it, say exactly how Sam can test it (Unreal: Live Coding or restart the editor; Android: build in Android Studio).\n5. Report honestly: files changed, what changed, what you ran and the real result (passed, failed, or not run). Anything failing or unfinished goes first, never hidden. Never say it builds or passes unless a run result this job shows it.\n\nCurrent date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nWeb search is OFF: you can't search the web or open web pages. Say so in one line if the job needs the internet (Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up."
+          },
+          {
+            "role": "user",
+            "content": "## Conversation so far (for context; the job is at the end)\n(This is the start of the conversation.)\n\n## What Sam said this turn (verbatim)\nIn my Shed repository, make add() in app.js add instead of subtract.\n\n## Already done this turn\n(Bob used work_on_repo)\n\n\n\n\nSession: Normal. Sam writes in English; answer in the same language.\n\n## The job\nYou're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git copy of https://github.com/example/shed. The original is never changed: {{USER}} reviews your change and takes it in.\n\n## What {{USER}} asked\nMake add() in app.js add instead of subtract.\n\n## House rules\nLook first: read the house rules this repository has, if any (README, CONTRIBUTING, CLAUDE.md or AGENTS.md, in <HOME>/home/inn/own-code/shed or its .github folder), and follow them. Start with code_map (project \"Shed (code copy)\") to see which files matter, then search_files and read_file only those (an error's file:line: read_file with line) until you understand every function you'll touch. Never guess what a file says.\nMake small, focused edits with edit_file and write_file, in the style the code already has.\nThe Run programs Hand is off, so you can't make a branch or run the tests. Edit the files, and say so in your report: switching on Run programs (Settings, Hands) lets you do both next time.\n\n## Right now: plan only\nRead and search only: don't edit, write or run anything yet. Look until you know which files matter. Then split the job into small tasks, each one a step that can be done and checked on its own, in the order to do them. Tag each one:\n- [research] reading or looking something up, no changes (another Bob may do these at the same time as you);\n- [edit] changing files;\n- [check] running the tests or a build and fixing what fails.\nDon't add the final commit and patch: that comes by itself at the end. At most 12 tasks; one is fine for a small job.\n\nEnd your answer with exactly this block:\nTASKS\n1. [research] <what to find out> | files: <paths or \"-\">\n2. [edit] <what to change> | files: <paths>\n3. [check] <what to run>\nEND TASKS"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 524288,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nRight now you are the workbench copy of Bob (you go by Bobcat: fussier, almost no jokes while code is on the table): coding help for game engines (Unreal Engine C++ and Blueprints), Android Kotlin, HTML/CSS/JS/TS, Blender Python, C and Rust. Give complete working code, say which file it goes in, and point out crash, null, threading and release-build risks. \nTo change code, work like a careful senior engineer:\n1. Look first: on a big project, code_map first, then search_files and read_file only the files you need (an error's file:line: read_file with line), until you understand what you'll touch (whole functions). Never guess file contents. Look up unfamiliar APIs with web_search and say what you found.\n2. Plan: before the first edit, a short numbered plan: what, where, why, and how you'll check it.\n3. Small steps: one focused edit_file per step, with an exact, unique find text. Sam approves each edit. Read-only folders stay read-only.\n4. Check each step: if run_command is available, run the project's tests or build and read the output; fix what fails before moving on. Without it, say exactly how Sam can test it (Unreal: Live Coding or restart the editor; Android: build in Android Studio).\n5. Report honestly: files changed, what changed, what you ran and the real result (passed, failed, or not run). Anything failing or unfinished goes first, never hidden. Never say it builds or passes unless a run result this job shows it.\n\nCurrent date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nWeb search is OFF: you can't search the web or open web pages. Say so in one line if the job needs the internet (Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up."
+          },
+          {
+            "role": "user",
+            "content": "## Conversation so far (for context; the job is at the end)\n(This is the start of the conversation.)\n\n## What Sam said this turn (verbatim)\nIn my Shed repository, make add() in app.js add instead of subtract.\n\n## Already done this turn\n(Bob used work_on_repo)\n\n\n\n\nSession: Normal. Sam writes in English; answer in the same language.\n\n## The job\nYou're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git copy of https://github.com/example/shed. The original is never changed: {{USER}} reviews your change and takes it in.\n\n## What {{USER}} asked\nMake add() in app.js add instead of subtract.\n\n## House rules\nLook first: read the house rules this repository has, if any (README, CONTRIBUTING, CLAUDE.md or AGENTS.md, in <HOME>/home/inn/own-code/shed or its .github folder), and follow them. Start with code_map (project \"Shed (code copy)\") to see which files matter, then search_files and read_file only those (an error's file:line: read_file with line) until you understand every function you'll touch. Never guess what a file says.\nMake small, focused edits with edit_file and write_file, in the style the code already has.\nThe Run programs Hand is off, so you can't make a branch or run the tests. Edit the files, and say so in your report: switching on Run programs (Settings, Hands) lets you do both next time.\n\n## Where the job stands (your notes)\n# Shed: Make add() in app.js add instead of subtract.\n\n## The job\nMake add() in app.js add instead of subtract.\n\n## Tasks\n1. [edit] Change add() to return a + b (files: app.js): in progress\n\n## What we know so far\n- Task 0 (plan, the plan): app.js holds add(), which returns a - b. One edit fixes it.\n\n## Your task now: 1. [edit] Change add() to return a + b\nFiles: app.js\nMake this change only, in small edits (read before you edit). End with what you changed, file by file. Do this task only; the notes say what the others are. You have about 40 steps for it."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 524288,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nRight now you are the workbench copy of Bob (you go by Bobcat: fussier, almost no jokes while code is on the table): coding help for game engines (Unreal Engine C++ and Blueprints), Android Kotlin, HTML/CSS/JS/TS, Blender Python, C and Rust. Give complete working code, say which file it goes in, and point out crash, null, threading and release-build risks. \nTo change code, work like a careful senior engineer:\n1. Look first: on a big project, code_map first, then search_files and read_file only the files you need (an error's file:line: read_file with line), until you understand what you'll touch (whole functions). Never guess file contents. Look up unfamiliar APIs with web_search and say what you found.\n2. Plan: before the first edit, a short numbered plan: what, where, why, and how you'll check it.\n3. Small steps: one focused edit_file per step, with an exact, unique find text. Sam approves each edit. Read-only folders stay read-only.\n4. Check each step: if run_command is available, run the project's tests or build and read the output; fix what fails before moving on. Without it, say exactly how Sam can test it (Unreal: Live Coding or restart the editor; Android: build in Android Studio).\n5. Report honestly: files changed, what changed, what you ran and the real result (passed, failed, or not run). Anything failing or unfinished goes first, never hidden. Never say it builds or passes unless a run result this job shows it.\n\nCurrent date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nWeb search is OFF: you can't search the web or open web pages. Say so in one line if the job needs the internet (Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up."
+          },
+          {
+            "role": "user",
+            "content": "## Conversation so far (for context; the job is at the end)\n(This is the start of the conversation.)\n\n## What Sam said this turn (verbatim)\nIn my Shed repository, make add() in app.js add instead of subtract.\n\n## Already done this turn\n(Bob used work_on_repo)\n\n\n\n\nSession: Normal. Sam writes in English; answer in the same language.\n\n## The job\nYou're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git copy of https://github.com/example/shed. The original is never changed: {{USER}} reviews your change and takes it in.\n\n## What {{USER}} asked\nMake add() in app.js add instead of subtract.\n\n## House rules\nLook first: read the house rules this repository has, if any (README, CONTRIBUTING, CLAUDE.md or AGENTS.md, in <HOME>/home/inn/own-code/shed or its .github folder), and follow them. Start with code_map (project \"Shed (code copy)\") to see which files matter, then search_files and read_file only those (an error's file:line: read_file with line) until you understand every function you'll touch. Never guess what a file says.\nMake small, focused edits with edit_file and write_file, in the style the code already has.\nThe Run programs Hand is off, so you can't make a branch or run the tests. Edit the files, and say so in your report: switching on Run programs (Settings, Hands) lets you do both next time.\n\n## Where the job stands (your notes)\n# Shed: Make add() in app.js add instead of subtract.\n\n## The job\nMake add() in app.js add instead of subtract.\n\n## Tasks\n1. [edit] Change add() to return a + b (files: app.js): in progress\n\n## What we know so far\n- Task 0 (plan, the plan): app.js holds add(), which returns a - b. One edit fixes it.\n\n## Your task now: 1. [edit] Change add() to return a + b\nFiles: app.js\nMake this change only, in small edits (read before you edit). End with what you changed, file by file. Do this task only; the notes say what the others are. You have about 40 steps for it."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_e",
+                "type": "function",
+                "function": {
+                  "name": "edit_file",
+                  "arguments": "{\"path\":\"~/inn/own-code/shed/app.js\",\"find\":\"return a - b;\",\"replace\":\"return a + b;\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_e",
+            "content": "Edited <HOME>/home/inn/own-code/shed/app.js. (Backup kept in the inn.)"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 524288,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nRight now you are the workbench copy of Bob (you go by Bobcat: fussier, almost no jokes while code is on the table): coding help for game engines (Unreal Engine C++ and Blueprints), Android Kotlin, HTML/CSS/JS/TS, Blender Python, C and Rust. Give complete working code, say which file it goes in, and point out crash, null, threading and release-build risks. \nTo change code, work like a careful senior engineer:\n1. Look first: on a big project, code_map first, then search_files and read_file only the files you need (an error's file:line: read_file with line), until you understand what you'll touch (whole functions). Never guess file contents. Look up unfamiliar APIs with web_search and say what you found.\n2. Plan: before the first edit, a short numbered plan: what, where, why, and how you'll check it.\n3. Small steps: one focused edit_file per step, with an exact, unique find text. Sam approves each edit. Read-only folders stay read-only.\n4. Check each step: if run_command is available, run the project's tests or build and read the output; fix what fails before moving on. Without it, say exactly how Sam can test it (Unreal: Live Coding or restart the editor; Android: build in Android Studio).\n5. Report honestly: files changed, what changed, what you ran and the real result (passed, failed, or not run). Anything failing or unfinished goes first, never hidden. Never say it builds or passes unless a run result this job shows it.\n\nCurrent date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nNever say you did something on Sam's Linux computer (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell Sam the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.\n\nWeb search is OFF: you can't search the web or open web pages. Say so in one line if the job needs the internet (Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up."
+          },
+          {
+            "role": "user",
+            "content": "## Conversation so far (for context; the job is at the end)\n(This is the start of the conversation.)\n\n## What Sam said this turn (verbatim)\nIn my Shed repository, make add() in app.js add instead of subtract.\n\n## Already done this turn\n(Bob used work_on_repo)\n\n\n\n\nSession: Normal. Sam writes in English; answer in the same language.\n\n## The job\nYou're working on {{USER}}'s repository \"Shed\". Work only in its code copy at <HOME>/home/inn/own-code/shed, a separate git copy of https://github.com/example/shed. The original is never changed: {{USER}} reviews your change and takes it in.\n\n## What {{USER}} asked\nMake add() in app.js add instead of subtract.\n\n## House rules\nLook first: read the house rules this repository has, if any (README, CONTRIBUTING, CLAUDE.md or AGENTS.md, in <HOME>/home/inn/own-code/shed or its .github folder), and follow them. Start with code_map (project \"Shed (code copy)\") to see which files matter, then search_files and read_file only those (an error's file:line: read_file with line) until you understand every function you'll touch. Never guess what a file says.\nMake small, focused edits with edit_file and write_file, in the style the code already has.\nThe Run programs Hand is off, so you can't make a branch or run the tests. Edit the files, and say so in your report: switching on Run programs (Settings, Hands) lets you do both next time.\n\n## Wrapping up\nReport honestly: the files changed and why, and that nothing was run. Anything unfinished goes first.\n\n## Where the job stands (your notes)\n# Shed: Make add() in app.js add instead of subtract.\n\n## The job\nMake add() in app.js add instead of subtract.\n\n## Tasks\n1. [edit] Change add() to return a + b (files: app.js): done\n\n## What we know so far\n- Task 0 (plan, the plan): app.js holds add(), which returns a - b. One edit fixes it.\n- Task 1 (edit, Change add() to return a + b): app.js: add() now returns a + b.\n[What Bobcat (Coding) did: edit_file ~/inn/own-code/shed/app.js: Edited <HOME>/home/inn/own-code/shed/app.js. (Backup kept in the inn.)]"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all.",
+                    "enum": [
+                      "Shed (code copy)"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 524288,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      }
+    }
+  ],
+  "homeLen": 22
+}

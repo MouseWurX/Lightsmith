@@ -38,6 +38,8 @@ pub mod jsre;
 pub mod notes;
 pub mod recall;
 pub mod lab_tools;
+pub mod my_docs;
+pub mod repo_work;
 pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
@@ -285,16 +287,13 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
         (on("/toolLearning"), "Tool learning"),
-        (set("/defaultProject"), "a main project"),
         // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
         (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
-        (on("/docTools"), "Find in my documents"),
         (on("/howtos"), "Learn how-tos"),
-        (on("/selfWork/enabled"), "Work on repositories"),
         // More tools: the switches only change which tools are offered (tools.rs), except these two.
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),

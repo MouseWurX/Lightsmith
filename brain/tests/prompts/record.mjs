@@ -13,6 +13,7 @@
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+// A seeded file given as { "hex": "..." } is written as those bytes (a Word file, a PDF, a SQLite database).
 // <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
@@ -115,10 +116,12 @@ async function recordCase(name, c) {
     for (const [rel, body] of Object.entries(c.files || {})) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path). { base64 } alone is a
-      // binary file (a picture), written as its bytes.
-      const bin = body && typeof body === 'object' && Object.keys(body).length === 1 && typeof body.base64 === 'string';
-      fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
+      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path). { base64 } or { hex }
+      // alone is a binary file (a picture, a document, a database), written as its bytes.
+      const one = body && typeof body === 'object' && Object.keys(body).length === 1;
+      const bin = one && typeof body.base64 === 'string';
+      if (one && typeof body.hex === 'string') fs.writeFileSync(f, Buffer.from(body.hex, 'hex'));
+      else fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
       // fileTimes: a day of its own for one file (list_folder sorted by newest).

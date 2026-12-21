@@ -9,6 +9,7 @@
 
 use super::tools::{self, Groups};
 use super::{unsupported, who, words, Built, Effort, Env};
+use crate::js;
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -252,6 +253,11 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += "\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.";
     }
     prompt += &house_style_prompt(cfg.get("houseStyle"), &who);
+    // brain-prompting.js: the main project (Settings, Projects) is the one "my project" means.
+    if let Some(main) = cfg.get("defaultProject").and_then(Value::as_str).filter(|d| !d.is_empty() && cfg.pointer("/projects").and_then(Value::as_object).is_some_and(|p| p.get(*d).is_some_and(|v| js::truthy(Some(v))))) {
+        let name = cfg.get("userName").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "The user".into());
+        prompt += &format!("\n\n{name}'s main project is {main}. When they say \"my project\" without a name, it's that one.");
+    }
     let desk_on = hat.is_none();
     let can = env.can;
     if let Some(groups) = desk {

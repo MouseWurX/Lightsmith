@@ -94,7 +94,8 @@ impl Link for EngineLink {
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }
-        let from = self.engines.main.loaded().first().map(|l| l.name.clone());
+        // The same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
+        let from = self.engines.main.loaded().first().map(|l| l.name.clone()).filter(|n| n != model);
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
         self.engines.start(&self.cfg, model, &o).map(|_| ())
     }
@@ -1562,6 +1563,11 @@ impl Desk {
     }
 
     /// brain.js setState: Bob's state for the status line, on the events stream (no turn id).
+    /// The state now (brain.state.state), for a card to put back after it is answered.
+    fn state_now(&self) -> String {
+        self.inner.status.lock().unwrap()["state"].as_str().unwrap_or("").to_string()
+    }
+
     fn set_state(&self, state: &str, detail: &str, model: Option<Value>, extra: Option<Value>) {
         let mut cur = self.inner.status.lock().unwrap();
         let model = model.unwrap_or_else(|| cur["model"].clone());
@@ -2637,6 +2643,9 @@ impl Live<'_> {
         for (k, v) in card.as_object().cloned().unwrap_or_default() {
             ordered[k] = v;
         }
+        // brain-asking.js: the state before the card comes back after it (a hat stays busy), waiting as thinking.
+        let prev = self.desk.state_now();
+        let back = if prev.is_empty() || prev == "waiting" { "thinking".to_string() } else { prev };
         self.desk.set_state("waiting", card["text"].as_str().unwrap_or(""), None, None);
         self.emit(ordered);
         let from = Instant::now();
@@ -2675,7 +2684,7 @@ impl Live<'_> {
         }
         let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
-        self.desk.set_state("thinking", "", None, None);
+        self.desk.set_state(&back, "", None, None);
         Ok(allowed)
     }
 

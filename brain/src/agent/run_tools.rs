@@ -112,6 +112,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
+        "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
@@ -152,6 +153,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "calculate" => super::calc::summary(args),
         "compare_files" => super::compare::summary(args),
+        "find_in_documents" => super::my_docs::summary(args),
         "query_data" => super::data::query_summary(args),
         "make_chart" => super::data::chart_summary(args),
         "use_tools" => super::tools::use_tools_summary(args.get("group")),
@@ -223,6 +225,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "use_skill" => Ok(crate::skills::tool_answer(&c.env.home, &js::string_or_empty(args.get("name")))),
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
+        "find_in_documents" => super::my_docs::run(c.env, args),
         "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
         "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now, c.emit),
         "web_search" | "fetch_page" => match c.web {
@@ -380,9 +383,6 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
 
 fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if super::is_true(&env.cfg, "/docTools") {
-        return unsupported("reading documents as text (Read and search documents)");
-    }
     let p = args.get("path").and_then(Value::as_str);
     let roots = readable_roots(env)?;
     let bare = p.is_some_and(|p| !js::trim(p).is_empty() && !p.contains(['/', '\\']) && !js::trim(p).starts_with('~'));
@@ -409,6 +409,18 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Ok(m) => m,
         Err(e) => return Ok(Err(sys_err(&e, "stat", &file))),
     };
+    // "Read and search documents" (my-docs.js): Word, Excel, PowerPoint, OpenDocument, e-books, RTF and PDF as text.
+    if super::is_true(&env.cfg, "/docTools") && super::doc_text::is_doc(&file.display().to_string()) {
+        if meta.len() > super::doc_text::MAX_DOC_BYTES {
+            return Ok(Err(format!("That file is {} MB. I read documents up to {} MB.", js::round(meta.len() as f64 / 1048576.0), super::doc_text::MAX_DOC_BYTES / 1048576)));
+        }
+        let words = match super::doc_text::doc_text(&file) {
+            Ok(w) => w,
+            Err(e) => return Ok(Err(e.message)),
+        };
+        let words = if words.is_empty() { "(That document has no words in it.)".to_string() } else { words };
+        return Ok(Ok(super::web::piece_of(&words, arg(args, "part"), arg(args, "find"), MAX_READ, "read_file again with the same path and")));
+    }
     if meta.len() > MAX_READ_BYTES {
         return Ok(Err(format!("That file is {} MB, too big to read as text. I read files up to 20 MB.", (meta.len() as f64 / 1048576.0).round())));
     }
