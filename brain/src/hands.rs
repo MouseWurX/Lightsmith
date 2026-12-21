@@ -929,7 +929,8 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         })
         .collect();
     let examples: Map<String, Value> = set["sortRules"].as_array().unwrap().iter().map(|r| (s(r, "id"), json!(example_for(r)))).collect();
-    let net_guard = false;
+    // The tool runner keeps a tool off the internet unless its card says yes (agent/sandbox.rs: fetch is its own).
+    let net_guard = true;
     let packs_folder = if truthy(get(cfg, "innDir")) { js::ps(&Path::new(&s(cfg, "innDir")).join("tool-packs")) } else { String::new() };
     Ok(json!({
         "candidates": folder_candidates(cx),
@@ -966,8 +967,7 @@ pub fn post_sandbox(b: &Brain, c: &Call) -> Reply {
         return r;
     }
     let cfg = b.cfg();
-    let runner = Path::new(&s(&cfg, "dataDir")).join("sandbox");
-    crate::agent::sandbox::holds(&b.machine, &crate::agent::maker_hand::tools_dir(&cfg), &runner, true);
+    crate::agent::sandbox::holds(&b.machine, &crate::agent::maker_hand::tools_dir(&cfg), true);
     let cx = Cx { cfg: &cfg, m: &b.machine, config_file: b.home.config_file.clone() };
     let mut head = Map::new();
     head.insert("sandbox".into(), sandbox_seen());

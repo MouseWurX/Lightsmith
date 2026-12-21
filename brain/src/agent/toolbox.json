@@ -1972,7 +1972,7 @@
    "type": "function",
    "function": {
     "name": "make_tool",
-    "description": "Make yourself a new tool when none of yours fits. Write an ES module using only Node's built-in parts (no packages, require or child_process) that does `export async function run(input, { workDir, filesDir }) { ... return 'answer'; }`. Its sandbox reads its folder and reads, and writes its work folder and writes. A test, your reviewer and {{USER}}'s OK come first; the same name replaces it.",
+    "description": "Make yourself a new tool when none of yours fits. Write an ES module using only the built-in parts fs, path, url, crypto, zlib, util, buffer, events, os, querystring, assert and timers, plus fetch when it needs the internet (no packages, require or child_process), that does `export async function run(input, { workDir, filesDir }) { ... return 'answer'; }`. Its sandbox reads its folder and reads, and writes its work folder and writes. A test, your reviewer and {{USER}}'s OK come first; the same name replaces it.",
     "parameters": {
      "type": "object",
      "properties": {

@@ -55,6 +55,12 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # the Chrome DevTools Protocol, which speaks over a WebSocket on 127.0.0.1. Pure Rust (MIT or Apache-2.0), works on
 # Windows, Mac and Linux. Only the plain handshake: no TLS, as the browser listens on this computer only.
 tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+# Why rquickjs: the tools the Maker makes and the tools in tool packs are plain JavaScript (agent/sandbox.rs). Bob ran
+# them in Node with its permission switch; Lightsmith ships no Node, so it runs them in QuickJS (MIT, Fabrice Bellard
+# and others), a small JavaScript engine built into the app from C through rquickjs (MIT). Pre-made bindings for
+# Windows, Mac and Linux; only the module loader is switched on. A tool reaches files and the internet only through
+# the app's own checked calls.
+rquickjs = { version = "0.15", features = ["loader"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 # Why getrandom: "Lock my chats and memory" and the passcode lock (vault.rs, lock.js) make a random data key, salts and

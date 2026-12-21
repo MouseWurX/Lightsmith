@@ -4,18 +4,22 @@
 //! shortened by the same brain when they grow long. The runner is flow.rs `work_on_repo`; this file is the words and
 //! the bookkeeping, with no brain and no computer in it.
 //!
-//! Not ported (refused by name in flow.rs): Bob's own app as the repository, "Other Bobs help" (Bob-Net helpers and
-//! their own copies), and fetching Git or Node.js when they are missing.
+//! Differences from Bob (flow.rs repo_job): Bob's own app as the repository isn't offered (Lightsmith's own code is
+//! added by its link); "Other Bobs help" (Bob-Net helpers) isn't ported, so the job runs on this computer alone and
+//! says so; and Lightsmith doesn't fetch Git or Node.js when they're missing: with no Git the job says how to get it,
+//! with no Node.js a JavaScript repository's checks don't run and the report says so ([`NO_NODE`]).
 
 use serde_json::Value;
+
+/// Added to the brief when the repository has a package.json and the computer has no Node.js.
+pub const NO_NODE: &str = "Node.js isn't installed on this computer, so this repository's JavaScript checks (its npm scripts) can't run here. Run the checks that can, and say plainly in your report which ones didn't run.";
 
 /// Characters (~6K tokens): past this the notes are shortened.
 pub const NOTES_MAX: usize = 24000;
 pub const NOTES_TARGET: usize = 9000;
-pub const MAX_TASKS: usize = 12;
-pub const TASK_STEPS: usize = 40;
-/// A job on a whole repository reads a lot first (self-work.js SELF_STEPS).
-pub const SELF_STEPS: usize = 60;
+// Not ported on purpose (the do-not-port rules, 21 Dec 2026): Bob's caps of 12 tasks a plan (more were dropped
+// silently) and 40 steps a task (10 for the setup, 20 for the wrap-up). A plan has as many tasks as the job needs,
+// and each runs until it is done.
 /// Long memory sizes for this job: 512K, or 1M when picked (self-work.js SELF_CTX).
 const SELF_CTX: [u64; 2] = [524288, 1048576];
 
@@ -128,7 +132,7 @@ pub fn parts(job: &str, repo: &Repo, dir: &str, patches: &str, base: &str, today
 
 /// self-work-plan.js planTask.
 pub fn plan_task(brief: &str) -> String {
-    format!("{brief}\n\n## Right now: plan only\nRead and search only: don't edit, write or run anything yet. Look until you know which files matter. Then split the job into small tasks, each one a step that can be done and checked on its own, in the order to do them. Tag each one:\n- [research] reading or looking something up, no changes (another Bob may do these at the same time as you);\n- [edit] changing files;\n- [check] running the tests or a build and fixing what fails.\nDon't add the final commit and patch: that comes by itself at the end. At most {MAX_TASKS} tasks; one is fine for a small job.\n\nEnd your answer with exactly this block:\nTASKS\n1. [research] <what to find out> | files: <paths or \"-\">\n2. [edit] <what to change> | files: <paths>\n3. [check] <what to run>\nEND TASKS")
+    format!("{brief}\n\n## Right now: plan only\nRead and search only: don't edit, write or run anything yet. Look until you know which files matter. Then split the job into small tasks, each one a step that can be done and checked on its own, in the order to do them. Tag each one:\n- [research] reading or looking something up, no changes (another Bob may do these at the same time as you);\n- [edit] changing files;\n- [check] running the tests or a build and fixing what fails.\nDon't add the final commit and patch: that comes by itself at the end. One task is fine for a small job.\n\nEnd your answer with exactly this block:\nTASKS\n1. [research] <what to find out> | files: <paths or \"-\">\n2. [edit] <what to change> | files: <paths>\n3. [check] <what to run>\nEND TASKS")
 }
 
 /// One task of the plan.
@@ -173,9 +177,6 @@ pub fn parse_tasks(text: &str) -> Vec<Task> {
         }
         let files = if files.trim() == "-" { String::new() } else { crate::js::slice(files.trim(), 300) };
         out.push(Task { n: out.len() + 1, kind, title: crate::js::slice(title.trim(), 300), files, state: "to do".into() });
-        if out.len() >= MAX_TASKS {
-            break;
-        }
     }
     out
 }
@@ -214,7 +215,7 @@ pub fn learned_from(n: usize, kind: &str, title: &str, text: &str, max: usize) -
 }
 
 /// self-work-plan.js taskBrief.
-pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool, steps: Option<usize>) -> String {
+pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool) -> String {
     let how = match task.kind.as_str() {
         "research" => "Read and search only; change nothing. End with what you found, in short bullets with file paths.",
         "check" if run_on => "Run the check with run_command, read the output, fix what fails and run it again. Never skip, delete or weaken a test.",
@@ -222,7 +223,7 @@ pub fn task_brief(brief: &str, notes: &str, task: &Task, run_on: bool, steps: Op
         _ => "Make this change only, in small edits (read before you edit). End with what you changed, file by file.",
     };
     let files = if task.files.is_empty() { String::new() } else { format!("\nFiles: {}", task.files) };
-    format!("{brief}\n\n## Where the job stands (your notes)\n{notes}\n\n## Your task now: {}. [{}] {}{files}\n{how} Do this task only; the notes say what the others are.{}", task.n, task.kind, task.title, steps.map(|n| format!(" You have about {n} steps for it.")).unwrap_or_default())
+    format!("{brief}\n\n## Where the job stands (your notes)\n{notes}\n\n## Your task now: {}. [{}] {}{files}\n{how} Do this task only; the notes say what the others are.", task.n, task.kind, task.title)
 }
 
 /// self-work-plan.js compactMessages: once the whole conversation passes `max_chars`, old tool results (all but the

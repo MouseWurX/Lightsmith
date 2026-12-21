@@ -591,7 +591,7 @@ impl Ids {
 
 /// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
 /// words themselves are compared in the requests, so the size is left out here.
-const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto"];
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand"];
 
 thread_local! {
     static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -924,7 +924,8 @@ fn real(p: &Path) -> PathBuf {
 const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[
     ("repo-work", "{{USER}}", "Sam"),
     ("repo-work", r#"a separate git ","state""#, r#"a separate git copy ","state""#),
-    // No step count on a repository task (Bob PR 513; unhobble rule 12), so the brief names none.
+    // Repository jobs have no task or step caps (the do-not-port rules, 21 Dec 2026; repo_work.rs).
+    ("repo-work", " At most 12 tasks; one is fine for a small job.", " One task is fine for a small job."),
     ("repo-work", " You have about 40 steps for it.", ""),
 ];
 
@@ -1124,10 +1125,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
     let run_on = |v: Option<&Value>| v == Some(&json!(true));
-    // The Maker and Tool packs Hands run their sandbox on Node from the same PATH; a connected-app case starts its app
-    // (a Node script) the same way.
+    // A connected-app case starts its app (a Node script) the same way. The Maker and Tool packs Hands need nothing
+    // from the computer: their tools run in the app's own JavaScript engine (agent/sandbox.rs).
     let hand_on = |h: &str| run_on(case.pointer(&format!("/settings/hands/{h}/on"))) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer(&format!("/hands/{h}/on"))));
-    if ["run", "maker", "packs", "mcp"].iter().any(|h| hand_on(h)) {
+    if ["run", "mcp"].iter().any(|h| hand_on(h)) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);

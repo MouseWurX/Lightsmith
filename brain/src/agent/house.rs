@@ -105,6 +105,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("your eyes brain answers from a picture", "a vision model answers from a picture"),
     ("no eyes brain is in its slot (Settings, Brains, \"Seeing pictures\"), so Bob can't check his work by looking; ", "no model is picked for \"Seeing pictures\" (Settings, Models), so the result can't be checked by looking; "),
     (" can equip a vision brain there", " can pick a vision model there"),
+    // toolbox.json make_tool: the tool runner is Lightsmith's own engine, with no Node (agent/sandbox.rs).
+    ("Write an ES module using only Node's built-in parts (no packages, require or child_process) that does", "Write an ES module using only the built-in parts fs, path, url, crypto, zlib, util, buffer, events, os, querystring, assert and timers, plus fetch when it needs the internet (no packages, require or child_process), that does"),
+    // maker_hand.rs code_problems: the parts the tool runner has, by name (Bob: Node's own).
+    ("A tool can only use Node's own built-in parts (fs, path, crypto, zlib...), not packages or other files.", "A tool can only use the built-in parts fs, fs/promises, path, url, crypto, zlib, util, buffer, events, os, querystring, assert, timers, string_decoder, not packages or other files."),
     // maker_hand.rs review_tool: the new tool's review in plain words.
     ("\u{1F6F0} Bob calls a moot in The Idle Process: Bobby Tables reads the new tool ", "Review reads the new tool "),
     ("\u{1F6F0} Moot over: Bobby Tables passed ", "Review passed "),
