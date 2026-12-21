@@ -10696,6 +10696,31 @@
           "content": "1. Pick three short cat names that start with M, like Miso. Worked if each starts with M.\n2. Say why each works. Worked if every name has a reason."
         }
       ]
+    },
+    "moot-beside": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b",
+          "reviewer": "qwen3.6:35b",
+          "tinker": "qwen3-coder:30b"
+        },
+        "mootBeside": true
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        }
+      ]
     }
   }
 }

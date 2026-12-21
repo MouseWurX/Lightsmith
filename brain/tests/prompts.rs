@@ -928,3 +928,21 @@ fn a_helper_asking_the_same_thing_three_times_stops_plainly() {
     assert!(sent[3].to_string().contains("(Not done again: that exact call already ran this turn. Its result: function add(a, b)"), "the second call gets the first result back");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Borrow a brain set to Always: no other computer can lend yet, so the reply is worked out here (Node does the same
+/// when no lender answers) instead of the turn being refused.
+#[test]
+fn a_reply_that_would_be_borrowed_is_answered_here() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-borrow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "share": { "borrow": { "on": true, "bobs": [{ "address": "a" }], "when": "always" } } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let replies = [serde_json::json!({ "content": "Hello." })];
+    let mut script = Script { replies: &replies, next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let (sent, msgs) = flow::replay(&env, Vec::new(), "Hi", "low", &mut script, &mut clock).expect("the turn runs here");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(msgs.last().unwrap()["content"], "Hello.");
+    let _ = std::fs::remove_dir_all(&root);
+}

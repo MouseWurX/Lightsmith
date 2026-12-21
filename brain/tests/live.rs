@@ -19,7 +19,8 @@
 // queue on a timer during a job (a step at most once a second), so how many queue events go out, and where they fall
 // among the status lines, depends on timing. The queue events (Tasks: the job waiting, working, handed to a copy, done
 // or stopped; times as 0) and the status line up to the job's "idle" must match; what comes after that idle is the
-// engine keeping Bob light (waking the chat brain again), and the "brain" events, are the engine's and aren't compared.
+// engine keeping Bob light (waking the chat brain again), and the "brain" events, are the engine's and aren't compared;
+// a second brain joining beside the main one and leaving after the job is compared in place among the status lines.
 // The one-line notes (busy-note: what a stop or wait word did) are compared as their own list.
 // A turn may send a message or press a Tasks button while it runs (`during`, once an event of the turn comes, or once
 // the status line says Bob is thinking on a loaded brain), be a message the app acts on itself (no job: its answer is
@@ -508,6 +509,8 @@ struct FakeLink {
     loads: AtomicUsize,
     /// The brains loaded so far.
     seen: Mutex<Vec<String>>,
+    /// The second server's brain (Reviewer beside main brain), on the processor.
+    beside: Mutex<Option<(String, Option<u64>)>>,
 }
 
 fn same_brain(l: &Option<(String, Option<u64>)>, model: &str, ctx: Option<u64>) -> bool {
@@ -537,6 +540,26 @@ impl Link for FakeLink {
     }
     fn unload_all(&self) {
         *self.loaded.lock().unwrap() = None;
+        *self.beside.lock().unwrap() = None;
+    }
+    fn beside_on(&self) -> bool {
+        true
+    }
+    fn beside_current(&self) -> Option<String> {
+        self.beside.lock().unwrap().as_ref().map(|(m, _)| m.clone())
+    }
+    fn ensure_beside(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        let mut b = self.beside.lock().unwrap();
+        if same_brain(&b, model, ctx) {
+            return Ok(());
+        }
+        loading(self.secs, self.loaded.lock().unwrap().as_ref().map(|(m, _)| m.clone()));
+        self.loads.fetch_add(1, Ordering::SeqCst);
+        *b = Some((model.to_string(), ctx));
+        Ok(())
+    }
+    fn drop_beside(&self) -> Option<String> {
+        self.beside.lock().unwrap().take().map(|(m, _)| m)
     }
     fn port(&self) -> u16 {
         self.port
@@ -763,6 +786,9 @@ fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>, Vec<Val
             if queue.last() != Some(&e) {
                 queue.push(e);
             }
+        } else if e["type"] == "second-brain" {
+            // The reviewer joining beside the main brain and leaving after the job (Reviewer beside main brain).
+            status.push(e.clone());
         } else if e["type"] == "status" && !idle {
             if status.last() != Some(e) {
                 status.push(e.clone());
@@ -1132,7 +1158,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
     let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
     let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
-    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1594,7 +1620,7 @@ fn skip_approvals_shows_no_card_even_after_outside_text() {
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
     let m = mock(case["replies"].as_array().cloned().unwrap(), clock.clone(), 0);
-    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -1655,7 +1681,7 @@ fn one_brain_loads_the_brain_once() {
         let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
         let replies = vec![json!({ "content": "Biscuit." }), json!({ "content": "Pepper." }), json!({ "content": "Miso." })];
         let m = mock(replies, clock.clone(), 0);
-        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None) });
         let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
         let c2 = clock.clone();
         let desk = Desk::new(Setup {

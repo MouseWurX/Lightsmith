@@ -207,6 +207,9 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             // "Reviewer beside main brain".
             (r#"\x{1F6F0} Moot: [^\n]*? checks the answer\. My ([^\n]*?) steps out and the ([^\n]*?) comes in, about (\d+ seconds?)\.(?: \(To keep both loaded, turn on "Reviewer beside main brain" in Settings, Brains\.\))?"#,
              "Second look: the $1 steps out and the $2 comes in, about $3."),
+            // brain-words.js loadLine for the reviewer loading beside the main brain (live.rs review_beside_line).
+            (r"\x{1F6F0} Moot: [^\n]*? joins me to check the answer, on the ([^\n]*?)\. It loads beside mine, on the processor, about (\d+ seconds?)\. Reviews there are slower than on the graphics card\.",
+             "Second look: the $1 loads beside the main brain, on the processor, about $2. Reviews there are slower than on the graphics card."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
             // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.

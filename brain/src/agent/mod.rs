@@ -294,6 +294,19 @@ fn hand_not_ported(cfg: &Value) -> Option<String> {
 
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
 /// gets Unsupported naming it, never a request that differs from Node's.
+/// share-brains.js wantsBorrow for a job: whether Node would send this reply to another computer that lends its brain
+/// ("Borrow a brain"). Only with the switch on and a computer listed; never for a message with pictures or a job above
+/// Low effort; then with "when" at Always, in the Gaming session, or at "When busy" while another job works (one job
+/// runs at a time here, so never). Node also borrows when its own brain can't fit on built-in graphics
+/// (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
+pub(crate) fn wants_borrow(cfg: &Value, effort: Effort, pics: bool) -> bool {
+    let b = &cfg["share"]["borrow"];
+    if b["on"] != Value::Bool(true) || b["bobs"].as_array().is_none_or(|l| l.is_empty()) || pics || effort != Effort::Low {
+        return false;
+    }
+    b["when"].as_str() == Some("always") || crate::status::current_session(cfg)["id"] == "light"
+}
+
 pub fn check_settings(cfg: &Value) -> Built<()> {
     let on = |p: &str| is_true(cfg, p);
     let set = |p: &str| truthy(cfg.pointer(p));
@@ -318,13 +331,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
         (on("/chatPresets"), "Assistant presets"),
         (on("/quarantine/on"), "Quarantine"),
-        // Reviewer beside main brain: with a review brain of its own, it would load beside the main one (not ported),
-        // so it stays refused then rather than swapping silently. With the reviewer as the main brain it changes nothing.
-        (on("/mootBeside") && !on("/oneBrain") && !on("/soloEffort") && cfg.pointer("/models/reviewer").and_then(Value::as_str).is_some_and(|r| !r.is_empty() && Some(r) != cfg.pointer("/models/bob").and_then(Value::as_str)), "Reviewer beside main brain with a review brain of its own"),
-        // share-brains.js wantsBorrow: with no other computers listed, or "when" left at Gaming outside the Gaming
-        // session, nothing is borrowed and the turn is the same. Node also borrows when its own brain can't fit on
-        // built-in graphics (brain-run-on.js apuRoom); Lightsmith loads it here and says so if it can't.
-        (on("/share/borrow/on") && cfg.pointer("/share/borrow/bobs").and_then(Value::as_array).is_some_and(|b| !b.is_empty()) && (matches!(cfg.pointer("/share/borrow/when").and_then(Value::as_str), Some("always" | "busy")) || cfg["session"] == "light"), "Borrow a brain"),
         // Loop helpers off ("Better tool calling", loopHelpOff) and on for tests (loopHelpOn) are ported (loop_help.rs).
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         // A chat template picked by hand goes to the engine launcher (engine/extras.rs template_for), as in Node.
@@ -458,5 +464,25 @@ mod fold_tests {
             json!({ "role": "assistant", "content": "ok" }),
             json!({ "role": "user", "content": "[Note from the system] later" }),
         ]);
+    }
+}
+
+#[cfg(test)]
+mod borrow_tests {
+    use super::{wants_borrow, Effort};
+    use serde_json::json;
+
+    #[test]
+    fn a_reply_is_borrowed_only_when_node_would_send_it_away() {
+        let on = |when: &str| json!({ "share": { "borrow": { "on": true, "bobs": [{ "address": "a" }], "when": when } } });
+        assert!(wants_borrow(&on("always"), Effort::Low, false));
+        assert!(!wants_borrow(&on("always"), Effort::High, false), "above Low effort the job stays here");
+        assert!(!wants_borrow(&on("always"), Effort::Low, true), "a message with pictures stays here");
+        assert!(!wants_borrow(&on("busy"), Effort::Low, false), "one job runs at a time, so never busy");
+        assert!(!wants_borrow(&on("gaming"), Effort::Low, false), "Gaming only in the Gaming session");
+        let mut light = on("gaming");
+        light["session"] = json!("light");
+        assert!(wants_borrow(&light, Effort::Low, false));
+        assert!(!wants_borrow(&json!({ "share": { "borrow": { "on": true, "bobs": [], "when": "always" } } }), Effort::Low, false));
     }
 }

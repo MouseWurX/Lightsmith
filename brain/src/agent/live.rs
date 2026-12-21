@@ -80,6 +80,37 @@ pub trait Link: Send + Sync {
     /// Lets go of the brain and stops the engine (llamacpp.js stopServer), before its files are replaced. A link
     /// that doesn't start an engine has nothing to stop.
     fn stop(&self) {}
+    /// Whether there is a second server beside the main one (llamacpp.js besideServer). A link without one says no,
+    /// and the reviewer swaps in as before.
+    fn beside_on(&self) -> bool {
+        false
+    }
+    /// The brain the second server holds, if any.
+    fn beside_current(&self) -> Option<String> {
+        None
+    }
+    /// Has `model` loaded on the second server, on the processor, beside the main brain; `loading` is told first, as
+    /// for `ensure`.
+    fn ensure_beside(&self, _model: &str, _ctx: Option<u64>, _loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        Err("there is no second server here".into())
+    }
+    /// Where the second server answers.
+    fn beside_port(&self) -> u16 {
+        self.port()
+    }
+    /// Lets go of the second server's brain (llamacpp.js dropBeside), saying which one went.
+    fn drop_beside(&self) -> Option<String> {
+        None
+    }
+    /// Whether the main brain runs on the processor (llamacpp.js currentCpu).
+    fn main_on_cpu(&self) -> bool {
+        false
+    }
+    /// brain-lanes.js besideBytes: what `model` needs in memory with its chat memory (the file and about 60 KB a
+    /// token), 6 GB when its file can't be found.
+    fn beside_bytes(&self, _model: &str, _ctx: Option<u64>) -> u64 {
+        6 << 30
+    }
 }
 
 /// Lamplight through the engine port (engine/): loaded when it isn't, with the same Opts.
@@ -133,6 +164,39 @@ impl Link for EngineLink {
     }
     fn stop(&self) {
         self.engines.main.stop();
+    }
+    fn beside_on(&self) -> bool {
+        true
+    }
+    fn beside_current(&self) -> Option<String> {
+        self.engines.beside.current().map(|(m, _)| m)
+    }
+    fn ensure_beside(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        if self.engines.beside.is_loaded(model, &crate::engine::Opts { ctx, cpu: true, embed: false }) {
+            return Ok(());
+        }
+        let main = self.engines.main.current().map(|(m, _)| m);
+        loading(self.engines.beside.estimate_load(&self.cfg, model), main);
+        self.engines.start_beside(&self.cfg, model, ctx).map(|_| ())
+    }
+    fn beside_port(&self) -> u16 {
+        self.engines.beside.report().port
+    }
+    fn drop_beside(&self) -> Option<String> {
+        let held = self.beside_current();
+        if held.is_some() {
+            self.engines.beside.stop();
+        }
+        held
+    }
+    fn main_on_cpu(&self) -> bool {
+        self.engines.main.loaded().first().is_some_and(|l| !l.uses_card)
+    }
+    fn beside_bytes(&self, model: &str, ctx: Option<u64>) -> u64 {
+        match crate::engine::args::resolve(&self.cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()) {
+            Some(m) => (m.len() as f64 * 1.1).round() as u64 + ctx.unwrap_or(32768).min(131072) * 60 * 1024,
+            None => 6 << 30,
+        }
     }
 }
 
@@ -1728,6 +1792,11 @@ impl Desk {
     /// we have yet to test how long that wait is on a real brain).
     fn settle(&self) {
         let Ok(env) = (self.inner.setup.env)() else { return };
+        // brain-lanes.js settle: the reviewer loaded beside the main brain leaves after every job.
+        if let Some(m) = self.inner.setup.link.drop_beside() {
+            self.inner.bus.send(json!({ "type": "second-brain", "action": "leave", "model": m, "label": bob_label(&env.cfg, &m) }));
+            self.inner.bus.send(json!({ "type": "brain" }));
+        }
         if crate::status::current_session(&env.cfg)["id"] != "coding" {
             self.wake(&env.cfg);
         }
@@ -2458,7 +2527,7 @@ fn load_line_as(model: &str, hat: &str, from: Option<&str>, secs: u64) -> String
 }
 
 /// brain-words.js loadLine for the reviewer (who 'reviewer'), with one brain on the engine at a time: a load, or a
-/// swap. Lightsmith's wording: no moot, no pun name, and no tip about "Reviewer beside main brain", which isn't ported
+/// swap. Lightsmith's wording: no moot, no pun name, and no tip about "Reviewer beside main brain" (review_beside_line covers that load)
 /// (house.rs line patterns map Bob's line to this).
 fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
     let unit = if secs == 1 { "second" } else { "seconds" };
@@ -2477,6 +2546,28 @@ fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
 fn review_label(model: &str) -> String {
     let b = brain_label(model);
     format!("review brain {}", b.strip_prefix("Brain ").unwrap_or(&b))
+}
+
+/// brain-words.js loadLine for the reviewer joining beside the main brain on the processor. Lightsmith's wording: no
+/// moot and no pun name (house.rs line patterns map Bob's line to this).
+fn review_beside_line(model: &str, secs: u64) -> String {
+    let unit = if secs == 1 { "second" } else { "seconds" };
+    format!("Second look: the {} loads beside the main brain, on the processor, about {secs} {unit}. Reviews there are slower than on the graphics card.", review_label(model))
+}
+
+/// brain-loading.js brainLabel(model) with who 'bob': the Quick or Deep thinking brain when the model is one of those,
+/// else the main slot's "Brain (name)".
+fn bob_label(cfg: &Value, model: &str) -> String {
+    let same = |k: &str| crate::place::session_brains(cfg).into_iter().find(|(s, _)| s == k).and_then(|(_, v)| v.as_str().map(str::to_string)).is_some_and(|m| crate::status::same_model(&m, model));
+    let small = cfg.pointer("/models/small").and_then(Value::as_str).is_some_and(|m| crate::status::same_model(m, model));
+    let bob = cfg.pointer("/models/bob").and_then(Value::as_str).is_some_and(|m| crate::status::same_model(m, model));
+    if small {
+        brain_label_as("Quick brain", model)
+    } else if same("deep") && !bob {
+        brain_label_as("Deep thinking brain", model)
+    } else {
+        brain_label(model)
+    }
 }
 
 fn lower_first(t: &str) -> String {
@@ -3359,6 +3450,31 @@ impl super::maker_hand::Talk for Live<'_> {
     }
 }
 
+impl Live<'_> {
+    /// mootBesideOk (brain-lanes.js): the reviewer loads on the second server, on the processor, beside the main
+    /// brain instead of replacing it. Only with the Reviewer beside switch on, a llama.cpp engine with a second
+    /// server, outside the Gaming session, while the main brain is on the graphics card and is a different model,
+    /// and when there is room in memory (or the reviewer is already there).
+    fn moot_beside_ok(&self, model: &str, ctx: Option<u64>) -> bool {
+        let Some(env) = self.env.as_ref() else { return false };
+        let cfg = &env.cfg;
+        if cfg["mootBeside"] != json!(true) || cfg["engine"].as_str() == Some("ollama") || !self.link.beside_on() || model.is_empty() {
+            return false;
+        }
+        if crate::status::current_session(cfg)["id"] == "light" {
+            return false;
+        }
+        let Some((main, _)) = self.link.current() else { return false };
+        if self.link.main_on_cpu() || crate::status::same_model(&main, model) {
+            return false;
+        }
+        if self.link.beside_current().is_some_and(|held| crate::status::same_model(&held, model)) {
+            return true;
+        }
+        env.ram_free >= self.link.beside_bytes(model, ctx) + (2u64 << 30)
+    }
+}
+
 impl Driver for Live<'_> {
     fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
         let Some(env) = self.env.clone() else { return Ok(None) };
@@ -3509,7 +3625,7 @@ impl Driver for Live<'_> {
     }
 
     fn holds(&self, model: &str) -> bool {
-        self.link.current().is_some_and(|(m, _)| m == model)
+        self.link.current().is_some_and(|(m, _)| m == model) || self.link.beside_current().is_some_and(|m| m == model)
     }
 
     fn sticky(&self) -> Vec<String> {
@@ -3656,7 +3772,27 @@ impl Driver for Live<'_> {
             cpu && m == model
         });
         let mut loaded_now = false;
-        if cloud.is_none() {
+        // brain-hats.js runHat: the review brain sits beside the main one on the processor, instead of swapping it
+        // out, with "Reviewer beside main brain" on and room for it (brain-lanes.js mootBesideOk).
+        let beside = cloud.is_none() && hat_id.as_deref() == Some("reviewer") && self.moot_beside_ok(&model, ctx);
+        if beside {
+            let link = self.link;
+            let mut said_beside = |secs: u64, from: Option<String>| {
+                loaded_now = true;
+                let line = review_beside_line(&model, secs);
+                (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
+                desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": "add", "from": from.clone().unwrap_or_default(), "beside": true })));
+            };
+            if let Err(e) = link.ensure_beside(&model, ctx, &mut said_beside) {
+                return super::stop_plainly(format!("The brain {model} didn't load beside the main brain: {}", js::trim(&e)));
+            }
+            if loaded_now {
+                // brain.js onBeside: the chat page hears a second brain join.
+                let label = self.env.as_ref().map(|e| bob_label(&e.cfg, &model)).unwrap_or_else(|| brain_label(&model));
+                self.desk.inner.bus.send(json!({ "type": "second-brain", "action": "join", "model": model, "where": "processor", "label": label }));
+                self.desk.inner.bus.send(json!({ "type": "brain" }));
+            }
+        } else if cloud.is_none() {
             let mut said = |secs: u64, from: Option<String>| {
                 loaded_now = true;
                 said(secs, from)
@@ -3758,7 +3894,7 @@ impl Driver for Live<'_> {
         let asked_at = std::time::Instant::now();
         let mut got = match &cloud {
             Some((r, fetch)) => super::remote::chat_seen(fetch.as_ref(), r, body, self.stop, &mut on, &mut on_think),
-            None => stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
+            None => stream::chat_seen(if beside { self.link.beside_port() } else { self.link.port() }, &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
         };
         // llamacpp.js: the template refused a system note mid-chat, so the notes are folded in from now on and the
         // request is sent once more.
@@ -3767,7 +3903,7 @@ impl Driver for Live<'_> {
             if super::request::mid_system_refused(why) {
                 self.desk.inner.no_mid_system.lock().unwrap().insert(model.clone());
                 fold = true;
-                got = stream::chat_seen(self.link.port(), &folded(body), &self.link.wait(), self.stop, &mut on, &mut on_think);
+                got = stream::chat_seen(if beside { self.link.beside_port() } else { self.link.port() }, &folded(body), &self.link.wait(), self.stop, &mut on, &mut on_think);
             }
         }
         if cloud.is_none() {
