@@ -317,7 +317,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
-        (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
+        // Built-in graphics: the engine launcher places the brain where it fits and steps down after running out of
+        // memory (engine/apu_fit.rs).
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
     ];
     if on("/hands/enabled") {

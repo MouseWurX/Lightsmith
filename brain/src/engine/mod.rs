@@ -5,6 +5,7 @@
 // This is a "cut-over" part (PORT.md): while Node runs it owns the engine, so nothing here starts one on its own.
 // The status routes read what this engine holds, which is nothing until the cut-over.
 
+pub mod apu_fit;
 pub mod args;
 pub mod extras;
 pub mod gguf;

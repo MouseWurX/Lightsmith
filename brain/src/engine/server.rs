@@ -473,6 +473,85 @@ impl Engine {
     /// Loads a brain: the engine is started with its command line and waited for until /health says it is in.
     /// Returns the seconds it took.
     pub fn start(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
+        let shared = super::js::is_true(&cfg["sharedGraphics"]) && !o.cpu && !self.is_beside();
+        if shared {
+            self.read_apu_fit(cfg);
+        }
+        // Built-in graphics (apuMaxCtx): a brain that ran out of memory on the processor alone loads with the smaller
+        // chat memory it was stepped down to.
+        let asked = o.ctx.filter(|c| *c > 0).unwrap_or_else(|| match num(cfg["llamacpp"].get("ctx")) {
+            c if c.is_finite() && c > 0.0 => c as u64,
+            _ => args::DEFAULT_CTX,
+        });
+        let most = if super::js::is_true(&cfg["sharedGraphics"]) { self.memory().apu_fit.get(model).map_or(0, |r| r.max_ctx) } else { 0 };
+        let o = &Opts { ctx: if most > 0 && asked > most { Some(most) } else { o.ctx }, ..o.clone() };
+        let mut got = self.start_once(cfg, model, o);
+        // Nov 12 (apu-fit.js): on built-in graphics, a load that ran out of memory puts less on the graphics (half,
+        // then the processor alone) at the chat memory asked for, remembered for this brain; twice at most.
+        for _ in 0..2 {
+            let Err(e) = &got else { break };
+            if !shared || e == "Stopped." || !super::apu_fit::memory_failure(&format!("{}\n{e}", self.tail.lock().unwrap().1)) {
+                break;
+            }
+            let why = if e.is_empty() { "out of memory while loading".to_string() } else { e.chars().take(120).collect() };
+            if self.apu_step_down(cfg, model, o.ctx.unwrap_or(asked), &why, true).is_none() {
+                break;
+            }
+            got = self.start_once(cfg, model, o);
+        }
+        got
+    }
+
+    /// The built-in graphics records (engine-care.json apuFit), read once.
+    fn read_apu_fit(&self, cfg: &Value) {
+        let mut m = self.memory();
+        if m.apu_fit.is_empty() {
+            m.apu_fit = super::apu_fit::load(&super::extras::data_dir(cfg));
+            if !m.apu_fit.is_empty() {
+                self.set_memory(m);
+            }
+        }
+    }
+
+    /// llamacpp.js apuStepDown: ran out of memory on built-in graphics, so the next load of this brain uses less (half
+    /// the graphics room, then the processor alone, then half the chat memory), kept in engine-care.json and said in
+    /// the chat once. share_only: only the graphics share may change (a load retried at the chat memory asked for).
+    pub fn apu_step_down(&self, cfg: &Value, model: &str, ctx: u64, why: &str, share_only: bool) -> Option<super::apu_fit::Step> {
+        use super::apu_fit::{self as apu, Rec, Step};
+        if !super::js::is_true(&cfg["sharedGraphics"]) || model.is_empty() || self.is_beside() {
+            return None;
+        }
+        self.read_apu_fit(cfg);
+        let mut m = self.memory();
+        let rec = m.apu_fit.get(model).copied().unwrap_or(Rec { share: 1.0, max_ctx: 0 });
+        // On the processor already: asked for, placed by hand, or put there by the last placement (-ngl 0).
+        let (cpu_now, last_cpu) = {
+            let s = self.st.lock().unwrap();
+            (s.opts.cpu, s.args.windows(2).any(|w| w[0] == "-ngl" && w[1] == "0"))
+        };
+        let placed_cpu = cpu_now || last_cpu || args::hand_placed(cfg, model);
+        let c = if rec.max_ctx > 0 { ctx.min(rec.max_ctx) } else { ctx };
+        let step = apu::next_step(if placed_cpu { 0.0 } else { rec.share }, c, placed_cpu)?;
+        if share_only && !matches!(step, Step::Share(_)) {
+            return None;
+        }
+        let next = match step {
+            Step::Share(s) => Rec { share: s, ..rec },
+            Step::Ctx(c) => Rec { share: 0.0, max_ctx: c },
+        };
+        m.apu_fit.insert(model.to_string(), next);
+        let at: String = crate::js::iso_time(now_ms() as f64).chars().take(16).collect::<String>().replace('T', " ");
+        apu::save(&super::extras::data_dir(cfg), model, next, &at, why);
+        self.set_memory(m);
+        let line = format!("{model} ran out of memory on built-in graphics, so it loads {} from now on.", apu::step_words(step));
+        let mut s = self.st.lock().unwrap();
+        if !s.notes.contains(&line) {
+            s.notes.push(line);
+        }
+        Some(step)
+    }
+
+    fn start_once(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
         let t0 = Instant::now();
         let setup = self.setup.lock().unwrap().clone();
         let exe = args::exe_path(cfg, &setup.facts.platform);
@@ -685,6 +764,11 @@ impl Engine {
             }
             let (cfg, opts) = (s.cfg.clone(), s.opts.clone());
             drop(s);
+            // Nov 12: on built-in graphics, a crash that ran out of memory loads it with less from now on.
+            if super::apu_fit::memory_failure(&full) {
+                let ctx = opts.ctx.unwrap_or(args::DEFAULT_CTX);
+                me.apu_step_down(&cfg, &model, ctx, "out of memory", false);
+            }
             let delay = me.setup.lock().unwrap().restart_delay;
             std::thread::sleep(delay);
             {
