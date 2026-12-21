@@ -324,7 +324,7 @@ pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value
             if b.how.is_empty() && !b.stuck {
                 return Err(KeyNotSaved::NoBox);
             }
-            return Err(KeyNotSaved::Stuck(format!("Bob can't open his locked secrets ({}). Settings, This replicant matrix, Locked secrets can start a new box.", keeper_label(&b.how))));
+            return Err(KeyNotSaved::Stuck(format!("Locked secrets can't be opened ({}). Start a new box in Settings, This computer, Locked secrets.", keeper_label(&b.how))));
         }
     }
     crate::saving::save_json(&data_dir.join("keys.json"), &out, 1).map_err(|e| KeyNotSaved::Io(e.to_string()))
@@ -545,7 +545,7 @@ mod tests {
         // A box that can't be opened refuses while a key would sit plain; with locked secrets off it is written plain.
         let stuck = LockedBox::closed("dpapi", true);
         let e = save_key(&dir, true, &stuck, "NEW_KEY", "v").unwrap_err();
-        assert_eq!(e.words(), "Bob can't open his locked secrets (Windows (DPAPI, this Windows account only)). Settings, This replicant matrix, Locked secrets can start a new box.");
+        assert_eq!(e.words(), "Locked secrets can't be opened (Windows (DPAPI, this Windows account only)). Start a new box in Settings, This computer, Locked secrets.");
         assert_eq!(save_key(&dir, true, &LockedBox::closed("", false), "NEW_KEY", "v"), Err(KeyNotSaved::NoBox));
         save_key(&dir, false, &stuck, "NEW_KEY", "v").unwrap();
         assert_eq!(load_keys(&dir)["NEW_KEY"], json!("v"));

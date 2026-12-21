@@ -139,7 +139,7 @@ pub fn transcribe(b: &Brain, cfg: &Value, wav: &[u8]) -> Result<String, NotHeard
             }
             let ran = b.outside.start(&cmd.exe, &cmd.args, &env_for(m, &cmd.env), b"", RUN);
             let _ = std::fs::remove_file(&tmp);
-            let failed = |why: String| NotHeard::Failed(format!("Couldn't hear that (whisper.cpp: {why})"));
+            let failed = |why: String| NotHeard::Failed(format!("Couldn't transcribe that (whisper.cpp: {why})"));
             let ran = ran.map_err(failed)?;
             if ran.code != Some(0) {
                 let line = std::iter::once(cmd.exe.clone()).chain(cmd.args.iter().cloned()).collect::<Vec<_>>().join(" ");
@@ -510,7 +510,7 @@ mod tests {
         let f = fake(|_| Ok(Ran { code: Some(2), stdout: vec![], stderr: b"bad model".to_vec() }), |_| None);
         let (b, root) = brain("hear-fail", json!({ "stt": { "provider": "whispercpp", "model": "<R>/ggml-base.bin", "exe": "<R>/whisper-cli", "threads": 1, "gpu": true } }), f);
         let r = post_transcribe(&b, &Call { raw: b"x".to_vec(), ..Call::post("/api/transcribe", json!({})) });
-        let words = format!("Couldn't hear that (whisper.cpp: Command failed: {} -m {} -f ", js::ps(&root.join("whisper-cli")), js::ps(&root.join("ggml-base.bin")));
+        let words = format!("Couldn't transcribe that (whisper.cpp: Command failed: {} -m {} -f ", js::ps(&root.join("whisper-cli")), js::ps(&root.join("ggml-base.bin")));
         assert_eq!(r.status, 502);
         let e = r.body["error"].as_str().unwrap();
         assert!(e.starts_with(&words) && e.ends_with(" -l en -nt -np -t 1\nbad model)"), "{e}");

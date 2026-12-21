@@ -122,7 +122,7 @@ impl Ears {
         u.used = Instant::now();
         let text = String::from_utf8_lossy(&text).into_owned();
         if !(200..300).contains(&o.status) {
-            return Err(format!("Couldn't hear that (my engine said {}: {})", o.status, crate::js::slice(&text, 200)));
+            return Err(format!("Couldn't transcribe that (the engine returned {}: {})", o.status, crate::js::slice(&text, 200)));
         }
         read.map_err(|e| e.to_string())?;
         let j: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -135,21 +135,21 @@ impl Ears {
     /// hearing.js start: the program started, then /health asked until it answers, it ends, or the load limit passes.
     fn start(&self, outside: &dyn Outside, fetch: &dyn Fetch, h: Hearing) -> Result<Up, String> {
         let Some(cmd) = &h.cmd else { return Err(voice::NO_EARS.into()) };
-        let mut kid = outside.keep(&cmd.exe, &cmd.args, &cmd.env).map_err(|e| format!("Couldn't start my ears ({e})."))?;
+        let mut kid = outside.keep(&cmd.exe, &cmd.args, &cmd.env).map_err(|e| format!("Couldn't start built-in speech recognition ({e})."))?;
         let began = Instant::now();
         let poll = self.poll.unwrap_or(Duration::from_millis(300));
         loop {
             if let Some(code) = kid.ended() {
                 let log = tail(&kid.log(), 2000);
                 kid.stop();
-                return Err(format!("My ears stopped while loading (code {}). {}", code_words(code), tail(&log, 300)));
+                return Err(format!("Built-in speech recognition stopped while loading (code {}). {}", code_words(code), tail(&log, 300)));
             }
             if health(fetch, &h.port) {
                 break;
             }
             if began.elapsed() >= h.load_limit {
                 kid.stop();
-                return Err("My ears took too long to load.".into());
+                return Err("Built-in speech recognition took too long to load.".into());
             }
             while kid.line(Duration::ZERO).is_some() {}
             std::thread::sleep(poll);

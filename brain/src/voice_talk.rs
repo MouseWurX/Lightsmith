@@ -49,7 +49,7 @@ pub fn post_talk(b: &Brain, c: &Call) -> Reply {
     let forget = bd.get("forgetXaiKey") == Some(&json!(true));
     if bd.get("xaiKey").is_some_and(Value::is_string) || forget {
         if !c.local {
-            return Reply::err(403, "The xAI key can only be saved on this replicant matrix itself.");
+            return Reply::err(403, "The xAI key can only be saved on this computer.");
         }
         let value = if forget { String::new() } else { js::string_or_empty(get(&bd, "xaiKey")) };
         let lock_on = s.cfg.get("lockSecrets") != Some(&json!(false));
@@ -66,7 +66,7 @@ pub fn post_talk(b: &Brain, c: &Call) -> Reply {
 /// POST /api/voice/samples/clear: forget the samples made on this computer (they're made again on the next click).
 pub fn post_samples_clear(b: &Brain, c: &Call) -> Reply {
     if !c.local {
-        return Reply::err(403, "Only on this replicant matrix itself.");
+        return Reply::err(403, "This can only be done on this computer.");
     }
     let _ = std::fs::remove_dir_all(voice::cache_dir(&b.cfg()));
     Reply::ok(json!({ "ok": true }))
@@ -128,7 +128,7 @@ pub fn web_hear(fetch: &dyn Fetch, ask: &Ask, wav: &[u8]) -> Result<String, Stri
     let text = || js::slice(&String::from_utf8_lossy(&bytes), 200);
     if ask.json.is_some() {
         if !ok(status) {
-            return Err(format!("Couldn't hear that (Ollama {status}: {})", text()));
+            return Err(format!("Couldn't transcribe that (Ollama {status}: {})", text()));
         }
         let j = parse(&bytes)?;
         let said = j.get("message").and_then(|m| m.get("content")).filter(|v| js::truthy(Some(v)));
@@ -382,7 +382,7 @@ mod tests {
         let (b, root) = brain("key", piper(), pc(false), web(|_, _| Err("offline".into())));
         let away = Call { local: false, ..Call::post("/api/talk", json!({ "xaiKey": "xai-made-up" })) };
         let r = post_talk(&b, &away);
-        assert_eq!((r.status, r.body["error"].as_str()), (403, Some("The xAI key can only be saved on this replicant matrix itself.")));
+        assert_eq!((r.status, r.body["error"].as_str()), (403, Some("The xAI key can only be saved on this computer.")));
         let r = post_talk(&b, &Call::post("/api/talk", json!({ "xaiKey": "  xai-made-up " })));
         assert_eq!((r.status, r.body["talkKeyFound"].as_bool()), (200, Some(true)));
         assert!(!r.body.to_string().contains("xai-made-up"), "the key itself never comes back");
@@ -508,18 +508,18 @@ mod tests {
         // The program ends while loading.
         let (b, root2) = brain("ears-die", ears_home(), pc(true), web(|_, _| Err("refused".into())));
         let r = crate::voice_run::post_transcribe(&b, &Call::post_raw("/api/transcribe", "audio/wav", b"RIFF".to_vec()));
-        assert_eq!(r.body["error"].as_str(), Some("My ears stopped while loading (code 1). loading model\nerror: out of memory"));
+        assert_eq!(r.body["error"].as_str(), Some("Built-in speech recognition stopped while loading (code 1). loading model\nerror: out of memory"));
         // It never answers /health.
         let p = pc(false);
         let (b, root3) = brain("ears-slow", ears_home(), p.clone(), web(|_, _| Err("refused".into())));
         let r = crate::voice_run::post_transcribe(&b, &Call::post_raw("/api/transcribe", "audio/wav", b"RIFF".to_vec()));
-        assert_eq!(r.body["error"].as_str(), Some("My ears took too long to load."));
+        assert_eq!(r.body["error"].as_str(), Some("Built-in speech recognition took too long to load."));
         assert_eq!((*p.stopped.lock().unwrap(), b.voices.ears.running()), (1, false));
         // The engine says no.
         let w = web(|url, _| if url.ends_with("/health") { Ok((200, vec![])) } else { Ok((500, b"bad audio".to_vec())) });
         let (b, root4) = brain("ears-500", ears_home(), pc(false), w);
         let r = crate::voice_run::post_transcribe(&b, &Call::post_raw("/api/transcribe", "audio/wav", b"RIFF".to_vec()));
-        assert_eq!(r.body["error"].as_str(), Some("Couldn't hear that (my engine said 500: bad audio)"));
+        assert_eq!(r.body["error"].as_str(), Some("Couldn't transcribe that (the engine returned 500: bad audio)"));
         // Gaming mode: not listening.
         let mut s = ears_home();
         s["session"] = json!("light");

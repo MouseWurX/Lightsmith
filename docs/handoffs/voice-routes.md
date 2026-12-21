@@ -41,3 +41,10 @@ xAI key once.
 
 - The first parity record had the same call twice (GET /api/talk, GET /api/voice/samples); the golden file keeps
   one answer per call, so the second ones now carry `?after=` to keep them apart.
+
+## Plain wording
+
+Voice messages read as software: "speech recognition", "built-in voice", "this computer", never Bob, "my ears" or
+"replicant matrix". Bob's words sit beside Lightsmith's in voice.rs `BOB_WORDS`; tests/parity.rs and
+tests/voice_args.rs reword Bob's recordings with them. Config keys (talkWithBob, the x-bob-way header) stay for
+compatibility. The Kokoro samples shipped with Bob still say his old sample line; samples made here use the new one.
