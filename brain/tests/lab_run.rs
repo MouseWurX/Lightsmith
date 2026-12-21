@@ -515,6 +515,8 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                     // A teacher's scripted answers: the first [words, reply] whose words are in what it was sent.
                     let sent = req["messages"].to_string();
+                    // A learner's answer by its seed, so its tries differ.
+                    let reply = s["replyBySeed"][req["seed"].to_string()].as_str().unwrap_or(reply);
                     let reply = s["replyIf"].as_array().into_iter().flatten().find(|p| sent.contains(p[0].as_str().unwrap_or("\u{0}"))).and_then(|p| p[1].as_str()).unwrap_or(reply);
                     note(&dir, &format!("ask\t{}\t{}\t{}\t{}", req["temperature"], req["seed"], req["chat_template_kwargs"]["enable_thinking"], req["stream"]));
                     let ev = |v: Value| format!("data: {v}\n\n");
@@ -3494,6 +3496,87 @@ fn lessons_built_from_my_files() {
 }
 
 /// A home with the Trainer pack and an NVIDIA card: the fake trainer's Python and llama-export-lora in place.
+fn best_answers() {
+    let lab = teach_home("best");
+    let rx = lab.brain.lab.listen();
+    // The judge: a bigger brain (a header and a long sparse file); answers 9 and 2 to a good and a bad try in either
+    // order, 5 to a single plain answer. The learner's two tries differ by seed.
+    let home = lab.root.join("home");
+    let big = home.join("own").join("judge.gguf");
+    let kv = vec![k("general.architecture", W::Str("qwen3moe".into())), k("general.name", W::Str("Big Judge".into())), k("qwen3moe.block_count", W::U32(2)), k("qwen3moe.expert_count", W::U32(4)), k("qwen3moe.expert_used_count", W::U32(2))];
+    let ts = vec![TensorSpec { name: "token_embd.weight".into(), dims: vec![4096, 151936], kind: 1, offset: 0 }];
+    lightsmith_brain::lab_gguf::write_fixture(&big, &kv, &ts, 1_300_000_000).unwrap();
+    let mut cfg = read(&lab.root.join("config.json"));
+    cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-judge", "name": "Big Judge", "gguf": big.to_string_lossy() }));
+    std::fs::write(lab.root.join("config.json"), cfg.to_string()).unwrap();
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "Paris.", "replyBySeed": { "1000": "A good answer.", "1001": "A bad answer." },
+        "replyIf": [["Answer 1:\\nA good", "{\"scores\": [9, 2]}"], ["Answer 1:\\nA bad", "{\"scores\": [2, 9]}"], ["You grade answers", "{\"scores\": [5]}"]] }).to_string()).unwrap();
+    let w = home.join("weights").join("Tiny-4B");
+    let form = json!({ "name": "Best tiny", "learner": "own-moe", "judge": "own-judge", "answers": 2, "limit": 50, "way": "both", "key": false,
+        "questions": { "kind": "local", "value": lab.lessons() }, "weights": { "kind": "local", "value": w.to_string_lossy() } });
+
+    // The plan, and the checks a person can trip.
+    let r = lab.post("/api/lab/best/plan", form.clone());
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["problems"], json!([]), "{}", r.body);
+    assert_eq!((r.body["where"].clone(), r.body["questions"].clone()), (json!("here"), json!({ "name": "lessons.jsonl", "count": 20, "held": 5 })));
+    assert_eq!(r.body["weights"], json!({ "name": "Tiny-4B", "paramsB": 0.5, "repo": "" }), "{}", r.body);
+    assert!(r.body["notes"].as_array().unwrap().iter().any(|n| n == "Big Judge hasn't been checked against your own picks yet. Test, Taste test, Check the judge shows how far to trust it."), "{}", r.body);
+    let mut same = form.clone();
+    same["judge"] = json!("own-moe");
+    assert!(lab.post("/api/lab/best/plan", same).body["problems"].as_array().unwrap().contains(&json!("A brain can't judge itself. Pick a bigger one to judge.")));
+    let mut small = form.clone();
+    small["judge"] = json!("own-bias");
+    assert!(lab.post("/api/lab/best/plan", small).body["problems"][0].as_str().unwrap().starts_with("Bias Experts isn't bigger than Test Experts."));
+    // A parts list saved from fNRI, picked to teach only those parts.
+    let wd = lab_data(&lab).join("lab").join("watch").join("own-moe");
+    std::fs::create_dir_all(&wd).unwrap();
+    std::fs::write(wd.join("targets-x.json"), json!({ "format": "bob-fnri-targets", "label": "Maths blocks", "at": 5, "brain": { "layers": 2, "experts": 4 }, "targets": [{ "kind": "expert", "layer": 0, "index": 1 }, { "kind": "attn", "layer": 1 }] }).to_string()).unwrap();
+    let mut parts = form.clone();
+    parts["targets"] = json!({ "kind": "file", "id": "x" });
+    assert_eq!(lab.post("/api/lab/best/plan", parts).body["targets"], json!({ "count": 2, "label": "Maths blocks", "experts": 1 }));
+    let r = lab.post("/api/lab/best/parts", json!({ "brain": "own-moe" }));
+    assert_eq!(r.body, json!({ "recordings": [], "lists": [{ "id": "x", "label": "Maths blocks", "why": "", "count": 2, "at": 5 }] }));
+
+    // The job: answers, judging, teaching both ways, folding, and the held-back questions after.
+    let r = lab.post("/api/lab/best/start", form.clone());
+    assert_eq!(r.status, 200, "{}", r.body);
+    let done = job_end(&lab, &rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let run = lab.runs().as_array().unwrap().iter().rev().find(|x| x["kind"] == "best").cloned().unwrap();
+    let t = &run["report"];
+    assert_eq!((t["asked"].clone(), t["held"].clone(), t["taughtBest"].clone(), t["pairs"].clone(), t["judged"].clone(), t["unreadable"].clone()), (json!(20), json!(5), json!(15), json!(15), json!(20), json!(0)), "{t}");
+    assert_eq!((t["average"].clone(), t["bestOf"].clone(), t["before"].clone(), t["after"].clone()), (json!(55), json!(90), json!({ "judge": 50 }), json!({ "judge": 50 })), "{t}");
+    assert_eq!((t["learned"].clone(), t["loss"].clone(), t["madeHere"].clone()), (json!(3), json!(1.25), json!(true)));
+    assert!(t["saw"].as_str().unwrap().starts_with("On the 5 held-back questions, Big Judge scored it 50 out of 100 before and 50 after."), "{t}");
+    let data = lab_data(&lab).join("lab").join("best").join("best-tiny");
+    let best = lesson_lines(&data.join("best.jsonl"));
+    assert_eq!(best.len(), 15);
+    assert_eq!(best[0]["messages"].as_array().unwrap().last().unwrap()["content"], "A good answer.");
+    assert_eq!(lesson_lines(&data.join("pairs.jsonl"))[0]["rejected"], "A bad answer.");
+    let tr = home.join("trainer");
+    let py_dir = if cfg!(windows) { tr.join("python-signed") } else { tr.join("venv").join("bin") };
+    let calls = std::fs::read_to_string(py_dir.join("fake.log")).unwrap();
+    assert!(calls.contains("--lessons\t") && calls.contains("--pairs\t"), "{calls}");
+    assert!(read(&data.join("best.json")).get("examples").is_none());
+    lab.all_stopped();
+
+    // Use in Bob, and the routes another device can't reach.
+    let r = lab.post("/api/lab/best/use", json!({ "id": "nope" }));
+    assert_eq!(r.body["error"], "That isn't a brain from the Best answers page.");
+    let r = lab.post("/api/lab/best/use", json!({ "id": run["id"] }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let made = read(&lab_data(&lab).join("lab").join("made.json"));
+    let e = made.as_array().unwrap().iter().find(|m| m["id"] == "lab-best-best-tiny").cloned().unwrap();
+    assert!(e["what"].as_str().unwrap().starts_with("Taught here from Test Experts's own best answers, judged by Big Judge."), "{e}");
+    let mut far = Call::post("/api/lab/best/plan", form);
+    far.local = false;
+    assert_eq!(lightsmith_brain::lab_best::best_route(&lab.brain, &far).status, 403);
+    let mut far = Call::post("/api/lab/best/parts", json!({ "brain": "own-moe" }));
+    far.local = false;
+    assert_eq!(lightsmith_brain::lab_best::best_route(&lab.brain, &far).status, 200);
+}
+
 fn teach_home(tag: &str) -> Lab {
     let mut lab = lab_home(tag, json!({ "reply": "Paris." }), json!({}));
     lab.brain.machine.gpu = Some(json!({ "name": "NVIDIA GeForce RTX 5070 Ti", "vramGB": 16 }));
@@ -3717,7 +3800,8 @@ fn main() {
         ("quality dials: fill, drift, jobs, sweep, save", quality_dials_fill_drift_jobs_sweep),
         ("quality dials: cut experts and the checks", quality_dials_cut_and_checks),
     ];
-    let lessons: [(&str, fn()); 5] = [
+    let lessons: [(&str, fn()); 6] = [
+        ("Best answers judged, taught and used", best_answers),
         ("a lesson set written by a teacher", a_lesson_set_written_by_a_teacher),
         ("lessons from my mistakes", lessons_from_my_mistakes),
         ("lessons built from my files", lessons_built_from_my_files),

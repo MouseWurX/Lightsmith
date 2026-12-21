@@ -90,7 +90,7 @@ fn save(f: &Path, v: &Value) -> Result<(), String> {
     write_json(f, v).map_err(|e| e.to_string())
 }
 
-fn brain_dir(cfg: &Value, brain: &Value) -> PathBuf {
+pub(crate) fn brain_dir(cfg: &Value, brain: &Value) -> PathBuf {
     let key = if truthy(brain.get("id")) { brain.get("id") } else { brain.get("name") };
     lab_dir(cfg).join("watch").join(slug_of(key))
 }
@@ -236,6 +236,8 @@ pub struct Special {
     pub per: Vec<(usize, usize)>,
     pub words: Vec<usize>,
     pub evens: usize,
+    /// The skill each expert's picks lean to most, -1 where it was never picked.
+    pub top: Vec<Vec<i64>>,
 }
 
 /// specialise: which skill each expert leans to, and how strongly (only the totals the words use are kept).
@@ -262,12 +264,15 @@ pub fn specialise(rec: &Value) -> Special {
     let mut per = vec![(0usize, 0usize); s_n];
     let (mut used, mut sum_strength, mut sum_picks, mut evens) = (0usize, 0.0f64, 0.0f64, 0usize);
     let sf = s_n as f64;
+    let mut top: Vec<Vec<i64>> = vec![];
     for layer in &count {
+        let mut tl = vec![];
         for c in layer {
             let rates: Vec<f64> = c.iter().enumerate().map(|(s, n)| if words[s] > 0 { *n as f64 / words[s] as f64 } else { 0.0 }).collect();
             let sum: f64 = rates.iter().sum();
             let n: usize = c.iter().sum();
             if n == 0 || sum == 0.0 {
+                tl.push(-1);
                 continue;
             }
             let mut best = 0;
@@ -276,6 +281,7 @@ pub fn specialise(rec: &Value) -> Special {
                     best = s;
                 }
             }
+            tl.push(best as i64);
             let sh = rates[best] / sum;
             let raw = if s_n > 1 { ((sh - 1.0 / sf) / (1.0 - 1.0 / sf)).max(0.0) } else { 0.0 };
             let nf = n as f64;
@@ -293,9 +299,10 @@ pub fn specialise(rec: &Value) -> Special {
                 per[best].1 += 1;
             }
         }
+        top.push(tl);
     }
     let blend = if sum_picks > 0.0 { js::round(100.0 * (1.0 - sum_strength / sum_picks)) } else { 0.0 };
-    Special { used, total: l_n * e_n, blend, per, words, evens }
+    Special { used, total: l_n * e_n, blend, per, words, evens, top }
 }
 
 /// say: a sentence written about experts, said about attention heads or neuron groups when the scan lit those.
