@@ -1,7 +1,8 @@
 # brain/src: code map
 
 The Rust port of Bob's brain program. Route by route status: [../PORT.md](../PORT.md). The chat turn and agent loop:
-[agent/MAP.md](agent/MAP.md). Routes and their groups (off by default until switched on): `lib.rs` `ROUTES`.
+[agent/MAP.md](agent/MAP.md). The app shell's routes (window, open, save as, help bundle, updates, removal, coding
+agents): [shell/MAP.md](shell/MAP.md). Routes and their groups (off by default until switched on): `lib.rs` `ROUTES`.
 
 ## The Lab (`lab*.rs`; group `lab-jobs` and the Lab read groups)
 

@@ -297,7 +297,7 @@ impl<'a> Ox<'a> {
         let soffice = f.exe.clone();
         Some(Office { soffice, python, name: f.name.clone(), dir: f.dir })
     }
-    fn ffmpeg(&self) -> Option<String> {
+    pub(crate) fn ffmpeg(&self) -> Option<String> {
         crate::setup::find_ffmpeg(self.cfg(), self.cx.m).map(|f| f.exe)
     }
     fn today(&self) -> String {
@@ -945,7 +945,7 @@ pub fn sips_args(src: &str, out: &str, width: u64, quality: u64) -> Vec<String> 
 }
 
 /// mediaJob: sound, video (and pictures elsewhere) with FFmpeg. A file left half made is removed.
-fn media_job(ox: &Ox, src: &str, out: &str, args: &Value, picture: bool) -> Result<(), String> {
+pub(crate) fn media_job(ox: &Ox, src: &str, out: &str, args: &Value, picture: bool) -> Result<(), String> {
     let Some(exe) = ox.ffmpeg() else { return Err(FFMPEG_MISSING.into()) };
     let (start, end) = if picture { (String::new(), String::new()) } else { (js::string_or_empty(args.get("start")), js::string_or_empty(args.get("end"))) };
     let line = ffmpeg_args(src, out, &start, &end, width_of(args.get("width")), picture)?;
@@ -1003,7 +1003,7 @@ try {
 } finally { $img.Dispose() }"#;
 
 /// pictureJob: with what the system has (sips on a Mac, PowerShell on Windows), else FFmpeg.
-fn picture_job(ox: &Ox, src: &str, out: &str, args: &Value) -> Result<(), String> {
+pub(crate) fn picture_job(ox: &Ox, src: &str, out: &str, args: &Value) -> Result<(), String> {
     let (a, b) = (ext_of(src), ext_of(out));
     let width = width_of(args.get("width"));
     let fail = |r: Result<Done, Cut>, who: &str, first: bool| -> Result<(), String> {

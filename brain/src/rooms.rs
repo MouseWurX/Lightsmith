@@ -138,15 +138,15 @@ pub fn get_telegram(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- Coding agents (coding-agents.js)
 
-const MAX_AGENTS: usize = 12;
-const SAID_MAX: usize = 20000;
-const LOG_LINES: usize = 200;
+pub(crate) const MAX_AGENTS: usize = 12;
+pub(crate) const SAID_MAX: usize = 20000;
+pub(crate) const LOG_LINES: usize = 200;
 const STATES: [&str; 6] = ["idle", "working", "needs-you", "done", "failed", "stopped"];
-const HOOK_EVENTS: [&str; 4] = ["UserPromptSubmit", "Notification", "Stop", "SessionEnd"];
-const HOOK_MARK: &str = "/api/coding-agents/hook";
+pub(crate) const HOOK_EVENTS: [&str; 4] = ["UserPromptSubmit", "Notification", "Stop", "SessionEnd"];
+pub(crate) const HOOK_MARK: &str = "/api/coding-agents/hook";
 
 /// KINDS: id, name, maker, the program.
-const KINDS: [(&str, &str, &str, &str); 6] = [
+pub(crate) const KINDS: [(&str, &str, &str, &str); 6] = [
     ("claude", "Claude Code", "Anthropic", "claude"),
     ("codex", "Codex", "OpenAI", "codex"),
     ("gemini", "Gemini CLI", "Google", "gemini"),
@@ -157,7 +157,7 @@ const KINDS: [(&str, &str, &str, &str); 6] = [
 
 /// KINDS[k] as Node looks it up: Bob's six kinds, and the names every object inherits (KINDS.toString and the like),
 /// which Node takes for a kind too. Some(name) is what `KINDS[k]?.name` gives (None where it is undefined).
-fn kind_of(k: &str) -> Option<Option<String>> {
+pub(crate) fn kind_of(k: &str) -> Option<Option<String>> {
     if let Some(&(_, name, _, _)) = KINDS.iter().find(|x| x.0 == k) {
         return Some(Some(name.into()));
     }
@@ -170,7 +170,7 @@ fn kind_of(k: &str) -> Option<Option<String>> {
 }
 
 /// coding-agents.js plain: control characters, <, > and " taken out, trimmed, at most n.
-fn plain(v: Option<&Value>, n: usize) -> String {
+pub(crate) fn plain(v: Option<&Value>, n: usize) -> String {
     let s: String = js::string_or_empty(v).chars().filter(|c| !(('\u{0}'..='\u{1f}').contains(c) || matches!(c, '<' | '>' | '"'))).collect();
     js::slice(js::trim(&s), n)
 }
@@ -192,14 +192,14 @@ fn dashes(s: &str, keep: impl Fn(char) -> bool) -> String {
 }
 
 /// coding-agents.js cleanName.
-fn clean_name(v: Option<&Value>) -> String {
+pub(crate) fn clean_name(v: Option<&Value>) -> String {
     let s = dashes(&js::string_or_empty(v).to_lowercase(), |c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
     let s = s.trim_start_matches(|c: char| !c.is_ascii_lowercase()).trim_end_matches('-');
     js::slice(s, 32)
 }
 
 /// coding-agents.js cleanAccount.
-fn clean_account(v: Option<&Value>) -> String {
+pub(crate) fn clean_account(v: Option<&Value>) -> String {
     let s = dashes(&js::string_or_empty(v).to_lowercase(), |c| c.is_ascii_lowercase() || c.is_ascii_digit());
     let s = s.strip_prefix('-').unwrap_or(&s);
     let s = s.strip_suffix('-').unwrap_or(s);
@@ -207,7 +207,7 @@ fn clean_account(v: Option<&Value>) -> String {
 }
 
 /// The last n UTF-16 units (String.prototype.slice(-n)).
-fn tail(s: &str, n: usize) -> String {
+pub(crate) fn tail(s: &str, n: usize) -> String {
     let u: Vec<u16> = s.encode_utf16().collect();
     String::from_utf16_lossy(&u[u.len().saturating_sub(n)..])
 }
@@ -222,12 +222,12 @@ fn id_like(v: Option<&Value>) -> bool {
 }
 
 /// Twelve hex characters (crypto.randomBytes(6)).
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     crate::agent::live::random_bytes(6).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// coding-agents.js cleanAgent, or None for an entry Node drops.
-fn clean_agent(a: &Value) -> Option<Value> {
+pub(crate) fn clean_agent(a: &Value) -> Option<Value> {
     let o = a.as_object()?;
     let kind = o.get("kind").filter(|k| !k.is_null()).map(|k| js::string(Some(k)))?;
     kind_of(&kind)?;
@@ -350,7 +350,7 @@ pub fn find_on_path(m: &Machine, name: &str) -> Option<PathBuf> {
 }
 
 /// coding-agents.js claudeSettingsFile: CLAUDE_CONFIG_DIR, else ~/.claude, then settings.json.
-fn claude_settings_file(m: &Machine) -> PathBuf {
+pub(crate) fn claude_settings_file(m: &Machine) -> PathBuf {
     match m.env("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()) {
         Some(d) => Path::new(d).join("settings.json"),
         None => m.home_dir.join(".claude").join("settings.json"),
@@ -418,6 +418,12 @@ pub fn agents_view(cfg: &Value, m: &Machine) -> Value {
     });
     // cleanStore({}) when the file is missing, isn't JSON, or is JSON null (cleanStore(null) throws, caught).
     let store = clean_store(&j.filter(|j| !j.is_null()).unwrap_or(json!({})));
+    view_of(&store, &[], m)
+}
+
+/// CodingAgents.view with hooks for a list held in memory and the Claude Code sessions outside Lightsmith
+/// (shell/coding_agents.rs keeps both while agents run).
+pub fn view_of(store: &Value, outside: &[Value], m: &Machine) -> Value {
     let agents = store["agents"].as_array().cloned().unwrap_or_default();
     let custom_cmd = store["custom"]["cmd"].as_str().unwrap_or("").to_string();
     let mut found = Map::new();
@@ -448,7 +454,7 @@ pub fn agents_view(cfg: &Value, m: &Machine) -> Value {
             v
         })
         .collect();
-    let count = |s: &str| agents.iter().filter(|a| a["state"] == s).count();
+    let count = |s: &str| agents.iter().chain(outside.iter()).filter(|a| a["state"] == s).count();
     json!({
         "on": store["on"],
         "total": agents.len(),
@@ -462,7 +468,7 @@ pub fn agents_view(cfg: &Value, m: &Machine) -> Value {
         "kinds": kinds,
         "found": found,
         "agents": list,
-        "outside": [],
+        "outside": outside.iter().map(|o| { let mut o = o.clone(); let w = match o["state"].as_str().unwrap_or("") { "idle" => "ready", "needs-you" => "needs you", s => s }.to_string(); o["stateWords"] = json!(w); o }).collect::<Vec<_>>(),
         "hooks": hooks_connected(&claude_settings_file(m)),
     })
 }
@@ -470,6 +476,10 @@ pub fn agents_view(cfg: &Value, m: &Machine) -> Value {
 /// GET /api/coding-agents. Cut-over: Node reads coding-agents.json once at start and keeps the agents, their runs and
 /// the Claude Code sessions outside Bob in memory; Rust gives the list as Node has it right after start.
 pub fn get_coding_agents(b: &Brain, _c: &Call) -> Reply {
+    // Once Lightsmith runs coding agents itself (shell/coding_agents.rs), the list it holds is the one to show.
+    if let Some(a) = crate::shell::coding_agents::running(b) {
+        return Reply::ok(a.view());
+    }
     Reply::ok(agents_view(&b.cfg(), &b.machine))
 }
 

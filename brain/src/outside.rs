@@ -48,6 +48,20 @@ pub trait Outside: Send + Sync {
     fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         Err(format!("spawn {exe} ENOENT"))
     }
+    /// Starts a program and lets it go on by itself (Explorer, the system's opener, an update or removal window).
+    /// false when it couldn't start; a fake that doesn't say otherwise starts nothing.
+    fn launch(&self, _exe: &str, _args: &[String]) -> bool {
+        false
+    }
+    /// Tells Lightsmith's window something (shell/window.rs: bring it to the front, open a file, copy text, close).
+    /// false when no window is attached, as Node finds no bobWindow or bobShell outside Bob's own window.
+    fn window(&self, _msg: &serde_json::Value) -> bool {
+        false
+    }
+    /// Asks the window and waits up to `wait` for its answer (a folder picked); None with no window or no answer.
+    fn window_ask(&self, _msg: &serde_json::Value, _wait: Duration) -> Option<serde_json::Value> {
+        None
+    }
 }
 
 /// The real computer and the real network.
@@ -81,6 +95,18 @@ impl Outside for Real {
 
     fn start_line(&self, exe: &str, line: &str, env: &BTreeMap<String, String>, timeout: Duration) -> Result<crate::runner::Ran, String> {
         crate::runner::start_line(exe, line, env, timeout)
+    }
+
+    fn launch(&self, exe: &str, args: &[String]) -> bool {
+        crate::shell::window::launch(exe, args)
+    }
+
+    fn window(&self, msg: &serde_json::Value) -> bool {
+        crate::shell::window::tell(msg)
+    }
+
+    fn window_ask(&self, msg: &serde_json::Value, wait: Duration) -> Option<serde_json::Value> {
+        crate::shell::window::ask(msg, wait)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {

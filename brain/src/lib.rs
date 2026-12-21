@@ -107,6 +107,7 @@ pub mod model_safety;
 pub mod painter;
 pub mod recycle;
 pub mod outside;
+pub mod shell;
 pub mod place;
 pub mod releases;
 pub mod reminders;
@@ -158,6 +159,10 @@ pub struct Call {
     pub raw: Vec<u8>,
     /// The request's Content-Type as sent ("" when it had none).
     pub content_type: String,
+    /// The Origin header ("" when it had none): a web page sent it. Programs on this computer send none.
+    pub origin: String,
+    /// The X-Bob-Hook header: the key Claude Code's own hooks send (shell/coding_agents.rs).
+    pub hook_key: String,
 }
 
 impl Call {
@@ -763,6 +768,32 @@ pub const ROUTES: &[Route] = &[
     Route { group: "app", method: "GET", path: "/api/update/status", handle: app::get_update_status },
     Route { group: "app", method: "GET", path: "/api/backup", handle: app::get_backup },
     Route { group: "app-live", method: "POST", path: "/api/activity", handle: app::post_activity },
+    // The app shell (shell/): the window, opening things, saving as, the help bundle, updates and removal. Group
+    // "shell": the window's line is attached by the program that runs the brain for Lightsmith's window (bob-core at
+    // the switch-over); until then each route answers as Node does without Bob's own window.
+    Route { group: "shell", method: "POST", path: "/api/window-front", handle: shell::window::post_window_front },
+    Route { group: "shell", method: "POST", path: "/api/window-bar", handle: shell::window::post_window_bar },
+    Route { group: "shell", method: "POST", path: "/api/watchdog/restart", handle: shell::window::post_watchdog_restart },
+    Route { group: "shell", method: "POST", path: "/api/quit", handle: shell::window::post_quit },
+    Route { group: "shell", method: "POST", path: "/api/wake", handle: shell::window::post_wake },
+    Route { group: "shell", method: "POST", path: "/api/open", handle: shell::open::post_open },
+    Route { group: "shell", method: "POST", path: "/api/open-at", handle: shell::open::post_open_at },
+    Route { group: "shell", method: "POST", path: "/api/clipboard", handle: shell::open::post_clipboard },
+    Route { group: "shell", method: "GET", path: "/api/file/doc", handle: shell::open::get_file_doc },
+    Route { group: "shell", method: "GET", path: "/api/file/pdf", handle: shell::open::get_file_pdf },
+    Route { group: "shell", method: "POST", path: "/api/save-as", handle: shell::save::post_save_as },
+    Route { group: "shell", method: "POST", path: "/api/diagram/save", handle: shell::save::post_diagram_save },
+    Route { group: "shell", method: "GET", path: "/api/help-bundle", handle: shell::help_bundle::get_help_bundle },
+    Route { group: "shell", method: "POST", path: "/api/help-bundle", handle: shell::help_bundle::post_help_bundle },
+    Route { group: "shell", method: "GET", path: "/api/update/check", handle: shell::update::get_update_check },
+    Route { group: "shell", method: "POST", path: "/api/update/start", handle: shell::update::post_update_start },
+    Route { group: "shell", method: "POST", path: "/api/update/restart", handle: shell::update::post_update_restart },
+    Route { group: "shell", method: "GET", path: "/api/uninstall", handle: shell::update::get_uninstall },
+    Route { group: "shell", method: "POST", path: "/api/uninstall", handle: shell::update::post_uninstall },
+    // Coding agents (shell/coding_agents.rs): adding, asking, stopping and passing work, Claude Code's hooks and one
+    // agent asking another. The list itself (GET) is rooms.rs's, which shows the running list once there is one.
+    Route { group: "shell", method: "POST", path: "/api/coding-agents", handle: shell::coding_agents::route },
+    Route { group: "shell", method: "POST", path: "/api/coding-agents/*", handle: shell::coding_agents::route },
     // The rooms (rooms.rs), cut-over: the Telegram bridge and the coding agents are Node's memory, made at start.
     Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: rooms::get_telegram },
     Route { group: "rooms-live", method: "GET", path: "/api/coding-agents", handle: rooms::get_coding_agents },

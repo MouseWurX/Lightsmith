@@ -770,6 +770,8 @@ struct Inner {
     /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
     /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
     no_mid_system: Mutex<std::collections::HashSet<String>>,
+    /// brain.waking: a load for POST /api/wake is under way, so another doesn't start beside it.
+    waking: std::sync::atomic::AtomicBool,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -785,7 +787,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -867,6 +869,16 @@ impl Desk {
     /// The Office Hand's helpers (tests: a replay of Bob's recording). Without one, the real programs run.
     pub fn set_office(&self, run: Arc<dyn super::office_hand::OfficeRun>) {
         *self.inner.office.lock().unwrap() = Some(run);
+    }
+
+    /// Bob's settings and the computer's details as a job reads them, for a route that runs a Hand's helper.
+    pub fn env_now(&self) -> Built<Env> {
+        (self.inner.setup.env)()
+    }
+
+    /// The Office Hand's helpers this desk uses (the real programs unless a test set others).
+    pub fn office_run(&self) -> Arc<dyn super::office_hand::OfficeRun> {
+        self.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real))
     }
 
     /// The way to outside programs (the brain's in the app).
@@ -1699,6 +1711,24 @@ impl Desk {
             self.wake(&env.cfg);
         }
         self.inner.bus.send(json!({ "type": "brain" }));
+    }
+
+    /// POST /api/wake (brain-loading.js wake('typing')): someone started typing, so the chat brain loads now on its own
+    /// thread, unless a job runs or a load for this is already under way. Bob also stays light when another Bob is
+    /// likely to think the message (borrowLikely); lending to another computer is Bob-Net's, not ported.
+    pub fn wake_for_typing(&self) {
+        if self.inner.st.lock().unwrap().running.is_some() || self.inner.waking.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let me = self.clone();
+        std::thread::spawn(move || {
+            if let Ok(env) = (me.inner.setup.env)() {
+                if me.inner.st.lock().unwrap().running.is_none() {
+                    me.wake(&env.cfg);
+                }
+            }
+            me.inner.waking.store(false, Ordering::SeqCst);
+        });
     }
 
     /// brain-loading.js wake: the chat brain loaded at its size ("Waking up..." while it loads), unless it already is.

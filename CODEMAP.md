@@ -11,6 +11,7 @@ detail; this file links them all.
 - [brain/skills/MAP.md](brain/skills/MAP.md): brain/skills: the built-in skills.
 - [brain/src/MAP.md](brain/src/MAP.md)
 - [brain/src/agent/MAP.md](brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
+- [brain/src/shell/MAP.md](brain/src/shell/MAP.md): The app shell's routes (window, open, save as, help bundle, updates, removal, coding agents).
 - [brain/tests/MAP.md](brain/tests/MAP.md)
 - [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
 - [model-lab/MAP.md](model-lab/MAP.md)
@@ -36,6 +37,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first).
 - [reminders-memory-folders.md](docs/handoffs/reminders-memory-folders.md): repeating reminders and the reminder pop-up, forget and expiring memories, per-project memories, pinned messages, Auto notes, folder sort, in the Rust brain.
 - [hands-maker-routines-packs.md](docs/handoffs/hands-maker-routines-packs.md): the Routines, Maker and Tool packs Hands in the Rust brain.
+- [app-shell-routes.md](docs/handoffs/app-shell-routes.md): the app shell's routes in the Rust brain (slice 11).
 - [rust-brain-tools.md](docs/handoffs/rust-brain-tools.md): Bob's tools and settings still to port to the Rust brain (Run Hand first).
 - [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.

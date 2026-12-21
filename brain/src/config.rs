@@ -1316,7 +1316,7 @@ fn id_folder_file(cfg: &Map<String, Value>, entry: &Value, f: &Value) -> Option<
 
 // ---------------------------------------------------------------- clean: the keys settings.json may set
 
-fn setting_keys() -> &'static Vec<String> {
+pub fn setting_keys() -> &'static Vec<String> {
     static K: OnceLock<Vec<String>> = OnceLock::new();
     K.get_or_init(|| {
         let mut k = str_list(&tables()["settingKeys"]);
