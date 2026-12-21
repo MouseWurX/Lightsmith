@@ -47,6 +47,15 @@ Defaults: honestNothing and realXlsx are on the default-on audit's "turn on" lis
 the parity thread's first-run seeding switches them on. printFiles, Maestro and ComfyUI stay as the audit says (tool
 access is the owner's call; ComfyUI is a workshop switch).
 
+## Checked against the do-not-port list (/unhobble rules, Dec 21)
+
+No call caps, step limits or whole-request time limits were added; the local servers (Maestro, ComfyUI) have a
+connect limit only, and every new refusal is a plain tool error the model can work around (no `unsupported`). The
+cards (save_spreadsheet outside the ledger, print) go through the same check path as write_file, so Skip approvals
+shows none. One follow-up: save_spreadsheet keeps write_file's "only inside the read folders" rule as main has it
+today. When the parity thread's "Skip approvals may save outside the ticked folders" (file_tools.rs `outside_ok`)
+lands, sheet.rs `sheet_file` should use it too.
+
 ## Not yet checked in the app
 
 Unproven in our lab, as we have yet to test: a real printer (lp, Start-Process -Verb Print), a real Maestro or
