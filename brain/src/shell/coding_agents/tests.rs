@@ -60,11 +60,14 @@ fn home(tag: &str) -> Home {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(root.join("work")).unwrap();
     std::fs::create_dir_all(root.join("data")).unwrap();
+    // The PATH is split the way the computer the tests run on splits it (a Windows temp folder has a drive letter), so
+    // the fake machine is that kind of system, with its programs named as there.
+    let win = cfg!(windows);
     for p in ["claude", "codex"] {
-        std::fs::write(bin.join(p), "").unwrap();
+        std::fs::write(bin.join(if win { format!("{p}.exe") } else { p.to_string() }), "").unwrap();
     }
     let mut m = Machine::test();
-    m.platform = "linux".into();
+    m.platform = if win { "win32" } else { "linux" }.into();
     m.env.insert("PATH".into(), js::ps(&bin));
     m.home_dir = root.join("user");
     let fake = Arc::new(Fake::default());
@@ -108,7 +111,7 @@ fn a_claude_run_is_read_as_it_goes_and_ends_done() {
     assert_eq!(log, vec!["— You ask: fix the header", "Looking at it", "→ uses Edit"]);
     let calls = h.fake.calls.lock().unwrap();
     let (file, args, cwd, env) = &calls[0];
-    assert!(file.ends_with("claude"));
+    assert!(file.trim_end_matches(".exe").ends_with("claude"), "{file}");
     assert_eq!(args, &["-p", "--output-format", "stream-json", "--verbose"]);
     assert_eq!(cwd, &h.root.join("work"));
     assert_eq!(env["BOB_AGENT_NAME"], "site-fixer");
