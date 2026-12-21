@@ -1,16 +1,21 @@
-# Handoff: Bob-Net settings in the Rust brain (slice 15, first part)
+# Handoff: Mesh settings in the Rust brain (slice 15, first part)
 
-Slice 15 of the Rust-brain-only plan: Bob-Net, sharing and lending. Lowest priority, so the parts the app uses come
+Mesh is Lightsmith's name for Bob's Bob-Net (Squeak, Dec 21): "Mesh" on every screen, "P2P Local Mesh" only as
+the one-line description in Settings. The API paths (/api/share-brains,
+/api/bob-net/*, /api/lend/*), the config.json keys (`share.*`) and the link log's file name stay as Bob has them, so
+existing settings load unchanged.
+
+Slice 15 of the Rust-brain-only plan: Mesh, sharing and lending. Lowest priority, so the parts the app uses come
 first. Lightsmith's window calls only GET and POST /api/share-brains (Settings, Devices: every `share.*` row in
 `pages/settings/routes.json`). Those are ported, with the reads that need no other device.
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `bob_net.rs` (section "Bob-Net settings").
-- `brain/src/lib.rs` `ROUTES`: group `bob-net`.
-- [brain/PORT.md](../../brain/PORT.md): rows "bob-net" and "bob-net: writes".
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): `parity.rs`, home `tests/homes/bob-net`, answers
-  `tests/golden/bob-net.json`.
+- [brain/src/MAP.md](../../brain/src/MAP.md): `mesh.rs` (section "Mesh settings").
+- `brain/src/lib.rs` `ROUTES`: group `mesh`.
+- [brain/PORT.md](../../brain/PORT.md): rows "mesh" and "bob-net: writes".
+- [brain/tests/MAP.md](../../brain/tests/MAP.md): `parity.rs`, home `tests/homes/mesh`, answers
+  `tests/golden/mesh.json`.
 
 ## Where it stands
 
@@ -26,20 +31,24 @@ link-log.js tailLinkLog; share-card.js address helpers; server.js routes):
 | GET /api/bob-net/pair | No pairings under way (`{}`) |
 | GET /api/lend/powers | No card lent (`powers: null`) |
 
-Tested: 7 unit tests in `bob_net.rs` (addresses, reading the home networks from `ip`, `ifconfig` and PowerShell,
-the view, the task pick, every refusal, passcode locking, the link log), and the parity home `bob-net` (25 calls)
+Tested: 7 unit tests in `mesh.rs` (addresses, reading the home networks from `ip`, `ifconfig` and PowerShell,
+the view, the task pick, every refusal, passcode locking, the link log), and the parity home `mesh` (25 calls)
 recorded against Bob 4ac3ae6's own brain: every answer, config.json and logbook line match.
 
 Keys: passcodes stay locked as they are in config.json. A new one is locked with the box before it is written; a box
 that won't open refuses the write. Deliberate difference from Node: Node opens every secret and locks them again, and
 with a stuck box writes the ones it couldn't open as empty, losing them. Rust keeps them.
 
-Not in the app yet: group `bob-net` is a cut-over group, not in `app/src/host.rs` `RUST_GROUPS`. The switch-over
+Not in the app yet: group `mesh` is a cut-over group, not in `app/src/host.rs` `RUST_GROUPS`. The switch-over
 (slice 17) turns it on with the rest.
 
 Not checked in the app: no person has used Settings, Devices on the Rust brain yet.
 
 ## Next step
+
+Screens: the Settings section and rows still say "Devices" and "linked devices" (ui/settings-catalog.json). Showing
+"Mesh" there, with "P2P Local Mesh" as the section's one-line description, is a window change outside this PR.
+
 
 The routes that talk to other devices, in the order the app would need them:
 

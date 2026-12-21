@@ -1,9 +1,9 @@
-// Bob-Net's settings and the reads that need no other device: GET and POST /api/share-brains (share-brains.js shareView
+// Mesh (Bob's Bob-Net): its settings and the reads that need no other device: GET and POST /api/share-brains (share-brains.js shareView
 // and cleanSharePatch, job-pick.js cleanJobPick), GET /api/share-brains/link-log (link-log.js tailLinkLog), GET
 // /api/bob-net/carry-out (who a chat can be sent to), GET /api/bob-net/pair (pairings this computer started) and GET
 // /api/lend/powers (what a lent card's borrower has switched on). Settings, Devices reads and writes the first two.
 //
-// Cut-over group "bob-net": what Node keeps in memory while it runs starts empty here, as it does in a Node that has
+// Cut-over group "mesh": what Node keeps in memory while it runs starts empty here, as it does in a Node that has
 // just started. Every linked device's last hello reads as not asked yet (ok null), no introduction has been made, no
 // pairing is under way and no card is lent. The POST doesn't do Node's follow-ups that talk to the other devices (a
 // fresh hello to each when `check` is sent or Split large models is switched on, introductions when Introduce linked
@@ -969,7 +969,7 @@ mod tests {
 
     #[test]
     fn the_link_log_tail_reads_both_halves() {
-        let dir = std::env::temp_dir().join(format!("ls-bob-net-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ls-mesh-link-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("bob-net-link.log.1"), "a\r\nb\n").unwrap();
         std::fs::write(dir.join("bob-net-link.log"), "c\n\nd\n").unwrap();

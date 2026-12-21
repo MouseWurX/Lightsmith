@@ -773,7 +773,7 @@
     "refs-nofile": [
       "GET /api/refs"
     ],
-    "bob-net": [
+    "mesh": [
       "GET /api/share-brains",
       "GET /api/share-brains/link-log",
       "GET /api/share-brains/link-log?lines=2",
