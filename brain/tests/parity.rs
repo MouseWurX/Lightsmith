@@ -534,13 +534,46 @@ fn drop_lightsmith_models(v: &mut Value) {
     walk(v, &ids);
 }
 
+/// The More tools Lightsmith has on by default (self_help.rs ON_HERE) read as Bob's defaults, in the panel's answer and
+/// the settings file it saves. No recorded click switches one on, so on means unset.
+fn bob_more_tools(v: &mut Value) {
+    const KEYS: [&str; 4] = ["passwords", "spellCheck", "meetingNotes", "pictureText"];
+    match v {
+        Value::Object(o) => {
+            if o.contains_key("defaultsV") {
+                for k in KEYS {
+                    if let Some(x) = o.get_mut(k).filter(|x| **x == json!(true)) {
+                        *x = if k == "pictureText" { Value::Null } else { json!(false) };
+                    }
+                }
+            }
+            if KEYS.iter().any(|k| o.get("key") == Some(&json!(k))) && o.contains_key("on") {
+                o.insert("on".into(), json!(false));
+            }
+            o.values_mut().for_each(bob_more_tools);
+        }
+        Value::Array(a) => a.iter_mut().for_each(bob_more_tools),
+        // A saved file, kept as its text: only its moreTools part (hands.limits has a "passwords" of its own).
+        Value::String(t) => {
+            if let Some(at) = t.find("\"moreTools\": {") {
+                let mut tail = t.split_off(at);
+                for k in KEYS {
+                    tail = tail.replacen(&format!("\"{k}\": true"), &format!("\"{k}\": {}", if k == "pictureText" { "null" } else { "false" }), 1);
+                }
+                t.push_str(&tail);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Lightsmith turns Edit his own messages and Quick brain sees the job on when the settings leave them unset
 /// (agent/quick.rs, docs/default-on.md); Bob shipped them off. Where neither the home's config.json nor its saved
 /// settings (inn/bob/settings.json) name one, Rust's answer reads as Bob's default here; a value set is compared as it is.
 fn bob_defaults(v: &mut Value, root: &Path) {
     let read = |p: PathBuf| -> Value { std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or(Value::Null) };
     let (cfg, saved) = (read(root.join("config.json")), read(root.join("home/inn/bob/settings.json")));
-    for k in ["editOwn", "quickSeesJob"] {
+    for k in ["editOwn", "quickSeesJob", "guestChat"] {
         if cfg.get(k).is_none() && saved.get(k).is_none() {
             if let Some(x) = v.get_mut("body").and_then(|b| b.get_mut(k)).filter(|x| **x == Value::Bool(true)) {
                 *x = Value::Bool(false);
@@ -571,8 +604,17 @@ fn scrub(v: &mut Value, root: &str) {
 
 fn drop_pointer(v: &mut Value, ptr: &str) {
     let (parent, last) = ptr.rsplit_once('/').unwrap();
-    if let Some(Value::Object(o)) = v.pointer_mut(parent) {
-        o.remove(last);
+    match v.pointer_mut(parent) {
+        Some(Value::Object(o)) => {
+            o.remove(last);
+        }
+        // An entry of Lightsmith's own after Bob's in a list.
+        Some(Value::Array(a)) => {
+            if let Some(i) = last.parse::<usize>().ok().filter(|i| *i < a.len()) {
+                a.remove(i);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1035,11 +1077,21 @@ fn rust_answers_as_node_does() {
             let path_only = path.split('?').next().unwrap();
             let mut got = answer_value(rust_got(r), &t.0, path_only, ignore, masks, w);
             drop_lightsmith_models(&mut got);
-            if path_only == "/api/settings" {
+            if matches!(path_only, "/api/settings" | "/api/harness") {
                 bob_defaults(&mut got, &t.0);
+            }
+            // Incognito chats are on here until switched off, so Bob's "switched off" answer becomes a started chat.
+            if path_only == "/api/guest" && want["status"] == 409 {
+                if got["status"] != 200 {
+                    failures.push(format!("{name}: {c}: an incognito chat should start: {got}"));
+                }
+                continue;
             }
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
+            }
+            if path_only == "/api/more-tools" {
+                bob_more_tools(&mut got);
             }
             // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
             // today) is masked the same way as Rust's, so the test doesn't fail on that one day.

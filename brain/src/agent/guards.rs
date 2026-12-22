@@ -326,7 +326,7 @@ impl Strikes {
         self.last.get(tool).cloned().unwrap_or_default()
     }
     pub fn record(&mut self, tool: &str, ok: bool, text: &str) -> usize {
-        if ["use_tools", "ask_user", "show_plan", "ask_together", "offer_setup"].contains(&tool) {
+        if ["use_tools", "ask_user", "show_plan", "ask_together", "offer_setup", "walk_me_through"].contains(&tool) {
             return 0;
         }
         if ok {
@@ -900,7 +900,7 @@ fn steps_nudge(steps: &[String], actions: &[Action], who: &str) -> String {
     if steps.len() < 2 {
         return String::new();
     }
-    let done = actions.iter().filter(|a| a.ok_run() && !["use_tools", "ask_user", "ask_together", "show_plan", "bob_help", "pick_session", "offer_setup"].contains(&a.name.as_str())).count();
+    let done = actions.iter().filter(|a| a.ok_run() && !["use_tools", "ask_user", "ask_together", "show_plan", "bob_help", "pick_session", "offer_setup", "walk_me_through"].contains(&a.name.as_str())).count();
     if done >= steps.len() {
         return String::new();
     }

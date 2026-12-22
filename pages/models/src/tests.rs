@@ -229,3 +229,23 @@ fn a_model_that_is_not_out_yet_says_why_and_the_drive_search_shows_its_result() 
     assert_eq!(c.models[0].not_yet, "It is still being tested.");
     assert_eq!(c.drives, "2 models found.");
 }
+
+#[test]
+fn the_refusal_switch_asks_first_then_offers_to_keep_the_result() {
+    let mut r = refusal::Refusal::default();
+    let fresh = json!({ "label": "Example", "on": false, "pending": false, "running": null, "line": "Off.", "why": "", "result": null, "minutes": "10 to 20" });
+    r.read(fresh.clone());
+    assert!(!r.open);
+    r.reply("on", Ok(json!({ "ask": true, "view": fresh })));
+    assert!(r.open && r.note.is_none(), "the first switch-on opens the card and changes nothing");
+    r.open = false;
+    let result = json!({ "before": { "declined": 14, "of": 16 }, "after": { "declined": 1, "of": 16 }, "strength": 0.5, "kl": 0.02, "partly": false, "kept": { "declined": 4, "of": 5, "missing": ["Self-harm"] }, "samples": [] });
+    r.read(json!({ "label": "Example", "pending": true, "result": result, "why": "" }));
+    assert!(r.open, "a result waiting for Keep or Redo opens the card");
+    let words = refusal::found("Example", &result).join(" ");
+    assert!(words.contains("14 of 16") && words.contains("1 of 16") && words.contains("strength 0.5") && words.contains("No longer declined: Self-harm."), "{words}");
+    assert_eq!(refusal::call("keep").unwrap().1, json!({ "on": true, "keep": true }));
+    assert!(refusal::call("close").is_none());
+    r.reply("keep", Ok(json!({ "ok": true, "on": true, "how": "reload" })));
+    assert!(!r.open && r.note.as_ref().unwrap().1.contains("before your next message"));
+}

@@ -265,7 +265,10 @@ fn made(p: &mut FilesPage, ui: &mut Ui, cx: &mut Ctx, wake: Wake) {
     ui.horizontal(|ui| {
         ui.allocate_ui(Vec2::new(240.0, 32.0), |ui| widgets::search(ui, &mut p.made_search, "Search files"));
         ui.add_space(SPACE[1]);
-        for k in MadeKind::ALL { if pill(ui, k.label(), p.made_kind == k).clicked() { p.made_kind = k; } }
+        for k in MadeKind::ALL {
+            // The two Blender kinds show only once there is a model of one.
+            if matches!(k, MadeKind::Blend | MadeKind::Mesh) && p.made_kind != k && !p.made.iter().any(|m| k.takes(m)) { continue; }
+            if pill(ui, k.label(), p.made_kind == k).clicked() { p.made_kind = k; } }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if p.made_load == Load::Ready {
                 let n = shown.len();
@@ -390,7 +393,7 @@ fn made_pane(p: &mut FilesPage, ui: &mut Ui, wake: &Wake) {
         ui.add(egui::Label::new(widgets::strong(m.display(), SUBTITLE).color(t.text)).wrap());
         if !m.title.is_empty() { ui.label(RichText::new(&m.name).size(SMALL).color(t.muted)); }
         ui.add_space(SPACE[1]);
-        let mut rows: Vec<(&str, String)> = vec![("Type", model::kind_label(&m.kind).to_string())];
+        let mut rows: Vec<(&str, String)> = vec![("Type", m.kind_name().to_string())];
         if m.kind != "folder" { rows.push(("Size", model::size(m.bytes))); }
         let when = model::ago(now_ms(), m.at);
         if !when.is_empty() { rows.push(("Created", when)); }

@@ -6,8 +6,8 @@
 //
 // Read from the chat's file (inn/bob/sessions/<id>.json) on every call. Node holds each chat it has opened in memory
 // and writes the file when a turn ends, so while Node runs a turn this answer lags behind Node's by that turn: the
-// question you just sent and Bob's words so far are in Node's memory only, until the turn finishes. Guest chats are
-// never written to disk, so only Node can show them. See PORT.md.
+// question you just sent and Bob's words so far are in Node's memory only, until the turn finishes. A guest chat is
+// never written to disk: the chat desk holds it (live.rs GuestChat). See PORT.md.
 
 use crate::chats::{self, js, read_json_bom, read_plain_json, session_dir, Locked};
 use crate::{Brain, Call, Reply};
@@ -21,9 +21,8 @@ const FADE_DEFAULT_MINUTES: f64 = 60.0;
 /// Brain.session(id) as read from disk: the recent part of the chat. Missing, unreadable or locked is empty, as in Node
 /// (Node also keeps a locked chat out of its memory; Lightsmith keeps nothing in memory).
 fn session(b: &Brain, id: &str) -> Vec<Value> {
-    // A guest chat is only in the chat desk's memory.
     if chats::is_guest_id(id) {
-        return b.agent.get().map(|d| d.guest_chat(id)).unwrap_or_default();
+        return crate::chat_writes::read_session(b, id);
     }
     // brainChats.sessionFile: the id's letters, digits and dashes (no 80 cut, unlike chats.js safeId).
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
@@ -102,6 +101,12 @@ pub fn history(b: &Brain, id: &str) -> Vec<Value> {
         if bob && js::has_length(g("steps")) {
             o.insert("steps".into(), g("steps").cloned().unwrap_or_default());
         }
+        // The job receipt and what was decided alone (decisions.rs) go under the answer.
+        for k in ["receipt", "decisions"] {
+            if bob && js::has_length(g(k)) {
+                o.insert(k.into(), g(k).cloned().unwrap_or_default());
+            }
+        }
         if bob && js::has_length(g("guppi")) {
             o.insert("guppi".into(), g("guppi").cloned().unwrap_or_default());
         }
@@ -141,7 +146,7 @@ fn fade_of(cfg: &Value) -> (bool, f64) {
 
 /// fade-chat.js clearedAt: when Clear chat was last pressed on this chat (inn/bob/sessions-cleared.json), or 0.
 pub(crate) fn cleared_at(b: &Brain, id: &str) -> f64 {
-    let file = b.home.data_dir.join("sessions-cleared.json");
+    let file = crate::people::own_dir(&b.home.data_dir).join("sessions-cleared.json");
     let map = read_json_bom(&file).filter(Value::is_object).unwrap_or(json!({}));
     let n = js::number(map.get(chats::safe_id(id)));
     if n.is_nan() {

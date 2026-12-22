@@ -36,6 +36,13 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
 | `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
+| `lab_experts.rs` | A home way (kind `experts`): 2 to 8 models of one kind and size become the experts of one new model with a small router; tables copied byte for byte. Handoff: [docs/handoffs/lab-newer-tools.md](../../docs/handoffs/lab-newer-tools.md) |
+| `lab_council.rs` | Teach with parents (GET /api/lab/council, POST /api/lab/council/{check,start,allow}): who may teach, the checks, the run's money limit, the graded answers as preference pairs in `<lab>/protocol/pairs/`; run kind `council`; starter jobs in `brain/data/lab/council-jobs.jsonl` |
+| `refusal.rs` | Answer without refusing (Bob's refusal-switch.js): the switch per model (GET `/api/refusal`, POST `/api/refusal/switch`, `/setup`, `/stop`), its calibration job (run kind `refusal-calibrate`), state in `<data>/refusal/state.json`. `load_args` and `load_fits` are read by engine/server.rs at each load; `dial_body` by its `sync_refusal` before each reply. Handoff: [docs/handoffs/game-switch-blender-refusal.md](../../docs/handoffs/game-switch-blender-refusal.md) |
+| `lab_fit.rs` | Fit a big model (GET /api/lab/fit, POST /api/lab/fit/{check,start,resume,adapter,stream}): where the experts go, the tests with rerouting off and on, the capture, each step saved in `<lab>/fit/<id>/`; the adapter slot and drive pick in `<lab>/adapters.json`, read by engine/args.rs through `launch`; run kind `fit` |
+| `lab_fit_heal.rs` | Its heal, on the processor: who stood in for whom, ridge fit cut to a low rank, the check on fresh inputs, the LoRA adapter file |
+| `lab_rent.rs` | Rented jobs (GET /api/lab/rent, POST /api/lab/rent/{check,start,stop,forget,pick,use,chat,mark}): the job cleaned, the checks and money rules, what the rented GPU is sent (`kit`, `pod_cmd`, `pod_body`; the scripts are in `brain/data/rentjob/`), marks saved as lessons or tests |
+| `lab_rent_run.rs` | A rented job from Rent to deletion: `Rents` (one at a time), `Job` (create, a lost answer looked up by name, the watch every 30 s, downloads that resume and are checked, delete tried six times, the cost in the rentals ledger), `chat`, `pick_up` (jobs still running when the app opens) |
 | `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
 | `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
 | `lab_console.rs` | The Forge console (GET/POST /api/lab/console/*): the record, commands from the model-lab folder as word lists, a model loaded here, the Chat, buttons, logs followed, STOP |
@@ -79,20 +86,29 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `zip.rs` `read_entry` | One file's bytes straight from a zip (EPUB pages, docs in source zips) |
 | `zip.rs` `collect`, `write_zip` | Writing a zip (the chat's Files Hand, agent/files_hand.rs): files in name order, folders kept when empty, entries over 64 bytes deflated |
 | `hands.rs` `post_packs`, `post_mytools`, `post_sandbox` | The Tools page's clicks on tool packs (add from a folder or .zip, switch, remove, Show code), on the Maker's tools (switch, Recently deleted, Show code) and Check the sandbox (hands-routes.js) |
-| `hands_routes.rs` | The Hands page's other clicks (hands-routes.js): POST /api/hands/settings (master switch, each Hand, hard limits, the folders ticked for chat, with pasted paths cleaned and non-folders named back), /stop (one running command, from anywhere), /undo (a file job), /recipes and /run-recipe, /mcp (add, paste a setup, switch, remove, Check; app keys locked in the box, never written plain) |
+| `hands_routes.rs` | The Hands page's other clicks (hands-routes.js): POST /api/hands/pwned (the first 5 characters of a password's hash, to Have I Been Pwned); POST /api/hands/settings (master switch, each Hand, hard limits, the folders ticked for chat, with pasted paths cleaned and non-folders named back), /stop (one running command, from anywhere), /undo (a file job), /recipes and /run-recipe, /mcp (add, paste a setup, switch, remove, Check; app keys locked in the box, never written plain) |
 | `window_routes.rs` | Window leftovers: GET /api/look (Lightsmith's own theme colours for the cube and Quick view), GET /api/downloads (the model shop's list), POST /api/pick-folder (the computer's own folder picker) |
+| `bots/` | The Telegram and Discord bots, both off by default (they send data out). `mod.rs`: `Bots`, `Host` (everything a bot needs from the app; tests pass a fake), pairing codes, `start`/`stop`. `telegram.rs`: long polling, commands, cards. `discord.rs`: the gateway, REST, requests, direct messages. `discord_mod.rs`: Keep order and the `discord_mod` tool. `room_gate.rs`: requests waiting for an answer. `socket.rs`: the WebSocket. `awake.rs`: keeps the computer awake while asked. `slur_hashes.rs`: hashed word lists. `routes.rs`: /api/telegram, /api/discord, /api/rooms/discord. Handoff: [docs/handoffs/telegram-discord-accounts.md](../../docs/handoffs/telegram-discord-accounts.md) |
+| `email_send.rs` | One test email from the account to itself (email-send.js): SMTP with TLS on 465 or STARTTLS on 587; `rooms.rs` `post_email_account` saves and tests the account |
+| `wake_task.rs` | Run schedules when closed: the Windows Task Scheduler task (`set`) and whether a schedule is due (`due`, read by `bob-core --wake`) |
 | `n8n_import.rs` | An n8n workflow turned into a routine and a report (n8n-import.js); `routines.rs` saves it, switched off |
 | `page_watch.rs` | Watch web pages (page-watch.js): the list in page-watches.json, one look at a page, the watch_page tool, the look every 5 minutes; the routine start "Web page changes" uses the same look |
 | `routine_run.rs` | Runs routines (routine-run.js): the once-a-minute look at what starts each one (time, folder, email, web page), each step, its tools with the step's fields under the names the tools read, "Ask the brain" on Lamplight or Ollama |
-| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. The calendar test and the one-time downloads answer plainly that they aren't here yet |
+| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. testCalendar reads one now |
 | `recycle.rs` `recycle_with` | Throwing things away without a Brain (the Files Hand): the computer and the way to PowerShell passed in |
 | `media_tags.rs` | Tags and names of music, video and photo files (media-tags.js): ID3, FLAC, Ogg and MP4 tags, the date a photo was taken, episode and film names; the chat's Sort and rename Hand (agent/sort_hand.rs) |
 | `data/win-offline.cs` | Bob's Windows sandbox program (an AppContainer with no network, the same file, credited in the commit), built with the C# compiler that comes with Windows the first time a command runs offline (agent/hands_run.rs) |
 | `harness_routes.rs` | Group "harness" (slice 10): /api/harness (switches, clear undo, weekly, chat places, crash reports), /api/crash (reports, Safe start), /api/quiet, /api/guest; the run marker (running.json) at start and stop. Handoff: [../../docs/handoffs/harness-computer-routes.md](../../docs/handoffs/harness-computer-routes.md) |
 | `health.rs` | Group "harness": GET and POST /api/health, the Health panel (engine, model, graphics memory, disk, Mesh devices, last errors, crash reports) and its two fixes (load the chat model, unload models). Handoff: [../../docs/handoffs/rust-only.md](../../docs/handoffs/rust-only.md) |
-| `computer_routes.rs` | Groups "everyday-writes" and "backup-writes" (slice 10): spending sheet line removal, tray dot, focus timer, people (add, rename, remove as the owner), Switch user, check-ins settings, the automatic backup's settings; plain 501s for switching people, Run a check-in now and the backup zip |
+| `computer_routes.rs` | Groups "everyday-writes" and "backup-writes" (slice 10): spending sheet line removal, tray dot, focus timer, the People and Switch user routes, check-ins settings and Check now. The work is in the three below. |
+| `lock_reset.rs` | A forgotten passcode: the spare key another device keeps (`offer`, `pickup`, `give`), one-time codes by email or Discord (`send_code`, `use_code`), the encrypted files set aside (`set_aside`), the spares kept here for other devices, and the lock screen's calls (`at_the_door`) |
+| `people.rs` | Who is in (one per home, in memory), their folder and files (`own_dir`, `sessions_dir`, `overlay` over the settings), add, rename, remove, passcodes, `switch`, `unlock`, and `door`: what the passcode lock and the people let through, asked by bob-core before every route. Code that reads chats, memory or keys gets its folder here, never from dataDir directly. |
+| `backup.rs` | Backups: what goes in (`PARTS`, `NOT_BACKED_UP`), `make`, `read`, `stage` (a restore waits), `apply_waiting` (it goes in at the next start), the automatic one (`tick`, `start_timer`) and the /api/backup routes. |
+| `checkins.rs` | Check-ins: the built-in checks, your own lines through the small model, what was told before, `run` and the minute look. |
 | `schedules.rs` `Schedules` | The Schedules Hand's list (schedules.json): add, change, remove, what is due, marking a run; the clock is everyday.rs's |
 | `data/office-uno.py` | Bob's LibreOffice helper (the same file, credited in the commit), built into the chat's Office Hand (agent/office_hand.rs) and written beside the office profile when a job runs |
+| `data/blender/smooth_blend.py`, `data/blender/lightsmith_blender_link.py` | Lightsmith's own Blender kit (smooth blend, save a GLB) and add-on (127.0.0.1:9878, secret in the address, this computer only), written out by agent/blender.rs |
+| `data/pdf-glyphs.json` | PDF glyph names to letters (agent/pdf_glyphs.rs) |
 | `data/bob-apps.ps1`, `data/bob-apps-mac.js`, `data/bob-apps-linux.py` | Bob's Apps Hand helpers (Windows UI Automation, macOS Accessibility, Linux AT-SPI; the same files with Lightsmith's words on the red bar and Lightsmith's window blocked too), built into the chat's Open and use apps Hand (agent/apps_hand.rs) and written to the data folder's `helpers` when the Hand first starts one |
 | `painter_run.rs` | One picture or clip from stable-diffusion.cpp: sd-server through its native API (img_gen, vid_gen, the job poll, cancel, the file saved), sd-cli as the fallback (painter.js paint), progress and Stop; `paint` is the front door the chat's make_image and make_video use (agent/making.rs). Handoff: [../../docs/handoffs/making-tools.md](../../docs/handoffs/making-tools.md) |
 | `data/bob-audio.py` | Bob's sound-effect helper (AudioLDM 2; the same file, credited in the commit), written to the audio workshop when make_sound runs |
@@ -135,6 +151,19 @@ A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
 | `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
 | `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
 | `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
+
+## Chat heads (`chat_heads.rs`, `agent/anthropic.rs`, `agent/responses.rs`)
+
+Claude, OpenAI and Gemini on the user's own key, each in its own chat; off by default (costs money, sends the chat out).
+Handoff: [../../docs/handoffs/chat-heads.md](../../docs/handoffs/chat-heads.md).
+
+| File | What it holds |
+|---|---|
+| `chat_heads.rs` | The companies and heads (`SERVICES`, `HEADS`), a head's turn settings (`head_cfg`), list prices and `cost`, monthly limits (`headLimits`), `send` (limit checked, cost held then settled in rentals-ledger.json), `ask` for the ask_head tool, keys and key files (`cloudKeyFiles`, read again at each start), the GitHub token, heads for the newest own chats, GET and POST /api/chat-heads, the privacy card |
+| `agent/anthropic.rs` | Claude's own Messages API: the request (`request`, prompt cache marks) and its stream (`Reader`) |
+| `agent/responses.rs` | OpenAI's Responses API: the request and its stream |
+| `agent/remote.rs` `Style::Anthropic`, `Style::Responses`, `google_line` | Which form a service speaks; Gemini's thoughts kept out of the answer |
+| `agent/live.rs` `head_send`, `ask_head`, `busy_sessions` | A head's job loads nothing here; the talk an ask leaves in the head's own chat |
 
 ## Work on repositories (`code_copy.rs`)
 
@@ -250,11 +279,12 @@ Handoff: [docs/handoffs/rust-safety.md](../../docs/handoffs/rust-safety.md).
 | `agent/run_tools.rs` | The `reminders` tool (repeats, urgent), `remember` (forget, keep until a day), `list_folder` (sort by newest or biggest), quick notes on `notice_board` |
 | `agent/notes.rs` | Quick notes and Auto notes (notes.js): note, find, take away, the notes that fit a message |
 | `agent/recall.rs` | What each message carries: pinned messages, memories that fit (per project when Per-project memories is on), Auto notes, and expired memories left out |
+| `hk_brain.rs` | Tidy up now, the five-minute round and Sum up and carry on: summaries, topics by name and by meaning, vectors for topics, memory lines and how-tos, the document index and its watch, the Sunday digest; locked files through `vault.rs`. Handoff: [docs/handoffs/tidy-and-chat-actions.md](../../docs/handoffs/tidy-and-chat-actions.md) |
 | `housekeeping.rs` `drop_expired_memories`, `hk_brain.rs` | Expiring memories: lines past their day leave the memory file on the idle tick, after a backup |
 
 The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).
 
-## Mesh settings (`mesh.rs`; group `mesh`)
+## Mesh (`mesh.rs`, `mesh_link.rs`, `mesh_links.rs`, `mesh_files.rs`; group `mesh`)
 
 | File | What it holds |
 |---|---|
@@ -269,6 +299,7 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `agent/live/away.rs` | The desk's side of a job sent to another device: sending it, following it, its cards and files, Stop, and a chat with one device |
 | `mesh_check.rs` | Check links: each path to each device, timed, and what would be faster |
 | `wifi_tune.rs` | The Wi-Fi band: Check, Calibrate (one elevated PowerShell, driven by step files) and Put it back. `Host` is what it needs of the computer |
+| `mesh_files.rs`, `mesh_files/tests.rs` | Files, folders and models between devices: `Outbox` (offers, pieces, hashes), `Inbox` (the card, copying, stop, resume, discard), `Side` (all they reach, given by tests), the routes /api/bob-net/files/* and /api/net-files*. Handoff: [../../docs/handoffs/mesh-files.md](../../docs/handoffs/mesh-files.md) |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 
@@ -290,7 +321,8 @@ Slice 9 of the Node-out plan. Handoff: [docs/handoffs/chat-memory-routes.md](../
 | File | What it holds |
 |---|---|
 | `chat_memory/mod.rs` | Shared helpers: the body, the logbook line, today's date in the user's time zone |
-| `chat_memory/chats.rs` | Try from here (POST /api/chat/try), Save as test (/api/chat/save-test, my-tests.jsonl), Share a chat (/api/chats/share, scrubbed Markdown), Look and Bring in other apps' chats (/api/chats/look, /bring-in: ChatGPT, Claude, Open WebUI, Bob, transcripts), GET /api/fade, Amnesia (GET+POST /api/amnesia) |
-| `chat_memory/memory.rs` | Memory edits (POST /api/memory/text), where facts came from (GET /api/memory/sources), Forget a line (/forget), what recall would bring back (/recall), the weekly digest (/api/digest/now) |
+| `chat_memory/chats.rs` | Try from here (POST /api/chat/try), Save as test (/api/chat/save-test, my-tests.jsonl; not a question that is already a lesson), Share a chat (/api/chats/share, scrubbed Markdown), Look and Bring in other apps' chats (/api/chats/look, /bring-in: ChatGPT, Claude, Open WebUI, Bob, transcripts), GET /api/fade, Amnesia (GET+POST /api/amnesia) |
+| `chat_memory/lessons.rs` | Save as a lesson (POST /api/chat/save-lesson): the question, every step and the answer, in the Lab's lesson set "From my chats"; not a question saved as a test |
+| `chat_memory/memory.rs` | Memory edits (POST /api/memory/text), where facts came from (GET /api/memory/sources), Forget a line (/forget), what recall would bring back (/recall), the weekly digest (/api/digest/now, and `check_digest` on the housekeeping timer from Sunday 9 AM to Tuesday) |
 | `chat_memory/kit.rs` | Saved prompts (POST /api/prompts), the reference shelf (POST /api/refs, /upright, /update, /delete), own kit delete, restore and purge (/api/own-kit/*) |
 | `chat_memory/tests.rs` | Unit tests for what parity can't compare (new ids and times) |

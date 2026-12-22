@@ -305,7 +305,7 @@ pub fn clean_checkins(v: &Value) -> Value {
 }
 
 /// whenOf: the check-in settings as a schedule's "when".
-fn when_of(s: &Value) -> Value {
+pub(crate) fn when_of(s: &Value) -> Value {
     let w = match s["how"].as_str() {
         Some("hours") => json!({ "type": "interval", "everyMinutes": js::number(s.get("hours")) * 60.0 }),
         Some("weekdays") => json!({ "type": "weekly", "days": [1, 2, 3, 4, 5], "at": s["at"] }),
@@ -509,34 +509,20 @@ pub fn get_focus(b: &Brain, c: &Call) -> Reply {
     Reply::ok(crate::computer_routes::focus_view(&b.cfg(), js::now_ms()))
 }
 
-/// GET /api/everyday/profiles: Profiles.view. Rust answers only while no people are set up (Brain::may_answer), so the
-/// owner is the one in and the list is empty.
+/// GET /api/everyday/profiles: who is here and who is in (people.rs).
 pub fn get_profiles(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here();
     }
-    let cfg = b.cfg();
-    let owner = js::slice(&js::string_or_empty(cfg.get("userName")), 30);
-    let lock = crate::safety::lock_on(&cfg);
-    Reply::ok(json!({
-        "on": cfg.get("profilesOn") == Some(&Value::Bool(true)),
-        "ownerName": if owner.is_empty() { "Owner".to_string() } else { owner },
-        "lockOn": lock,
-        "ownerLocked": lock && js::at(&cfg, &["lock", "encrypt"]) == Some(&Value::Bool(true)),
-        "list": [],
-        "current": "main",
-        "currentPasscode": false,
-        "currentCodeAsked": false,
-        "currentName": "",
-        "guest": false,
-        "max": t("maxProfiles"),
-        "minLength": crate::voice::tables()["safety"]["lockMinLen"],
-    }))
+    Reply::ok(crate::people::view(&b.cfg()))
 }
 
 /// receipts.js loadSheet: the rows of the spending sheet, opened with Bob's locked box. A missing sheet is empty; one
 /// the box can't open is Node's 500 (never read as empty). Err is the answer to give.
 pub(crate) fn load_sheet(b: &Brain, cfg: &Value) -> Result<Vec<Value>, Reply> {
+    if let Some(r) = crate::agent::receipts::person_rows(cfg) {
+        return r.map_err(|e| Reply::err(500, &e));
+    }
     let file = data(cfg).join("spending.json");
     if !file.exists() {
         return Ok(vec![]);

@@ -11,6 +11,7 @@
 // request that is not byte for byte Node's would throw away the engine's prompt cache, or worse, say something else.
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
+pub mod anthropic;
 pub mod api_call;
 pub mod bigint;
 pub mod brain_door;
@@ -20,14 +21,22 @@ pub mod cloud_helpers;
 pub mod code_look;
 pub mod compare;
 pub mod data;
+pub mod doc_index;
 pub mod diagram;
 pub mod doc_text;
+pub mod pdf_glyphs;
 pub mod facts;
 pub mod file_tools;
 pub mod done_loop;
 pub mod flow;
 pub mod guards;
 pub mod chats;
+pub mod blender;
+pub mod game_switch;
+pub mod chat_hats;
+pub mod decisions;
+pub mod plain_reply;
+pub mod walk;
 pub mod handoff;
 pub mod files_hand;
 pub mod forget_topic;
@@ -74,6 +83,7 @@ pub mod prompt;
 pub mod quarantine;
 pub mod quick;
 pub mod remote;
+pub mod responses;
 pub mod request;
 pub mod routines_hand;
 pub mod sandbox;

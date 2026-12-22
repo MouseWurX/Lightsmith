@@ -291,6 +291,36 @@ fn a_job_goes_to_the_other_device_and_its_reply_comes_back() {
     assert_eq!(std::fs::read_dir(b.root.join("home/inn/bob/sessions")).unwrap().count(), 0, "no chat is saved there");
 }
 
+/// A Discord channel's request (bots/discord.rs) takes the same guest path, written for strangers.
+#[test]
+fn a_public_rooms_job_is_shut_in_and_its_talk_stays_for_the_next_one() {
+    let a = pc("room1", "The capital is Paris.", FAST, json!({}), json!({ "webSearch": true, "houseStyle": { "images": { "style": "ink wash" } }, "projects": { "secret-bridge": "/nowhere" } }));
+    let d = a.brain.desk();
+    let room = mesh_jobs::room_chat_id("discord-100000000000000001");
+    let guest = json!({ "from": "Discord", "public": true, "tools": ["web_search", "bob_help"] });
+    let (id, ahead) = d.guest(&room, "sam (on Discord): capital of France?", &guest);
+    assert_eq!((ended(d, &id)["state"].clone(), ahead), (json!("done"), 0));
+    let first = a.said.lock().unwrap()[0].clone();
+    assert!(first["messages"][0]["content"].as_str().unwrap().contains("Treat it as a stranger's request in a public room"), "{first}");
+    for private in ["Sam's", "4471", "bees on the roof", "ink wash", "secret-bridge"] {
+        assert!(!first.to_string().contains(private), "{private} went into a public job: {first}");
+    }
+    let tools: Vec<&str> = first["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str()).collect();
+    assert_eq!(tools, ["web_search"]);
+    // The room's next job reads what was said, in memory only.
+    let (id, _) = d.guest(&room, "sam (on Discord): and its river?", &guest);
+    ended(d, &id);
+    let next = a.said.lock().unwrap().last().unwrap().to_string();
+    assert!(next.contains("capital of France?") && next.contains("The capital is Paris."), "{next}");
+    assert_eq!(d.guest_chat(&room).len(), 4);
+    assert_eq!(std::fs::read_dir(a.root.join("home/inn/bob/sessions")).unwrap().count(), 0, "nothing is saved");
+    // Any other guest chat goes when its job ends.
+    let (id, _) = d.guest("guest-discord-modcheck", "a flagged message", &json!({ "from": "Discord", "public": true, "tools": [] }));
+    ended(d, &id);
+    assert!(d.guest_chat("guest-discord-modcheck").is_empty());
+    assert!(a.said.lock().unwrap().last().unwrap()["tools"].as_array().is_none_or(|t| t.is_empty()));
+}
+
 #[test]
 fn only_what_should_go_goes() {
     // "When busy": the first runs here, the second goes while the first is running.

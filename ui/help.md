@@ -88,26 +88,56 @@ Type a question or describe a task and press Enter. The reply is written as it a
 
 - **Chat list**: your chats, pinned first, then the most recent. Search chats filters it by title.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
+- **Incognito**: starts a chat that is never saved. See Incognito chats.
 - **Effort**: how much work the assistant does before it answers.
+- **Answers**: who answers in this chat. See Specialist for a chat.
 - **Attach images**: add images to your message.
 - **Dictate**: speak instead of typing.
 
 Find anything (Ctrl+K) also opens a chat by its title.
-See also: #effort, #reasoning, #approvals, #messages, #attach
+See also: #effort, #chat-specialist, #reasoning, #approvals, #walk-through, #messages, #attach
+
+## Incognito chats {#incognito}
+words: incognito private guest chat nothing saved no memory friend visitor secret
+Press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
+
+- Nothing is written to disk. It isn't in the chat list, Topics or search, and it is gone when you open another chat or close Lightsmith.
+- The assistant doesn't read or write memory, and can't save notes or procedures from it.
+- The log says that an incognito chat was started, never what was said.
+
+Files, images and sounds you ask for are still saved in their usual place. Anyone at this computer can still open your other chats; the passcode lock is for that.
+See also: #chat, #privacy
+
+## Long chats: Sum up and carry on {#sum-up}
+words: long chat full memory context percent meter sum up carry on summarize summary compact shorten forget
+Memory, at the top of a chat, shows how much of the model's memory the chat filled on the last reply. From 70%, older tool results are cut to make room, and **Sum up and carry on** appears above the message box.
+
+Press it to replace the older part of the chat with a short summary for the model. The last 6 messages stay word for word and you continue in the same chat. Nothing is deleted: the older messages stay in the chat's older file. In an incognito chat the summary is held in memory only.
+See also: #chat, #incognito
 
 ## Effort {#effort}
 words: low medium high max minimus medius magnus maximus workflow review planning slower faster
-Effort sets how much work the assistant does on your next messages. Higher Effort runs more steps, such as planning and review, not longer thinking. It starts at Low each time Lightsmith opens.
+Effort sets how much work the assistant does on your next messages. Higher Effort runs more steps, such as planning and review, and thinks longer on them. It starts at Low each time Lightsmith opens.
 
 - **Low**: answers directly with the default model. Nothing extra loads.
 - **Medium**: a larger model works on the request. No second check.
-- **High**: a larger model drafts the answer, then the review model checks it. Slower.
+- **High**: a larger model drafts the answer, then the review model checks it. Code is fixed and checked again until the review is satisfied. Slower.
 - **Max**: like High, and for code the review model also checks the research and the plan. Slowest.
 
-With Effort on one model turned on (Settings, Agent), the levels change how the default model works instead of which models run: Low answers without planning, Medium plans first, High also reviews and revises once, and Max checks the plan and reviews the whole.
+With Effort on one model turned on (Settings, Agent), the levels change how the default model works instead of which models run: Low answers without planning, Medium plans first, High also reviews and improves the work until the review is satisfied, and Max checks the plan and reviews the whole.
 
 High and Max are still being tuned. They work; Medium is recommended for now. In Gaming mode Effort stays on Low, to keep the GPU free.
 See also: #chat
+
+## Specialist for a chat {#chat-specialist}
+words: answers automatic specialist coding spreadsheets research images review hat who answers
+Answers, beside Effort, sets who answers in this chat.
+
+- **Automatic**: the assistant answers, and hands a job to a specialist when one fits.
+- **Coding, Spreadsheets, Research, Images & video or Review**: every message in this chat goes straight to that specialist, with its tools and instructions.
+
+Each chat keeps its own choice, and you can change it at any time. It applies from the next message.
+See also: #chat, #effort
 
 ## Reasoning and steps {#reasoning}
 words: show reasoning thinking steps drafts trace panel how it got there
@@ -127,11 +157,28 @@ Before the assistant does something outside its own folder, or uses a tool that 
 
 When a job needs several approvals, they arrive on one card, so you see the whole job first. Each step has its own tick box: Allow all, Allow ticked, or Deny all. Anything not on the card still asks on its own. Tools from packs made by someone else always ask.
 
+If you don't answer a card within 3 minutes, that is not a no. The step is left, the job carries on with the rest, and the task then waits in Activity: Continue asks you again.
+
+When the assistant has to choose something on its own, the choice is listed under the answer as Decided without asking, with the other options and how to change it.
+
 A card from a job in another chat shows above the conversation, with Open that chat.
 See also: #privacy
 
+## Walk-through card {#walk-through}
+words: walkthrough step by step sign in api key token password bios admin steps guide
+Some steps only you can do, such as signing in, getting a key from a website or changing a BIOS setting. Ask the assistant to walk you through it, and a card shows the steps one at a time.
+
+- **Open**: opens the page for that step.
+- **Run** or **Copy**: for a step with a command. Run needs Run programs and scripts turned on (Settings, Tools and permissions) and never runs as administrator.
+- **A box**: for a value the assistant needs. A key, token or password is saved locked on this computer; the assistant only learns that it was saved.
+- **Done**: goes to the next step. A step that can't be undone asks for a second press.
+- **Stop**: ends the card. The assistant hears which steps were done and carries on with what it can.
+
+The card waits up to an hour.
+See also: #approvals, #privacy
+
 ## Message actions {#messages}
-words: try again retry edit delete copy versions undo changes save as a test redo menu
+words: try again retry edit delete copy versions undo changes save as a test lesson redo menu
 Point at a message to show its menu.
 
 - **Copy**: the whole message.
@@ -141,6 +188,7 @@ Point at a message to show its menu.
 - **Delete**: your message goes with the reply to it; a reply goes alone. You are asked once first.
 - **Undo changes**: puts back the files, notes and memory that your message's turn changed.
 - **Save as a test**: on a reply, keeps the exchange as a test the Lab can run again.
+- **Save as a lesson**: on a good reply, adds your question, every step and the answer to the Lab's lesson set for chats, ready to teach a model. It stays on this computer. A question can be a test or a lesson, not both.
 
 Nothing replaced is lost: earlier versions stay under the message. Try again, Edit and Delete need Message actions on (Settings, Chat; on by default) and wait until the reply being written is finished.
 See also: #chat
@@ -216,7 +264,28 @@ Models has three tabs.
 - **Roles**: which model handles each kind of work, such as chat, coding or deep reasoning. Only models on this computer are listed.
 
 Some models need a Hugging Face token. Add it in Settings, Models. Add a model file brings in a GGUF file you already have; Lightsmith checks it before it is used.
-See also: #setup, #glossary
+See also: #setup, #refusals, #glossary
+
+## Answer without refusing {#refusals}
+words: refuse refusal refusals decline no uncensored abliterated heretic control vector steering direction strength calibrate keep redo switch
+Answer without refusing holds back a model's habit of declining while it runs. The switch is on the Models page, under On this computer, and applies to your default model. It is off until you turn it on.
+
+- **First time**: Lightsmith asks before it starts. It tests the model with mild questions, finds the direction its refusals point in, and keeps the lowest strength that stops them. The estimate is 10 to 20 minutes, not yet measured, and chat waits until it's done.
+- **Keep or redo**: compare the answers before and after, then choose Keep it on, Redo or Leave it off. After that it is a plain on and off switch for that model.
+- **The model's file**: never changed, and nothing is downloaded. If the file changes, the model needs setting up again.
+- **Already answers**: some models decline almost nothing as they are. Lightsmith says so and holds nothing back.
+
+You are responsible for how you use the answers. It works for models on this computer's own engine, not for rented, borrowed or cloud models.
+See also: #models, #glossary
+
+## Gaming session {#gaming}
+words: game games gaming session gpu graphics card free vram start close automatic resume jobs park
+When a game starts, Lightsmith switches to the Gaming session: it frees the graphics card and sets the running job aside. When the game closes, it goes back to Normal and carries on with your jobs.
+
+- **Turn it off**: Settings, Performance, Switch to Gaming when a game starts.
+- **What it needs**: an NVIDIA card. On Linux, most games are not detected.
+- **If you chose Gaming yourself**: closing a game doesn't change it back.
+See also: #effort, #settings
 
 ## Rented GPUs {#rented}
 words: rent hire cloud gpu runpod vast lambda openrouter together api key limit spending machine left running
@@ -228,15 +297,30 @@ Rented GPUs runs a large job on a model or a graphics card you rent, by the answ
 - **Left running**: if a machine could not be stopped, it is listed in Settings, Rented GPUs, with a Stop button. Amounts shown are estimates; the service's bill is the record.
 See also: #models, #privacy
 
+## Chat heads {#heads}
+words: claude anthropic openai gpt gemini google api key cloud chat head limit spending github token company
+Chat heads are Claude, OpenAI and Gemini on your own key. Each one that is on has its own chat above your chats. They cost money, and what the chat reads goes to that company. They are off until you add a key in Settings, Models, Chat heads.
+
+- **Key**: paste it, or choose a text file that holds it. The file is read again each time the app starts. Keys stay in the locked store on this computer.
+- **Monthly limit**: each company has its own, $20 until you change it. A request that could pass it is not sent. Amounts are counted from list prices; the company's bill is the record.
+- **Ask another head**: ask in any chat, such as "ask Claude to check this". The question and the answer are also kept in that head's chat.
+- **GitHub**: a token here lets the assistant call GitHub's API for you.
+See also: #rented, #privacy
+
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.
+
+- **Teach with parents**: one model answers a set of jobs, the answers are checked, and stronger models rank the ones that passed. The result is a preference set the Forge can train on. Parents you pay for need the switch in Settings and a limit for the run.
+- **Fit a big model**: for a model made of experts that is too big for your graphics card. It shows where the experts go, tests rerouting off and on, and makes an adapter that helps the experts that stand in. The adapter and reading from the drive are switched on for each model at the bottom of the page.
+- **Rented jobs**: rents one RunPod GPU for one job: smaller files of a big model, experts cut out of one, or a chat with a model your computer can't hold. Press Check first; nothing is rented until you press Rent and run. The GPU is deleted at the end, at your limit and on Stop. If you close the app, the job goes on and Lightsmith picks it up when you open it again. In a chat, Good answer saves a lesson and Bad answer saves a test.
+- **Experts from several models** (Forge): 2 to 8 models of the same kind and size become one model that picks between them. It needs fine-tuning before use.
 
 Lab work runs on your GPU and can take hours. A tool shows its own progress, and jobs continue when you switch pages.
 See also: #find
 
 ## Tools {#tools}
-words: hands permissions folders allowed commands scripts file jobs custom tools mcp server schedules autonomy logbook sandbox
+words: hands blender 3d permissions folders allowed commands scripts file jobs custom tools mcp server schedules autonomy logbook sandbox
 Tools lists what the assistant can use on this computer: allowed folders, saved commands, custom tools and MCP servers.
 
 - **Allowed folders**: the folders the assistant may read and change.
@@ -244,7 +328,10 @@ Tools lists what the assistant can use on this computer: allowed folders, saved 
 - **File jobs**: changes the assistant made to your files, each with Undo.
 - **Custom tools**: tools the assistant made, and tool packs. They run in an isolated environment; Check sandbox confirms it still holds.
 - **MCP servers**: a new server is added switched off. Press Check, then switch it on.
+- **3D in Blender**: Install Blender add-on lets the assistant build models in a Blender window on this computer. It accepts requests from this computer only. Choose Smooth blend for one continuous surface, or Mesh for separate parts.
 - **Schedules**: jobs set to run at set times. Run schedules while Lightsmith is closed adds a scheduled task for your account only, with no administrator rights.
+- **Calendars and web services**: add them in Settings, Tools and permissions. Private links and keys are kept locked on this computer.
+- **Check a password**: in Settings, Tools and permissions. It finds out whether a password has turned up in a known breach. Only the first 5 characters of its hash are sent; the password never leaves the window.
 
 Every action is also written to the logbook.
 See also: #approvals, #routines
@@ -272,6 +359,25 @@ Plugins add optional features to Lightsmith. Each plugin appears in the navigati
 A plugin marked Not for this computer needs something this computer does not have.
 See also: #start
 
+## Files and models between devices {#mesh-files}
+words: mesh send copy file folder model transfer laptop another device receive accept offer partial resume brain copying files and brains bob-net
+Send a file, a folder or a model straight from one of your Mesh devices to another, with nothing in between.
+
+Turn on Mesh access and Send files and models in Settings, Mesh, on both devices. Then open Files between devices there, choose the device, and choose a file, a folder or a model.
+
+- **Accepting**: a card appears on the other device with the name, the size and the room left on its drive. Nothing is copied until someone presses Accept. An offer waits 10 minutes.
+- **Where it goes**: files and folders go in From other devices, in the home folder. A model joins the other models, with its card and picture reader. Nothing is overwritten: a second copy gets a name of its own.
+- **Stopping and resuming**: Stop keeps the part already copied, and Resume continues from there, also after a lost connection or a restart. The sending device keeps an offer for 3 days.
+- **Checking**: every copy is compared with the original before it gets its final name. One that differs is thrown away.
+- **Speed**: on Wi-Fi a copy stays under the Mesh speed limit, 400 Mbit/s unless you change it. A network cable has no limit. Copies wait while either device is in Gaming mode.
+
+At least 10 GB always stays free on the drive. A folder can hold up to 2000 files; zip a larger one first. Links and empty files in a folder are left out.
+
+- **The other device says it isn't taking files**: turn on Send files and models there too.
+- **It can't be reached**: check that Lightsmith is open there, and that Mesh access is on in both places.
+- **Can a model skip the download on a second computer?** Yes. Choose it under Model and press Send model.
+See also: #models, #settings, #privacy, #glossary
+
 ## Settings {#settings}
 words: preferences options configuration sections search reset defaults advanced
 Settings are grouped into sections by what they do. Each setting has one sentence that says what it does.
@@ -284,6 +390,19 @@ A change is saved at once, then read back, so what you see is what is in effect.
 
 The settings reference in Help lists every setting with its default.
 See also: #privacy, #find
+
+## Telegram, Discord and email {#connect}
+words: telegram discord bot token pairing code phone chat email account app password imap smtp moderation requests channel
+Reach Lightsmith from a chat app through a bot of your own, or let it read your email. All of it is in Settings, Connectors, and off until you switch it on.
+
+- **Telegram**: open Telegram setup, paste the token from @BotFather, then send your bot the pairing code. Only the paired account gets an answer.
+- **Discord**: open Discord setup and requests, paste your bot's token and add the channels it may answer in. A message that starts with the wake phrase is a request, and waits for your Accept unless you turn on Accept requests automatically.
+- **What others can use**: someone else's request uses only the job types you allow. It never gets your files, memory or settings.
+- **Moderation**: the bot can act on floods, word lists and links. A kick or a ban always waits for you.
+- **Email**: open Set up email and enter your address and an app password, which you make in your provider's security settings. Test reading and sending there.
+
+**The bot stays on Reconnecting**: check this computer's internet connection. **The token was refused**: make a new one and paste it.
+See also: #settings, #privacy, #tools
 
 ## Privacy {#privacy}
 words: data leaves computer offline local web search cloud send network telemetry privacy card
@@ -310,13 +429,21 @@ words: terms definitions meaning what is
 - **Model**: the AI that writes the replies, stored as a file on this computer.
 - **Default model**: the model used for chat unless a task needs another.
 - **Context**: how much of the conversation the model reads at once, in tokens.
+- **Incognito chat**: a chat that is never saved and doesn't use memory. See Incognito chats.
+- **Sum up and carry on**: replaces the older part of a long chat with a summary. See Long chats.
+- **Extended context**: a context longer than the model was trained for, such as 2M or 4M on Qwen 4. It needs much more memory and answers can be less accurate. Unproven in our lab, as we have yet to test.
 - **KV cache**: the model's working memory for the context, kept in GPU or system memory.
 - **Split model**: a model that runs across the GPUs of several Mesh devices because it does not fit on one.
 - **Inference engine**: the program that runs a model. Lightsmith uses Lamplight, built on llama.cpp.
 - **Brain**: the program behind the window that keeps chats, runs tools and starts the inference engine.
 - **Tools**: actions the assistant can take, such as reading a file or running a command.
+- **Pairing code**: a one-time code you send your bot so it knows which account is yours.
+- **App password**: a separate password your email provider makes for one app.
 - **MCP server**: a program that gives the assistant more tools, using the Model Context Protocol.
+- **Control vector**: a small file that shifts how a model answers while it runs, without changing the model. Answer without refusing uses one.
 - **Effort**: how much work the assistant does on a message. See Effort.
 - **Rental**: a model or graphics card you pay an outside service to use. See Rented GPUs.
 - **Plugin**: an optional feature from the catalog.
+- **Mesh**: your own devices running Lightsmith, linked directly over Tailscale or your home network.
+- **Picture reader**: the extra file (mmproj) that lets a model read images.
 See also: #effort, #connection

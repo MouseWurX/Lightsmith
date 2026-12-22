@@ -82,7 +82,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("together-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
-    ("moot-fix-round", "the handoff names the file the turn wrote at the real home folder"),
+    ("moot-fix-round", "Bob 4ac3ae6 trusted one fix at High; Lightsmith reviews it again (high_effort_code_is_fixed_until_the_review_is_happy)"),
     ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
     ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
     ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
@@ -99,6 +99,10 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("effort-mix","the memory the engine holds the brain with carries over from the last job and its settling"),
     ("hk-compact", "Sum up and carry on asks the housekeeping brain outside a turn (POST /api/chat/compact)"),
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
+    ("hk-run-tags", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
+    ("redo-again", "Try again changes the chat outside a turn (POST /api/chat/redo), and its note comes from the live desk"),
+    ("redo-edit", "Edit changes the chat outside a turn (POST /api/chat/redo), and its note comes from the live desk"),
+    ("guest-chat", "a guest chat is held in memory by the live desk, which also turns the memory tools away"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
     ("repo-work", "Bob leaves {{USER}} unfilled in a repository job's texts (self-work.js selfWorkParts); Lightsmith fills in the name"),
@@ -139,6 +143,20 @@ fn recordings() -> PathBuf {
     out
 }
 
+/// Bob's defaults for the More tools Lightsmith has on (self_help.rs ON_HERE), where a case doesn't say: off, and Text
+/// in images on for the two brains Bob turned it on for. The recordings were made with them.
+fn bob_more_tools(cfg: &mut Value) {
+    let sees = matches!(cfg.pointer("/models/bob").and_then(Value::as_str), Some("qwen3.8-27b" | "qwen3.8:27b"));
+    if !cfg["moreTools"].is_object() {
+        cfg["moreTools"] = serde_json::json!({});
+    }
+    for k in ["passwords", "spellCheck", "meetingNotes", "pictureText"] {
+        if cfg["moreTools"].get(k).is_none() {
+            cfg["moreTools"][k] = serde_json::json!(k == "pictureText" && sees);
+        }
+    }
+}
+
 /// A home like the recorder's: config.example.json with the case's settings, and the case's files.
 fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
@@ -149,6 +167,7 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
             c.insert(k.clone(), v.clone());
         }
     }
+    bob_more_tools(&mut cfg);
     let home = root.join("home");
     std::fs::create_dir_all(home.join("inn/bob")).unwrap();
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
@@ -303,18 +322,14 @@ const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "t
 
 /// Deliberate differences from Node, each with its reason (the second is plain_prefix below):
 ///
-/// Max with "Effort on one brain" on: Node's soloThink thinks on every request of the job (each step and the answer).
-/// The owner's rule (Dec 1) is thinking on plan and review steps only, at every Effort, so Lightsmith's Max steps and
-/// answer don't think. Such a request must equal Node's in everything but the thinking switch and the sampling preset
-/// that goes with it, and must say `enable_thinking: false`.
+/// The recordings are of Bob 4ac3ae6, before his Effort table (Dec 14 2026: solo-effort.js EFFORT_THINK), so how much a
+/// step above Low thinks differs from them. Such a request must equal Node's in everything but the thinking switch and
+/// the sampling preset that goes with it. `each_effort_level_thinks_by_its_table` checks the table itself.
 fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
     if let Some(r) = plain_prefix(case, want, got) {
         return Some(r);
     }
-    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
-    let node_thinks = want.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
-    let ours_off = got.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
-    if !(solo_max && node_thinks && ours_off) {
+    if serde_json::to_string(want).unwrap() == serde_json::to_string(got).unwrap() || turn["effort"].as_str().unwrap_or("low") == "low" && !helper_step(got) {
         return None;
     }
     let strip = |v: &Value| {
@@ -324,7 +339,13 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
         }
         serde_json::to_string(&o).unwrap()
     };
-    Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
+    Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a step differs from Node's beyond how much it thinks: {}", first_difference(want, got))) })
+}
+
+/// A helper copy's request (its job comes under "## The job"): at Low it doesn't think, where Bob 4ac3ae6 left it to the
+/// model.
+fn helper_step(body: &Value) -> bool {
+    body["messages"].as_array().is_some_and(|m| m.iter().any(|x| x["role"] == "user" && x["content"].as_str().is_some_and(|c| c.contains("## The job\n"))))
 }
 
 /// The second deliberate difference: with the loop helpers off ("Better tool calling" off: toolHelp false or loopHelpOff
@@ -483,7 +504,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { if std::env::var("LS_DEBUG").is_ok() { for x in &sent { eprintln!("SENT {} tools {}: {}", x["model"], x["tools"].as_array().map_or(0, Vec::len), x["messages"].as_array().unwrap().iter().skip(1).map(|m| format!("{}: {}", m["role"], m["content"].to_string().chars().take(160).collect::<String>())).collect::<Vec<_>>().join("\n   ")); } } return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
-                let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                let g = &without_find_files(&lightsmith_brain::agent::house::without_walk(g)).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                 // The eyes brain's request (another brain, not the chat brain) is compared as it is.
                 if qwen4 && g["model"] != "qwen4-35b-a3b" {
                     if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
@@ -493,7 +514,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
                     continue;
                 }
                 if qwen4 {
-                    qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                    qwen4_step(turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     matched += 1;
                     continue;
                 }
@@ -540,7 +561,7 @@ fn requests_match_node_byte_for_byte() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking, the steady prompt with the loop helpers off); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
+    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (how much a step thinks, the steady prompt with the loop helpers off); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
     // A live recording is thrown away; the golden files never are, even in a checkout under the temp folder.
     if dir.starts_with(std::env::temp_dir()) && dir != Path::new(HERE).join("tests/golden/prompts") {
         let _ = std::fs::remove_dir_all(&dir);
@@ -548,11 +569,10 @@ fn requests_match_node_byte_for_byte() {
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
 
-/// Owner's rule (Dec 7 2026): planning and reviewing may think, doing doesn't, and every Qwen 4 request names its
-/// reasoning_effort (one that names none thinks at Qwen 4's maximum). One step of Bob's Effort workflows as Lightsmith
-/// sends it with Qwen 4 as the main brain: where Bob's step thinks (planning, reviewing) ours says low or medium; where
-/// it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
-fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
+/// One step of Bob's Effort workflows as Lightsmith sends it with Qwen 4 as the main brain: it names a reasoning_effort
+/// Qwen 4's template knows (one that names none thinks at Qwen 4's maximum), never above what its Effort level allows,
+/// and is otherwise the step Bob sent.
+fn qwen4_step(turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
     if let Some(problem) = lightsmith_brain::agent::request::qwen4_effort_problem(ours) {
         return Err(problem);
     }
@@ -563,11 +583,15 @@ fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<
         return Err("a Qwen 4 request with chat_template_kwargs".into());
     }
     let effort = ours["reasoning_effort"].as_str().unwrap_or("");
-    let off = effort == "off";
-    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
-    let node_thinks = node.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
-    if node_thinks == off && !(solo_max && off) {
-        return Err(format!("Bob's step {} but Qwen 4 got reasoning_effort {effort}", if node_thinks { "thinks" } else { "doesn't think" }));
+    let allowed: &[&str] = match turn["effort"].as_str().unwrap_or("low") {
+        // A reply that came back empty is asked again with the brain's own thinking (loop helpers "think").
+        "low" => &["off", "low"],
+        "medium" => &["off", "low"],
+        "high" => &["low", "high"],
+        _ => &["high", "xhigh"],
+    };
+    if !allowed.contains(&effort) {
+        return Err(format!("a {} step with reasoning_effort {effort}", turn["effort"]));
     }
     let strip = |v: &Value| {
         let mut o = v.as_object().cloned().unwrap_or_default();
@@ -595,8 +619,8 @@ fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<
 }
 
 /// Every recorded case (each Effort's workflow as Bob runs it: Low, Medium, High's moot, Max, and Effort on one brain
-/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries reasoning_effort low or
-/// medium where Bob's step plans or reviews, off where it does, and is otherwise the step Bob sent.
+/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries a reasoning_effort its
+/// level allows, and is otherwise the step Bob sent.
 #[test]
 fn every_effort_step_on_qwen4_names_its_reasoning_effort() {
     let dir = Path::new(HERE).join("tests/golden/prompts");
@@ -949,6 +973,105 @@ fn a_helper_asking_the_same_thing_three_times_stops_plainly() {
     assert_eq!(sent.len(), 4, "the helper stops after its third identical call");
     assert!(sent[3].to_string().contains("(Not done again: that exact call already ran this turn. Its result: function add(a, b)"), "the second call gets the first result back");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A turn on settings of its own, with the replies and tool results given.
+fn scripted(settings: Value, text: &str, effort: &str, replies: &[Value], results: Vec<Value>, tag: &str) -> (Vec<Value>, Vec<Value>) {
+    let root = std::env::temp_dir().join(format!("ls-prompts-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (cfg, home) = home_for(&serde_json::json!({ "settings": settings }), &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let mut script = Script { replies, next: 0, results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let out = flow::replay(&env, Vec::new(), text, effort, &mut script, &mut clock).expect("the turn runs");
+    let _ = std::fs::remove_dir_all(&root);
+    out
+}
+
+fn write_call(id: &str) -> Value {
+    serde_json::json!({ "tool_calls": [{ "id": id, "name": "write_file", "arguments": { "path": "/home/sam/add.js", "content": id } }] })
+}
+fn saved(id: &str) -> Value {
+    serde_json::json!({ "role": "tool", "tool_call_id": id, "content": "Saved /home/sam/add.js." })
+}
+fn efforts(sent: &[Value]) -> Vec<String> {
+    sent.iter().map(|b| b["reasoning_effort"].as_str().unwrap_or("none").to_string()).collect()
+}
+fn on_qwen4() -> Value {
+    serde_json::json!({ "userName": "Sam", "models": { "bob": "qwen4-35b-a3b" } })
+}
+
+/// The owner's Effort table (Dec 14 2026), as the requests carry it: a job that uses a tool, at each level.
+#[test]
+fn each_effort_level_thinks_by_its_table() {
+    let ask = "Write an add function to /home/sam/add.js.";
+    let done = serde_json::json!({ "content": "I wrote add.js with an add function in it." });
+    let ok = serde_json::json!({ "content": "Looks right." });
+    let job = [write_call("call_1"), done.clone(), ok.clone()];
+    let of = |effort: &str| efforts(&scripted(on_qwen4(), ask, effort, &job, vec![saved("call_1")], &format!("table-{effort}")).0);
+    assert_eq!(of("low"), ["off", "off"]);
+    assert_eq!(of("medium"), ["low", "off"]);
+    assert_eq!(of("high"), ["high", "low", "high"], "plan, do, review");
+    assert_eq!(of("extreme"), ["xhigh", "high", "high"], "plan, do, review");
+    // "Think to plan and review, not on each step" off: the doing steps think as hard as the plan.
+    let mut every = on_qwen4();
+    every["stepThinking"] = Value::Bool(false);
+    assert_eq!(efforts(&scripted(every, ask, "high", &job, vec![saved("call_1")], "table-every").0), ["high", "high", "high"]);
+}
+
+/// Bob, Dec 14 and 15: changed code is reviewed, fixed and reviewed again until the review is happy, at High too.
+#[test]
+fn high_effort_code_is_fixed_until_the_review_is_happy() {
+    let say = |t: &str| serde_json::json!({ "content": t });
+    let replies = [
+        write_call("call_1"),
+        say("I wrote add.js with an add function in it."),
+        say("Needs fixes:\n1. It subtracts."),
+        write_call("call_2"),
+        say("It adds now."),
+        say("Needs fixes:\n1. It has no test."),
+        say("Another round: yes\nA test is missing."),
+        write_call("call_3"),
+        say("There is a test now."),
+        say("Looks right."),
+    ];
+    let (sent, msgs) = scripted(on_qwen4(), "Write an add function to /home/sam/add.js.", "high", &replies, vec![saved("call_1"), saved("call_2"), saved("call_3")], "moot-loop");
+    assert_eq!(efforts(&sent), ["high", "low", "high", "low", "low", "high", "high", "low", "low", "high"], "plan, do, review, fix, fix, review, judge, fix, fix, review");
+    let m = minutes(&msgs);
+    assert!(m.ends_with("Result: checked, nothing open."), "{m}");
+}
+
+#[test]
+fn high_effort_code_stops_when_another_round_wont_help() {
+    let say = |t: &str| serde_json::json!({ "content": t });
+    let replies = [
+        write_call("call_1"),
+        say("I wrote add.js with an add function in it."),
+        say("Needs fixes:\n1. It subtracts."),
+        write_call("call_2"),
+        say("It adds now."),
+        say("Needs fixes:\n1. The name could be longer."),
+        say("**Another round:** no\nOnly taste is left."),
+    ];
+    let (sent, msgs) = scripted(on_qwen4(), "Write an add function to /home/sam/add.js.", "high", &replies, vec![saved("call_1"), saved("call_2")], "moot-settled");
+    assert_eq!(sent.len(), 7);
+    let m = minutes(&msgs);
+    assert!(m.contains("settled: another round wouldn't help"), "{m}");
+    assert!(m.ends_with("the review's small points left are above."), "{m}");
+}
+
+/// The same review and the same fix three times over, a different way asked for in between.
+#[test]
+fn high_effort_code_stops_plainly_when_stuck() {
+    let say = |t: &str| serde_json::json!({ "content": t });
+    let bad = say("Needs fixes:\n1. It subtracts.");
+    let fix = say("I couldn't change it.");
+    let replies = [write_call("call_1"), say("I wrote add.js with an add function in it."), bad.clone(), fix.clone(), bad.clone(), say("Another round: yes"), fix.clone(), bad.clone(), fix.clone(), bad.clone(), say("never asked for")];
+    let (sent, msgs) = scripted(on_qwen4(), "Write an add function to /home/sam/add.js.", "high", &replies, vec![saved("call_1")], "moot-stuck");
+    assert_eq!(sent.len(), 10);
+    assert!(sent[8].to_string().contains("Your last round changed nothing"), "the third fix is asked for a different way");
+    let m = minutes(&msgs);
+    assert!(m.ends_with("Result: stuck, not finished. The review's points above are still open."), "{m}");
 }
 
 /// Borrow a brain set to Always: no other computer can lend yet, so the reply is worked out here (Node does the same

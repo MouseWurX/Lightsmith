@@ -302,7 +302,7 @@ impl Page for EverydayView {
 /// GET /api/everyday/spending.csv: the brain writes the file; this saves its bytes as they are.
 fn fetch_csv(base: &str) -> Result<Vec<u8>, String> {
     // A connect time limit only, never a whole-request one.
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+    let agent: ureq::Agent = lightsmith_shell::lock::agent(Some(Duration::from_secs(5)));
     let mut r = agent.get(&format!("{base}/api/everyday/spending.csv")).call().map_err(|_| "the brain can't be reached".to_string())?;
     if !r.status().is_success() {
         let v: Value = r.body_mut().read_json().unwrap_or(Value::Null);

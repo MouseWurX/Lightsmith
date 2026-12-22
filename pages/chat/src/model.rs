@@ -5,7 +5,7 @@
 // for each turn ("Show reasoning", Bob's thinking bubble), the full detail of approval cards, Effort and attachments.
 use bob_talk::chat::{Chat, Kind, Msg};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v.get(k).and_then(|x| x.as_str()).unwrap_or("") }
@@ -42,6 +42,31 @@ pub fn parse_chats(v: &Value) -> Vec<ChatInfo> {
     }).collect();
     out.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.touched.cmp(&a.touched)));
     out
+}
+
+/// A company's chat head (Claude, OpenAI or Gemini on the user's own key): its own chat, above the list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeadInfo {
+    pub session: String,
+    pub name: String,
+    /// The model it runs, or what it needs first.
+    pub detail: String,
+    /// What it costs so far this month, for the hover text.
+    pub tip: String,
+    pub ready: bool,
+}
+
+/// GET /api/chat-heads: the heads that are on, and the chats with a job running or waiting.
+pub fn parse_heads(v: &Value) -> (Vec<HeadInfo>, Vec<String>) {
+    let list = |k: &str| v[k].as_array().cloned().unwrap_or_default();
+    let heads = list("heads").iter().filter(|h| h["on"] == true).map(|h| {
+        let ready = h["ready"] == true;
+        let spent = list("services").iter().find(|x| x["id"] == h["service"]).and_then(|x| x["spent"].as_f64().map(|n| format!(" About ${n:.2} of ${} spent this month.", x["limit"]))).unwrap_or_default();
+        HeadInfo { session: s(h, "session").into(), name: s(h, "name").into(), detail: if ready { s(h, "model").into() } else { "Add its key in Settings, Chat heads".into() }, tip: format!("{}{spent}", s(h, "what")), ready }
+    }).collect();
+    let mut busy: Vec<String> = Vec::new();
+    for (k, id) in [("heads", "session"), ("mine", "id")] { busy.extend(list(k).iter().filter(|x| x["busy"] == true).map(|x| s(x, id).to_string())); }
+    (heads, busy)
 }
 
 /// The chats whose title contains every word typed (any case).
@@ -243,7 +268,7 @@ pub fn size_from(settings: &Value) -> Option<u64> {
 
 // ---------- Effort ----------
 
-/// The four Effort levels. Higher Effort runs more workflow (planning, review), never more thinking.
+/// The four Effort levels. Higher Effort runs more workflow (planning, review).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effort { Low, Medium, High, Max }
 
@@ -268,7 +293,7 @@ impl Effort {
             (Effort::Max, false) => "Like High, and for code the review model also checks the research and the plan. Slowest.",
             (Effort::Low, true) => "Answers directly, without a planning step. Fastest.",
             (Effort::Medium, true) => "Plans first, then carries out the steps.",
-            (Effort::High, true) => "Plans, carries out the steps, then reviews the work and revises it once.",
+            (Effort::High, true) => "Plans, carries out the steps, then reviews the work and improves it until the review is satisfied.",
             (Effort::Max, true) => "Plans, checks the plan, does each part on its own, then reviews the whole. Slowest.",
         }
     }
@@ -485,12 +510,17 @@ pub enum CardKind {
     Rows,
     /// Several steps for one job, each ticked (and its file rows, if any).
     Steps,
+    /// Steps only you can do, one at a time (walk_me_through).
+    Walk,
     /// Cards this page can't show in full (email sorting): answered in Bob's own window for now.
     Elsewhere,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tick { pub id: String, pub on: bool, pub blocked: bool }
+
+/// What a card says when nobody answered it in time.
+pub const LEFT: &str = "Not answered, left for later";
 
 /// What a card says once its job ended before anyone answered it.
 /// What an offer card asks (Hire it, Set it up, Use it, Switch it on, Add the folder): nothing changes until its
@@ -635,6 +665,37 @@ pub struct CardState {
     pub answer: Option<String>,
     /// When it came, to keep cards in order after a reload.
     pub at: Instant,
+    pub walk: Walk,
+}
+
+/// Where you are on a walk-through card. A key you paste stays in `text` only until it is saved.
+#[derive(Clone, Debug, Default)]
+pub struct Walk {
+    /// The step shown, from 0.
+    pub at: usize,
+    /// "Done" was pressed once on a step that can't be undone: the next press counts.
+    pub sure: bool,
+    /// What you typed on each step that asks for a value (never a key).
+    pub values: BTreeMap<u64, String>,
+    /// The keys saved from this card, by name.
+    pub saved: HashSet<String>,
+    /// What each step's command did, once run from the card.
+    pub ran: HashMap<u64, String>,
+    /// A key is being saved, or a command is running.
+    pub waiting: bool,
+    /// The line above the buttons.
+    pub msg: String,
+}
+
+/// What pressing Done on a walk-through step needs next.
+#[derive(Clone, Debug, PartialEq)]
+pub enum WalkNext {
+    /// The card moved on, or said what is missing.
+    Stay,
+    /// Every step is done: send the answer.
+    Finish,
+    /// POST /api/walk-key with this body first (see `CardState::walk_saved`).
+    SaveKey(Value),
 }
 
 fn ticks_of(rows: Option<&Value>) -> Vec<Tick> {
@@ -647,7 +708,8 @@ fn ticks_of(rows: Option<&Value>) -> Vec<Tick> {
 
 impl CardState {
     pub fn new(ev: &Value) -> Self {
-        let kind = if ev.pointer("/ask/choices").map(|c| c.is_array()).unwrap_or(false) { CardKind::Ask }
+        let kind = if ev.pointer("/walk/steps").and_then(|x| x.as_array()).is_some_and(|x| !x.is_empty()) { CardKind::Walk }
+            else if ev.pointer("/ask/choices").map(|c| c.is_array()).unwrap_or(false) { CardKind::Ask }
             else if ev.get("sort").is_some() || ev.get("items").is_some() && ev.get("together").is_none() { CardKind::Elsewhere }
             else if ev.get("together").map(|t| t.is_array()).unwrap_or(false) { CardKind::Steps }
             else if ev.get("plan").map(|p| p.is_array()).unwrap_or(false) { CardKind::Rows }
@@ -658,7 +720,7 @@ impl CardState {
             _ => vec![],
         };
         let step_rows = if kind == CardKind::Steps { ev["together"].as_array().into_iter().flatten().map(|it| ticks_of(it.get("plan"))).collect() } else { vec![] };
-        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None, at: Instant::now() }
+        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None, at: Instant::now(), walk: Walk::default() }
     }
 
     pub fn id(&self) -> &str { s(&self.ev, "id") }
@@ -666,6 +728,85 @@ impl CardState {
     /// A card that stays after its turn: a how-to to save, or an offer still to answer.
     pub fn stays(&self) -> bool { self.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) || (self.is_offer() && self.answer.is_none()) }
     pub fn is_offer(&self) -> bool { s(&self.ev, "type").starts_with("offer-") }
+
+    /// The walk-through step shown now.
+    pub fn walk_step(&self) -> &Value { &self.ev["walk"]["steps"][self.walk.at] }
+    pub fn walk_len(&self) -> usize { self.ev.pointer("/walk/steps").and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0) }
+    fn walk_n(&self) -> u64 { self.walk_step()["n"].as_u64().unwrap_or(self.walk.at as u64 + 1) }
+
+    /// Shows step `at`, with what was typed there before.
+    fn walk_to(&mut self, at: usize) {
+        self.walk.at = at;
+        self.walk.sure = false;
+        self.walk.msg.clear();
+        self.text = self.walk.values.get(&self.walk_n()).cloned().unwrap_or_default();
+    }
+
+    pub fn walk_back(&mut self) { if self.walk.at > 0 && !self.walk.waiting { self.walk_to(self.walk.at - 1); } }
+
+    fn walk_next(&mut self) -> WalkNext {
+        if self.walk.at + 1 >= self.walk_len() { return WalkNext::Finish; }
+        self.walk_to(self.walk.at + 1);
+        WalkNext::Stay
+    }
+
+    /// Done on the step shown: a step that can't be undone needs a second press, and a key is saved before the card
+    /// moves on.
+    pub fn walk_done(&mut self) -> WalkNext {
+        if self.walk.waiting { return WalkNext::Stay; }
+        let step = self.walk_step().clone();
+        if step["final"] == true && !self.walk.sure {
+            self.walk.sure = true;
+            self.walk.msg = "This can't be undone. Press Done again to confirm.".into();
+            return WalkNext::Stay;
+        }
+        let (typed, secret) = (self.text.trim().to_string(), s(&step, "secret").to_string());
+        if !secret.is_empty() {
+            if typed.is_empty() && !self.walk.saved.contains(&secret) {
+                self.walk.msg = format!("Paste {secret} first, or press Stop.");
+                return WalkNext::Stay;
+            }
+            if !typed.is_empty() {
+                self.walk.waiting = true;
+                self.walk.msg = format!("Saving {secret}.");
+                return WalkNext::SaveKey(json!({ "id": self.id(), "step": self.walk_n(), "value": typed }));
+            }
+        } else if !s(&step, "ask").is_empty() { self.walk.values.insert(self.walk_n(), typed); }
+        self.walk_next()
+    }
+
+    /// The answer of /api/walk-key: the key is dropped from the page and the card moves on, or it says what went wrong.
+    pub fn walk_saved(&mut self, r: &Result<Value, String>) -> WalkNext {
+        self.walk.waiting = false;
+        let secret = s(self.walk_step(), "secret").to_string();
+        match r {
+            Ok(v) if v["ok"] == true => { self.text.clear(); self.walk.saved.insert(secret); self.walk_next() }
+            other => {
+                let why = match other { Ok(v) => s(v, "why").to_string(), Err(e) => e.clone() };
+                self.walk.msg = format!("Couldn't save {secret}{}. Try again.", if why.is_empty() { String::new() } else { format!(": {}", why.trim_end_matches('.')) });
+                WalkNext::Stay
+            }
+        }
+    }
+
+    /// The body of POST /api/walk-run for the step shown (its Run was pressed).
+    pub fn walk_run(&mut self) -> Option<(u64, Value)> {
+        if self.walk.waiting || s(self.walk_step(), "run").is_empty() { return None; }
+        self.walk.waiting = true;
+        let n = self.walk_n();
+        self.walk.ran.insert(n, "Running.".into());
+        Some((n, json!({ "id": self.id(), "step": n })))
+    }
+
+    pub fn walk_ran(&mut self, n: u64, r: &Result<Value, String>) {
+        self.walk.waiting = false;
+        let line = match r {
+            Ok(v) if v["ok"] == true => format!("Ran: {}", clean(s(v, "result"))),
+            Ok(v) => format!("Didn't run: {}", clean(s(v, "why"))),
+            Err(e) => format!("Didn't run: {e}"),
+        };
+        self.walk.ran.insert(n, line);
+    }
 
     /// The ticked rows (Rows), or the ticked steps with their ticked rows (Steps). A step whose rows are all unticked
     /// counts as unticked.
@@ -693,6 +834,13 @@ impl CardState {
         let reason = self.text.trim();
         if let Some(choice) = how.strip_prefix("pick:") {
             return (json!({ "id": id, "allow": true, "note": choice }), format!("You chose: {}", choice));
+        }
+        // A walk-through card: how far you got and what you entered. A key is never in it.
+        if self.kind == CardKind::Walk {
+            let (all, stopped) = (self.walk_len(), how != "yes");
+            let done = if stopped { self.walk.at } else { all };
+            let note = json!({ "done": done, "stopped": stopped, "why": "", "values": self.walk.values });
+            return (json!({ "id": id, "allow": true, "note": note.to_string() }), if stopped { format!("Stopped after {done} of {all} steps") } else { format!("Did all {all} steps") });
         }
         // A how-to card: Save keeps the steps under the name typed (or the one offered); Not now drops them.
         if self.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) {
@@ -767,6 +915,8 @@ pub struct Conversation {
     pub rent_on: bool,
     /// The last reply's speed in this chat.
     pub speed: Option<Speed>,
+    /// What the assistant decided on its own on the way to an answer (by message index).
+    pub decisions: HashMap<usize, Vec<Decision>>,
     /// Jobs, the job receipt: what a job changed, ran and read, under its answer (by message index).
     pub receipts: HashMap<usize, Vec<ReceiptItem>>,
     /// A receipt line's Undo once pressed: its undo id to what the brain said.
@@ -885,16 +1035,39 @@ pub fn editor_url(editor: &str, file: &str, line: u64) -> String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MsgMeta { pub id: String, pub edited: bool, pub versions: Vec<String> }
 
+/// Something the assistant decided by itself, for you to check: the pick, the other choices, why, and how hard it is to
+/// change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Decision { pub pick: String, pub others: String, pub why: String, pub change: String }
+
+pub fn parse_decisions(v: &Value) -> Vec<Decision> {
+    let one = |d: &Value, k: &str| clean(s(d, k)).trim().to_string();
+    v.as_array().into_iter().flatten().map(|d| Decision { pick: one(d, "pick"), others: one(d, "others"), why: one(d, "why"), change: one(d, "change") }).filter(|d| !d.pick.is_empty()).collect()
+}
+
+/// Who answers in a chat (GET /api/chat-hat): the pick ("" is Automatic) and the choices as (id, name). No choices: this
+/// chat can't have one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Answers { pub hat: String, pub choices: Vec<(String, String)> }
+
+impl Answers {
+    pub fn from(v: &Value) -> Self {
+        if v["canWear"] != true { return Answers::default(); }
+        Answers { hat: s(v, "hat").into(), choices: v["choices"].as_array().into_iter().flatten().map(|c| (s(c, "id").to_string(), s(c, "label").to_string())).collect() }
+    }
+    pub fn label(&self) -> &str { self.choices.iter().find(|c| c.0 == self.hat).map(|c| c.1.as_str()).unwrap_or("Automatic") }
+}
+
 /// What the menu under a message offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MenuAct { Copy, ReadAloud, TryAgain, TryHarder, Edit, Delete, SaveTest, UndoChanges }
+pub enum MenuAct { Copy, ReadAloud, TryAgain, TryHarder, Edit, Delete, SaveTest, SaveLesson, UndoChanges }
 
 impl MenuAct {
     pub fn label(self) -> &'static str {
         match self {
             MenuAct::Copy => "Copy", MenuAct::ReadAloud => "Read aloud", MenuAct::TryAgain => "Try again",
             MenuAct::TryHarder => "Try again on High", MenuAct::Edit => "Edit", MenuAct::Delete => "Delete",
-            MenuAct::SaveTest => "Save as a test", MenuAct::UndoChanges => "Undo changes",
+            MenuAct::SaveTest => "Save as a test", MenuAct::SaveLesson => "Save as a lesson", MenuAct::UndoChanges => "Undo changes",
         }
     }
 }
@@ -917,7 +1090,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, rented: String::new(), rent_on: false, speed: None, receipts: HashMap::new(), undone: HashMap::new(), secrets: vec![], clock: None, seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, rented: String::new(), rent_on: false, speed: None, receipts: HashMap::new(), undone: HashMap::new(), secrets: vec![], decisions: HashMap::new(), clock: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -957,7 +1130,7 @@ impl Conversation {
                     if self.stuck { out.push(MenuAct::TryHarder); }
                 }
                 if self.redo_on { out.extend([MenuAct::Edit, MenuAct::Delete]); }
-                out.push(MenuAct::SaveTest);
+                out.extend([MenuAct::SaveTest, MenuAct::SaveLesson]);
             }
         }
         out
@@ -976,6 +1149,7 @@ impl Conversation {
         self.pics.clear();
         self.meta.clear();
         self.receipts.clear();
+        self.decisions.clear();
         self.fill = None;
         self.speed = None;
         self.reload = false;
@@ -1022,6 +1196,8 @@ impl Conversation {
             }
             self.push(Kind::Bob, if text.trim().is_empty() { "(Created a file.)" } else { text }, &turn);
             self.keep_meta(m);
+            let decided = parse_decisions(&m["decisions"]);
+            if !decided.is_empty() { self.decisions.insert(self.chat.msgs.len() - 1, decided); }
             if let Some(r) = m.get("receipt").map(parse_receipt).filter(|r| !r.is_empty()) { self.receipts.insert(self.chat.msgs.len() - 1, r); }
             if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
         }
@@ -1058,12 +1234,26 @@ impl Conversation {
         let t = s(ev, "type");
         match t {
             "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            // The session changed by itself (a game started or closed, or the card went quiet): one line says so.
+            "session" if !s(ev, "line").is_empty() => {
+                let line = s(ev, "line").to_string();
+                self.push(Kind::Note, &line, "");
+                return true;
+            }
             // A reminder that came due (or a routine's tap on the shoulder): a line in the open chat, as Bob adds it.
             // The window also brings it to the front (app/src/main.rs).
             "reminder" => {
                 let (title, under) = lightsmith_shell::reminder_words(ev);
                 let line = if under.is_empty() { title } else { format!("{title} ({under})") };
                 self.push(Kind::Note, &line, "");
+                return true;
+            }
+            // A check-in that found something: what needs you, in the open chat.
+            "checkin" => {
+                let items: Vec<String> = ev.get("items").and_then(|i| i.as_array()).into_iter().flatten()
+                    .map(|i| if s(i, "detail").is_empty() { s(i, "title").to_string() } else { format!("{}: {}", s(i, "title"), s(i, "detail")) }).collect();
+                if items.is_empty() { return false; }
+                self.push(Kind::Note, &format!("Check-in: {} need{} your attention. {}", if items.len() == 1 { "1 item".into() } else { format!("{} items", items.len()) }, if items.len() == 1 { "s" } else { "" }, items.join(" ")), "");
                 return true;
             }
             // Jobs, the time limit: the bar along the bottom while the job runs.
@@ -1088,7 +1278,8 @@ impl Conversation {
                 if let Some(th) = self.live_think(ev).filter(|_| !howto) {
                     th.needs += 1; th.needed = true;
                     let text = if s(ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(ev, "text") };
-                    th.row(RowKind::Wait, &format!("Waiting for your approval: {}", text));
+                    let lead = if ev.get("walk").is_some() { "Waiting for you to do" } else { "Waiting for your approval" };
+                    th.row(RowKind::Wait, &format!("{lead}: {text}"));
                 }
                 self.chat.on_event(ev);
                 return true;
@@ -1128,7 +1319,11 @@ impl Conversation {
                 let id = s(ev, "id").to_string();
                 let allowed = ev.get("allowed").and_then(|x| x.as_bool()).unwrap_or(false);
                 self.elsewhere.retain(|e| e.1 != id);
-                if let Some(c) = self.cards.get_mut(&id) { if c.answer.is_none() { c.answer = Some(if allowed { "Allowed".into() } else { "Denied".into() }); } }
+                // Nobody answered in time: not a no. The job goes on, and asks for that step again when you carry on.
+                let late = ev["unanswered"] == true;
+                if let Some(c) = self.cards.get_mut(&id) {
+                    if c.answer.is_none() { c.answer = Some(match (allowed, c.kind) { (true, _) => "Allowed", (false, CardKind::Ask | CardKind::Walk) => "No answer", _ if late => LEFT, _ => "Denied" }.into()); }
+                }
                 for th in self.thinks.values_mut().filter(|th| th.live && th.needs > 0) {
                     if let Some(r) = th.rows.iter_mut().find(|r| r.kind == RowKind::Wait && r.answered.is_none()) { r.answered = Some(allowed); th.needs -= 1; break; }
                 }
@@ -1380,7 +1575,7 @@ mod tests {
         assert_eq!(Effort::High.label(), "High · Magnus");
         assert!(Effort::Max.tip(true).starts_with("In tuning"));
         assert!(!Effort::Medium.tip(false).contains("tuning"));
-        for e in Effort::ALL { for solo in [false, true] { assert!(!e.hint(solo).to_lowercase().contains("think"), "Effort is workflow, never more thinking"); } }
+        for e in Effort::ALL { for solo in [false, true] { assert!(!e.hint(solo).to_lowercase().contains("think"), "the hints say what each level does, not how long it thinks"); } }
     }
 
     #[test]
@@ -1672,16 +1867,16 @@ mod tests {
         assert!(c.meta[&3].edited && !c.meta[&1].edited);
         assert_eq!(c.latest_answer(), Some(4));
         assert_eq!(c.menu(4, true), vec![MenuAct::Copy, MenuAct::ReadAloud], "no id: nothing to change");
-        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest], "not the latest: no Try again");
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest, MenuAct::SaveLesson], "not the latest: no Try again");
         assert_eq!(c.menu(2, true), vec![MenuAct::Copy, MenuAct::Edit, MenuAct::Delete]);
         c.chat.msgs.pop();
-        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::TryAgain, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest]);
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::TryAgain, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest, MenuAct::SaveLesson]);
         c.on_event(&json!({ "type": "stuck", "sessionId": "main" }));
         assert!(c.menu(3, false).contains(&MenuAct::TryHarder));
         c.on_event(&json!({ "type": "turn-changed", "sessionId": "main", "askId": "u1" }));
         assert!(c.menu(0, false).contains(&MenuAct::UndoChanges));
         c.redo_on = false;
-        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::SaveTest]);
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::SaveTest, MenuAct::SaveLesson]);
         c.on_event(&json!({ "type": "start", "sessionId": "main", "turnId": "t9" }));
         assert!(!c.stuck);
         assert_eq!(c.menu(0, false), vec![MenuAct::Copy], "nothing changes while a reply is written");
@@ -1793,5 +1988,32 @@ mod tests {
         c.rent_on = true;
         c.on_event(&json!({ "type": "rent", "action": "slot", "rental": "" }));
         assert!(!c.rent_on, "no rental, no switch");
+    }
+
+    #[test]
+    fn a_card_nobody_answered_is_not_a_denial_and_decisions_come_back_with_the_chat() {
+        let mut c = Conversation::new("main", true);
+        c.on_event(&json!({ "type": "start", "sessionId": "main", "turnId": "t" }));
+        for id in ["a1", "a2"] { c.on_event(&json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": id, "text": "Run it" })); }
+        c.on_event(&json!({ "type": "approval-result", "id": "a1", "allowed": false, "unanswered": true }));
+        c.on_event(&json!({ "type": "approval-result", "id": "a2", "allowed": false }));
+        assert_eq!(c.cards["a1"].answer.as_deref(), Some(LEFT));
+        assert_eq!(c.cards["a2"].answer.as_deref(), Some("Denied"));
+        c.load_history(&json!([{ "role": "user", "content": "hi" }, { "role": "assistant", "content": "Done.", "decisions": [{ "pick": "Used PNG", "others": "JPEG", "why": "", "change": "" }, { "pick": " " }] }]));
+        assert_eq!(c.decisions[&1], vec![Decision { pick: "Used PNG".into(), others: "JPEG".into(), ..Default::default() }]);
+    }
+
+    #[test]
+    fn stopping_a_walk_through_says_how_far_it_got() {
+        let mut c = CardState::new(&json!({ "id": "w", "walk": { "title": "x", "steps": [{ "n": 1, "do": "a", "ask": "Name" }, { "n": 2, "do": "b" }] } }));
+        c.text = "Sam's".into();
+        assert_eq!(c.walk_done(), WalkNext::Stay);
+        assert_eq!((c.walk.at, c.text.as_str()), (1, ""));
+        c.walk_back();
+        assert_eq!((c.walk.at, c.text.as_str()), (0, "Sam's"), "what was typed is still there");
+        c.walk_done();
+        let (b, words) = c.answer_body("no");
+        assert_eq!((words.as_str(), b["allow"] == true), ("Stopped after 1 of 2 steps", true));
+        assert!(b["note"].as_str().unwrap().contains("\"stopped\":true"));
     }
 }

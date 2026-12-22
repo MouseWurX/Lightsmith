@@ -12,7 +12,7 @@ mod look;
 use bob_talk::chat::{Chat, Kind};
 use look::Pal;
 use bob_quick::cube::Cube;
-use bob_talk::net;
+use bob_talk::{lock, net};
 use egui_software_backend::{SoftwareBackend, SoftwareBackendAppConfiguration};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use serde_json::{json, Value};
@@ -75,8 +75,12 @@ struct App {
     ask: bool,
     stick: bool,
     cube: Cube,  // the brain cube in its lantern (off unless BOB_QUICK_CUBE=1)
+    door: Option<Door>, // the passcode prompt, while the passcode lock is closed
     still: bool, // the theme's "animation off": the lantern hangs still
 }
+
+/// The passcode prompt: who can sign in, who is picked and what is typed.
+struct Door { people: Vec<lock::Person>, who: usize, code: String, note: String }
 
 impl App {
     fn new(ctx: egui::Context, o: Opts) -> Self {
@@ -107,7 +111,7 @@ impl App {
             }
             if owned { std::process::exit(0); } // Bob Light has gone (even if it was stopped without a goodbye)
         });
-        let mut app = App { bob, chat, rx, said: srx, pal, font: "system".into(), input: String::new(), note: String::new(), md: CommonMarkCache::default(), ask: o.ask, stick: true, cube, still: false };
+        let mut app = App { bob, chat, rx, said: srx, pal, font: "system".into(), input: String::new(), note: String::new(), md: CommonMarkCache::default(), ask: o.ask, stick: true, cube, door: None, still: false };
         app.load_look(&ctx_for_look);
         app
     }
@@ -120,6 +124,59 @@ impl App {
         self.still = v.get("still").and_then(|s| s.as_bool()).unwrap_or(false);
         let font = v.get("font").and_then(|f| f.as_str()).unwrap_or("system").to_string();
         if font != self.font { add_system_fonts(ctx, &font); self.font = font; }
+    }
+
+    // The passcode lock is closed: nothing of the chat is drawn, only the prompt.
+    fn show_door(&mut self, ui: &mut egui::Ui) {
+        let (pal, bob) = (self.pal, self.bob.clone());
+        let d = self.door.get_or_insert_with(|| Door { people: lock::people(&bob), who: 0, code: String::new(), note: String::new() });
+        let mut open = false;
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin::same(12))).show_inside(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(ui.available_height() * 0.25);
+                ui.label(egui::RichText::new("Lightsmith is locked").strong().size(18.0));
+                ui.add_space(8.0);
+                if d.people.len() > 1 {
+                    ui.label(egui::RichText::new("Who is signing in?").color(pal.muted).small());
+                    for (i, p) in d.people.iter().enumerate() {
+                        if ui.selectable_label(d.who == i, &p.name).clicked() { d.who = i; d.note.clear(); }
+                    }
+                    ui.add_space(8.0);
+                }
+                let asks = d.people[d.who].passcode;
+                let mut enter = false;
+                if asks {
+                    let r = ui.add(egui::TextEdit::singleline(&mut d.code).password(true).hint_text("Passcode").desired_width(220.0));
+                    enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if d.code.is_empty() { r.request_focus(); }
+                }
+                ui.add_space(8.0);
+                if (ui.add_enabled(!asks || !d.code.is_empty(), egui::Button::new("Unlock")).clicked() || enter) && (!asks || !d.code.is_empty()) {
+                    match lock::unlock(&bob, &d.people[d.who].id, &d.code) { Ok(()) => open = true, Err(e) => d.note = e }
+                    d.code.clear();
+                }
+                if !d.note.is_empty() { ui.label(egui::RichText::new(&d.note).color(pal.bad)); }
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(lock::FORGOT).color(pal.muted).small());
+            });
+        });
+        if open { self.opened(ui.ctx()); }
+    }
+
+    // Unlocked: the chat of whoever is in now, from the start.
+    fn opened(&mut self, ctx: &egui::Context) {
+        self.door = None;
+        self.input.clear();
+        self.note.clear();
+        let mut chat = Chat::new(&self.chat.session);
+        chat.connected = self.chat.connected;
+        if !self.ask {
+            if let Ok(h) = self.bob.get(&format!("/api/history?session={}", chat.session)) { chat.load_history(&h); }
+        }
+        self.chat = chat;
+        self.stick = true;
+        self.load_look(ctx);
+        ctx.request_repaint();
     }
 
     fn send(&mut self) {
@@ -166,6 +223,8 @@ impl egui_software_backend::App for App {
             }
         }
 
+        if lock::locked(&self.bob.base) { return self.show_door(ui); }
+        if self.door.is_some() { self.opened(ctx); } // switched off somewhere else
         egui::Panel::top("bar").resizable(false).frame(egui::Frame::new().fill(pal.panel).inner_margin(egui::Margin::symmetric(12, 8))).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Bob").strong().size(16.0));

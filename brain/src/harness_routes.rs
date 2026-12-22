@@ -524,14 +524,14 @@ pub fn get_quiet(b: &Brain, _c: &Call) -> Reply {
 pub fn post_guest(b: &Brain, c: &Call) -> Reply {
     let body = body(c);
     if truthy(body.get("end")) {
-        // A guest chat lives only in the chat desk's memory, which lets it go here.
-        if let (Some(d), Some(id)) = (b.agent.get(), body["end"].as_str()) {
-            d.end_guest_chat(id);
+        // A guest chat lives only in the chat desk's memory (live.rs GuestChat).
+        if let Some(d) = b.agent.get() {
+            d.forget_guest(&js::string(body.get("end")));
         }
         return Reply::ok(json!({ "ok": true }));
     }
     let cfg = b.cfg();
-    if !js::is_true(cfg.get("guestChat")) {
+    if crate::config::clean_harness("guestChat", cfg.get("guestChat")) != json!(true) {
         return Reply::err(409, "Guest chats are off. Switch them on in Settings, How Bob works, 💬 Chat extras.");
     }
     const ABC: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
@@ -600,6 +600,19 @@ mod tests {
         let t = "# Logbook\n- 10:00 | chat | hello there\n- 10:01 | settings | saved /home/me/x\r\n- 10:02 | Notes | secret\n- 10:03 | engine | up\n";
         assert_eq!(safe_log_lines(t, 40, "/home/me"), ["- 10:01 | settings | saved ~/x", "- 10:03 | engine | up"]);
         assert_eq!(safe_log_lines(t, 1, ""), ["- 10:03 | engine | up"]);
+    }
+
+    #[test]
+    fn incognito_chats_are_on_until_switched_off() {
+        let d = dir("guest");
+        let b = Brain::with_machine(crate::Home::new(d.join("config.json"), Some(d.join("home")), &json!({})), crate::config::Machine::test());
+        assert_eq!(harness_view(&b.cfg())["guestChat"], true);
+        assert_eq!(post_guest(&b, &Call::post("/api/guest", json!({ "start": true }))).status, 200);
+        // A saved off stays off.
+        assert_eq!(post_harness(&b, &Call::post("/api/harness", json!({ "patch": { "guestChat": false } }))).status, 200);
+        assert_eq!(harness_view(&b.cfg())["guestChat"], false);
+        assert_eq!(post_guest(&b, &Call::post("/api/guest", json!({ "start": true }))).status, 409);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

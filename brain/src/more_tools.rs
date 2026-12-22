@@ -7,7 +7,7 @@
 //
 // Passwords, private calendar links and service keys go only into the locked store (Brain::save_key), never into the
 // settings; with locked secrets on and no box that opens, the save is refused in words and nothing is written.
-// Not here yet, said in plain words when asked: the Settings test of a calendar and the one-time downloads (Python
+// Not here yet, said in plain words when asked: the one-time downloads (Python
 // for the sandbox, its packages, the spelling word list). The rest saves as Bob saves it.
 
 use crate::js::{self, truthy};
@@ -111,7 +111,9 @@ pub fn clean_more_tools(v: Option<&Value>) -> Value {
     for (k, _) in switches() {
         let default_on = t["defaultOn"].as_array().is_some_and(|l| l.iter().any(|d| d == k.as_str()));
         let by_brain = t["brainDefaultOn"].get(&k).is_some();
-        let v = if default_on {
+        let v = if crate::agent::self_help::ON_HERE.contains(&k.as_str()) {
+            json!(x.get(&k) != Some(&json!(false)))
+        } else if default_on {
             json!(fresh || x.get(&k) != Some(&json!(false)))
         } else if by_brain {
             x.get(&k).filter(|v| v.is_boolean()).cloned().unwrap_or(Value::Null)
@@ -212,11 +214,8 @@ fn reader_here(cfg: &Value) -> String {
 
 /// Whether a key is saved: the environment's, or one kept in Settings (keys.json; a locked one counts, unopened).
 fn key_saved(cfg: &Value, m: &crate::Machine, k: &str) -> bool {
-    if m.env(k).is_some_and(|v| !v.is_empty()) {
-        return true;
-    }
-    let f = Path::new(&js::string_or_empty(cfg.get("dataDir"))).join("keys.json");
-    js::read_json(&f).is_some_and(|j| j.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+    let data = PathBuf::from(js::string_or_empty(cfg.get("dataDir")));
+    crate::secret_box::env_key(&data, m, k).is_some() || crate::secret_box::has_key(&data, k)
 }
 
 /// moreToolsView: what the panel shows, with `extra` (note, why, test, error) laid over it.
@@ -380,8 +379,16 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
             let _ = b.save_key(&calendar_key(&js::string(Some(id))), "");
             crate::agent::calendar::forget(&js::string(Some(id)));
         }
-        if bd.get("testCalendar").is_some_and(|v| truthy(Some(v))) {
-            out.insert("test".into(), json!("Testing a calendar from Settings isn't in Lightsmith yet. Ask in chat what's on it instead."));
+        if let Some(id) = bd.get("testCalendar").filter(|v| truthy(Some(v))) {
+            let m = more_tools(&b.cfg());
+            let cal = m["calendars"].as_array().into_iter().flatten().find(|x| x["id"] == *id);
+            let keys = crate::agent::web::brain_keys(b);
+            let said = match cal.map(|x| crate::agent::calendar::test_one(x, &|n| keys(n), b.fetch.as_ref(), js::now_ms() as i64)) {
+                None => "That calendar is gone.".to_string(),
+                Some(Ok((name, n))) => format!("{name}: {n} event{} read.", if n == 1 { "" } else { "s" }),
+                Some(Err(e)) => format!("It didn't work: {e}"),
+            };
+            out.insert("test".into(), json!(said));
         }
         if let Some(a) = bd.get("addApi").filter(|v| v.is_object()) {
             let m = more_tools(&b.cfg());
@@ -472,7 +479,12 @@ mod tests {
         let m = clean_more_tools(None);
         assert_eq!(m["calculator"], true);
         assert_eq!(m["email"], false);
-        assert_eq!(m["pictureText"], Value::Null, "follows the brain until set");
+        for k in crate::agent::self_help::ON_HERE {
+            assert_eq!(m[*k], true, "{k} is on until switched off");
+            assert_eq!(clean_more_tools(Some(&json!({ *k: false })))[*k], false, "{k} stays off once switched off");
+            assert!(crate::agent::self_help::tool_on(&json!({}), k) && !crate::agent::self_help::tool_on(&json!({ "moreTools": { *k: false } }), k));
+        }
+        assert!(m["webApi"] == false && !crate::agent::self_help::tool_on(&json!({}), "webApi"), "it sends data out");
         assert_eq!((m["emailPort"].as_i64(), m["emailFolder"].as_str(), m["watchHours"].as_i64()), (Some(993), Some("INBOX"), Some(6)));
         let m = clean_more_tools(Some(&json!({ "defaultsV": 1, "calculator": false, "apis": [{ "id": "a1", "name": "Wea<ther>", "base": "https://w.example/", "header": "X Key!" }, { "name": "no address" }], "watchHours": 12 })));
         assert_eq!(m["calculator"], false, "switched off after the default stays off");

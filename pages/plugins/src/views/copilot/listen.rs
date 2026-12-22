@@ -49,7 +49,7 @@ impl Ears for SystemEars {
     }
     fn transcribe(&mut self, wav: &[u8]) -> Result<String, String> {
         // A connect time limit only, never a whole-request one.
-        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+        let agent: ureq::Agent = lightsmith_shell::lock::agent(Some(Duration::from_secs(5)));
         let mut r = agent.post(&format!("{}/api/transcribe", self.base.get())).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
             .map_err(|_| format!("Can't reach {} to hear you. Check that Lightsmith is running there.", self.base.name()))?;
         let ok = r.status().is_success();

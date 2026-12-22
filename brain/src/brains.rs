@@ -6,7 +6,7 @@
 use crate::js::{self, get, truthy};
 use crate::{Brain, Call, Machine, Reply};
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 // ---------------------------------------------------------------- presets.js
 
@@ -164,10 +164,10 @@ pub fn presets(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- cloud.js
 
-struct Provider {
+pub(crate) struct Provider {
     id: &'static str,
-    name: &'static str,
-    key: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) key: &'static str,
     page: &'static str,
     model: &'static str,
     models: &'static [&'static str],
@@ -184,14 +184,18 @@ const PROVIDERS: &[Provider] = &[
     Provider { id: "openrouter", name: "OpenRouter (many models)", key: "OPENROUTER_API_KEY", page: "https://openrouter.ai/keys", model: "", models: &[], base: "https://openrouter.ai/api/v1", anthropic: false },
 ];
 
+/// A cloud helper's service by its id.
+pub(crate) fn provider(id: &str) -> Option<&'static Provider> {
+    PROVIDERS.iter().find(|p| p.id == id)
+}
+
 fn key_name_ok(k: &str) -> bool {
     js::chars_ok(k, 3, 64, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// Whether keys.json holds a key by this name (secret-box.js savedKey, without opening it: a locked one counts).
 fn saved_key(cfg: &Value, k: &str) -> bool {
-    let f: PathBuf = Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("keys.json");
-    js::read_json_strict(&f).is_some_and(|j| j.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+    crate::secret_box::has_key(Path::new(cfg["dataDir"].as_str().unwrap_or("")), k)
 }
 
 /// cloud.js keyEnv()[k] as a yes or no: the environment first, then the locked store (BOB_KEYS narrows it for test
@@ -199,7 +203,8 @@ fn saved_key(cfg: &Value, k: &str) -> bool {
 /// have yet to test on Windows).
 pub fn key_found(cfg: &Value, m: &Machine, k: &str) -> bool {
     let mode = m.env("BOB_KEYS").unwrap_or("");
-    if mode == "store" {
+    let theirs = crate::people::current(Path::new(cfg["dataDir"].as_str().unwrap_or(""))).is_some();
+    if mode == "store" || theirs {
         return key_name_ok(k) && saved_key(cfg, k);
     }
     if m.env(k).is_some_and(|v| !v.is_empty()) {

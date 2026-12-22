@@ -22,6 +22,7 @@ pub fn way_ready(dir: &str, way: &str) -> bool {
     !dir.is_empty() && js::exists(&Path::new(dir).join("forge").join("pod").join(script))
 }
 
+const UNPROVEN: &str = "Unproven in our lab, as we have yet to test: make it once beside a plain run of the same size and compare before keeping it.";
 const WAITING: &str = "Waiting on the Forge: the recipe for this way (its script, from the Models project) is not here yet. You can write and save a plan for it now; the purchase card starts it once the Forge can run it.";
 
 fn waiting_why(way: &str) -> &'static str {
@@ -55,13 +56,19 @@ pub fn methods(table: &Value, dir: &str) -> Value {
             o.insert("ready".into(), json!(ready));
             o.insert("use".into(), json!("forge"));
             o.insert("why".into(), json!(if ready { "" } else { waiting_why(&id) }));
-            let tip = "Unproven in our lab, as we have yet to test: make it once beside a plain run of the same size and compare before keeping it.";
+            let tip = UNPROVEN;
             if let Some(Value::Array(t)) = o.get_mut("tips") {
                 if !t.iter().any(|x| x.as_str() == Some(tip)) {
                     t.push(json!(tip));
                 }
             }
         }
+        // Lightsmith's own card, last: the free way that runs here (lab_experts.rs).
+        list.push(json!({
+            "id": "experts", "title": "Experts from several models", "where": "here", "ready": true, "use": "home",
+            "what": "2 to 8 models of the same kind and size become the experts of one new model, with a small router that picks the experts for each word.",
+            "tips": ["Use fine-tunes of one parent, stored the same way (all Q4_K_M, or all full size).", "The router is untrained. Fine-tune the new model before you rely on it.", UNPROVEN]
+        }));
     }
     out
 }
@@ -284,6 +291,7 @@ mod tests {
         let dir = t.path().to_string_lossy().to_string();
         let m = methods(&table(), &dir);
         assert_eq!(m[0], table()[0], "other methods are left alone");
+        assert_eq!((m[5]["id"].clone(), m[5]["ready"].clone()), (json!("experts"), json!(true)), "the free way comes last");
         assert_eq!(m[2]["ready"], json!(true));
         assert_eq!(m[2]["why"], json!(""));
         for i in [1, 3, 4] {

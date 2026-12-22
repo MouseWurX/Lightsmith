@@ -5,8 +5,7 @@
 // Missed runs (the app was closed, the computer asleep) catch up once: the entry is due once, and after it runs the
 // next time counts from the run, so a week away gives one catch-up, not seven.
 //
-// Node's Windows Task Scheduler opt-in (installer\bob-schedule.ps1, which wakes Bob.exe) is not ported: Lightsmith's
-// program is a different one, and the route answers so.
+// While the app is closed, Windows can wake it for a due schedule (wake_task.rs, off unless switched on).
 
 use crate::config::Machine;
 use crate::everyday::{clean_when, date_parse, describe, next_after};

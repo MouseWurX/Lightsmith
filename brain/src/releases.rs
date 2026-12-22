@@ -31,8 +31,12 @@ fn computer_key(m: &Machine) -> String {
 /// engines.js brainEnginePin: the Brain Engine build this Bob names for this computer (its release and the file's
 /// checksum), on Windows and x64 Linux only.
 pub fn brain_engine_pin(m: &Machine) -> Option<(String, String)> {
+    brain_engine_pin_for(if m.platform == "win32" { "win-x64" } else if m.platform == "linux" && m.arch == "x64" { "linux-x64" } else { "" })
+}
+
+/// The same for another computer, such as a rented one ("linux-x64", "win-x64").
+pub(crate) fn brain_engine_pin_for(key: &str) -> Option<(String, String)> {
     let pins = &table()["brainEnginePin"];
-    let key = if m.platform == "win32" { "win-x64" } else if m.platform == "linux" && m.arch == "x64" { "linux-x64" } else { "" };
     let tag = pins.get("tag").filter(|t| truthy(Some(t)))?;
     let print = pins.get(key).filter(|p| !key.is_empty() && truthy(Some(p)))?;
     Some((js::string(Some(tag)), js::string(Some(print))))
@@ -106,7 +110,7 @@ pub fn asset_print(a: &Value) -> String {
 }
 
 /// Date.parse of an ISO time GitHub or a marker writes ("2026-11-02T10:11:12Z", with or without milliseconds).
-fn iso_ms(s: &str) -> f64 {
+pub(crate) fn iso_ms(s: &str) -> f64 {
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| -> Option<i64> { s.get(r).filter(|t| t.bytes().all(|c| c.is_ascii_digit())).and_then(|t| t.parse().ok()) };
     let (Some(y), Some(mo), Some(d)) = (digits(0..4), digits(5..7), digits(8..10)) else { return f64::NAN };

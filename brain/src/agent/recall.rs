@@ -200,9 +200,15 @@ pub fn tag_line(fact: &str, project: &str) -> String {
     }
 }
 
+/// memory-more.js fromTag: where a memory came from, with Memory sources on (" [from: chat id]", else "").
+pub fn from_tag(cfg: &Value, chat: &str) -> String {
+    let id = crate::chats::safe_id(chat);
+    if super::is_true(cfg, "/memorySources") && !id.is_empty() { format!(" [from: {id}]") } else { String::new() }
+}
+
 /// topics.js Topics.load: every topic (none when there's no file).
 fn topics_all(data_dir: &Path) -> Vec<Value> {
-    std::fs::read_to_string(data_dir.join("topics.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|d| d.get("topics").and_then(Value::as_array).cloned()).unwrap_or_default()
+    std::fs::read_to_string(crate::people::own_dir(data_dir).join("topics.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|d| d.get("topics").and_then(Value::as_array).cloned()).unwrap_or_default()
 }
 
 /// topics.js Topics.relevant: the 3 notes that fit best. With the message's vector `q`, a topic with a fresh vector
@@ -226,6 +232,11 @@ fn topics_relevant(topics: Vec<Value>, text: &str, q: Option<&[f64]>) -> Vec<Val
     scored.into_iter().take(3).map(|(t, _)| t).collect()
 }
 
+/// The chat's own early part, summed up, as the turn note says it.
+pub fn earlier(summary: &str) -> String {
+    format!("Earlier in this chat (summed up): {summary}")
+}
+
 /// brain-chats.js recall by words only (no embedding model).
 pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String, String>, today: &str) -> (String, String) {
     let (words, project, _) = recall_by(env, session, text, sticky, today, None);
@@ -241,7 +252,7 @@ pub fn recall(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String,
 /// vector (brain.recallVec), for the other matches of the turn.
 pub fn recall_by(env: &Env, session: &str, text: &str, sticky: &mut HashMap<String, String>, today: &str, embed: Option<Arc<super::meaning::Embed>>) -> (String, String, Option<Vec<f64>>) {
     let mut parts: Vec<String> = Vec::new();
-    let sessions = env.home.data_dir.join("sessions");
+    let sessions = crate::people::sessions_dir(&env.home.data_dir);
     // Pin messages (pins.js pinsPrompt): the pinned ones no longer in the chat's own messages.
     if !session.is_empty() {
         let pinned = pins_prompt(env, session);
@@ -251,9 +262,9 @@ pub fn recall_by(env: &Env, session: &str, text: &str, sticky: &mut HashMap<Stri
     }
     if !session.is_empty() {
         let id: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(80).collect();
-        let sum = std::fs::read_to_string(sessions.join(format!("{id}.summary.json"))).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok());
+        let sum = crate::chats::read_json_bom(&sessions.join(format!("{id}.summary.json")));
         if let Some(s) = sum.as_ref().and_then(|v| v.get("summary")).filter(|v| js::truthy(Some(v))) {
-            parts.push(format!("Earlier in this chat (summed up): {}", js::string(Some(s))));
+            parts.push(earlier(&js::string(Some(s))));
         }
     }
     let want = embed.is_some() && super::meaning::wanted(&env.cfg);
@@ -332,10 +343,10 @@ fn pins_prompt(env: &Env, session: &str) -> String {
         return String::new();
     }
     let id: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let read = |p: std::path::PathBuf| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok());
-    let sessions = env.home.data_dir.join("sessions");
+    let read = |p: std::path::PathBuf| crate::chats::read_json_bom(&p);
+    let sessions = crate::people::sessions_dir(&env.home.data_dir);
     let in_view: Vec<String> = read(sessions.join(format!("{id}.json"))).and_then(|v| v.as_array().cloned()).unwrap_or_default().iter().filter_map(|m| m.get("id").filter(|i| js::truthy(Some(i))).map(|i| js::string(Some(i)))).collect();
-    let pins = crate::chats::list_of(crate::chats::read_json_bom(&sessions.join(format!("{}.pins.json", crate::chats::safe_id(session)))));
+    let pins = crate::chats::read_pins(&sessions.join(format!("{}.pins.json", crate::chats::safe_id(session))));
     let out: Vec<&Value> = pins.iter().filter(|p| !p.get("id").is_some_and(|i| in_view.contains(&js::string(Some(i))))).collect();
     if out.is_empty() {
         return String::new();

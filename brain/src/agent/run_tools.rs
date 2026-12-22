@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
+    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "walk_me_through" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -111,9 +111,11 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("reminder: {}{time}{every}", tpl(arg(args, "action")))
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
+        "walk_me_through" => format!("walk through: {}", js::slice(&js::string_or_empty(arg(args, "title")), 80)),
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
         "hire_brain" => "offered the rented model".into(),
+        "ask_head" => format!("ask {}: {}", tpl(args.get("who")), js::slice(&js::string(arg(args, "question")), 80)),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
         "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
@@ -263,6 +265,8 @@ pub struct Ctx<'a> {
     pub emit: Option<&'a dyn Fn(Value)>,
     /// brain.notesProject: the project or topic the chat is on, for an Auto note's #tag ("" for none).
     pub notes_project: String,
+    /// The chat the tool is used in (ctx.sessionId), for a memory's [from: ...] tag. "" outside a chat.
+    pub session: String,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -284,13 +288,9 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
         "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
-        // discord-mod.js modTool: Keep order acts through the Discord bot, which Lightsmith doesn't run yet, so with no
-        // bot it answers as Bob does when his bot isn't there, and says why when the switches are on.
-        "discord_mod" => Ok(Ok(if c.env.cfg.pointer("/discord/enabled") == Some(&Value::Bool(true)) && c.env.cfg.pointer("/discord/mod/enabled") == Some(&Value::Bool(true)) {
-            "Keep order is on, but Lightsmith doesn't connect to Discord yet, so there is nothing to show or answer.".to_string()
-        } else {
-            "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string()
-        })),
+        // discord-mod.js modTool: the live desk answers through the Discord bot (bots/discord_mod.rs); where nothing runs
+        // the bot (a routine, a test) it answers as with the bot off.
+        "discord_mod" => Ok(Ok("Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order.".to_string())),
         "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
@@ -442,29 +442,35 @@ pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
 
 /// tools.js isSensitive: the app's own settings and key files always, other secret files while the secrets limit is on.
 pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
-    let data = PathBuf::from(cfg_str(env, "dataDir"));
-    if is_inside(&env.home.config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
-        return Ok(true);
+    Ok(is_sensitive_in(&env.cfg, &env.home.config_file, file))
+}
+
+/// The same with only the settings and their file, for work outside a turn (the document index).
+pub(crate) fn is_sensitive_in(cfg: &Value, config_file: &Path, file: &Path) -> bool {
+    let of = |k: &str| cfg.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let data = PathBuf::from(of("dataDir"));
+    if is_inside(config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
+        return true;
     }
     let base = file.file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default();
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
-        return Ok(true);
+        return true;
     }
     // The secrets hard limit switched off ("Keep secret files private" off): the app's own files above stay off-limits,
     // everything else is readable.
-    if !crate::hands::limit_on(&env.cfg, "secrets") {
-        return Ok(false);
+    if !crate::hands::limit_on(cfg, "secrets") {
+        return false;
     }
     const NAMES: &[&str] = &["local.properties", "keystore.properties", "google-services.json", "credentials.json", ".npmrc", ".git-credentials"];
     let secret_name = NAMES.contains(&low.as_str()) || low == ".env" || low.starts_with(".env.") || ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"].iter().any(|k| low.starts_with(k));
     let ext = file.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
     const EXT: &[&str] = &[".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".db", ".sqlite", ".sqlite3", ".kdbx"];
     if secret_name || EXT.contains(&ext.as_str()) {
-        return Ok(true);
+        return true;
     }
-    let agent = cfg_str(env, "agentDir");
-    Ok(!agent.is_empty() && is_inside(&Path::new(&agent).join("open-webui-data"), file))
+    let agent = of("agentDir");
+    !agent.is_empty() && is_inside(&Path::new(&agent).join("open-webui-data"), file)
 }
 
 /// tools.js resolveUserPath.
@@ -1040,11 +1046,6 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, Some("forget" | "remove" | "delete")) {
         return forget(c, args, forget_on);
     }
-    for (on, what) in [("/memorySources", "where each memory came from")] {
-        if super::truthy(env.cfg.pointer(on)) {
-            return unsupported(what);
-        }
-    }
     let fact = arg(args, "fact").map(|f| tpl(Some(f))).unwrap_or_default();
     if fact.is_empty() {
         return Ok(Err("Nothing to remember.".into()));
@@ -1085,7 +1086,9 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     // Expiring memories (memory-more.js untilTag): "remember this for the week" keeps the line until a day.
     let keep = arg(args, "keep").filter(|k| js::truthy(Some(k))).map(|k| tpl(Some(k))).unwrap_or_default();
     let until = super::recall::until_tag(&env.cfg, &keep, &c.today);
-    let line = format!("- {}{until}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
+    // Memory sources: the chat it came from ([from: id]).
+    let from = super::recall::from_tag(&env.cfg, &c.session);
+    let line = format!("- {}{until}{from}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");
@@ -1176,12 +1179,18 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
             if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
                 return Ok(Err(e));
             }
-            let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
+            let kept = crate::people::own_dir_of(&env.cfg).join("forgotten-memories.md");
             if let Some(d) = kept.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
             let line = format!("{} [forgotten: {}]\n", js::trim(gone), c.today);
-            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&kept).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+            // Scrambled when the memory it came from is; otherwise added to plainly, as Bob does (not one of the turn's
+            // changes, so Undo leaves the copy).
+            if crate::vault::vault_on(&env.cfg) || std::fs::read(&kept).is_ok_and(|b| crate::vault::is_sealed(&b)) {
+                let _ = crate::vault::append_text(&env.cfg, &kept, &line);
+            } else if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(&kept) {
+                let _ = std::io::Write::write_all(&mut h, line.as_bytes());
+            }
             return Ok(Ok(format!("Forgot this memory line: \"{}\". It's out of my memory now (a copy is kept in forgotten-memories.md in my own folder, in case {who} wants it back).", fact_text(gone))));
         }
         if matches.is_empty() {

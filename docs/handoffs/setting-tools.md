@@ -26,8 +26,8 @@ Bob 4ac3ae6. Before this, calling any of them stopped the turn with "not ported 
   folder and shown in the chat.
 - **make_3d_model** (model3d.js): the picture must be inside the painter folder or the inn; TRELLIS.2 runs through
   Bob's runner (bob-trellis.py, beside Bob's app) in the 3D workshop's Python, offline. Not set up: the set-up card.
-- **discord_mod**: Lightsmith doesn't run the Discord bot, so the tool answers that Keep order is off, or, when both
-  switches are on, that Lightsmith doesn't connect to Discord yet. Discord stays off by default (it sends data out).
+- **discord_mod**: answers that Keep order is off, or works on the running bot's queue (since 22 Dec 2026, see
+  [telegram-discord-accounts.md](telegram-discord-accounts.md)). Discord stays off by default (it sends data out).
 - A call to a tool in no group the job has now goes back unrun with Bob's NOT_OFFERED words instead of stopping the
   turn.
 
@@ -41,7 +41,7 @@ discord-mod-off.
 
 - workshop_run's run against a real ComfyUI is untested (the recording covers a missing workflow, ComfyUI not
   running and a missing reference).
-- **The Discord bot** (discord-mod.js engine, Discord gateway) is not ported. It sends data out, so it stays off.
+- **The Discord bot** (discord-mod.js engine, Discord gateway) was ported on 22 Dec 2026: [telegram-discord-accounts.md](telegram-discord-accounts.md).
 - A computer with no locked box (no Bob before) can't save receipts: Lightsmith never makes a box yet.
 - OpenSCAD and TRELLIS.2 runs are unit-tested with fakes only. Not yet checked in the app (needs OpenSCAD installed,
   and an NVIDIA card with the 3D workshop set up).

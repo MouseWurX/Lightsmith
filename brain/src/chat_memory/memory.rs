@@ -27,8 +27,7 @@ use crate::{chats, Brain, Call, Reply};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-const LOCKED: &str = "Bob is locked: type the passcode to open your chats and memory.";
-const MAGIC: &[u8] = b"BOBVAULT1\n";
+use crate::vault::LOCKED;
 
 fn memory_file(b: &Brain, cfg: &Value) -> PathBuf {
     match get(cfg, "memoryFile").and_then(Value::as_str).filter(|s| !s.is_empty()) {
@@ -37,24 +36,19 @@ fn memory_file(b: &Brain, cfg: &Value) -> PathBuf {
     }
 }
 
-/// vault.js vaultOn (the owner's lock; Rust answers only without people's profiles).
-fn vault_on(cfg: &Value) -> bool {
-    js::is_true(js::at(cfg, &["lock", "encrypt"])) && js::is_true(js::at(cfg, &["lock", "enabled"]))
+/// vault.js readText: Ok(None) for a file that isn't there, Err for a scrambled one no key opens.
+fn read_memory(cfg: &Value, f: &std::path::Path) -> Result<Option<String>, crate::vault::Locked> {
+    crate::vault::read_text(cfg, f)
 }
 
-/// vault.js readText: Ok(None) for a file that isn't there, Err for a scrambled one.
-fn read_memory(f: &std::path::Path) -> Result<Option<String>, ()> {
-    match std::fs::read(f) {
-        Ok(buf) if buf.starts_with(MAGIC) => Err(()),
-        Ok(buf) => Ok(Some(String::from_utf8_lossy(&buf).into_owned())),
-        Err(_) => Ok(None),
-    }
-}
-
-/// vault.js writeText for the memory file: saved whole, the change logged by `who`.
-fn write_memory(cfg: &Value, f: &std::path::Path, text: &str, who: &str) -> std::io::Result<()> {
-    let before = std::fs::read(f).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    crate::saving::save_file(f, text)?;
+/// vault.js writeText for the memory file: saved whole (scrambled while Lock my chats and memory is on), the change
+/// logged by `who`. The answer to give when it can't be: locked (401), or the file's own error (500).
+fn write_memory(cfg: &Value, f: &std::path::Path, text: &str, who: &str) -> Result<(), Reply> {
+    let before = read_memory(cfg, f).map_err(|_| Reply::err(401, LOCKED))?.unwrap_or_default();
+    crate::vault::write_text(cfg, f, text).map_err(|e| match e {
+        crate::vault::WriteErr::Locked => Reply::err(401, LOCKED),
+        crate::vault::WriteErr::Io(e) => Reply::err(500, &e.to_string()),
+    })?;
     crate::housekeeping::log_memory_change(cfg, &before, text, who, js::now_ms());
     Ok(())
 }
@@ -68,17 +62,14 @@ pub fn post_text(b: &Brain, c: &Call) -> Reply {
         return Reply::err(500, "That wasn't readable.");
     }
     let cfg = b.cfg();
-    if vault_on(&cfg) {
-        return Reply::err(401, LOCKED);
-    }
     let bd = body(c);
     let text = match bd.get("text") {
         None | Some(Value::Null) => String::new(),
         v => js::string(v),
     };
     let text = js::slice(&text, 500_000);
-    if let Err(e) = write_memory(&cfg, &memory_file(b, &cfg), &text, "you, in Settings") {
-        return Reply::err(500, &e.to_string());
+    if let Err(r) = write_memory(&cfg, &memory_file(b, &cfg), &text, "you, in Settings") {
+        return r;
     }
     log(b, "settings", "Bob's memory edited in Settings (your click)");
     Reply::ok(json!({ "ok": true }))
@@ -144,8 +135,8 @@ pub fn get_sources(b: &Brain, c: &Call) -> Reply {
     }
     let cfg = b.cfg();
     let on = cfg.get("memorySources") == Some(&json!(true));
-    let text = match read_memory(&memory_file(b, &cfg)) {
-        Err(()) => return Reply::err(401, LOCKED),
+    let text = match read_memory(&cfg, &memory_file(b, &cfg)) {
+        Err(_) => return Reply::err(401, LOCKED),
         Ok(None) => return Reply::ok(json!({ "on": on, "rows": [] })),
         Ok(Some(t)) => t,
     };
@@ -187,19 +178,16 @@ pub fn post_forget(b: &Brain, c: &Call) -> Reply {
     }
     let cfg = b.cfg();
     let f = memory_file(b, &cfg);
-    let text = match read_memory(&f) {
-        Err(()) => return Reply::err(401, LOCKED),
+    let text = match read_memory(&cfg, &f) {
+        Err(_) => return Reply::err(401, LOCKED),
         Ok(None) => return Reply::err(500, &format!("ENOENT: no such file or directory, open '{}'", f.display())),
         Ok(Some(t)) => t,
     };
     let key = if js::truthy(body(c).get("key")) { js::string(body(c).get("key")) } else { String::new() };
     let (kept, n) = forget_line(&text, &key);
     if n > 0 {
-        if vault_on(&cfg) {
-            return Reply::err(401, LOCKED);
-        }
-        if let Err(e) = write_memory(&cfg, &f, &kept, "") {
-            return Reply::err(500, &e.to_string());
+        if let Err(r) = write_memory(&cfg, &f, &kept, "") {
+            return r;
         }
         log(b, "settings", "one memory forgotten in Settings (your click)");
     }
@@ -268,7 +256,9 @@ pub fn make_digest(w: &Week) -> (String, Value, String) {
             rows.push((t.clone(), d.clone()));
         }
     }
-    crate::chats::js::sort(&mut rows, &|a, b| if a.1 < b.1 { 1.0 } else if a.1 > b.1 { -1.0 } else { 0.0 });
+    // Newest day first; chats of one day come out last to first (digest.js's comparison never says "equal").
+    rows.reverse();
+    rows.sort_by(|a, b| b.1.cmp(&a.1));
     let reminders: Vec<String> = w
         .log
         .iter()
@@ -316,12 +306,57 @@ pub fn make_digest(w: &Week) -> (String, Value, String) {
     (title, counts, parts.join("\n") + "\n")
 }
 
-/// Digest.build at `now`: this week (Monday to the coming Sunday) from Bob's own files, written to inn/digests.
-pub fn build_digest(b: &Brain, cfg: &Value, now: f64) -> Value {
-    let date = today(b, cfg, now);
+/// A YYYY-MM-DD date's day of the week, Sunday being 0.
+fn day_of_week(date: &str) -> i64 {
     let noon = crate::days::wall_ms(date[..4].parse().unwrap_or(1970), date[5..7].parse::<i64>().unwrap_or(1) - 1, date[8..10].parse().unwrap_or(1), 12, 0);
-    let dow = (noon.div_euclid(86_400_000) + 4).rem_euclid(7);
-    let sun = if dow == 0 { date.clone() } else { add_days(&date, 7 - dow) };
+    (noon.div_euclid(86_400_000) + 4).rem_euclid(7)
+}
+
+/// digest.js dueSunday: which Sunday's digest is due now, from Sunday 9 in the morning to the end of Tuesday, once a
+/// week (`last` is the Sunday already done). `date` and `hour` are the user's own.
+pub fn due_sunday(date: &str, hour: u32, last: &str) -> Option<String> {
+    let dow = day_of_week(date);
+    if dow > 2 || (dow == 0 && hour < 9) {
+        return None;
+    }
+    Some(add_days(date, -dow)).filter(|s| s != last)
+}
+
+/// Digest.check, on the housekeeper's timer: with the Sunday digest on (`weeklyDigest`), makes it when one is due,
+/// notes that Sunday in digest.json and shows it in the chat (the `digest` event). Plain code: no model is loaded.
+pub fn check_digest(b: &Brain, cfg: &Value, now: f64) -> Option<Value> {
+    if cfg.get("weeklyDigest") != Some(&Value::Bool(true)) {
+        return None;
+    }
+    let state = b.home.data_dir.join("digest.json");
+    let last = chats::read_plain_json(&state).and_then(|s| s.get("last").and_then(Value::as_str).map(str::to_string)).unwrap_or_default();
+    let zone = cfg.get("timeZone").and_then(Value::as_str).unwrap_or("");
+    let off = crate::days::zone_offset(&b.machine, zone, now as i64).unwrap_or_else(|| (b.machine.local_offset)(now as i64));
+    let hour = (now as i64 + off * 60_000).div_euclid(3_600_000).rem_euclid(24) as u32;
+    let sunday = due_sunday(&today(b, cfg, now), hour, &last)?;
+    let d = build_digest(b, cfg, now, Some(&sunday));
+    if let Some(p) = state.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let _ = std::fs::write(&state, crate::saving::compact(&json!({ "last": sunday, "at": js::num(now) })));
+    show_digest(b, &d);
+    Some(d)
+}
+
+fn show_digest(b: &Brain, d: &Value) {
+    crate::chat_writes::broadcast(b, json!({ "type": "digest", "title": d["title"], "text": d["text"], "file": d["file"], "counts": d["counts"] }));
+}
+
+/// Digest.build at `now`: the week ending on `sunday` (this week, Monday to the coming Sunday, when none is given)
+/// from the app's own files, written to inn/digests.
+pub fn build_digest(b: &Brain, cfg: &Value, now: f64, sunday: Option<&str>) -> Value {
+    let date = today(b, cfg, now);
+    let dow = day_of_week(&date);
+    let sun = match sunday {
+        Some(s) => s.to_string(),
+        None if dow == 0 => date.clone(),
+        None => add_days(&date, 7 - dow),
+    };
     let mut list: Vec<(String, String)> = vec![];
     for id in chats::chat_ids(b).iter().take(400) {
         let Ok(all) = chats::whole_chat(b, id) else { continue };
@@ -343,7 +378,7 @@ pub fn build_digest(b: &Brain, cfg: &Value, now: f64) -> Value {
     let notes: Vec<String> = std::fs::read_to_string(b.home.inn_dir.join("quick-notes.md"))
         .map(|t| t.replace("\r\n", "\n").split('\n').filter(|l| l.starts_with("- ") && l.chars().nth(2).is_some_and(|c| !js::is_js_space(c))).map(|l| l[2..].to_string()).collect())
         .unwrap_or_default();
-    let memory = read_memory(&memory_file(b, cfg)).ok().flatten().unwrap_or_default();
+    let memory = read_memory(cfg, &memory_file(b, cfg)).ok().flatten().unwrap_or_default();
     let (title, counts, text) = make_digest(&Week { sunday: &sun, chats: list, log, notes, memory: &memory });
     let file = b.home.inn_dir.join("digests").join(format!("digest-{sun}.md"));
     if let Some(d) = file.parent() {
@@ -356,7 +391,7 @@ pub fn build_digest(b: &Brain, cfg: &Value, now: f64) -> Value {
 /// POST /api/digest/now: "Make this week's digest now", shown in the chat.
 pub fn post_digest_now(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
-    let d = build_digest(b, &cfg, js::now_ms());
-    crate::chat_writes::broadcast(b, json!({ "type": "digest", "title": d["title"], "text": d["text"], "file": d["file"], "counts": d["counts"] }));
+    let d = build_digest(b, &cfg, js::now_ms(), None);
+    show_digest(b, &d);
     Reply::ok(json!({ "ok": true, "title": d["title"], "file": d["file"], "counts": d["counts"], "on": cfg.get("weeklyDigest") == Some(&json!(true)) }))
 }

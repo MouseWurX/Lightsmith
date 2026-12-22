@@ -120,20 +120,21 @@ impl Desk {
 
     /// A guest chat's messages, kept in memory only.
     pub fn guest_chat(&self, id: &str) -> Vec<Value> {
-        self.inner.guest_chats.lock().unwrap().get(id).cloned().unwrap_or_default()
+        self.guest_held(id).msgs
     }
-    /// A guest chat ended: its messages go.
+    /// A guest chat ended: its messages go. A public room's last lines stay for its next job.
     pub fn end_guest_chat(&self, id: &str) {
-        self.inner.guest_chats.lock().unwrap().remove(id);
+        if mesh_jobs::is_room_chat(id) {
+            return;
+        }
+        self.inner.guests.lock().unwrap().remove(id);
     }
     pub(super) fn keep_guest_chat(&self, id: &str, msgs: &[Value]) {
-        self.inner.guest_chats.lock().unwrap().insert(id.into(), msgs.to_vec());
+        let kept = if mesh_jobs::is_room_chat(id) { mesh_jobs::keep_lines(msgs) } else { msgs.to_vec() };
+        self.set_guest(id, super::GuestChat { msgs: kept, ..self.guest_held(id) });
     }
     pub(super) fn chat_msgs(&self, session: &str) -> Vec<Value> {
-        if crate::chats::is_guest_id(session) {
-            return self.guest_chat(session);
-        }
-        std::fs::read_to_string(self.file_of(session)).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default()
+        self.session_msgs(session).unwrap_or_default()
     }
 
     /// Messages for a chat from outside its own turn. While a job runs in that chat they wait for its end, since the
@@ -168,6 +169,17 @@ impl Desk {
         let id = new_uuid();
         let session: String = "guest-".chars().chain(random_bytes(6).iter().flat_map(|b| format!("{b:02x}").chars().collect::<Vec<_>>())).collect();
         self.keep_guest_chat(&session, &context);
+        self.queue_guest(id, session, text, effort, kind, guest, keep).0
+    }
+
+    /// A stranger's request in a public room (bots/discord.rs): a guest job in the room's own chat. `guest` is { from,
+    /// public, tools }. Answers the job's id and how many jobs are ahead of it.
+    pub fn guest(&self, session: &str, text: &str, guest: &Value) -> (String, usize) {
+        self.queue_guest(new_uuid(), session.into(), text, "low", guess_kind(text, false), guest.clone(), None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn queue_guest(&self, id: String, session: String, text: &str, effort: &str, kind: &str, guest: Value, keep: Option<Box<dyn FnOnce(String) + Send>>) -> (String, usize) {
         self.guests().expect(&id, keep);
         self.touch();
         if let Some(b) = self.beside() {
@@ -178,9 +190,10 @@ impl Desk {
         let mut st = self.inner.st.lock().unwrap();
         st.queue.push(job);
         self.save_queue(&mut st);
+        let ahead = st.queue.iter().filter(|j| j.waiting() && j.id != id).count() + usize::from(st.running.is_some());
         self.away_pass(&mut st);
         self.start_worker(&mut st);
-        id
+        (id, ahead)
     }
 
     /// Stops one job, waiting or running. A waiting one still tells whoever follows it that it is over.
@@ -216,7 +229,9 @@ impl Desk {
                 Plan { need: "chat", why: "guest", to: Some(to.unwrap_or_default()) }
             } else {
                 let later = |k: &str| j.extra.get(k).and_then(Value::as_i64).is_some_and(|t| t > now);
-                if j.extra.contains_key("noAway") || later("awayHold") || later("awayAfter") {
+                // One you hired a rented GPU for runs there.
+                let hired = j.extra.get("rentOk") == Some(&json!(true));
+                if hired || j.extra.contains_key("noAway") || later("awayHold") || later("awayAfter") {
                     continue;
                 }
                 let facts = Facts { text: &j.text, kind: &j.kind, effort: &j.effort, pictures: !j.refs.is_empty(), guest: guest_of(j) };

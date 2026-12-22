@@ -36,11 +36,10 @@ calendar-read.js) to the Rust brain, so a home with these switches on no longer 
 
 - Nothing here has been run against a real mail server or a real calendar link. Unproven in our lab, as we have
   yet to test.
-- Adding the e-mail account and adding calendars are still settings forms served by the Node routes
-  (POST /api/email-account, /api/more-tools); Lightsmith's settings page has no form for adding a calendar yet.
+- Adding the e-mail account and calendars: done 22 Dec 2026, see
+  [telegram-discord-accounts.md](telegram-discord-accounts.md).
 
 ## Next step
 
 1. A person turns on Read email with a real account and checks list, read, a move and its undo in the app.
-2. Settings form for adding calendars (file or link) in the Lightsmith settings page.
-3. Optional: an integration test in tests/live.rs for the mail lock through a fake server on a local port.
+2. Optional: an integration test in tests/live.rs for the mail lock through a fake server on a local port.

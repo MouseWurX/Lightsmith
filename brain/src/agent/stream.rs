@@ -56,6 +56,9 @@ pub struct Streamed {
     pub timings: Option<Value>,
     /// The last chunk's token counts (`usage`), when the request asked for them.
     pub usage: Option<Value>,
+    /// What a service sent beside a call and wants back with it (Gemini's thought signature, `extra_content`), by the
+    /// call's place in `calls`.
+    pub beside: Vec<(usize, Value)>,
     /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
     pub logprobs: Vec<Value>,
     /// The model's reasoning, kept apart from the answer (`delta.reasoning_content`, or `delta.reasoning` from some
@@ -95,7 +98,7 @@ pub fn repeating(text: &str) -> bool {
 }
 
 /// Keeps the tail and says whether the reply has started repeating itself.
-fn note_written(out: &mut Streamed, more: &str) -> bool {
+pub(crate) fn note_written(out: &mut Streamed, more: &str) -> bool {
     out.tail.push_str(more);
     let n = out.tail.chars().count();
     if n > REPEAT_TAIL {
@@ -303,6 +306,9 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
         let i = tc.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(calls.len());
         while calls.len() <= i {
             calls.push((None, String::new(), String::new()));
+        }
+        if let Some(x) = tc.get("extra_content").filter(|x| x.is_object()) {
+            out.beside.push((i, x.clone()));
         }
         let c = &mut calls[i];
         if let Some(id) = tc.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {

@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 398, "no setting is dropped by mistake (the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
+    assert_eq!(w.keys.len(), 408, "no setting is dropped by mistake (Check in now, People, Passcode reset, Files between devices, gameSwitch, the three company status icon switches became one Chat heads row, labCouncil, the six account and bot panels, the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -256,7 +256,7 @@ fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
         if let Some(v) = f.get("value") { let mut v = v.clone(); v["kind"] = v.get("kind").cloned().unwrap_or(json!("text")); walk(&v, kinds, key); }
         // What you read (labels, help, choices) never says Bob; the brain's own field names may.
         let mut shown = f.clone();
-        for k in ["path", "from", "keysFrom", "item", "value"] { shown.as_object_mut().unwrap().remove(k); }
+        for k in ["path", "from", "keysFrom", "rowFrom", "item", "value"] { shown.as_object_mut().unwrap().remove(k); }
         assert!(!shown.to_string().to_lowercase().contains("bob"), "{}: the form says Bob", key);
     }
     for (key, spec) in w.forms["forms"].as_object().unwrap() {
@@ -382,6 +382,19 @@ fn backup_health_and_phone_open_their_own_panels() {
 }
 
 #[test]
+fn files_between_devices_opens_its_panel() {
+    let mut w = wiring();
+    assert!(matches!(&w.action("action.meshFiles")[..], [Call::Panel(r)] if r.route == "/api/net-files"));
+    w.on_panel("view", Ok((200, json!({ "on": true, "bobs": [{ "name": "Den", "address": "100.64.0.2:7777" }], "brains": [], "inbox": [], "outbox": [] }))));
+    let Some(Panel::MeshFiles(p)) = w.panel.as_mut() else { panic!() };
+    p.path = "/home/x/a.zip".into();
+    p.send(false);
+    assert!(matches!(&w.panel_drain()[..], [Call::Panel(r)] if r.route == "/api/net-files/send"));
+    // Offered: the lists are read again, without looking for the models a second time.
+    assert!(matches!(&w.on_panel("send", Ok((200, json!({ "ok": true, "to": "Den" }))))[..], [Call::Panel(r)] if r.route == "/api/net-files?models=0"));
+}
+
+#[test]
 fn the_knowledge_library_opens_its_panel_and_follows_a_running_job() {
     let mut w = wiring();
     let calls = w.action("action.knowledgeLibrary");
@@ -445,6 +458,22 @@ fn custom_themes_are_edited_as_a_list_and_get_ids() {
     let calls = w.form_drain();
     assert!(matches!(&calls[0], Call::Post { route, body, .. } if route == "/api/settings"
         && body["style"]["custom"][0]["id"] == json!("my-ocean") && body["style"]["custom"][1]["id"] == json!("my-deep-sea")));
+}
+
+#[test]
+fn account_and_bot_rows_open_their_panels_and_closing_one_reads_the_rows_again() {
+    let mut w = wiring();
+    for (key, first) in [("action.telegram", "/api/telegram"), ("action.discord", "/api/discord"), ("action.emailAccount", "/api/email-account"), ("action.calendars", "/api/more-tools"), ("action.webServices", "/api/more-tools"), ("action.passwordCheck", "/api/settings")] {
+        assert_eq!(w.rows[key]["type"], "action", "{key} has a row");
+        let calls = w.action(key);
+        assert!(matches!(&calls[0], Call::Panel(r) if r.route == first && r.method == "GET"), "{key}");
+        let Some(Panel::Telegram(_) | Panel::Discord(_) | Panel::Email(_) | Panel::Calendars(_) | Panel::WebServices(_) | Panel::PasswordCheck(_)) = w.panel else { panic!("{key}") };
+    }
+    w.action("action.telegram");
+    let Some(Panel::Telegram(p)) = w.panel.as_mut() else { panic!() };
+    p.desk.closed = true;
+    assert!(w.panel_drain().contains(&Call::Get { route: "/api/telegram".into() }));
+    assert!(w.panel.is_none());
 }
 
 #[test]

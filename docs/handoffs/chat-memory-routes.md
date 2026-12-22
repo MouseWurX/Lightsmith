@@ -38,7 +38,6 @@ leaves (slice 17/18).
   sticky project between calls.
 - The digest lists same-day chats in file order.
 - Share takes the computer name from COMPUTERNAME or HOSTNAME.
-- Save as test does not refuse questions that are chat lessons (Bob main added that after 4ac3ae6).
 - GET /api/look (Bob main only, not in 4ac3ae6) is not ported.
 - Prompts' file picker always answers "type the file instead" (canPick false): Bob's picker was Electron's.
 - With the memory vault on, POST /api/memory/text answers 401, as Node does while locked.

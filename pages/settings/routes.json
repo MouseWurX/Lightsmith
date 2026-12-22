@@ -364,19 +364,16 @@
   },
   "TELEGRAM_TOKEN": {
    "get": "/api/telegram",
-   "post": "/api/secrets",
+   "post": "/api/telegram",
    "write": {
-    "addKey": {
-     "name": "BOB_TELEGRAM_TOKEN",
-     "value": "$v"
-    }
+    "token": "$v"
    },
    "writeOnly": {
     "get": "/api/telegram",
     "saved": "tokenFound"
    },
    "skip": "the Telegram bridge only counts a token of Telegram's format (TOKEN_RX), so the checker's test value never shows as found; a real token would connect to Telegram (network service)",
-   "note": "Bob's Telegram page has no token box: it reads BOB_TELEGRAM_TOKEN from the environment or locked secrets (Settings, Locked secrets: POST /api/secrets { addKey: { name, value } }, remove with { removeKey: name }). Never sent back; tokenFound says one is there.",
+   "note": "Saved into locked secrets as BOB_TELEGRAM_TOKEN; saving one turns the bot on. Never sent back; tokenFound says one is there.",
    "read": "tokenFound"
   },
   "email.password": {
@@ -679,7 +676,7 @@
     "windowsTask": "$v"
    },
    "skip": "adds or removes a Windows Task Scheduler entry; off Windows the brain answers 409 'The Windows task works on Windows.'",
-   "note": "public/hands.js data-hschedtask calls this. Saved as config scheduleTask only after the task was set."
+   "note": "Saved as config scheduleTask only after Windows has the task (brain/src/wake_task.rs)."
   },
   "readRoots": {
    "get": "/api/core/config",
@@ -1135,6 +1132,14 @@
     "on": "$v"
    }
   },
+  "labCouncil": {
+   "get": "/api/lab/council",
+   "read": "allowed",
+   "post": "/api/lab/council/allow",
+   "write": {
+    "on": "$v"
+   }
+  },
   "labRecheck": {
    "get": "/api/lab",
    "read": "recheck.on",
@@ -1574,6 +1579,23 @@
    },
    "note": "Partial updates: {enabled, wakeBrain, embedModel, addFolder, removeFolder, <kind>:{n, unit, mode}}."
   },
+  "action.checkinNow": {
+   "action": {
+    "post": "/api/checkins",
+    "body": {
+     "runNow": true
+    }
+   },
+   "note": "Answers the check-ins view plus ran: { needs, own, ownNote }."
+  },
+  "action.people": {
+   "skip": "opens the People panel (ui/src/people.rs)",
+   "note": "GET and POST /api/everyday/profiles; the switch is profilesOn in /api/settings."
+  },
+  "action.passcodeReset": {
+   "skip": "opens the Passcode reset panel (ui/src/lock_reset.rs)",
+   "note": "GET and POST /api/lock/reset and /api/spares."
+  },
   "action.backup": {
    "action": {
     "post": "/api/backup/save",
@@ -1598,6 +1620,12 @@
     }
    },
    "note": "Downloads the word list once (agent/spell.rs get_word_list); already there answers at once."
+  },
+  "action.chatHeads": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (Bob: Models, Cloud keys and the cube switches): GET /api/chat-heads; POST /api/chat-heads {service, key | keyFile | on | model | limit} or {github}. Turning one on is privacy-gated (428, chat-heads). Never returns keys."
   },
   "action.serverless": {
    "action": {
@@ -1780,6 +1808,42 @@
     "at": "$v"
    },
    "note": "HH:MM; anything else is saved as 09:00."
+  },
+  "action.telegram": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): GET and POST /api/telegram { token, enabled, newCode, owner, forget, approve, pictures }."
+  },
+  "action.discord": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): GET and POST /api/discord { token, enabled, channels, dmEnabled, newCode, owner, forget, mod, modAnswer, modFlag }; GET and POST /api/rooms/discord { id, ok }, { say: { where, text } }, { clear }."
+  },
+  "action.emailAccount": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): GET and POST /api/email-account { user, host, port, folder, sendHost, sendPort, password, forgetPassword, testRead, testSend }; Read email through /api/more-tools."
+  },
+  "action.calendars": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): GET and POST /api/more-tools { addCalendar, removeCalendar, testCalendar, set }."
+  },
+  "action.webServices": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): GET and POST /api/more-tools { addApi, removeApi, set }."
+  },
+  "action.passwordCheck": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (ui/src/connect_panels.rs): POST /api/hands/pwned { prefix } with the first 5 characters of the SHA-1 only; the window compares the rest."
   }
  }
 }

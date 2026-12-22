@@ -297,8 +297,10 @@ pub fn shelf(plugins_dir: &Path) -> std::sync::Arc<Shelf> {
     kept(plugins_dir.to_path_buf(), stamp(plugins_dir), || Shelf::read(plugins_dir))
 }
 
-/// Your Topics and the older part of every chat under `data_dir` (inn/bob), as a shelf. Kept until a file changes.
+/// Your Topics and the older part of every chat under `data_dir` (inn/bob, or the folder of the person who is in), as a
+/// shelf. Kept until a file changes.
 pub fn past_shelf(data_dir: &Path) -> std::sync::Arc<Shelf> {
+    let data_dir = &crate::people::own_dir(data_dir);
     let sessions = data_dir.join("sessions");
     let mut files = vec![data_dir.join("topics.json")];
     if let Ok(rd) = std::fs::read_dir(&sessions) {
@@ -548,7 +550,7 @@ mod tests {
         let words = plain["function"]["description"].as_str().unwrap();
         assert!(words.contains("TACCO for Star Citizen") && !words.contains("earlier chats"), "{words}");
         let e0 = env(json!({ "knowledgeLookup": false }));
-        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new() };
+        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new() };
         assert!(run_tools::run(&c0, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap().contains("696 SCU"));
         assert!(tools::lookup_tool(&env(json!({}))).unwrap()["function"]["description"].as_str().unwrap().contains("earlier chats"), "the switch is on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
@@ -556,7 +558,7 @@ mod tests {
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));
         let e = env(on);
-        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new() };
+        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new() };
         let a = run_tools::run(&c, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap();
         assert!(a.contains("696 SCU") && a.contains("patch 4.3"), "{a}");
         assert_eq!(run_tools::summary("lookup", &json!({ "query": "C2 cargo" })).unwrap(), "look up: C2 cargo");

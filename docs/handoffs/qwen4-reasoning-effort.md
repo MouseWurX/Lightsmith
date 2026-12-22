@@ -1,8 +1,14 @@
-# Handoff: Qwen 4 never thinks at its maximum
+# Handoff: every Qwen 4 request names its reasoning effort
 
 Ask A7 from the Models project (docs/handoffs/between-projects.md, PR 53), and the owner's rule of 7 December:
 planning may think, reviewing may think, doing doesn't, and Qwen 4 never runs at its maximum. Fixed in the Rust
 brain only; Bob is a reference and is not changed.
+
+> **Changed on 22 Dec 2026:** how much each step thinks now follows Bob's Effort table of 14 Dec, which replaces the rule
+> above (see [newer-chat-features.md](newer-chat-features.md) and "The steps of a turn" in `brain/src/agent/MAP.md`).
+> Still true: every Qwen 4 request names an effort. No longer true: `xhigh`, the plan step at Max, is the highest level
+> Qwen 4's template has (xhigh, high, low, off), so that one step does run at its maximum. A request that names no effort
+> thinks high, not at the maximum as this page first said ([word-table.md](word-table.md), 17 Dec).
 
 ## Where it stands
 
@@ -17,11 +23,12 @@ plan at Qwen 4's maximum. Lightsmith now sends an effort on every Qwen 4 request
 
 | The step | Thinking | reasoning_effort |
 |---|---|---|
-| Doing: Low's steps, steps after a tool ran, Max's steps and answer, drafts, fixes, housekeeping | off | `off` |
-| Planning or reviewing with thinking on (Effort on one brain at Medium) | on | `low` |
-| Planning or reviewing at Medium, High or Max, the moot's review | medium or high | `medium` (the cap) |
+| Low, and Medium's doing steps | off | `off` |
+| Medium's research, plan and review; High's doing steps | low | `low` |
+| High's research, plan and review; all of Max but its plan | high | `high` |
+| Max's plan | extra high | `xhigh` |
 
-`request::body` refuses a Qwen 4 request that carries no effort or one above medium, so none can go out.
+`request::body` refuses a Qwen 4 request that carries no effort, or `max`, so none can go out.
 
 ## Bob's Effort workflows
 

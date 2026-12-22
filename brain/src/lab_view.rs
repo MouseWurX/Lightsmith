@@ -531,7 +531,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
         "buildMax": t["buildMax"], "officeOk": crate::setup::find_office(&cfg, m).is_some(), "brainEngine": be, "packs": t["packs"],
         "myPacks": my_packs(&cfg), "heldOut": crate::lab_quality::held_out_view(&lab_dir(&cfg)), "pro": t["pro"], "scores": scoreboard(&cfg), "classes": t["classes"], "ladders": ladders(&cfg),
         "playMaxGB": t["playMaxGB"], "ladderSteps": t["ladder"].as_array().into_iter().flatten().map(|x| pick(x, &["type", "label"])).collect::<Vec<_>>(),
-        "hardware": hardware_line(&cfg, m), "version": crate::catalog::version_label(), "mixWays": t["mixWays"],
+        "hardware": hardware_line(&cfg, m), "version": crate::catalog::version_label(), "mixWays": crate::lab_merge::mix_ways(),
         "layerChoices": t["layerChoices"], "kept": t["kept"], "homeMaxGB": t["playMaxGB"],
         "cvector": tool(&cfg, m, "llama-cvector-generator").found, "benchHere": crate::lab_pages::find_tool(&cfg, m, "bench").0,
         "full": null, "fullDir": js::ps(&lab_models_dir(&cfg).join("full-size")), "peekLive": be,
@@ -935,7 +935,7 @@ pub fn get_plus(b: &Brain, _c: &Call) -> Reply {
     let mut safety = Map::new();
     for r in runs.iter().filter(|r| {
         let kind = js::string(Some(&or(r.get("kind"), json!("make"))));
-        r.get("state") == Some(&json!("done")) && truthy(js::at(r, &["files", "gguf"])) && ["refusals", "make", "mix", "stack", "teach"].contains(&kind.as_str())
+        r.get("state") == Some(&json!("done")) && truthy(js::at(r, &["files", "gguf"])) && ["refusals", "make", "mix", "stack", "experts", "teach"].contains(&kind.as_str())
     }) {
         let id = tpl(r.get("id"));
         let v = read_json(&dir.join("safety").join(format!("{}.json", crate::place::slug_of(&id))), Value::Null);

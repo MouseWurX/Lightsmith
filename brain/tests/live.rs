@@ -80,26 +80,24 @@ fn plain_prefix(case: &Value, w: &Value, g: &Value) -> bool {
     wm[1..] == rest[..] && others(w) == others(g)
 }
 
-/// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
-/// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
-/// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
-/// (work_on_repo). Such a request equals Node's in everything but the thinking
-/// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
+/// tests/prompts.rs `deliberate`: a step that thinks more or less than Node's equals it in everything but the thinking
+/// switch and the sampling preset that goes with it.
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
     let (Ok(w), Ok(g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
     if plain_prefix(case, &w, &g) {
         return true;
     }
+    // Effort (solo-effort.js EFFORT_THINK, Bob Dec 14 2026; the recordings are of 4ac3ae6, from before it): how much a
+    // step above Low thinks goes by its table, which tests/prompts.rs `each_effort_level_thinks_by_its_table` checks.
+    let effort = turn["effort"].as_str().unwrap_or("low") != "low";
     let off = json!({ "enable_thinking": false });
-    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
-    // A repository job's coding hat (work_on_repo): Node thinks on its every step; a step after tool results doesn't.
-    let repo_step = case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true)) && w.pointer("/messages").and_then(Value::as_array).and_then(|m| m.last()).is_some_and(|m| m["role"] == "tool");
-    // A helper copy's step after its tool results (flow.rs hat_steps, the owner's rule): Node's copy thinks on each.
-    let hat_doing = hat_step_after_tools(&w);
-    if !((solo_max || note_taker || hat_doing || repo_step) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // A helper copy's step, and a repository job's (a coding helper's): at Low they don't think, where Bob 4ac3ae6 left it
+    // to the model.
+    let helper = helper_step(&w) || case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true));
+    if !(effort || (note_taker || helper) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -112,20 +110,19 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     strip(&w) == strip(&g)
 }
 
+/// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 const REFUSED: &[(&str, &str)] = &[];
 
 /// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
 /// reasons and checks their first requests; done_loop.rs, the prompts tests and every_call_in_a_reply_runs check what
 /// Lightsmith does instead).
-const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls"];
+/// memory-locked: Bob answers a message while the chats are locked and nothing of it is kept; Lightsmith says it is
+/// locked before anything runs (a_locked_chat_is_refused_and_a_sealed_one_survives_a_turn).
+const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls", "moot-fix-round", "memory-locked"];
 
-/// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
-/// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
-fn hat_step_after_tools(w: &Value) -> bool {
-    let msgs = w["messages"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-    let job = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\n"));
-    let reviewer = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\nCheck the answer"));
-    job && !reviewer && msgs.last().is_some_and(|m| m["role"] == "tool")
+/// A helper copy's request: its job comes under "## The job" in its first message.
+fn helper_step(w: &Value) -> bool {
+    w.pointer("/messages/1/content").and_then(Value::as_str).is_some_and(|c| c.contains("## The job\n"))
 }
 
 /// Recordings where Lightsmith trims a full chat in chunks (chats::trim_chunked) where Bob cut one or two messages a
@@ -136,6 +133,10 @@ fn hat_step_after_tools(w: &Value) -> bool {
 /// Instant file search is on by default and Node has no such tool: check find_files sits right after list_folder in the
 /// request's tool list, then cut it out of the raw body (bytes elsewhere untouched) so the rest compares with Node's.
 fn without_find_files(body: &str) -> Result<String, String> {
+    let body = &match serde_json::from_str::<Value>(body) {
+        Ok(v) if body.contains("walk") => serde_json::to_string(&lightsmith_brain::agent::house::without_walk(&v)).unwrap(),
+        _ => body.to_string(),
+    };
     let key = r#",{"type":"function","function":{"name":"find_files""#;
     let Some(start) = body.find(key) else { return Ok(body.to_string()) };
     let before = &body[..start];
@@ -599,7 +600,7 @@ impl Ids {
 
 /// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
 /// words themselves are compared in the requests, so the size is left out here.
-const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand", "code-tools", "small-tools"];
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand", "code-tools", "small-tools", "ask-user"];
 
 thread_local! {
     static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -709,6 +710,10 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
             if m.get(k).is_some() {
                 m[k] = json!(0);
             }
+        }
+        // Try again and Edit keep the versions before, each with its own clock.
+        for v in m.get_mut("versions").and_then(Value::as_array_mut).into_iter().flatten() {
+            v["at"] = json!(0);
         }
         if let Some(v) = m.get("id").cloned() {
             m["id"] = ids.of(&v);
@@ -1106,6 +1111,20 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     result
 }
 
+/// Bob's defaults for the More tools Lightsmith has on (self_help.rs ON_HERE), where a case doesn't say: off, and Text
+/// in images on for the two brains Bob turned it on for. The recordings were made with them.
+fn bob_more_tools(cfg: &mut Value) {
+    let sees = matches!(cfg.pointer("/models/bob").and_then(Value::as_str), Some("qwen3.8-27b" | "qwen3.8:27b"));
+    if !cfg["moreTools"].is_object() {
+        cfg["moreTools"] = json!({});
+    }
+    for k in ["passwords", "spellCheck", "meetingNotes", "pictureText"] {
+        if cfg["moreTools"].get(k).is_none() {
+            cfg["moreTools"][k] = json!(k == "pictureText" && sees);
+        }
+    }
+}
+
 fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     let root_s = root.display().to_string();
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
@@ -1127,6 +1146,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
+    bob_more_tools(&mut cfg);
     let models = root.join("models");
     for (i, m) in cfg["models"].as_object().cloned().unwrap_or_default().values().filter_map(Value::as_str).filter(|s| !s.is_empty()).enumerate() {
         let (n, tag) = m.split_once(':').unwrap_or((m, "latest"));
@@ -1352,6 +1372,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             if let Some(refs) = turn.get("refs") {
                 body["refs"] = refs.clone();
             }
+            if let Some(again) = turn.get("redo") {
+                body["redo"] = again.clone();
+            }
             let r = desk.chat(&body);
             match r.body["turnId"].as_str() {
                 Some(t) => t.to_string(),
@@ -1364,9 +1387,17 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         };
         if let Some(r) = &reply {
             // A path in the answer (the Add it card's folder) reads with the home folder as <HOME>.
-            let r = &scrub(r, &root_s);
-            if Some(r) != turn.get("reply") {
-                return Err(format!("{name} turn {i}: answered\n  want {}\n  got  {r}", turn.get("reply").cloned().unwrap_or(Value::Null)));
+            let mut r = scrub(r, &root_s);
+            let mut want = turn.get("reply").cloned().unwrap_or(Value::Null);
+            // Try again answers with the message's own id, random on each side.
+            if turn["post"] == "/api/chat/redo" {
+                for x in [&mut r, &mut want] {
+                    assert!(x["body"]["id"].as_str().is_some_and(|s| s.len() == 8), "{x}");
+                    x["body"]["id"] = json!("<id>");
+                }
+            }
+            if r != want {
+                return Err(format!("{name} turn {i}: answered\n  want {want}\n  got  {r}"));
             }
         }
         let mut during: Vec<(Value, bool)> = turn.get("during").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|d| (d, false)).collect();
@@ -1567,7 +1598,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         n_others += got_q.len() + got_st.len() + got_n.len();
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
+        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&lightsmith_brain::agent::house::without_walk(&saved), &root_s), &mut got_rands), &mut gi));
         if CHUNK_TRIM.contains(&name) {
             let (w, g) = (rands_v(&turn["saved"], &mut want_rands).as_array().cloned().unwrap_or_default(), rands_v(&scrub(&saved, &root_s), &mut got_rands).as_array().cloned().unwrap_or_default());
             let tail = g.len().saturating_sub(w.len());
@@ -1644,7 +1675,7 @@ fn live_turns_match_node() {
     }
     files.retain(|f| !NOT_BOB.iter().any(|c| f.file_stem().is_some_and(|s| s == *c)));
     let mut failed = Vec::new();
-    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
+    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0usize);
     for f in &files {
         match run_case(f, &clock) {
             Ok((a, b, c, d)) => {
@@ -2014,6 +2045,448 @@ fn with_skip_approvals_on_a_save_outside_the_ticked_folders_goes_ahead_on_the_re
     assert_eq!((item["outside"].clone(), item["undo"].is_string()), (json!(true), true), "{item}");
     run("Save a note in your own data folder");
     assert!(!own.exists(), "Lightsmith's own data folder stays closed");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A Brain with a real desk on a scripted model: what the tests below about locked chats, guest chats and Tidy up share.
+struct Rig {
+    brain: Brain,
+    desk: Desk,
+    home: Home,
+    machine: Machine,
+    rx: std::sync::mpsc::Receiver<Value>,
+    m: Mock,
+    root: PathBuf,
+}
+
+impl Rig {
+    fn new(tag: &str, extra: Value, replies: Vec<Value>) -> Rig {
+        let root = short_temp().join(format!("ls-rig-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home_dir = root.join("home");
+        std::fs::create_dir_all(home_dir.join("inn/bob/sessions")).unwrap();
+        let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+        cfg["userName"] = json!("Sam");
+        cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+        for (k, v) in extra.as_object().unwrap() {
+            cfg[k] = v.clone();
+        }
+        let config_file = root.join("config.json");
+        std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+        let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+        let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+        let m = mock(replies, clock.clone(), 0);
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+        let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+            link,
+            now: Box::new(move || clock.load(Ordering::SeqCst)),
+            zone: "UTC".into(),
+            sessions: home.data_dir.join("sessions"),
+        });
+        let rx = desk.subscribe();
+        let brain = Brain::with_machine(home.clone(), machine.clone());
+        let _ = brain.agent.set(desk.clone());
+        lightsmith_brain::hk_brain::attach(&brain);
+        Rig { brain, desk, home, machine, rx, m, root }
+    }
+
+    fn cfg(&self) -> Value {
+        config::load(&self.home, &self.machine)
+    }
+
+    fn chat_file(&self, name: &str) -> PathBuf {
+        self.home.data_dir.join("sessions").join(name)
+    }
+
+    fn post(&self, path: &str, body: Value) -> lightsmith_brain::Reply {
+        let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+        (lightsmith_brain::find(&on, "POST", path).unwrap_or_else(|| panic!("no route {path}")).handle)(&self.brain, &Call::post(path, body))
+    }
+
+    /// One message, to its end: the answer.
+    fn say(&self, session: &str, text: &str) -> String {
+        let r = self.desk.chat(&json!({ "sessionId": session, "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().unwrap_or_else(|| panic!("a turn starts: {:?}", r.body)).to_string();
+        let mut last = String::new();
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            assert!(Instant::now() < until, "the turn ends");
+            let Ok(ev) = self.rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["turnId"] != json!(id) {
+                continue;
+            }
+            match ev["type"].as_str() {
+                Some("final") => last = ev["text"].as_str().unwrap_or("").to_string(),
+                Some("error") => panic!("the turn failed: {ev}"),
+                Some("done") => break,
+                _ => {}
+            }
+        }
+        let until = Instant::now() + Duration::from_secs(5);
+        while self.desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        last
+    }
+
+    /// Every file under the home that holds these words.
+    fn files_with(&self, words: &str) -> Vec<PathBuf> {
+        fn walk(d: &Path, words: &str, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, words, out);
+                } else if String::from_utf8_lossy(&std::fs::read(&p).unwrap_or_default()).contains(words) {
+                    out.push(p);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.root, words, &mut out);
+        out
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        lightsmith_brain::vault::set_key(&self.cfg(), None);
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// Lock my chats and memory: while no passcode was typed nothing is answered and nothing on disk changes; once it was,
+/// the chat's earlier messages reach the model, the new ones join them, and Tidy up and Sum up and carry on read the
+/// sealed files and leave them sealed.
+#[test]
+fn a_locked_chat_is_refused_and_a_sealed_one_survives_a_turn() {
+    use lightsmith_brain::vault;
+    let summed = json!({ "content": "{\"summary\": \"They planned the garden.\", \"facts\": [\"Sam grows tomatoes\"]}" });
+    let rig = Rig::new("sealed", json!({ "lock": { "enabled": true, "encrypt": true } }), vec![json!({ "content": "Beans next." }), summed]);
+    let cfg = rig.cfg();
+    let file = rig.chat_file("main.json");
+    let old: Vec<Value> = (0..12).map(|i| json!({ "role": if i % 2 == 0 { "user" } else { "assistant" }, "content": format!("Garden line {i}"), "id": format!("a{i:07}"), "at": 1_773_476_760_000_i64 + i })).collect();
+    let key = [9u8; 32];
+    std::fs::write(&file, vault::seal_with(&json!(old).to_string(), &key)).unwrap();
+    let memory = PathBuf::from(cfg["memoryFile"].as_str().unwrap());
+    std::fs::write(&memory, vault::seal_with("# Memory\n- The user likes tea (2026-03-01)\n", &key)).unwrap();
+    let before = std::fs::read(&file).unwrap();
+
+    assert_eq!(rig.desk.chat(&json!({ "sessionId": "main", "text": "What next?", "effort": "low" })).status, 401);
+    assert_eq!(rig.post("/api/chat/compact", json!({ "sessionId": "main" })).status, 401);
+    assert_eq!(rig.post("/api/hk/run", json!({})).status, 401);
+    assert_eq!(std::fs::read(&file).unwrap(), before, "locked: the chat's file is as it was");
+    assert!(rig.m.log.lock().unwrap().is_empty(), "locked: no model was asked");
+
+    vault::set_key(&cfg, Some(key));
+    assert_eq!(rig.say("main", "What next?"), "Beans next.");
+    let sent = rig.m.log.lock().unwrap()[0].clone();
+    assert!(sent.contains("Garden line 11"), "the sealed chat reaches the model");
+    let open = |f: &Path| {
+        let raw = std::fs::read(f).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+        assert!(vault::is_sealed(&raw), "{} stays sealed", f.display());
+        vault::unseal_with(&raw, Some(&key)).unwrap()
+    };
+    let now: Vec<Value> = serde_json::from_str(&open(&file)).unwrap();
+    assert_eq!(now.len(), 14, "the twelve messages from before and the two new ones");
+
+    let r = rig.post("/api/chat/compact", json!({ "sessionId": "main" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(open(&rig.chat_file("main.summary.json")).contains("They planned the garden."));
+    assert!(open(&rig.chat_file("main.older.json")).contains("Garden line 0"));
+    assert!(open(&memory).contains("Sam grows tomatoes") && open(&memory).contains("likes tea"));
+    // The Tasks list (queue.json) keeps a chat's name and each job's own words in plain text, as Bob's does.
+    let plain: Vec<PathBuf> = rig.files_with("Garden line").into_iter().filter(|f| f.file_name().is_none_or(|n| n != "queue.json")).collect();
+    assert_eq!(plain, Vec::<PathBuf>::new(), "no plain copy of the chat is left");
+    assert_eq!(rig.files_with("grows tomatoes"), Vec::<PathBuf>::new(), "nor of the memory");
+}
+
+/// A guest chat: it follows its own thread, reads no memory, can be summed up, and leaves none of its words on disk.
+/// Leaving it lets it go.
+#[test]
+fn a_guest_chat_is_summed_up_in_memory_and_leaves_nothing_on_disk() {
+    let mut replies: Vec<Value> = (0..6).map(|i| json!({ "content": format!("Zanzibar answer {i}.") })).collect();
+    replies.push(json!({ "content": "{\"summary\": \"They planned a Zanzibar trip.\", \"facts\": [\"Sam is going to Zanzibar\"]}" }));
+    replies.push(json!({ "content": "Pack light." }));
+    let rig = Rig::new("guest-sum", json!({ "guestChat": true, "aboutUser": "Sam keeps bees." }), replies);
+    let memory = PathBuf::from(rig.cfg()["memoryFile"].as_str().unwrap());
+    std::fs::write(&memory, "# Memory\n- The user likes tea (2026-03-01)\n").unwrap();
+    let id = "guest-ab12";
+    for i in 0..6 {
+        rig.say(id, &format!("Zanzibar question {i}"));
+    }
+    let asked = rig.m.log.lock().unwrap().last().unwrap().clone();
+    assert!(asked.contains("Zanzibar answer 4"), "the guest chat follows its own thread");
+    assert!(!asked.contains("likes tea") && !asked.contains("keeps bees"), "a guest chat reads no memory");
+
+    let r = rig.post("/api/chat/compact", json!({ "sessionId": id }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(rig.desk.guest_held(id).summary.contains("Zanzibar trip"));
+    assert_eq!(rig.say(id, "What should I pack?"), "Pack light.");
+    let asked = rig.m.log.lock().unwrap().last().unwrap().clone();
+    assert!(asked.contains("They planned a Zanzibar trip."), "the summary goes with the next message");
+    assert_eq!(rig.files_with("Zanzibar"), Vec::<PathBuf>::new(), "none of it is on disk");
+    assert!(!rig.chat_file("guest-ab12.json").exists());
+
+    rig.desk.forget_guest(id);
+    assert!(rig.desk.guest_held(id).msgs.is_empty() && rig.desk.guest_held(id).summary.is_empty());
+}
+
+/// Topics by meaning: a group with another name but the same meaning joins the topic there is, every topic and memory
+/// line gets a vector, and with the embedding model gone Tidy up still runs on names.
+#[test]
+fn tidy_up_matches_topics_by_meaning() {
+    let group = |name: &str| json!({ "content": json!({ "topics": [{ "existing": "", "name": name, "project": "Home", "summary": "Vegetable beds", "note": "Beans too", "open": [], "facts": [], "msgIds": ["m1u00000", "m1a00000"] }] }).to_string() });
+    for (tag, near) in [("near", true), ("names", false)] {
+        let rig = Rig::new(&format!("topics-{tag}"), json!({ "memoryRecall": true }), vec![json!({ "content": "Hi." }), group("Vegetable patch")]);
+        let chat = json!([{ "role": "user", "content": "Where do the beans go?", "id": "m1u00000", "at": 1_773_476_760_000_i64 }, { "role": "assistant", "content": "By the fence.", "id": "m1a00000", "at": 1_773_476_761_000_i64 }]);
+        std::fs::write(rig.chat_file("other.json"), chat.to_string()).unwrap();
+        let topics = json!({ "topics": [{ "id": "t1", "name": "Garden", "project": "Home", "summary": "Growing food", "note": "Tomatoes first", "open": [], "spans": [], "pics": [], "pinned": false, "edited": false, "lastSeen": 1_773_476_000_000_i64 }], "cursors": { "main": 4_102_444_800_000_i64 } });
+        std::fs::write(rig.home.data_dir.join("topics.json"), topics.to_string()).unwrap();
+        std::fs::write(rig.cfg()["memoryFile"].as_str().unwrap(), "# Memory\n- The user likes tea (2026-03-01)\n").unwrap();
+        if near {
+            *rig.brain.keeper.embed.lock().unwrap() = Some(Arc::new(|texts: &[String]| Some(texts.iter().map(|t| if t.contains("Garden") || t.contains("Vegetable") { vec![1.0, 0.1] } else { vec![0.0, 1.0] }).collect())));
+        } else {
+            *rig.brain.keeper.embed.lock().unwrap() = Some(Arc::new(|_: &[String]| None));
+        }
+        rig.say("main", "Hello");
+        assert_eq!(rig.post("/api/hk/run", json!({})).body, json!({ "started": true }));
+        let until = Instant::now() + Duration::from_secs(30);
+        while rig.rx.recv_timeout(Duration::from_millis(50)).map(|e| e["type"] != "tidy-done").unwrap_or(true) {
+            assert!(Instant::now() < until, "{tag}: Tidy up ends");
+        }
+        let kept = read(&rig.home.data_dir.join("topics.json"));
+        let list = kept["topics"].as_array().unwrap();
+        if near {
+            assert_eq!(list.len(), 1, "the same meaning is the same topic: {kept}");
+            assert_eq!((&list[0]["id"], &list[0]["note"]), (&json!("t1"), &json!("Beans too")));
+            assert!(list[0]["vec"].is_array(), "{kept}");
+        } else {
+            assert_eq!(list.len(), 2, "with no embedding model only names count: {kept}");
+        }
+    }
+}
+
+/// A brain of its own for one scripted chat: what the tests below share.
+struct Bench {
+    root: PathBuf,
+    home: Home,
+    home_dir: PathBuf,
+    desk: Desk,
+    model: Mock,
+}
+
+impl Bench {
+    fn new(tag: &str, settings: Value, replies: Vec<Value>) -> Bench {
+        let root = short_temp().join(format!("ls-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home_dir = root.join("home");
+        std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+        let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+        cfg["userName"] = json!("Sam");
+        cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+        for (k, v) in settings.as_object().unwrap() {
+            cfg[k.as_str()] = v.clone();
+        }
+        let config_file = root.join("config.json");
+        std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+        let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+        let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+        let model = mock(replies, clock.clone(), 0);
+        let link = Arc::new(FakeLink { port: model.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+        let (h2, hd) = (home.clone(), home_dir.display().to_string());
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: config::load(&h2, &machine), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(machine.clone()) })),
+            link,
+            now: Box::new(move || clock.load(Ordering::SeqCst)),
+            zone: "UTC".into(),
+            sessions: home.data_dir.join("sessions"),
+        });
+        Bench { root, home, home_dir, desk, model }
+    }
+
+    /// One turn to its end. `card` answers each card (the body of POST /api/approve without the id), or leaves it.
+    fn turn(&self, text: &str, card: impl Fn(&Value) -> Option<Value>) -> Vec<Value> {
+        self.turn_in("main", text, card)
+    }
+
+    fn turn_in(&self, chat: &str, text: &str, card: impl Fn(&Value) -> Option<Value>) -> Vec<Value> {
+        let rx = self.desk.subscribe();
+        let r = self.desk.chat(&json!({ "sessionId": chat, "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+        let (mut seen, mut done) = (Vec::new(), false);
+        let until = Instant::now() + Duration::from_secs(60);
+        while !done && Instant::now() < until {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["type"] == "approval" {
+                if let Some(mut a) = card(&ev) {
+                    a["id"] = ev["id"].clone();
+                    self.desk.approve(&a);
+                }
+            }
+            done = ev["type"] == "done" && ev["turnId"] == json!(id);
+            seen.push(ev);
+        }
+        assert!(done, "the turn ends: {seen:?}");
+        let until = Instant::now() + Duration::from_secs(5);
+        while self.desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        seen
+    }
+
+    fn requests(&self) -> Vec<String> {
+        self.model.log.lock().unwrap().clone()
+    }
+
+    fn saved(&self) -> Vec<Value> {
+        read(&self.home.data_dir.join("sessions/main.json")).as_array().cloned().unwrap()
+    }
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn asks(name: &str, args: Value) -> Value {
+    json!({ "tool_calls": [{ "id": format!("call_{name}"), "name": name, "arguments": args }] })
+}
+
+fn of_type<'a>(seen: &'a [Value], t: &str) -> Vec<&'a Value> {
+    seen.iter().filter(|e| e["type"] == t).collect()
+}
+
+/// chat-hats.js: with a specialist picked for the chat, the message goes straight to it, with no front desk first.
+#[test]
+fn a_chat_with_its_own_specialist_goes_straight_to_it() {
+    let b = Bench::new("hat", json!({}), vec![json!({ "content": "Use a set: it drops doubles." })]);
+    std::fs::create_dir_all(&b.home.data_dir).unwrap();
+    std::fs::write(b.home.data_dir.join("chat-hats.json"), r#"{"main":"tinker"}"#).unwrap();
+    let seen = b.turn("How do I drop doubles from a list?", |_| None);
+    let log = b.requests();
+    assert_eq!(log.len(), 1, "one request, straight to the specialist");
+    assert!(log[0].contains("## The job") && log[0].contains("How do I drop doubles from a list?") && !log[0].contains("ask_specialist"), "{}", &log[0][..400]);
+    assert_eq!(of_type(&seen, "final").last().unwrap()["text"], "Use a set: it drops doubles.");
+    assert_eq!(b.saved().last().unwrap()["content"], "Use a set: it drops doubles.");
+}
+
+/// decisions.js and card timeouts: nobody answers, the job goes on without that step, the same step isn't asked twice,
+/// and the job then waits with a note for Carry on.
+#[test]
+fn a_card_nobody_answers_leaves_its_step_and_the_job_goes_on() {
+    // Saving a memory after reading a file (outside text) asks first.
+    let keep = || asks("remember", json!({ "fact": "Sam plants the tomatoes around May 20." }));
+    let last = json!({ "content": "It says to plant after the last frost.\nDecision: plain text | Markdown | it opens anywhere | easy to change" });
+    let b = Bench::new("left", json!({}), vec![asks("read_file", json!({ "path": "plan.md" })), keep(), keep(), last]);
+    std::fs::write(b.home_dir.join("inn/plan.md"), "Plant the tomatoes after the last frost, around May 20.").unwrap();
+    b.desk.set_card_wait(Duration::from_millis(300));
+    let seen = b.turn("What does plan.md say? Keep the gist in mind.", |_| None);
+    assert_eq!(of_type(&seen, "approval").len(), 1, "one card, not two: {seen:?}");
+    assert_eq!(of_type(&seen, "approval-result")[0]["unanswered"], true);
+    let log = b.requests().join("\n");
+    assert!(log.contains("nobody answered the card in time (Sam didn't say no)"), "the model hears it isn't a no");
+    assert!(!std::fs::read_to_string(b.home_dir.join("inn/bob-memory.md")).unwrap_or_default().contains("tomatoes"), "and nothing was saved");
+    let said = of_type(&seen, "announce").iter().map(|e| e["text"].to_string()).collect::<String>();
+    assert!(said.contains("OK"), "the chat says a step is left: {said}");
+    // The decision sits under the answer and in the log for review.
+    assert_eq!(b.saved().last().unwrap()["decisions"][0]["pick"], "plain text");
+    let kept = std::fs::read_to_string(b.home.data_dir.join("decisions.jsonl")).unwrap();
+    assert!(kept.contains("\"pick\":\"plain text\"") && kept.contains("\"chat\":\"main\""), "{kept}");
+    let job = b.desk.queue_view().as_array().into_iter().flatten().find(|j| j["state"] == "interrupted").cloned();
+    assert!(job.is_some(), "the job waits in Tasks: {}", b.desk.queue_view());
+}
+
+/// walk.js: the card takes the person through the steps, and a key typed there never reaches the model.
+#[test]
+fn a_walk_through_card_tells_the_model_what_was_done_and_never_a_key() {
+    let steps = json!({ "title": "Get a key", "steps": [{ "do": "Make a key", "secret": "HF_TOKEN" }, { "do": "Pick a name", "ask": "Name" }] });
+    let b = Bench::new("walk", json!({}), vec![asks("walk_me_through", steps), json!({ "content": "Great question! Everything is set up." })]);
+    let seen = b.turn("Walk me through getting an API key", |ev| {
+        assert_eq!(ev["walk"]["steps"].as_array().map(Vec::len), Some(2));
+        Some(json!({ "allow": true, "note": r#"{"done":2,"stopped":false,"values":{"1":"hf_secret","2":"Lamp"}}"# }))
+    });
+    assert_eq!(of_type(&seen, "approval").len(), 1);
+    let log = b.requests().join("\n");
+    assert!(log.contains("Sam did all 2 steps.") && log.contains("they entered: Lamp"), "the model hears what was done");
+    assert!(!log.contains("hf_secret") && !seen.iter().any(|e| e.to_string().contains("hf_secret")), "the key goes nowhere");
+    // plain-reply.js: the opener is gone from what is shown and from the saved chat.
+    assert_eq!(of_type(&seen, "final").last().unwrap()["text"], "Everything is set up.");
+    assert_eq!(b.saved().last().unwrap()["content"], "Everything is set up.");
+}
+
+/// Nothing is kept from a guest chat: no decision in the log, and no job left waiting in Tasks.
+#[test]
+fn a_guest_chat_leaves_no_decision_and_no_waiting_job() {
+    let b = Bench::new("guest", json!({}), vec![
+        asks("read_file", json!({ "path": "plan.md" })),
+        asks("remember", json!({ "fact": "Sam plants the tomatoes around May 20." })),
+        json!({ "content": "It says May 20.\nDecision: plain text | Markdown | it opens anywhere | easy to change" }),
+    ]);
+    std::fs::write(b.home_dir.join("inn/plan.md"), "Plant the tomatoes around May 20.").unwrap();
+    b.desk.set_card_wait(Duration::from_millis(300));
+    let seen = b.turn_in("guest-ab12", "What does plan.md say? Keep the gist in mind.", |_| None);
+    assert_eq!(of_type(&seen, "decisions").len(), 1, "the window still lists it while the chat is open");
+    assert!(!b.home.data_dir.join("decisions.jsonl").exists());
+    assert!(!b.desk.queue_view().as_array().into_iter().flatten().any(|j| j["state"] == "interrupted"));
+}
+
+/// Bob's Dec 6 game switch: a job running when a game starts is put aside, not cancelled. It waits in Tasks, tagged,
+/// while Gaming is on, and carries on by itself once Normal is back.
+#[test]
+fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
+    let root = short_temp().join(format!("ls-aside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-12-22T09:26:00Z")));
+    let m = mock(vec![json!({ "content": "One two three four five six seven eight." }), json!({ "content": "All done." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+    let (h2, m2, hd, c2) = (home.clone(), machine.clone(), home_dir.display().to_string(), clock.clone());
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let pick = |id: &str| config::Settings::open(&home, &machine).save(&json!({ "session": id, "sessionBy": "bob" })).unwrap();
+    let job = || desk.queue_view()[0].clone();
+    let rx = desk.subscribe();
+    desk.chat(&json!({ "sessionId": "main", "text": "Tell me a story about a ship", "effort": "low" }));
+    // The game starts as the turn does, before the model answers.
+    let until = Instant::now() + Duration::from_secs(30);
+    while !rx.recv_timeout(Duration::from_millis(50)).is_ok_and(|ev| ev["type"] == "start") {
+        assert!(Instant::now() < until, "the turn starts");
+    }
+    pick("light");
+    desk.put_aside();
+    desk.wait_for_turns(Duration::from_secs(8));
+    let j = job();
+    assert_eq!((j["state"].clone(), j["pickUp"].clone(), j["gaming"]["tag"].clone()), (json!("waiting"), json!(true), json!("Waiting: Gaming is on")), "{j}");
+    assert!(desk.waits_on_gaming(&config::load(&home, &machine)));
+    std::thread::sleep(Duration::from_millis(200));
+    desk.session_switched();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(job()["state"], "waiting", "it keeps waiting while Gaming is on");
+    pick("normal");
+    desk.session_switched();
+    let until = Instant::now() + Duration::from_secs(30);
+    while job()["state"] != "done" && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(job()["state"], "done", "{}", job());
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
 }

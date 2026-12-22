@@ -568,10 +568,17 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
-    let cfg = load_full(home, m).0;
+    let mut cfg = load_full(home, m).0;
+    // The person who is in (Switch user): their chats, memory and e-mail account in place of the owner's.
+    crate::people::overlay(&mut cfg);
     // Lock my chats and memory: a chat or the memory file first saved while the lock is on is saved locked.
     crate::vault::note(&cfg);
     cfg
+}
+
+/// The owner's own settings, whoever is signed in (the passcode reset goes to the owner's account).
+pub fn load_owner(home: &Home, m: &Machine) -> Value {
+    load_full(home, m).0
 }
 
 /// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
@@ -864,11 +871,11 @@ impl Settings {
 /// key itself is never read: a locked one counts as there.
 pub fn key_saved(cfg: &Value, m: &Machine, name: &str) -> bool {
     // An environment key wins when it is set at all, even to spaces (secret-box.js keyValue).
-    if let Some(v) = m.env(name).filter(|v| !v.is_empty()) {
-        return !trim(v).is_empty();
+    let data = Path::new(get(cfg, "dataDir").and_then(Value::as_str).unwrap_or(""));
+    if let Some(v) = crate::secret_box::env_key(data, m, name) {
+        return !trim(&v).is_empty();
     }
-    let file = Path::new(get(cfg, "dataDir").and_then(Value::as_str).unwrap_or("")).join("keys.json");
-    js::read_json(&file).and_then(|k| k.get(name).and_then(Value::as_str).map(|s| !trim(s).is_empty())).unwrap_or(false)
+    crate::secret_box::has_key(data, name)
 }
 
 // ---------------------------------------------------------------- item 234: kinds
@@ -1331,7 +1338,7 @@ pub fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "reviewServer"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "reviewServer", "labCouncil", "headLimits", "cloudKeyFiles", "gameSwitch", "gamingBrainFor"];
 
 /// review-server.js cleanReviewServer: { url, model, name } for a reviewer on another computer, or null. A bare
 /// address gets http:// and /v1; any other scheme is refused.
@@ -1430,7 +1437,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         let mut o = Map::new();
         for k in ["normal", "art", "coding", "office", "deep", "light"] {
             if let Some(x) = get(&sc, k) {
-                o.insert(k.into(), if js::num_in(Some(x), &[8192.0, 16384.0, 32768.0, 65536.0, 131072.0, 262144.0]) { x.clone() } else { Value::Null });
+                o.insert(k.into(), if crate::place::CTX_CHOICES.iter().any(|c| x.as_f64() == Some(*c as f64)) { x.clone() } else { Value::Null });
             }
         }
         Value::Object(o)
@@ -1470,7 +1477,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     for k in ["oneBrain", "useOllama", "allTools", "memoryRecall", "resumeJobs", "planFirst", "quickOnCpu", "brainCtxOn", "brainCtxStretch"] {
         set!(k, on);
     }
-    set!("brainCtx", |v: Option<&Value>| Value::Object(clean_name_map(v, |n| if n.is_null() { Some(Value::Null) } else { js::num_in(Some(n), &[8192.0, 16384.0, 32768.0, 65536.0, 131072.0, 262144.0, 524288.0, 1048576.0]).then(|| n.clone()) })));
+    set!("brainCtx", |v: Option<&Value>| Value::Object(clean_name_map(v, |n| if n.is_null() { Some(Value::Null) } else { crate::place::all_ctx().any(|c| n.as_f64() == Some(c as f64)).then(|| n.clone()) })));
     set!("brainPlace", |v: Option<&Value>| {
         Value::Object(clean_name_map(v, |p| {
             if !p.is_object() {
@@ -1532,6 +1539,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("computerLab", not_off);
     set!("labConsole", on);
     set!("labForgeStart", on);
+    set!("labCouncil", on);
     set!("labEngine", |v: Option<&Value>| sv(js::str_in(v, &["brainengine", "llamacpp"]).unwrap_or("")));
     set!("labExtras", |v: Option<&Value>| {
         let mut o = Map::new();
@@ -1601,6 +1609,8 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         set!(k, on);
     }
     set!("chatHeads", |v: Option<&Value>| clean_chat_heads(v));
+    set!("headLimits", crate::chat_heads::clean_limits);
+    set!("cloudKeyFiles", crate::chat_heads::clean_key_files);
     for k in ["netOverlay", "mathView", "shortcuts", "docView"] {
         set!(k, on);
     }
@@ -1645,6 +1655,12 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("sessionBy", |v: Option<&Value>| sv(if js::str_in(v, &["bob"]).is_some() { "bob" } else { "you" }));
     set!("gamingLock", on);
     set!("autoSession", not_off);
+    set!("gameSwitch", not_off);
+    // Dec 6: the plugins that keep the Gaming brain while Single model is on (config.js gamingBrainFor).
+    set!("gamingBrainFor", |v: Option<&Value>| {
+        let ok = |k: &str| (1..=64).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b));
+        json!(v.and_then(Value::as_object).into_iter().flatten().filter(|(k, on)| ok(k) && **on == Value::Bool(true)).map(|(k, _)| (k.clone(), json!(true))).collect::<Map<String, Value>>())
+    });
     set!("pictureNoWait", not_off);
     set!("updates", |v: Option<&Value>| json!({ "autoCheck": is_true(v.and_then(|x| get(x, "autoCheck"))) }));
     set!("engineUpdates", |v: Option<&Value>| json!({ "auto": not_false(v.and_then(|x| get(x, "auto"))) }));
@@ -2228,8 +2244,9 @@ pub fn clean_chat_heads(v: Option<&Value>) -> Value {
 /// harness.js cleanHarness.
 pub(crate) fn clean_harness(key: &str, v: Option<&Value>) -> Value {
     match key {
-        "chatPlaces" => Value::Bool(not_false(v)),
-        "crashCatcher" | "safeStart" | "settingsUndo" | "weeklyReport" | "contextNoReload" | "quickFollowUps" | "tryFromHere" | "pinMessages" | "guestChat" | "amnesiaOffer" => Value::Bool(is_true(v)),
+        // guestChat (Incognito chats) is on until switched off, unlike Bob's.
+        "chatPlaces" | "guestChat" => Value::Bool(not_false(v)),
+        "crashCatcher" | "safeStart" | "settingsUndo" | "weeklyReport" | "contextNoReload" | "quickFollowUps" | "tryFromHere" | "pinMessages" | "amnesiaOffer" => Value::Bool(is_true(v)),
         "quietHours" => {
             let q = v.filter(|x| truthy(Some(x)) && matches!(x, Value::Object(_) | Value::Array(_))).cloned().unwrap_or(json!({}));
             json!({ "on": is_true(get(&q, "on")), "from": clean_time(get(&q, "from"), "22:00"), "to": clean_time(get(&q, "to"), "07:00") })

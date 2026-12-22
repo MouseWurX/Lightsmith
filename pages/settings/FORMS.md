@@ -48,7 +48,7 @@ Every field has `kind` and, except headings, `path` (dotted, from the setting's 
 | `color` | `"#rrggbb"`, with a colour picker. | `default` (shown while empty). |
 | `contrast` | Nothing: shows which colour pairs at `path` read poorly (WCAG 4.5:1 for text, 3:1 for the accent). | |
 | `list` | A list of objects, each a collapsible card. | `item` (its fields), `new`, `title`, `noun` ("Add preset"), `max`, `ordered`, `fixed` (a field that marks items you cannot change; they are not sent back), `fixedNote`. |
-| `map` | An object of name to value. | `value` (the field for each value), `keysFrom` (fixed names from the brain; otherwise names are added and removed), `noun`, `keyHint`. |
+| `map` | An object of name to value. | `value` (the field for each value), `keysFrom` (fixed names from the brain; otherwise names are added and removed), `rowFrom` (each row's own choices and help, from the brain's entry whose `key` is the row's name), `noun`, `keyHint`. |
 
 `empty` (text, number, time, choice) says what an emptied field becomes: `"remove"` drops the key, any other value
 (such as `null`) is stored as is. Without it, an empty number or time is refused.

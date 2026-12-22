@@ -38,9 +38,6 @@ Group 7 of the Dec 22 gap list. Branch `claude/project-thread-ci3mx9`; it goes t
 A person with a small limit set (such as $1) tries one pay-per-answer job, then one RunPod machine, and checks the
 service's own page that the machine is gone afterwards.
 
-## Not in this branch: Bob's Lab since Dec 6 (after the recordings' commit 4ac3ae6)
+## Bob's Lab since Dec 6
 
-Bob main has Lab tools that the gap list doesn't name. Not compared in detail; some overlap with Lightsmith's own
-Forge ways and merges: Teach with parents (`lab-council.js`, `lab-agents.js`), a
-rented quant, cut or chat job from the Workbench (`lab-rent.js`, `rent-choices.js`), experts from several models
-(`lab-moe.js`) and Fit a big brain (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33).
+Newer than the recordings' commit 4ac3ae6. See [lab-newer-tools.md](lab-newer-tools.md).

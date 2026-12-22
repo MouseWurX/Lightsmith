@@ -15,9 +15,10 @@ and everything else still goes to Node. Off by default. Node leaves when every g
 - Keep Bob's behaviour and its tested defaults. Lamplight carries over unchanged.
 - Brain calls: a connect timeout only, never a whole-request timeout; check `/health` before calling a server lost;
   keep the prompt prefix byte-identical to Node's so the server's cache works.
-- Thinking is on only for plan and review steps. Higher Effort means more workflow, never more thinking. No thinking
+- Thinking per step goes by Bob's Effort table of 14 Dec 2026 (src/agent/MAP.md, "The steps of a turn"). No thinking
   budgets.
-- Rust answers only while the home has no passcode lock and no people's profiles (`Brain::may_answer`).
+- With a Node brain behind bob-core, Rust answers only while the home has no passcode lock and no people's profiles
+  (`Brain::may_answer`). With none, the lock and the people are Rust's own: people.rs `door`, in front of every route.
 - Handlers never read the real computer in tests: homes live under `tests/homes/`, environment keys are passed in.
 - Raw bodies: `Call` carries the request's own bytes (`raw`) and Content-Type, `Reply::bytes` an answer that isn't
   JSON (its bytes, type and headers: send()'s cache-control and nosniff, or a writeHead of its own with
@@ -115,7 +116,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
 | 4 | mesh | GET and POST /api/share-brains, GET /share-brains/link-log, /bob-net/carry-out, /bob-net/pair, /lend/powers (mesh.rs; Mesh, Bob's Bob-Net) | ported, parity on the mesh home (25 calls: the view with passcodes set, short and on a device whose address isn't usable, the link log's two halves and line counts, every switch, a device added, added again with no passcode, refused for a short passcode and a bad address, reordered and removed, the task pick kept and dropped, More Bobs and the speed cap back to Auto, every refusal, the logbook lines); cut-over: each device's last hello, the introductions, pairings under way and a lent card are Node's memory, so Rust answers as a Node that just started (ok null, none, none, none); the POST does not send Node's follow-up hellos (`check`, Split large models switched on) or introductions, and has no lent card to close. A new passcode is locked with the box before it is written, and a box that won't open refuses the write (Node would write the passcodes it couldn't open as empty). Still Node's: GET /share-brains/links, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/find, /lend/hello (each asks the other devices, the network or the Wi-Fi card) |
 | 4 | bob-net: writes | POST /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out | not started (cut-over: other computers, never contacted in tests) |
-| 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
+| 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} (mesh_files.rs) | ported, cut-over: 13 tests with two made-up devices, and by hand both ways against Bob 4ac3ae6. Answers match Bob's fields; GET /api/net-files adds `door`, and `?models=0` leaves `brains` out |
 | 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only); GET /api/bob-net/find, /bob-net/tailnet; GET and POST /bob-net/pair; POST /bob-net/answer (mesh_pair/) | ported, tested with fakes (mesh_pair/tests.rs: Node's own X25519, HKDF, number and AES-GCM vectors, a whole sealed pairing between two fake computers swapping passcodes and one link key, No, Yes with the door shut, every refusal and the rate limit, home asks sealed only, old cards expiring, the found list grouped, the home scan list); bob-core's door lets /api/pair/* through before the passcode, from Tailscale or this home network only (core/src/door.rs `pairing`). Not checked between two real computers yet |
 | 4 | bob-net: lending a brain | GET /api/lend/hello, POST /api/lend/chat; Borrow a brain in a chat reply (mesh_lend.rs; agent/live.rs `Borrow`, `borrowed`) | ported, tested (mesh_lend.rs: the lent ask cleaned, refusals, abilities; live.rs: a reply thought on another device, one that drops out mid-answer taken back, a busy one passing to the next). Not checked between two real computers yet |
 | 4 | bob-net: sharing a card | POST /api/lend/card, GET /api/lend/powers (mesh_card.rs, mesh_gate.rs, card_use.rs, mesh_log.rs, engine/card_server.rs); models split across devices' cards at load (engine/server.rs) | ported, tested with fakes (the ask cleaned, refusals, the gate's one device, room kept free, the card taken back, sealing keys, engine_life.rs loads across a card and again without it). Never run on two real cards yet |
@@ -129,9 +130,10 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
+| 4 | rooms-live, bots | GET and POST /api/telegram, /api/discord, /api/rooms/discord (bots/) | ported 22 Dec 2026: the bots run in the Rust brain; tests use a fake Telegram and Discord. See docs/handoffs/telegram-discord-accounts.md. The row below is the earlier read-only port |
 | 4 | rooms-live | GET /api/telegram, /api/coding-agents (rooms.rs) | ported, parity on 4 rooms homes (Bob on Telegram off, on and paired with no token, settings of the wrong shapes; coding agents of every kind and state with repeated names, more than twelve, kinds Node takes from Object's own names, ids as numbers, a custom program; Claude Code's hooks in every event, in three, and in shapes that make Node's check throw; files missing, null, not JSON or with a byte-order mark) and the fresh home; cut-over: Node's Telegram bridge (its poll loop, bot name and pairing code) and its coding agents (their runs, the Claude Code sessions outside Bob) are memory made at start, so Rust answers as Node does right after start with nothing running, and answers 501 while Bob on Telegram is on and waiting to be paired (Node's random code) and while it is on with a token (talking to Telegram). A token sealed in the locked box is opened with it (parity on 3 locked-box homes) |
 | 4 | rooms | GET /api/email-account (rooms.rs) | ported, parity on 3 locked-box homes (a saved app password that opens and one that doesn't, known and unknown mail servers, a sending server of its own, odd ports and folder names), the fresh home and a rooms home; can switch on now (Node reads settings and the locked store on each call) |
-| 4 | rooms: more | GET /api/discord, /api/rooms/discord, /api/claude-door; the POSTs of all six and of /api/email-account | not started: Discord's page is its bridge in memory (the gateway connection, channel names heard, the Keep order queue, the group chat); Hands for Claude counts the tools Bob offers, from Node's tool table made at start, and reads the Claude apps' own settings; the POSTs write config.json, the locked box and Claude Code's settings |
+| 4 | rooms: more | GET and POST /api/claude-door (POST /api/email-account is ported, group rooms; coding agents, group shell) | not started: Hands for Claude counts the tools Bob offers, from Node's tool table made at start, and reads the Claude apps' own settings; the POSTs write config.json, the locked box and Claude Code's settings |
 | 4 | refs | GET /api/refs, POST /api/refs (a picture onto the shelf: chat attachments), GET /refs/<file> (refs.rs) | GET ported, parity on 3 homes (PNG, JPEG upright, on its side and upside down with the EXIF note little- and big-endian, WebP of all three kinds, words, a cut-off file, a missing file, sizes kept in refs.json, a name with a leading slash, an empty name; a null entry and a name that isn't text, both 500 as in Node); can switch on now (Node reads the shelf on each call) |
 | 4 | memory | GET /api/memory/text (memory.rs) | ported, parity on 2 memory homes (a file with a byte-order mark, Windows line ends, a byte that isn't UTF-8 and a zero byte; a scrambled file, 401 as Node answers while locked) and the fresh home (no file); cut-over: Node opens a scrambled file once the passcode was typed (the key is its memory), Rust never does |
 | 4 | memory: more | GET /api/memory/sources, POST /api/memory/{text,forget,recall}, /api/digest/now (group memory-writes); GET /api/fade, GET+POST /api/amnesia (chat-writes); POST /api/refs, /api/refs/{upright,update,delete} (kit-writes) | cut-over (chat_memory/): parity on the chat-memory home (52 calls, answers and files compared with Node); recall and the digest unit-tested. Differences: [docs/handoffs/chat-memory-routes.md](../docs/handoffs/chat-memory-routes.md) |
@@ -231,9 +233,9 @@ call's body is written <HOME>/..., the home copy it is sent to. Node behaviour k
 - notesFolders answers each folder with missing and vault; housekeeping folders are refused as folderRefusal says
   (a system folder, Bob's own, the whole home folder, one that isn't there).
 
-What only a running part of Node does after a save is not done, and needs nothing on disk: the housekeeper filling
-memory and document vectors (memoryRecall, docMeaning on) and watching documents (docFresh, notesFolders), the
-engine's memory modes (brainMode, ollamaKeepAlive, quickOnCpu), the idle check (autoSession), the queue's pump
+After a save the housekeeper fills the document index and starts or stops the watch over the document folders
+(docMeaning, docFresh, notesFolders). What only a running part of Node does and is not done here, and needs nothing on
+disk: the engine's memory modes (brainMode, ollamaKeepAlive, quickOnCpu), the idle check (autoSession), the queue's pump
 (chatWhileBusy), the second download slot (downloads), the battery look and the one-minute test on a new card
 (laptopMode, newCardTest: card-seen.json is written as cardCheck writes it), the engine keeper's check
 (engineUpdates turned on: Settings, Engines asks GET /api/engines/latest). Turned off, the document switches delete
@@ -363,10 +365,11 @@ Deliberate difference: the housekeeping brain's questions go with thinking off (
 sampling that goes with it), as the owner's rule allows thinking on plan and review steps only; Node leaves thinking
 to the brain. tests/live.rs takes such a request as Node's when it differs only there (as for Max on one brain).
 
-Not ported (501 by name, before anything changes): "Tidy up now" with Lock my chats and memory, Expiring memories,
-the weekly digest, Relevant memories only, Memory sources or the document index on, or with an embedding model on
-this computer (Node then files topics by meaning and keeps their vectors; without one it matches names, as here);
-"Sum up and carry on" in a guest chat or with the lock on.
+With Lock my chats and memory on, the sealed files are read and saved sealed once the passcode is typed; before that
+"Tidy up now" and "Sum up and carry on" answer 401 and change nothing. Expiring memories, the weekly digest, Relevant
+memories only, Memory sources and the document index run in Node's order. With the embedding model on this computer a
+group joins the topic whose vector is nearest (above 0.86) when no id or name matches; without it, names only.
+"Sum up and carry on" in a guest chat keeps the summary in memory and saves no facts.
 
 The idle round (housekeeping.js tick on its five-minute timer, hk_brain.rs `tick`): started with the desk (the agent
 group), it does nothing unless housekeeping is on and Bob is idle: no job running or waiting and ten quiet minutes
@@ -375,8 +378,7 @@ since the last activity (the desk's `touch`: a chat message, a turn's end, a ses
 housekeeping brain only while that brain is the one loaded (or Wake the brain for it is on), stops at the next chat
 once the user is back (the round in Tasks says so), scans at most every six hours (SCAN_EVERY), does the automatic
 tidies ("tidied by itself: ..."), says what waits ("tidy") at most once a day (ASK_EVERY) and notes lastRun. With
-any of the parts above switched on, or a person's profile in use (profileNow), the timer's round waits rather than
-do half of Node's. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet). GET /api/idle counts quiet
+a person's profile in use (profileNow), or the chats locked, the timer's round waits. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet). GET /api/idle counts quiet
 time as server.js's quietFor does: from brain.lastActivity (`Brain::last_activity`: set when the brain starts and
 on every POST but /api/quit), or from the desk's own last activity (a turn's end, the queue) when that is later.
 While Node runs, each side counts its own requests, so the two answers differ by when each last heard from the user.
@@ -389,13 +391,12 @@ first when the file is missing; writing it never fails a route. The time zone is
 them by every ported write: Settings ("changed: <keys>", the engine named, "saving what Bob makes in", "Qwen word
 settings", "session | now <id>"), Put it back, the presets and a chat's preset, Bob's models and roles, editing,
 deleting, Try again and clearing chats, merging topics, forgetting a topic, tidying (each item, or why it couldn't),
-the housekeeping brain's summaries and filing, the Set it up cards, a job waiting for a download. Node's guest-word
-filter has nothing to do here (Lightsmith runs no guest chats). Not written yet: the agent turn's own lines (tools,
+the housekeeping brain's summaries and filing, the Set it up cards, a job waiting for a download. A guest
+chat's words are kept out of it (`hush`, the newest 20, in memory only). Not written yet: the agent turn's own lines (tools,
 errors, why a turn stopped, the engine's lines), which tests/live.rs does not compare.
 
 Not ported, so not in ROUTES (Node keeps answering them while it runs): /api/chat/try, /api/chat/save-test,
-/api/chats/share, look and bring-in, and the `redo` field of POST /api/chat that follows Try again (the agent still
-refuses it by name).
+/api/chats/share, look and bring-in.
 
 **setup answer** (POST /api/setup/answer, group "agent", live.rs post_setup_answer). The desk keeps every Set it up
 card it shows by id, with its switch or the model shop's plan and its job, a day (SetupOffers). Node behaviour kept:
@@ -436,7 +437,7 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Jobs and the agent | /api/stop-after, /api/jobs/undo, /api/prompts, /api/checkins with runNow (the settings are ported, slice 10) | the desk's Stop after, undoing a finished job's files, the / menu's saved prompts, check-ins |
 | Memory and documents | /api/memory/forget, /api/memory/recall, /api/memory/text, /api/digest/now, /api/howtos/answer, /api/howtos/edit, /api/howtos/delete, /api/own-kit/delete, /api/own-kit/restore, /api/own-kit/purge, /api/refs, /api/refs/update, /api/refs/delete, /api/refs/upright | memory files and their vectors, the weekly digest, how-tos and Bob's own kit (with their shelf), attached files |
 | Harness switches | none: ported in group "harness" (harness_routes.rs, slice 10) | |
-| Settings and this computer | /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse (501 in Rust), /api/users/switch to another person (501), /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/home, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
+| Settings and this computer | /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/users/switch to another person (501), /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/home, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | Brains and engines | /api/models/download of an engine set up by its own installer or after its download, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* (catalog-find, catalog-added and own-models are ported in group "model-writes": catalog_pages.rs, own_models.rs) | those engines' installers, Hugging Face search, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
@@ -1793,6 +1794,24 @@ here counts, serves or switches. Node behaviour kept:
   every 0.4 s with a connect timeout until it says ready, Node's codes and words for an old build, a load error, an
   empty start, a death while loading and the load limit; stopped on any failure).
 
+## Bob's Lab tools since Dec 6 (lab_experts.rs, lab_merge.rs, lab_council.rs, lab_fit.rs, lab_rent.rs)
+
+Newer than the recordings (4ac3ae6), so there are no recorded answers: read from Bob's main and tested on their own.
+
+- lab-moe.js is lab_experts.rs, a home way of kind "experts" (`/api/lab/home/plan` and `/start`).
+- The four merge ways added to Bob's mix are more `way`s in lab_merge.rs. parity.rs leaves the added ways out of the comparison.
+- lab-council.js, lab-agents.js and council.mjs are lab_council.rs. On purpose: a run is a Lab run; results are saved
+  after every job; code answers run in the app's code sandbox, not bare Node; the child answers with thinking off.
+- moe-fit.js, moe-fit-build.js and moe-fit-worker.js are lab_fit.rs; moe-heal.js is lab_fit_heal.rs; moe-dequant.js is
+  lab_watch.rs `unpack_row`, which gained IQ4_NL and IQ4_XS (checked on llama.cpp's own numbers,
+  tests/golden/moe-dequant-ref.json, from Bob). On purpose: a job is a Lab run, not a queue file; Lamplight is required;
+  the adapter loads with `--lora` and its strength is written into its file, because `--lora-scaled` takes FILE:SCALE in
+  newer builds and splits a Windows path at its colon.
+- lab-rent.js, rent-choices.js and rent-job.mjs are lab_rent.rs and lab_rent_run.rs; the GPU's own scripts are in
+  brain/data/rentjob/. On purpose: the watcher is a thread, picked up again when the app opens, not a Node process; the
+  GPU is told to remove itself at the limit too; one GPU type is asked for unless the user allows the others; free disk
+  space is checked before a download; $10 stays free, not $20; GPUs are named `lightsmith-lab-...`.
+
 ## Running it
 
 The window starts the front door by default (`LIGHTSMITH_CORE=0` turns it off; so does linked device access, which
@@ -1813,3 +1832,14 @@ The harness now waits for that walk's model-scan.json before the first call, whi
 in our lab, as we have yet to test it over many runs.
 It came back once more since (the brains home's GET /api/models: Node gave no "llm" under one picture model's
 "located", which the recording has) and did not repeat in the next four runs.
+
+### People, backups and check-ins (Dec 22)
+
+Ported from profiles.js, user-email.js, backup.js, backup-apply.js and checkins.js: Switch user (chats, memory, keys and
+the email account follow the person), removing a person whose email password an earlier version kept in the owner's
+keys.json, making, reading and restoring a backup zip, the automatic backup, and check-ins on schedule and now. No 501
+is left in these groups. The zip, its list and its locked keys are Bob's formats: a backup made by Bob 4ac3ae6 restored
+in Lightsmith and one made by Lightsmith restored in Bob 4ac3ae6 (run by hand Dec 22). Meant differences: the file is
+named "Lightsmith backup ..." and only those are ever pruned, and the card's words are Lightsmith's (cases.json ignores
+them). Also ported: secret-box.js openBox's first time (`secret_box::make_box`), so a home that never ran Bob can save
+keys. "Forgot it?" (/unlock/*, /api/lock/reset, /api/spares, /api/lock/spare/*) is lock_reset.rs. Handoff: docs/handoffs/people-backups-checkins.md.

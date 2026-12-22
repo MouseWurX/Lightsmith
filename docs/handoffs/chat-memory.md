@@ -35,7 +35,7 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
   messages to the older file, turn 23: 13 more), used stayed at 5K to 10K of 16K, nothing truncated. The prompt cache
   held: 354 to 599 new prompt tokens a turn, about 3,300 only on the two trim turns. One turn failed for another
   reason: turn 7's "moment with the cat" (Bob's turns 7, 27, 47...) is not ported and refuses by name; turn 27 did
-  not hit it. Results on the desktop: `Bob\tests\ls-chat-test\results2.md`.
+  not hit it (the refusal is gone since Dec 22: the moment is left out). Results on the desktop: `Bob\tests\ls-chat-test\results2.md`.
 
 ## Next step
 
@@ -44,7 +44,6 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
 
 ## Left for later
 
-- The cat moment on turns 7, 27, 47... refuses in the Rust brain (not ported). Port it or leave it out by decision.
 - With `bob-core --agent-engine`, chat-fill reports 32768 whatever the engine holds (`FixedLink` can't see the size).
 - "The biggest that fits" as Auto's size: GUPPI (#31).
 

@@ -26,8 +26,42 @@ fn refused_from_afar(c: &Call) -> Option<Reply> {
     (!c.local).then(|| Reply::err(403, "Hands can only be changed on this computer itself."))
 }
 
+/// POST /api/hands/pwned { prefix }: the "Check a password safely" box. The window scrambles the password (SHA-1) and
+/// sends only the first 5 characters of the scramble; Have I Been Pwned answers with every ending it knows for them, and
+/// the window looks for its own. Neither the password nor its whole scramble comes here, and nothing is logged.
+pub fn post_pwned(b: &Brain, c: &Call) -> Reply {
+    if let Some(r) = refused_from_afar(c) {
+        return r;
+    }
+    let prefix = js::string_or_empty(body(c).get("prefix"));
+    if prefix.len() != 5 || !prefix.bytes().all(|x| x.is_ascii_hexdigit()) {
+        return Reply::err(409, "A 5-character hash prefix is needed.");
+    }
+    // Padding: the answer's size says nothing about what was asked.
+    let head = [("user-agent".to_string(), "password-check".to_string()), ("add-padding".to_string(), "true".to_string())];
+    let cut = crate::outside::Cut::new();
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let k = cut.clone();
+    std::thread::spawn(move || {
+        if rx.recv_timeout(std::time::Duration::from_secs(15)) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            k.cut();
+        }
+    });
+    let r = b.fetch.open("GET", &format!("https://api.pwnedpasswords.com/range/{}", prefix.to_uppercase()), &head, &cut).and_then(|mut o| {
+        let mut t = String::new();
+        std::io::Read::read_to_string(&mut std::io::Read::take(&mut o.body, 4 << 20), &mut t).map_err(|e| e.to_string())?;
+        Ok((o.status, t))
+    });
+    drop(tx);
+    match r {
+        Ok((200, t)) => Reply::ok(json!({ "range": t })),
+        Ok((code, _)) => Reply::err(409, &format!("The password check service answered {code}.")),
+        Err(_) => Reply::err(409, "The password check service couldn't be reached."),
+    }
+}
+
 /// The chat's working details for a Hand's job outside a chat turn (Undo, a recipe run now).
-fn env_of(b: &Brain, cfg: &Value) -> Env {
+pub(crate) fn env_of(b: &Brain, cfg: &Value) -> Env {
     Env {
         cfg: cfg.clone(),
         home: b.home.clone(),
@@ -346,16 +380,6 @@ fn save_servers(b: &Brain, cfg: &Value, list: &[Value]) -> Result<(), String> {
     crate::saving::save_json(&f, &json!({ "servers": out }), 1).map_err(|e| e.to_string())
 }
 
-fn unique_id(list: &[Value], id: &str) -> String {
-    let mut out = id.to_string();
-    let mut n = 2;
-    while list.iter().any(|s| s["id"] == json!(out)) {
-        out = format!("{id}-{n}");
-        n += 1;
-    }
-    out
-}
-
 /// mcp.js addServer: comes in switched off.
 fn add_server(b: &Brain, cfg: &Value, sv: &Value) -> Result<Value, String> {
     let mut list = hands::load_servers(cfg);
@@ -374,7 +398,7 @@ fn add_server(b: &Brain, cfg: &Value, sv: &Value) -> Result<Value, String> {
     if truthy(sv.get("url")) && c["url"] == "" {
         return Err("The address must start with http:// or https://.".into());
     }
-    c["id"] = json!(unique_id(&list, c["id"].as_str().unwrap_or("app")));
+    c["id"] = json!(hands::unique_id(&list, c["id"].as_str().unwrap_or("app")));
     list.push(c.clone());
     save_servers(b, cfg, &list)?;
     Ok(c)
@@ -421,7 +445,7 @@ pub fn parse_setup(text: &str) -> Result<Vec<Value>, String> {
 }
 
 /// POST /api/hands/mcp: { add: { name, cmd, args, cwd } | { name, url } } | { paste: text } | { id, on } |
-/// { id, remove: true } | { id, check: true }. New apps come in switched off. Answers { note, ...handsView }.
+/// { id, remove: true } | { id, check: true } | { blenderLink: true } | { way3d: "blend" | "mesh" }. New apps come in switched off. Answers { note, ...handsView }.
 pub fn post_mcp(b: &Brain, c: &Call) -> Reply {
     if let Some(r) = refused_from_afar(c) {
         return r;
@@ -446,6 +470,17 @@ pub fn post_mcp(b: &Brain, c: &Call) -> Reply {
             }
             log(&format!("connected apps added from a pasted setup (switched off): {}", names.join(", ")));
             return Ok(format!("Added {}, switched off. Press Check on each, then switch on the ones you want.", names.join(", ")));
+        }
+        if truthy(bd.get("blenderLink")) {
+            let (note, list) = agent::blender::install_and_connect(&cfg, &b.machine, b.outside.as_ref())?;
+            save_servers(b, &cfg, &list)?;
+            log(&format!("Blender add-on: {note}"));
+            return Ok(note);
+        }
+        if let Some(way) = bd.get("way3d").and_then(Value::as_str) {
+            agent::blender::set_way(&cfg, way)?;
+            log(&format!("3D in Blender: {way}"));
+            return Ok(if way == "mesh" { "3D in Blender is built as meshes now.".into() } else { "3D in Blender is built by smooth blend now.".into() });
         }
         if !id.is_empty() && truthy(bd.get("remove")) {
             agent::mcp_hand::stop_server(&id);

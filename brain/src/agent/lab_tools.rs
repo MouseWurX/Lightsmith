@@ -34,7 +34,7 @@ pub const ROUTES: &[(&str, &str)] = &[
 ];
 
 /// The job kinds the tools know, and the queue kind each goes in as.
-const KINDS: &[&str] = &["make", "mix", "stack", "refusals", "challenge"];
+const KINDS: &[&str] = &["make", "mix", "stack", "experts", "refusals", "challenge"];
 
 /// How the tools reach the Lab.
 pub trait LabDoor: Send + Sync {
@@ -93,6 +93,7 @@ fn kind_word(k: &str) -> &str {
         "make" => "make-smaller",
         "mix" => "mix",
         "stack" => "stack",
+        "experts" => "experts-from-models",
         "refusals" => "fewer-refusals",
         "challenge" => "challenge",
         _ => "Lab",
@@ -234,7 +235,7 @@ fn checked(door: &dyn LabDoor, kind: &str, f: &Value) -> Result<(Vec<String>, St
             }
             Ok((problems, out))
         }
-        "mix" | "stack" | "refusals" => {
+        "mix" | "stack" | "experts" | "refusals" => {
             let p = ask(door, "POST", "/api/lab/home/plan", json!({ "kind": kind, "form": f }))?;
             let mut out = lines("Notes", &strings(p.get("notes")));
             if let Some(d) = p.get("diskGB").filter(|d| !d.is_null()) {

@@ -96,8 +96,12 @@ pub(crate) fn session_file(b: &Brain, id: &str) -> PathBuf {
     chats::session_dir(b).join(format!("{clean}.json"))
 }
 
-/// Brain.session(id) as read from the file: the recent part of the chat (missing, unreadable or locked: empty).
+/// Brain.session(id) as read from the file: the recent part of the chat (missing, unreadable or locked: empty). A
+/// guest chat's is in the desk's memory.
 pub(crate) fn read_session(b: &Brain, id: &str) -> Vec<Value> {
+    if chats::is_guest_id(id) {
+        return b.agent.get().map(|d| d.guest_held(id).msgs).unwrap_or_default();
+    }
     match chats::read_vault_json(&session_file(b, id)) {
         Ok(Some(Value::Array(a))) => a,
         _ => vec![],
@@ -105,9 +109,13 @@ pub(crate) fn read_session(b: &Brain, id: &str) -> Vec<Value> {
 }
 
 /// Brain.saveSession(id): stamped, trimmed to historyKeep (by the chat brain's context), written whole. A guest chat
-/// is never written.
+/// is held in memory only.
 pub(crate) fn save_session(b: &Brain, cfg: &Value, id: &str, msgs: &mut Vec<Value>) {
     if chats::is_guest_id(id) {
+        if let Some(d) = b.agent.get() {
+            saved::stamp(msgs, now() as i64, crate::agent::live::new_msg_id);
+            d.set_guest(id, crate::agent::live::GuestChat { msgs: msgs.clone(), ..d.guest_held(id) });
+        }
         return;
     }
     let keep = saved::history_keep(crate::status::model_for(cfg, "bob").2.unwrap_or(0));
@@ -355,7 +363,7 @@ pub fn redo(b: &Brain, c: &Call) -> Reply {
 // ---- POST /api/chat/clear and fading (fade-chat.js) ----------------------------------------------------------------
 
 fn cleared_file(b: &Brain) -> PathBuf {
-    b.home.data_dir.join("sessions-cleared.json")
+    crate::people::own_dir(&b.home.data_dir).join("sessions-cleared.json")
 }
 
 fn read_cleared(b: &Brain) -> Map<String, Value> {
@@ -498,7 +506,7 @@ pub fn sweep_chat(b: &Brain, cfg: &Value, id: &str, at_now: f64) -> usize {
                 let _ = std::fs::remove_file(&f);
                 let _ = std::fs::remove_file(chats::summary_file(b, id));
             } else {
-                let _ = crate::saving::save_file(&f, &serde_json::to_string(&keep).unwrap_or_default());
+                let _ = crate::vault::save_keeping(&f, &serde_json::to_string(&keep).unwrap_or_default());
             }
         }
     }
@@ -513,7 +521,7 @@ pub fn sweep_chat(b: &Brain, cfg: &Value, id: &str, at_now: f64) -> usize {
 pub fn sweep_all(b: &Brain, at_now: f64) -> usize {
     let cfg = b.cfg();
     let (on, _, delete) = fade_of(&cfg);
-    if !on || !delete || !b.may_answer() {
+    if !on || !delete || crate::js::truthy(cfg.get("profileNow")) || !b.may_answer() {
         return 0;
     }
     let mut n = 0;
@@ -537,7 +545,7 @@ fn write_pins(b: &Brain, id: &str, list: &[Value]) {
         let _ = std::fs::remove_file(f);
         return;
     }
-    write_through_tmp(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
+    let _ = crate::saving::save_file(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
 }
 
 pub fn pins(b: &Brain, c: &Call) -> Reply {
@@ -554,7 +562,7 @@ pub fn pins(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, "Nothing is kept from a guest chat, pins included.");
     }
     let msg_id = str_or(&body, "id", "");
-    let mut list = chats::list_of(chats::read_json_bom(&chats::pins_file(b, &id)));
+    let mut list = chats::read_pins(&chats::pins_file(b, &id));
     if body.get("pin") == Some(&Value::Bool(false)) {
         list.retain(|p| p.get("id").and_then(Value::as_str) != Some(msg_id.as_str()));
         write_pins(b, &id, &list);
@@ -592,7 +600,7 @@ pub fn pins(b: &Brain, c: &Call) -> Reply {
 // ---- Topics (topics.js) and POST /api/pin (housekeeping.js) --------------------------------------------------------
 
 fn topics_file(b: &Brain) -> PathBuf {
-    b.home.data_dir.join("topics.json")
+    crate::people::own_dir(&b.home.data_dir).join("topics.json")
 }
 
 /// topics.js load: { topics, cursors } (anything else in the file is not kept when it is saved again).

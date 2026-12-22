@@ -196,11 +196,11 @@ struct Made {
     per_hour: Option<f64>,
 }
 
-fn list_of<'a>(j: &'a Value, key: &str) -> Vec<&'a Value> {
+pub(crate) fn list_of<'a>(j: &'a Value, key: &str) -> Vec<&'a Value> {
     j.as_array().or_else(|| j.get(key).and_then(Value::as_array)).map(|a| a.iter().collect()).unwrap_or_default()
 }
 
-fn hourly(p: &Value) -> Option<f64> {
+pub(crate) fn hourly(p: &Value) -> Option<f64> {
     p.get("cost").and_then(Value::as_f64).or_else(|| p.get("costPerHr").and_then(Value::as_f64))
 }
 
@@ -456,8 +456,6 @@ struct Held {
 #[derive(Default)]
 pub struct Rentals {
     held: Mutex<Held>,
-    /// One write to the spending list at a time.
-    ledger: Mutex<()>,
     pace: Mutex<Pace>,
 }
 
@@ -508,16 +506,15 @@ impl Rentals {
     }
 
     /// This month's spending: the list, and what the machines running now have cost so far.
-    fn spent(&self, d: &Desk) -> f64 {
+    pub fn spent(&self, d: &Desk) -> f64 {
         let now = d.now();
         let running: f64 = self.held.lock().unwrap().runs.iter().map(|r| r.cost(now)).sum();
         d.month_spent() + running
     }
 
-    /// Rentals.canStart: whether this rental may start a job costing about `est`, or what to do first.
-    pub fn can_start(&self, d: &Desk, r: &Value, est: f64) -> Result<(), String> {
-        let cfg = d.rent_cfg();
-        let st = rent::rentals_of_pub(&cfg).ok_or("The Rented GPUs settings could not be read.")?;
+    /// Whether this rental is switched on and has what it needs (its key, its endpoint), limits aside.
+    pub fn ready(&self, d: &Desk, r: &Value) -> Result<(), String> {
+        let st = rent::rentals_of_pub(&d.rent_cfg()).ok_or("The Rented GPUs settings could not be read.")?;
         let service = text_of(get(r, "service"));
         let kind = kind_of(r);
         if st["enabled"].get(&service) != Some(&json!(true)) {
@@ -534,6 +531,14 @@ impl Rentals {
         if kind == "serverless" && js::string_or_empty(get(r, "endpointId")).is_empty() {
             return Err("This RunPod serverless rental has no endpoint yet. Make one in Settings, Serverless cloud GPUs.".into());
         }
+        Ok(())
+    }
+
+    /// Rentals.canStart: whether this rental may start a job costing about `est`, or what to do first.
+    pub fn can_start(&self, d: &Desk, r: &Value, est: f64) -> Result<(), String> {
+        self.ready(d, r)?;
+        let kind = kind_of(r);
+        let st = rent::rentals_of_pub(&d.rent_cfg()).ok_or("The Rented GPUs settings could not be read.")?;
         let caps = &st["caps"];
         let cap = |k: &str| caps.get(k).and_then(Value::as_f64).unwrap_or(0.0);
         let mut missing = Vec::new();
@@ -635,7 +640,7 @@ impl Rentals {
         let name = name_of(r);
         if kind_of(r) == "machine" {
             let run = self.ensure(d, r, job, stop, emit)?;
-            return Ok(Remote { name, base: run.url, key: run.token, model: spec_of(&model).repo, style: Style::Open, extra: Extra { plain: true, usage: true, max_tokens: None } });
+            return Ok(Remote { name, base: run.url, key: run.token, model: spec_of(&model).repo, style: Style::Open, extra: Extra { plain: true, usage: true, max_tokens: None, effort: None } });
         }
         let s = rent::service_of(get(r, "service")).ok_or("This rental's service isn't known.")?;
         let service = text_of(s.get("id"));
@@ -646,7 +651,7 @@ impl Rentals {
             _ => Style::Open,
         };
         // Only an address the user typed (another service, a server on their own network) may be plain http or keyless.
-        Ok(Remote { name, base, key: d.rent_key(&text_of(Some(&rent::key_env_for(r)))), model, style, extra: Extra { plain: service == "other", usage: true, max_tokens: Some(MAX_REPLY) } })
+        Ok(Remote { name, base, key: d.rent_key(&text_of(Some(&rent::key_env_for(r)))), model, style, extra: Extra { plain: service == "other", usage: true, max_tokens: Some(MAX_REPLY), effort: None } })
     }
 
     /// Rentals.ensureRunning: this rental's machine, started if it isn't running.
@@ -758,7 +763,7 @@ impl Rentals {
 
     /// The money for one answer (rental.js chat, after the reply): the service's own figure when it gives one, else
     /// tokens at the list price. A machine's minutes are counted once, when it stops.
-    pub fn used(&self, d: &Desk, r: &Value, usage: Option<&Value>, chars: (usize, usize), job: &str, emit: &dyn Fn(Value)) {
+    pub fn used(&self, d: &Desk, r: &Value, usage: Option<&Value>, chars: (usize, usize), job: &str, emit: &dyn Fn(Value)) -> f64 {
         let n = |k: &str| usage.and_then(|u| u.get(k)).and_then(Value::as_f64);
         let guessed = usage.is_none();
         let tokens_in = n("prompt_tokens").unwrap_or((chars.0 as f64 / 4.0).ceil());
@@ -770,20 +775,25 @@ impl Rentals {
         let total = if machine { self.held.lock().unwrap().runs.iter().find(|x| get(&x.rental, "id") == get(r, "id")).map_or(0.0, |x| x.cost(now)) } else { usd };
         emit(json!({ "type": "rent", "action": "used", "rental": name_of(r), "usd": rent::money_text(total), "monthUsd": rent::money_text(self.spent(d)), "tokensIn": js::num(tokens_in), "tokensOut": js::num(tokens_out) }));
         self.limits(d);
+        usd
     }
 
-    /// One more row in the spending list (rentals-ledger.json, the newest 2000 kept).
+    /// What this rental's machine has cost since it started (0 when none runs, or it is paid by the answer).
+    pub fn machine_cost(&self, d: &Desk, r: &Value) -> f64 {
+        let now = d.now();
+        self.held.lock().unwrap().runs.iter().find(|x| get(&x.rental, "id") == get(r, "id")).map_or(0.0, |x| x.cost(now))
+    }
+
+    /// A rented Lab job's cost in the spending list (lab_rent_run.rs), so this month's total has it.
+    pub(crate) fn note(&self, d: &Desk, row: Value) {
+        self.write(d, row);
+    }
+
+    /// One more row in the spending list (rentals-ledger.json; what is kept: rent.rs trim_rows).
     fn write(&self, d: &Desk, mut row: Value) {
-        let _one = self.ledger.lock().unwrap();
-        let file = rent::ledger_dir(&d.rent_cfg()).join("rentals-ledger.json");
-        let mut rows = match js::read_json_strict(&file) {
-            Some(Value::Array(a)) => a,
-            _ => vec![],
-        };
-        row["at"] = json!(d.now());
-        rows.push(row);
-        let skip = rows.len().saturating_sub(2000);
-        if let Err(e) = crate::forge::write_json(&file, &Value::Array(rows.split_off(skip))) {
+        let now = d.now();
+        row["at"] = json!(now);
+        if let Err(e) = rent::push_row(&rent::ledger_dir(&d.rent_cfg()), row, now) {
             d.rent_log(&format!("the spending list could not be saved: {e}"));
         }
     }

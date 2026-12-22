@@ -154,7 +154,21 @@ fn said(m: &Value) -> String {
 /// chats.js keepOlder: the spoken messages that left, shortened to 6000 characters each, go after the older file's
 /// own (the newest 5000 kept). Nothing spoken, nothing written.
 pub fn keep_older(file: &Path, dropped: &[Value]) {
-    let keep: Vec<Value> = dropped
+    let keep = older_of(dropped);
+    if keep.is_empty() {
+        return;
+    }
+    // A locked older file (Lock my chats and memory) opens with the key held; with none it is left as it is.
+    let Ok(text) = crate::chats::read_vault_text(file) else { return };
+    let mut all: Vec<Value> = text.and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+    all.extend(keep);
+    let cut = all.len().saturating_sub(5000);
+    let _ = crate::vault::save_keeping(file, &serde_json::to_string(&all[cut..]).unwrap_or_default());
+}
+
+/// What keepOlder keeps of the messages that left: the spoken ones, shortened to 6000 characters each.
+pub fn older_of(dropped: &[Value]) -> Vec<Value> {
+    dropped
         .iter()
         .filter(|m| spoken(m))
         .map(|m| {
@@ -177,23 +191,7 @@ pub fn keep_older(file: &Path, dropped: &[Value]) {
             }
             Value::Object(o)
         })
-        .collect();
-    if keep.is_empty() {
-        return;
-    }
-    // A locked older file (Lock my chats and memory) opens with the key held; with none it is left as it is.
-    let Ok(text) = crate::chats::read_vault_text(file) else { return };
-    let mut all: Vec<Value> = text.and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
-    all.extend(keep);
-    let cut = all.len().saturating_sub(5000);
-    let all = &all[cut..];
-    if let Some(d) = file.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let text = serde_json::to_string(all).unwrap_or_default();
-    if let Ok(bytes) = crate::vault::bytes_keeping(file, &text) {
-        let _ = std::fs::write(file, bytes);
-    }
+        .collect()
 }
 
 /// brain-chats.js saveSession: every user and assistant message gets an id and a time (stampMessages), the chat keeps

@@ -23,9 +23,10 @@ use std::time::Duration;
 // ---------------------------------------------------------------- model-ctx.js
 
 /// sessions.js CTX_CHOICES: the sizes every brain menu offers, up to what the brain was made for.
-pub const CTX_CHOICES: [u64; 6] = [8192, 16384, 32768, 65536, 131072, 262144];
-/// Long memory's stretched sizes (512K, 1M).
-pub const STRETCH_CHOICES: [u64; 2] = [524288, 1048576];
+/// 512K and 1M are for models made for them (Qwen 4 is trained for 1M).
+pub const CTX_CHOICES: [u64; 8] = [8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
+/// Extended context's stretched sizes: 512K and 1M, and 2M and 4M for Qwen 4 (made for 1M, stretched up to 4 times).
+pub const STRETCH_CHOICES: [u64; 4] = [524288, 1048576, 2097152, 4194304];
 /// When a brain's own limit can't be read, only sizes every brain handles are offered.
 pub const SAFE_CTX: u64 = 32768;
 /// sessions.js DEFAULT_CTX.light: a Gaming session's own size.
@@ -37,7 +38,7 @@ pub const WORK_BYTES: f64 = 1.5 * 1073741824.0;
 const GIB: f64 = 1073741824.0;
 
 pub fn all_ctx() -> impl Iterator<Item = u64> {
-    CTX_CHOICES.into_iter().chain(STRETCH_CHOICES)
+    CTX_CHOICES.into_iter().chain(STRETCH_CHOICES.into_iter().filter(|v| !CTX_CHOICES.contains(v)))
 }
 
 /// KV_BYTES: bytes per number of each chat memory type.
@@ -134,6 +135,36 @@ pub fn picked_ctx(cfg: &Value, model: &str, max: Option<u64>, stretch: Option<u6
     Some(v)
 }
 
+/// brain-asking.js fitCtx, for the sizes picked by hand (brainCtx): the settings a job reads keep only what will
+/// really load. A size the model can't take (past its trained length with Extended context off, or past its stretch)
+/// is dropped; a stretched one that doesn't fit this computer's card and RAM becomes the trained length; in Gaming no
+/// pick is bigger than the Gaming size. Only the copy a job reads changes, never the saved settings.
+pub fn settle_picks(cfg: &mut Value, machine: &Machine) {
+    if cfg["brainCtxOn"] != Value::Bool(true) {
+        return;
+    }
+    let Some(picks) = cfg["brainCtx"].as_object().cloned() else { return };
+    let gaming = cfg["session"] == "light";
+    let mut out = Map::new();
+    for (model, v) in &picks {
+        // The engine's --help isn't asked until a stretched size needs the room counted.
+        let look = Look::with_caps(cfg, machine, Caps::default());
+        let max = if look.llama { look.max_ctx(model) } else { None };
+        let mut pick = if v.is_u64() { picked_ctx(cfg, model, max, look.stretch_max(model)) } else { None };
+        if let (Some(p), Some(m)) = (pick, max) {
+            if p > m && Look::new(cfg, machine).room_for(model, p)["fits"] == false {
+                pick = Some(m);
+            }
+        }
+        // The trained length itself is always one of the sizes for the models that stretch, except Qwen3's 40,960.
+        let pick = pick.map(|p| if gaming { p.min(GAMING_CTX) } else { p }).map(|p| all_ctx().filter(|c| *c <= p).max().unwrap_or(p));
+        if let Some(p) = pick {
+            out.insert(model.clone(), json!(p));
+        }
+    }
+    cfg["brainCtx"] = Value::Object(out);
+}
+
 /// sessions.js brainDefaults(model).ctx || DEFAULT_CTX.normal: Qwen3.6 35B gets its long default.
 pub fn bobs_pick(model: &str) -> u64 {
     let long = regex_lite(model, true);
@@ -163,20 +194,19 @@ fn regex_lite(id: &str, coder: bool) -> bool {
 pub fn ctx_guide(max: Option<u64>, pick: u64, gaming: bool, stretch: Option<u64>) -> String {
     let mut parts: Vec<String> = Vec::new();
     match max {
-        None => parts.push(format!("Bob couldn't read how much this brain was made for, so the menu only goes up to {}, which every brain handles.", ctx_label(SAFE_CTX))),
+        None => parts.push(format!("The trained length of this model could not be read, so sizes stop at {}, which every model supports.", ctx_label(SAFE_CTX))),
         Some(m) => {
-            parts.push(format!("Made for up to {}.", ctx_label(m)));
+            parts.push(format!("Trained for up to {}.", ctx_label(m)));
             if pick > 0 {
-                parts.push(format!("Bob uses {} unless you pick.", ctx_label(pick.min(m))));
+                parts.push(format!("Automatic uses {}.", ctx_label(pick.min(m))));
             }
-            parts.push("Bigger reads longer files and chats, but uses more memory and takes longer to read when it's full.".into());
         }
     }
     if let (Some(s), Some(_)) = (stretch, max) {
-        parts.push(format!("With Long memory on it can be stretched to {}. A stretched size makes short chats a little worse while it's picked, and a full one takes a long time to read.", ctx_label(s)));
+        parts.push(format!("Extended context reaches {}, with slightly weaker short chats and slow reading when full.", ctx_label(s)));
     }
     if gaming {
-        parts.push(format!("A Gaming session defaults to {} while you play. A smaller context leaves more room for your game. Even on the processor alone, Bob still uses system RAM.", ctx_label(GAMING_CTX)));
+        parts.push(format!("The Gaming role uses {} unless you choose another size.", ctx_label(GAMING_CTX)));
     }
     parts.join(" ")
 }
@@ -459,7 +489,8 @@ pub fn session_brains(cfg: &Value) -> Vec<(String, Value)> {
         ("deep".to_string(), or(&sb["deep"], &or(&m["reviewer"], &m["bob"]))),
     ];
     if cfg["oneBrain"] == true && t(&m["bob"]) {
-        for (k, v) in out.iter_mut() {
+        let keep = crate::status::gaming_brain_wanted(cfg);
+        for (k, v) in out.iter_mut().filter(|(k, _)| !(keep && k == "gaming")) {
             *v = if k == "small" || k == "gaming" { json!("") } else { m["bob"].clone() };
         }
     }
@@ -772,6 +803,14 @@ mod tests {
         assert_eq!(choices_for(Some(40960), Some(131072)), vec![8192, 16384, 32768, 65536, 131072]);
         assert_eq!(choices_for(Some(262144), Some(1048576)), vec![8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]);
         assert_eq!(ctx_label(1048576), "1M");
+        assert_eq!([ctx_label(2097152), ctx_label(4194304)], ["2M", "4M"]);
+        // Qwen 4, made for 1M: up to 1M with no switch, 2M and 4M with Extended context on.
+        assert_eq!(choices_for(Some(1048576), None).last(), Some(&1048576));
+        assert_eq!(choices_for(Some(1048576), Some(4194304))[6..], [524288, 1048576, 2097152, 4194304]);
+        let q4 = json!({ "brainCtxStretch": true, "brainCtx": { "q4": 4194304 } });
+        assert_eq!(picked_ctx(&q4, "q4", Some(1048576), Some(4194304)), Some(4194304));
+        assert_eq!(picked_ctx(&json!({ "brainCtx": { "q4": 4194304 } }), "q4", Some(1048576), Some(4194304)), None);
+        assert_eq!(picked_ctx(&json!({ "brainCtx": { "q4": 1048576 } }), "q4", Some(1048576), None), Some(1048576));
         assert_eq!(ctx_label(40960), "40K");
         assert_eq!(ctx_label(524288), "512K");
         assert_eq!(bobs_pick("qwen3.6-35b-a3b"), 262144);
@@ -786,8 +825,8 @@ mod tests {
         assert_eq!(picked_ctx(&cfg, "d", None, None), None);
         assert_eq!(slug_of("qwen3.6-35b-a3b"), "qwen3-6-35b-a3b");
         assert_eq!(slug_of("..."), "lab-brain");
-        assert!(ctx_guide(None, 32768, true, None).starts_with("Bob couldn't read"));
-        assert!(ctx_guide(Some(262144), 262144, false, Some(1048576)).contains("stretched to 1M"));
+        assert!(ctx_guide(None, 32768, true, None).starts_with("The trained length"));
+        assert!(ctx_guide(Some(262144), 262144, false, Some(1048576)).contains("reaches 1M"));
     }
 
     #[test]

@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod app;
 pub mod mesh;
+pub mod bots;
 pub mod mesh_pair;
 pub mod mesh_jobs;
 pub mod mesh_lend;
@@ -18,6 +19,7 @@ pub mod card_use;
 pub mod mesh_card;
 pub mod mesh_check;
 pub mod mesh_gate;
+pub mod mesh_files;
 pub mod mesh_link;
 pub mod mesh_log;
 pub mod mesh_links;
@@ -26,6 +28,7 @@ pub mod catalog;
 pub mod catalog_pages;
 pub mod code_copy;
 pub mod chat_export;
+pub mod chat_heads;
 pub mod chat_memory;
 pub mod chat_writes;
 pub mod chats;
@@ -54,6 +57,7 @@ pub mod harness_routes;
 pub mod health;
 pub mod phone;
 pub mod refs;
+pub mod refusal;
 pub mod routines;
 pub mod rent;
 pub mod rental_run;
@@ -78,6 +82,7 @@ pub mod library_facts;
 pub mod lightwell;
 pub mod lightwell_sort;
 pub mod passage_quality;
+pub mod lock_reset;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -87,6 +92,11 @@ pub mod model_writes;
 pub mod n8n_import;
 pub mod page_watch;
 pub mod lab;
+pub mod lab_council;
+pub mod lab_fit;
+pub mod lab_fit_heal;
+pub mod lab_rent;
+pub mod lab_rent_run;
 pub mod lab_cut;
 pub mod lab_console;
 pub mod lab_console_relay;
@@ -123,6 +133,7 @@ pub mod lab_packs;
 pub mod lab_peek;
 pub mod lab_steps;
 pub mod lab_challenge;
+pub mod lab_experts;
 pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
@@ -165,14 +176,19 @@ pub mod speed;
 pub mod voice;
 pub mod voice_run;
 pub mod voice_talk;
+pub mod backup;
+pub mod checkins;
 pub mod painter_run;
+pub mod people;
 pub mod runner;
 pub mod no_data_out;
 pub mod wave;
+pub mod email_send;
 pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod wake_task;
 pub mod wifi_tune;
 pub mod window_routes;
 pub mod status;
@@ -327,6 +343,10 @@ impl Reply {
     }
     /// The same answer with one more header, or one of send()'s own replaced (Node's `extra`, laid over them).
     pub fn header(mut self, name: &str, value: &str) -> Self {
+        // A JSON answer with a header of its own goes out as its bytes; `body` stays for whoever reads it here.
+        if self.raw.is_none() {
+            self.raw = Reply::bytes(self.status, "application/json", self.body.to_string().into_bytes()).raw;
+        }
         if let Some(r) = self.raw.as_mut() {
             let name = name.to_ascii_lowercase();
             match r.headers.iter_mut().find(|(k, _)| *k == name) {
@@ -397,8 +417,12 @@ pub struct Brain {
     pub net_links: mesh_links::Cache,
     /// Lending and borrowing a graphics card over the Mesh (mesh_card.rs), made on first use.
     pub cards: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_card::Cards>>>,
+    /// Files, folders and models going between Mesh devices (mesh_files.rs), made on first use.
+    pub mesh_files: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_files::MeshFiles>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
+    /// The Telegram and Discord bots (bots/), shared by every twin.
+    pub bots: std::sync::Arc<bots::Bots>,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
     /// Lab tools reach only the Lab routes of these groups (agent/lab_tools.rs).
     pub groups: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -411,13 +435,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default(), mesh_files: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default(), mesh_files: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -455,6 +479,8 @@ impl Brain {
 
     pub fn desk(&self) -> &agent::live::Desk {
         self.agent.get_or_init(|| {
+            // cloud.js reloadCloudKeyFiles: keys kept in text files are read again at each start.
+            chat_heads::reload_key_files(self);
             let desk = agent::live::Desk::for_brain(self);
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
@@ -467,12 +493,16 @@ impl Brain {
             hk_brain::start_timer(self);
             // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
             agent::auto_session::start_timer(self);
+            // Switch to Gaming when a game starts, and back when it closes.
+            agent::game_switch::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
             reminders::start_timer(self);
             // brain.js watchTimer: watched web pages that are due are read again; a change pops up as a reminder.
             page_watch::start_timer(self);
             // server.js: rented machines left running from before are looked for, five seconds after start.
             rental_run::start_timer(&desk);
+            // A rented Lab job that was running when the app closed is watched again.
+            lab_rent_run::pick_up(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
@@ -489,6 +519,10 @@ impl Brain {
                     std::thread::sleep(std::time::Duration::from_secs(60));
                 }
             });
+            // checkins.js startCheckins: after 5 seconds, then once a minute.
+            checkins::start_timer(self);
+            // backup.js BackupKeeper: the automatic backup, two minutes after start, then once an hour.
+            backup::start_timer(self);
             desk
         })
     }
@@ -539,6 +573,7 @@ impl Brain {
     /// shop's start ("model-writes").
     pub fn start_groups(&self, groups: &[String]) {
         *self.groups.lock().unwrap() = groups.to_vec();
+        people::at_start(self);
         let on = |g: &str| groups.iter().any(|x| x == g);
         if on("routines-run") {
             routine_run::start(self);
@@ -552,11 +587,15 @@ impl Brain {
         if on("harness") {
             harness_routes::start(self);
         }
+        if on("rooms-live") {
+            bots::start(self);
+        }
     }
 
     /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
     pub fn stop(&self) {
         self.loops.stop();
+        bots::stop(self);
         if self.groups.lock().unwrap().iter().any(|g| g == "harness") {
             harness_routes::end(self);
         }
@@ -566,7 +605,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone(), mesh_files: self.mesh_files.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -576,10 +615,14 @@ impl Brain {
         config::load(&self.home, &self.machine)
     }
 
-    /// Whether Rust may answer now. While a passcode lock or people's profiles are set up, Node's door (its lock
-    /// page, 401s, and each person's own chats) decides, so every request goes to Node. Read fresh each time, since
-    /// Node may change either. settings.json wins over config.json, as mergeSettings does.
+    /// Whether Rust may answer now. With no Node behind bob-core the lock and the people are this brain's own
+    /// (people.rs `door`), so it always may. With one, while a passcode lock or people's profiles are set up, Node's
+    /// door (its lock page, 401s, and each person's own chats) decides, so every request goes to Node. Read fresh each
+    /// time, since Node may change either. settings.json wins over config.json, as mergeSettings does.
     pub fn may_answer(&self) -> bool {
+        if people::owns_the_door(self) {
+            return true;
+        }
         let cfg = self.cfg();
         let pick = |k: &str| cfg.get(k).cloned().unwrap_or_default();
         let lock = pick("lock");
@@ -595,7 +638,7 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
 /// one at a time.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files", "/api/spares", "/api/lock/", "/api/email-account"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.
@@ -648,6 +691,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "models", method: "GET", path: "/api/presets", handle: brains::presets },
     Route { group: "models", method: "GET", path: "/api/cloud", handle: brains::cloud },
     Route { group: "models", method: "GET", path: "/api/cloud-brains", handle: cloud_brains::get_list },
+    Route { group: "models", method: "GET", path: "/api/chat-heads", handle: chat_heads::get_heads },
     Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
     Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
     Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
@@ -697,6 +741,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
     // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
     Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
+    Route { group: "hands", method: "POST", path: "/api/hands/pwned", handle: hands_routes::post_pwned },
     Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
     Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
     // The Hands page's other clicks (hands_routes.rs, from hands-routes.js): settings (the folders ticked for chat),
@@ -856,6 +901,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/lessons/*", handle: lab_learn::lessons_post },
+    // Teach with parents (lab_council.rs): Bob's newer Lab tool, after the recordings.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/council", handle: lab_council::get_council },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/council/*", handle: lab_council::post_council },
+    // Fit a big model (lab_fit.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/fit", handle: lab_fit::get_fit },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/fit/*", handle: lab_fit::post_fit },
+    // Rented jobs (lab_rent.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/rent", handle: lab_rent::get_rent },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/rent/*", handle: lab_rent::post_rent },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/watch/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/plan", handle: lab_best::best_route },
@@ -959,6 +1013,14 @@ pub const ROUTES: &[Route] = &[
     Route { group: "safety-writes", method: "POST", path: "/api/quarantine/*", handle: safety_routes::quarantine_other },
     Route { group: "safety-writes", method: "POST", path: "/api/lock", handle: safety_routes::post_lock },
     Route { group: "safety-writes", method: "POST", path: "/api/lock/now", handle: safety_routes::post_lock_now },
+    // Ways back in after a forgotten passcode (lock_reset.rs). The spare/ ones are for the owner's other devices.
+    Route { group: "safety", method: "GET", path: "/api/lock/reset", handle: lock_reset::get_reset },
+    Route { group: "safety", method: "GET", path: "/api/spares", handle: lock_reset::get_spares },
+    Route { group: "safety", method: "GET", path: "/api/lock/spare/asking", handle: lock_reset::get_spare_asking },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/reset", handle: lock_reset::post_reset },
+    Route { group: "safety-writes", method: "POST", path: "/api/spares", handle: lock_reset::post_spares },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/pickup", handle: lock_reset::post_spare_pickup },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/give", handle: lock_reset::post_spare_give },
     Route { group: "safety-writes", method: "GET", path: "/api/secrets", handle: safety_routes::get_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/secrets", handle: safety_routes::post_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/private-web", handle: safety_routes::post_private_web },
@@ -1012,13 +1074,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "everyday-writes", method: "POST", path: "/api/everyday/profiles", handle: computer_routes::post_profiles },
     Route { group: "everyday-writes", method: "POST", path: "/api/users/switch", handle: computer_routes::post_switch },
     Route { group: "everyday-writes", method: "POST", path: "/api/checkins", handle: computer_routes::post_checkins },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: computer_routes::post_backup },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: computer_routes::post_backup_restart },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: backup::post_backup },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: backup::post_other },
     // Files Bob mentions and makes (files.rs): files only (can switch on now). The routes that send a file's own bytes
     // wait for raw bodies in Call and Reply.
     Route { group: "files", method: "POST", path: "/api/file/info", handle: files::post_file_info },
@@ -1036,7 +1098,7 @@ pub const ROUTES: &[Route] = &[
     // The app's own reads (app.rs): the update's last state is a file (can switch on now); the window's activity is
     // Node's memory (cut-over: Rust answers and keeps nothing).
     Route { group: "app", method: "GET", path: "/api/update/status", handle: app::get_update_status },
-    Route { group: "app", method: "GET", path: "/api/backup", handle: app::get_backup },
+    Route { group: "app", method: "GET", path: "/api/backup", handle: backup::get_backup },
     Route { group: "app-live", method: "POST", path: "/api/activity", handle: app::post_activity },
     // The app shell (shell/): the window, opening things, saving as, the help bundle, updates and removal. Group
     // "shell": the window's line is attached by the program that runs the brain for Lightsmith's window (bob-core at
@@ -1065,13 +1127,27 @@ pub const ROUTES: &[Route] = &[
     Route { group: "shell", method: "POST", path: "/api/coding-agents", handle: shell::coding_agents::route },
     Route { group: "shell", method: "POST", path: "/api/coding-agents/*", handle: shell::coding_agents::route },
     // The rooms (rooms.rs), cut-over: the Telegram bridge and the coding agents are Node's memory, made at start.
-    Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: rooms::get_telegram },
+    Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: bots::routes::get_telegram },
+    Route { group: "rooms-live", method: "POST", path: "/api/telegram", handle: bots::routes::post_telegram },
+    Route { group: "rooms-live", method: "GET", path: "/api/discord", handle: bots::routes::get_discord },
+    Route { group: "rooms-live", method: "POST", path: "/api/discord", handle: bots::routes::post_discord },
+    Route { group: "rooms-live", method: "GET", path: "/api/rooms/discord", handle: bots::routes::get_room },
+    Route { group: "rooms-live", method: "POST", path: "/api/rooms/discord", handle: bots::routes::post_room },
     Route { group: "rooms-live", method: "GET", path: "/api/coding-agents", handle: rooms::get_coding_agents },
     Route { group: "rooms", method: "GET", path: "/api/email-account", handle: rooms::get_email_account },
+    Route { group: "rooms", method: "POST", path: "/api/email-account", handle: rooms::post_email_account },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
+    // Answer without refusing: the chat model's switch, its set-up job and Stop.
+    Route { group: "agent", method: "GET", path: "/api/refusal", handle: refusal::get_view },
+    Route { group: "agent", method: "POST", path: "/api/refusal/switch", handle: refusal::switch },
+    Route { group: "agent", method: "POST", path: "/api/refusal/setup", handle: refusal::setup },
+    Route { group: "agent", method: "POST", path: "/api/refusal/stop", handle: refusal::stop },
+    Route { group: "agent", method: "POST", path: "/api/gaming-lock", handle: agent::game_switch::post_gaming_lock },
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
+    Route { group: "agent", method: "POST", path: "/api/walk-key", handle: agent::walk::post_walk_key },
+    Route { group: "agent", method: "POST", path: "/api/walk-run", handle: agent::walk::post_walk_run },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
     Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
@@ -1122,6 +1198,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/models/use", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/cloud-brains/use", handle: cloud_brains::use_brain },
+    Route { group: "model-writes", method: "POST", path: "/api/chat-heads", handle: chat_heads::post_heads },
     Route { group: "model-writes", method: "POST", path: "/api/models/cancel", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/pause", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/resume", handle: model_writes::downloads },
@@ -1169,6 +1246,20 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "POST", path: "/api/pair/status", handle: mesh_pair::post_status },
     Route { group: "mesh", method: "POST", path: "/api/pair/finish", handle: mesh_pair::post_finish },
     Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh_card::get_powers },
+    // Sending files, folders and models between Mesh devices (mesh_files.rs): the other device's calls, then the window's.
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/files/get", handle: mesh_files::device_get },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/files/hash", handle: mesh_files::device_hash },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/offer", handle: mesh_files::device_offer },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/offer-folder", handle: mesh_files::device_offer },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/said", handle: mesh_files::device_said },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/stop", handle: mesh_files::device_stop },
+    Route { group: "mesh", method: "GET", path: "/api/net-files", handle: mesh_files::window_view },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/pick", handle: mesh_files::window_pick },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/send", handle: mesh_files::window_send },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/answer", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/stop", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/resume", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/forget", handle: mesh_files::window_act },
     // Slice 9: chat and memory writes (chat_memory/, its own module).
     Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },
     Route { group: "kit-writes", method: "POST", path: "/api/refs", handle: chat_memory::kit::post_ref },
@@ -1188,6 +1279,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/amnesia", handle: chat_memory::chats::post_amnesia },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/try", handle: chat_memory::chats::post_try },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/save-test", handle: chat_memory::chats::post_save_test },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/save-lesson", handle: chat_memory::lessons::post_save_lesson },
+    Route { group: "chat-writes", method: "GET", path: "/api/chat-hat", handle: agent::chat_hats::get_chat_hat },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat-hat", handle: agent::chat_hats::post_chat_hat },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/share", handle: chat_memory::chats::post_share },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/look", handle: chat_memory::chats::post_look },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/bring-in", handle: chat_memory::chats::post_bring_in },

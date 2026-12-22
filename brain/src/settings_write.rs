@@ -78,6 +78,9 @@ pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Re
     if crate::cloud_brains::turning_on(b, cfg) {
         need.push(crate::cloud_brains::PRIVACY_ID);
     }
+    if crate::chat_heads::turning_on(b, cfg) {
+        need.push(crate::chat_heads::PRIVACY_ID);
+    }
     privacy_stop(need, &ok)
 }
 
@@ -92,6 +95,8 @@ pub(crate) fn privacy_stop(mut need: Vec<&str>, ok: &[&str]) -> Option<Reply> {
         card.insert("id".into(), json!(id));
         if *id == crate::cloud_brains::PRIVACY_ID {
             card.extend(js::spread(Some(&crate::cloud_brains::privacy_card())));
+        } else if *id == crate::chat_heads::PRIVACY_ID {
+            card.extend(js::spread(Some(&crate::chat_heads::privacy_card())));
         } else {
             card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
         }
@@ -383,8 +388,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             put(&mut out, k, Out::View);
         }
     }
-    // autoSession: Node arms its idle check again (auto-session.js); Lightsmith has no idle switch yet.
-    switches!(&["autoSession"]);
+    // The idle check and the game watcher read these at every look (auto_session.rs, game_switch.rs).
+    switches!(&["autoSession", "gameSwitch"]);
     switches!(SWITCHES_C);
     // Skills (skills.rs): Lightsmith's own switch.
     switches!(&[crate::skills::SWITCH]);
@@ -509,28 +514,35 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         let _ = std::fs::remove_file(dir_of(&s.cfg, "dataDir").join("tool-learning.json"));
         put(&mut out, "toolScores", Out::Value(json!([])));
     }
-    // my-docs.js, doc-index.js: off deletes the meaning index. Turned on, Node's housekeeper builds it in the background
-    // (not in Lightsmith yet).
+    // my-docs.js, doc-index.js: off deletes the meaning index and the words held in memory. Turned on, the
+    // housekeeper builds it in the background.
     if let Some(Value::Bool(v)) = get(b, "docTools") {
         s.save(&json!({ "docTools": v }))?;
         put(&mut out, "docTools", Out::View);
         if !is_true(get(&s.cfg, "docTools")) {
-            forget_doc_index(&s.cfg);
+            crate::agent::my_docs::clear_cache();
+            crate::hk_brain::forget_doc_index(brain, &s.cfg);
         }
     }
     if let Some(Value::Bool(v)) = get(b, "docMeaning") {
         s.save(&json!({ "docMeaning": v }))?;
         put(&mut out, "docMeaning", Out::View);
-        if !is_true(get(&s.cfg, "docMeaning")) {
-            forget_doc_index(&s.cfg);
+        if is_true(get(&s.cfg, "docMeaning")) {
+            crate::hk_brain::fill_docs_soon(brain, &s.cfg);
+        } else {
+            crate::hk_brain::forget_doc_index(brain, &s.cfg);
         }
     }
     switches!(SWITCHES_M);
-    // docFresh and notesFolders: Node then starts or stops listening for changed documents (the housekeeper's watch).
+    // docFresh and notesFolders: the housekeeper then starts or stops listening for changed documents.
     switches!(&["docFresh"]);
+    if get(b, "docFresh").is_some_and(Value::is_boolean) {
+        crate::hk_brain::sync_doc_watch_soon(brain, &s.cfg);
+    }
     if let Some(list @ Value::Array(_)) = get(b, "notesFolders") {
         s.save(&json!({ "notesFolders": list }))?;
         put(&mut out, "notesFolders", Out::View);
+        crate::hk_brain::sync_doc_watch_soon(brain, &s.cfg);
     }
     switches!(SWITCHES_N);
     if let Some(Value::Bool(v)) = get(b, "parts3d") {
@@ -808,11 +820,6 @@ fn ensure_notes_file(cfg: &Value) {
 fn tool_record_file(cfg: &Value) -> std::path::PathBuf {
     let dir = ["dataDir", "innDir"].iter().map(|k| js::string(get(cfg, k))).find(|d| !d.is_empty()).unwrap_or_else(|| ".".into());
     Path::new(&dir).join("tool-record.jsonl")
-}
-
-/// housekeeping.js forgetDocIndex (DocIndex.clear): the meaning index is deleted.
-fn forget_doc_index(cfg: &Value) {
-    let _ = std::fs::remove_file(dir_of(cfg, "dataDir").join("doc-index.json"));
 }
 
 /// workshop.js ensureWorkshop: the folder, with its README the first time.

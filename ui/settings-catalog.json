@@ -516,6 +516,17 @@
       "was": "Scheduled check-ins"
     },
     {
+      "key": "action.checkinNow",
+      "section": "agent",
+      "advanced": false,
+      "label": "Check in now",
+      "description": "Runs a check-in now and shows what needs your attention.",
+      "type": "action",
+      "default": null,
+      "was": "Check now",
+      "action": "Check now"
+    },
+    {
       "key": "checkins.how",
       "section": "agent",
       "advanced": true,
@@ -897,7 +908,7 @@
       "label": "Incognito chats",
       "description": "Adds a chat type that saves nothing and does not use memory.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Guest chats"
     },
     {
@@ -1316,6 +1327,16 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "action.chatHeads",
+      "section": "models",
+      "advanced": false,
+      "label": "Chat heads",
+      "description": "Chat with Claude, OpenAI or Gemini on your own key, each with a monthly limit. Also holds the GitHub token. Costs money and sends those chats to that company.",
+      "type": "action",
+      "default": null,
+      "was": "Show Claude's cube under mine; Cloud keys"
+    },
+    {
       "key": "rentals",
       "section": "models",
       "advanced": true,
@@ -1401,6 +1422,16 @@
       "type": "switch",
       "default": false,
       "was": "Let the Lab start Forge runs"
+    },
+    {
+      "key": "labCouncil",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: pay parent models",
+      "description": "Lets Teach with parents in the Lab use paid models, up to the limit you pick for each run.",
+      "type": "switch",
+      "default": false,
+      "was": "Let the Lab pay parent brains"
     },
     {
       "key": "labRecheck",
@@ -1825,6 +1856,16 @@
       "type": "switch",
       "default": false,
       "was": "Lock brain memory"
+    },
+    {
+      "key": "gameSwitch",
+      "section": "performance",
+      "advanced": false,
+      "label": "Switch to Gaming when a game starts",
+      "description": "Frees the graphics card when a game starts and resumes your jobs when it closes. Needs an NVIDIA card. On Linux, most games are not detected.",
+      "type": "switch",
+      "default": true,
+      "was": "Switch to Gaming when a game starts"
     },
     {
       "key": "hotExperts",
@@ -2481,6 +2522,17 @@
       "parent": "hands.enabled"
     },
     {
+      "key": "action.passwordCheck",
+      "section": "tools",
+      "advanced": false,
+      "label": "Check a password",
+      "description": "Finds out whether a password has turned up in a known breach, without sending it.",
+      "type": "action",
+      "default": null,
+      "was": "Check a password safely",
+      "action": "Open"
+    },
+    {
       "key": "hands.maker.on",
       "section": "tools",
       "advanced": false,
@@ -3071,7 +3123,7 @@
       "label": "Password generator",
       "description": "Creates passwords, passphrases and PINs.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob make passwords"
     },
     {
@@ -3093,6 +3145,17 @@
       "type": "switch",
       "default": false,
       "was": "Show reminders on my phone"
+    },
+    {
+      "key": "action.calendars",
+      "section": "tools",
+      "advanced": false,
+      "label": "Calendars",
+      "description": "Add, test and remove the calendars the model can read.",
+      "type": "action",
+      "default": null,
+      "was": "Add a calendar",
+      "action": "Open"
     },
     {
       "key": "moreTools.email",
@@ -3135,6 +3198,17 @@
       "was": "Let Bob watch web pages"
     },
     {
+      "key": "action.webServices",
+      "section": "tools",
+      "advanced": false,
+      "label": "Web services",
+      "description": "Add and remove the web APIs the model can call.",
+      "type": "action",
+      "default": null,
+      "was": "Add a web service",
+      "action": "Open"
+    },
+    {
       "key": "moreTools.webApi",
       "section": "tools",
       "advanced": true,
@@ -3171,7 +3245,7 @@
       "label": "Spelling and grammar",
       "description": "Checks spelling and grammar.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob check spelling"
     },
     {
@@ -3192,7 +3266,7 @@
       "label": "Meeting notes",
       "description": "Turns recordings into transcripts and notes with speakers.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob turn recordings into notes"
     },
     {
@@ -3212,7 +3286,7 @@
       "label": "Text in images",
       "description": "Reads text and tables in images.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob read text and tables in pictures"
     },
     {
@@ -3558,36 +3632,6 @@
       "was": "Voice for each Bob"
     },
     {
-      "key": "chatHeads.claude",
-      "section": "connectors",
-      "advanced": true,
-      "label": "Claude status icon",
-      "description": "Shows a Claude status icon under the avatar. Click it to open Claude.",
-      "type": "switch",
-      "default": false,
-      "was": "Show Claude's cube under mine"
-    },
-    {
-      "key": "chatHeads.openai",
-      "section": "connectors",
-      "advanced": true,
-      "label": "OpenAI status icon",
-      "description": "Shows a OpenAI status icon under the avatar. Click it to open OpenAI.",
-      "type": "switch",
-      "default": false,
-      "was": "Show OpenAI's cube under mine"
-    },
-    {
-      "key": "chatHeads.gemini",
-      "section": "connectors",
-      "advanced": true,
-      "label": "Gemini status icon",
-      "description": "Shows a Gemini status icon under the avatar. Click it to open Gemini.",
-      "type": "switch",
-      "default": false,
-      "was": "Show Gemini's cube under mine"
-    },
-    {
       "key": "chatHeads.qwen",
       "section": "connectors",
       "advanced": true,
@@ -3781,6 +3825,17 @@
       "action": "Edit"
     },
     {
+      "key": "action.discord",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Discord setup and requests",
+      "description": "Add your bot token and channels, pair your account, and answer requests and moderation.",
+      "type": "action",
+      "default": null,
+      "was": "Bob on Discord: pairing code, requests, Keep order",
+      "action": "Open"
+    },
+    {
       "key": "discord.enabled",
       "section": "connectors",
       "advanced": false,
@@ -3809,7 +3864,7 @@
       "label": "Discord wake phrase",
       "description": "The phrase that calls the assistant in a channel.",
       "type": "text",
-      "default": "hey bob*",
+      "default": "hey lightsmith*",
       "store": "config.json",
       "was": "Wake phrase"
     },
@@ -4078,6 +4133,17 @@
       "was": "Bot token"
     },
     {
+      "key": "action.telegram",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Telegram setup",
+      "description": "Add your bot token and pair your Telegram account.",
+      "type": "action",
+      "default": null,
+      "was": "Bob on Telegram: pairing code, token",
+      "action": "Open"
+    },
+    {
       "key": "telegram.enabled",
       "section": "connectors",
       "advanced": false,
@@ -4126,11 +4192,22 @@
       "section": "connectors",
       "advanced": true,
       "label": "Telegram bot token",
-      "description": "The token from BotFather, kept in locked secrets.",
+      "description": "The token from BotFather, kept in locked secrets. Saving one connects the bot; messages pass through Telegram.",
       "type": "secret",
       "default": "",
       "store": "keys.json",
       "was": "Bot token"
+    },
+    {
+      "key": "action.emailAccount",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Set up email",
+      "description": "Add your email account, save its app password and test it.",
+      "type": "action",
+      "default": null,
+      "was": "Email account: test reading and sending, forget password",
+      "action": "Open"
     },
     {
       "key": "email.user",
@@ -4309,6 +4386,17 @@
       "default": false,
       "was": "Files and brains",
       "parent": "remote.enabled"
+    },
+    {
+      "key": "action.meshFiles",
+      "section": "devices",
+      "advanced": false,
+      "label": "Files between devices",
+      "description": "Send a file, a folder or a model to a linked device, and see what is on its way.",
+      "type": "action",
+      "default": null,
+      "was": "Brain Copying",
+      "action": "Open"
     },
     {
       "key": "netOverlay",
@@ -4793,6 +4881,16 @@
       "parent": "lock.enabled"
     },
     {
+      "key": "action.people",
+      "section": "data",
+      "advanced": false,
+      "label": "People",
+      "description": "Lets several people share this computer, each with their own chats, memory, email account and keys.",
+      "type": "action",
+      "default": null,
+      "was": "Users"
+    },
+    {
       "key": "lock.idleMinutes",
       "section": "data",
       "advanced": true,
@@ -4804,11 +4902,21 @@
       "was": "Lock after"
     },
     {
+      "key": "action.passcodeReset",
+      "section": "data",
+      "advanced": false,
+      "label": "Passcode reset",
+      "description": "Lets another of your devices keep a spare key, so a forgotten passcode loses nothing.",
+      "type": "action",
+      "default": null,
+      "was": "Forgot the passcode?"
+    },
+    {
       "key": "lock.reset.email",
       "section": "data",
       "advanced": true,
       "label": "Passcode reset by email",
-      "description": "Sends a reset code to your email address.",
+      "description": "Sends a one-time reset code to your email address. It can't open encrypted chats and memory.",
       "type": "switch",
       "default": false,
       "store": "config.json",
@@ -4819,7 +4927,7 @@
       "section": "data",
       "advanced": true,
       "label": "Passcode reset by Discord",
-      "description": "Sends a reset code to your Discord account.",
+      "description": "Sends a one-time reset code to your Discord messages. It can't open encrypted chats and memory.",
       "type": "switch",
       "default": false,
       "store": "config.json",

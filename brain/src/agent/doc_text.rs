@@ -21,6 +21,7 @@
 use fancy_regex::Regex as FRegex;
 use regex::bytes::Regex as BRegex;
 use regex::Regex;
+use super::pdf_glyphs;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -1079,6 +1080,175 @@ struct Fonts {
     names: Ordered<Vec<u8>, Rc<CMap>>,
     metrics: HashMap<Vec<u8>, Rc<Metric>>,
     objects: Objects,
+    font_map: HashMap<Key, Rc<CMap>>,
+    width_map: HashMap<Key, Rc<Metric>>,
+    /// Font objects named Symbol (Word's bullets come as private-use codes + 0xF000).
+    symbol_fonts: HashSet<Key>,
+    /// Maps made from a font's own encoding, with no ToUnicode map: never used for another font.
+    own_only: HashSet<*const CMap>,
+}
+
+fn u16s(t: &str) -> Vec<u16> {
+    t.encode_utf16().collect()
+}
+
+/// A font's name: /BaseFont /Name, or (some TeX makers) /BaseFont 863 0 R pointing at the name.
+fn base_font(body: &[u8], objects: &Objects) -> String {
+    let Some(m) = bre!(r"\/BaseFont\s*(?:\/([^\s\/<>\[\]()]+)|(\d+)\s+\d+\s+R)").captures(body) else { return String::new() };
+    let name = match (m.get(1), m.get(2)) {
+        (Some(n), _) => latin1(n.as_bytes()),
+        (_, Some(n)) => bre!(r"^\s*\/([^\s\/<>\[\]()]+)").captures(obj(objects, bnumber(n.as_bytes()))).map(|c| latin1(&c[1])).unwrap_or_default(),
+        _ => String::new(),
+    };
+    name.replace("#20", " ")
+}
+
+/// encodingMap: a simple font's code -> text from its /Encoding: a base encoding (named, or the dictionary's
+/// /BaseEncoding; Symbol's own for a font named Symbol) with /Differences glyph names on top. None when the font says
+/// nothing of the kind.
+fn encoding_map(body: &[u8], base: &str, objects: &Objects, tex: bool) -> Option<CMap> {
+    let e = bre!(r"\/Encoding\s*(?:\/(\w+)|(\d+)\s+\d+\s+R|<<)").captures(body);
+    let mut name = String::new();
+    let mut dict: Vec<u8> = Vec::new();
+    if let Some(m) = &e {
+        if let Some(n) = m.get(1) {
+            name = latin1(n.as_bytes());
+        } else if let Some(n) = m.get(2) {
+            dict = obj(objects, bnumber(n.as_bytes())).to_vec();
+        } else {
+            let from = m.get(0).unwrap().end() - 2;
+            let (mut depth, mut j) = (0, from);
+            while j + 1 < body.len() {
+                match &body[j..j + 2] {
+                    b"<<" => {
+                        depth += 1;
+                        j += 1;
+                    }
+                    b">>" => {
+                        depth -= 1;
+                        j += 1;
+                        if depth == 0 {
+                            dict = body[from..=j].to_vec();
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+        }
+    }
+    if !dict.is_empty() {
+        name = bre!(r"\/BaseEncoding\s*\/(\w+)").captures(&dict).map(|c| latin1(&c[1])).unwrap_or_default();
+    }
+    let diffs = bre!(r"\/Differences\s*\[([\s\S]*?)\]").captures(&dict).map(|c| c[1].to_vec()).unwrap_or_default();
+    let mut table = pdf_glyphs::encoding(&name);
+    if table.is_none() && !tex && e.is_none() && is_symbol_font(base) {
+        table = pdf_glyphs::encoding("Symbol");
+    }
+    if table.is_none() && diffs.is_empty() {
+        return None;
+    }
+    let mut out: CMap = table.into_iter().flatten().map(|(k, v)| (k.clone(), u16s(v))).collect();
+    // Blackboard capitals keep their double-struck form even when named /R.
+    let msbm = re!(r"(?i)^(?:[A-Z]{6}\+)?MSBM").is_match(base).then(|| pdf_glyphs::tex_table(base)).flatten();
+    let mut code = 0f64;
+    for t in bre!(r"\d+|\/[^\s\/\[\]()<>]+").find_iter(&diffs) {
+        let t = t.as_bytes();
+        if t[0] != b'/' {
+            code = bnumber(t);
+            continue;
+        }
+        let k = format!("{:02x}", (code as u64) & 255);
+        code += 1.0;
+        let glyph = latin1(&t[1..]);
+        let capital = glyph.len() == 1 && glyph.as_bytes()[0].is_ascii_uppercase();
+        let text = msbm.filter(|_| capital).and_then(|m| m.get(&k).cloned()).or_else(|| pdf_glyphs::glyph_text(&glyph));
+        if let Some(t) = text {
+            out.insert(k, u16s(&t));
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// Adobe Symbol and its clones (URW StandardSymL, Monotype SymbolMT): with no /Encoding they use Symbol's own.
+fn is_symbol_font(base: &str) -> bool {
+    re!(r"(?i)symbol|^(?:[A-Z]{6}\+)?StandardSym").is_match(base)
+}
+
+/// The family a two-byte font belongs to (LMRoman10-Regular and LMRoman12-Bold are both LMRoman).
+fn font_family(body: &[u8]) -> String {
+    let base = bre!(r"\/BaseFont\s*\/(?:[A-Z]{6}\+)?([^\s\/<>\[\]()]+)").captures(body).map(|c| latin1(&c[1])).unwrap_or_default();
+    let base = replace(re!(r"-Identity-[HV]$"), &base, "");
+    let base = replace(re!(r"(?i)\d+|[-,](?:Regular|Bold|Italic|BoldItalic|Oblique|Medium|Light|Semibold|Book|Roman)$"), &base, "");
+    replace(re!(r"(?:Slant|Caps|Dunhill|Demi|Bold|Italic|Regular)"), &base, "")
+}
+
+/// Some makers write each font's ToUnicode map with only part of the glyphs it uses. Fonts of one family number their
+/// glyphs the same way, so a code one member's map lacks is taken from the others, when their maps agree wherever they
+/// overlap.
+fn fill_from_family(objects: &Objects, font_map: &mut HashMap<Key, Rc<CMap>>) {
+    let mut families: Ordered<String, Vec<Key>> = Ordered::new();
+    for (num, body) in objects.iter() {
+        let two = bre!(r"\/Subtype\s*\/Type0\b").is_match(body) && bre!(r"Identity-[HV]").is_match(body);
+        if !two || !font_map.get(num).is_some_and(|m| !m.is_empty()) {
+            continue;
+        }
+        let f = font_family(body);
+        if f.is_empty() {
+            continue;
+        }
+        let mut list = families.get(&f).cloned().unwrap_or_default();
+        list.push(*num);
+        families.set(f, list);
+    }
+    let agree = |a: &CMap, b: &CMap| {
+        let (mut same, mut diff) = (0usize, 0usize);
+        for (k, v) in a {
+            match b.get(k) {
+                Some(x) if x == v => same += 1,
+                Some(_) => diff += 1,
+                None => {}
+            }
+        }
+        same >= 10 && diff as f64 <= same as f64 * 0.02
+    };
+    for (_, nums) in families.iter().filter(|(_, n)| n.len() > 1) {
+        let maps: Vec<Rc<CMap>> = nums.iter().map(|n| font_map[n].clone()).collect();
+        for (i, n) in nums.iter().enumerate() {
+            let own = &maps[i];
+            let mut add = CMap::new();
+            for (j, m) in maps.iter().enumerate() {
+                if j != i && agree(own, m) {
+                    for (k, v) in m.iter().filter(|(k, _)| !own.contains_key(*k)) {
+                        add.entry(k.clone()).or_insert_with(|| v.clone());
+                    }
+                }
+            }
+            if !add.is_empty() {
+                add.extend(own.iter().map(|(k, v)| (k.clone(), v.clone())));
+                font_map.insert(*n, Rc::new(add));
+            }
+        }
+    }
+}
+
+/// The inside of the array that opens at `at`, nested brackets included.
+fn array_inside(s: &[u8], at: usize) -> &[u8] {
+    let mut depth = 0;
+    for (i, c) in s.iter().enumerate().skip(at) {
+        match c {
+            b'[' => depth += 1,
+            b']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &s[at + 1..i];
+                }
+            }
+            _ => {}
+        }
+    }
+    s.get(at + 1..).unwrap_or(&[])
 }
 
 fn obj(objects: &Objects, n: f64) -> &[u8] {
@@ -1115,25 +1285,47 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
     }
     let font = bre!(r"\/Type\s*\/Font\b");
     let mut font_map: HashMap<Key, Rc<CMap>> = HashMap::new();
+    let mut symbol_fonts: HashSet<Key> = HashSet::new();
+    let mut own_only: HashSet<*const CMap> = HashSet::new();
     for (num, body) in objects.iter() {
         if !font.is_match(body) {
             continue;
         }
-        if let Some(tu) = bre!(r"\/ToUnicode\s+(\d+)\s+\d+\s+R").captures(body) {
-            if let Some(t) = by_num.get(&key(bnumber(&tu[1]))) {
-                font_map.insert(*num, Rc::new(cmap_of(t)));
-            }
+        let own = bre!(r"\/ToUnicode\s+(\d+)\s+\d+\s+R").captures(body).and_then(|tu| by_num.get(&key(bnumber(&tu[1]))).map(|t| cmap_of(t)));
+        let type0 = bre!(r"\/Subtype\s*\/Type0\b").is_match(body);
+        let base = base_font(body, &objects);
+        if is_symbol_font(&base) {
+            symbol_fonts.insert(*num);
         }
+        // TeX's own layout first, then the font's /Encoding, and a ToUnicode map, when there is one, has the last word.
+        let tex = if type0 { None } else { pdf_glyphs::tex_table(&base) };
+        let named = if type0 { None } else { encoding_map(body, &base, &objects, tex.is_some()) };
+        if tex.is_none() && named.is_none() {
+            if let Some(own) = own {
+                font_map.insert(*num, Rc::new(own));
+            }
+            continue;
+        }
+        let mut m: CMap = tex.into_iter().flatten().map(|(k, v)| (k.clone(), u16s(v))).collect();
+        m.extend(named.unwrap_or_default());
+        let alone = own.is_none();
+        m.extend(own.unwrap_or_default());
+        let m = Rc::new(m);
+        if alone {
+            own_only.insert(Rc::as_ptr(&m));
+        }
+        font_map.insert(*num, m);
     }
+    fill_from_family(&objects, &mut font_map);
     // Glyph widths: a word set in pieces is moved along with Td, and only the widths say whether the move is a real
     // space or just the next piece of the same word.
     let arr_of = |body: &[u8], w_key: bool| -> Option<Vec<u8>> {
-        let re = if w_key { bre!(r"\/W\s*(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)") } else { bre!(r"\/Widths\s*(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)") };
+        // The whole array, nested brackets included: a two-byte font's /W is "[3 [500 600] 10 [...]]".
+        let re = if w_key { bre!(r"\/W\s*(\[|(\d+)\s+\d+\s+R)") } else { bre!(r"\/Widths\s*(\[|(\d+)\s+\d+\s+R)") };
         let m = re.captures(body)?;
-        if let Some(a) = m.get(1) {
-            return Some(a.as_bytes().to_vec());
-        }
-        Some(bre!(r"^[^\[]*\[|\][^\]]*$").replace_all(obj(&objects, bnumber(&m[2])), &b""[..]).into_owned())
+        let Some(n) = m.get(2) else { return Some(array_inside(body, m.get(0).unwrap().end() - 1).to_vec()) };
+        let o = obj(&objects, bnumber(n.as_bytes()));
+        Some(o.iter().position(|c| *c == b'[').map(|at| array_inside(o, at).to_vec()).unwrap_or_default())
     };
     let nums = |raw: &[u8]| -> Vec<Vec<u8>> { bre!(r"\[|\]|-?\d*\.?\d+").find_iter(raw).map(|m| m.as_bytes().to_vec()).collect() };
     let tok_num = |t: Option<&Vec<u8>>| t.map_or(f64::NAN, |t| bnumber(t));
@@ -1220,7 +1412,7 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
             add_dict(obj(&objects, bnumber(&m[1])));
         }
     }
-    Fonts { names, metrics, objects }
+    Fonts { names, metrics, objects, font_map, width_map, symbol_fonts, own_only }
 }
 
 /// `text.trim().split(/\s+/).map(Number)`.
@@ -1245,20 +1437,42 @@ fn split_space_numbers(head: &str) -> Vec<f64> {
     out
 }
 
-/// pageOrder: the page streams in the page tree's reading order; file order when the tree can't be followed.
-fn page_order(objects: &Objects, streams: &[Stream]) -> Vec<Vec<u8>> {
+/// A page's own fonts: name -> font object.
+type PageFonts = Rc<HashMap<Vec<u8>, Key>>;
+
+/// The font names in a page's (or its parent's) /Resources, else what it inherits.
+fn fonts_of(body: &[u8], objects: &Objects, inherited: &Option<PageFonts>) -> Option<PageFonts> {
+    let Some(r) = bre!(r"\/Resources\s*(?:(\d+)\s+\d+\s+R|<<)").captures(body) else { return inherited.clone() };
+    let res = match r.get(1) {
+        Some(n) => obj(objects, bnumber(n.as_bytes())),
+        None => &body[r.get(0).unwrap().start()..],
+    };
+    let Some(f) = bre!(r"\/Font\s*(?:<<([\s\S]*?)>>|(\d+)\s+\d+\s+R)").captures(res) else { return inherited.clone() };
+    let d: &[u8] = match (f.get(1), f.get(2)) {
+        (Some(d), _) => d.as_bytes(),
+        (_, Some(n)) => obj(objects, bnumber(n.as_bytes())),
+        _ => &[],
+    };
+    let map: HashMap<Vec<u8>, Key> = bre!(r"\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R").captures_iter(d).map(|m| (m[1].to_vec(), key(bnumber(&m[2])))).collect();
+    if map.is_empty() { inherited.clone() } else { Some(Rc::new(map)) }
+}
+
+/// pageOrder: the page streams in the page tree's reading order, each with its own fonts (the same name, /F3, can be a
+/// different font on another page); file order, with no page fonts, when the tree can't be followed.
+fn page_order(objects: &Objects, streams: &[Stream]) -> Vec<(Vec<u8>, Option<PageFonts>)> {
     let mut by_num: HashMap<Key, &[u8]> = HashMap::new();
     for s in streams {
         by_num.insert(s.num, &s.text);
     }
-    let file_order: Vec<Vec<u8>> = streams.iter().map(|s| s.text.clone()).collect();
+    let file_order: Vec<(Vec<u8>, Option<PageFonts>)> = streams.iter().map(|s| (s.text.clone(), None)).collect();
     let refs = |s: &[u8]| -> Vec<f64> { bre!(r"(\d+)\s+\d+\s+R").captures_iter(s).map(|m| bnumber(&m[1])).collect() };
     let catalog = bre!(r"\/Type\s*\/Catalog\b[\s\S]*?\/Pages\s+(\d+)\s+\d+\s+R|\/Pages\s+(\d+)\s+\d+\s+R[\s\S]*?\/Type\s*\/Catalog\b");
     let root = objects.iter().filter_map(|(_, b)| catalog.captures(b).map(|c| bnumber(c.get(1).or(c.get(2)).unwrap().as_bytes()))).last();
     let Some(root) = root else { return file_order };
-    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut out: Vec<(Vec<u8>, Option<PageFonts>)> = Vec::new();
     let mut seen: HashSet<Key> = HashSet::new();
-    fn walk(n: f64, depth: u32, objects: &Objects, by_num: &HashMap<Key, &[u8]>, refs: &dyn Fn(&[u8]) -> Vec<f64>, seen: &mut HashSet<Key>, out: &mut Vec<Vec<u8>>) {
+    #[allow(clippy::too_many_arguments)]
+    fn walk(n: f64, depth: u32, inherited: &Option<PageFonts>, objects: &Objects, by_num: &HashMap<Key, &[u8]>, refs: &dyn Fn(&[u8]) -> Vec<f64>, seen: &mut HashSet<Key>, out: &mut Vec<(Vec<u8>, Option<PageFonts>)>) {
         if seen.contains(&key(n)) || depth > 64 || out.len() > 20000 {
             return;
         }
@@ -1266,8 +1480,9 @@ fn page_order(objects: &Objects, streams: &[Stream]) -> Vec<Vec<u8>> {
         let body = obj(objects, n);
         if bre!(r"\/Type\s*\/Pages\b").is_match(body) {
             let kids = bre!(r"\/Kids\s*\[([^\]]*)\]").captures(body).map(|c| c[1].to_vec()).unwrap_or_default();
+            let fonts = fonts_of(body, objects, inherited);
             for k in refs(&kids) {
-                walk(k, depth + 1, objects, by_num, refs, seen, out);
+                walk(k, depth + 1, &fonts, objects, by_num, refs, seen, out);
             }
             return;
         }
@@ -1283,11 +1498,11 @@ fn page_order(objects: &Objects, streams: &[Stream]) -> Vec<Vec<u8>> {
         let parts: Vec<&[u8]> = list.iter().filter_map(|k| by_num.get(&key(*k)).copied()).collect();
         let text = parts.join(&b'\n');
         if !text.is_empty() {
-            out.push(text);
+            out.push((text, fonts_of(body, objects, inherited)));
         }
     }
-    walk(root, 0, objects, &by_num, &refs, &mut seen, &mut out);
-    if out.iter().any(|x| bre!(r"\bBT\b").is_match(x)) {
+    walk(root, 0, &None, objects, &by_num, &refs, &mut seen, &mut out);
+    if out.iter().any(|(x, _)| bre!(r"\bBT\b").is_match(x)) {
         out
     } else {
         file_order
@@ -1344,6 +1559,30 @@ fn decode(bytes: &[u8], hex: bool, cmap: &CMap, widths: &mut HashMap<*const CMap
     bytes.iter().map(|&b| b as u16).collect()
 }
 
+/// What a show string reads as, tidied: control codes left over from an unmapped font never reach the text, ligatures
+/// read as their letters, and Word's private-use bullets as bullets (in a Symbol font, as Symbol's glyph).
+fn clean_show(s: &[u16], symbol: bool) -> Vec<u16> {
+    let mut out = Vec::with_capacity(s.len());
+    for &c in s {
+        let lig = match c {
+            0..=8 | 0x0B..=0x1F => continue,
+            0xFB00 => "ff",
+            0xFB01 => "fi",
+            0xFB02 => "fl",
+            0xFB03 => "ffi",
+            0xFB04 => "ffl",
+            0xFB05 | 0xFB06 => "st",
+            _ => pdf_glyphs::private_use(c, symbol).unwrap_or(""),
+        };
+        if lig.is_empty() {
+            out.push(c);
+        } else {
+            out.extend(lig.encode_utf16());
+        }
+    }
+    out
+}
+
 /// `[...str].length`: code points, a lone half of a pair counted as one.
 fn code_points(u: &[u16]) -> usize {
     char::decode_utf16(u.iter().copied()).count()
@@ -1358,10 +1597,10 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
         return doc_err(format!("That PDF is locked (encrypted), so I can't read its words. {OFFICE_HINT}"));
     }
     let streams = pdf_streams(buf);
-    let Fonts { names, metrics, objects } = font_maps(buf, &streams);
+    let Fonts { names, metrics, objects, font_map, width_map, symbol_fonts, own_only } = font_maps(buf, &streams);
     // For a font we couldn't place: every map in the file, first one wins.
     let mut merged = CMap::new();
-    for (_, c) in names.iter() {
+    for (_, c) in names.iter().filter(|(_, c)| !own_only.contains(&Rc::as_ptr(c))) {
         for (k, v) in c.iter() {
             merged.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -1370,7 +1609,8 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
     let mut widths_of: HashMap<*const CMap, Vec<usize>> = HashMap::new();
     let tok = bre!(r#"\((?:[^()\\]|\\[\s\S]|\((?:[^()\\]|\\[\s\S])*\))*\)|<[0-9a-fA-F\s]*>|\[|\]|-?\d*\.?\d+|\/[^\s/<>\[\]()]+|[A-Za-z*'"]+"#);
     let mut pages = Vec::new();
-    for st in page_order(&objects, &streams) {
+    let plain = Rc::new(CMap::new());
+    for (st, here) in page_order(&objects, &streams) {
         if !bre!(r"\bBT\b").is_match(&st) || !bre!(r#"T[Jj*'"]"#).is_match(&st) {
             continue;
         }
@@ -1380,6 +1620,7 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
         let mut pend: Vec<u16> = Vec::new();
         let mut font = merged.clone();
         let mut last_name: Vec<u8> = Vec::new();
+        let mut symbol = false;
         // How far the text shown since the line start has moved, in text space: glyph widths when the font has them,
         // else a guess of half an em a letter. A Td on the same line is a space only when it leaves a real gap.
         let (mut size, mut cs, mut run_w, mut pend_w, mut guess) = (1f64, 0f64, 0f64, 0f64, false);
@@ -1387,6 +1628,12 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
         // Where the line is: a small move up or down, or a new text block on the same baseline, is the same line.
         let (mut scale, mut line_x, mut line_y, mut base_y, mut brk, mut end_x) = (1f64, 0f64, 0f64, None::<f64>, false, 0f64);
         let ends_space = |o: &[u16]| o.last().is_some_and(|&c| js_space(c as u32));
+        // A gap of most of an em along the line (a table's next column) is a space too, whatever the font's guess.
+        let cell = |o: &mut Vec<u16>| {
+            if !o.is_empty() && o.last() != Some(&10) && !ends_space(o) {
+                o.push(32);
+            }
+        };
         let ends_nl = |o: &[u16]| o.last() == Some(&10);
         for m in tok.find_iter(&st) {
             let t = m.as_bytes();
@@ -1409,7 +1656,7 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
             };
             if t[0] == b'(' || (t[0] == b'<' && t.get(1) != Some(&b'<')) {
                 let (b, hex) = if t[0] == b'(' { (pdf_string(t, 0).0, false) } else { (hex_bytes(&t[1..t.len() - 1]), true) };
-                let s = decode(&b, hex, &font, &mut widths_of);
+                let s = clean_show(&decode(&b, hex, &font, &mut widths_of), symbol);
                 let w = width_of(&b, &s, &met, &mut guess, size, cs);
                 match &mut arr {
                     Some(a) => {
@@ -1453,8 +1700,17 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
             let last_num = |nums: &[f64], back: usize| -> Option<f64> { nums.len().checked_sub(back).map(|i| nums[i]) };
             match t {
                 b"Tf" => {
-                    font = names.get(&last_name).cloned().unwrap_or_else(|| merged.clone());
-                    met = metrics.get(&last_name).cloned();
+                    // A font of this page without a map is read as plain bytes, not with another font's map.
+                    let own = here.as_ref().and_then(|h| h.get(&last_name));
+                    symbol = own.is_some_and(|n| symbol_fonts.contains(n));
+                    font = match own {
+                        Some(n) => font_map.get(n).cloned().unwrap_or_else(|| plain.clone()),
+                        None => names.get(&last_name).cloned().unwrap_or_else(|| merged.clone()),
+                    };
+                    met = match own {
+                        Some(n) => width_map.get(n).cloned(),
+                        None => metrics.get(&last_name).cloned(),
+                    };
                     size = or(or(last_num(&nums, 1).unwrap_or(f64::NAN), size).abs(), 1.0);
                     nums.clear();
                     continue;
@@ -1512,10 +1768,14 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
                         base_y = Some(line_y);
                         brk = false;
                     } else if at_block {
-                        if !out.is_empty() && !ends_space(&out) && line_x - end_x > room * scale {
+                        if line_x - end_x > 0.8 * size * scale {
+                            cell(&mut out);
+                        } else if !out.is_empty() && !ends_space(&out) && line_x - end_x > room * scale {
                             out.push(32);
                         }
                         brk = false;
+                    } else if tx > 0.0 && gap > 0.8 * size {
+                        cell(&mut out);
                     } else if !ends_space(&out) && !out.is_empty() && tx > 0.0 && gap > room {
                         out.push(32);
                     }
@@ -1534,6 +1794,8 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
                             out.push(10);
                         }
                         base_y = Some(line_y);
+                    } else if line_x - was > 0.8 * size * scale {
+                        cell(&mut out);
                     } else if !out.is_empty() && !ends_space(&out) && line_x - was > (if guess && met.is_none() { 0.3 } else { 0.15 }) * size * scale {
                         out.push(32);
                     }

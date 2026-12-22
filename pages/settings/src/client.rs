@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into()
+    lightsmith_shell::lock::agent(Some(Duration::from_secs(5)))
 }
 
 pub const UNREACHABLE: &str = "The brain is not reachable. Check that it is running.";

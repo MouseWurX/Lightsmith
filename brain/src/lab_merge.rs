@@ -17,7 +17,7 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
 /// lab-gguf.js FLOAT_TYPES: F32, F16 and BF16, the only kinds worked as numbers.
-fn is_float(kind: u32) -> bool {
+pub(crate) fn is_float(kind: u32) -> bool {
     matches!(kind, 0 | 1 | 30)
 }
 
@@ -173,8 +173,126 @@ fn magnitude_at(arr: &[f32], keep: f64) -> f64 {
     s[k as usize]
 }
 
-/// mixFloats: one tensor mixed. `w` is the share of b; `p` the parent's numbers for ties.
-pub fn mix_floats(how: &str, a: &[f32], b: &[f32], w: f64, p: Option<&[f32]>, density: f64) -> Result<Vec<f32>, String> {
+/// The ways to mix, as the page lists them: id, label, whether it needs the parent both models came from, hint. The
+/// first three are in the parity recordings; Bob added the rest after them (lab-merge.js MIX_WAYS, Dec 6 2026).
+pub const MIX_WAYS: [(&str, &str, bool, &str); 7] = [
+    ("even", "An even mix", false, "The plain average of every weight, with a lean towards one side if you want it."),
+    ("slerp", "A smooth blend", false, "Follows the arc between the two instead of the straight line, so each weight keeps its size. The usual pick."),
+    ("task", "Add what each learned", true, "Needs the parent both came from. Adds both models' changes onto the parent. Strength above 100% pushes the changes further."),
+    ("ties", "Keep what each changed", true, "Needs the parent both came from. Keeps only the biggest changes, and where the two pull opposite ways, the stronger side wins."),
+    ("dare", "Drop and rescale", true, "Needs the parent. Drops part of each model's changes at random and scales up the rest, so the two interfere less."),
+    ("dare_ties", "Drop, rescale, then vote", true, "Needs the parent. Drops and rescales first, then the two vote on which way each weight moves."),
+    ("breadcrumbs", "Keep the middle changes", true, "Needs the parent. Drops the smallest changes and the few largest outliers, and keeps the ones in between."),
+];
+
+pub fn is_mix(how: &str) -> bool {
+    MIX_WAYS.iter().any(|w| w.0 == how)
+}
+
+/// Whether a way works against the parent both models came from.
+pub fn needs_parent(how: &str) -> bool {
+    MIX_WAYS.iter().any(|w| w.0 == how && w.2)
+}
+
+/// The label of a way ("" for one there isn't).
+pub fn mix_label(how: &str) -> &'static str {
+    MIX_WAYS.iter().find(|w| w.0 == how).map(|w| w.1).unwrap_or("")
+}
+
+/// MIX_WAYS as GET /api/lab sends it.
+pub fn mix_ways() -> Value {
+    MIX_WAYS.iter().map(|(id, label, parent, hint)| json!({ "id": id, "label": label, "parent": parent, "hint": hint })).collect()
+}
+
+/// How the parent ways treat the changes: the share of each model's changes kept, and how hard they are pushed onto
+/// the parent (1 = as learned).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dose {
+    pub density: f64,
+    pub strength: f64,
+}
+
+impl Dose {
+    /// From the form's two percentages; an empty one is the way's own usual amount.
+    pub fn of(how: &str, density: Option<&Value>, strength: Option<&Value>) -> Dose {
+        let pct = |v: Option<&Value>| Some(js::number(v)).filter(|n| *n > 0.0).map(|n| n / 100.0);
+        Dose { density: pct(density).unwrap_or(match how { "ties" => 0.2, "breadcrumbs" => 0.9, _ => 0.5 }), strength: pct(strength).unwrap_or(1.0) }
+    }
+}
+
+/// A small fixed random source, so the same mix of the same files gives the same model every time.
+pub(crate) struct Seeded(u32);
+
+impl Seeded {
+    pub(crate) fn new(text: &str) -> Seeded {
+        let mut h = 2_166_136_261u32;
+        for u in text.encode_utf16() {
+            h = (h ^ u as u32).wrapping_mul(16_777_619);
+        }
+        Seeded(if h == 0 { 1 } else { h })
+    }
+    /// The next number from 0 up to 1.
+    pub(crate) fn draw(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0 as f64 / 4_294_967_296.0
+    }
+}
+
+/// The ways that work against the parent: each model's changes, trimmed, dropped or voted on, put back on the parent.
+fn mix_changes(how: &str, a: &[f32], b: &[f32], w: f64, p: &[f32], dose: Dose, seed: &str) -> Vec<f32> {
+    /// The share of the largest changes Breadcrumbs leaves out.
+    const OUTLIERS: f64 = 0.01;
+    let n = a.len();
+    let (d, strength) = (if dose.density.is_nan() || dose.density == 0.0 { 0.2 } else { dose.density }.clamp(0.01, 1.0), dose.strength);
+    let mut da: Vec<f32> = (0..n).map(|i| (a[i] as f64 - p[i] as f64) as f32).collect();
+    let mut db: Vec<f32> = (0..n).map(|i| (b[i] as f64 - p[i] as f64) as f32).collect();
+    let add = |x: &dyn Fn(usize) -> f64, y: &dyn Fn(usize) -> f64| -> Vec<f32> { (0..n).map(|i| (p[i] as f64 + strength * ((1.0 - w) * x(i) + w * y(i))) as f32).collect() };
+    if how == "dare" || how == "dare_ties" {
+        // DARE (Yu et al. 2023): each change is dropped with chance 1 - d, and a kept one is scaled by 1 / d.
+        let (mut ra, mut rb) = (Seeded::new(&format!("a|{seed}")), Seeded::new(&format!("b|{seed}")));
+        for i in 0..n {
+            da[i] = if ra.draw() < d { (da[i] as f64 / d) as f32 } else { 0.0 };
+            db[i] = if rb.draw() < d { (db[i] as f64 / d) as f32 } else { 0.0 };
+        }
+    }
+    match how {
+        "task" | "dare" => return add(&|i| da[i] as f64, &|i| db[i] as f64),
+        "breadcrumbs" => {
+            // Model Breadcrumbs (Davari and Belilovsky 2023): the changes between the smallest and the largest, by size.
+            let band = |x: &[f32]| (magnitude_at(x, d + OUTLIERS), magnitude_at(x, OUTLIERS));
+            let (la, lb) = (band(&da), band(&db));
+            let keep = |x: f32, (lo, hi): (f64, f64)| if (x as f64).abs() >= lo && (x as f64).abs() <= hi { x as f64 } else { 0.0 };
+            return add(&|i| keep(da[i], la), &|i| keep(db[i], lb));
+        }
+        _ => {}
+    }
+    // TIES (Yadav et al. 2023), and the vote half of DARE-TIES: trim (TIES only), elect a sign, average the agreeing.
+    let trim = how == "ties";
+    let (ta, tb) = if trim { (magnitude_at(&da, d), magnitude_at(&db, d)) } else { (0.0, 0.0) };
+    let kept = |x: f32, t: f64| if !trim || ((x as f64).abs() >= t && t > 0.0) { x as f64 } else { 0.0 };
+    (0..n)
+        .map(|i| {
+            let (x, y) = (kept(da[i], ta), kept(db[i], tb));
+            let s = sign((1.0 - w) * x + w * y);
+            let (mut sum, mut cnt) = (0f64, 0f64);
+            if x != 0.0 && sign(x) == s {
+                sum += (1.0 - w) * x;
+                cnt += 1.0 - w;
+            }
+            if y != 0.0 && sign(y) == s {
+                sum += w * y;
+                cnt += w;
+            }
+            (p[i] as f64 + strength * if cnt != 0.0 && !cnt.is_nan() { sum / cnt } else { 0.0 }) as f32
+        })
+        .collect()
+}
+
+/// mixFloats: one tensor mixed. `w` is the share of b; `p` the parent's numbers for the ways that need them; `seed`
+/// the tensor's name, for DARE's random drop.
+pub fn mix_floats(how: &str, a: &[f32], b: &[f32], w: f64, p: Option<&[f32]>, dose: Dose, seed: &str) -> Result<Vec<f32>, String> {
     let n = a.len();
     let mut out = vec![0f32; n];
     let lerp = |out: &mut Vec<f32>| {
@@ -209,26 +327,9 @@ pub fn mix_floats(how: &str, a: &[f32], b: &[f32], w: f64, p: Option<&[f32]>, de
                 }
             }
         }
-        "ties" => {
-            let p = p.ok_or("Keep what each changed needs the parent brain.")?;
-            let da: Vec<f32> = (0..n).map(|i| (a[i] as f64 - p[i] as f64) as f32).collect();
-            let db: Vec<f32> = (0..n).map(|i| (b[i] as f64 - p[i] as f64) as f32).collect();
-            let (ta, tb) = (magnitude_at(&da, density), magnitude_at(&db, density));
-            for i in 0..n {
-                let x = if (da[i] as f64).abs() >= ta && ta > 0.0 { da[i] as f64 } else { 0.0 };
-                let y = if (db[i] as f64).abs() >= tb && tb > 0.0 { db[i] as f64 } else { 0.0 };
-                let s = sign((1.0 - w) * x + w * y);
-                let (mut sum, mut cnt) = (0f64, 0f64);
-                if x != 0.0 && sign(x) == s {
-                    sum += (1.0 - w) * x;
-                    cnt += 1.0 - w;
-                }
-                if y != 0.0 && sign(y) == s {
-                    sum += w * y;
-                    cnt += w;
-                }
-                out[i] = (p[i] as f64 + if cnt != 0.0 && !cnt.is_nan() { sum / cnt } else { 0.0 }) as f32;
-            }
+        _ if needs_parent(how) => {
+            let p = p.ok_or_else(|| format!("{} needs the parent brain.", mix_label(how)))?;
+            return Ok(mix_changes(how, a, b, w, p, dose, seed));
         }
         _ => return Err(format!("There's no mixing method called {how}.")),
     }
@@ -242,10 +343,10 @@ fn by_name<'a>(g: &'a Gguf, name: &str) -> Option<&'a Tensor> {
 
 /// mixGguf: every full-size weight table mixed; anything else (counts, integer tables) comes from the first brain.
 #[allow(clippy::too_many_arguments)]
-pub fn mix_gguf(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>, name: &str, out: &Path, on_progress: &mut dyn FnMut(f64), signal: &Signal) -> Result<(), String> {
+pub fn mix_gguf(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>, dose: Dose, name: &str, out: &Path, on_progress: &mut dyn FnMut(f64), signal: &Signal) -> Result<(), String> {
     let ga = read_gguf(Path::new(a))?;
     let gb = read_gguf(Path::new(b))?;
-    let gp = if how == "ties" { Some(read_gguf(Path::new(parent))?) } else { None };
+    let gp = if needs_parent(how) { Some(read_gguf(Path::new(parent))?) } else { None };
     let why = can_mix(&ga, &gb, "the first brain", "the second brain");
     if !why.is_empty() {
         return Err(why);
@@ -277,7 +378,7 @@ pub fn mix_gguf(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>,
             (Some(gp), Some(f)) => Some(read_tensor_floats(f, gp, by_name(gp, &t.name).ok_or_else(|| format!("The parent has no {}.", t.name))?)?),
             _ => None,
         };
-        Ok(encode_floats(&mix_floats(how, &x, &y, w, p.as_deref(), 0.2)?, t.kind))
+        Ok(encode_floats(&mix_floats(how, &x, &y, w, p.as_deref(), dose, &t.name)?, t.kind))
     };
     write_gguf_from(out, ga.version, ga.alignment, &kvs, &tensors, &mut data, on_progress, signal)?;
     Ok(())
@@ -397,6 +498,26 @@ pub fn read_directions(file: &Path) -> Result<Directions, String> {
         return Err("The direction file has no directions in it.".into());
     }
     Ok(out)
+}
+
+/// refusal-switch.js writeShaped: the directions of `src` for `--control-vector`, turned round and scaled in the layers
+/// of `blocks` and zero in the others.
+pub fn write_held(src: &Path, out: &Path, blocks: &[f64], strength: f64, signal: &Signal) -> Result<(), String> {
+    let g = read_gguf(src)?;
+    let mut f = File::open(src).map_err(io_err)?;
+    let layer = |t: &Tensor| t.name.strip_prefix("direction.").filter(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())).map(|n| js::str_number(n) - 1.0);
+    let kept: Vec<&Tensor> = g.tensors.iter().filter(|t| t.kind == 0 && layer(t).is_some()).collect();
+    if kept.is_empty() {
+        return Err("The direction file has no directions in it.".into());
+    }
+    let kvs = settings_bytes(&mut f, &g, &[])?;
+    let tensors: Vec<OutTensor> = kept.iter().map(|t| OutTensor { name: t.name.clone(), dims: t.dims.clone(), kind: 0, bytes: t.bytes }).collect();
+    let mut data = |i: usize| -> Result<Vec<u8>, String> {
+        let w = if layer(kept[i]).is_some_and(|l| blocks.contains(&l)) { -strength.abs() } else { 0.0 };
+        let v: Vec<f32> = read_tensor_floats(&mut f, &g, kept[i])?.iter().map(|x| (*x as f64 * w) as f32).collect();
+        Ok(encode_floats(&v, 0))
+    };
+    write_gguf_from(out, g.version, g.alignment, &kvs, &tensors, &mut data, &mut |_| {}, signal).map(|_| ())
 }
 
 /// Math.round.
@@ -525,6 +646,32 @@ mod tests {
         assert_eq!(after_block("blk.12.ffn_up.weight"), "ffn_up.weight");
         assert_eq!(out_tensor_layer("blk.3.ffn_down_exps.weight"), Some(3.0));
         assert_eq!(out_tensor_layer("blk.3.ffn_up.weight"), None);
+    }
+
+    #[test]
+    fn every_parent_way_puts_changes_back_on_the_parent() {
+        let p = vec![1f32; 1000];
+        let a: Vec<f32> = (0..1000).map(|i| 1.0 + i as f32 / 1000.0).collect();
+        let b: Vec<f32> = (0..1000).map(|i| 1.0 - i as f32 / 2000.0).collect();
+        let go = |how: &str, density: f64, strength: f64| mix_floats(how, &a, &b, 0.5, Some(&p), Dose { density, strength }, "blk.0.ffn_up.weight").unwrap();
+        let near = |x: f32, y: f64| assert!((x as f64 - y).abs() < 1e-5, "{x} {y}");
+        near(go("task", 0.5, 1.0)[800], 1.0 + 0.5 * 0.8 - 0.5 * 0.4);
+        near(go("task", 0.5, 2.0)[800], 1.0 + 0.8 - 0.4);
+        // The two pull opposite ways: the stronger side (a) wins the vote and its own change goes in.
+        near(go("ties", 0.2, 1.0)[900], 1.9);
+        assert_eq!(go("ties", 0.2, 1.0)[100], 1.0, "a small change is trimmed");
+        let d = go("dare", 0.5, 1.0);
+        assert_eq!(d, go("dare", 0.5, 1.0), "the same mix every time");
+        let dropped = d.iter().skip(1).filter(|x| **x == 1.0).count();
+        assert!((150..350).contains(&dropped), "about a quarter lose both changes: {dropped}");
+        assert_eq!(go("dare", 1.0, 1.0), go("task", 1.0, 1.0), "nothing dropped is plain task arithmetic");
+        assert!(go("dare_ties", 0.5, 1.0).iter().any(|x| *x > 2.0), "a kept change is scaled up");
+        let c = go("breadcrumbs", 0.5, 1.0);
+        assert_eq!((c[100], c[999]), (1.0, 1.0), "the smallest and the largest are left out");
+        near(c[800], 1.2);
+        assert_eq!(mix_floats("ties", &a, &b, 0.5, None, Dose::of("ties", None, None), "").unwrap_err(), "Keep what each changed needs the parent brain.");
+        assert_eq!(Dose::of("ties", Some(&json!("")), Some(&json!(150))), Dose { density: 0.2, strength: 1.5 });
+        assert_eq!((Dose::of("dare", None, None).density, Dose::of("breadcrumbs", Some(&json!(40)), None).density), (0.5, 0.4));
     }
 
     #[test]
