@@ -96,6 +96,15 @@ fn main() {
     ph.note = Default::default();
     set.section = "devices".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
+    let mut dv = panels::Devices::open();
+    dv.answer("find", Ok((200, json!({ "tailscale": true, "home": true, "here": true, "offline": ["Laptop"], "bobs": [
+        { "bob": true, "pair": 2, "name": "Office PC", "address": "192.168.1.20:7777", "via": "home", "paired": true },
+        { "bob": true, "pair": 2, "name": "Den", "address": "100.64.0.2:7777", "via": "tailscale", "pairing": { "state": "waiting", "code": "4821" } },
+        { "bob": false, "why": "door", "name": "Studio", "address": "100.64.0.9:7777", "via": "tailscale" } ] }))));
+    dv.answer("pair", Ok((200, json!({ "pairing": { "100.64.0.2:7777": { "state": "waiting", "code": "4821" } }, "cards": [{ "id": "a1", "name": "Workshop", "address": "192.168.1.31:7777", "number": "7306" }] }))));
+    dv.out.clear();
+    dv.asking = true;
+    shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); dv.show(c.ctx()); }).save_png(out.join("panel-devices.png")).unwrap();
     let mut sv = panels::Serverless::open();
     sv.answer("view", Ok((200, json!({ "on": true, "keyFound": true, "caps": { "month": 50 }, "spentText": "$3.42", "storageText": "$7.77 a month for storage",
         "endpoints": [{ "id": "a1b2c3d4", "name": "Flash-Next", "model": "Qwen3.8-Flash-Next-Q4_K_M", "endpointId": "abc123xyz", "cardName": "141 GB card", "price": "about $6.99 an hour while it works, plus $7.77 a month for storage", "inSlot": true }] }))));

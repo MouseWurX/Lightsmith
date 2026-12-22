@@ -537,6 +537,7 @@ pub struct Devices {
 /// What a found device's row says: its status and the words for it.
 pub fn device_status(r: &Value) -> (Status, &'static str) {
     if r["paired"] == json!(true) { return (Status::Ok, "Paired"); }
+    if r["pairing"]["state"] == "waiting" { return (Status::Busy, "Waiting for Yes"); }
     if r["bob"] == json!(true) {
         if r["needsUpdate"] == json!(true) || r["pair"].as_u64().unwrap_or(0) < 1 { return (Status::Warn, "Needs an update"); }
         if r["door"] == json!(false) { return (Status::Warn, "Mesh access off"); }
@@ -1421,6 +1422,7 @@ mod devices_tests {
     fn found_devices_say_where_they_stand() {
         assert_eq!(device_status(&json!({ "bob": true, "pair": 2, "paired": true })).1, "Paired");
         assert_eq!(device_status(&json!({ "bob": true, "pair": 2 })).1, "Ready to pair");
+        assert_eq!(device_status(&json!({ "bob": true, "pair": 2, "pairing": { "state": "waiting" } })).1, "Waiting for Yes");
         assert_eq!(device_status(&json!({ "bob": true, "pair": 0 })).1, "Needs an update");
         assert_eq!(device_status(&json!({ "bob": false, "why": "door" })).1, "Mesh access off");
         assert_eq!(device_status(&json!({ "bob": false, "why": "quiet" })).1, "Not running");

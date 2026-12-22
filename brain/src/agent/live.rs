@@ -3833,6 +3833,16 @@ impl Live<'_> {
 }
 
 impl Live<'_> {
+    /// brain-asking.js fallbackBrain: the main chat brain, when the brain that didn't load is another one (a session's,
+    /// a hat's, the Quick brain). None for the main brain itself and for cloud brains.
+    fn fallback_for(&self, model: &str) -> Option<String> {
+        let env = self.env.as_ref()?;
+        let (main, _, _) = crate::status::model_for(&env.cfg, "bob");
+        let main = if main.is_empty() { env.cfg.pointer("/models/bob").and_then(Value::as_str).unwrap_or("").to_string() } else { main };
+        let main = if crate::status::same_model(&main, model) { env.cfg.pointer("/models/bob").and_then(Value::as_str).unwrap_or("").to_string() } else { main };
+        (!main.is_empty() && !crate::status::same_model(&main, model) && !crate::cloud_brains::is_cloud(&main) && !crate::serverless::is_serverless(&main)).then_some(main)
+    }
+
     /// brain-run-on.js borrowing: one reply from another of your devices. Ok(None) when none is free or the one asked
     /// couldn't finish (its half answer taken back): the reply is thought here then, and for the rest of the job.
     fn borrowed(&mut self, body: &Value) -> Built<Option<Value>> {
@@ -4290,9 +4300,40 @@ impl Driver for Live<'_> {
                 loaded_now = true;
                 said(secs, from)
             };
-            if let Err(e) = self.link.ensure_on(&model, ctx, cpu, &mut said) {
-                // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
-                // fallback brain are not ported).
+            // handoff.js needBrain: a failed load is tried again after 2 s, then 5 s (a little random), the brain let go
+            // first; errors another try won't fix go straight on.
+            let mut tries = 0;
+            let failed = loop {
+                match self.link.ensure_on(&model, ctx, cpu, &mut said) {
+                    Ok(()) => break None,
+                    Err(e) if tries >= LOAD_RETRY_MS.len() || no_retry(&e) || self.stopped() => break Some(e),
+                    Err(e) => {
+                        self.desk.log("handoff", &format!("loading {model} again (try {}): {}", tries + 2, js::slice(js::trim(&e), 200)));
+                        self.link.unload_all();
+                        if !pause_ms(jitter_ms(LOAD_RETRY_MS[tries]), self.stop) {
+                            break Some(e);
+                        }
+                        tries += 1;
+                    }
+                }
+            };
+            if let Some(e) = failed {
+                if self.stopped() {
+                    return unsupported("Stopped.");
+                }
+                // Another brain won't load: the main chat brain does the job instead, and says so (handoff.js fallback).
+                if let Some(main) = self.fallback_for(&model) {
+                    self.desk.log("handoff", &format!("{model} wouldn't load ({}); using {main} instead", js::slice(js::trim(&e), 200)));
+                    let (from, to) = match self.env.as_ref() {
+                        Some(env) => (bob_label(&env.cfg, &model), bob_label(&env.cfg, &main)),
+                        None => (brain_label(&model), brain_label(&main)),
+                    };
+                    (self.emit)(json!({ "type": "announce", "text": format!("The {from} didn't load, so the {to} answers instead.") }));
+                    let mut again = body.clone();
+                    again["model"] = json!(main);
+                    return self.reply(&again, review);
+                }
+                // The launcher's own reason goes to the chat, so a failed load says why.
                 return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
             }
             for note in self.link.engine_notes() {
@@ -5563,6 +5604,22 @@ pub(crate) fn fail_kind(why: &str) -> Option<FailKind> {
     }
 }
 
+/// handoff.js Gate delays: the waits before the second and third load of a brain that didn't load.
+const LOAD_RETRY_MS: [u64; 2] = if cfg!(test) { [20, 50] } else { [2000, 5000] };
+
+/// handoff.js NO_RETRY: load errors a second try won't fix.
+fn no_retry(e: &str) -> bool {
+    use std::sync::LazyLock;
+    static RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)can't find the model files|has no model file|Couldn't start llama-server|Stopped\.").unwrap());
+    RE.is_match(e)
+}
+
+/// retry.js jitter: a wait of 80 to 120 percent of `ms`, so retries don't line up.
+fn jitter_ms(ms: u64) -> u64 {
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() as u64);
+    ms * (80 + n % 41) / 100
+}
+
 /// Waits `ms`, or less if Stop is pressed. False when stopped.
 fn pause_ms(ms: u64, stop: &std::sync::atomic::AtomicBool) -> bool {
     let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
@@ -5716,6 +5773,59 @@ mod tests {
             }
         }
         seen
+    }
+
+    /// A link whose loads fail for one brain, counting every try.
+    struct Refuses {
+        model: String,
+        tries: Mutex<Vec<String>>,
+    }
+    impl Link for Refuses {
+        fn ensure(&self, model: &str, _ctx: Option<u64>, _loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+            self.tries.lock().unwrap().push(model.to_string());
+            if model == self.model {
+                Err("out of memory".into())
+            } else {
+                Ok(())
+            }
+        }
+        fn port(&self) -> u16 {
+            9
+        }
+        fn ctx(&self) -> u64 {
+            crate::engine::args::DEFAULT_CTX
+        }
+        fn wait(&self) -> Wait {
+            Wait::default()
+        }
+    }
+
+    #[test]
+    fn a_brain_that_wont_load_is_tried_three_times_then_the_main_brain_answers() {
+        let root = std::env::temp_dir().join(format!("ls-load-fallback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let book = root.join("logbook.md");
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "logbook": book.to_string_lossy(), "timeZone": "UTC", "session": "coding", "models": { "bob": "qwen3.6:27b" }, "sessionBrains": { "coding": "coder:30b" } });
+        let link = Arc::new(Refuses { model: "coder:30b".into(), tries: Mutex::default() });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: link.clone(),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        let seen = run_to_done(&desk);
+        let tries = link.tries.lock().unwrap().clone();
+        assert_eq!(tries.iter().filter(|m| *m == "coder:30b").count(), 3, "{tries:?} {seen:?}");
+        assert!(tries.last().is_some_and(|m| m == "qwen3.6:27b"), "{tries:?}");
+        assert!(seen.iter().any(|e| e["type"] == "announce" && e["text"].as_str().is_some_and(|t| t.contains("didn't load, so the") && t.ends_with("answers instead."))), "{seen:?}");
+        let log = std::fs::read_to_string(&book).unwrap_or_default();
+        assert!(log.contains("loading coder:30b again (try 2): out of memory") && log.contains("loading coder:30b again (try 3)"), "{log}");
+        assert!(log.contains("coder:30b wouldn't load (out of memory); using qwen3.6:27b instead"), "{log}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
