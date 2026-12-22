@@ -261,6 +261,14 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `mesh_pair/` | Pairing (bob-net-pair.js): the sealed handshake (X25519, HKDF-SHA256, AES-256-GCM, the four-digit number), the door side /api/pair/hello, ask, status and finish, and Find devices, Pair, the Yes or No answer and the Tailscale list for this computer. `Here` is everything it reads or writes on this computer, `Knock` the network: tests pass fakes for both |
 | `mesh_lend.rs` | Lend and borrow a brain (share-brains.js): GET /api/lend/hello, POST /api/lend/chat (the Quick brain, streamed as events), `Lenders` (each device's last hello, pick, chat, strikes), `hello(b, address, force)` for the job and card parts, and `BrainBorrow`, the desk's way to ask other devices (agent/live.rs `Borrow`) |
 | `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. Pairing and lending are in `mesh_pair/` and `mesh_lend.rs` |
+| `mesh_card.rs` | Share a graphics card (share-card.js): `Lender` (POST /api/lend/card: who may have this card, how much room, giving it back for a game), `Borrower` (asks the other devices for theirs before a model loads, keeps them, notices one taken back). `LendHost` and `BorrowHost` are what each side reads of the computer: tests pass fakes. GET /api/lend/powers |
+| `mesh_gate.rs`, `mesh_log.rs`, `card_use.rs` | The gate in front of the card server that lets only the asking device in; the link log's notes; how much of the graphics card is free |
+| `mesh_seal.rs` | The keys two paired devices share, for sealing the low-latency link |
+| `engine/card_server.rs` | Starts and stops Lamplight's card server (the only place that does) |
+| `mesh_jobs.rs` | Whole jobs between devices (share-jobs.js, job-pick.js): which jobs may go (`job_need`, `away_plan`), which device gets one (`rank`, `Senders`), taking a job in (POST /api/guest/jobs and its events, answers and files) and what a guest job may touch (`guest_cfg`, `may_use`, `hush`) |
+| `agent/live/away.rs` | The desk's side of a job sent to another device: sending it, following it, its cards and files, Stop, and a chat with one device |
+| `mesh_check.rs` | Check links: each path to each device, timed, and what would be faster |
+| `wifi_tune.rs` | The Wi-Fi band: Check, Calibrate (one elevated PowerShell, driven by step files) and Put it back. `Host` is what it needs of the computer |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 

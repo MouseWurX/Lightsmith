@@ -113,11 +113,17 @@ fn replace_first(s: &str, from: &str, to: &str) -> String {
 
 /// brain-prompting.js backstory(): inn/bob/backstory.md, first 4000 characters.
 pub fn backstory(env: &Env) -> String {
+    if crate::mesh_jobs::guest_of(&env.cfg).is_some_and(|g| g["public"] == true) {
+        return String::new();
+    }
     js_head(&read_text(&env.home.data_dir.join("backstory.md")), 4000).to_string()
 }
 
 /// brain-prompting.js about(): the "aboutUser" setting and inn/bob/about-me.md, one per line.
 pub fn about(env: &Env) -> String {
+    if crate::mesh_jobs::hushed(&env.cfg) {
+        return String::new();
+    }
     let file = read_text(&env.home.data_dir.join("about-me.md"));
     let file = js_head(&file, 4000).trim().to_string();
     let set = env.cfg.get("aboutUser").and_then(Value::as_str).unwrap_or("").trim().to_string();
@@ -127,6 +133,9 @@ pub fn about(env: &Env) -> String {
 /// brain-chats.js memory(): inn/bob-memory.md without its [from: ...] tags (memory-more.js memoryForPrompt), the last
 /// 4000 characters. With Expiring memories on, lines whose day has passed (`today`, YYYY-MM-DD) are left out.
 pub fn memory(env: &Env, today: &str) -> String {
+    if crate::mesh_jobs::hushed(&env.cfg) {
+        return String::new();
+    }
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
     let day = if super::recall::expiry_on(&env.cfg) { today } else { "" };
     let mut m = read_text(&file);
@@ -376,12 +385,14 @@ pub fn solo_prompt(e: Effort, user: &str) -> String {
 }
 
 /// The turn note (brain-run-on.js turnNote): the time read at the start of the turn, then the extras, each after a
-/// blank line, the Jobs helpers' lines last. No meanwhile line, preset, guest note or cat: check_settings and flow.rs
+/// blank line, the Jobs helpers' lines last. No meanwhile line, preset or cat: check_settings and flow.rs
 /// refuse the settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
 pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) -> String {
     let who = who(&env.cfg);
     let effort_line = if solo { solo_prompt(effort, "{{USER}}") } else { effort_prompt(effort).to_string() };
-    let extras: String = [state.to_string(), effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
+    // A job from another Mesh device: who sent it, and what it may use (share-jobs.js guestNote).
+    let guest = crate::mesh_jobs::guest_of(&env.cfg).and_then(|g| g["note"].as_str()).unwrap_or("").to_string();
+    let extras: String = [state.to_string(), guest, effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
     format!("Current date and time for {who}: {now}.{extras}")
 }
 

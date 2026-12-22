@@ -11,6 +11,7 @@ pub mod agent;
 pub mod app;
 pub mod mesh;
 pub mod mesh_pair;
+pub mod mesh_jobs;
 pub mod mesh_lend;
 pub mod mesh_seal;
 pub mod card_use;
@@ -172,6 +173,7 @@ pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod wifi_tune;
 pub mod window_routes;
 pub mod status;
 pub mod zone;
@@ -459,6 +461,7 @@ impl Brain {
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
             desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             desk.set_borrow(std::sync::Arc::new(mesh_lend::BrainBorrow(self.twin())));
+            desk.set_senders(std::sync::Arc::new(mesh_jobs::senders(self.twin())), Default::default());
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
             // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
@@ -591,7 +594,7 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
 /// one at a time.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.
@@ -1144,6 +1147,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
     Route { group: "mesh", method: "POST", path: "/api/lend/card", handle: mesh_card::post_card },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/links", handle: mesh_check::get_links },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/wifi", handle: wifi_tune::get_wifi },
+    Route { group: "mesh", method: "POST", path: "/api/share-brains/wifi", handle: wifi_tune::post_wifi },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh_pair::get_pair },
@@ -1154,6 +1159,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "GET", path: "/api/pair/hello", handle: mesh_pair::get_hello },
     Route { group: "mesh", method: "GET", path: "/api/lend/hello", handle: mesh_lend::get_hello },
     Route { group: "mesh", method: "POST", path: "/api/lend/chat", handle: mesh_lend::post_chat },
+    // Whole jobs from other devices (mesh_jobs.rs).
+    Route { group: "mesh", method: "POST", path: "/api/guest/jobs", handle: mesh_jobs::post_jobs },
+    Route { group: "mesh", method: "GET", path: "/api/guest/jobs/*", handle: mesh_jobs::job_route },
+    Route { group: "mesh", method: "POST", path: "/api/guest/jobs/*", handle: mesh_jobs::job_route },
+    Route { group: "mesh", method: "POST", path: "/api/net-chat/answer", handle: mesh_jobs::post_net_answer },
     Route { group: "mesh", method: "POST", path: "/api/pair/ask", handle: mesh_pair::post_ask },
     Route { group: "mesh", method: "POST", path: "/api/pair/status", handle: mesh_pair::post_status },
     Route { group: "mesh", method: "POST", path: "/api/pair/finish", handle: mesh_pair::post_finish },

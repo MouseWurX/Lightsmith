@@ -93,7 +93,7 @@ pub fn refusal(cfg: &Value, door_open: bool, lending: bool, working: bool, quick
 #[derive(Default)]
 pub struct Lending(Mutex<Option<String>>);
 
-fn door_open(b: &Brain) -> bool {
+pub(crate) fn door_open(b: &Brain) -> bool {
     let d = crate::phone::door_conf(b);
     d.on && d.passcode.chars().count() >= 6
 }
@@ -111,7 +111,7 @@ pub fn hello_for(b: &Brain) -> Value {
     let quick = if why.is_empty() { quick } else { None };
     let port = js::number(get(&cfg, "port")).max(0.0) as u64;
     let port = if port == 0 { 7777 } else { port };
-    let takes = is_true(js::at(&cfg, &["share", "takeJobs"])) && open;
+    let jobs = crate::mesh_jobs::hello(b);
     let mut o = Map::new();
     o.insert("protocol".into(), json!(PROTOCOL));
     o.insert("lend".into(), json!(why != "off"));
@@ -123,10 +123,9 @@ pub fn hello_for(b: &Brain) -> Value {
     o.insert("speed".into(), json!(0));
     o.insert("device".into(), json!("computer"));
     o.insert("version".into(), json!(crate::catalog::version_label()));
-    o.insert("takesJobs".into(), json!(takes));
-    o.insert("jobs".into(), json!(if takes { vec!["room", "chat"] } else { vec![] }));
-    o.insert("jobsBusy".into(), json!(if takes { guest_refusal(b, &cfg) } else { "" }));
-    o.insert("queue".into(), json!(b.agent.get().map_or(0, |d| d.queue_count())));
+    for k in ["takesJobs", "jobs", "jobsBusy", "queue"] {
+        o.insert(k.into(), jobs[k].clone());
+    }
     o.insert("name".into(), json!(crate::mesh_pair::my_name(b)));
     o.insert("passAlong".into(), json!(is_true(js::at(&cfg, &["share", "passAlong"]))));
     o.insert("lendCard".into(), json!(crate::mesh_card::lend_on(&cfg, &crate::phone::door_conf(b).passcode)));
@@ -149,19 +148,6 @@ pub fn hello_for(b: &Brain) -> Value {
         o.insert("room".into(), json!({ "vramGB": js::num(vram), "ramGB": js::num(ram) }));
     }
     Value::Object(o)
-}
-
-/// guestRefusal: why this computer won't take a whole job from another device now, or "".
-fn guest_refusal(b: &Brain, cfg: &Value) -> &'static str {
-    if crate::status::current_session(cfg)["id"] == "light" {
-        return "gaming";
-    }
-    let (guests, waiting) = b.agent.get().map_or((0, 0), |d| d.guest_counts());
-    if guests >= 2 || waiting >= 3 {
-        "busy"
-    } else {
-        ""
-    }
 }
 
 /// cleanLendRequest: plain chat messages and tool definitions only; pictures never travel.
@@ -419,6 +405,20 @@ pub fn clean_abilities(j: &Value) -> Map<String, Value> {
 impl Lenders {
     pub fn view(&self, address: &str) -> Option<Value> {
         self.state.lock().unwrap().get(address).cloned()
+    }
+
+    /// Every listed device's hello at once (`force`: also those answered a moment ago).
+    pub fn hello_all(&self, link: &mesh_link::Link, force: bool) {
+        std::thread::scope(|s| {
+            for d in link.devices() {
+                s.spawn(move || self.hello(link, &d, force));
+            }
+        });
+    }
+
+    /// Settings were saved: what each device said and how it did starts over.
+    pub fn forget(&self) {
+        self.state.lock().unwrap().clear();
     }
 
     fn skipped(&self, address: &str) -> bool {

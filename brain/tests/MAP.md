@@ -9,6 +9,7 @@ against fakes on this computer, never the internet or the real machine.
 | `prompts.rs` | Every request the agent sends to the model server, rebuilt from a recorded chat, byte for byte (`prompts/cases.json`, `golden/prompts/`). Also the chat memory tests: `a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk`, `a_turn_too_big_for_its_memory_sets_old_results_aside`. Recorded tool results and saved chats get Lightsmith's wording (agent/house.rs) before replay. |
 | `live.rs` | The live chat loop (`agent::live`) against the same recordings: requests, events, saved chats, the older file, Undo records. Deliberate differences from Node: `deliberate` (thinking on Max), `CHUNK_TRIM` (chat trimmed in chunks). |
 | `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
+| `mesh_jobs.rs` | Whole jobs between two brains in one test, and with a scripted device: the reply, cards, files, Stop, a line that drops, a device that never starts or goes quiet, and what is refused. |
 | `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
 | `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). |
 | `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |

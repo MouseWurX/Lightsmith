@@ -105,6 +105,16 @@ fn main() {
     dv.out.clear();
     dv.asking = true;
     shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); dv.show(c.ctx()); }).save_png(out.join("panel-devices.png")).unwrap();
+    let mut ms = lightsmith_ui::mesh_status::MeshStatus::open();
+    ms.answer("check", Ok((200, json!({ "wifiWas": true, "lenders": [
+        { "name": "Handheld", "address": "100.64.0.2:7777", "ok": true, "brain": "Qwen 4 35B", "ctx": 32768, "speed": 41, "ms": 6, "jobs": ["pictures", "web", "think"], "jobsBusy": "", "lendCard": true, "scut": true },
+        { "name": "Laptop", "address": "100.64.0.3:7777", "ok": false, "why": "not reachable", "jobs": [] }] }))));
+    ms.answer("lent", Ok((200, json!({ "to": "Handheld", "powers": { "hands": true, "autonomy": false, "screen": false } }))));
+    ms.answer("links", Ok((200, json!({ "text": "This computer has a network port (in use, 1 Gbit/s), Wi-Fi (in use, 143 Mbit/s). It has no USB4 port, so a USB-C to USB-C cable can't carry the Mesh here, even from a port that does video or charging.\nHandheld: a network cable, 0.6 ms a trip; also Wi-Fi, 12 ms a trip. The quickest is used: a network cable.\nThat is as fast as it gets." }))));
+    ms.answer("wifi", Ok((200, json!({ "ok": true, "text": "This computer's Wi-Fi is on 5 GHz, channel 44, signal -58 dBm, 866 Mbit/s. Your router offers no other band under this name.", "wifiWas": true }))));
+    ms.answer("log", Ok((200, json!({ "text": "" }))));
+    set.section = "devices".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 1240.0), scale, |c| { set.show(c); ms.show(c.ctx()); }).save_png(out.join("panel-mesh-status.png")).unwrap();
     let mut sv = panels::Serverless::open();
     sv.answer("view", Ok((200, json!({ "on": true, "keyFound": true, "caps": { "month": 50 }, "spentText": "$3.42", "storageText": "$7.77 a month for storage",
         "endpoints": [{ "id": "a1b2c3d4", "name": "Flash-Next", "model": "Qwen3.8-Flash-Next-Q4_K_M", "endpointId": "abc123xyz", "cardName": "141 GB card", "price": "about $6.99 an hour while it works, plus $7.77 a month for storage", "inSlot": true }] }))));

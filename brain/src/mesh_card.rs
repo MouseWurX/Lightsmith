@@ -338,6 +338,8 @@ pub trait LendHost: Send + Sync {
     fn log(&self, text: &str);
     /// What the borrowing device's model may do changed (the strip in the window).
     fn powers(&self, powers: Option<&Value>, to: &str);
+    /// The card is lent to a device now, or (None) no longer.
+    fn lent(&self, _to: Option<&str>) {}
 }
 
 /// One ask for the card, cleaned.
@@ -638,7 +640,9 @@ impl Lender {
         if let Some(s) = &lend.seal.reply {
             r["seal"] = s.clone();
         }
+        let to = lend.name.clone();
         *self.st.lock().unwrap() = Some(lend);
+        self.host.lent(Some(&to));
         self.watch(id);
         r
     }
@@ -798,6 +802,7 @@ impl Lender {
         if l.powers.is_some() {
             self.host.powers(None, &l.name);
         }
+        self.host.lent(None);
     }
 
     fn seeded_file(&self) -> PathBuf {
@@ -894,7 +899,7 @@ pub fn get_powers(b: &Brain, c: &Call) -> Reply {
         return Reply::err(403, "This can only be read on this computer.");
     }
     let v = b.cards.get().map(|c| c.lender.view()).unwrap_or(Value::Null);
-    Reply::ok(json!({ "powers": v["powers"], "to": v["to"].as_str().unwrap_or("") }))
+    Reply::ok(json!({ "powers": v["powers"], "to": v["to"].as_str().map(or_other).unwrap_or("") }))
 }
 
 // ---------------------------------------------------------------- borrowing
@@ -1301,6 +1306,9 @@ impl LendHost for Here {
     }
     fn log(&self, text: &str) {
         self.say(text);
+    }
+    fn lent(&self, to: Option<&str>) {
+        self.with_desk(|d| d.broadcast(json!({ "type": "card-lent", "to": to.map(or_other).unwrap_or("") })));
     }
     fn powers(&self, powers: Option<&Value>, to: &str) {
         self.with_desk(|d| d.broadcast(json!({ "type": "lend-powers", "powers": powers, "to": to })));

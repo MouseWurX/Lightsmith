@@ -1103,10 +1103,6 @@ impl Turn<'_> {
             self.driver.rent_card();
             return Ok(false);
         }
-        let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
-        if turn_no % 20 == 7 {
-            return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
-        }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
         // Jobs, One question before a vague big job: a hint to ask once with ask_user before starting.
         if !again && super::job_helps::on(&self.env.cfg, "askFirst") && super::job_helps::big_ask(&self.text, self.effort.big()) {

@@ -51,18 +51,9 @@ other computers running Lightsmith, linked over Tailscale or your home network."
 name the network read Mesh access, Mesh devices, Mesh mode and Introduce Mesh devices (ui/src/screens.rs
 `section_description`, ui/settings-catalog.json). Section id and setting keys stay `devices` and `share.*`.
 
-
-The routes that talk to other devices, in the order the app would need them:
-
-1. Pairing: GET /api/bob-net/find, POST /bob-net/pair, /bob-net/answer, and the door side /api/pair/* (bob-net-pair.js).
-2. Hellos (share-brains.js Lenders.hello), so `lenders` shows real state, POST `check` and Split large models switched
-   on can ask each device, and /bob-net/party, /net-overlay and /lend/hello can be answered.
-3. Lending and borrowing: /lend/chat, /lend/card (share-card.js), carry (/bob-net/carry, POST carry-out), cards,
-   introductions, /net-chat/answer.
-4. Files and models between devices: /api/net-files*, /api/bob-net/files/* (bob-net-files.js, net-files-routes.js).
-5. Machine-bound reads: /share-brains/links (trip times), /share-brains/wifi (the Wi-Fi card).
-
-Until then, after the switch-over these answer 501.
+Since then: pairing and hellos ([mesh-pair-lend.md](mesh-pair-lend.md)), sharing a card, whole tasks, Check links and
+the Wi-Fi band ([mesh-cards-jobs.md](mesh-cards-jobs.md)), files and models (mesh-files.md). Still to port: carry
+(/bob-net/carry, POST carry-out), approval cards on every device, introductions, /bob-net/party and /net-overlay.
 
 ## What failed
 

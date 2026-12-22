@@ -524,7 +524,10 @@ pub fn get_quiet(b: &Brain, _c: &Call) -> Reply {
 pub fn post_guest(b: &Brain, c: &Call) -> Reply {
     let body = body(c);
     if truthy(body.get("end")) {
-        // A guest chat lives only in the chat desk's memory, which lets it go with the chat.
+        // A guest chat lives only in the chat desk's memory, which lets it go here.
+        if let (Some(d), Some(id)) = (b.agent.get(), body["end"].as_str()) {
+            d.end_guest_chat(id);
+        }
         return Reply::ok(json!({ "ok": true }));
     }
     let cfg = b.cfg();
