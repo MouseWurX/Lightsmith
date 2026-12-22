@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { OpenFile(String), HideSecret(usize), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -83,6 +83,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
                 let yours = p.conv.chat.msgs.get(i).map(|m| m.kind == Kind::You).unwrap_or(false);
                 if yours { let e = p.effort_now(); p.redo(Some((i, text)), e, cx); } else { p.edit_reply(i, text, cx); }
             }
+            Act::HideSecret(i) => if i < p.conv.secrets.len() { p.conv.secrets.remove(i); },
             Act::EditCancel => p.editing = None,
             Act::DeleteYes(i) => p.delete(i, cx),
             Act::DeleteNo => p.confirm_delete = None,
@@ -196,7 +197,7 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let latest = p.conv.latest_answer();
     let links = p.file_links.then(|| p.editor.clone());
     let ChatPage { conv, md, editing, confirm_delete, .. } = p;
-    let model::Conversation { chat, thinks, cards, pics, meta, receipts, undone, .. } = conv;
+    let model::Conversation { chat, thinks, cards, pics, meta, receipts, undone, secrets, .. } = conv;
     ScrollArea::vertical().id_salt("chat-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let width = ui.available_width().min(820.0);
@@ -239,8 +240,35 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             });
             ui.add_space(SPACE[2]);
         }
+        for (i, x) in secrets.iter().enumerate() {
+            ui.push_id(("secret", i), |ui| { ui.set_max_width(width); secret(ui, i, x, acts); });
+            ui.add_space(SPACE[2]);
+        }
         if stick { ui.scroll_to_cursor(Some(Align::BOTTOM)); }
     });
+}
+
+/// A password box: each one with a Copy button, until it is dismissed. Nothing here is saved.
+fn secret(ui: &mut Ui, i: usize, x: &model::Secret, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_CONTROL))
+        .inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[2] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(strong(&x.title, BODY).color(t.text));
+            for (k, text) in x.items.iter().enumerate() {
+                ui.push_id(k, |ui| ui.horizontal_wrapped(|ui| {
+                    ui.add(egui::Label::new(RichText::new(text).monospace().size(BODY).color(t.text)).selectable(true));
+                    let done = ui.id().with("copied");
+                    let copied = ui.data(|d| d.get_temp::<bool>(done)).unwrap_or(false);
+                    if button(ui, Btn::Ghost, None, if copied { "Copied" } else { "Copy" }).clicked() {
+                        ui.ctx().copy_text(text.clone());
+                        ui.data_mut(|d| d.insert_temp(done, true));
+                    }
+                }));
+            }
+            if !x.note.is_empty() { ui.label(RichText::new(&x.note).size(SMALL).color(t.muted)); }
+            if button(ui, Btn::Ghost, None, "Dismiss").clicked() { acts.push(Act::HideSecret(i)); }
+        });
 }
 
 /// Jobs, the job receipt: what the job did, under its answer, with Open for a file and Undo while it can be put back.

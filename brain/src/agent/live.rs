@@ -835,6 +835,8 @@ struct Inner {
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
     /// The routines the Routines Hand's tool reaches (routines_hand.rs), where the app gives them.
     routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
+    /// The app itself, for the tools that need more than the turn (brain_door.rs), where the app gives it.
+    door: Mutex<Option<Arc<dyn super::brain_door::BrainDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
     /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
@@ -877,7 +879,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -999,6 +1001,11 @@ impl Desk {
     /// The routines the Routines Hand's tool lists and runs (the brain's own runner in the app; a fake in tests).
     pub fn set_routines(&self, door: Arc<dyn super::routines_hand::RoutinesDoor>) {
         *self.inner.routines.lock().unwrap() = Some(door);
+    }
+
+    /// The app's topics, hearing and picture text reader (the brain's own in the app; a fake in tests).
+    pub fn set_door(&self, door: Arc<dyn super::brain_door::BrainDoor>) {
+        *self.inner.door.lock().unwrap() = Some(door);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -2008,7 +2015,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, thought: Default::default(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             live.env = Some(env.clone());
@@ -2941,6 +2948,8 @@ struct Live<'a> {
     offered: Vec<String>,
     /// The last tool call in this job that failed, and its words (brain-tool-runs.js ctx.lastFailed).
     last_failed: Option<(String, String)>,
+    /// The model's newest reasoning (its last 2000 characters or so), for the tool call log.
+    thought: Arc<Mutex<String>>,
     /// The chat this turn is in (made.json names it).
     session: String,
     /// The Set it up cards waiting for an answer (brain-setup-offers.js offers, pendingSwitches).
@@ -4182,7 +4191,16 @@ impl Driver for Live<'_> {
             None => "main".to_string(),
         };
         let who = who.as_str();
+        let newest = self.thought.clone();
+        newest.lock().unwrap().clear();
         let mut on_think = |r: &str| {
+            {
+                let mut n = newest.lock().unwrap();
+                n.push_str(r);
+                if n.len() > 16_000 {
+                    *n = crate::runner::tail(&n, 2000);
+                }
+            }
             if !thought {
                 thought = true;
                 emit(json!({ "type": "think-start", "who": who, "model": model }));
@@ -4498,6 +4516,7 @@ impl Driver for Live<'_> {
         };
         if let Ok(r) = &ran {
             self.desk.watch_result(&self.job, &r.text);
+            self.keep_record(&name, &args, &r.text);
         }
         // brain-tool-runs.js: the last call that failed, for offer_setup to name what really stopped it.
         if let Ok(r) = &ran {
@@ -4598,6 +4617,44 @@ impl Live<'_> {
         let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
         let connect = self.desk.inner.mail.lock().unwrap().clone().unwrap_or_else(super::mail_read::real_connect);
         super::mail_read::Mail { cfg: env.cfg.clone(), password: Arc::new(move || key("BOB_EMAIL_PASSWORD")), connect, now: (self.now)(), data_dir: env.home.data_dir.clone() }
+    }
+
+    /// The tool call log's entry for one call (tool_record.rs). Another person's job is never kept.
+    fn keep_record(&self, name: &str, args: &Value, text: &str) {
+        let Some(env) = &self.env else { return };
+        let guest = self.desk.inner.st.lock().unwrap().queue.iter().any(|j| j.id == self.job && j.extra.contains_key("guest"));
+        if guest {
+            return;
+        }
+        let thought = self.thought.lock().unwrap().clone();
+        let turn = self.ask_id.clone().unwrap_or_default();
+        let call = super::tool_record::Call { job: &self.job, turn: &turn, ask: &self.turn_text, thought: &thought, now: (self.now)() };
+        super::tool_record::keep(&env.cfg, &env.home.data_dir, env.machine.as_ref(), name, args, text, &call);
+    }
+
+    /// Runs something that takes a `Cut`, with Stop cutting it.
+    fn with_cut<T>(&self, run: impl FnOnce(&Arc<crate::outside::Cut>) -> T) -> T {
+        let (cut, done, stop) = (crate::outside::Cut::new(), AtomicBool::new(false), self.stop);
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let out = run(&cut);
+            done.store(true, Ordering::SeqCst);
+            out
+        })
+    }
+
+    fn call_api(&self, env: &Env, args: &Value, on: bool) -> Result<String, String> {
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        let fetch: Arc<dyn crate::outside::Fetch> = self.desk.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone()).unwrap_or_else(|| Arc::new(crate::outside::Curl));
+        self.with_cut(|cut| super::api_call::run(env, args, on, &|k| key(k), fetch.as_ref(), cut))
     }
 
     /// read_calendar: files on this computer, and calendar links through the desk's way to the web (Stop cuts a read
@@ -4815,7 +4872,9 @@ impl Live<'_> {
         let maker = matches!(name.as_str(), "make_tool" | "use_my_tool" | "my_tools");
         // The Tool packs Hand: use_pack_tool asks every time (toolpacks.js alwaysAsk); the other two only read.
         let packs = matches!(name.as_str(), "pack_tools" | "use_pack_tool" | "pack_job");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand || browser_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
+        let door = self.desk.inner.door.lock().unwrap().clone();
+        let api_on = super::self_help::tool_on(&env.cfg, "webApi");
+        let checked = matches!(name.as_str(), "call_api" | "forget_topic") || file_tools::has_check(&name) || run_hand || files_hand || office_hand || schedules_hand || mcp_hand || security_hand || apps_hand || browser_hand || name == "routines" || maker || name == "use_pack_tool" || cloud;
         let maker_machine = if maker || packs { Some(env.machine.clone().map_or_else(|| unsupported(if maker { "the Maker Hand without the computer's details" } else { "the Tool packs Hand without the computer's details" }), Ok)?) } else { None };
         let stop_ref: &AtomicBool = self.stop;
         let mx = maker_machine.as_ref().map(|m| super::maker_hand::Mx { env: &env, m, stop: stop_ref, now: (self.now)() });
@@ -4865,6 +4924,10 @@ impl Live<'_> {
                 })
             } else if schedules_hand {
                 super::schedules_hand::check(&env, &name, &args, (self.now)()).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
+            } else if name == "call_api" {
+                Ok(super::api_call::check(&env, &args, api_on).map(|text| file_tools::Need { text, diff: None }))
+            } else if name == "forget_topic" {
+                super::forget_topic::check(door.as_deref(), &args).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
             } else if cloud {
                 super::cloud_helpers::check(&super::cloud_helpers::helpers(&env), &args).map(|text| Some(file_tools::Need { text, diff: None }))
             } else if name == "make_tool" {
@@ -4925,12 +4988,14 @@ impl Live<'_> {
                     None => file_tools::Need { text: format!("{summary}{}", super::mail_safe::MAIL_CARD_NOTE), diff: None },
                 });
             }
-            // A card nothing skips: mail changes, and anything in a chat that holds e-mail.
-            let always = mail_card || email_change;
+            // A card nothing skips: mail changes, anything in a chat that holds e-mail, and a web service call that sends
+            // or changes something (it can cost money).
+            let always = mail_card || email_change || name == "call_api";
             let group: Option<String> = match name.as_str() {
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
                 "defender_scan" | "strip_metadata" => Some("security".to_string()),
+                "call_api" => Some("call_api".to_string()),
                 n if apps_hand => Some(super::apps_hand::approval_group(n, &args)),
                 "browser_open" | "browser_act" => Some(super::browser_hand::approval_group(&name, &args)),
                 "use_my_tool" => Some(super::maker_hand::use_group(&args)),
@@ -5149,6 +5214,28 @@ impl Live<'_> {
                 let me = std::cell::RefCell::new(&mut *self);
                 let look = |q: &str, b: &str| me.borrow_mut().eyes_look(q, b);
                 super::browser_hand::run(&env, n, &args, stop, now, &catch, Some(&look))?
+            }
+            "call_api" => self.call_api(&env, &args, api_on),
+            "forget_topic" => super::forget_topic::run(door.as_deref(), &env, &args),
+            "git_look" => super::code_look::git_tool(&env, outside_way.as_deref().unwrap_or(&crate::outside::Real), &args)?,
+            "make_diagram" => super::diagram::run(&env, &args, (self.now)(), &self.turn_text, Some(&catch))?,
+            "run_in_sandbox" => super::sandbox_tool::run(&env, &args, self.stop),
+            "tool_record" => Ok(super::tool_record::run(&env.cfg, &env.home.data_dir, env.machine.as_ref(), &args, &self.job)),
+            "read_picture_text" => {
+                let on = super::self_help::tool_on(&env.cfg, "pictureText");
+                self.with_cut(|cut| super::picture_text::run(door.as_deref(), &env, &args, on, &|ev| self.emit(ev), cut))?
+            }
+            "meeting_notes" => {
+                let on = super::self_help::tool_on(&env.cfg, "meetingNotes");
+                let outside = outside_way.as_deref().unwrap_or(&crate::outside::Real);
+                let r = self.with_cut(|cut| {
+                    let ways = super::meeting::Ways { door: door.as_deref(), outside, emit: &|ev| self.emit(ev), cut, now: (self.now)() };
+                    super::meeting::run(&ways, &env, &args, on)
+                })?;
+                r.map(|(text, file)| {
+                    self.made_now = file.into_iter().collect();
+                    text
+                })
             }
             "routines" => super::routines_hand::run(routines_way.as_deref(), &env, &args),
             "make_tool" => {

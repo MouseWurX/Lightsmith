@@ -1578,6 +1578,15 @@
    },
    "note": "Opens a folder picker, then shows the zip."
   },
+  "action.wordList": {
+   "action": {
+    "post": "/api/more-tools",
+    "body": {
+     "getWordList": true
+    }
+   },
+   "note": "Downloads the word list once (agent/spell.rs get_word_list); already there answers at once."
+  },
   "action.serverless": {
    "action": {
     "goTo": "settings"

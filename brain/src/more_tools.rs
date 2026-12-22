@@ -45,7 +45,7 @@ const PACKAGE_NAMES: [&str; 21] = [
     "numpy", "pandas", "scipy", "matplotlib", "pillow", "sympy", "lxml", "regex", "pyyaml", "beautifulsoup4", "networkx", "jinja2", "svgwrite", "shapely",
     "python-docx", "openpyxl", "python-pptx", "xlsxwriter", "pypdf", "fpdf2", "trimesh",
 ];
-const WORD_LIST_VERSION: &str = "4.1.0";
+use crate::agent::spell::VERSION as WORD_LIST_VERSION;
 /// picture-text.js READERS: the picture text readers, best first.
 const READERS: [(&str, &str); 2] = [("glm-ocr", "GLM-OCR"), ("paddleocr-vl-1.6", "PaddleOCR-VL 1.6")];
 
@@ -430,8 +430,12 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
             let _ = std::fs::create_dir_all(watches_file(&cfg).parent().unwrap_or(Path::new(".")));
             crate::saving::save_json(&watches_file(&cfg), &Value::Array(list), 1).map_err(|e| e.to_string())?;
         }
-        if ["getPython", "getWordList", "getPackages"].iter().any(|k| bd.get(*k) == Some(&json!(true))) {
-            return Err("Getting Python for the sandbox, its packages or the spelling word list from here isn't in Lightsmith yet.".into());
+        if bd.get("getWordList") == Some(&json!(true)) {
+            let dir = agent_dir(&b.cfg()).ok_or("There is no folder for the word list.")?;
+            crate::agent::spell::get_word_list(&dir, b.fetch.as_ref())?;
+        }
+        if ["getPython", "getPackages"].iter().any(|k| bd.get(*k) == Some(&json!(true))) {
+            return Err("Getting Python for the sandbox or its packages from here isn't in Lightsmith yet.".into());
         }
         Ok(())
     })();

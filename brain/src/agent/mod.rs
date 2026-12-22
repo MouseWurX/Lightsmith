@@ -11,12 +11,16 @@
 // request that is not byte for byte Node's would throw away the engine's prompt cache, or worse, say something else.
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
+pub mod api_call;
 pub mod bigint;
+pub mod brain_door;
 pub mod calc;
 pub mod calendar;
 pub mod cloud_helpers;
+pub mod code_look;
 pub mod compare;
 pub mod data;
+pub mod diagram;
 pub mod doc_text;
 pub mod facts;
 pub mod file_tools;
@@ -26,6 +30,7 @@ pub mod guards;
 pub mod chats;
 pub mod handoff;
 pub mod files_hand;
+pub mod forget_topic;
 pub mod office_hand;
 pub mod mcp_hand;
 pub mod apps_hand;
@@ -46,6 +51,7 @@ pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
 pub mod tool_learn;
+pub mod tool_record;
 pub mod howtos;
 pub mod loop_help;
 pub mod auto_session;
@@ -55,6 +61,9 @@ pub mod mail_read;
 pub mod mail_safe;
 pub mod maestro_comfy;
 pub mod making;
+pub mod meeting;
+pub mod passwords;
+pub mod picture_text;
 pub mod pictures;
 pub mod model3d;
 pub mod parts3d;
@@ -68,6 +77,7 @@ pub mod remote;
 pub mod request;
 pub mod routines_hand;
 pub mod sandbox;
+pub mod sandbox_tool;
 pub mod run_code;
 pub mod run_tools;
 pub mod save_as;
@@ -77,6 +87,7 @@ pub mod security_hand;
 pub mod security_system;
 pub mod security_web;
 pub mod speed;
+pub mod spell;
 pub mod self_help;
 pub mod setup_offer;
 pub mod sheet;
@@ -87,6 +98,7 @@ pub mod together;
 pub mod text_calls;
 pub mod tools;
 pub mod turn_changes;
+pub mod voices;
 pub mod web;
 pub mod words;
 
@@ -241,6 +253,15 @@ pub struct Env {
     /// The computer, for what reads it beyond the lines above (offer_setup's download card: the model shop's list
     /// and the hardware). None where a caller has no computer to give; such a step answers 501.
     pub machine: Option<crate::Machine>,
+}
+
+#[cfg(test)]
+impl Env {
+    /// A made-up Linux computer with these settings, for the tools' own tests.
+    pub(crate) fn test(cfg: Value) -> Env {
+        let home = Home::new(std::path::PathBuf::from("/none/config.json"), None, &cfg);
+        Env { cfg, home, os: Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(crate::Machine::test()) }
+    }
 }
 
 /// Effort (moot.js cleanEffort): anything else is Low.

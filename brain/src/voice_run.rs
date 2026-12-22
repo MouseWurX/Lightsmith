@@ -32,6 +32,8 @@ pub struct Workers {
     reaper: std::sync::Once,
     /// Bob's own ears (hearing.js), stopped after the same ten quiet minutes, or at once when Gaming is on.
     pub ears: crate::engine::ears::Ears,
+    /// The picture text reader (read_picture_text), stopped the same way.
+    pub reader: crate::engine::reader::Reader,
     /// How long the ears may load (tests shorten it; Node: two minutes).
     pub ears_load_limit: Option<Duration>,
 }
@@ -43,7 +45,7 @@ struct Worker {
 
 impl Default for Workers {
     fn default() -> Self {
-        Workers { map: Mutex::new(HashMap::new()), idle: Duration::from_secs(10 * 60), reaper: std::sync::Once::new(), ears: Default::default(), ears_load_limit: None }
+        Workers { map: Mutex::new(HashMap::new()), idle: Duration::from_secs(10 * 60), reaper: std::sync::Once::new(), ears: Default::default(), reader: Default::default(), ears_load_limit: None }
     }
 }
 
@@ -51,6 +53,7 @@ impl Workers {
     /// Stops every worker that has had nothing to say for `idle`. Returns how many were stopped.
     pub fn tidy(&self) -> usize {
         self.ears.tidy(self.idle);
+        self.reader.tidy(self.idle);
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         let stale: Vec<String> = map.iter().filter(|(_, w)| w.try_lock().is_ok_and(|w| w.used.elapsed() >= self.idle)).map(|(k, _)| k.clone()).collect();
         for k in &stale {
@@ -64,6 +67,7 @@ impl Workers {
     /// tts.js stopVoices.
     pub fn stop_all(&self) {
         self.ears.stop();
+        self.reader.stop();
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         for (_, w) in map.drain() {
             w.lock().unwrap_or_else(|e| e.into_inner()).kid.stop();

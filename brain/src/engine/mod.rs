@@ -8,6 +8,7 @@
 pub mod apu_fit;
 pub mod args;
 pub mod ears;
+pub mod reader;
 pub mod extras;
 pub mod gguf;
 pub mod hot;

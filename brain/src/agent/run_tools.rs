@@ -213,8 +213,40 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "my_howtos" => "Looking at the saved how-tos".to_string(),
         n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
         "save_as" => super::save_as::summary(args),
+        "make_password" => super::passwords::summary(args),
+        "call_api" => super::api_call::summary(args),
+        "check_spelling" => super::spell::summary(args),
+        "meeting_notes" => super::meeting::summary(args),
+        "read_picture_text" => super::picture_text::summary(args),
+        "code_map" | "git_look" => super::code_look::summary(name, args),
+        "make_diagram" => super::diagram::summary(args),
+        "tool_record" => super::tool_record::summary(args),
+        "forget_topic" => super::forget_topic::summary(args),
+        "run_in_sandbox" => super::sandbox_tool::summary(args),
+        "save_reference" => format!("shelf: {}", tpl(args.get("name"))),
+        "take_note" => summary("notice_board", &note_args(args))?,
+        "look_at_job" => "looked at the running job".into(),
+        "pass_note" => format!("passed a note along: \"{}\"", js::slice(&js::squash_space(&js::string_or_empty(args.get("note"))), 50)),
         other => return unsupported(format!("the {other} tool's summary")),
     })
+}
+
+/// take_note's action as the notice board's: add, list, find or remove a Quick note.
+fn note_args(args: &Value) -> Value {
+    let mut a = args.clone();
+    if let Some(o) = a.as_object_mut() {
+        let action = match args.get("action").and_then(Value::as_str) {
+            Some("remove") => "unnote",
+            Some("list" | "find") => "notes",
+            _ => "note",
+        };
+        if args.get("action").and_then(Value::as_str) == Some("list") {
+            o.remove("content");
+            o.remove("text");
+        }
+        o.insert("action".into(), json!(action));
+    }
+    a
 }
 
 /// What running a tool needs: the settings (folders), the home folder, Bob's config file, and the day (YYYY-MM-DD).
@@ -283,6 +315,15 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             Some(w) => super::web::run(w, &c.env.cfg, name, args),
             None => unsupported(format!("running the {name} tool without a way to the web")),
         },
+        "make_password" => Ok(super::passwords::run(args, super::self_help::tool_on(&c.env.cfg, "passwords"), c.emit, &mut super::passwords::secure)),
+        "check_spelling" => super::spell::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "spellCheck")),
+        "code_map" => super::code_look::map_tool(c.env, args),
+        "save_reference" => Ok(crate::refs::save_reference(c.env, args, c.now as f64)),
+        // Quick notes under the name some models learned it by (tool-sets.js).
+        "take_note" => run_one(c, "notice_board", &note_args(args)),
+        // meanwhile.js: both are only for a quick reply beside a job, and Lightsmith answers beside a job itself
+        // (quick.rs), so a model never has a job to look at from here.
+        "look_at_job" | "pass_note" => Ok(Err("only for a quick reply beside a job.".into())),
         other => unsupported(format!("running the {other} tool")),
     }
 }

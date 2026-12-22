@@ -204,12 +204,21 @@ pub fn save_export(b: &Brain, cfg: &Value, name: &str, format: &str, data: &str)
     }
     let file = src.with_file_name(format!("{}.{ext}", base.trim_end_matches(".mmd")));
     std::fs::write(&file, &buf).map_err(|e| e.to_string())?;
-    // make_diagram's save_to copy waits for this file in Node; the chat's make_diagram isn't ported, so none waits here.
-    Ok(done(&file, None).as_object().map(|o| {
-        let mut o = o.clone();
+    let mut out = done(&file, None);
+    if let Some(o) = out.as_object_mut() {
         o.remove("kind");
-        Value::Object(o)
-    }).unwrap_or_default())
+    }
+    // The copy make_diagram's save_to asked for, now that the diagram is drawn (never over another file).
+    if let Some(want) = crate::agent::diagram::take_wait(&base, &ext) {
+        let desk = b.desk();
+        let kept = desk.env_now().and_then(|env| crate::agent::making::keep_at_with(&env, desk.now(), &AtomicBool::new(false), &js::ps(&file), &want));
+        match kept.unwrap_or_else(|u| Err(u.0)) {
+            Ok(Some(copy)) => out["copy"] = json!(copy),
+            Ok(None) => {}
+            Err(e) => out["copyError"] = json!(e),
+        }
+    }
+    Ok(out)
 }
 
 /// POST /api/diagram/save { name, format, data (base64) }.

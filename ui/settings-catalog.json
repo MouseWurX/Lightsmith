@@ -3165,6 +3165,17 @@
       "was": "Let Bob check spelling"
     },
     {
+      "key": "action.wordList",
+      "section": "tools",
+      "advanced": true,
+      "label": "Spelling word list",
+      "description": "Downloads the English word list Spelling and grammar uses (about 1 MB, from the npm registry).",
+      "type": "action",
+      "default": null,
+      "was": "Get the word list",
+      "action": "Download"
+    },
+    {
       "key": "moreTools.meetingNotes",
       "section": "tools",
       "advanced": true,
