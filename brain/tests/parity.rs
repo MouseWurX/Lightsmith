@@ -535,7 +535,7 @@ fn drop_lightsmith_models(v: &mut Value) {
 fn bob_defaults(v: &mut Value, root: &Path) {
     let read = |p: PathBuf| -> Value { std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or(Value::Null) };
     let (cfg, saved) = (read(root.join("config.json")), read(root.join("home/inn/bob/settings.json")));
-    for k in ["editOwn", "quickSeesJob"] {
+    for k in ["editOwn", "quickSeesJob", "guestChat"] {
         if cfg.get(k).is_none() && saved.get(k).is_none() {
             if let Some(x) = v.get_mut("body").and_then(|b| b.get_mut(k)).filter(|x| **x == Value::Bool(true)) {
                 *x = Value::Bool(false);
@@ -1030,8 +1030,15 @@ fn rust_answers_as_node_does() {
             let path_only = path.split('?').next().unwrap();
             let mut got = answer_value(rust_got(r), &t.0, path_only, ignore, masks, w);
             drop_lightsmith_models(&mut got);
-            if path_only == "/api/settings" {
+            if matches!(path_only, "/api/settings" | "/api/harness") {
                 bob_defaults(&mut got, &t.0);
+            }
+            // Incognito chats are on here until switched off, so Bob's "switched off" answer becomes a started chat.
+            if path_only == "/api/guest" && want["status"] == 409 {
+                if got["status"] != 200 {
+                    failures.push(format!("{name}: {c}: an incognito chat should start: {got}"));
+                }
+                continue;
             }
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);

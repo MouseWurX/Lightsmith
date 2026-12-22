@@ -897,7 +897,7 @@
       "label": "Incognito chats",
       "description": "Adds a chat type that saves nothing and does not use memory.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Guest chats"
     },
     {

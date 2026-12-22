@@ -23,7 +23,7 @@ Done, with tests:
 - Semantic document search (`docMeaning`): the index is filled in batches of files, searched by find_in_documents, and
   kept fresh by a watch on the document folders (the `notify` crate, 20 seconds after the last change).
 - Try again and Edit: `redo: "again" | "edit"` on POST /api/chat. The chat page already sends it.
-- Guest chats (`guestChat`, off by default as a preference): held in memory only. They read no memory and no About me,
+- Guest chats (`guestChat`, on unless switched off): held in memory only. They read no memory and no About me,
   the tools that keep something are turned away, their jobs are not written to queue.json, and their words stay out of
   the logbook. `POST /api/guest {end}` lets one go.
 - In the window (pages/chat/src/extras.rs): an Incognito button beside New chat while Settings, Chat, Incognito chats is

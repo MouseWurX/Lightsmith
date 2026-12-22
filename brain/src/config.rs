@@ -2193,8 +2193,9 @@ pub fn clean_chat_heads(v: Option<&Value>) -> Value {
 /// harness.js cleanHarness.
 pub(crate) fn clean_harness(key: &str, v: Option<&Value>) -> Value {
     match key {
-        "chatPlaces" => Value::Bool(not_false(v)),
-        "crashCatcher" | "safeStart" | "settingsUndo" | "weeklyReport" | "contextNoReload" | "quickFollowUps" | "tryFromHere" | "pinMessages" | "guestChat" | "amnesiaOffer" => Value::Bool(is_true(v)),
+        // guestChat (Incognito chats) is on until switched off, unlike Bob's.
+        "chatPlaces" | "guestChat" => Value::Bool(not_false(v)),
+        "crashCatcher" | "safeStart" | "settingsUndo" | "weeklyReport" | "contextNoReload" | "quickFollowUps" | "tryFromHere" | "pinMessages" | "amnesiaOffer" => Value::Bool(is_true(v)),
         "quietHours" => {
             let q = v.filter(|x| truthy(Some(x)) && matches!(x, Value::Object(_) | Value::Array(_))).cloned().unwrap_or(json!({}));
             json!({ "on": is_true(get(&q, "on")), "from": clean_time(get(&q, "from"), "22:00"), "to": clean_time(get(&q, "to"), "07:00") })

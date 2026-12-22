@@ -98,7 +98,7 @@ See also: #effort, #reasoning, #approvals, #messages, #attach
 
 ## Incognito chats {#incognito}
 words: incognito private guest chat nothing saved no memory friend visitor secret
-Turn on Incognito chats in Settings, Chat, and an Incognito button appears beside New chat. In an incognito chat:
+Press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
 
 - Nothing is written to disk. It isn't in the chat list, Topics or search, and it is gone when you open another chat or close Lightsmith.
 - The assistant doesn't read or write memory, and can't save notes or procedures from it.

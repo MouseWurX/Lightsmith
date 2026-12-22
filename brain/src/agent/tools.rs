@@ -923,6 +923,7 @@ mod tests {
         // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
         o.entry("editOwn").or_insert(json!(false));
         o.entry("quickSeesJob").or_insert(json!(false));
+        o.entry("guestChat").or_insert(json!(false));
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));

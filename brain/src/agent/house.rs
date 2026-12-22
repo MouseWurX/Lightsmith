@@ -262,7 +262,8 @@ pub fn as_lightsmith(s: &str) -> String {
     let s = persona_patterns().iter().fold(s.to_string(), |acc, (re, ours)| re.replace_all(&acc, ours.as_str()).into_owned());
     let s = PROMPT.iter().chain(TOOLS).fold(s, |acc, (bob, ours)| acc.replace(bob, ours));
     let s = line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned());
-    howtos_on(&s)
+    // Incognito chats (guestChat) are on here until switched off, and off in Bob: bob_help's settings line.
+    howtos_on(&s.replace("; Guest chats: off; ", "; Guest chats: on; "))
 }
 
 /// Learn how-tos, on by default in Lightsmith and off in Bob (howtos.rs on): Bob's settings line and use_tools' list

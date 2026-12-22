@@ -372,6 +372,7 @@ mod tests {
             if let Some(o) = cfg.as_object_mut() {
                 o.entry("editOwn").or_insert(serde_json::json!(false));
                 o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+                o.entry("guestChat").or_insert(serde_json::json!(false));
             }
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["now"].as_str().unwrap()) } else { c["now"].as_str().unwrap().to_string() };
             let (want, got) = (want.as_str(), settings_now(&cfg));
@@ -386,6 +387,7 @@ mod tests {
             if let Some(o) = cfg.as_object_mut() {
                 o.entry("editOwn").or_insert(serde_json::json!(false));
                 o.entry("quickSeesJob").or_insert(serde_json::json!(false));
+                o.entry("guestChat").or_insert(serde_json::json!(false));
             }
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["answer"].as_str().unwrap()) } else { c["answer"].as_str().unwrap().to_string() };
             assert_eq!(want, bob_help(&cfg, c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
