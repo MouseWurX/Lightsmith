@@ -1022,6 +1022,16 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn qwen_4_stretches_past_a_million_only_when_trained_for_it() {
+        let i = |arch: &str, ctx: u64| gguf::Info { arch: arch.into(), ctx_train: Some(ctx), ..Default::default() };
+        assert_eq!(stretch_plan(&i("qwen4moe", 1048576)), Some((1048576, 4194304)));
+        assert_eq!(stretch_plan(&i("qwen4", 262144)), None);
+        assert_eq!(yarn_args(1048576, 1048576), Vec::<String>::new());
+        assert_eq!(yarn_args(2097152, 1048576)[3], "2");
+        assert_eq!(yarn_args(4194304, 1048576)[3], "4");
+    }
+
+    #[test]
     fn the_guess_dial_is_off_by_default_and_only_turns_on_with_the_conductor_and_a_guesser() {
         let none = Env::new();
         let on = json!({ "engineTuning": { "mode": "conductor", "guessDial": true } });

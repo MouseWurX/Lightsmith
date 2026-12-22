@@ -23,6 +23,8 @@ its own switch said.
 | Lab tools in chat (`labChat`) | brain/src/agent/lab_tools.rs | Turn on with the chat cut-over; it does nothing until chat runs on the Rust brain. Spends nothing (Forge plans are written with caps at 0). |
 | Memory ladder (`engineTuning.memoryLadder`) | brain/src/engine/memory_ladder.rs | Turn on with the chat cut-over; it guards the Rust engine launcher, which only runs then. |
 | Guess dial (`engineTuning.guessDial`) | brain/src/engine/extras.rs | Stays off: waiting on a speed result (flat on the 27B so far). |
+| Answer without refusing (per model, `<data>/refusal/state.json`) | brain/src/refusal.rs | Stays off until you switch it on for a model, as Bob's does (owner, 22 Dec 2026: parity). The first time asks, then takes the graphics card for the set-up. |
+| Switch to Gaming when a game starts (`gameSwitch`) | brain/src/agent/game_switch.rs | On. |
 | Skills (`skills`) | brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
 | Look up knowledge (`knowledgeLookup`) | brain/src/knowledge.rs | Stays off: waiting on a benchmark result, and needs a library pulled first. |
 | Cloud brains (`cloudBrains`) | brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |

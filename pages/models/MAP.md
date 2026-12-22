@@ -7,6 +7,7 @@ The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the r
 |---|---|
 | `src/lib.rs` | `ModelsPage` (the `Page`): loading, the four tabs (`here_tab`, `catalog_tab`, `roles_tab`, `cloud_tab`), the add-a-file card, button handling (`run`), brain replies (`on_reply`) and the `downloads` event (`on_downloads`). Includes `brain/src/model_safety.rs` by path as `safety`. |
 | `src/state.rs` | No drawing. Reads the brain's answers into rows (`Catalog`, `Model`, `Download`, `Found`, `Role`, `Hardware`), the fit estimate (`fit`, `need_gb`), the page's own wording (`role_words`, `category_label`, `clean_label`, `SETS`) and every call a button makes (`download_call`, `download_action`, `role_call`, `use_call`, `set_call`, `add_call`, `remove_own_call`, `file_refused`). |
+| `src/refusal.rs` | Answer without refusing: the switch row, the question before the first set-up, progress, answers before and after (`Refusal`, `call`, `found`). |
 | `src/tests.rs` | Page tests against `brain/tests/golden/brains.json` and small fakes. |
 | `src/bin/models-shot.rs` | Pictures of the three tabs with no window (`--features shot`). |
 
@@ -24,6 +25,7 @@ The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the r
 | POST `/api/settings` `{sessionBrains}` | Role-set models |
 | POST `/api/own-models/inspect`, `/api/own-models`, `/api/own-models/remove` | Add or remove a model file |
 | POST `/api/catalog/latest` | Check for new models |
+| GET `/api/refusal`, POST `/api/refusal/switch`, `/setup`, `/stop`; events `lab`, `lab-done` | Answer without refusing |
 | event `downloads` | Live download rows |
 | event `settings-changed`, and coming back to the front (`on_front`) | Everything read again, so a key pasted or Cloud brains turned on in Settings shows at once |
 

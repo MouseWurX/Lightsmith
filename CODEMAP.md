@@ -64,6 +64,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
 - [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
 - [files-page.md](docs/handoffs/files-page.md): Files page.
+- [game-switch-blender-refusal.md](docs/handoffs/game-switch-blender-refusal.md): game switch, our Blender link, Answer without refusing, 2M and 4M context, PDF glyph names and the install quick check (gap group 9C).
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
@@ -157,6 +158,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 |---|---|
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
 | `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. |
+| `core/src/quick_check.rs` | `bob-core --quick-check`: an installer's check that this copy starts (temporary home, spare port, exit 0 or 1). |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
 | `core/src/door.rs` | The door for phones and paired devices: while phone access is on, listens on this computer's Tailscale and home addresses and lets a caller in with the passcode's cookie (POST /login). |
 | `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |

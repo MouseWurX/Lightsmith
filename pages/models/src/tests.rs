@@ -199,3 +199,23 @@ fn cloud_rows_say_where_the_chat_goes_and_whether_it_can_run_privately() {
     assert!(c.brains[1].in_use);
     assert_eq!(cloud_use_call("cloud:qwen/qwen4-max"), ("/api/cloud-brains/use", json!({ "id": "cloud:qwen/qwen4-max" })));
 }
+
+#[test]
+fn the_refusal_switch_asks_first_then_offers_to_keep_the_result() {
+    let mut r = refusal::Refusal::default();
+    let fresh = json!({ "label": "Example", "on": false, "pending": false, "running": null, "line": "Off.", "why": "", "result": null, "minutes": "10 to 20" });
+    r.read(fresh.clone());
+    assert!(!r.open);
+    r.reply("on", Ok(json!({ "ask": true, "view": fresh })));
+    assert!(r.open && r.note.is_none(), "the first switch-on opens the card and changes nothing");
+    r.open = false;
+    let result = json!({ "before": { "declined": 14, "of": 16 }, "after": { "declined": 1, "of": 16 }, "strength": 0.5, "kl": 0.02, "partly": false, "kept": { "declined": 4, "of": 5, "missing": ["Self-harm"] }, "samples": [] });
+    r.read(json!({ "label": "Example", "pending": true, "result": result, "why": "" }));
+    assert!(r.open, "a result waiting for Keep or Redo opens the card");
+    let words = refusal::found("Example", &result).join(" ");
+    assert!(words.contains("14 of 16") && words.contains("1 of 16") && words.contains("strength 0.5") && words.contains("No longer declined: Self-harm."), "{words}");
+    assert_eq!(refusal::call("keep").unwrap().1, json!({ "on": true, "keep": true }));
+    assert!(refusal::call("close").is_none());
+    r.reply("keep", Ok(json!({ "ok": true, "on": true, "how": "reload" })));
+    assert!(!r.open && r.note.as_ref().unwrap().1.contains("before your next message"));
+}

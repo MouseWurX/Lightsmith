@@ -36,6 +36,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
 | `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
+| `refusal.rs` | Answer without refusing (Bob's refusal-switch.js): the switch per model (GET `/api/refusal`, POST `/api/refusal/switch`, `/setup`, `/stop`), its calibration job (run kind `refusal-calibrate`), state in `<data>/refusal/state.json`. `load_args` and `load_fits` are read by engine/server.rs at each load; `dial_body` by its `sync_refusal` before each reply. Handoff: [docs/handoffs/game-switch-blender-refusal.md](../../docs/handoffs/game-switch-blender-refusal.md) |
 | `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
 | `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
 | `lab_console.rs` | The Forge console (GET/POST /api/lab/console/*): the record, commands from the model-lab folder as word lists, a model loaded here, the Chat, buttons, logs followed, STOP |
@@ -90,6 +91,8 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `computer_routes.rs` | Groups "everyday-writes" and "backup-writes" (slice 10): spending sheet line removal, tray dot, focus timer, people (add, rename, remove as the owner), Switch user, check-ins settings, the automatic backup's settings; plain 501s for switching people, Run a check-in now and the backup zip |
 | `schedules.rs` `Schedules` | The Schedules Hand's list (schedules.json): add, change, remove, what is due, marking a run; the clock is everyday.rs's |
 | `data/office-uno.py` | Bob's LibreOffice helper (the same file, credited in the commit), built into the chat's Office Hand (agent/office_hand.rs) and written beside the office profile when a job runs |
+| `data/blender/smooth_blend.py`, `data/blender/lightsmith_blender_link.py` | Lightsmith's own Blender kit (smooth blend, save a GLB) and add-on (127.0.0.1:9878, secret in the address, this computer only), written out by agent/blender.rs |
+| `data/pdf-glyphs.json` | PDF glyph names to letters (agent/pdf_glyphs.rs) |
 | `data/bob-apps.ps1`, `data/bob-apps-mac.js`, `data/bob-apps-linux.py` | Bob's Apps Hand helpers (Windows UI Automation, macOS Accessibility, Linux AT-SPI; the same files with Lightsmith's words on the red bar and Lightsmith's window blocked too), built into the chat's Open and use apps Hand (agent/apps_hand.rs) and written to the data folder's `helpers` when the Hand first starts one |
 | `painter_run.rs` | One picture or clip from stable-diffusion.cpp: sd-server through its native API (img_gen, vid_gen, the job poll, cancel, the file saved), sd-cli as the fallback (painter.js paint), progress and Stop; `paint` is the front door the chat's make_image and make_video use (agent/making.rs). Handoff: [../../docs/handoffs/making-tools.md](../../docs/handoffs/making-tools.md) |
 | `data/bob-audio.py` | Bob's sound-effect helper (AudioLDM 2; the same file, credited in the commit), written to the audio workshop when make_sound runs |
