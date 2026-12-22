@@ -208,7 +208,7 @@ impl App {
             match ev.get("type").and_then(|t| t.as_str()) {
                 // The pages hear these too (to read again after a gap).
                 Some("quick-lost") => self.online = false,
-                Some("quick-connected") => { self.online = true; self.trouble = None; }
+                Some("quick-connected") => { self.online = true; self.trouble = None; self.mesh_files.reconnected(); }
                 // A reminder that came due comes to the front, wherever you are in the app (quiet hours: urgent only;
                 // the chat shows every one).
                 Some("reminder") => {

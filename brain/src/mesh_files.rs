@@ -1100,7 +1100,8 @@ impl Inbox {
     }
 
     pub fn view(&self) -> Value {
-        self.items.lock().unwrap().iter().filter(|i| i.state != "declined").map(Item::view).collect()
+        let now = (self.side.now)();
+        self.items.lock().unwrap().iter().filter(|i| i.state != "declined" && !(i.state == "asking" && now - i.at > ASK_MS)).map(Item::view).collect()
     }
 
     /// Changes a copy from its own thread, unless it was stopped.

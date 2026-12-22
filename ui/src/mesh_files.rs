@@ -118,6 +118,10 @@ impl Cards {
         }
     }
 
+    /// The window connected to the brain (again): it hands over the waiting offers anew, and a copy still going says so
+    /// within a second.
+    pub fn reconnected(&mut self) { self.list.clear(); }
+
     pub fn is_empty(&self) -> bool { !self.list.iter().any(|c| !self.hidden.contains(&c.id)) }
 
     fn reply(&mut self, i: usize, yes: bool) {
@@ -134,8 +138,11 @@ impl Cards {
         let c = &mut self.list[i];
         c.sent = false;
         match (kind, no) {
+            // Declined, or too old to answer: either way there is nothing left to ask.
+            ("no", _) => { self.list.remove(i); }
+            // Accepted, but the copy stopped at once: its own event already says why.
+            ("yes", Some(_)) if c.ask.is_none() => {}
             (_, Some(e)) => c.note = e,
-            ("no", None) => { self.list.remove(i); }
             // Discard leaves nothing to follow; Stop and Resume are told by their own events.
             ("act", None) if r.is_ok() && ["paused", "stopped", "failed"].contains(&st(&c.now, "state").as_str()) && c.note == DISCARDING => { self.list.remove(i); }
             _ => {}
@@ -418,6 +425,9 @@ mod tests {
         c.on_event(&ask());
         c.answer("no:a1", Ok((200, json!({ "ok": true }))));
         assert!(c.is_empty());
+        c.on_event(&ask());
+        c.answer("no:a1", Ok((200, json!({ "ok": false, "error": "That card is too old now." }))));
+        assert!(c.is_empty(), "one that is too old can still be put away");
     }
 
     #[test]
