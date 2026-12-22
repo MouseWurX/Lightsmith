@@ -197,7 +197,12 @@ pub struct Chat {
 }
 
 /// One streamed chat request to a Lab server: (status, the error body when it isn't 200, the words, the timings).
-pub fn stream_chat(port: u16, mut body: Value, stop: &Signal) -> Result<(u16, String, String, Value), String> {
+pub fn stream_chat(port: u16, body: Value, stop: &Signal) -> Result<(u16, String, String, Value), String> {
+    stream_words(port, body, stop, &mut |_| {})
+}
+
+/// stream_chat, with each piece of the answer also given to `on_word` as it comes.
+pub fn stream_words(port: u16, mut body: Value, stop: &Signal, on_word: &mut dyn FnMut(&str)) -> Result<(u16, String, String, Value), String> {
     body["stream"] = json!(true);
     let (mut content, mut timings) = (String::new(), json!({}));
     let res = stream::events(port, "/v1/chat/completions", &body.to_string(), &Wait::default(), stop.flag(), &mut |line| {
@@ -211,6 +216,7 @@ pub fn stream_chat(port: u16, mut body: Value, stop: &Signal) -> Result<(u16, St
         }
         if let Some(c) = ev.pointer("/choices/0/delta/content").and_then(Value::as_str) {
             content.push_str(c);
+            on_word(c);
         }
         Ok(())
     });

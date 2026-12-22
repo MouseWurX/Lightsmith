@@ -567,7 +567,7 @@ pub(super) fn saved_tests(cfg: &Value) -> Vec<Value> {
 }
 
 /// my-tests.js saveTest: the case added (the oldest go past 500). How many there are now.
-fn save_test(cfg: &Value, c: &Value) -> usize {
+pub(crate) fn save_test(cfg: &Value, c: &Value) -> usize {
     let f = tests_file(cfg);
     let mut all: Vec<Value> = saved_tests(cfg).into_iter().filter(|x| x.get("id") != c.get("id")).collect();
     all.push(c.clone());

@@ -303,6 +303,11 @@ fn fake(role: &str) {
             eprintln!("llama-bench: benchmark 2/2: tg128");
             println!("[{{\"build_number\": 7000, \"backends\": \"CPU\", \"n_prompt\": 512, \"n_gen\": 0, \"avg_ts\": 812.34}}, {{\"build_number\": 7000, \"backends\": \"CPU\", \"n_prompt\": 0, \"n_gen\": 128, \"avg_ts\": 41.06}}]");
         }
+        // Reads nothing useful: the heal falls back to made-up inputs.
+        "llama-act-dump" => {
+            eprintln!("act-dump: this model can't be read");
+            std::process::exit(1);
+        }
         "llama-cvector-generator" => {
             if on("cvectorFailCard") && argv.windows(2).any(|w| w[0] == "-ngl" && w[1] == "999") {
                 eprintln!("ggml: not enough memory on the card");
@@ -408,6 +413,13 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
         eprintln!("error: two");
         eprintln!("error: three");
         std::process::exit(1);
+    }
+    if let Ok(way) = std::env::var("LLAMA_MOE_STANDIN") {
+        note(dir, &format!("reroute\t{way}"));
+        if s["standins"] == json!(true) {
+            let each = if arg("-lv") == "5" { "stand-ins: word 1 layer 0: 1 (2->0)\n".repeat(20) } else { String::new() };
+            eprintln!("{each}stood in ({way}, at most 2 a layer a word): 20 stand-ins in 10 of 10 words, 0 misses copied");
+        }
     }
     let port: u16 = arg("--port").parse().expect("--port");
     let listener = std::net::TcpListener::bind(("127.0.0.1", port)).expect("port");
@@ -604,7 +616,7 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     std::fs::create_dir_all(&tools).unwrap();
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let me = std::env::current_exe().unwrap();
-    for n in ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "lab-recipe"] {
+    for n in ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-act-dump", "lab-recipe"] {
         std::fs::copy(&me, tools.join(format!("{n}{ext}"))).unwrap();
     }
     std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
@@ -704,6 +716,106 @@ fn read(p: &Path) -> Value {
 }
 
 // ---------------------------------------------------------------- the tests
+
+// ---- Fit a big model (lab_fit.rs)
+
+fn get_fit(lab: &Lab) -> Value {
+    (lightsmith_brain::lab_fit::get_fit)(&lab.brain, &Call::get("/api/lab/fit")).body
+}
+
+/// The test home with a card so small that the little model needs memory too, and the model's experts 0 and 2 alike but
+/// for a change to 2's output weights, which a heal can learn.
+fn fit_home(tag: &str, script: Value) -> Lab {
+    let lab = lab_home(tag, script, json!({}));
+    let f = lab.root.join("config.json");
+    let mut c = read(&f);
+    c["gpuVramGB"] = json!(0.0000001);
+    std::fs::write(&f, c.to_string()).unwrap();
+    let mut b = std::fs::read(lab.root.join("home/own/moe-f16.gguf")).unwrap();
+    let g = lightsmith_brain::lab_gguf::read_gguf(&lab.root.join("home/own/moe-f16.gguf")).unwrap();
+    for t in g.tensors.iter().filter(|t| t.name.contains("_exps")) {
+        let (at, one) = (g.data_start as usize + t.offset as usize, (H * I * 2) as usize);
+        b.copy_within(at..at + one, at + 2 * one);
+        if t.name.contains("down") {
+            // The sign of every weight turned: 2 writes the opposite of 0.
+            for i in 0..one / 2 {
+                b[at + 2 * one + 2 * i + 1] ^= 0x80;
+            }
+        }
+    }
+    std::fs::write(lab.root.join("home/own/moe-f16.gguf"), b).unwrap();
+    let mut m = lab.brain.machine.clone();
+    m.total_mem = Some(32 << 30);
+    let home = lab.brain.home.clone();
+    let mut lab = lab;
+    lab.brain = Brain::with_machine(home, m);
+    lab
+}
+
+fn a_big_model_is_fitted_healed_and_its_adapter_used_in_chat() {
+    let lab = fit_home("fit", json!({ "standins": true, "reply": "It is 391." }));
+    let look = lab.post("/api/lab/fit/check", json!({ "brain": "own-moe" }));
+    assert!(look.body["ok"] == true && look.body["plan"]["where"] == "card+ram", "{}", look.body);
+    let bad = lab.post("/api/lab/fit/check", json!({ "brain": "gone" }));
+    assert!(bad.body["ok"] == false);
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/fit/start", json!({ "brain": "own-moe", "strength": 0.75 }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let end = until(&rx, is_done).pop().unwrap();
+    assert_eq!(end["ok"], true, "{end}");
+    let v = get_fit(&lab);
+    let (job, rep) = (&v["jobs"][0], &v["jobs"][0]["report"]);
+    assert_eq!((&job["state"], &job["where"]), (&json!("done"), &json!("card+ram")));
+    let rows: Vec<(&str, &Value, &Value)> = rep["rows"].as_array().unwrap().iter().map(|r| (r["arm"].as_str().unwrap(), &r["passed"], &r["same"])).collect();
+    assert_eq!(rows, [("Rerouting off", &json!(1), &Value::Null), ("Rerouting on", &json!(1), &json!(8)), ("Rerouting on, healed", &json!(1), &json!(8)), ("Rerouting off, healed", &json!(1), &json!(8))]);
+    assert_eq!(rep["rows"][1]["standins"], json!(2));
+    assert!(rep["heal"]["kept"] == 1 && rep["heal"]["real"] == 0 && rep["heal"]["why"].as_str().unwrap().contains("this model can't be read"), "{}", rep["heal"]);
+    let log = lab.log();
+    let servers: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-server\t")).collect();
+    assert_eq!(servers.len(), 5);
+    assert_eq!(servers.iter().filter(|l| l.contains("--lora\t")).count(), 2, "only the healed tests load the adapter");
+    assert_eq!(log.iter().filter(|l| *l == "reroute\trank").count(), 3, "B, the count and C");
+    lab.all_stopped();
+
+    // The slot: only this model's own adapters, at a strength written into the file; then the engine loads with it.
+    let file = rep["adapter"]["file"].as_str().unwrap().to_string();
+    assert_eq!(v["slots"]["own-moe"]["adapters"][0]["file"], json!(file));
+    assert_eq!(lab.post("/api/lab/fit/adapter", json!({ "model": "own-bias", "file": file })).status, 400);
+    let s = lab.post("/api/lab/fit/adapter", json!({ "model": "own-moe", "file": file, "scale": 0.5 }));
+    assert_eq!(s.body["slot"]["adapter"], json!({ "file": file, "scale": 0.5 }), "{}", s.body);
+    lab.post("/api/lab/fit/stream", json!({ "model": "own-moe", "on": true }));
+    let (args, env, _) = lightsmith_brain::lab_fit::launch(&lab.brain.cfg(), "own-moe", &[], true);
+    assert_eq!((args, env[0]), (vec!["--lora".to_string(), file.clone()], ("LLAMA_MOE_DRIVE", "1")));
+    assert!(lightsmith_brain::lab_fit::launch(&lab.brain.cfg(), "own-moe", &["--lora".into()], false).0.is_empty(), "flags set by hand win");
+    let s = lab.post("/api/lab/fit/adapter", json!({ "model": "own-moe", "file": "" }));
+    assert!(s.body["slot"]["adapter"].is_null() && s.body["slot"]["stream"] == true);
+}
+
+fn a_stopped_fit_resumes_at_the_step_it_was_on() {
+    let lab = fit_home("fitstop", json!({ "chatHang": true }));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/fit/start", json!({ "brain": "own-moe" })).status, 200);
+    let seen = Instant::now() + Duration::from_secs(60);
+    while !lab.log().iter().any(|l| l == "ask\thang") && Instant::now() < seen {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    lab.brain.lab.job().unwrap().stop.abort();
+    until(&rx, is_done);
+    lab.all_stopped();
+    let v = get_fit(&lab);
+    assert_eq!(v["jobs"][0]["state"], "stopped", "{v}");
+    // Nothing is rerouted this time: no heal, no adapter, and the healed tests say why they were skipped.
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "391" }).to_string()).unwrap();
+    assert_eq!(lab.post("/api/lab/fit/resume", json!({ "id": "../x" })).status, 400);
+    let r = lab.post("/api/lab/fit/resume", json!({ "id": v["jobs"][0]["id"] }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let end = until(&rx, is_done).pop().unwrap();
+    assert_eq!(end["ok"], true, "{end}");
+    let v = get_fit(&lab);
+    assert_eq!((v["jobs"].as_array().unwrap().len(), &v["jobs"][0]["state"]), (1, &json!("done")));
+    let rows = &v["jobs"][0]["report"]["rows"];
+    assert!(rows[2]["skipped"].is_string() && rows[1]["passed"] == 1, "{rows}");
+}
 
 // ---- heal and WickTrim (lab_heal.rs, lab_wicktrim.rs, through lab_spec.rs)
 
@@ -3870,7 +3982,7 @@ fn teach_plans_and_the_trainer_pack() {
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-diffusion-cli", "lab-recipe"].contains(&stem.as_str()) {
+    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-act-dump", "llama-diffusion-cli", "lab-recipe"].contains(&stem.as_str()) {
         fake(&stem);
         return;
     }
@@ -3940,10 +4052,12 @@ fn main() {
         ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
         ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),
     ];
-    let recipes: [(&str, fn()); 3] = [
+    let recipes: [(&str, fn()); 5] = [
         ("heal and WickTrim wait for their recipes", heal_and_wicktrim_wait_for_their_recipes),
         ("a heal after a cut, and a WickTrim job", a_heal_after_a_cut_and_a_wicktrim_job),
         ("a heal stopped, and one that fails", a_heal_stopped_and_one_that_fails),
+        ("fit a big model: healed, and its adapter in chat", a_big_model_is_fitted_healed_and_its_adapter_used_in_chat),
+        ("fit a big model: stopped and resumed", a_stopped_fit_resumes_at_the_step_it_was_on),
     ];
     let dials: [(&str, fn()); 2] = [
         ("quality dials: fill, drift, jobs, sweep, save", quality_dials_fill_drift_jobs_sweep),

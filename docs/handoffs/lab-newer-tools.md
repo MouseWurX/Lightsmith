@@ -7,8 +7,8 @@ the group 7 commit; it goes to main through the second parity stack.
 |---|---|
 | Experts from several models (`lab-moe.js`) and four more merge ways | Done: `brain/src/lab_experts.rs`, `lab_merge.rs`; the Forge page |
 | Teach with parents (`lab-council.js`, `lab-agents.js`) | Done: `brain/src/lab_council.rs`; Lab, Teach with parents |
-| Rented quant, cut and chat jobs (`lab-rent.js`, `rent-choices.js`) | Next |
-| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Next |
+| Rented quant, cut and chat jobs (`lab-rent.js`, `rent-choices.js`) | Done: `brain/src/lab_rent.rs`, `lab_rent_run.rs`, `brain/data/rentjob/`; Lab, Rented jobs |
+| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Done: `brain/src/lab_fit.rs`, `lab_fit_heal.rs`; Lab, Fit a big model |
 
 ## Teach with parents
 
@@ -19,6 +19,30 @@ the group 7 commit; it goes to main through the second parity stack.
    cover the run, never lowered. A service that doesn't report costs is refused.
 
 It isn't offered to the assistant as a tool, because it can spend money.
+
+## Fit a big model
+
+1. Check says where the experts go: card, card and memory, or cold ones from the drive (`LLAMA_MOE_DRIVE`).
+2. The job tests 8 short questions with rerouting off, then on, counts who stood in for whom, captures what the experts
+   read (`llama-act-dump`, when the engine has it), heals on the processor, and tests again with the adapter.
+3. Use in chat puts the adapter in the model's slot and turns drive reading on. Rerouting itself stays the Fast mode switch.
+
+Needs real hardware: whether the heal helps, whether the engine takes the adapter with the expert cache on, and the
+times. First try: a mixture-of-experts model a little bigger than the card.
+
+## Rented jobs
+
+1. Check reads the model on Hugging Face, proves the upload with one small file, and reads RunPod's price and balance.
+   Every check runs again on Rent.
+2. One GPU, one job at a time. Files are in `<lab>/rented-jobs/`; what each is for is at the top of `lab_rent_run.rs`.
+3. The app deletes the GPU at the end, the limit, Stop, no answer for 25 minutes or nothing new for 40. The GPU's own
+   command also removes it at the limit, for when this computer is off.
+
+Not tried on a real GPU: whether `runpodctl remove pod` works from inside the pod, the scripts themselves, the time and
+cost estimates. First try: a chat with a small model and the $2 limit, then look on RunPod's page that the GPU is gone.
+
+Also fixed here: `outside.rs` `curl_open` put request headers, the Hugging Face key among them, on curl's command line,
+where other programs on the computer can read them. They go in on its standard input now.
 
 ## Where it stands
 

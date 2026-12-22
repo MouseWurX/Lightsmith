@@ -11,12 +11,14 @@ pub mod parents;
 pub mod forge;
 pub mod senses;
 pub mod console;
+pub mod rent;
 pub mod protocol;
 pub mod steps;
 pub mod evals;
 pub mod judge;
 pub mod ladder;
 pub mod dials;
+pub mod fit;
 pub mod context;
 pub mod turbo;
 pub mod peek;
@@ -45,12 +47,14 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(forge::Forge::default()),
         Box::new(senses::Senses::default()),
         Box::new(console::Console::default()),
+        Box::new(rent::Rent::default()),
         Box::new(protocol::Protocol::default()),
         Box::new(steps::Steps::default()),
         Box::new(evals::Evals::default()),
         Box::new(judge::Judge::default()),
         Box::new(ladder::Ladder::default()),
         Box::new(dials::Dials::default()),
+        Box::new(fit::Fit::default()),
         Box::new(context::Context::default()),
         Box::new(turbo::Turbo::default()),
         Box::new(peek::Peek::default()),

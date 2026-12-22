@@ -93,3 +93,22 @@ Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.m
 | The child, the kinds of job, the parents (what each grades, or checks facts), the limit, what the run costs, Start | src/tools/parents.rs `Parents` | GET /api/lab/council, POST /api/lab/council/{check, start, allow} |
 
 The run itself shows on Overview (kind `council`). Tests: tests/parents.rs. Handoff: docs/handoffs/lab-newer-tools.md.
+
+## Fit a big model (`src/tools/fit.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Model pick, Check, Start, the job table and its notes, Resume | src/tools/fit.rs `Fit`, `rows`, `notes` | GET /api/lab/fit, POST /api/lab/fit/{check, start, resume} |
+| Use in chat: heal adapter, its strength, cold experts from the drive | src/tools/fit.rs `slots` | POST /api/lab/fit/{adapter, stream} |
+
+Tests: tests/fit.rs. Handoff: docs/handoffs/lab-newer-tools.md.
+
+## Rented jobs (`src/tools/rent.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| The switch, the job form (model and GPU picks that grey each other out), Check, Rent and run | src/tools/rent.rs `form`, `gpu_no`, `model_no`, `best_gpu` | GET /api/lab/rent, POST /api/lab/forge/allow, /api/lab/rent/{check, start} |
+| The jobs: progress, Download or Upload, Use in Lightsmith, Stop, Forget, log | src/tools/rent.rs `one`, `progress_line` | POST /api/lab/rent/{pick, use, stop, forget}; events `lab-rent` |
+| A chat with the rented GPU, good and bad marks | src/tools/rent.rs `chat`, `Talk` | POST /api/lab/rent/{chat, mark}; events `rent-text` |
+
+Tests: tests/rent.rs. Handoff: docs/handoffs/lab-newer-tools.md.

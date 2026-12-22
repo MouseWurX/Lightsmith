@@ -235,7 +235,7 @@ fn router_rows(f: &mut File, files: &[Open], embd: usize, seed: &str) -> Result<
     Ok((out, if by_words == files.len() { "words" } else if by_words > 0 { "some words" } else { "random" }))
 }
 
-fn kv_bytes(key: &str, kind: u32, value: &[u8]) -> Vec<u8> {
+pub(crate) fn kv_bytes(key: &str, kind: u32, value: &[u8]) -> Vec<u8> {
     let mut b = (key.len() as u64).to_le_bytes().to_vec();
     b.extend(key.as_bytes());
     b.extend(kind.to_le_bytes());
@@ -243,7 +243,7 @@ fn kv_bytes(key: &str, kind: u32, value: &[u8]) -> Vec<u8> {
     b
 }
 
-fn kv_text(key: &str, value: &str) -> Vec<u8> {
+pub(crate) fn kv_text(key: &str, value: &str) -> Vec<u8> {
     kv_bytes(key, ty::STRING, &[&(value.len() as u64).to_le_bytes()[..], value.as_bytes()].concat())
 }
 

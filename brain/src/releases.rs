@@ -31,8 +31,12 @@ fn computer_key(m: &Machine) -> String {
 /// engines.js brainEnginePin: the Brain Engine build this Bob names for this computer (its release and the file's
 /// checksum), on Windows and x64 Linux only.
 pub fn brain_engine_pin(m: &Machine) -> Option<(String, String)> {
+    brain_engine_pin_for(if m.platform == "win32" { "win-x64" } else if m.platform == "linux" && m.arch == "x64" { "linux-x64" } else { "" })
+}
+
+/// The same for another computer, such as a rented one ("linux-x64", "win-x64").
+pub(crate) fn brain_engine_pin_for(key: &str) -> Option<(String, String)> {
     let pins = &table()["brainEnginePin"];
-    let key = if m.platform == "win32" { "win-x64" } else if m.platform == "linux" && m.arch == "x64" { "linux-x64" } else { "" };
     let tag = pins.get("tag").filter(|t| truthy(Some(t)))?;
     let print = pins.get(key).filter(|p| !key.is_empty() && truthy(Some(p)))?;
     Some((js::string(Some(tag)), js::string(Some(print))))
