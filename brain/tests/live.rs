@@ -117,7 +117,7 @@ const REFUSED: &[(&str, &str)] = &[];
 /// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
 /// reasons and checks their first requests; done_loop.rs, the prompts tests and every_call_in_a_reply_runs check what
 /// Lightsmith does instead).
-const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls"];
+const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls", "moot-fix-round"];
 
 /// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
 /// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).

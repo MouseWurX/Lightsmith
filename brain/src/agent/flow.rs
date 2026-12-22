@@ -473,9 +473,28 @@ impl Driver for Script<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     None,
+    Research,
     Plan,
     Do,
+    Review,
+    Fix,
     Answer,
+}
+
+/// solo-effort.js EFFORT_THINK (the owner, Dec 14 2026): how hard each step of each Effort level thinks, the same for one
+/// model, its helper copies and hand-offs. Low: not at all. Medium: plans and reviews at low, does with thinking off.
+/// High: plans and reviews at high, does at low. Max: plans at xhigh, everything else at high.
+fn effort_think(effort: Effort, phase: Phase) -> Think {
+    use Phase::*;
+    match (effort, phase) {
+        (Effort::Low, _) => Think::Off,
+        (Effort::Medium, Research | Plan | Review | None) => Think::Low,
+        (Effort::Medium, Do | Fix | Answer) => Think::Off,
+        (Effort::High, Research | Plan | Review | None) => Think::High,
+        (Effort::High, Do | Fix | Answer) => Think::Low,
+        (Effort::Extreme, Plan | None) => Think::XHigh,
+        (Effort::Extreme, _) => Think::High,
+    }
 }
 
 /// One turn being worked out: the job's conversation and the requests sent so far.
@@ -506,6 +525,8 @@ pub struct Turn<'a> {
     /// The coding copy's research, plan and do steps ran this turn (moot.js phasedWork, ctx.phased): it doesn't run them
     /// again for a later job of the same turn.
     phased: bool,
+    /// ctx.phase: which part of a phased or fixing job the helper copies work in (None: their steps are guessed).
+    hat_phase: Phase,
     /// The reviewer's checks of the research and the plan (ctx.mootRounds), for the second look's minutes.
     moot_gates: Vec<MootRound>,
     /// The user quarantined the assistant after the review flagged it (moot.js held): no fix rounds.
@@ -815,7 +836,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
         driver.event(json!({ "type": "announce", "text": BORROW_HERE }));
     }
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false, link_main: None };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, hat_phase: Phase::None, moot_gates: Vec::new(), held: false, link_main: None };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -1164,11 +1185,9 @@ impl Turn<'_> {
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
-        let (mut think, asked_ctx) = match self.effort {
-            Effort::Low => (Think::Off, session_low_ctx(&env.cfg, &model)),
-            Effort::Medium => (Think::Medium, None),
-            _ => (Think::High, None),
-        };
+        let asked_ctx = if self.effort == Effort::Low { session_low_ctx(&env.cfg, &model) } else { None };
+        // A retry that thinks it through keeps the brain's own thinking for the rest of the run (below).
+        let mut own_think = false;
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
         // brain-asking.js: a size picked for this brain wins, for every step on it.
         let asked_ctx = picked_ctx(&env.cfg, &model).or(asked_ctx);
@@ -1273,16 +1292,17 @@ impl Turn<'_> {
             // 1.5.66 and 1.5.206: Bob's own one more go, on a long coder brain (or with loopHelpOn "think", for the loop
             // test), thinks it through: from here on the turn uses the brain's own thinking (Node sets think to
             // undefined for the rest of the run). The same loaded brain does it, no reload.
-            let retry_thinks = ctx.retrying && think == Think::Off && (long_coder(&model) || super::loop_help::on(&env.cfg, "think"));
+            let retry_thinks = ctx.retrying && self.effort == Effort::Low && !own_think && (long_coder(&model) || super::loop_help::on(&env.cfg, "think"));
             if retry_thinks {
-                think = Think::Own;
+                own_think = true;
                 if long_coder(&model) {
                     self.driver.event(json!({ "type": "announce", "text": RETRY_THINKS_LINE }));
                 }
             }
             ctx.retrying = false;
-            // stepThink: a retry that thinks it through keeps the turn's own thinking (Effort on one brain still decides).
-            let think_now = if retry_thinks && !self.solo { think } else { self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round) };
+            // stepThink: a retry that thinks it through keeps the brain's own thinking (Effort on one brain still decides).
+            let doing = tool_ran && !ctx.no_tools;
+            let think_now = if own_think && !self.solo && (retry_thinks || ctx.last_round || !doing || !step_thinking_on(&env.cfg)) { Think::Own } else { self.step_think(phase, doing, ctx.last_round) };
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
@@ -1621,7 +1641,7 @@ impl Turn<'_> {
         }
         // Facts first: no source was read (every look-up failed or was blocked, or none ran), and the answer doesn't say
         // so: the app says it, under the answer. Not on a Max plan or a middle step.
-        if ctx.facts && !matches!(phase, Phase::Plan | Phase::Do) {
+        if ctx.facts && !matches!(phase, Phase::Plan | Phase::Do | Phase::Fix) {
             let text = content(self, ri);
             let corrected = ri.is_some_and(|i| self.msgs[i].get("correction").is_some());
             if !facts::web_source_read(&self.msgs[turn_start..]) && !corrected && !facts::says_unchecked(&text) {
@@ -2305,11 +2325,11 @@ impl Turn<'_> {
         Ok(fin)
     }
 
-    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, thinking on, its long memory, old
+    /// One coding-hat run of a repository job (runManaged's hat): the job's brain, its long memory, old
     /// tool results cut down. No step limit (Bob capped each task at 40 steps, setup at 10 and the wrap-up at 20; the
     /// do-not-port rules, 21 Dec 2026). Returns what it wrote and what it did.
     fn repo_hat(&mut self, task: &str, model: &str, want: u64) -> Built<(String, String)> {
-        self.wear_hat(prompt::Hat::Tinker, task, model, Think::On, Some(want), HatLimit { max_steps: None, compact: true })
+        self.wear_hat(prompt::Hat::Tinker, task, model, Some(want), HatLimit { max_steps: None, compact: true })
     }
 
     /// runManaged remember: a line for the notes, shortened by the same brain (no tools) once they grow long.
@@ -2318,7 +2338,7 @@ impl Turn<'_> {
         learned.push(line);
         if rw::needs_compress(learned, rw::NOTES_MAX) {
             self.driver.event(json!({ "type": "announce", "text": "The notes for this job got long, so they are being shortened to what still matters." }));
-            let short = self.wear_hat(prompt::Hat::Tinker, &rw::compress_task(learned), model, Think::On, Some(want), HatLimit { max_steps: Some(1), compact: true })?.0;
+            let short = self.wear_hat(prompt::Hat::Tinker, &rw::compress_task(learned), model, Some(want), HatLimit { max_steps: Some(1), compact: true })?.0;
             if !short.is_empty() && js::len16(&short) < js::len16(&learned.join("\n")) {
                 *learned = vec![format!("- (Compressed notes) {}", short.trim())];
             }
@@ -2347,26 +2367,34 @@ impl Turn<'_> {
         }
         let slot = |k: &str| cfg.pointer(&format!("/models/{k}")).and_then(Value::as_str).filter(|m| !m.is_empty()).map(str::to_string);
         let one = js::truthy(cfg.get("oneBrain")) || self.solo;
-        let (model, think, want) = if self.effort.big() && h != prompt::Hat::Reviewer {
+        let (model, want) = if self.effort.big() && h != prompt::Hat::Reviewer {
             // hatBrain: coding on the Coding slot, everything else on the big thinker (the main brain here; Deep
             // thinking is a session brain, refused by check_settings).
             match slot("tinker").filter(|_| h == prompt::Hat::Tinker && !one) {
-                Some(m) => (m, Think::Own, None),
-                None => (self.model()?, if self.effort == Effort::Medium { Think::Medium } else { Think::High }, None),
+                Some(m) => (m, None),
+                None => (self.model()?, None),
             }
         } else {
             let (m, _, c) = crate::status::model_for(cfg, hat);
             if m.is_empty() {
                 return unsupported("no brain in the main slot (Node says so in the chat)");
             }
-            (m, Think::Own, c.and_then(|c| u64::try_from(c).ok()))
+            (m, c.and_then(|c| u64::try_from(c).ok()))
         };
         // A brain this turn already asked with a memory size keeps it (llamacpp.js currentCtx).
         let asked = self.sent.iter().rev().find(|b| b["model"].as_str() == Some(model.as_str())).map(|b| b.get("max_tokens").and_then(Value::as_u64)).unwrap_or(want);
-        let (text, notes) = self.wear_hat(h, task, &model, think, asked, HatLimit::default())?;
+        let (text, notes) = self.wear_hat(h, task, &model, asked, HatLimit::default())?;
         // The return trip (brain-hats.js ctx.hatNotes): the chat learns what the copy did.
         ctx.hat_notes = notes;
         Ok(text)
+    }
+
+    /// A copy's run as one named part of a job (moot.js ctx.phase), which its steps think as.
+    fn run_hat_in(&mut self, phase: Phase, ctx: &mut Ctx, hat: &str, task: &str) -> Built<String> {
+        let was = std::mem::replace(&mut self.hat_phase, phase);
+        let out = self.run_hat(ctx, hat, task);
+        self.hat_phase = was;
+        out
     }
 
     /// moot.js phasedWork: the coding copy works in three phases, research, plan and do it, and the reviewer checks the
@@ -2375,26 +2403,26 @@ impl Turn<'_> {
         self.phased = true;
         let rev = hats::reviewer_name(self.env)?;
         self.say("**Research:**\n\n");
-        let research = self.run_hat(ctx, hat, &hats::phase_task("research", task, "", ""))?;
+        let research = self.run_hat_in(Phase::Research, ctx, hat, &hats::phase_task("research", task, "", ""))?;
         let n1 = self.phase_gate(&rev, "research", &research)?;
         self.say("\n\n---\n**Plan:**\n\n");
-        let plan = self.run_hat(ctx, hat, &hats::phase_task("plan", task, &research, &n1))?;
+        let plan = self.run_hat_in(Phase::Plan, ctx, hat, &hats::phase_task("plan", task, &research, &n1))?;
         let n2 = self.phase_gate(&rev, "plan", &plan)?;
         self.say("\n\n---\n**Doing it:**\n\n");
-        self.run_hat(ctx, hat, &hats::phase_task("do", task, &plan, &n2))
+        self.run_hat_in(Phase::Do, ctx, hat, &hats::phase_task("do", task, &plan, &n2))
     }
 
-    /// phasedWork's gate: the reviewer (on the Review slot brain, thinking hard) checks one phase.
+    /// phasedWork's gate: the reviewer (on the Review slot brain) checks one phase.
     fn phase_gate(&mut self, rev: &str, phase: &'static str, work: &str) -> Built<String> {
         self.say(&format!("\n\n---\n**{rev}, checking the {phase}:**\n\n"));
-        let text = self.reviewer(&hats::gate_task(phase, work), Think::High, None, false)?;
+        let text = self.reviewer(&hats::gate_task(phase, work), None, false)?;
         self.moot_gates.push(MootRound::Gate(phase, looks_right(&text)));
         Ok(text)
     }
 
     /// brain-hats.js wearHat: the copy's own system prompt (with the time it is now), the handoff and the job, then its
     /// steps with its own tools. Returns what it wrote; what it did is left in `self.hat_notes`.
-    fn wear_hat(&mut self, h: prompt::Hat, task: &str, model: &str, base_think: Think, asked: Option<u64>, limit: HatLimit) -> Built<(String, String)> {
+    fn wear_hat(&mut self, h: prompt::Hat, task: &str, model: &str, asked: Option<u64>, limit: HatLimit) -> Built<(String, String)> {
         let env = self.env;
         let who = who(&env.cfg);
         let hat = h.id();
@@ -2419,7 +2447,7 @@ impl Turn<'_> {
         let tools = tools::hat_tools(env, hat)?;
         self.driver.event(json!({ "type": "hat", "hat": hat, "label": h.label(), "copy": copy }));
         self.driver.hat_start(task);
-        let done = self.hat_steps(h, &mut messages, &tools, model, base_think, asked, limit);
+        let done = self.hat_steps(h, &mut messages, &tools, model, asked, limit);
         self.driver.hat_end(done.is_ok());
         let (text, did) = done?;
         let notes = if did.is_empty() { String::new() } else { format!("[What {copy} ({}) did: {}]", h.label(), did[did.len().saturating_sub(12)..].join(" | ")) };
@@ -2431,7 +2459,7 @@ impl Turn<'_> {
     /// `limit.max_steps`: at most that many replies; the last one (after the first) is offered no tools, and its view ends
     /// with the last-step note.
     #[allow(clippy::too_many_arguments)]
-    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, base_think: Think, asked: Option<u64>, limit: HatLimit) -> Built<(String, Vec<String>)> {
+    fn hat_steps(&mut self, h: prompt::Hat, messages: &mut Vec<Value>, tools: &[Value], model: &str, asked: Option<u64>, limit: HatLimit) -> Built<(String, Vec<String>)> {
         let who = who(&self.env.cfg);
         let ask = self.text.clone();
         let mut fin = String::new();
@@ -2469,9 +2497,10 @@ impl Turn<'_> {
             if !note.is_empty() {
                 view.push(json!({ "role": "system", "content": note }));
             }
-            // Owner's rule (Dec 1): thinking on the planning step only; a step after tool results doesn't think.
-            // A review is all reviewing, so its steps after a look-up think too (as Bob's do).
-            let think = if step > 0 && base_think != Think::Own && h != prompt::Hat::Reviewer { Think::Off } else { base_think };
+            // The Effort table decides how much each step thinks: the phase this copy works in when there is one (research,
+            // plan, do, fix; a reviewer is reviewing all through), else planning until a tool has run.
+            let phase = if h == prompt::Hat::Reviewer { Phase::Review } else { self.hat_phase };
+            let think = self.step_think(phase, messages.iter().any(|m| m["role"] == "tool"), last_step);
             let loaded_ctx = self.driver.loaded_ctx(model, asked);
             let reply = self.send(&Ask { model, messages: &view, tools, loaded_ctx, think, coding: h == prompt::Hat::Tinker, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp"), presets: self.env.cfg.get("qwenPresets") }, true)?;
             fin.push_str(reply["content"].as_str().unwrap_or(""));
@@ -2549,49 +2578,24 @@ impl Turn<'_> {
         Ok((fin, did))
     }
 
-    /// step-thinking.js stepThink, and solo-effort.js soloThink for Effort on one brain.
-    fn step_think(&self, think: Think, phase: Phase, doing: bool, last_round: bool) -> Think {
-        if self.solo {
-            return match self.effort {
-                Effort::Low => Think::Off,
-                // Node's soloThink returns 'high' for every Max request (each step, the answer). The owner's rule
-                // (Dec 1) is thinking on plan and review steps only, at every Effort: Max thinks on its plan (the
-                // reviews pass their own setting to `reviewer`), and its steps and answer don't. A deliberate
-                // difference from Node (MAP.md, tests/prompts.rs DELIBERATE).
-                Effort::Extreme => {
-                    if phase == Phase::Plan {
-                        Think::High
-                    } else {
-                        Think::Off
-                    }
-                }
-                _ => {
-                    let p = match phase {
-                        Phase::None if last_round => Phase::Answer,
-                        Phase::None if doing => Phase::Do,
-                        Phase::None => Phase::Plan,
-                        p => p,
-                    };
-                    if p == Phase::Plan {
-                        if think == Think::Off { Think::On } else { think }
-                    } else {
-                        Think::Off
-                    }
-                }
-            };
-        }
-        if !step_thinking_on(&self.env.cfg) || think == Think::Off || last_round {
-            think
-        } else if doing {
-            Think::Off
-        } else {
-            think
-        }
+    /// step-thinking.js stepThink and solo-effort.js soloThink: the level the Effort table gives this step. A step whose
+    /// phase nobody named is the answer on the last round, doing once a tool has run, else planning. With "Think to plan
+    /// and review, not on each step" off, the doing steps and the answer think as hard as the plan (not with Effort on one
+    /// brain, which always follows the table).
+    fn step_think(&self, phase: Phase, doing: bool, last_round: bool) -> Think {
+        let at = match phase {
+            Phase::None if last_round => Phase::Answer,
+            Phase::None if doing => Phase::Do,
+            Phase::None => Phase::Plan,
+            p => p,
+        };
+        let at = if !self.solo && !step_thinking_on(&self.env.cfg) && matches!(at, Phase::Do | Phase::Answer) { Phase::Plan } else { at };
+        effort_think(self.effort, at)
     }
 
     /// brain-hats.js wearHat for the reviewer copy: its own system prompt (with the time it is now), the handoff and
     /// the job, then its steps. Returns what it wrote.
-    fn reviewer(&mut self, task: &str, think: Think, max_steps: Option<usize>, no_tools: bool) -> Built<String> {
+    fn reviewer(&mut self, task: &str, max_steps: Option<usize>, no_tools: bool) -> Built<String> {
         let env = self.env;
         let model = match review_model(&env.cfg) {
             Some(m) => m,
@@ -2623,7 +2627,7 @@ impl Turn<'_> {
         self.driver.event(hat);
         self.driver.hat_start(task);
         // wearHat's steps: a review may look things up with its tools before it gives its verdict.
-        let done = self.hat_steps(prompt::Hat::Reviewer, &mut messages, &tools, &model, think, None, HatLimit { max_steps, compact: false });
+        let done = self.hat_steps(prompt::Hat::Reviewer, &mut messages, &tools, &model, None, HatLimit { max_steps, compact: false });
         self.driver.hat_end(done.is_ok());
         let (said, _) = done?;
         Ok(if said.is_empty() { "(No answer.)".into() } else { said })
@@ -2668,22 +2672,56 @@ impl Turn<'_> {
         // The checks of a coding job's research and plan come first (ctx.mootRounds, as they were when the moot began).
         let mut rounds: Vec<MootRound> = self.moot_gates.clone();
         let mut res = self.moot_check(1, &draft, &tool_text, &mut rounds)?;
-        // A fix round when the review found problems in code changed this turn: High trusts one, Max checks the fix
-        // again (and may fix once more).
-        let max_fix = if self.effort == Effort::Extreme { 2 } else { 1 };
-        let mut i = 0;
-        while i < max_fix && !res.0 && !res.1 && changed_code && !self.held && !self.driver.stopped() {
-            let copy = prompt::Hat::Tinker.label();
-            self.say(&format!("\n\n---\n**{copy}, fixing:**\n\n"));
-            let mut ctx = Ctx::new(&self.text, false, false);
-            let fixed = self.run_hat(&mut ctx, "tinker", &hats::fix_task(&res.2))?;
-            self.msgs.push(json!({ "role": "assistant", "content": fixed, "moot": "fix" }));
-            rounds.push(MootRound::Fixed(copy));
-            if self.effort != Effort::Extreme {
+        // done-loop.js doneLoop (Dec 14 and 15): code changed this turn is reviewed, fixed and tested until the review says
+        // it's right, the model judges another round wouldn't help, or it's stuck. No round count, at High and Max alike.
+        let (mut prints, mut found): (Vec<done_loop::Print>, Vec<String>) = (Vec::new(), Vec::new());
+        let (mut tactic_at, mut n, mut last_fix, mut last_did) = (None::<usize>, 1usize, String::new(), String::new());
+        while !res.0 && !res.1 && changed_code && !self.held && !self.driver.stopped() {
+            let text = res.2.clone();
+            prints.push(done_loop::round_print(&text, std::slice::from_ref(&last_fix), std::slice::from_ref(&last_did)));
+            let step = done_loop::stuck_step(&prints, tactic_at);
+            if step == done_loop::Step::Stuck {
+                let line = done_loop::stuck_line(&text);
+                self.say(&format!("\n\n{line}"));
+                self.msgs.push(json!({ "role": "assistant", "content": line, "moot": "check" }));
+                rounds.push(MootRound::Stuck);
                 break;
             }
-            res = self.moot_check(i + 2, &draft, &tool_text, &mut rounds)?;
-            i += 1;
+            let tactic = step == done_loop::Step::Tactic;
+            if n > 1 && !tactic {
+                // Its own call on another round: no tools, one step.
+                let call = self.reviewer(&done_loop::judge_task(&found, &text), Some(1), true)?;
+                if self.driver.stopped() {
+                    break;
+                }
+                if !done_loop::judge_says_go(&call) {
+                    let line = done_loop::settled_line(&call, &text);
+                    self.say(&format!("\n\n{line}"));
+                    self.msgs.push(json!({ "role": "assistant", "content": line, "moot": "check" }));
+                    rounds.push(MootRound::Settled);
+                    break;
+                }
+            }
+            found.push(text.clone());
+            if tactic {
+                tactic_at = Some(prints.len() - 1);
+            } else if tactic_at.is_some_and(|t| prints.len() - 1 > t) {
+                // Real progress after a change of tactic resets it.
+                tactic_at = None;
+            }
+            let copy = prompt::Hat::Tinker.label();
+            self.say(&format!("\n\n---\n**{copy}, fixing{}:**\n\n", if tactic { ", a different way" } else { "" }));
+            let lead = if tactic { format!("{}\n\n", done_loop::TACTIC_NOTE) } else { String::new() };
+            let mut ctx = Ctx::new(&self.text, false, false);
+            last_fix = self.run_hat_in(Phase::Fix, &mut ctx, "tinker", &format!("{lead}{}", hats::fix_task(&text)))?;
+            last_did = std::mem::take(&mut ctx.hat_notes);
+            self.msgs.push(json!({ "role": "assistant", "content": last_fix, "moot": "fix" }));
+            rounds.push(MootRound::Fixed(copy));
+            if self.driver.stopped() {
+                break;
+            }
+            n += 1;
+            res = self.moot_check(n, &draft, &tool_text, &mut rounds)?;
         }
         let minutes = moot_minutes_of(&rounds);
         self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
@@ -2697,7 +2735,7 @@ impl Turn<'_> {
         let who = who(&self.env.cfg);
         self.say(&format!("\n\n---\n**Second look{}:**\n\n", if n > 1 { " (again)" } else { "" }));
         let quarantine = super::quarantine::on(&self.env.cfg);
-        let text = self.reviewer(&hats::check_task(&self.text, &who, quarantine), Think::High, None, false)?;
+        let text = self.reviewer(&hats::check_task(&self.text, &who, quarantine), None, false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
         // Quarantine on: the review may say the assistant went off track; quarantined, there are no fix rounds.
         if quarantine && self.driver.review_flag(&text)? {
@@ -2737,7 +2775,7 @@ impl Turn<'_> {
         s.reviews += 1;
         let who = who(&self.env.cfg);
         let task = hats::review_task(&self.text, &who, true, &hats::solo_ledger(&self.msgs, s.start), s.max, self.facts.is_some());
-        let text = self.reviewer(&task, Think::Medium, Some(REVIEW_STEPS), false)?;
+        let text = self.reviewer(&task, Some(REVIEW_STEPS), false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("My own review: {text}"), "moot": "check" }));
         s.rounds.push(Round::Check { n, ok: looks_right(&text) });
         Ok(text)
@@ -2745,8 +2783,8 @@ impl Turn<'_> {
 
     /// soloRun go: one part of the job, with no step count (Bob #501: SOLO_CALLS is gone), and no tools once the repeat
     /// guard stopped one.
-    fn go(&mut self, note: &str, s: &mut Solo) -> Built<bool> {
-        let stop = self.run_on(note, Phase::Do, s.blocked, None)?;
+    fn go(&mut self, note: &str, phase: Phase, s: &mut Solo) -> Built<bool> {
+        let stop = self.run_on(note, phase, s.blocked, None)?;
         if stop {
             s.blocked = true;
         }
@@ -2761,7 +2799,7 @@ impl Turn<'_> {
         s.fix_from = from;
         let lead = if tactic { format!("{}\n\n", done_loop::TACTIC_NOTE) } else { String::new() };
         let note = format!("{lead}{}", hats::improve_note(text, true, &hats::solo_ledger(&self.msgs, s.start)));
-        self.go(&note, s)?;
+        self.go(&note, Phase::Fix, s)?;
         s.rounds.push(Round::Improve { unhappy: not_happy(&self.last_said(from)) });
         Ok(())
     }
@@ -2771,7 +2809,7 @@ impl Turn<'_> {
         self.say(&format!("\n\n---\n**Checking the plan{}:**\n\n", if s.gates > 0 { " (again)" } else { "" }));
         s.reviews += 1;
         s.gates += 1;
-        let text = self.reviewer(&hats::plan_gate_task(&s.plan), Think::Medium, Some(1), true)?;
+        let text = self.reviewer(&hats::plan_gate_task(&s.plan), Some(1), true)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("My own plan check: {text}"), "moot": "check" }));
         s.rounds.push(Round::Gate { ok: looks_right(&text) });
         Ok(text)
@@ -2818,7 +2856,7 @@ impl Turn<'_> {
             if rounds > 0 && step != done_loop::Step::Tactic {
                 // His own call on another round (Bob, Dec 15): no tools, one step.
                 s.reviews += 1;
-                let call = self.reviewer(&done_loop::judge_task(&found, &text), Think::Medium, Some(1), true)?;
+                let call = self.reviewer(&done_loop::judge_task(&found, &text), Some(1), true)?;
                 if self.driver.stopped() {
                     return Ok(LoopEnd::Stopped);
                 }
@@ -2951,7 +2989,7 @@ impl Turn<'_> {
             self.solo_actions.clear();
             self.say("\n\n_No step-by-step plan came out, so I'm doing this as one job and checking it twice._\n\n");
             s.rounds.push(Round::NoPlan);
-            self.go(words::DIRECT_NOTE, &mut s)?;
+            self.go(words::DIRECT_NOTE, Phase::Do, &mut s)?;
             let said = self.last_said(s.start);
             if !said.is_empty() {
                 s.reports.push(said);
@@ -3007,7 +3045,7 @@ impl Turn<'_> {
                 }
                 self.say(&format!("\n\n---\n**Job {} of {}:** {step}\n\n", i + 1, list.len()));
                 let before = self.msgs.len();
-                let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), &mut s)?;
+                let stop = self.go(&hats::step_note(i + 1, list.len(), step, &plan), Phase::Do, &mut s)?;
                 let said = self.last_said(before);
                 if !said.is_empty() {
                     s.reports.push(said);
@@ -3253,6 +3291,10 @@ enum MootRound {
     Fixed(&'static str),
     /// The check of a coding job's research or plan at Max effort (phasedWork's gate): the phase, and whether it was fine.
     Gate(&'static str, bool),
+    /// The model judged another round wouldn't help.
+    Settled,
+    /// The same check and the same fix came back, even a different way.
+    Stuck,
 }
 
 /// moot.js verdict, as the minutes say it (an off-topic correction has no clear verdict).
@@ -3287,6 +3329,8 @@ fn moot_minutes_of(rounds: &[MootRound]) -> String {
             }
             MootRound::Fixed(copy) => format!("{copy} fixed what was found"),
             MootRound::Gate(phase, ok) => format!("checked the {phase}: {}", if *ok { "fine" } else { "needs fixes" }),
+            MootRound::Settled => "settled: another round wouldn't help".into(),
+            MootRound::Stuck => "stuck: the same check and the same fix twice, even a different way".into(),
         })
         .collect();
     let last = rounds.iter().rev().find_map(|r| match r {
@@ -3295,7 +3339,9 @@ fn moot_minutes_of(rounds: &[MootRound]) -> String {
     });
     let end = match (last, rounds.last()) {
         (None, _) => "",
-        (_, Some(MootRound::Fixed(_))) => "Result: fixes made; the review hasn't checked them again (Max effort does).",
+        (_, Some(MootRound::Settled)) => "Result: improved until another round wouldn't help; the review's small points left are above.",
+        (_, Some(MootRound::Stuck)) => "Result: stuck, not finished. The review's points above are still open.",
+        (_, Some(MootRound::Fixed(_))) => "Result: fixes made; the review hasn't checked them again.",
         (Some(("looks right", _)), _) => "Result: checked, nothing open.",
         (Some((_, f)), _) if f.off_topic => "Result: kept the first answer. The review's corrected answer was about something other than the question, so it was set aside.",
         (Some((_, f)), _) if f.weak == Some(Weak::Copy) => "Result: kept the first answer. The review's points are above as a note: the corrected answer was nearly the same as the first one.",
@@ -3322,7 +3368,7 @@ fn solo_opening(max: bool) -> &'static str {
     if max {
         "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."
     } else {
-        "High effort: a plan, the steps, then a review of the work and one round of improvements."
+        "High effort: a plan, the steps, then a review of the work, improved until it holds up."
     }
 }
 
@@ -3415,6 +3461,25 @@ fn stale_hand_errors(view: &mut [Value], before: usize) {
 #[cfg(test)]
 mod moot_fix_tests {
     use super::*;
+
+    #[test]
+    fn each_step_thinks_as_much_as_its_effort_level_says() {
+        use Phase::*;
+        let row = |e: Effort| [Research, Plan, Do, Review, Fix, Answer].map(|p| effort_think(e, p));
+        assert_eq!(row(Effort::Low), [Think::Off; 6]);
+        assert_eq!(row(Effort::Medium), [Think::Low, Think::Low, Think::Off, Think::Low, Think::Off, Think::Off]);
+        assert_eq!(row(Effort::High), [Think::High, Think::High, Think::Low, Think::High, Think::Low, Think::Low]);
+        assert_eq!(row(Effort::Extreme), [Think::High, Think::XHigh, Think::High, Think::High, Think::High, Think::High]);
+    }
+
+    #[test]
+    fn the_minutes_say_when_the_loop_settled_or_got_stuck() {
+        let bad = MootRound::Checked("needs fixes", Fix::default());
+        let m = moot_minutes_of(&[bad, MootRound::Fixed("Workbench"), bad, MootRound::Settled]);
+        assert!(m.ends_with("Result: improved until another round wouldn't help; the review's small points left are above."), "{m}");
+        let m = moot_minutes_of(&[bad, MootRound::Fixed("Workbench"), bad, MootRound::Stuck]);
+        assert!(m.ends_with("Result: stuck, not finished. The review's points above are still open."), "{m}");
+    }
 
     #[test]
     fn a_corrected_answer_about_something_else_is_set_aside() {

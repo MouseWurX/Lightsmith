@@ -68,7 +68,7 @@ pub const TOOLS: &[(&str, &str)] = &[
     (", numbered, 6 steps at most.", ", numbered."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
     ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
-    ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
+    ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work, improved until it holds up."),
     ("\u{1F6F0} **Maximus:** ", "**Max effort:** "),
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
     // moot.js phasedWork's checks of a coding job's research and plan, then the check of the answer (flow.rs

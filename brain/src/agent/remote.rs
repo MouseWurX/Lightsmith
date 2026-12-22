@@ -60,12 +60,12 @@ impl std::fmt::Debug for Remote {
 }
 
 /// How much a request built for the local engine asks the brain to think: None (a doing step), Some("low") or
-/// Some("medium") (planning and reviewing). Read from what request.rs wrote: Qwen 4's `reasoning_effort` ("off",
-/// "low", "medium"), or `chat_template_kwargs.enable_thinking: false` for the other families.
+/// Some("medium") (the most a paid service is asked for). Read from what request.rs wrote: Qwen 4's `reasoning_effort`
+/// ("off", "low", "high", "xhigh"), or `chat_template_kwargs.enable_thinking: false` for the other families.
 pub fn thinking_of(body: &Value) -> Option<&'static str> {
     match body.get("reasoning_effort").and_then(Value::as_str) {
         Some("off") => return None,
-        Some("medium") | Some("high") => return Some("medium"),
+        Some("medium" | "high" | "xhigh") => return Some("medium"),
         Some(_) => return Some("low"),
         None => {}
     }
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn local_only_keys_never_leave_and_thinking_is_never_at_the_maximum() {
         for style in [Style::DeepSeek, Style::Qwen, Style::Gemini, Style::MiniMax, Style::OpenRouter] {
-            for (effort, off) in [(Some("off"), false), (Some("low"), false), (Some("medium"), false), (None, true), (None, false)] {
+            for (effort, off) in [(Some("off"), false), (Some("low"), false), (Some("high"), false), (Some("xhigh"), false), (None, true), (None, false)] {
                 let b = adapt(&local_body(effort, off), &remote(style));
                 assert_eq!(b["model"], "m-1", "{style:?}");
                 for k in ["top_k", "min_p", "repeat_penalty", "chat_template_kwargs", "max_tokens"] {
