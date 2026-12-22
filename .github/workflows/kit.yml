@@ -76,10 +76,13 @@ jobs:
           cp -R "$a/public/voice-samples" "$k/public/"
           cp "$a/src/office-uno.py" "$k/src/"
           cp bob-src/LICENSE "$k/LICENSE-Bob"
+          # The Forge's files, where the brain looks beside the program (brain/src/lab_pages.rs forge_candidates):
+          # the repository's forge/ (model-lab/ before the layout move), always as model-lab in the kit.
+          if [ -d forge ]; then cp -R forge "$k/model-lab"; else cp -R model-lab "$k/model-lab"; fi
           (cd bob-src && git rev-parse HEAD) > "$k/BOB-COMMIT.txt"
           du -sh "$k"
-      # Windows: also an installer (Inno Setup, packaging/windows/lightsmith.iss) holding the same kit: per-user,
-      # no administrator prompt, Start menu entry and uninstaller. Uses the runner's Inno Setup if it has one,
+      # Windows: also an installer (Inno Setup, ops/installer/windows/lightsmith.iss) holding the same kit: everyone
+      # into Program Files by default or only you, folder can be changed, Start menu entry and uninstaller. Uses the runner's Inno Setup if it has one,
       # else installs it from Chocolatey (which checks the package's checksum).
       - name: Windows installer
         if: runner.os == 'Windows'
@@ -95,17 +98,20 @@ jobs:
           }
           Write-Host "Using $iscc"
           $version = (cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages | Where-Object name -eq 'lightsmith' | Select-Object -ExpandProperty version
-          & $iscc "/DVersion=$version" "/DKit=$PWD\dist\lightsmith" "/DOut=$PWD\dist\setup" packaging\windows\lightsmith.iss
+          & $iscc "/DVersion=$version" "/DKit=$PWD\dist\lightsmith" "/DOut=$PWD\dist\setup" ops\installer\windows\lightsmith.iss
           if ($LASTEXITCODE -ne 0) { throw "The installer didn't build" }
-          # Install it silently into a scratch folder, check the program is there, then remove it again.
-          $dir = "$env:RUNNER_TEMP\ls-install"
-          $p = Start-Process dist\setup\lightsmith-setup-windows-x64.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "The installer failed ($($p.ExitCode))" }
-          foreach ($f in 'lightsmith.exe', 'bob-core.exe', 'node\node.exe', 'brain\light\start-core.mjs') { if (-not (Test-Path "$dir\$f")) { throw "Installed copy has no $f" } }
-          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "The uninstaller failed ($($p.ExitCode))" }
-          Start-Sleep -Seconds 10
-          if (Test-Path "$dir\lightsmith.exe") { throw "Uninstall left lightsmith.exe behind" }
+          # Install it silently both ways (everyone, the default, into Program Files; only you, into a scratch folder),
+          # check the program is there each time, then remove it again.
+          foreach ($how in @(@{ args = @(); dir = "$env:ProgramFiles\Lightsmith" }, @{ args = @('/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\ls-install"); dir = "$env:RUNNER_TEMP\ls-install" })) {
+            $dir = $how.dir
+            $p = Start-Process dist\setup\lightsmith-setup-windows-x64.exe -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') + $how.args) -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "The installer failed ($($p.ExitCode)) for $dir" }
+            foreach ($f in 'lightsmith.exe', 'bob-core.exe', 'model-lab', 'unins000.exe') { if (-not (Test-Path "$dir\$f")) { throw "Installed copy in $dir has no $f" } }
+            $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "The uninstaller failed ($($p.ExitCode)) for $dir" }
+            Start-Sleep -Seconds 10
+            if (Test-Path "$dir\lightsmith.exe") { throw "Uninstall left lightsmith.exe behind in $dir" }
+          }
           Get-Item dist\setup\lightsmith-setup-windows-x64.exe | Format-List Name, Length
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'Windows'
@@ -178,7 +184,7 @@ jobs:
           cat > notes.md <<NOTES
           Preview build of Lightsmith from $sha, for testing. Not a finished release.
 
-          Windows: run lightsmith-setup-windows-x64.exe. It installs for you only (no administrator prompt), adds Lightsmith to the Start menu and to Installed apps for removal, and keeps your chats and settings when you update or remove it. Windows SmartScreen may warn because the program is not signed yet: choose More info, then Run anyway.
+          Windows: run lightsmith-setup-windows-x64.exe. It asks whether to install for everyone on this computer (Program Files, the default) or only for you, lets you change the folder, adds Lightsmith to the Start menu and to Installed apps for removal, and keeps your chats and settings when you update or remove it. Windows SmartScreen may warn because the program is not signed yet: choose More info, then Run anyway.
 
           Or unzip a kit anywhere and open lightsmith (Windows: lightsmith\\lightsmith.exe; Mac: Lightsmith.app, right-click > Open the first time). It uses the same home folder, chats and settings as Bob. Close Bob fully first, or Lightsmith joins Bob's running brain. The programs are not signed yet.
 

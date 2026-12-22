@@ -1,8 +1,11 @@
 ; Lightsmith's Windows installer (Inno Setup 6). kit.yml builds it from the assembled kit:
-;   ISCC /DVersion=0.1.0 /DKit=dist\lightsmith /DOut=dist packaging\windows\lightsmith.iss
-; It installs for the current user only (no administrator prompt) into %LOCALAPPDATA%\Programs\Lightsmith, adds a
-; Start menu entry and an uninstaller, and can add a desktop shortcut. Chats, settings and models live in your home
-; folder, not here, so uninstalling or updating never touches them. Not code-signed yet (see RELEASES.md).
+;   ISCC /DVersion=0.1.0 /DKit=dist\lightsmith /DOut=dist ops\installer\windows\lightsmith.iss
+; Like other Windows programs, it asks once whether to install for everyone on this computer (the default, into
+; C:\Program Files\Lightsmith, with an administrator prompt) or only for you (into %LOCALAPPDATA%\Programs\Lightsmith,
+; no prompt), shows the folder so you can change it, and adds a Start menu entry, an uninstaller (Settings, Installed
+; apps) and, if you tick it, a desktop shortcut. An update goes to the folder already in use. Chats, settings and
+; models live in your home folder, never here, so updating or uninstalling doesn't touch them, and the program never
+; writes into its own folder. Not code-signed yet (see RELEASES.md).
 
 #ifndef Version
   #define Version "0.0.0"
@@ -25,10 +28,13 @@ AppPublisherURL=https://github.com/MouseWurX/Lightsmith
 AppSupportURL=https://github.com/MouseWurX/Lightsmith/issues
 AppUpdatesURL=https://github.com/MouseWurX/Lightsmith/releases
 VersionInfoVersion={#Version}
-PrivilegesRequired=lowest
+; Everyone (Program Files, administrator prompt) by default; "Only for me" in the first dialog or /CURRENTUSER.
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog commandline
 DefaultDirName={autopf}\Lightsmith
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+DisableDirPage=no
 UninstallDisplayIcon={app}\lightsmith.exe
 UninstallDisplayName=Lightsmith
 ArchitecturesAllowed=x64compatible
@@ -49,10 +55,14 @@ SetupLogging=yes
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [InstallDelete]
-; An update replaces the program files whole, so files a newer kit dropped don't linger. User data is not here.
-Type: filesandordirs; Name: "{app}\brain\src"
-Type: filesandordirs; Name: "{app}\brain\public"
-Type: filesandordirs; Name: "{app}\brain\electron"
+; An update replaces these program parts whole, so files a newer kit dropped don't linger. None of them hold anything
+; of yours. model-lab is left alone, in case a Forge run kept files there. brain and node are the Node-era layout.
+Type: filesandordirs; Name: "{app}\src"
+Type: filesandordirs; Name: "{app}\public"
+Type: filesandordirs; Name: "{app}\audio"
+Type: filesandordirs; Name: "{app}\model3d"
+Type: filesandordirs; Name: "{app}\brain"
+Type: filesandordirs; Name: "{app}\node"
 
 [Files]
 Source: "{#Kit}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

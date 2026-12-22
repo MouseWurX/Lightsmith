@@ -4,7 +4,7 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 ## Code map locations
 
-- [packaging/MAP.md](../../packaging/MAP.md): the Windows installer script and the Kit workflow steps that build,
+- [ops/installer/MAP.md](../../ops/installer/MAP.md): the Windows installer script and the Kit workflow steps that build,
   test and publish it.
 - [app/MAP.md](../../app/MAP.md) `App::rail` and [shell/MAP.md](../../shell/MAP.md) `Page`: the Lab menu in the rail.
 - [pages/lab/MAP.md](../../pages/lab/MAP.md): Model builder job cards (`Build::jobs`, `job_columns`), the guard test
@@ -13,9 +13,10 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 ## What changed
 
-1. **Windows installer.** `packaging/windows/lightsmith.iss` (Inno Setup) wraps the same kit the zip holds. It
-   installs for the current user only into `%LOCALAPPDATA%\Programs\Lightsmith`, so there is no administrator
-   prompt; adds a Start menu entry, an optional desktop shortcut and an uninstaller (Settings, Installed apps).
+1. **Windows installer.** `ops/installer/windows/lightsmith.iss` (Inno Setup) wraps the same kit the zip holds.
+   Since 22 December 2026 (the owner asked for a normal default folder, as large vendors use) it asks
+   once: everyone on this computer (default, `C:\Program Files\Lightsmith`, administrator prompt) or only you
+   (`%LOCALAPPDATA%\Programs\Lightsmith`, no prompt), then shows the folder so it can be changed. It adds a Start menu entry, an optional desktop shortcut and an uninstaller (Settings, Installed apps).
    Updating closes a running Lightsmith first and keeps chats and settings, which live in the home folder, not in
    the install folder. The Kit workflow builds it, installs it silently into a scratch folder, checks the files,
    uninstalls it, and uploads it; a preview release now carries it beside the zips and in `SHA256SUMS.txt`.
