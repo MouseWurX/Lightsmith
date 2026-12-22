@@ -1,0 +1,29 @@
+{
+  "type": "function",
+  "function": {
+    "name": "walk_me_through",
+    "description": "Card taking {{USER}} through steps only they can do.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "do": { "type": "string" },
+              "url": { "type": "string" },
+              "ask": { "type": "string", "description": "Value to paste back" },
+              "secret": { "type": "string", "description": "Key name, e.g. HF_TOKEN; hidden from you" },
+              "run": { "type": "string" },
+              "final": { "type": "boolean", "description": "Can't be undone" }
+            },
+            "required": ["do"]
+          }
+        }
+      },
+      "required": ["title", "steps"]
+    }
+  }
+}

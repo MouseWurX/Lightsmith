@@ -74,6 +74,7 @@ fn start() -> Fake {
                         { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
                         { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
                     ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { Value::Array(hist.lock().unwrap().clone()) } else { json!([]) }),
+                    ("GET", "/api/chat-hat") => reply(&mut s, 200, &json!({ "hat": "", "canWear": true, "choices": [{ "id": "", "label": "Automatic" }, { "id": "tinker", "label": "Coding" }] })),
                     ("GET", "/api/turn-changes") => reply(&mut s, 200, &json!({ "asks": if target.contains("session=main") { json!(["u-1"]) } else { json!([]) } })),
                     ("GET", "/api/events") => {
                         let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n");
@@ -142,6 +143,10 @@ fn start() -> Fake {
                                 let _ = s.write_all(&wav);
                             }
                             "/api/chat/save-test" => reply(&mut s, 200, &json!({ "ok": true, "count": 3 })),
+                            "/api/chat/save-lesson" => reply(&mut s, 200, &json!({ "ok": true, "count": 1, "name": "From my chats" })),
+                            "/api/chat-hat" => reply(&mut s, 200, &json!({ "hat": v["hat"], "label": "Coding" })),
+                            "/api/walk-key" => reply(&mut s, 200, &json!({ "ok": true, "name": "HF_TOKEN" })),
+                            "/api/walk-run" => reply(&mut s, 200, &json!({ "ok": true, "result": "Finished with exit code 0 (success)." })),
                             "/api/turn-undo" => reply(&mut s, 200, &json!({ "text": "Put back 2 files." })),
                             _ => reply(&mut s, 200, &json!({ "ok": true })),
                         }
@@ -268,6 +273,58 @@ fn the_page_lists_chats_streams_a_reply_answers_a_card_and_attaches_an_image() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A walk-through card with a page to open, a key, a value and a command that can't be undone.
+fn walk_event() -> Value {
+    json!({ "type": "approval", "sessionId": "main", "turnId": "t1", "id": "w1", "text": "Connect Hugging Face", "walk": { "title": "Connect Hugging Face", "steps": [
+        { "n": 1, "title": "Make a key", "do": "Press New token, pick Read, then copy it here.", "url": "https://huggingface.co/settings/tokens", "ask": "Paste HF_TOKEN here", "secret": "HF_TOKEN", "final": false, "run": "", "cwd": "" },
+        { "n": 2, "title": "Pick a name", "do": "Say what the project is called.", "url": "", "ask": "Project name", "secret": "", "final": false, "run": "", "cwd": "" },
+        { "n": 3, "title": "Install", "do": "Install the tool.", "url": "", "ask": "", "secret": "", "final": true, "run": "npm install", "cwd": "" } ] } })
+}
+
+#[test]
+fn a_specialist_is_picked_a_lesson_saved_and_a_walk_through_card_answered_without_its_key() {
+    let fake = start();
+    let mut w = Window::new(fake.port);
+    w.until("the chat list", |p| p.chats.len() == 2);
+    w.page.open_chat("main", &mut w.cx);
+    w.until("the picker", |p| p.answers.choices.len() == 2 && p.conv.chat.msgs.len() == 2);
+    assert_eq!(w.page.answers.label(), "Automatic");
+    w.page.set_answers("tinker", &mut w.cx);
+    w.until("the pick is saved", |p| p.note.as_ref().is_some_and(|n| n.0.starts_with("Coding answers in this chat")));
+
+    w.page.conv.meta.insert(1, lightsmith_page_chat::model::MsgMeta { id: "b-1".into(), ..Default::default() });
+    assert!(w.page.conv.menu(1, false).contains(&MenuAct::SaveLesson));
+    w.page.save_lesson(1, &mut w.cx);
+    w.until("the lesson", |p| p.note.as_ref().is_some_and(|n| n.0.contains("has 1 lesson.")));
+
+    let _ = fake.push.send(json!({ "type": "start", "sessionId": "main", "turnId": "t1" }));
+    let _ = fake.push.send(walk_event());
+    w.until("the walk-through card", |p| p.conv.cards.contains_key("w1"));
+    w.page.walk_done("w1", &mut w.cx);
+    assert!(w.page.conv.cards["w1"].walk.msg.starts_with("Paste HF_TOKEN first"), "a key step waits for its key");
+    w.page.conv.cards.get_mut("w1").unwrap().text = "hf_secret".into();
+    w.page.walk_done("w1", &mut w.cx);
+    w.until("the key is saved", |p| p.conv.cards["w1"].walk.at == 1);
+    assert_eq!(w.page.conv.cards["w1"].text, "", "the key is gone from the page");
+    w.page.conv.cards.get_mut("w1").unwrap().text = "Lamp".into();
+    w.page.walk_done("w1", &mut w.cx);
+    w.page.walk_run("w1", &mut w.cx);
+    w.until("the command ran", |p| p.conv.cards["w1"].walk.ran.get(&3).is_some_and(|r| r.starts_with("Ran: Finished")));
+    w.page.walk_done("w1", &mut w.cx);
+    assert!(w.page.conv.cards["w1"].answer.is_none(), "a step that can't be undone asks once more");
+    w.page.walk_done("w1", &mut w.cx);
+    assert_eq!(w.page.conv.cards["w1"].answer.as_deref(), Some("Did all 3 steps"));
+    w.until("the answer is sent", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, _)| p == "/api/approve"));
+    let posts = fake.seen.lock().unwrap().posts.clone();
+    let of = |path: &str| posts.iter().find(|(p, _)| p == path).unwrap().1.clone();
+    assert_eq!(of("/api/chat-hat"), json!({ "sessionId": "main", "hat": "tinker" }));
+    assert_eq!(of("/api/chat/save-lesson"), json!({ "sessionId": "main", "id": "b-1" }));
+    assert_eq!(of("/api/walk-key"), json!({ "id": "w1", "step": 1, "value": "hf_secret" }));
+    assert_eq!(of("/api/walk-run"), json!({ "id": "w1", "step": 3 }));
+    let note: Value = serde_json::from_str(of("/api/approve")["note"].as_str().unwrap()).unwrap();
+    assert_eq!(note, json!({ "done": 3, "stopped": false, "why": "", "values": { "2": "Lamp" } }), "the key is not in the answer");
+}
+
 #[test]
 fn a_brain_that_is_not_there_is_said_plainly() {
     // A port with nothing on it.
@@ -307,6 +364,9 @@ fn pictures_of_the_page() {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
         w.page.conv.clock = Some((now - 240_000, now + 360_000));
         w.page.soft_stop = true;
+        // The walk-through card, and what was decided alone.
+        w.page.conv.decisions.insert(1, lightsmith_page_chat::model::parse_decisions(&json!([{ "pick": "Kept the build in release mode", "others": "debug", "why": "it is what the project uses", "change": "one flag" }])));
+        w.page.conv.on_event(&walk_event());
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
     }
 }

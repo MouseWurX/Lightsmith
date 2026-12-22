@@ -485,7 +485,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { if std::env::var("LS_DEBUG").is_ok() { for x in &sent { eprintln!("SENT {} tools {}: {}", x["model"], x["tools"].as_array().map_or(0, Vec::len), x["messages"].as_array().unwrap().iter().skip(1).map(|m| format!("{}: {}", m["role"], m["content"].to_string().chars().take(160).collect::<String>())).collect::<Vec<_>>().join("\n   ")); } } return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
-                let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                let g = &without_find_files(&lightsmith_brain::agent::house::without_walk(g)).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                 // The eyes brain's request (another brain, not the chat brain) is compared as it is.
                 if qwen4 && g["model"] != "qwen4-35b-a3b" {
                     if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {

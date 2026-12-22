@@ -80,26 +80,24 @@ fn plain_prefix(case: &Value, w: &Value, g: &Value) -> bool {
     wm[1..] == rest[..] && others(w) == others(g)
 }
 
-/// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
-/// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
-/// owner's rule is thinking on plan and review steps only. The same for a repository job's steps after tool results
-/// (work_on_repo). Such a request equals Node's in everything but the thinking
-/// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
+/// tests/prompts.rs `deliberate`: a step that thinks more or less than Node's equals it in everything but the thinking
+/// switch and the sampling preset that goes with it.
 fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
     let (Ok(w), Ok(g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
     if plain_prefix(case, &w, &g) {
         return true;
     }
+    // Effort (solo-effort.js EFFORT_THINK, Bob Dec 14 2026; the recordings are of 4ac3ae6, from before it): how much a
+    // step above Low thinks goes by its table, which tests/prompts.rs `each_effort_level_thinks_by_its_table` checks.
+    let effort = turn["effort"].as_str().unwrap_or("low") != "low";
     let off = json!({ "enable_thinking": false });
-    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
     let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
-    // A repository job's coding hat (work_on_repo): Node thinks on its every step; a step after tool results doesn't.
-    let repo_step = case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true)) && w.pointer("/messages").and_then(Value::as_array).and_then(|m| m.last()).is_some_and(|m| m["role"] == "tool");
-    // A helper copy's step after its tool results (flow.rs hat_steps, the owner's rule): Node's copy thinks on each.
-    let hat_doing = hat_step_after_tools(&w);
-    if !((solo_max || note_taker || hat_doing || repo_step) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // A helper copy's step, and a repository job's (a coding helper's): at Low they don't think, where Bob 4ac3ae6 left it
+    // to the model.
+    let helper = helper_step(&w) || case.pointer("/settings/selfWork/enabled") == Some(&Value::Bool(true));
+    if !(effort || (note_taker || helper) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -112,6 +110,7 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     strip(&w) == strip(&g)
 }
 
+/// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
 const REFUSED: &[(&str, &str)] = &[];
 
 /// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
@@ -119,13 +118,9 @@ const REFUSED: &[(&str, &str)] = &[];
 /// Lightsmith does instead).
 const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls", "moot-fix-round"];
 
-/// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
-/// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
-fn hat_step_after_tools(w: &Value) -> bool {
-    let msgs = w["messages"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-    let job = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\n"));
-    let reviewer = msgs.get(1).and_then(|m| m["content"].as_str()).is_some_and(|c| c.contains("## The job\nCheck the answer"));
-    job && !reviewer && msgs.last().is_some_and(|m| m["role"] == "tool")
+/// A helper copy's request: its job comes under "## The job" in its first message.
+fn helper_step(w: &Value) -> bool {
+    w.pointer("/messages/1/content").and_then(Value::as_str).is_some_and(|c| c.contains("## The job\n"))
 }
 
 /// Recordings where Lightsmith trims a full chat in chunks (chats::trim_chunked) where Bob cut one or two messages a
@@ -136,6 +131,10 @@ fn hat_step_after_tools(w: &Value) -> bool {
 /// Instant file search is on by default and Node has no such tool: check find_files sits right after list_folder in the
 /// request's tool list, then cut it out of the raw body (bytes elsewhere untouched) so the rest compares with Node's.
 fn without_find_files(body: &str) -> Result<String, String> {
+    let body = &match serde_json::from_str::<Value>(body) {
+        Ok(v) if body.contains("walk") => serde_json::to_string(&lightsmith_brain::agent::house::without_walk(&v)).unwrap(),
+        _ => body.to_string(),
+    };
     let key = r#",{"type":"function","function":{"name":"find_files""#;
     let Some(start) = body.find(key) else { return Ok(body.to_string()) };
     let before = &body[..start];
@@ -599,7 +598,7 @@ impl Ids {
 
 /// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
 /// words themselves are compared in the requests, so the size is left out here.
-const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand"];
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand", "ask-user"];
 
 thread_local! {
     static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -1560,7 +1559,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         n_others += got_q.len() + got_st.len() + got_n.len();
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
+        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&lightsmith_brain::agent::house::without_walk(&saved), &root_s), &mut got_rands), &mut gi));
         if CHUNK_TRIM.contains(&name) {
             let (w, g) = (rands_v(&turn["saved"], &mut want_rands).as_array().cloned().unwrap_or_default(), rands_v(&scrub(&saved, &root_s), &mut got_rands).as_array().cloned().unwrap_or_default());
             let tail = g.len().saturating_sub(w.len());

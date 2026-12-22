@@ -398,6 +398,12 @@ pub trait Driver {
     fn switched_to(&self) -> Option<String> {
         None
     }
+    /// The specialist this chat was given (chat_hats.rs): every message in it goes straight there.
+    fn chat_hat(&self) -> Option<prompt::Hat> {
+        None
+    }
+    /// Decisions the model made on its own, from one reply (decisions.rs), with the confidence it gave.
+    fn decided(&mut self, _confidence: Option<u32>, _list: Vec<super::decisions::Decision>) {}
     /// The session pick_session asked for this turn, and why (ctx.switchTo): the rest of the round waits and the turn
     /// ends, to run again in the new session.
     fn switch_to(&self) -> Option<(String, String)> {
@@ -599,6 +605,8 @@ struct Ctx {
     retrying: bool,
     /// Bob PR 489: times a call written as XML that never ran was asked again (twice at most).
     leak_retries: u8,
+    /// Replies sent back for a confidence under decisions.rs DECIDE_MIN.
+    low_confidence: u32,
     wrapped: bool,
     claim_checked: bool,
     /// A Hand did something this run (brain-run-on.js handsDid): a claim of a PC action is then not checked.
@@ -669,6 +677,7 @@ impl Ctx {
             used: Vec::new(),
             retrying: false,
             leak_retries: 0,
+            low_confidence: 0,
             hat_notes: String::new(),
             wrapped: false,
             claim_checked: false,
@@ -1113,6 +1122,16 @@ impl Turn<'_> {
                 ctx.actions = self.solo_actions.clone();
             }
         }
+        // chat-hats.js: a chat with a specialist of its own goes straight to it, every message, with no front desk first.
+        // A later part of a High or Max job brings its own note along.
+        if let Some(hat) = self.driver.chat_hat() {
+            self.hat_answers(&mut ctx, hat, note, phase)?;
+            if self.solo {
+                self.solo_seen = std::mem::take(&mut ctx.calls_seen);
+                self.solo_actions = ctx.actions.clone();
+            }
+            return Ok(false);
+        }
         // 1.5.69: with Quick answers on CPU, Low chat runs on the small Quick brain, which is poor at reading web pages. A
         // message with a link in it (or one about a link from earlier) goes to the main brain instead, in the Normal
         // session, with Web search on. A load costs time, so the line says how long when the main brain isn't held.
@@ -1154,6 +1173,28 @@ impl Turn<'_> {
             self.solo_actions = ctx.actions.clone();
         }
         done.map(|_| ctx.repeat_stop)
+    }
+
+    /// The chat's own specialist answers this message (or this part of a job): what it wrote is the answer.
+    fn hat_answers(&mut self, ctx: &mut Ctx, hat: prompt::Hat, note: &str, phase: Phase) -> Built<()> {
+        let task = if note.is_empty() { self.text.clone() } else { format!("{}\n\n{note}", self.text) };
+        ctx.groups = Some(Groups::start(self.env, &self.text, None, &[])?);
+        let text = self.run_hat_in(phase, ctx, hat.id(), &task)?;
+        let mut said = json!({ "role": "assistant", "content": text });
+        self.driver.said(&mut said);
+        self.msgs.push(said);
+        let list = super::decisions::decisions_in(&text);
+        if !list.is_empty() {
+            self.driver.decided(super::decisions::confidence_in(&text), list);
+        }
+        let ri = Some(self.msgs.len() - 1);
+        self.check_turn(ctx, &ri, false, false);
+        self.after_answer(ctx, &ri);
+        let notes = std::mem::take(&mut ctx.hat_notes);
+        if !notes.is_empty() {
+            self.msgs.push(hidden(&notes));
+        }
+        Ok(())
     }
 
     /// The steps of one run of the loop (brain-run-on.js runOn's `for (step ...)`), with the checks after each reply
@@ -1385,7 +1426,23 @@ impl Turn<'_> {
                 ctx.retrying = true;
                 continue;
             }
+            let said = reply["content"].as_str().unwrap_or("").to_string();
             self.msgs.push(reply);
+            // assume.js: a decision made alone is kept for review; one rated too low goes back to look things up first.
+            if jsre::test("decision|assum|confidence", "i", &said) {
+                let sure = super::decisions::confidence_in(&said);
+                let low = sure.filter(|n| *n < super::decisions::DECIDE_MIN);
+                if let Some(n) = low.filter(|_| calls_of(&self.msgs[self.msgs.len() - 1]).is_none() && !ctx.no_tools && !plan_step && ctx.low_confidence < super::decisions::LOW_CONFIDENCE_TRIES) {
+                    ctx.low_confidence += 1;
+                    self.msgs.push(hidden(&super::decisions::low_confidence_note(n)));
+                    ctx.retrying = true;
+                    continue;
+                }
+                let list = super::decisions::decisions_in(&said);
+                if !list.is_empty() {
+                    self.driver.decided(sure, list);
+                }
+            }
             let mut ri = Some(self.msgs.len() - 1);
             let has_calls = calls_of(&self.msgs[self.msgs.len() - 1]).is_some();
             if has_calls {

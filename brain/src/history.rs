@@ -98,6 +98,12 @@ pub fn history(b: &Brain, id: &str) -> Vec<Value> {
         if bob && js::has_length(g("steps")) {
             o.insert("steps".into(), g("steps").cloned().unwrap_or_default());
         }
+        // The job receipt and what was decided alone (decisions.rs) go under the answer.
+        for k in ["receipt", "decisions"] {
+            if bob && js::has_length(g(k)) {
+                o.insert(k.into(), g(k).cloned().unwrap_or_default());
+            }
+        }
         if bob && js::has_length(g("guppi")) {
             o.insert("guppi".into(), g("guppi").cloned().unwrap_or_default());
         }

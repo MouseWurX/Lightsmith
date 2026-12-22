@@ -100,7 +100,7 @@ impl Chat {
             "approval" => {
                 let choices: Vec<String> = ev.pointer("/ask/choices").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                 // Cards with a list, a plan, several things at once or a quarantine are answered in full Bob.
-                let simple = ["items", "plan", "together", "rows", "sort", "quarantine", "hands"].iter().all(|k| ev.get(*k).is_none());
+                let simple = ["items", "plan", "together", "rows", "sort", "quarantine", "hands", "walk"].iter().all(|k| ev.get(*k).is_none());
                 self.msgs.push(Msg { kind: Kind::Card, text: s(ev, "text").into(), turn: self.turn.clone(), card: Some(Card { id: s(ev, "id").into(), choices, simple, answer: None }) });
             }
             "approval-result" => {

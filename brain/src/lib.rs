@@ -954,6 +954,8 @@ pub const ROUTES: &[Route] = &[
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
+    Route { group: "agent", method: "POST", path: "/api/walk-key", handle: agent::walk::post_walk_key },
+    Route { group: "agent", method: "POST", path: "/api/walk-run", handle: agent::walk::post_walk_run },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
     Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
@@ -1050,6 +1052,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/amnesia", handle: chat_memory::chats::post_amnesia },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/try", handle: chat_memory::chats::post_try },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/save-test", handle: chat_memory::chats::post_save_test },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/save-lesson", handle: chat_memory::lessons::post_save_lesson },
+    Route { group: "chat-writes", method: "GET", path: "/api/chat-hat", handle: agent::chat_hats::get_chat_hat },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat-hat", handle: agent::chat_hats::post_chat_hat },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/share", handle: chat_memory::chats::post_share },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/look", handle: chat_memory::chats::post_look },
     Route { group: "chat-writes", method: "POST", path: "/api/chats/bring-in", handle: chat_memory::chats::post_bring_in },

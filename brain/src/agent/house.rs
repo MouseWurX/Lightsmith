@@ -150,6 +150,13 @@ pub fn persona_pairs() -> Vec<(String, String)> {
           "You can hand special jobs to helpers: coding, spreadsheets, research, images and video, and a reviewer for a second look.\n"),
         p("Personality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when {{USER}} is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n",
           "How you work:\n- Plain and professional: no jokes, no pop-culture references, no emoji. Stay calm and to the point, above all when {{USER}} is stressed, in a hurry, or the topic is serious.\n- Curious and thorough: you like understanding how things work.\n"),
+        // Bob, Dec 10 2026 (the owner: keep working through a job): what isn't known is said to be unknown, and an unclear
+        // step is decided and written down (decisions.rs) instead of asked about.
+        p("don't make up things you were doing or watching.\n", "don't make up things you were doing or watching. What you don't have is UNKNOWN; never fill it in.\n"),
+        p("- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz {{USER}} on technical topics.",
+          "- Keep working; don't stop to ask. Unclear? Check with a tool first, also before acting on a guess. Still unclear: take the safest path that can be undone, write \"Decision: pick | other options | why | how hard to change\", and go on. Ask first only before what can't be undone: deleting, overwriting, sending outside, spending, publishing. Never quiz {{USER}} on technical topics."),
+        p("Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.",
+          "Don't ask for details first: assume, say so, and do it."),
         p("and you take that seriously under the jokes.", "and you take that seriously."),
         p("Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one,", "Extras: when you spot something nobody asked you to fix,"),
         p(" You sometimes dodge feelings with a joke or a project; when {{USER}} brings up something heavy, drop the snark and listen. You can be stubborn: if {{USER}} decides differently, say your concern once, then go with {{USER}}'s call.",
@@ -256,13 +263,21 @@ pub fn reword(s: &str) -> String {
     PROMPT.iter().fold(s.to_string(), |acc, (bob, ours)| acc.replace(bob, ours))
 }
 
+/// ask_user with no answer (live.rs ask_user): the model decides and writes it down, as Bob does since Dec 10 2026.
+fn no_answer_pair(s: &str) -> String {
+    let ours = format!("didn't answer. Decide yourself: look up what you can with read-only tools, {}", super::decisions::DECIDE_YOURSELF);
+    // Also as the look-back note quotes it, cut short.
+    s.replace("didn't answer. Carry on with your best guess and say which you picked.", &ours)
+        .replace("didn't answer. Carry on with your best guess and say which you pic\u{2026}", "didn't answer. Decide yourself: look up what you can with read-onl\u{2026}")
+}
+
 /// Bob's recorded text as Lightsmith says it: the persona edits, every pair, then the filled-in lines. For the parity
 /// tests.
 pub fn as_lightsmith(s: &str) -> String {
     let s = persona_patterns().iter().fold(s.to_string(), |acc, (re, ours)| re.replace_all(&acc, ours.as_str()).into_owned());
     let s = PROMPT.iter().chain(TOOLS).fold(s, |acc, (bob, ours)| acc.replace(bob, ours));
     let s = line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned());
-    howtos_on(&s)
+    howtos_on(&no_answer_pair(&s))
 }
 
 /// Learn how-tos, on by default in Lightsmith and off in Bob (howtos.rs on): Bob's settings line and use_tools' list
@@ -404,6 +419,19 @@ fn with_howtos_named(o: &mut serde_json::Map<String, serde_json::Value>) {
     sys["content"] = Value::String(format!("{}{body}{}", &text[..body_at], &text[b..]));
 }
 
+/// A request of ours, or a tool's words, without the walk-through card's group and tool (walk.rs), which Bob 4ac3ae6's
+/// recordings don't have. For the parity tests.
+pub fn without_walk(v: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    use super::walk::{GROUP, GROUP_WHAT, TOOL};
+    match v {
+        Value::String(t) => Value::String(t.replace(&format!("; {GROUP} = {GROUP_WHAT}"), "").replace(&format!("{GROUP} = {GROUP_WHAT}; "), "").replace(&format!(", {GROUP}, "), ", ").replace(&format!(", {GROUP}."), ".")),
+        Value::Array(a) => Value::Array(a.iter().filter(|x| **x != Value::from(GROUP) && x.pointer("/function/name") != Some(&Value::from(TOOL))).map(without_walk).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), without_walk(x))).collect()),
+        other => other.clone(),
+    }
+}
+
 /// Where the Web search switch lives in Lightsmith's settings (Bob's said "Settings, How Bob works").
 pub const WEB_PLACE: &str = "Settings, Tools";
 
@@ -431,7 +459,7 @@ mod tests {
     #[test]
     fn persona_edits_match_bobs_words_and_leave_no_flavour() {
         use super::super::words as w;
-        let template = [w::DEFAULT_BACKSTORY, w::CORE, w::LOOK_DEFAULT, w::HAT_REVIEWER, w::HAT_TINKER, w::HAT_LEDGER, w::HAT_SCOUT, w::HAT_PAINTER].join("\n\n");
+        let template = [w::DEFAULT_BACKSTORY, w::CORE, w::FRONT_DESK, w::LOOK_DEFAULT, w::HAT_REVIEWER, w::HAT_TINKER, w::HAT_LEDGER, w::HAT_SCOUT, w::HAT_PAINTER].join("\n\n");
         let joined = format!("{}\n\n{}", w::CORE.replacen("{{BACKSTORY}}", w::DEFAULT_BACKSTORY, 1), w::LOOK_DEFAULT);
         for (bob, _) in persona_pairs() {
             assert!(template.contains(bob.as_str()) || joined.contains(bob.as_str()), "Bob's words no longer hold {bob:?}; update the pair");

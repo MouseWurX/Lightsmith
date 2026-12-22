@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
+    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "walk_me_through" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -111,6 +111,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("reminder: {}{time}{every}", tpl(arg(args, "action")))
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
+        "walk_me_through" => format!("walk through: {}", js::slice(&js::string_or_empty(arg(args, "title")), 80)),
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),

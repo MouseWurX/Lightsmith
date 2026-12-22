@@ -4,9 +4,11 @@
 //   kit.rs     group "kit-writes": saved prompts, the reference shelf, Bob's own tools and how-tos
 //   memory.rs  group "memory-writes": the memory file from Settings, Memory sources, recall for the phone, the digest
 //   chats.rs   group "chat-writes": Fade and Amnesia mode, Try from here, Save as a test, share, bring in chats
+//   lessons.rs group "chat-writes": Save as a lesson
 
 pub mod chats;
 pub mod kit;
+pub mod lessons;
 pub mod memory;
 
 use crate::{Brain, Call};
