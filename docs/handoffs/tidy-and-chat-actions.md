@@ -5,11 +5,11 @@ on, "Sum up and carry on" refused a guest chat, and the message sent after Try a
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), "Reminders, memory and notes" and "Chat and memory writes": hk_brain.rs,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), "Reminders, memory and notes" and "Chat and memory writes": hk_brain.rs,
   housekeeping.rs, chat_memory/memory.rs, vault.rs, logbook.rs.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): doc_index.rs (new), my_docs.rs, live.rs (guest chats, redo),
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): doc_index.rs (new), my_docs.rs, live.rs (guest chats, redo),
   flow.rs `redo_note`, prompt.rs `guest_now`, recall.rs, meaning.rs, howtos.rs.
-- [brain/PORT.md](../../brain/PORT.md), "tidy": what matches Node and what differs.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md), "tidy": what matches Node and what differs.
 
 ## Where it stands
 
@@ -26,7 +26,7 @@ Done, with tests:
 - Guest chats (`guestChat`, on unless switched off): held in memory only. They read no memory and no About me,
   the tools that keep something are turned away, their jobs are not written to queue.json, and their words stay out of
   the logbook. `POST /api/guest {end}` lets one go.
-- In the window (pages/chat/src/extras.rs): an Incognito button beside New chat while Settings, Chat, Incognito chats is
+- In the window (crates/pages/chat/src/extras.rs): an Incognito button beside New chat while Settings, Chat, Incognito chats is
   on, and Sum up and carry on above the message box once the chat fills 70% of the memory. The menu under a message in
   an incognito chat is an allow-list, so a new menu item that keeps something stays out of it.
 - Every 7th, 27th and 47th message of a chat was refused (Bob's cat moment, not ported). The moment is left out and the

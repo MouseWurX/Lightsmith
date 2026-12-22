@@ -5,9 +5,9 @@ Bob's Node brain (Bob 4ac3ae6). The chat turn no longer refuses any of the three
 
 ## Places in the code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): rows "Quarantine" and "Lock my chats and memory".
-- [brain/src/MAP.md](../../brain/src/MAP.md): `vault.rs`, `safety_routes.rs`.
-- [brain/PORT.md](../../brain/PORT.md): the "safety-writes" row.
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): rows "Quarantine" and "Lock my chats and memory".
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `vault.rs`, `safety_routes.rs`.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): the "safety-writes" row.
 
 ## Where it stands
 

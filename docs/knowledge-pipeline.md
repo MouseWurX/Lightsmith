@@ -3,7 +3,7 @@
 For builders. How to run a digest is in [lightwell-digest.md](lightwell-digest.md). This page follows Bob's
 `docs/knowledge-pipeline.md` (Bob PR 493, 13 Dec 2026), ported to Lightsmith's names and code.
 
-## 1. Reading files into passages (`brain/src/library_get.rs`, `brain/src/library.rs`)
+## 1. Reading files into passages (`crates/brain/src/library_get.rs`, `crates/brain/src/library.rs`)
 
 - **PDFs** are read by Lightsmith's built-in Rust reader (`pdf-extract`), so nothing has to be installed. Bob reads
   PDFs with Docling and pins docling, pypdfium2 and rapidocr. Lightsmith uses none of them, so it has nothing to pin.
@@ -16,11 +16,11 @@ For builders. How to run a digest is in [lightwell-digest.md](lightwell-digest.m
   - **orphan fragment**: a line cut off just before a heading;
   - **superscript soup**: two or more superscript digits in a row, except a power of ten.
 
-## 2. Reading passages into facts (`brain/src/library_facts.rs`)
+## 2. Reading passages into facts (`crates/brain/src/library_facts.rs`)
 
 - A whole run starts its own server on this computer, reads 4 passages at once (8 at most), keeps a checkpoint and
   resumes after a stop. The rented endpoint runs it too.
-- **The prompt** is `FORMAT` + the `extract-facts` skill (`brain/skills/extract-facts.md`, rules v2) + the passage.
+- **The prompt** is `FORMAT` + the `extract-facts` skill (`crates/brain/skills/extract-facts.md`, rules v2) + the passage.
   - Every condition goes in `scope`, physical ("at 25 C") or logical ("for finite groups").
   - A damaged number or formula is skipped, never guessed.
   - Copy exactly, and never fill anything in from memory.
@@ -41,7 +41,7 @@ The pack is written to `<library>/<pack>-facts/`:
 | `conflicts.jsonl` | Facts whose thing, property and scope disagree. |
 | `rejects.jsonl` | Every fact left out, with its passage and why. |
 
-Lightwell (`brain/src/lightwell.rs`) takes each `facts.jsonl` into `<library>/lightwell.db`. That file is SQLite, and
+Lightwell (`crates/brain/src/lightwell.rs`) takes each `facts.jsonl` into `<library>/lightwell.db`. That file is SQLite, and
 its `facts` table has `scope TEXT` and `quality REAL DEFAULT 1.0`; older databases get both columns on open. Bob keeps
 one `pack.db` per pack; Lightsmith keeps one database for the whole library.
 

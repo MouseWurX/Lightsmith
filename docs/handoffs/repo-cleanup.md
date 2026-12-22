@@ -10,7 +10,7 @@ Branch `claude/project-thread-c63ms3`. The owner approved every group of the cle
 - **Engine patches:** `model-lab/forge/pod/0014-live-control-vector.patch` and `0015-act-dump.patch` removed (engine
   changes belong in Lamplight). `run.sh` now skips a `pod:` patch name with a note; the act-dump and steering steps
   already skip themselves when the tool is missing. Both features are asked of Lamplight (between-projects page).
-- **No device names or folder paths:** the job queue moved from `tools/npc-queue` to `tools/job-queue`, its handoff
+- **No device names or folder paths:** the job queue moved from `tools/npc-queue` to `ops/job-queue`, its handoff
   to `docs/handoffs/job-queue.md`, and prose names "the desktop" instead of a device. The old lock file's default path is
   now beside the queue folder (the same file on the installed machine), so no path is written in the scripts. The
   scheduled task is now "Lightsmith job queue runner"; `uninstall.ps1` also removes the task under its old name.
@@ -28,9 +28,9 @@ Branch `claude/project-thread-c63ms3`. The owner approved every group of the cle
 
 ## Code map
 
-- [model-lab/MAP.md](../../model-lab/MAP.md): plans and the engine-patch note.
-- [tools/job-queue/MAP.md](../../tools/job-queue/MAP.md): the renamed queue.
-- [CODEMAP.md](../../CODEMAP.md): points at `tools/job-queue` and this handoff.
+- [model-lab/MAP.md](../../forge/MAP.md): plans and the engine-patch note.
+- [ops/job-queue/MAP.md](../../ops/job-queue/MAP.md): the renamed queue.
+- [CODEMAP.md](../../CODEMAP.md): points at `ops/job-queue` and this handoff.
 
 ## Left
 

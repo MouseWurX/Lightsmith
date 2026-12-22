@@ -2,18 +2,18 @@
 
 Ports what Lightsmith's window, its updates and the computer around it ask of the brain (Bob 8fb590e: server.js,
 update-routes.js, update.js, uninstall.js, files-routes.js, files.js openFile and docPeek, job-open.js, save-routes.js,
-save-as.js, diagram.js saveExport, help-bundle.js, coding-agents.js) to `brain/src/shell/`, so these routes no longer
+save-as.js, diagram.js saveExport, help-bundle.js, coding-agents.js) to `crates/brain/src/shell/`, so these routes no longer
 need Bob's Node brain once the switch-over (slice 17) runs every group in Rust.
 
 ## Code map locations
 
-- [brain/src/shell/MAP.md](../../brain/src/shell/MAP.md): every file and route.
-- [brain/src/MAP.md](../../brain/src/MAP.md): `outside.rs` (`Outside::window`, `window_ask`, `launch`), `files.rs`
+- [crates/brain/src/shell/MAP.md](../../crates/brain/src/shell/MAP.md): every file and route.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `outside.rs` (`Outside::window`, `window_ask`, `launch`), `files.rs`
   (`resolve_mention`, `allowed_file`, `output_dirs`, `OPEN_OK` now shared), `rooms.rs` (`view_of`; GET
   /api/coding-agents shows the running list).
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `live.rs` `Desk::wake_for_typing`, `env_now`, `office_run`;
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `live.rs` `Desk::wake_for_typing`, `env_now`, `office_run`;
   `office_hand.rs` `picture_job`, `media_job`, `Ox::ffmpeg` shared with Save as.
-- `brain/src/lib.rs`: `ROUTES` group `shell`; `Call::origin` and `Call::hook_key`, filled by `core/src/routes.rs`.
+- `crates/brain/src/lib.rs`: `ROUTES` group `shell`; `Call::origin` and `Call::hook_key`, filled by `crates/core/src/routes.rs`.
 
 ## Where it stands
 
@@ -40,7 +40,7 @@ Node can't give in the parity runner. Not yet checked in the app.
 
 ## Next step
 
-1. Switch-over (parity thread, `app/src/host.rs`, `core/src/main.rs`): when bob-core runs for the window without
+1. Switch-over (parity thread, `crates/app/src/host.rs`, `crates/core/src/main.rs`): when bob-core runs for the window without
    Node, call `lightsmith_brain::shell::window::attach_stdio()` at start, give bob-core a piped stdin, keep reading
    its stdout after "listening" for lines tagged "\u{1}bob ", and pass them to `host::handle`. Host today treats
    "restart" as quit; for /api/watchdog/restart it should start the app again.

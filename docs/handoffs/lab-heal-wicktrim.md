@@ -6,7 +6,7 @@ with the owner: Lightsmith builds the screens and jobs, the Models project sends
 ## Where it stands
 
 - Done in code: both jobs, their forms, the recipe plug-in point, tests. The full verify command passes on Linux.
-- Both recipes are not in yet. `brain/specs/heal.json` and `wicktrim.json` say `"ready": false`, so the forms show
+- Both recipes are not in yet. `crates/brain/specs/heal.json` and `wicktrim.json` say `"ready": false`, so the forms show
   "Waiting for the recipe" and Start is refused with the reason.
 - Not yet checked in the app. Nothing has run on a real model or a real card; no gain is claimed.
 - Changes to the Lab need the owner's review.
@@ -21,13 +21,13 @@ with the owner: Lightsmith builds the screens and jobs, the Models project sends
 - **WickTrim**: a new job card. Its own form: a full-size model, a size budget (starts at half), drift measured
   against BF16/F16 or a Q8_0, allow expert cuts (MoE only), a lesson set to measure on. Start runs the Models program;
   the run shows its summary, table and the WQH files it wrote.
-- **The plug-in point** (`brain/src/lab_spec.rs`, contract in `docs/lab-recipes.md`): a recipe is a spec JSON naming
+- **The plug-in point** (`crates/brain/src/lab_spec.rs`, contract in `docs/lab-recipes.md`): a recipe is a spec JSON naming
   the program, arguments with `{fields}`, form settings and wording. A spec in `<lab>/specs/` overrides the built-in
   one, so Models can try a recipe on a machine before it ships.
 
 ## Next steps
 
-1. When Models sends the heal recipe: fill `brain/specs/heal.json` (program, args, settings, `ready: true`), ship
+1. When Models sends the heal recipe: fill `crates/brain/specs/heal.json` (program, args, settings, `ready: true`), ship
    the program if it is a script, and run a heal on the desktop (GPU lock rule applies).
 2. Same for WickTrim. Open question for Models: do WQH files load in Lamplight, and should the job run the Lab test on
    them? Today it does not.
@@ -41,8 +41,8 @@ with the owner: Lightsmith builds the screens and jobs, the Models project sends
 
 ## Code map
 
-- `brain/src/MAP.md`: `lab_spec.rs`, `lab_heal.rs`, `lab_wicktrim.rs`; routes in `lib.rs` ROUTES.
-- `brain/specs/`: the built-in recipe specs.
-- `pages/lab/MAP.md`: `src/tools/build/heal.rs`, `wicktrim.rs`, `spec_form.rs`; hooks in `build.rs` and `recipe.rs`.
-- Tests: `brain/tests/lab_run.rs` (three heal and WickTrim cases, fake `lab-recipe` program), `brain/src/lab_spec.rs`
-  unit tests, `pages/lab/tests/heal_wicktrim.rs`.
+- `crates/brain/src/MAP.md`: `lab_spec.rs`, `lab_heal.rs`, `lab_wicktrim.rs`; routes in `lib.rs` ROUTES.
+- `crates/brain/specs/`: the built-in recipe specs.
+- `crates/pages/lab/MAP.md`: `src/tools/build/heal.rs`, `wicktrim.rs`, `spec_form.rs`; hooks in `build.rs` and `recipe.rs`.
+- Tests: `crates/brain/tests/lab_run.rs` (three heal and WickTrim cases, fake `lab-recipe` program), `crates/brain/src/lab_spec.rs`
+  unit tests, `crates/pages/lab/tests/heal_wicktrim.rs`.

@@ -1,13 +1,13 @@
 # Handoff: TACCO (Star Citizen plugin)
 
-Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged), the speech and landing PR (open). Code map: [pages/plugins/MAP.md](../../pages/plugins/MAP.md).
+Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged), the speech and landing PR (open). Code map: [crates/pages/plugins/MAP.md](../../crates/pages/plugins/MAP.md).
 
 ## Code map locations
 
-- [pages/plugins/MAP.md](../../pages/plugins/MAP.md), rows for `src/views/copilot.rs` and `src/views/copilot/` (feed,
+- [crates/pages/plugins/MAP.md](../../crates/pages/plugins/MAP.md), rows for `src/views/copilot.rs` and `src/views/copilot/` (feed,
   callouts, voice, user_cfg, keys, command, macros, listen, screen, target, `live/` discover, gamelog, client, pb, decode).
 - Same map, "Data kept outside the plugin folder" (`<home>/plugin-data/<id>/`) and "Catalog".
-- [core/src/plugins.rs](../../core/src/plugins.rs) for the manifest rules (where the GUPPI `games` key lands).
+- [crates/core/src/plugins.rs](../../crates/core/src/plugins.rs) for the manifest rules (where the GUPPI `games` key lands).
 
 ## Where it stands (2026-12-06)
 
@@ -117,7 +117,7 @@ in-game check of target cycling.
 
 ## Mining scan numbers and StarStrings game text (2026-12-08, TACCO 0.4.1)
 
-Asked for by the owner (thread "Build StarStrings customizer in TACCO"). Code map: `pages/plugins/MAP.md` rows for
+Asked for by the owner (thread "Build StarStrings customizer in TACCO"). Code map: `crates/pages/plugins/MAP.md` rows for
 `copilot/mining.rs`, `copilot/strings.rs`, `copilot/zipread.rs`.
 
 - **Mining scan numbers** (`mining.rs`): type the RS number a scan ping shows, or say "RS 6340" with Voice commands,
@@ -152,8 +152,8 @@ Asked for by the owner (thread "Build StarStrings customizer in TACCO"). Code ma
 ## Star Citizen 5.0 update (Dec 20, 2026)
 
 Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on the mining and StarStrings branch
-(PR 119). Code map: `pages/plugins/MAP.md` rows for `copilot/user_cfg.rs`, `copilot/live/client.rs`,
-`copilot/live/decode.rs`, `tools/sc-install/`, `tools/sc-knowledge.py`; `brain/src/knowledge.rs` (fact dates).
+(PR 119). Code map: `crates/pages/plugins/MAP.md` rows for `copilot/user_cfg.rs`, `copilot/live/client.rs`,
+`copilot/live/decode.rs`, `tools/sc-install/`, `tools/sc-knowledge.py`; `crates/brain/src/knowledge.rs` (fact dates).
 
 - **What 5.0 changed** (LIVE Dec 18, 5.0.0-LIVE.13459838): Cloud Imperium now documents the local telemetry service
   (Star Citizen SDK, github.com/cig-oss/starcitizen-sdk, tag sc-5.0.4, schema `sc.game.telemetry.v1`). Every call must
@@ -173,7 +173,7 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
   docs only and copy none of the SDK's code. Which TACCO features to keep is the owner's call (card in the thread).
 - **Notices** (owner, Dec 20): the plugin description now has the independence line and links the data note,
   `docs/tacco-data.md` (what TACCO reads, keeps and sends, how to delete it, support and privacy via the repo's
-  Issues). Description and credits are capped at 300 characters each by `core/src/plugins.rs`, so the full note is
+  Issues). Description and credits are capped at 300 characters each by `crates/core/src/plugins.rs`, so the full note is
   a doc.
 - **Game Macros split** (owner, Dec 20, "split out macros"): macros, wiggle and auto-run moved to their own plugin
   `game-macros` (`src/views/gamemacros.rs`, push-to-talk mouse 4), which never reads the game. TACCO's voice commands
@@ -218,7 +218,7 @@ Owner's ask (Dec 21): TACCO shown on a second device such as the Legion Go, pick
 gaming computer has no second monitor. Ideas from Spooner Systems (all rights reserved: ideas only, no code, design
 or data).
 
-- Code: `pages/plugins/src/views/copilot/dash.rs` (code map: pages/plugins/MAP.md). The live loop updates a `Board`
+- Code: `crates/pages/plugins/src/views/copilot/dash.rs` (code map: crates/pages/plugins/MAP.md). The live loop updates a `Board`
   (`live::Run.board`), so the page moves while TACCO's page isn't drawn.
 - One setting, "Dashboard screen" (settings key `dashboard_screen`): Off (default), This computer's second monitor
   (Edge `--app` window placed on the non-primary monitor, Windows only), each Tailscale device (from

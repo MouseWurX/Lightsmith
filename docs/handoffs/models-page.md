@@ -4,14 +4,14 @@ Pull request: #41 (branch `claude/project-thread-bijo4x`). Bob parity workstream
 
 ## Code map locations
 
-- [pages/models/MAP.md](../../pages/models/MAP.md): the page's files, the brain routes it uses, and its touches outside
+- [crates/pages/models/MAP.md](../../crates/pages/models/MAP.md): the page's files, the brain routes it uses, and its touches outside
   the crate.
-- `pages/models/src/state.rs`: wording, fit and every button's call. `pages/models/src/lib.rs`: the tabs and replies.
-- `pages/settings/routes.json` (`activeModels`, `sessionBrains`) and `pages/settings/src/lib.rs` (`goTo` ids): the
+- `crates/pages/models/src/state.rs`: wording, fit and every button's call. `crates/pages/models/src/lib.rs`: the tabs and replies.
+- `crates/pages/settings/routes.json` (`activeModels`, `sessionBrains`) and `crates/pages/settings/src/lib.rs` (`goTo` ids): the
   Settings rows that open this page.
-- `app/src/main.rs` `pages()`: the one line that adds the page.
-- `brain/src/model_safety.rs`: the blocked uploader list, included by path.
-- `brain/src/agent/MAP.md` is unrelated (the chat turn); the root code map is kept by the parity work (#29).
+- `crates/app/src/main.rs` `pages()`: the one line that adds the page.
+- `crates/brain/src/model_safety.rs`: the blocked uploader list, included by path.
+- `crates/brain/src/agent/MAP.md` is unrelated (the chat turn); the root code map is kept by the parity work (#29).
 
 ## Where it stands (6 December 2026)
 

@@ -5,7 +5,7 @@ Lightsmith ("everything that hobbled the runs has to stop"). This file tracks th
 
 ## Part 1: calls written as text (this PR)
 
-- `brain/src/agent/text_calls.rs`: textCalls, looksLikeTextCall and cleanHarmony as PR 489 hardened them: Qwen's
+- `crates/brain/src/agent/text_calls.rs`: textCalls, looksLikeTextCall and cleanHarmony as PR 489 hardened them: Qwen's
   XML form with any spacing, entity-escaped and multi-line values; gpt-oss Harmony; JSON calls anywhere in the reply.
 - live.rs: a reply with no real calls is read for calls written as text, which then run as real calls (ids
   `call_text_N`). Before, the Rust brain stopped the turn with "not ported yet" whenever a reply started like a call.
@@ -39,7 +39,7 @@ c0f9f42, and 31c6afc after the merge with Bob's main.
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): text_calls.rs, live.rs, flow.rs.
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): text_calls.rs, live.rs, flow.rs.
 
 
 The "do not port these limits" list for every port is [docs/no-hobbles.md](../no-hobbles.md).

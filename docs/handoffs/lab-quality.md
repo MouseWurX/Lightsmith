@@ -8,7 +8,7 @@ shown; the quality bar applied for you. Branch `claude/project-thread-nr69wn`.
 
 Built and tested with fake engine programs. Not yet checked in the app, and nothing has run on a real model.
 
-- **Drift** (`brain/src/lab_quality.rs`): the reference file runs once with `llama-perplexity --kl-divergence-base`
+- **Drift** (`crates/brain/src/lab_quality.rs`): the reference file runs once with `llama-perplexity --kl-divergence-base`
   (its next-token odds saved to `reference-odds.kld`), then each made file runs with `--kl-divergence` and gives
   Surprise, mean KLD and "same top p". The odds file is deleted when the job ends, however it ends. An engine that
   can't save odds falls back to Surprise alone.
@@ -20,7 +20,7 @@ Built and tested with fake engine programs. Not yet checked in the app, and noth
 - **Quality bar**: `lab_quality::BAR` (pass at most 3% worse Surprise than the level above; 3-5% needs a jobs check
   and is never the default; over 5% fails). The first ladder size is judged against the full-size file.
 - **Held-out jobs**: read from `<lab>/guards/held-out.jsonl`, the same file the lesson guard (gap item 2, branch
-  `claude/project-thread-lwxfna`, `brain/src/lab_filter.rs`) reads, so a held-out job can never become a lesson.
+  `claude/project-thread-lwxfna`, `crates/brain/src/lab_filter.rs`) reads, so a held-out job can never become a lesson.
   One JSON per line: the job is the first user message in `messages`, or `prompt`, or `ask`. A line is scored when it
   carries `check` and `a` (the checks Your own benchmarks use: letter, number, contains, exact, pattern, declines,
   answers). Benchmarks shows "Held-out jobs" ticked like a pack; it always runs at least 3 rounds (at the variance
@@ -53,5 +53,5 @@ lines; unproven in our lab, as we have yet to test), run time and disk use of th
 
 ## Code map
 
-- `brain/src/MAP.md`: `lab_quality.rs`, `lab_ladder.rs`
-- `pages/lab/MAP.md`: `kit.rs`, `tools/ladder.rs`, `tools/evals.rs`, `tools/build.rs`, `tools/overview.rs`
+- `crates/brain/src/MAP.md`: `lab_quality.rs`, `lab_ladder.rs`
+- `crates/pages/lab/MAP.md`: `kit.rs`, `tools/ladder.rs`, `tools/evals.rs`, `tools/build.rs`, `tools/overview.rs`

@@ -5,10 +5,10 @@ the group 7 commit; it goes to main through the second parity stack.
 
 | Bob | Here |
 |---|---|
-| Experts from several models (`lab-moe.js`) and four more merge ways | Done: `brain/src/lab_experts.rs`, `lab_merge.rs`; the Forge page |
-| Teach with parents (`lab-council.js`, `lab-agents.js`) | Done: `brain/src/lab_council.rs`; Lab, Teach with parents |
-| Rented quant, cut and chat jobs (`lab-rent.js`, `rent-choices.js`) | Done: `brain/src/lab_rent.rs`, `lab_rent_run.rs`, `brain/data/rentjob/`; Lab, Rented jobs |
-| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Done: `brain/src/lab_fit.rs`, `lab_fit_heal.rs`; Lab, Fit a big model |
+| Experts from several models (`lab-moe.js`) and four more merge ways | Done: `crates/brain/src/lab_experts.rs`, `lab_merge.rs`; the Forge page |
+| Teach with parents (`lab-council.js`, `lab-agents.js`) | Done: `crates/brain/src/lab_council.rs`; Lab, Teach with parents |
+| Rented quant, cut and chat jobs (`lab-rent.js`, `rent-choices.js`) | Done: `crates/brain/src/lab_rent.rs`, `lab_rent_run.rs`, `crates/brain/data/rentjob/`; Lab, Rented jobs |
+| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Done: `crates/brain/src/lab_fit.rs`, `lab_fit_heal.rs`; Lab, Fit a big model |
 
 ## Teach with parents
 

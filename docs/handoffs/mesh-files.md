@@ -7,11 +7,11 @@ turned on, on both devices, because it sends data out (docs/default-on.md).
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Mesh": `mesh_link.rs` (calling another device), `mesh_links.rs`
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Mesh": `mesh_link.rs` (calling another device), `mesh_links.rs`
   (Wi-Fi, cable, USB4), `mesh_files.rs` (sending and receiving), tests in `mesh_files/tests.rs`.
-- [ui/src/MAP.md](../../ui/src/MAP.md): `mesh_files.rs` (the cards over every page, the Files between devices panel).
-- [app/MAP.md](../../app/MAP.md): `App::mesh_cards`. [pages/settings/MAP.md](../../pages/settings/MAP.md): `Panel`.
-- [brain/PORT.md](../../brain/PORT.md): row "bob-net: files". Help topic `mesh-files` in `ui/help.md`.
+- [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md): `mesh_files.rs` (the cards over every page, the Files between devices panel).
+- [crates/app/MAP.md](../../crates/app/MAP.md): `App::mesh_cards`. [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md): `Panel`.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): row "bob-net: files". Help topic `mesh-files` in `crates/ui/help.md`.
 
 ## How it works
 

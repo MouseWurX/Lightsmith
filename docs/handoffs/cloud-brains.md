@@ -63,10 +63,10 @@ The RunPod serverless work (branch `claude/project-thread-bu3k2u`) reuses `agent
 
 ## Code map locations
 
-- `brain/src/MAP.md`, section "Cloud brains"
-- `brain/src/agent/MAP.md`, row "A cloud brain's reply"
-- `pages/models/MAP.md`, the Cloud tab
-- Tests: `brain/src/cloud_brains.rs`, `brain/src/agent/remote.rs`, `brain/src/settings_write.rs` (privacy card),
-  `pages/models/src/tests.rs`, `brain/tests/cases.json` (`/api/settings` `/cloudBrains` is Lightsmith's own)
+- `crates/brain/src/MAP.md`, section "Cloud brains"
+- `crates/brain/src/agent/MAP.md`, row "A cloud brain's reply"
+- `crates/pages/models/MAP.md`, the Cloud tab
+- Tests: `crates/brain/src/cloud_brains.rs`, `crates/brain/src/agent/remote.rs`, `crates/brain/src/settings_write.rs` (privacy card),
+  `crates/pages/models/src/tests.rs`, `crates/brain/tests/cases.json` (`/api/settings` `/cloudBrains` is Lightsmith's own)
 - Picture: `cargo run --release -p lightsmith-page-models --features shot --bin models-shot -- OUT_DIR` writes
   `models-cloud.png`

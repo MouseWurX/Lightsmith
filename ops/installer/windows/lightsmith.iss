@@ -5,7 +5,7 @@
 ; no prompt), shows the folder so you can change it, and adds a Start menu entry, an uninstaller (Settings, Installed
 ; apps) and, if you tick it, a desktop shortcut. An update goes to the folder already in use. Chats, settings and
 ; models live in your home folder, never here, so updating or uninstalling doesn't touch them, and the program never
-; writes into its own folder. Not code-signed yet (see RELEASES.md).
+; writes into its own folder. Not code-signed yet (see docs/RELEASES.md).
 
 #ifndef Version
   #define Version "0.0.0"

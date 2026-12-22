@@ -13,32 +13,32 @@ its own switch said.
 
 | Switch | Call |
 |---|---|
-| The Rust brain (`app/src/host.rs`, bob-core `--window`) | **On, and the only brain** (Dec 21, owner's call: Rust brain only). Every route group, chat included, answers in Rust; Node is not started or shipped (docs/handoffs/rust-only.md). |
-| Phone access (`remote.enabled`, `brain/src/phone.rs`, `core/src/door.rs`) | **Off until you turn it on.** It opens a door to this computer from other devices, so it waits for your passcode and your switch. |
+| The Rust brain (`crates/app/src/host.rs`, bob-core `--window`) | **On, and the only brain** (Dec 21, owner's call: Rust brain only). Every route group, chat included, answers in Rust; Node is not started or shipped (docs/handoffs/rust-only.md). |
+| Phone access (`remote.enabled`, `crates/brain/src/phone.rs`, `crates/core/src/door.rs`) | **Off until you turn it on.** It opens a door to this computer from other devices, so it waits for your passcode and your switch. |
 
 ## Lightsmith's own switches
 
 | Switch | Where | Call |
 |---|---|---|
-| Lab tools in chat (`labChat`) | brain/src/agent/lab_tools.rs | Turn on with the chat cut-over; it does nothing until chat runs on the Rust brain. Spends nothing (Forge plans are written with caps at 0). |
-| Memory ladder (`engineTuning.memoryLadder`) | brain/src/engine/memory_ladder.rs | Turn on with the chat cut-over; it guards the Rust engine launcher, which only runs then. |
-| Guess dial (`engineTuning.guessDial`) | brain/src/engine/extras.rs | Stays off: waiting on a speed result (flat on the 27B so far). |
-| Answer without refusing (per model, `<data>/refusal/state.json`) | brain/src/refusal.rs | Stays off until you switch it on for a model, as Bob's does (owner, 22 Dec 2026: parity). The first time asks, then takes the graphics card for the set-up. |
-| Switch to Gaming when a game starts (`gameSwitch`) | brain/src/agent/game_switch.rs | On. |
-| Skills (`skills`) | brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
-| Look up knowledge (`knowledgeLookup`) | brain/src/knowledge.rs | Stays off: waiting on a benchmark result, and needs a library pulled first. |
-| Cloud brains (`cloudBrains`) | brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |
-| Cloud helpers (`cloudHelpers.<service>.enabled`) | brain/src/agent/cloud_helpers.rs | Stays off: each use sends the job to a company's servers and costs money. Each use also shows a card, even with Skip approvals on. |
-| Chat heads (`chatHeads.claude`, `.openai`, `.gemini`) | brain/src/chat_heads.rs | Stays off: each reply costs money and sends the chat to that company. Adding a key turns one on, after its privacy card; a monthly limit of $20 holds until you change it. |
-| Rented GPUs (jobs by the answer or by the minute) | brain/src/rental_run.rs | Stays off: spends money and sends the chat out. Each service has its own switch, every limit starts at 0, and a card asks before each hire, with Skip approvals too. |
-| Allow the Lab to rent GPUs (`labForgeStart`) | brain/src/lab_rent.rs, forge_run.rs | Stays off: spends money. A rented job also sends the Hugging Face key, and the lesson set a cut counts with, to the rented GPU. Each job has its own limit. |
-| RunPod serverless | brain/src/serverless.rs | Stays off: spends money. Its page now opens (group on), and the service switch still guards spending. |
-| Pay parent models in Teach with parents (`labCouncil`) | brain/src/lab_council.rs | Stays off: spends money and sends the job set's questions to the parent's service. A run also has its own limit. Free parents (your own models) need no switch. |
-| Brain cube (`LIGHTSMITH_CUBE`) | quick/src/cube.rs | Stays off: costs about 9% of a core while writing, unmeasured on home computers. |
+| Lab tools in chat (`labChat`) | crates/brain/src/agent/lab_tools.rs | Turn on with the chat cut-over; it does nothing until chat runs on the Rust brain. Spends nothing (Forge plans are written with caps at 0). |
+| Memory ladder (`engineTuning.memoryLadder`) | crates/brain/src/engine/memory_ladder.rs | Turn on with the chat cut-over; it guards the Rust engine launcher, which only runs then. |
+| Guess dial (`engineTuning.guessDial`) | crates/brain/src/engine/extras.rs | Stays off: waiting on a speed result (flat on the 27B so far). |
+| Answer without refusing (per model, `<data>/refusal/state.json`) | crates/brain/src/refusal.rs | Stays off until you switch it on for a model, as Bob's does (owner, 22 Dec 2026: parity). The first time asks, then takes the graphics card for the set-up. |
+| Switch to Gaming when a game starts (`gameSwitch`) | crates/brain/src/agent/game_switch.rs | On. |
+| Skills (`skills`) | crates/brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
+| Look up knowledge (`knowledgeLookup`) | crates/brain/src/knowledge.rs | Stays off: waiting on a benchmark result, and needs a library pulled first. |
+| Cloud brains (`cloudBrains`) | crates/brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |
+| Cloud helpers (`cloudHelpers.<service>.enabled`) | crates/brain/src/agent/cloud_helpers.rs | Stays off: each use sends the job to a company's servers and costs money. Each use also shows a card, even with Skip approvals on. |
+| Chat heads (`chatHeads.claude`, `.openai`, `.gemini`) | crates/brain/src/chat_heads.rs | Stays off: each reply costs money and sends the chat to that company. Adding a key turns one on, after its privacy card; a monthly limit of $20 holds until you change it. |
+| Rented GPUs (jobs by the answer or by the minute) | crates/brain/src/rental_run.rs | Stays off: spends money and sends the chat out. Each service has its own switch, every limit starts at 0, and a card asks before each hire, with Skip approvals too. |
+| Allow the Lab to rent GPUs (`labForgeStart`) | crates/brain/src/lab_rent.rs, forge_run.rs | Stays off: spends money. A rented job also sends the Hugging Face key, and the lesson set a cut counts with, to the rented GPU. Each job has its own limit. |
+| RunPod serverless | crates/brain/src/serverless.rs | Stays off: spends money. Its page now opens (group on), and the service switch still guards spending. |
+| Pay parent models in Teach with parents (`labCouncil`) | crates/brain/src/lab_council.rs | Stays off: spends money and sends the job set's questions to the parent's service. A run also has its own limit. Free parents (your own models) need no switch. |
+| Brain cube (`LIGHTSMITH_CUBE`) | crates/quick/src/cube.rs | Stays off: costs about 9% of a core while writing, unmeasured on home computers. |
 | Routines added from a plugin start paused | Node's routine import (Bob's) | Turns on with the Rust brain cut-over; Node is Bob's and is not changed here. Routines that send email or post outside stay paused. |
-| TACCO callouts, voice commands, recording, anti-idle wiggle, auto run | pages/plugins/src/views/copilot.rs | Callouts: turn on (plugin PR). Voice (microphone), recording (writes files) and the two that press game keys for you stay off. |
-| TACCO Dashboard screen | pages/plugins/src/views/copilot/dash.rs | Stays off: picking a device sends the game readings off this computer (to your own device only), and it is unproven in our lab, as we have yet to test it on a Legion Go. |
-| Quick view and Terminal Bob | quick/, term/ | Separate programs you start yourself; nothing to switch. |
+| TACCO callouts, voice commands, recording, anti-idle wiggle, auto run | crates/pages/plugins/src/views/copilot.rs | Callouts: turn on (plugin PR). Voice (microphone), recording (writes files) and the two that press game keys for you stay off. |
+| TACCO Dashboard screen | crates/pages/plugins/src/views/copilot/dash.rs | Stays off: picking a device sends the game readings off this computer (to your own device only), and it is unproven in our lab, as we have yet to test it on a Legion Go. |
+| Quick view and Terminal Bob | crates/quick/, crates/term/ | Separate programs you start yourself; nothing to switch. |
 
 ## Settings (Bob's, 223 off by default)
 

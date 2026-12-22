@@ -5,14 +5,14 @@ brain so Node can leave.
 
 ## Where in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), "Chat and memory writes": `brain/src/chat_memory/` (mod.rs, chats.rs,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), "Chat and memory writes": `crates/brain/src/chat_memory/` (mod.rs, chats.rs,
   memory.rs, kit.rs, tests.rs).
-- `brain/src/lib.rs` `ROUTES`, the rows under "Slice 9"; `Call.file_name` (the `x-file-name` header, read in
-  `core/src/routes.rs`).
-- `brain/src/agent/live.rs` `Desk::working_now`, `Desk::forget_mem_projects` (Amnesia).
-- [brain/PORT.md](../../brain/PORT.md): rows kit-writes, memory-writes, chat-writes: more, memory: more.
-- Tests: `brain/tests/cases.json` home `chat-memory`, `brain/tests/homes/chat-memory/`,
-  `brain/tests/golden/chat-memory.json` (recorded from Bob 4ac3ae6).
+- `crates/brain/src/lib.rs` `ROUTES`, the rows under "Slice 9"; `Call.file_name` (the `x-file-name` header, read in
+  `crates/core/src/routes.rs`).
+- `crates/brain/src/agent/live.rs` `Desk::working_now`, `Desk::forget_mem_projects` (Amnesia).
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): rows kit-writes, memory-writes, chat-writes: more, memory: more.
+- Tests: `crates/brain/tests/cases.json` home `chat-memory`, `crates/brain/tests/homes/chat-memory/`,
+  `crates/brain/tests/golden/chat-memory.json` (recorded from Bob 4ac3ae6).
 
 ## Routes
 

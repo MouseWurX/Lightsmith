@@ -11,7 +11,7 @@ The owner said the window's text read like a 1024x768 screen: crisp, but too lar
 The window already scales correctly with Windows display scaling (the window backend passes the system scale factor
 to egui), so nothing changed there.
 
-New tokens (`ui/src/tokens.rs`):
+New tokens (`crates/ui/src/tokens.rs`):
 
 | Token | Before | Now |
 |---|---|---|
@@ -42,7 +42,7 @@ Not yet checked in the app on a real Windows screen.
 
 ## Code map locations
 
-- [ui/src/MAP.md](../../ui/src/MAP.md): `ui/src/tokens.rs` (type scale, icons, `CONTROL`), `ui/src/lib.rs` (`set_theme`:
-  text styles, padding, control height), `ui/src/widgets.rs` (`button`), `ui/src/find.rs` (Find anything rows).
-- [pages/settings/MAP.md](../../pages/settings/MAP.md): `apply_look` puts the Text size setting on the window as the
+- [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md): `crates/ui/src/tokens.rs` (type scale, icons, `CONTROL`), `crates/ui/src/lib.rs` (`set_theme`:
+  text styles, padding, control height), `crates/ui/src/widgets.rs` (`button`), `crates/ui/src/find.rs` (Find anything rows).
+- [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md): `apply_look` puts the Text size setting on the window as the
   zoom factor.

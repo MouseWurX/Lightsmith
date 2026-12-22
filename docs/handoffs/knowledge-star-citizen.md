@@ -7,8 +7,8 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
 
 ## What is built
 
-- **Manifest key** `knowledge` (core/src/plugins.rs): up to 8 `.jsonl` files inside the plugin folder.
-- **Lookup** (brain/src/knowledge.rs): BM25 keyword search, no extra model. Three sources: installed plugins' fact
+- **Manifest key** `knowledge` (crates/core/src/plugins.rs): up to 8 `.jsonl` files inside the plugin folder.
+- **Lookup** (crates/brain/src/knowledge.rs): BM25 keyword search, no extra model. Three sources: installed plugins' fact
   files, Topics (inn/bob/topics.json), and the older part of every chat (sessions/<id>.older.json). Locked chat files
   are skipped. Shelves are kept in memory until a file's size or time changes.
 - **Route** GET /api/knowledge?q=&plugin=&n= in route group `knowledge` (off until switched on, like every group).
@@ -16,8 +16,8 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
 - **Model tool** `lookup`: added last in the tool list only when settings.json has `"knowledgeLookup": true` and
   there is something to search. Off by default, so a default home's requests and the parity recordings are unchanged.
   Its answer is a tool result (end of the conversation): at most 5 facts and 3 past pieces, each cut short.
-- **Facts**: pages/plugins/catalog/star-citizen/knowledge/ships.jsonl, 217 ships and ground vehicles, patch 4.10.3,
-  written in our own words from the Star Citizen Wiki API's numbers (pages/plugins/tools/sc-knowledge.py). Reward
+- **Facts**: crates/pages/plugins/catalog/star-citizen/knowledge/ships.jsonl, 217 ships and ground vehicles, patch 4.10.3,
+  written in our own words from the Star Citizen Wiki API's numbers (crates/pages/plugins/tools/sc-knowledge.py). Reward
   copies (Wikelo, PYAM) and entries with no production status are left out. TACCO goes to 0.4.0.
 
 ## Sources and licences
@@ -36,7 +36,7 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
 ## Cross-check: game install against the wiki (Dec 7, 2026)
 
 Squeak's rule: pull data from his install when the game updates, and parse the sites, verifying one against the
-other. pages/plugins/tools/sc-install/ does the install side (read-only; scdatatools 1.0.4 can't read 4.10 files, so
+other. crates/pages/plugins/tools/sc-install/ does the install side (read-only; scdatatools 1.0.4 can't read 4.10 files, so
 `dcb_v8.py` reads the DataCore and checks it parsed to the last byte). First run on the desktop: game 4.10.201.48085
 (change 13220821, built Nov 18) against wiki 4.10.3-LIVE (change 13165946), so the install is a slightly newer build.
 
@@ -68,7 +68,7 @@ for before a feature may be on.
 
 ## Weak-spot quiz (how to run)
 
-pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, full crew, quantum fuel; about 17
+crates/pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, full crew, quantum fuel; about 17
 each), seeded from ships.jsonl. The keyword lookup puts the right fact in its top 5 for all 100 (checked here). To
 run: start Lightsmith so its engine launcher has the model loaded in Lamplight, then
 `python run_quiz.py http://127.0.0.1:<port> <model> quiz.jsonl ships.jsonl results.jsonl`. It prints the score
@@ -81,12 +81,12 @@ alone and with lookup per kind. On npc it goes through the npc job queue (the de
 2. **Fix the install reader** for shields, hull and length (see the cross-check above).
 3. **More sources** (erkul, cstone, SC Crafter, SCMDB) only after their terms are checked.
 4. **TACCO wiring**: the TACCO thread calls GET /api/knowledge from its page (for example, the current ship's facts).
-5. Refresh facts after each patch: `python3 pages/plugins/tools/sc-knowledge.py --live <out>` where the internet
+5. Refresh facts after each patch: `python3 crates/pages/plugins/tools/sc-knowledge.py --live <out>` where the internet
    reaches the API, then `lightsmith-make-catalog`.
 
 ## Checked
 
-- Unit tests in knowledge.rs and core/src/plugins.rs (ranking, bad lines, change pick-up, tool on and off, older chat,
+- Unit tests in knowledge.rs and crates/core/src/plugins.rs (ranking, bad lines, change pick-up, tool on and off, older chat,
   topics, locked files).
 - Not yet checked in the app.
 
@@ -101,6 +101,6 @@ alone and with lookup per kind. On npc it goes through the npc job queue (the de
 
 ## Code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup"
-- [pages/plugins/MAP.md](../../pages/plugins/MAP.md) "Knowledge files"
-- core/src/plugins.rs header comment
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md) "Lookup"
+- [crates/pages/plugins/MAP.md](../../crates/pages/plugins/MAP.md) "Knowledge files"
+- crates/core/src/plugins.rs header comment

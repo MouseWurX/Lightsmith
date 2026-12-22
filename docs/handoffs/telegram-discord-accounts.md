@@ -31,14 +31,14 @@ that messages pass through Telegram.
 
 ## Where it is in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `bots/` (mod, telegram, discord, discord_mod, room_gate, socket, awake,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `bots/` (mod, telegram, discord, discord_mod, room_gate, socket, awake,
   slur_hashes, routes, testing), `email_send.rs`, `wake_task.rs`, `rooms.rs` `post_email_account`, `hands_routes.rs`
   `post_pwned`, `more_tools.rs`.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `mesh_jobs.rs`
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `mesh_jobs.rs`
   (`public_prompt`, `trim_args`, `room_chat_id`), `calendar.rs` `test_one`, live/away.rs `Desk::guest`
   and `set_keep_order`.
-- `core/src/main.rs` `--wake`, `core/src/starter.rs` `wake()`, `app/src/main.rs` `--minimized`.
-- [ui/src/MAP.md](../../ui/src/MAP.md): `connect_panels.rs`; [pages/settings/MAP.md](../../pages/settings/MAP.md):
+- `crates/core/src/main.rs` `--wake`, `crates/core/src/starter.rs` `wake()`, `crates/app/src/main.rs` `--minimized`.
+- [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md): `connect_panels.rs`; [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md):
   `Panel::of`.
 
 ## Deliberate differences from Bob

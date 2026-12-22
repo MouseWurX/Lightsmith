@@ -5,11 +5,11 @@ Bob 4ac3ae6. Before this, calling any of them stopped the turn with "not ported 
 
 ## Where it is in the code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): receipts.rs, parts3d.rs, workshop_list.rs, workshop_run.rs, model3d.rs;
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): receipts.rs, parts3d.rs, workshop_list.rs, workshop_run.rs, model3d.rs;
   live.rs `make_3d_part`, `make_3d_model`, `Desk::set_box`; run_tools.rs (workshop_list, discord_mod, summaries);
   flow.rs `mend_calls` (NOT_OFFERED); house.rs (wording pairs).
 - setup.rs `find_openscad`, `model3d_ready` (now crate-visible).
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): prompts.rs now applies house.rs wording to recorded tool results and
+- [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): prompts.rs now applies house.rs wording to recorded tool results and
   saved chats; live.rs gives the desk a test locked box.
 
 ## What works

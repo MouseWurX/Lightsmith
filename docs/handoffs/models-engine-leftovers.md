@@ -4,12 +4,12 @@ Slice 12 of the Rust-brain-only plan: the model routes and engine choices that w
 
 ## Places in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Models and engine leftovers (slice 12)".
-- `brain/src/catalog_pages.rs`, `brain/src/own_models.rs` (new routes, group `model-writes`).
-- `brain/src/shop.rs` (`hf_token`, `with_hf_key`, `dest`, `fetch_files`).
-- `brain/src/engine/hot.rs`, `brain/src/engine/step_fit.rs` (new), `brain/src/engine/args.rs`, `brain/src/engine/server.rs`,
-  `brain/src/engine/mod.rs` (`start_beside`).
-- `brain/PORT.md` (engine row, the downloads notes, the write-route inventory).
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Models and engine leftovers (slice 12)".
+- `crates/brain/src/catalog_pages.rs`, `crates/brain/src/own_models.rs` (new routes, group `model-writes`).
+- `crates/brain/src/shop.rs` (`hf_token`, `with_hf_key`, `dest`, `fetch_files`).
+- `crates/brain/src/engine/hot.rs`, `crates/brain/src/engine/step_fit.rs` (new), `crates/brain/src/engine/args.rs`, `crates/brain/src/engine/server.rs`,
+  `crates/brain/src/engine/mod.rs` (`start_beside`).
+- `crates/brain/PORT.md` (engine row, the downloads notes, the write-route inventory).
 
 ## What changed
 

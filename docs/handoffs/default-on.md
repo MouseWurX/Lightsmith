@@ -2,7 +2,7 @@
 
 ## What changed
 
-- The owner's rule (8 Dec 2026), now in AGENTS.md, ARCHITECTURE.md and CONTRIBUTING.md: a working feature is on by
+- The owner's rule (8 Dec 2026), now in AGENTS.md, docs/ARCHITECTURE.md and docs/CONTRIBUTING.md: a working feature is on by
   default and tested that way. Off only while it waits on a real speed or quality result, or when it spends money or
   sends data out.
 - The window now starts bob-core in front of Bob's Node brain by default (`LIGHTSMITH_CORE=0` turns it off), with the
@@ -30,5 +30,5 @@ Not yet checked in the app.
 
 ## Code map locations
 
-- `app/src/host.rs`: `front_door_on`, `RUST_GROUPS`, `phone_access_on`, `core_args`, `start` (see CODEMAP.md, Window).
-- `core/src/main.rs` (`--rust`), `brain/src/lib.rs` (`ROUTES`, `groups`), brain/PORT.md "Running it".
+- `crates/app/src/host.rs`: `front_door_on`, `RUST_GROUPS`, `phone_access_on`, `core_args`, `start` (see CODEMAP.md, Window).
+- `crates/core/src/main.rs` (`--rust`), `crates/brain/src/lib.rs` (`ROUTES`, `groups`), crates/brain/PORT.md "Running it".

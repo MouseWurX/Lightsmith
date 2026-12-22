@@ -5,7 +5,7 @@ Branch `claude/project-thread-qt8xl5`. Updated with each push.
 ## What it is
 
 Slice 13 of the Rust-brain-only plan: the `/api/lab/*` routes Node still answered on main 18efa84. Diffing Bob 4ac3ae6's
-Lab routes against `brain/src/lib.rs` `ROUTES` left 67 routes, about 4,800 lines of Node, so the slice is split three
+Lab routes against `crates/brain/src/lib.rs` `ROUTES` left 67 routes, about 4,800 lines of Node, so the slice is split three
 ways by what each part's code needs:
 
 | Part | Routes | Node source | State |
@@ -17,12 +17,12 @@ ways by what each part's code needs:
 
 ## Code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "The Lab": `lab_learn.rs` (Lessons added), `lab_plus.rs` (new), `lab_watch.rs` (new), `lab_best.rs` (new), `lab_queue.rs` (the queue's watch starter),
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "The Lab": `lab_learn.rs` (Lessons added), `lab_plus.rs` (new), `lab_watch.rs` (new), `lab_best.rs` (new), `lab_queue.rs` (the queue's watch starter),
   `lab_play.rs` (`pages_post` now routes `plus`), `lab_jobs.rs` (`save_recipe` shared by POST /api/lab/recipe and
   loading a shared recipe).
-- `brain/src/lib.rs` `ROUTES`, group `lab-jobs`: `POST /api/lab/lessons/*`, `POST /api/lab/plus/*`, `POST /api/lab/watch/*`, `POST /api/lab/best/{plan,start,use,parts}`.
-- Status per route: [brain/PORT.md](../../brain/PORT.md), rows "Learn > Lessons", "My Lab's extras", "fNRI" and "Best answers".
-- Tests: `brain/tests/lab_learn.rs` `lessons_try_it_and_progress`, `brain/tests/lab_run.rs` `my_lab_extras`, `fnri_scans` and `best_answers`,
+- `crates/brain/src/lib.rs` `ROUTES`, group `lab-jobs`: `POST /api/lab/lessons/*`, `POST /api/lab/plus/*`, `POST /api/lab/watch/*`, `POST /api/lab/best/{plan,start,use,parts}`.
+- Status per route: [crates/brain/PORT.md](../../crates/brain/PORT.md), rows "Learn > Lessons", "My Lab's extras", "fNRI" and "Best answers".
+- Tests: `crates/brain/tests/lab_learn.rs` `lessons_try_it_and_progress`, `crates/brain/tests/lab_run.rs` `my_lab_extras`, `fnri_scans` and `best_answers`,
   unit tests in `lab_plus.rs`, `lab_watch.rs` and `lab_best.rs`.
 
 ## State

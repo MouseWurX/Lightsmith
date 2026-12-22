@@ -16,11 +16,11 @@ brain off, nothing changes; the Node recordings still match.
 
 ## Code map locations
 
-- `brain/src/agent/MAP.md`, "Node behaviour worth knowing", the One brain entry.
-- `brain/src/agent/flow.rs`: `one_brain_ctx`, `chat_ctx`, `Driver::holds`, and `run_steps` where it sets `asked_ctx`.
-- `brain/src/agent/live.rs`: `Desk::wake` and `Live`'s `Driver::holds`.
-- `brain/src/agent/mod.rs`: `check_settings` (the One brain refusal removed).
-- `brain/tests/live.rs`: `one_brain_loads_the_brain_once`, and `FakeLink::loads`.
+- `crates/brain/src/agent/MAP.md`, "Node behaviour worth knowing", the One brain entry.
+- `crates/brain/src/agent/flow.rs`: `one_brain_ctx`, `chat_ctx`, `Driver::holds`, and `run_steps` where it sets `asked_ctx`.
+- `crates/brain/src/agent/live.rs`: `Desk::wake` and `Live`'s `Driver::holds`.
+- `crates/brain/src/agent/mod.rs`: `check_settings` (the One brain refusal removed).
+- `crates/brain/tests/live.rs`: `one_brain_loads_the_brain_once`, and `FakeLink::loads`.
 - `docs/bob-bugs-dec4.md`: the "Needless brain swaps" row.
 
 ## Next step

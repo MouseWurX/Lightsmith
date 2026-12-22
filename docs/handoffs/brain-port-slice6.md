@@ -11,15 +11,15 @@ The staged branch `claude/port-slice6` landed on main: the 10 commits after slic
 The Lab's job runner in the Rust brain (POST /api/lab/start, /api/lab/stop, the queue and its timer), Lab jobs for
 Challenges, the ladder, lesson set export, Peek inside, the expert switch, the usage map, free steps, the training
 protocol and pipelines, mixing and stacking, taking out the refusal habit, and the lesson builder's survey. All off by
-default (group `lab-jobs`). Code: `brain/src/lab_run.rs`, `lab_jobs.rs`, `lab_queue.rs`, `lab_peek.rs`,
-`lab_steps.rs`, `lab_merge.rs`, `lab_survey.rs`; tests `brain/tests/lab_run.rs`. Status per route: `brain/PORT.md`.
+default (group `lab-jobs`). Code: `crates/brain/src/lab_run.rs`, `lab_jobs.rs`, `lab_queue.rs`, `lab_peek.rs`,
+`lab_steps.rs`, `lab_merge.rs`, `lab_survey.rs`; tests `crates/brain/tests/lab_run.rs`. Status per route: `crates/brain/PORT.md`.
 
 ## Code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "The Lab": every file this slice adds or changes.
-- [brain/PORT.md](../../brain/PORT.md): the Lab jobs row (what is left).
-- `brain/src/lib.rs` `ROUTES`, group `lab-jobs`.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `Link::unload_all` (a Lab job frees the card).
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "The Lab": every file this slice adds or changes.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): the Lab jobs row (what is left).
+- `crates/brain/src/lib.rs` `ROUTES`, group `lab-jobs`.
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `Link::unload_all` (a Lab job frees the card).
 
 ## State
 

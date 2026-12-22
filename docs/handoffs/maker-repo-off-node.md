@@ -6,10 +6,10 @@ jobs. Branch `claude/project-thread-x2zx0z`. Plan: slice 18 in /mnt/project-file
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): sandbox.rs (the tool runner), maker_hand.rs (`BUILTINS`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): sandbox.rs (the tool runner), maker_hand.rs (`BUILTINS`,
   `PARTS`, `code_problems`), packs_hand.rs, repo_work.rs (`NO_NODE`), flow.rs `repo_job`.
-- [brain/src/MAP.md](../../brain/src/MAP.md): code_copy.rs (POST /api/self-work/copy), hands.rs (`netGuard`).
-- brain/data/jsbox/core.js: Node's parts rebuilt for the tool runner.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): code_copy.rs (POST /api/self-work/copy), hands.rs (`netGuard`).
+- crates/brain/data/jsbox/core.js: Node's parts rebuilt for the tool runner.
 
 ## What changed
 

@@ -1,0 +1,60 @@
+[package]
+name = "lightsmith-page-plugins"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's plugin catalog: browse, install, update, remove; installed plugins add their own pages"
+license = "GPL-3.0-only"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+lightsmith-shell = { path = "../../shell" }
+lightsmith-ui = { path = "../../ui" }
+serde_json = "1"
+# Catalog and plugin downloads come over https. A connect time limit only, never a whole-request one.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# Every downloaded file is checked against the catalog's sha256 before it is used.
+sha2 = "0.10"
+# Everyday saves the spending sheet where you pick (the same file dialog as Chat's attachments).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# TACCO's live reader: Star Citizen serves its telemetry as gRPC over plain HTTP/2 on 127.0.0.1. h2 is the HTTP/2
+# client hyper itself uses; tokio runs it on one thread with only sockets and timers. The protobuf messages are read
+# by our own small decoder (views/copilot/live/pb.rs), so no code generator or protobuf library is needed.
+tokio = { version = "1.54", default-features = false, features = ["rt", "net", "time"] }
+h2 = "0.4"
+http = "1"
+bytes = "1"
+# TACCO makes the telemetry passphrase the game asks for since 5.0 from the system's random source. Already in the
+# workspace's lock file.
+getrandom = "0.3"
+# TACCO's StarStrings customizer reads the game's own text out of Data.p4k (zstd) and StarStrings' release zip
+# (deflate), views/copilot/zipread.rs. Both pure Rust and already in the workspace's lock file (the brain uses them).
+ruzstd = "0.9"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# TACCO speaks callouts with the player Chat uses for spoken replies (one audio path for the whole app).
+lightsmith-page-chat = { path = "../chat" }
+
+# Why libc: Everyday's today card shows times on this computer's clock (its local offset, read the same way as the
+# brain's, crates/brain/src/config.rs). Already in the workspace's lock file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Everyday's local clock offset on Windows (SystemTimeToTzSpecificLocalTime). Win32_UI_Input_KeyboardAndMouse: TACCO's
+# keypresses for the game (SendInput with scan codes) and its push-to-talk key (GetAsyncKeyState), views/copilot/keys.rs.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse"] }
+# Windows' own text reader (Windows.Media.Ocr) and screen capture, for TACCO's target cycling.
+windows = { version = "=0.62.2", features = ["Media_Ocr", "Graphics_Imaging", "Security_Cryptography", "Storage_Streams", "Foundation", "Foundation_Collections", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+# Pictures of the automation pages for review (tests/shots.rs, ignored unless asked for): the CPU renderer
+# lightsmith-shot uses.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }
+
+[[bin]]
+name = "lightsmith-make-catalog"
+path = "src/bin/make-catalog.rs"
+
+[[bin]]
+name = "lightsmith-sc-peek"
+path = "src/bin/sc-peek.rs"

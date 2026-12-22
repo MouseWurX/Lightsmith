@@ -19,13 +19,13 @@ Done and tested (build and tests pass on Linux), not yet checked in the app:
 
 ## Code map locations
 
-- `ui/src/themes.rs`: the theme list, Bob ids, custom themes, contrast checks. Map: `ui/src/MAP.md`.
-- `pages/settings/src/lib.rs`: `Wiring::look`, `accent`, `apply_look`, `SettingsPage::refresh_look`; Theme list options
-  in `Wiring::on_get`. Map: `pages/settings/MAP.md`.
-- `shell/src/lib.rs`: `Ctx::window` (the window's context, set in `app/src/main.rs`).
-- `ui/src/form.rs`: `color` and `contrast` field kinds, `save.newIds`; spec `style.custom` in `pages/settings/forms.json`.
-- `ui/settings-catalog.json`: Theme, Accent color and Custom themes rows.
-- Pictures: `ui/src/bin/lightsmith-shot.rs` writes `form-style.custom.png`, `theme-hc-light.png`, `theme-ocean.png`.
+- `crates/ui/src/themes.rs`: the theme list, Bob ids, custom themes, contrast checks. Map: `crates/ui/src/MAP.md`.
+- `crates/pages/settings/src/lib.rs`: `Wiring::look`, `accent`, `apply_look`, `SettingsPage::refresh_look`; Theme list options
+  in `Wiring::on_get`. Map: `crates/pages/settings/MAP.md`.
+- `crates/shell/src/lib.rs`: `Ctx::window` (the window's context, set in `crates/app/src/main.rs`).
+- `crates/ui/src/form.rs`: `color` and `contrast` field kinds, `save.newIds`; spec `style.custom` in `crates/pages/settings/forms.json`.
+- `crates/ui/settings-catalog.json`: Theme, Accent color and Custom themes rows.
+- Pictures: `crates/ui/src/bin/lightsmith-shot.rs` writes `form-style.custom.png`, `theme-hc-light.png`, `theme-ocean.png`.
 
 ## Next
 

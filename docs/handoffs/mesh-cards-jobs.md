@@ -6,16 +6,16 @@ hellos, lending a model for chat) and lands through the same stack PR.
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Mesh settings": `mesh_card.rs`, `mesh_gate.rs`, `mesh_log.rs`,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Mesh settings": `mesh_card.rs`, `mesh_gate.rs`, `mesh_log.rs`,
   `card_use.rs`, `mesh_seal.rs`, `engine/card_server.rs`, `mesh_jobs.rs`, `agent/live/away.rs`, `mesh_check.rs`,
   `wifi_tune.rs`.
-- `brain/src/engine/server.rs`: asks `mesh_card::Borrower` before a load, and loads again without a card taken back.
-- `brain/src/agent/live.rs`: jobs from other devices (`guest_cfg`, tool gate, chats kept in memory only) and
+- `crates/brain/src/engine/server.rs`: asks `mesh_card::Borrower` before a load, and loads again without a card taken back.
+- `crates/brain/src/agent/live.rs`: jobs from other devices (`guest_cfg`, tool gate, chats kept in memory only) and
   jobs sent away (`held_away`, `away_pass`).
-- [ui/src/MAP.md](../../ui/src/MAP.md): `mesh_status.rs`. Settings, Mesh, Mesh status is `action.meshStatus`
-  (`ui/settings-catalog.json`, `pages/settings/routes.json`, `Panel::MeshStatus`). Activity shows whose model this
+- [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md): `mesh_status.rs`. Settings, Mesh, Mesh status is `action.meshStatus`
+  (`crates/ui/settings-catalog.json`, `crates/pages/settings/routes.json`, `Panel::MeshStatus`). Activity shows whose model this
   GPU is helping run.
-- Help topic `mesh-sharing` in `ui/help.md`. Tests: `brain/tests/mesh_jobs.rs`, `engine_life.rs`, unit tests in each file.
+- Help topic `mesh-sharing` in `crates/ui/help.md`. Tests: `crates/brain/tests/mesh_jobs.rs`, `engine_life.rs`, unit tests in each file.
 
 ## Where it stands
 

@@ -6,10 +6,10 @@ brain, so a home with any of them on is no longer refused as "not ported yet".
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `quick.rs` (all three), `flow.rs` `edit_own`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `quick.rs` (all three), `flow.rs` `edit_own`,
   `run_steps` (steady groups, fixed group order, note after the ask), `live.rs` `job_answer`, `watch_step`,
   `watch_result`, the job's watch in `run_job`, `steer`.
-- `brain/src/settings.rs` and `self_help.rs` (the switches read as on when unset).
+- `crates/brain/src/settings.rs` and `self_help.rs` (the switches read as on when unset).
 
 ## Where it stands
 
@@ -26,7 +26,7 @@ Deliberate differences:
 
 - On by default: Edit his own messages and Quick brain sees the job (Bob shipped them off; docs/default-on.md lists
   them to turn on, and they cost nothing and send nothing). `editOwn: false` or `quickSeesJob: false` turns them off.
-  The parity tests' base settings (`brain/tests/homes/fresh/config.json`) set both off, as Bob's recordings were made.
+  The parity tests' base settings (`crates/brain/tests/homes/fresh/config.json`) set both off, as Bob's recordings were made.
 - Quick follow-ups in long chats stays off: docs/default-on.md has it waiting on a measured speed result.
 - Lightsmith runs one job at a time, with no Quick brain beside it. So the app always answers a message about the
   running job itself (Bob's own answer when no Quick brain is free); look_at_job and pass_note are never offered.

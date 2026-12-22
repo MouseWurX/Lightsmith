@@ -53,7 +53,7 @@ jobs:
           repository: MouseWurX/Bob
           ref: ${{ inputs.bob_ref }}
           path: bob-src
-      # The update check compares preview builds by commit (brain/src/shell/update.rs reads it when it is built).
+      # The update check compares preview builds by commit (crates/brain/src/shell/update.rs reads it when it is built).
       - name: Note the commit
         shell: bash
         run: echo "LIGHTSMITH_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -76,7 +76,7 @@ jobs:
           cp -R "$a/public/voice-samples" "$k/public/"
           cp "$a/src/office-uno.py" "$k/src/"
           cp bob-src/LICENSE "$k/LICENSE-Bob"
-          # The Forge's files, where the brain looks beside the program (brain/src/lab_pages.rs forge_candidates):
+          # The Forge's files, where the brain looks beside the program (crates/brain/src/lab_pages.rs forge_candidates):
           # the repository's forge/ (model-lab/ before the layout move), always as model-lab in the kit.
           if [ -d forge ]; then cp -R forge "$k/model-lab"; else cp -R model-lab "$k/model-lab"; fi
           (cd bob-src && git rev-parse HEAD) > "$k/BOB-COMMIT.txt"

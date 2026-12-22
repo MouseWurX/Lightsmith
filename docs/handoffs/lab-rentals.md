@@ -4,12 +4,12 @@ Group 7 of the Dec 22 gap list. Branch `claude/project-thread-ci3mx9`; it goes t
 
 ## Places in the code map
 
-- `brain/src/rental_run.rs`: hiring, asking and stopping. `brain/src/rent.rs`: settings, limits, prices, the routes.
-- `brain/src/agent/live.rs` (`Rent`, `rent_remote`, `offer_rent`, `answer_rent`), `flow.rs` (`rent_card`,
+- `crates/brain/src/rental_run.rs`: hiring, asking and stopping. `crates/brain/src/rent.rs`: settings, limits, prices, the routes.
+- `crates/brain/src/agent/live.rs` (`Rent`, `rent_remote`, `offer_rent`, `answer_rent`), `flow.rs` (`rent_card`,
   `run_again`), `remote.rs` (`Style::Open`, `Extra`).
-- `brain/src/agent/tool_learn.rs` (`made_score`, `made_line`), `maker_hand.rs`; `brain/src/lab_steps.rs`.
-- `ui/src/panels.rs` `Rented`; `pages/chat` offer cards and the "Rented GPU" switch.
-- Tests: `brain/tests/rentals.rs` (stand-in services only), unit tests beside each file.
+- `crates/brain/src/agent/tool_learn.rs` (`made_score`, `made_line`), `maker_hand.rs`; `crates/brain/src/lab_steps.rs`.
+- `crates/ui/src/panels.rs` `Rented`; `crates/pages/chat` offer cards and the "Rented GPU" switch.
+- Tests: `crates/brain/tests/rentals.rs` (stand-in services only), unit tests beside each file.
 
 ## How it works
 

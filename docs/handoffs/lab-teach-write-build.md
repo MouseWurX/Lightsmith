@@ -6,14 +6,14 @@ Rust brain, so these Lab routes no longer need Node.
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `lab_write.rs` (POST /api/lab/write, /mistakes), `lab_build.rs`
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `lab_write.rs` (POST /api/lab/write, /mistakes), `lab_build.rs`
   (/build, /build/sample), `lab_teach.rs` (/teach/plan, /start, /rented, /use, /trainer, /trainer/remove),
   `lab_hf.rs` `forge_hf` (/forge/hf), `lab_plans.rs` `plan_write` and `plan_build` (the plans these jobs share with
   /write/plan and /build/plan), `lab_survey.rs` (an exchange now carries its thumbs-up and where it came from).
-- `brain/data/lab/teach.py`, `fetch.py`: the trainer scripts, taken word for word from lab-teach-script.js.
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): `lab_run.rs` tests `a_lesson_set_written_by_a_teacher`,
+- `crates/brain/data/lab/teach.py`, `fetch.py`: the trainer scripts, taken word for word from lab-teach-script.js.
+- [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): `lab_run.rs` tests `a_lesson_set_written_by_a_teacher`,
   `lessons_from_my_mistakes`, `lessons_built_from_my_files`, `a_brain_taught_here`, `teach_plans_and_the_trainer_pack`.
-- [brain/PORT.md](../../brain/PORT.md): row "lab-jobs: write, build, teach".
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): row "lab-jobs: write, build, teach".
 
 ## Where it stands
 

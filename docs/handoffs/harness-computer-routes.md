@@ -4,13 +4,13 @@ Part of the Rust-brain-only push (Dec 21, 2026). Ports Bob 4ac3ae6's harness and
 
 ## Code map
 
-- `brain/src/harness_routes.rs`: group "harness" (harness-routes.js with harness.js, crash-catch.js, quiet-hours.js,
+- `crates/brain/src/harness_routes.rs`: group "harness" (harness-routes.js with harness.js, crash-catch.js, quiet-hours.js,
   chat-places.js, weekly.js, guest-chat.js).
-- `brain/src/computer_routes.rs`: groups "everyday-writes" and "backup-writes" (everyday-routes.js, profiles.js,
+- `crates/brain/src/computer_routes.rs`: groups "everyday-writes" and "backup-writes" (everyday-routes.js, profiles.js,
   checkins.js CheckIns.change, server.js /api/users/switch and /api/backup*).
-- `brain/src/lib.rs`: route rows after the everyday rows; `start_groups` writes the run marker, `stop` ends it.
-- `brain/src/everyday.rs`: GET /api/everyday/focus now reads the focus timer; `load_sheet` shared.
-- Parity homes `harness`, `harness-streak`, `computer-writes` (brain/tests/homes, cases.json, golden).
+- `crates/brain/src/lib.rs`: route rows after the everyday rows; `start_groups` writes the run marker, `stop` ends it.
+- `crates/brain/src/everyday.rs`: GET /api/everyday/focus now reads the focus timer; `load_sheet` shared.
+- Parity homes `harness`, `harness-streak`, `computer-writes` (crates/brain/tests/homes, cases.json, golden).
 
 ## Where it stands
 

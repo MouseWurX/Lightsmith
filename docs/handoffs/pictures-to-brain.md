@@ -34,7 +34,7 @@ Part of reaching Bob parity (owner's target: in use by end of Monday Dec 21, 202
 
 ## How it was checked
 
-Recorded against Bob 4ac3ae6 with `node brain/tests/prompts/record.mjs <bob>/app <out> <case>`:
+Recorded against Bob 4ac3ae6 with `node crates/brain/tests/prompts/record.mjs <bob>/app <out> <case>`:
 picture-attached (no eyes brain: image part; a saved picture with its description; an edit of the picture from the
 turn before), picture-eyes (the eyes brain describes, then its description is reused), picture-review (Extreme: the
 reviewer's handoff names the picture and gets it), show-made-painter, switch-workshop, switch-receipts,
@@ -56,7 +56,7 @@ and the saved chats keep `refs`.
 
 ## Code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): pictures.rs, flow.rs `run_on`, `look`, `reviewer`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): pictures.rs, flow.rs `run_on`, `look`, `reviewer`,
   request.rs, hats.rs, live.rs.
-- [brain/PORT.md](../../brain/PORT.md): the reference shelf (refs.rs).
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): prompts/record.mjs and the golden recordings.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): the reference shelf (refs.rs).
+- [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): prompts/record.mjs and the golden recordings.

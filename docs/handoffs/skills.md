@@ -26,7 +26,7 @@ every model and can be edited at any time.
   both added at the end and then kept, so the start of the prompt stays byte for byte the same. The reviewer's skill
   goes at the end of its job message; housekeeping's and a routine's at the end of their short system prompt (two
   messages, no cache to keep).
-- **Your own skills.** Built-in skills ship in `brain/skills/`. A `.md` file in the `skills` folder of Lightsmith's home (beside `plugins`) with the same
+- **Your own skills.** Built-in skills ship in `crates/brain/skills/`. A `.md` file in the `skills` folder of Lightsmith's home (beside `plugins`) with the same
   `name` replaces a built-in one; a new name adds one.
 - **Thinking.** No change to the request body: Qwen 4 still sends `reasoning_effort` on every step (PR 55); loading a
   skill is a doing step, so it doesn't think.
@@ -36,26 +36,26 @@ suggestions in the chat box, training anything.
 
 ## Code map
 
-- `brain/skills/*.md`: the built-in skills; `brain/skills/MAP.md` lists them and the file format.
-- `brain/src/skills.rs`: reading skills, the switch, the `use_skill` tool and its answer, `/name`, the job notes.
-- `brain/src/agent/tools.rs` `front_desk_tools`: `use_skill` goes last, after `lookup`.
-- `brain/src/agent/run_tools.rs`: runs `use_skill` (look-only); `agent/handoff.rs` marks it read-only.
-- `brain/src/agent/flow.rs`: the chat's job skill in the turn note, `/name`, the reviewer's skill.
-- `brain/src/hk_brain.rs`, `brain/src/routine_run.rs`: housekeeping's and the routine step's skill.
-- `brain/src/config.rs` (`LIGHTSMITH_KEYS`), `brain/src/settings_write.rs`, `ui/settings-catalog.json`,
-  `pages/settings/routes.json`: the switch.
-- Maps updated: `brain/src/MAP.md`, `brain/src/agent/MAP.md`.
+- `crates/brain/skills/*.md`: the built-in skills; `crates/brain/skills/MAP.md` lists them and the file format.
+- `crates/brain/src/skills.rs`: reading skills, the switch, the `use_skill` tool and its answer, `/name`, the job notes.
+- `crates/brain/src/agent/tools.rs` `front_desk_tools`: `use_skill` goes last, after `lookup`.
+- `crates/brain/src/agent/run_tools.rs`: runs `use_skill` (look-only); `agent/handoff.rs` marks it read-only.
+- `crates/brain/src/agent/flow.rs`: the chat's job skill in the turn note, `/name`, the reviewer's skill.
+- `crates/brain/src/hk_brain.rs`, `crates/brain/src/routine_run.rs`: housekeeping's and the routine step's skill.
+- `crates/brain/src/config.rs` (`LIGHTSMITH_KEYS`), `crates/brain/src/settings_write.rs`, `crates/ui/settings-catalog.json`,
+  `crates/pages/settings/routes.json`: the switch.
+- Maps updated: `crates/brain/src/MAP.md`, `crates/brain/src/agent/MAP.md`.
 
 ## State
 
 Built and tested; not yet checked in the app.
 
 Tested here:
-- `brain/src/skills.rs` unit tests: every built-in skill parses with a unique name, no emoji, under 2500 characters;
+- `crates/brain/src/skills.rs` unit tests: every built-in skill parses with a unique name, no emoji, under 2500 characters;
   each job has its skill and the topics none; nothing loads while off; the tool lists the topic skills and answers;
   `/name` only at the start and only for a real skill; your own file replaces or adds one; `use_skill` runs look-only
   and the call check finds its schema.
-- `brain/tests/prompts.rs` `skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_system_prompt`:
+- `crates/brain/tests/prompts.rs` `skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_system_prompt`:
   a Low turn with skills on sends the same system prompt as with them off, carries the chat skill in the turn note,
   lists `use_skill` last at every step and gets its answer back as a tool result; `/math` adds the hidden note; a High
   turn's reviewer job ends with the review skill.

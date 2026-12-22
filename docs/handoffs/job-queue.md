@@ -10,7 +10,7 @@ every job polls on its own, so jobs got killed or stalled.
 ## What it is
 
 - Queue folder `queue` on the desktop, beside the old lock file. One JSON file per job: name, thread, command, workdir, gpu, ram_gb,
-  disk_gb, max_minutes, and the owner's go stamp (`go.by`, `go.at`). Format: `tools/job-queue/README.md`.
+  disk_gb, max_minutes, and the owner's go stamp (`go.by`, `go.at`). Format: `ops/job-queue/README.md`.
 - One runner (`runner.ps1`), started by the per-user scheduled task "Lightsmith job queue runner" (every 5 minutes if not
   running, hidden through `start-hidden.vbs`, no admin). The only thing that starts queued jobs. Oldest job that fits
   first; one GPU job at a time; CPU jobs beside it when RAM fits.
@@ -39,11 +39,11 @@ Jobs must now name `project` and `thread`.
 
 ## Code map
 
-`tools/job-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).
+`ops/job-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).
 
 ## How it was tested
 
-`tools/job-queue/test.ps1` on the desktop: a throwaway queue in %TEMP% with a fake lock file, 22 checks (plain run and log,
+`ops/job-queue/test.ps1` on the desktop: a throwaway queue in %TEMP% with a fake lock file, 22 checks (plain run and log,
 refusals for no go / refused path / future go, exit code, time limit and no process left, a background child killed
 after its job ends, RAM wait with reason, GPU waits on a foreign lock and leaves it alone, oldest GPU job first, the
 runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on the desktop and a tiny CPU job queued.

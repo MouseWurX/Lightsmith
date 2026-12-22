@@ -5,11 +5,11 @@ brain was recorded against. The features match Bob's; the wording is Lightsmith'
 
 ## Where in the code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `chat_hats.rs`, `decisions.rs`, `plain_reply.rs`, `walk.rs`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `chat_hats.rs`, `decisions.rs`, `plain_reply.rs`, `walk.rs`,
   and "The steps of a turn, by Effort" (the thinking table).
-- [brain/src/MAP.md](../../brain/src/MAP.md): `chat_memory/lessons.rs`.
-- [brain/skills/MAP.md](../../brain/skills/MAP.md): `walk-through.md`.
-- [pages/chat/MAP.md](../../pages/chat/MAP.md): the Answers picker, the walk-through card, Save as a lesson, Decided
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `chat_memory/lessons.rs`.
+- [crates/brain/skills/MAP.md](../../crates/brain/skills/MAP.md): `walk-through.md`.
+- [crates/pages/chat/MAP.md](../../crates/pages/chat/MAP.md): the Answers picker, the walk-through card, Save as a lesson, Decided
   without asking.
 
 ## What it does
@@ -28,8 +28,8 @@ Also fixed: the saved chat now gives the window an answer's job receipt, which w
 
 ## Where it stands
 
-- Built and tested: brain/tests/prompts.rs (the thinking table, the rework rounds), brain/tests/live.rs (a chat's
-  specialist, an unanswered card, the walk-through card with a key), pages/chat/tests/fake_brain.rs (the whole card, the
+- Built and tested: crates/brain/tests/prompts.rs (the thinking table, the rework rounds), crates/brain/tests/live.rs (a chat's
+  specialist, an unanswered card, the walk-through card with a key), crates/pages/chat/tests/fake_brain.rs (the whole card, the
   picker, the lesson), and unit tests beside each module.
 - Not yet checked in the app, and not with a real model: how often a model writes decisions or picks the walk-through
   card is unproven in our lab, as we have yet to test. High and Max think more than before, so they are slower.

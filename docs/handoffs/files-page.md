@@ -1,13 +1,13 @@
 # Handoff: Files page
 
-Pull request: #38, branch `claude/project-thread-9frfww`. Code map: `pages/files/MAP.md`.
+Pull request: #38, branch `claude/project-thread-9frfww`. Code map: `crates/pages/files/MAP.md`.
 
 ## Code map locations
 
-- `pages/files/MAP.md`: every file of the page and every brain route it calls, with the function that calls it.
-- `README.md`, crate table, `pages/*` row: the Files page among the other pages.
-- `app/src/main.rs`, `pages()`: the one line that puts the page in the rail, between Chat and Lab.
-- Brain side of the routes: `brain/PORT.md`, rows "files", "files: raw" and "refs".
+- `crates/pages/files/MAP.md`: every file of the page and every brain route it calls, with the function that calls it.
+- `README.md`, crate table, `crates/pages/*` row: the Files page among the other pages.
+- `crates/app/src/main.rs`, `pages()`: the one line that puts the page in the rail, between Chat and Lab.
+- Brain side of the routes: `crates/brain/PORT.md`, rows "files", "files: raw" and "refs".
 
 ## Where it stands (6 Dec 2026)
 
@@ -15,7 +15,7 @@ Pull request: #38, branch `claude/project-thread-9frfww`. Code map: `pages/files
   add by picker or drop, rename, kind, notes, remove with a second press). Pictures turned upright, 2048 px, camera
   details stripped before upload.
 - Tested: `cargo build --release --locked --workspace && cargo test --release --locked --workspace` pass on Linux;
-  14 tests in `pages/files`. Windows, Mac and Linux CI running on the PR.
+  14 tests in `crates/pages/files`. Windows, Mac and Linux CI running on the PR.
 - Not yet checked in the app.
 
 ## Next steps

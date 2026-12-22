@@ -5,11 +5,11 @@ Ported from Bob 4ac3ae6 by recording each case against Bob and matching it byte 
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): routines_hand.rs, maker_hand.rs, sandbox.rs, packs_hand.rs,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): routines_hand.rs, maker_hand.rs, sandbox.rs, packs_hand.rs,
   live.rs `tool_now`, tools.rs (group words and lines), hands_run.rs (`PORTED`, `hands_prompt`), run_tools.rs (summaries).
-- [brain/src/MAP.md](../../brain/src/MAP.md): hands.rs `post_packs`, `post_mytools`, `post_sandbox`; routine_run.rs
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): hands.rs `post_packs`, `post_mytools`, `post_sandbox`; routine_run.rs
   `Runner::start_here`; saving.rs `save_file`.
-- Tools page (pages/tools/src/tools.rs): its Custom tools and Tool packs rows already called these routes; only the brain
+- Tools page (crates/pages/tools/src/tools.rs): its Custom tools and Tool packs rows already called these routes; only the brain
   side was missing.
 
 ## Where it stands

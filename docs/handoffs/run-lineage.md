@@ -5,7 +5,7 @@ Branch `claude/project-thread-px8l8q`.
 
 ## What it does
 
-- **GET /api/lab/lineage** (`brain/src/lab_lineage.rs`, group `lab`, reads files only, Lightsmith only: no Node route).
+- **GET /api/lab/lineage** (`crates/brain/src/lab_lineage.rs`, group `lab`, reads files only, Lightsmith only: no Node route).
   - `runs.<id>`: for each step run in `<lab>/runs/*/run.json`: `parent` (an input of kind brain/model/gguf/base/parent,
     else the settings brain/model/base/from), `lessons` (each lesson set with the hash recorded when the run started,
     `changed` when the set's hash now differs, `gone`, `neverTrain`), `method` (step, name, protocol stage, role
@@ -14,11 +14,11 @@ Branch `claude/project-thread-px8l8q`.
     up to 6 generations).
   - `sets`: the lesson ledger, one row per lesson set: hash now (`lab_steps::content_id`, the same id runs record),
     deterministic `split` {training, healing}, `scored`/`passed`/`failed`/`unscored` from `<set>/filter.json`
-    (written by the lesson filter thread's `brain/src/lab_filter.rs`), `neverTrain` (the `NEVER-TRAIN` file), and
+    (written by the lesson filter thread's `crates/brain/src/lab_filter.rs`), `neverTrain` (the `NEVER-TRAIN` file), and
     `runs` {training, healing, other} that used the set.
   - `splitRule`: the split rule in words, shown on the page.
   - No file paths leave the route; models and sets are named by file or folder name.
-- **Lab page, Steps and pipelines** (`pages/lab/src/tools/steps.rs`): Compare gets Method, Parent model, Lesson sets,
+- **Lab page, Steps and pipelines** (`crates/pages/lab/src/tools/steps.rs`): Compare gets Method, Parent model, Lesson sets,
   Made from rows right after Step, and a better Cost cell; a new Lesson ledger table under Runs. A brain without the
   route shows the page as before, with no error.
 
@@ -46,4 +46,4 @@ Branch `claude/project-thread-px8l8q`.
 
 ## Code map
 
-`brain/src/MAP.md` (lab_lineage.rs row), `pages/lab/MAP.md` (steps.rs row).
+`crates/brain/src/MAP.md` (lab_lineage.rs row), `crates/pages/lab/MAP.md` (steps.rs row).

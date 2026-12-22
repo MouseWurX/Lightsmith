@@ -5,8 +5,8 @@ family (including ones we don't usually run), that it costs no speed, and that i
 spots. The prompt path itself is the thread "Speed up the prompt path to the engine" (flow.rs, request.rs,
 engine/args.rs, stream.rs); this work only reads what a reply already returned.
 
-Code map: [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (row "Reply speed"),
-[pages/chat/MAP.md](../../pages/chat/MAP.md) (row "The speed readout").
+Code map: [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md) (row "Reply speed"),
+[crates/pages/chat/MAP.md](../../crates/pages/chat/MAP.md) (row "The speed readout").
 
 ## What the review found
 
@@ -26,7 +26,7 @@ Code map: [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (row "Reply spe
 
 ## What changed
 
-- `brain/src/agent/speed.rs` (new): one request's speed from the engine's timings and two clocks the turn already has
+- `crates/brain/src/agent/speed.rs` (new): one request's speed from the engine's timings and two clocks the turn already has
   (sent, finished). Rates are tokens over time from the counts, so a turn's total is all tokens over all time, not an
   average of averages; the engine's `*_per_second` is used only when counts or times are missing.
   - Any number the engine, model family or cloud service doesn't report stays missing ("not reported"), never 0.
@@ -49,7 +49,7 @@ Cost: nothing extra is asked of the engine; the measuring is a few additions aft
 Bob (parity reference only) kept a per-day Speed history and a speed test; Lightsmith now writes the same history
 and adds a per-reply readout with prompt speed, cache, first token and acceptance, which Bob didn't show in chat.
 Bob's own chat view was not checked directly (his source is on the laptop, not linked here); the parity statement
-comes from the ported speed-log.js and speed-test.js in `brain/src/speed.rs`.
+comes from the ported speed-log.js and speed-test.js in `crates/brain/src/speed.rs`.
 
 ## Tested
 

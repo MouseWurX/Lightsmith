@@ -4,10 +4,10 @@ Slice 14 of the Rust-brain-only plan: every voice route answers in Rust, with no
 
 ## Where in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Voice": `voice.rs`, `voice_run.rs`, `voice_talk.rs`,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Voice": `voice.rs`, `voice_run.rs`, `voice_talk.rs`,
   `engine/ears.rs`, `secret_box.rs` `save_key`.
-- [brain/PORT.md](../../brain/PORT.md): rows `voice`, `voice-run`, `voice-writes`, and the "Voice" notes.
-- `brain/src/outside.rs` `SentFile`: request bodies that aren't text (a recording) go to curl from a private file.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): rows `voice`, `voice-run`, `voice-writes`, and the "Voice" notes.
+- `crates/brain/src/outside.rs` `SentFile`: request bodies that aren't text (a recording) go to curl from a private file.
 
 ## Where it stands
 

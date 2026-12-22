@@ -5,9 +5,9 @@ separate builds. Each slice keeps its own handoff file; this one records only ho
 
 ## Code map
 
-- `brain/src/agent/` ([MAP.md](../../brain/src/agent/MAP.md)): flow.rs, live.rs, mod.rs `check_settings`, secret_box use.
-- `brain/src/engine/` (args.rs, server.rs): built-in graphics (apu_fit.rs) beside GUPPI's step fit (step_fit.rs).
-- `brain/src/` ([MAP.md](../../brain/src/MAP.md)), [PORT.md](../../brain/PORT.md).
+- `crates/brain/src/agent/` ([MAP.md](../../crates/brain/src/agent/MAP.md)): flow.rs, live.rs, mod.rs `check_settings`, secret_box use.
+- `crates/brain/src/engine/` (args.rs, server.rs): built-in graphics (apu_fit.rs) beside GUPPI's step fit (step_fit.rs).
+- `crates/brain/src/` ([MAP.md](../../crates/brain/src/MAP.md)), [PORT.md](../../crates/brain/PORT.md).
 
 ## What is in it
 
@@ -35,8 +35,8 @@ Merged from main at 47a3bdf, in this order: 140, 147, 148, 149, 150, 151, 152, 1
 
 Merged from main at 1ad0fc5, in order: 166 (Mesh rename, 932ca96), 167 (More tools keys, 2e04792), 168 (Best
 answers, 750779d), 169 (Quick on CPU, e7a396f), 170 (Qwen presets by hand, 13da91a), 171 (switch-over, Node out,
-01e3c97). Each thread ran its own verify on that head. Conflicts: brain/tests/prompts/cases.json (key merge) and
-app/src/host.rs, where 171 removes the Node launch code that 166 only re-worded (171's removal kept).
+01e3c97). Each thread ran its own verify on that head. Conflicts: crates/brain/tests/prompts/cases.json (key merge) and
+crates/app/src/host.rs, where 171 removes the Node launch code that 166 only re-worded (171's removal kept).
 
 ## Where it stands
 

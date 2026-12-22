@@ -5,11 +5,11 @@ ported from Bob 4ac3ae6. (`watch_page` belongs to the Routines and n8n work, not
 
 ## Where it is in the code map
 
-[brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) and [brain/src/MAP.md](../../brain/src/MAP.md):
+[crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md) and [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md):
 
 | Tool | File |
 |---|---|
-| make_password | agent/passwords.rs, data/passphrase-words.txt; the box in pages/chat (`Conversation::secrets`, view.rs `secret`) |
+| make_password | agent/passwords.rs, data/passphrase-words.txt; the box in crates/pages/chat (`Conversation::secrets`, view.rs `secret`) |
 | call_api | agent/api_call.rs; live.rs `call_api` |
 | check_spelling | agent/spell.rs; more_tools.rs `getWordList`; Settings, Tools, Spelling word list |
 | meeting_notes | agent/meeting.rs, agent/voices.rs |

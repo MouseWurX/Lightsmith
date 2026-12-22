@@ -12,12 +12,12 @@ Not yet checked in the app. A person needs to open each form against a running b
 
 ## Code map locations
 
-- `ui/src/form.rs`: the form engine (field kinds, validation, what Save sends). Map: `ui/src/MAP.md`.
-- `pages/settings/forms.json` and `FORMS.md`: one spec per setting, and the format.
-- `pages/settings/src/lib.rs`: `Wiring::open_form`, `form_drain`, `on_form`; `SettingsPage::show` draws the dialog.
-  Map: `pages/settings/MAP.md`.
-- `pages/settings/src/tests.rs`: form tests (catalog keys, kinds, no "Bob" in labels, save, refuse, add and remove).
-- `ui/src/bin/lightsmith-shot.rs`: `form-*.png` pictures.
+- `crates/ui/src/form.rs`: the form engine (field kinds, validation, what Save sends). Map: `crates/ui/src/MAP.md`.
+- `crates/pages/settings/forms.json` and `FORMS.md`: one spec per setting, and the format.
+- `crates/pages/settings/src/lib.rs`: `Wiring::open_form`, `form_drain`, `on_form`; `SettingsPage::show` draws the dialog.
+  Map: `crates/pages/settings/MAP.md`.
+- `crates/pages/settings/src/tests.rs`: form tests (catalog keys, kinds, no "Bob" in labels, save, refuse, add and remove).
+- `crates/ui/src/bin/lightsmith-shot.rs`: `form-*.png` pictures.
 
 ## Next
 
