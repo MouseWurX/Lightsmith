@@ -7,8 +7,8 @@
   },
   "quietHours": {
     "on": true,
-    "from": "22:00",
-    "to": "07:00"
+    "from": "00:00",
+    "to": "00:00"
   },
   "defaultsSeen": [
     "tesseract-icon",
