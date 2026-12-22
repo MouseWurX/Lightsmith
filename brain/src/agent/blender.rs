@@ -295,12 +295,12 @@ mod tests {
         for v in ["4.5", "10.0", "config"] {
             std::fs::create_dir_all(d.join(".config/blender").join(v)).unwrap();
         }
-        let m = Machine { home_dir: d.clone(), platform: "linux".into(), env: [("PATH".to_string(), "/opt/b".to_string())].into(), outside_exists: |p| p == Path::new("/opt/b/blender"), ..Machine::test() };
+        let m = Machine { home_dir: d.clone(), platform: "linux".into(), env: [("PATH".to_string(), "/opt/b".to_string())].into(), outside_exists: |p| p == Path::new("/opt/b").join("blender"), ..Machine::test() };
         let sh = Shell(Default::default(), "noise\nLIGHTSMITH_LINK_ON\n");
         let (note, list) = install_and_connect(&cfg, &m, &sh).unwrap();
         assert!(note.contains("switched on. Open Blender") && note.ends_with("Turn on Connected apps to use it."), "{note}");
         let ran = sh.0.lock().unwrap()[0].clone();
-        assert_eq!((ran[0].as_str(), ran[1].as_str()), ("/opt/b/blender", "-b"));
+        assert_eq!((ran[0].as_str(), ran[1].as_str()), (Path::new("/opt/b").join("blender").to_string_lossy().as_ref(), "-b"));
         assert!(!ran.join(" ").contains("factory"));
         let url = list[0]["url"].as_str().unwrap().to_string();
         let key = url.rsplit('/').next().unwrap().to_string();

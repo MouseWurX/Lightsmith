@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(got(&c, "bob/sessions/2026-01-01-0900.json")["title"], "Moved");
         let s = got(&c, "bob/settings.json");
         assert_eq!((s["userName"].as_str(), s.get("hands"), s.get("autostart"), &s["rentals"], s["backup"]["auto"].as_bool()), (Some("Pat"), None, None, &json!({ "enabled": {}, "current": "" }), Some(false)));
-        assert_eq!(s["saveDir"], js::ps(&c.join("home/inn").join("pictures")), "paths follow the home");
+        assert_eq!(s["saveDir"], js::ps(&c.join("home").join("inn").join("pictures")), "paths follow the home");
         assert_eq!(got(&c, "bob/schedules.json")["list"][0]["enabled"], false);
         let cfg: Value = serde_json::from_str(&std::fs::read_to_string(c.join("config.json")).unwrap()).unwrap();
         let bx = bc.locked_box();
