@@ -323,6 +323,14 @@ pub fn is_default_pick(p: Option<&Value>) -> bool {
     c["rules"] == json!(["leastBusy"]) && c["homeOnly"] == json!(false) && c["computersOnly"] == json!(false) && c["maxQueue"] == json!(0) && c["first"].as_object().is_some_and(Map::is_empty)
 }
 
+/// share-card.js scutMbps: the speed cap on Wi-Fi in Mbit/s, SCUT_AUTO unless the person picked one.
+pub(crate) fn speed_cap(cfg: &Value) -> f64 {
+    match get(cfg, "share").filter(|s| scut_chosen(s)).map(|s| js::number(get(s, "scutMbps"))) {
+        Some(n) if SCUT_MBPS.contains(&n) => n,
+        _ => SCUT_AUTO,
+    }
+}
+
 /// share-card.js scutChosen: a speed cap picked by hand (not Auto).
 fn scut_chosen(s: &Value) -> bool {
     let n = js::number(get(s, "scutMbps"));
