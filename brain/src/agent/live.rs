@@ -46,6 +46,44 @@ fn read_key(env: &super::Env, args: &Value) -> Option<(String, Option<std::time:
 const SAID_NO: &str = "The user said no. Do not try again; say it is fine and ask what to do instead.";
 
 /// Bob's own engine as the loop sees it (brain-loading.js ensureModel, llamacpp.js).
+/// One of your devices thinking a reply for this one (share-brains.js Lenders.pick's answer).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lent {
+    pub address: String,
+    pub name: String,
+    pub brain: String,
+    pub device: String,
+}
+
+/// Why a lent reply didn't come: `busy` when it said no before a word (the next device gets a go), `said` when part
+/// of an answer was already on screen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LentFail {
+    pub busy: bool,
+    pub why: String,
+    pub said: bool,
+}
+
+/// Borrow a brain (share-brains.js Lenders, as brain-run-on.js uses it). The app's is mesh_lend.rs BrainBorrow.
+pub trait Borrow: Send + Sync {
+    /// The free device with room for a chat this size, skipping those already tried.
+    fn pick(&self, skip: &[String], tokens: usize) -> Option<Lent>;
+    /// One reply from it, tokens as they come: { role, content, tool_calls } with arguments as objects.
+    fn chat(&self, lent: &Lent, messages: &[Value], tools: &[Value], on: &mut dyn FnMut(&str), stop: &AtomicBool) -> Result<Value, LentFail>;
+    /// The devices that would lend but have no room for a chat this size.
+    fn too_big_for(&self, tokens: usize) -> Vec<String>;
+    /// A line in the logbook (never the chat's words).
+    fn log(&self, text: &str);
+}
+
+/// This job's borrowing: the device thinking for it now, and those already tried.
+#[derive(Default)]
+struct Borrowing {
+    lender: Option<Lent>,
+    tried: Vec<String>,
+    logged: Vec<String>,
+}
+
 pub trait Link: Send + Sync {
     /// Has `model` loaded with `ctx` (the chat memory the request was built for). When a load is needed, `loading` is
     /// told first, with the seconds it usually takes and the brain it replaces (if any), so the chat can say so.
@@ -835,6 +873,8 @@ struct Inner {
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
     /// The routines the Routines Hand's tool reaches (routines_hand.rs), where the app gives them.
     routines: Mutex<Option<Arc<dyn super::routines_hand::RoutinesDoor>>>,
+    /// Your other devices on the Mesh that lend their brain (mesh_lend.rs), where the app gives them.
+    borrow: Mutex<Option<Arc<dyn Borrow>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
     /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
@@ -877,7 +917,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -999,6 +1039,11 @@ impl Desk {
     /// The routines the Routines Hand's tool lists and runs (the brain's own runner in the app; a fake in tests).
     pub fn set_routines(&self, door: Arc<dyn super::routines_hand::RoutinesDoor>) {
         *self.inner.routines.lock().unwrap() = Some(door);
+    }
+
+    /// Borrow a brain: the devices that lend theirs (mesh_lend.rs BrainBorrow).
+    pub fn set_borrow(&self, b: Arc<dyn Borrow>) {
+        *self.inner.borrow.lock().unwrap() = Some(b);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -1750,6 +1795,18 @@ impl Desk {
     }
 
     /// amnesia.js amnesiaBusy: a turn runs now, or a job is working (a waiting or finished job doesn't count).
+    /// share-brains.js guestRefusal's counts: jobs from other devices waiting or working, and jobs waiting.
+    pub fn guest_counts(&self) -> (usize, usize) {
+        let st = self.inner.st.lock().unwrap();
+        let guests = st.queue.iter().filter(|j| j.extra.get("guest").is_some_and(|g| js::truthy(Some(g))) && (j.state == "working" || j.state == "waiting")).count();
+        (guests, st.queue.iter().filter(|j| j.waiting()).count())
+    }
+
+    /// The jobs waiting or working (helloFor's queue).
+    pub fn queue_count(&self) -> usize {
+        self.inner.st.lock().unwrap().queue.iter().filter(|j| j.state == "working" || j.state == "waiting").count()
+    }
+
     pub fn working_now(&self) -> bool {
         let st = self.inner.st.lock().unwrap();
         st.running.is_some() || st.queue.iter().any(|j| j.state == "working")
@@ -2008,7 +2065,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len(), borrowing: None };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             live.env = Some(env.clone());
@@ -2867,6 +2924,8 @@ fn group_of(name: &str, args: &Value) -> Option<String> {
 
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
 struct Live<'a> {
+    /// Borrow a brain for this job (brain-run-on.js borrowing, lender, tried): None when this computer thinks it.
+    borrowing: Option<Borrowing>,
     /// The eyes brain is describing this attached picture (its load line names its slot).
     looking: Option<String>,
     /// The job's "thinking" status waits for the user's message (pictures are looked at first, brain-run-on.js).
@@ -3757,6 +3816,99 @@ impl Live<'_> {
     }
 }
 
+impl Live<'_> {
+    /// brain-run-on.js borrowing: one reply from another of your devices. Ok(None) when none is free or the one asked
+    /// couldn't finish (its half answer taken back): the reply is thought here then, and for the rest of the job.
+    fn borrowed(&mut self, body: &Value) -> Built<Option<Value>> {
+        if self.borrowing.is_none() {
+            return Ok(None);
+        }
+        let Some(hook) = self.desk.inner.borrow.lock().unwrap().clone() else {
+            self.borrowing = None;
+            return Ok(None);
+        };
+        let messages: Vec<Value> = body["messages"].as_array().cloned().unwrap_or_default();
+        let tools: Vec<Value> = body["tools"].as_array().cloned().unwrap_or_default();
+        let size = json!({ "messages": messages, "tools": tools }).to_string().len().div_ceil(4);
+        let quiet = self.quiet;
+        loop {
+            let bw = self.borrowing.as_mut().expect("borrowing");
+            let lent = match bw.lender.clone() {
+                Some(l) => l,
+                None => match hook.pick(&bw.tried, size) {
+                    Some(l) => {
+                        bw.tried.push(l.address.clone());
+                        bw.lender = Some(l.clone());
+                        (self.emit)(json!({ "type": "borrow", "action": "start", "name": l.name, "brain": l.brain, "device": l.device }));
+                        l
+                    }
+                    None => {
+                        // Nobody free with room: thought here, quietly (nothing went wrong).
+                        let small = hook.too_big_for(size);
+                        hook.log(&if small.is_empty() { "none of your other devices is free; thinking it here".to_string() } else { format!("this chat is too long for {} (about {size} tokens); thinking it here", small.join(", ")) });
+                        self.borrowing = None;
+                        return Ok(None);
+                    }
+                },
+            };
+            self.desk.set_state("thinking", &format!("{} is thinking", lent.name), Some(json!(self.model)), None);
+            let asked = std::time::Instant::now();
+            let first: std::cell::Cell<Option<std::time::Instant>> = std::cell::Cell::new(None);
+            let shown: std::cell::Cell<usize> = std::cell::Cell::new(0);
+            let emit = self.emit;
+            let mut on = |t: &str| {
+                if first.get().is_none() {
+                    first.set(Some(std::time::Instant::now()));
+                }
+                shown.set(shown.get() + t.chars().count());
+                if !quiet {
+                    emit(json!({ "type": "token", "text": t }));
+                }
+            };
+            match hook.chat(&lent, &messages, &tools, &mut on, self.stop) {
+                Ok(mut msg) => {
+                    let bw = self.borrowing.as_mut().expect("borrowing");
+                    if !bw.logged.contains(&lent.address) {
+                        bw.logged.push(lent.address.clone());
+                        let ms = first.get().unwrap_or_else(std::time::Instant::now).duration_since(asked).as_millis();
+                        hook.log(&format!("{} thought this reply ({:.1} s to first word)", lent.name, ms as f64 / 1000.0));
+                    }
+                    if let Some(calls) = msg.get_mut("tool_calls").and_then(Value::as_array_mut) {
+                        for c in calls.iter_mut() {
+                            if c.get("id").and_then(Value::as_str).is_none_or(str::is_empty) {
+                                c["id"] = json!(new_call_id());
+                            }
+                        }
+                    }
+                    msg["role"] = json!("assistant");
+                    return Ok(Some(msg));
+                }
+                Err(_) if self.stopped() => return unsupported("Stopped."),
+                Err(e) => {
+                    let bw = self.borrowing.as_mut().expect("borrowing");
+                    // Said busy (or "too long") before a single word: the next device with room gets a go first.
+                    if e.busy && !e.said && shown.get() == 0 {
+                        if let Some(next) = hook.pick(&bw.tried, size) {
+                            hook.log(&format!("{} was busy; asking {}", lent.name, next.name));
+                            bw.tried.push(next.address.clone());
+                            bw.lender = Some(next.clone());
+                            (self.emit)(json!({ "type": "borrow", "action": "start", "name": next.name, "brain": next.brain, "device": next.device }));
+                            continue;
+                        }
+                    }
+                    hook.log(&format!("{} couldn't think this one ({}); thinking it here", lent.name, js::slice(&e.why, 200)));
+                    if shown.get() > 0 {
+                        (self.emit)(json!({ "type": "token-undo", "chars": shown.get() }));
+                    }
+                    (self.emit)(json!({ "type": "borrow", "action": "back", "name": lent.name, "why": e.why, "partial": e.said || shown.get() > 0 }));
+                    self.borrowing = None;
+                    return Ok(None);
+                }
+            }
+        }
+    }
+}
+
 impl Driver for Live<'_> {
     fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
         let Some(env) = self.env.clone() else { return Ok(None) };
@@ -3953,6 +4105,16 @@ impl Driver for Live<'_> {
         self.before.clone()
     }
 
+    fn borrow(&mut self) -> bool {
+        if self.desk.inner.borrow.lock().unwrap().is_none() {
+            return false;
+        }
+        if self.borrowing.is_none() {
+            self.borrowing = Some(Borrowing::default());
+        }
+        true
+    }
+
     fn event(&mut self, ev: Value) {
         if ev["type"] == "hat" {
             self.copy = ev["copy"].as_str().unwrap_or("").to_string();
@@ -4058,6 +4220,12 @@ impl Driver for Live<'_> {
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
         let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
+        // Borrow a brain: another of your devices thinks this reply when one is free; else it is thought here.
+        if !review && cloud.is_none() && self.looking.is_none() {
+            if let Some(msg) = self.borrowed(body)? {
+                return Ok(msg);
+            }
+        }
         if !review {
             self.model = model.clone();
         }
@@ -5474,6 +5642,131 @@ mod tests {
         let j = &saved()[0];
         assert_eq!(j["error"], "The engine:sdcpp and Painter download failed, so this didn't run. Get it again in Downloads, then press Carry on.");
         assert!(j.get("after").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Another device that lends its brain: answers as `reply` says, and records what it was sent.
+    struct FakeLender {
+        reply: Box<dyn Fn(&mut dyn FnMut(&str)) -> Result<Value, LentFail> + Send + Sync>,
+        free: Mutex<Vec<Lent>>,
+        logs: Mutex<Vec<String>>,
+    }
+    impl Borrow for FakeLender {
+        fn pick(&self, skip: &[String], _tokens: usize) -> Option<Lent> {
+            self.free.lock().unwrap().iter().find(|l| !skip.contains(&l.address)).cloned()
+        }
+        fn chat(&self, _lent: &Lent, messages: &[Value], _tools: &[Value], on: &mut dyn FnMut(&str), _stop: &AtomicBool) -> Result<Value, LentFail> {
+            assert!(messages.iter().any(|m| m["role"] == "user"), "the chat goes along");
+            (self.reply)(on)
+        }
+        fn too_big_for(&self, _tokens: usize) -> Vec<String> {
+            Vec::new()
+        }
+        fn log(&self, text: &str) {
+            self.logs.lock().unwrap().push(text.to_string());
+        }
+    }
+
+    fn borrow_desk(root: &std::path::Path, lender: Arc<FakeLender>) -> Desk {
+        let _ = std::fs::remove_dir_all(root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "timeZone": "UTC", "models": { "bob": "qwen3.6:27b" }, "share": { "borrow": { "on": true, "bobs": [{ "address": "100.64.0.2:7777" }], "when": "always" } } });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: Arc::new(FixedLink { port: 9, wait: Wait::default() }),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        desk.set_borrow(lender);
+        desk
+    }
+
+    fn run_to_done(desk: &Desk) -> Vec<Value> {
+        let rx = desk.subscribe();
+        let r = desk.chat(&json!({ "text": "Hi", "sessionId": "main", "effort": "low" }));
+        assert!(r.status < 300, "{}", r.body);
+        let mut seen = Vec::new();
+        let t0 = std::time::Instant::now();
+        while t0.elapsed() < Duration::from_secs(20) {
+            if let Ok(ev) = rx.recv_timeout(Duration::from_millis(200)) {
+                let done = ev["type"] == "done";
+                seen.push(ev);
+                if done {
+                    break;
+                }
+            }
+        }
+        seen
+    }
+
+    #[test]
+    fn a_borrowed_reply_is_thought_on_the_other_device() {
+        let root = std::env::temp_dir().join(format!("ls-borrow-ok-{}", std::process::id()));
+        let den = Lent { address: "100.64.0.2:7777".into(), name: "Den".into(), brain: "Qwen 4B".into(), device: "computer".into() };
+        let lender = Arc::new(FakeLender {
+            reply: Box::new(|on| {
+                on("Hello ");
+                on("from the den.");
+                Ok(json!({ "role": "assistant", "content": "Hello from the den." }))
+            }),
+            free: Mutex::new(vec![den]),
+            logs: Mutex::default(),
+        });
+        let desk = borrow_desk(&root, lender.clone());
+        let seen = run_to_done(&desk);
+        let types: Vec<&str> = seen.iter().filter_map(|e| e["type"].as_str()).collect();
+        assert!(seen.iter().any(|e| e["type"] == "borrow" && e["action"] == "start" && e["name"] == "Den" && e["brain"] == "Qwen 4B"), "{types:?}");
+        assert!(seen.iter().any(|e| e["type"] == "token" && e["text"] == "from the den."), "{seen:?}");
+        assert!(!seen.iter().any(|e| e["type"] == "error" || e["type"] == "announce" && e["text"].as_str().is_some_and(|t| t.contains("Borrow a brain"))), "{seen:?}");
+        assert!(lender.logs.lock().unwrap()[0].starts_with("Den thought this reply ("), "{:?}", lender.logs.lock().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_lender_that_drops_out_mid_answer_has_its_words_taken_back() {
+        let root = std::env::temp_dir().join(format!("ls-borrow-back-{}", std::process::id()));
+        let den = Lent { address: "100.64.0.2:7777".into(), name: "Den".into(), ..Lent::default() };
+        let lender = Arc::new(FakeLender {
+            reply: Box::new(|on| {
+                on("Half an ");
+                Err(LentFail { busy: false, why: "stopped mid-answer".into(), said: true })
+            }),
+            free: Mutex::new(vec![den]),
+            logs: Mutex::default(),
+        });
+        let desk = borrow_desk(&root, lender.clone());
+        let seen = run_to_done(&desk);
+        let undo = seen.iter().position(|e| e["type"] == "token-undo" && e["chars"] == 8).expect("the half answer is taken back");
+        let back = seen.iter().position(|e| e["type"] == "borrow" && e["action"] == "back" && e["partial"] == true && e["name"] == "Den").expect("and the chat is told");
+        assert!(undo < back);
+        assert!(lender.logs.lock().unwrap().iter().any(|l| l == "Den couldn't think this one (stopped mid-answer); thinking it here"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_busy_lender_passes_the_reply_to_the_next_one() {
+        let root = std::env::temp_dir().join(format!("ls-borrow-next-{}", std::process::id()));
+        let n = std::sync::atomic::AtomicUsize::new(0);
+        let lender = Arc::new(FakeLender {
+            reply: Box::new(move |on| {
+                if n.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return Err(LentFail { busy: true, why: "busy".into(), said: false });
+                }
+                on("Done.");
+                Ok(json!({ "content": "Done." }))
+            }),
+            free: Mutex::new(vec![Lent { address: "a:1".into(), name: "Den".into(), ..Lent::default() }, Lent { address: "b:1".into(), name: "Office".into(), ..Lent::default() }]),
+            logs: Mutex::default(),
+        });
+        let desk = borrow_desk(&root, lender.clone());
+        let seen = run_to_done(&desk);
+        let starts: Vec<&Value> = seen.iter().filter(|e| e["type"] == "borrow" && e["action"] == "start").map(|e| &e["name"]).collect();
+        assert_eq!(starts, [&json!("Den"), &json!("Office")]);
+        assert!(seen.iter().any(|e| e["type"] == "token" && e["text"] == "Done."));
+        assert!(lender.logs.lock().unwrap().iter().any(|l| l == "Den was busy; asking Office"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

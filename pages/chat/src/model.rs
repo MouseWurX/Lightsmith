@@ -1003,6 +1003,21 @@ impl Conversation {
                     if !text.is_empty() { self.push(Kind::Note, &text, &turn); return true; }
                     return false;
                 }
+                // Borrow a brain (Mesh): another of your devices writes this reply, or hands it back.
+                "borrow" => {
+                    let name = s(ev, "name").to_string();
+                    let line = if s(ev, "action") == "start" {
+                        let brain = s(ev, "brain");
+                        format!("Borrowed model: {name}{} writes this reply. Tools still run on this computer.", if brain.is_empty() { String::new() } else { format!(" ({brain})") })
+                    } else {
+                        let what = if s(ev, "why") == "too slow" { "did not answer in time" } else if ev.get("partial").and_then(|p| p.as_bool()) == Some(true) { "stopped mid-reply" } else { "could not take it" };
+                        format!("{name} {what}, so this computer writes the reply.")
+                    };
+                    if let Some(th) = self.live_think(ev) { th.row(RowKind::Note, &line); return true; }
+                    let turn = self.chat.turn.clone();
+                    self.push(Kind::Note, &line, &turn);
+                    return true;
+                }
                 "hat" => {
                     if s(ev, "hat") == "reviewer" && ev.get("quiet").and_then(|q| q.as_bool()) == Some(true) { return false; }
                     let line = if s(ev, "hat") == "reviewer" { "The review model checks the work".to_string() }

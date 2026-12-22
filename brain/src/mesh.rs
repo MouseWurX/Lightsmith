@@ -263,7 +263,7 @@ pub fn parse_ipv4s(text: &str) -> Vec<HomeIp> {
 // ---------------------------------------------------------------- the settings
 
 /// share-brains.js cleanName: no control characters or angle brackets, trimmed, at most 40 UTF-16 units.
-fn clean_name(v: Option<&Value>) -> String {
+pub(crate) fn clean_name(v: Option<&Value>) -> String {
     let s: String = js::string_or_empty(v).chars().filter(|c| (*c as u32) > 0x1f && *c != '<' && *c != '>').collect();
     js::slice(js::trim(&s), 40)
 }

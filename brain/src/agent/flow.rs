@@ -322,6 +322,11 @@ pub trait Driver {
     fn said(&mut self, _msg: &mut Value) {}
     /// An event the loop says on the events stream (a correction, a token, an announce, "stuck").
     fn event(&mut self, _ev: Value) {}
+    /// Borrow a brain wants this job's replies thought on another device: true when this driver can ask them
+    /// (live.rs, through mesh_lend.rs); false and the reply is thought here.
+    fn borrow(&mut self) -> bool {
+        false
+    }
     /// Whether a file is there (verify.js afterTurn: "saved at C:\x.txt" is checked on the computer).
     fn exists(&self, _path: &str) -> bool {
         false
@@ -799,8 +804,8 @@ pub fn replay(env: &Env, history: Vec<Value>, text: &str, effort: &str, driver: 
     Ok((sent, msgs))
 }
 
-/// Said when Borrow a brain would send the reply to another computer: none can lend yet, so it is thought here.
-pub(crate) const BORROW_HERE: &str = "Borrow a brain: no other computer can lend its brain yet, so this reply is worked out here.";
+/// Said when Borrow a brain would send the reply to another computer but this way of running has none to ask.
+pub(crate) const BORROW_HERE: &str = "Borrow a brain: no other computer can be asked from here, so this reply is worked out here.";
 
 /// One turn on `msgs` (the chat before it; the turn's messages are added to it as they come, so a turn that stops or
 /// fails part way still leaves what it did, as Node's job copy does). The requests sent go in `sent`, also when the
@@ -808,10 +813,10 @@ pub(crate) const BORROW_HERE: &str = "Borrow a brain: no other computer can lend
 pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str, effort: &str, driver: &mut dyn Driver, clock: &mut Clock) -> Built<()> {
     check_settings(&env.cfg)?;
     check_env(env)?;
-    // Borrow a brain: Node would send this reply to another computer and think it here when none answers
-    // (brain-run-on.js). Lending computers (Bob-Net) aren't ported, so the reply is thought here and the line says so.
+    // Borrow a brain (brain-run-on.js): the reply goes to another of your devices, and is thought here when none
+    // answers (live.rs borrowed). A driver with no devices to ask says so.
     let borrow_note = super::wants_borrow(&env.cfg, Effort::parse(effort), !driver.pics().is_empty());
-    if borrow_note {
+    if borrow_note && !driver.borrow() {
         driver.event(json!({ "type": "announce", "text": BORROW_HERE }));
     }
     let solo = is_true(&env.cfg, "/soloEffort");
