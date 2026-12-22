@@ -71,9 +71,10 @@ impl Hat {
 
 /// A file's text as util.js readText gives it (a byte-order mark dropped), or "" when it isn't there.
 pub(crate) fn read_text(p: &Path) -> String {
-    match std::fs::read_to_string(p) {
-        Ok(t) => t.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(t),
-        Err(_) => String::new(),
+    // A file kept scrambled (Lock my chats and memory, or a person's own passcode) opens with the key held for it.
+    match crate::chats::read_vault_text(p) {
+        Ok(Some(t)) => t.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(t),
+        _ => String::new(),
     }
 }
 

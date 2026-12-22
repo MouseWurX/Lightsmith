@@ -52,10 +52,9 @@ pub fn post_activity(_b: &Brain, _c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- Back up and move (backup.js backupView)
 
-/// backup.js gatherKeys and keyCountOf: how many keys and passcodes this computer has for a backup. Keys by name (Bob's
-/// own list, the names his settings use and every key saved in Settings), read as rentKeyEnv reads them and then from
-/// the locked box; the phone passcode; and the values in each connected app's environment (mcp-servers.json).
-pub fn keys_here(cfg: &Value, m: &crate::Machine, bx: &crate::secret_box::LockedBox) -> usize {
+/// backup.js keyNames: every key name a backup looks for (Bob's own list, the names the settings use and every key saved
+/// in Settings), each once.
+pub(crate) fn key_names_here(cfg: &Value) -> Vec<String> {
     let data = Path::new(&js::string_or_empty(get(cfg, "dataDir"))).to_path_buf();
     let name_re = |k: &str| crate::secret_box::key_name_ok(k);
     let id_re = |v: Option<&Value>| v.and_then(Value::as_str).filter(|s| (1..=12).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())).map(str::to_uppercase);
@@ -85,71 +84,7 @@ pub fn keys_here(cfg: &Value, m: &crate::Machine, bx: &crate::secret_box::Locked
     names.extend(crate::secret_box::key_names(&data));
     let mut seen = std::collections::HashSet::new();
     names.retain(|n| seen.insert(n.clone()));
-    let mut n = 0;
-    for k in &names {
-        let mut v = js::trim(&crate::rooms::rent_key(cfg, m, bx, k)).to_string();
-        if v.is_empty() {
-            v = js::trim(&crate::secret_box::saved_key(&data, bx, k)).to_string();
-        }
-        if !v.is_empty() && js::len16(&v) <= 4096 && !v.contains(['\r', '\n', '\0']) {
-            n += 1;
-        }
-    }
-    // The phone passcode, as config.json holds it, opened (Lightsmith's own settings leave secrets out).
-    let raw = js::read_json(Path::new(&js::string_or_empty(get(cfg, "configFile")))).unwrap_or(Value::Null);
-    let phone = match raw.get("remote").filter(|r| truthy(Some(r))).and_then(|r| r.get("passcode")) {
-        Some(Value::String(p)) if !p.is_empty() => bx.open(p),
-        x => js::string_or_empty(x),
-    };
-    if js::len16(&phone) >= 6 && !phone.starts_with(crate::secret_box::PREFIX) {
-        n += 1;
-    }
-    if let Some(Value::Array(servers)) = js::read_json(&data.join("mcp-servers.json")).as_ref().and_then(|j| j.get("servers")) {
-        for sv in servers {
-            let Some(env) = sv.get("env").filter(|e| sv.get("id").is_some_and(Value::is_string) && (e.is_object() || e.is_array())) else { continue };
-            let opened = crate::secret_box::open_copy(env, bx, true);
-            n += js::spread(Some(&opened)).values().filter(|v| v.as_str().is_some_and(|s| !s.is_empty())).count();
-        }
-    }
-    n
-}
-
-/// GET /api/backup: what Settings shows under Back up and move. Only on this computer itself. Inside Bob's own window
-/// Node can start Bob again for a restore (canRestart), which Rust can't tell, so there it answers 501.
-pub fn get_backup(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return Reply::err(403, "Backups are made and restored on this replicant matrix itself.");
-    }
-    if b.machine.env("BOB_APP_DIR").is_some() {
-        return Reply::err(501, "not ported yet: Back up and move inside Bob's window (whether it can start Bob again)");
-    }
-    let cfg = b.cfg();
-    let data = Path::new(&js::string_or_empty(get(&cfg, "dataDir"))).to_path_buf();
-    let inn = Path::new(&js::string_or_empty(get(&cfg, "innDir"))).to_path_buf();
-    let mut state = serde_json::Map::new();
-    state.insert("lastAuto".into(), json!(0));
-    state.insert("lastFile".into(), json!(""));
-    state.insert("lastError".into(), json!(""));
-    if let Some(saved) = js::read_json_strict(&data.join("backup-state.json")) {
-        for (k, v) in js::spread(Some(&saved)) {
-            state.insert(k, v);
-        }
-    }
-    let mut state = Value::Object(state);
-    js::normalize(&mut state); // keys that are numbers go first, as in a JavaScript object
-    let last_restore = js::read_json_strict(&data.join("restore-result.json")).unwrap_or(Value::Null);
-    let t = &crate::voice::tables()["backup"];
-    let keys = keys_here(&cfg, &b.machine, &b.locked_box());
-    Reply::ok(json!({
-        "settings": crate::config::clean_backup(get(&cfg, "backup")),
-        "state": state,
-        "lastRestore": last_restore,
-        "canRestart": false,
-        "waiting": js::exists(&inn.join("restore-waiting").join("plan.json")),
-        "parts": t["parts"],
-        "keysHere": keys,
-        "minPasscode": t["minPasscode"]
-    }))
+    names
 }
 
 #[cfg(test)]

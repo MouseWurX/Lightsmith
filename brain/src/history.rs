@@ -137,7 +137,7 @@ fn fade_of(cfg: &Value) -> (bool, f64) {
 
 /// fade-chat.js clearedAt: when Clear chat was last pressed on this chat (inn/bob/sessions-cleared.json), or 0.
 pub(crate) fn cleared_at(b: &Brain, id: &str) -> f64 {
-    let file = b.home.data_dir.join("sessions-cleared.json");
+    let file = crate::people::own_dir(&b.home.data_dir).join("sessions-cleared.json");
     let map = read_json_bom(&file).filter(Value::is_object).unwrap_or(json!({}));
     let n = js::number(map.get(chats::safe_id(id)));
     if n.is_nan() {

@@ -212,6 +212,9 @@ fn save_lock(b: &Brain, patch: &serde_json::Map<String, Value>) -> Result<(), St
 /// lock.js Lock.change: Ok((view, changed)) or Err(words).
 fn change(b: &Brain, body: &Value, now: i64) -> Result<(Value, usize), String> {
     let cfg = b.cfg();
+    if js::truthy(cfg.get("profileNow")) {
+        return Err(crate::people::OWNER_ONLY_LOCK.into());
+    }
     let cur = cfg.get("lock").cloned().unwrap_or(json!({}));
     let mut out = serde_json::Map::new();
     if let Some(v) = body.get("idleMinutes") {
@@ -324,6 +327,10 @@ pub fn post_lock(b: &Brain, c: &Call) -> Reply {
             let reply = Reply::ok(view);
             if !was_on && crate::safety::lock_on(&b.cfg()) {
                 let token = with_door(b, |d| d.grant(now));
+                // Every other window is outside now: its events end, and it meets the lock when it asks again.
+                if let Some(d) = b.agent.get() {
+                    d.end_windows();
+                }
                 return reply.header("set-cookie", &cookie(&token));
             }
             reply
@@ -338,6 +345,9 @@ pub fn post_lock_now(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, "The passcode lock is off.");
     }
     with_door(b, |d| d.lock_now());
+    if let Some(d) = b.agent.get() {
+        d.end_windows();
+    }
     crate::logbook::log(&cfg, "settings", "passcode lock: locked now (your click)");
     Reply::ok(json!({ "ok": true }))
 }

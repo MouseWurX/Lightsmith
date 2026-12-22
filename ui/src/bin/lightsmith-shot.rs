@@ -5,7 +5,7 @@
 // for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
-use lightsmith_ui::{form, panels, screens};
+use lightsmith_ui::{form, panels, people, screens};
 use serde_json::json;
 use lightsmith_ui::tokens::Theme;
 use std::path::PathBuf;
@@ -82,6 +82,20 @@ fn main() {
     b.now = now;
     set.section = "data".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); b.show(c.ctx()); }).save_png(out.join("panel-backup.png")).unwrap();
+    // People, the passcode lock, Switch user and the lock screen.
+    let who = json!({ "on": true, "ownerName": "Pat", "current": "main", "currentName": "", "lockOn": true, "max": 8, "minLength": 4, "list": [{ "id": "a", "name": "Sam", "passcode": true }, { "id": "b", "name": "Lee", "passcode": false }] });
+    let mut p = people::People::open();
+    p.answer("view", Ok((200, who.clone())));
+    shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); p.show(c.ctx()); }).save_png(out.join("panel-people.png")).unwrap();
+    let mut l = people::Lock::open(true);
+    l.answer("view", Ok((200, json!({ "passcodeSet": false, "minLength": 6 }))));
+    shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); l.show(c.ctx()); }).save_png(out.join("panel-lock.png")).unwrap();
+    let mut sw = people::SwitchUser::open(who.clone());
+    sw.pick("a", true);
+    shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); sw.show(c.ctx()); }).save_png(out.join("switch-user.png")).unwrap();
+    let mut ls = people::LockScreen::default();
+    ls.answer("state", Ok((200, json!({ "people": who["list"] }))));
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| ls.show(c)).save_png(out.join("lock-screen.png")).unwrap();
     let mut h = panels::Health::open();
     h.answer("view", Ok((200, json!({ "checks": [
         { "label": "Engine", "level": "ok", "says": "Lamplight is running and answering." },

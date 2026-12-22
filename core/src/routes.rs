@@ -6,8 +6,9 @@
 // row can't shadow a brain route by accident. A row that takes over a brain route later must say so on purpose.
 //
 // Taking over on purpose: the Rust brain (lightsmith-brain) answers the route groups named in --rust, each ported
-// with a parity test against Node (brain/tests/parity.rs). Off by default. It answers only while the home has no
-// passcode lock and no people's profiles (Brain::may_answer): those doors stay Node's until the lock is ported.
+// with a parity test against Node (brain/tests/parity.rs). Off by default. With a Node brain behind, it answers only
+// while the home has no passcode lock and no people's profiles (Brain::may_answer): those doors are Node's then. With
+// none, `lock_door` and `unlock` here are that door (brain/src/people.rs).
 
 use crate::Body;
 use bytes::Bytes;
@@ -56,17 +57,70 @@ pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lights
     brain.may_answer().then_some(r)
 }
 
-/// With no Node behind bob-core (--brain none, --window): what a request no Rust route answers gets. A passcode lock
-/// or people's profiles (Brain::may_answer) are Node's door, not ported yet, so they get a plain 503 that says so
-/// instead of an open door; anything else a plain 501 naming the route.
-pub fn not_here(ctx: &Ctx, method: &str, path: &str) -> Response<Body> {
-    if ctx.brain.as_ref().is_some_and(|b| !b.may_answer()) {
-        return json(
-            StatusCode::SERVICE_UNAVAILABLE,
-            &serde_json::json!({ "error": "The passcode lock or people's profiles are on, and Lightsmith can't open them yet. Turn them off in Bob's Settings to use Lightsmith, or keep using Bob for now." }),
-        );
-    }
+/// With no Node behind bob-core (--brain none, --window): a request no Rust route answers gets a plain 501 naming it.
+pub fn not_here(_: &Ctx, method: &str, path: &str) -> Response<Body> {
     json(StatusCode::NOT_IMPLEMENTED, &serde_json::json!({ "error": format!("Not in Lightsmith yet: {method} {path}") }))
+}
+
+/// The passcode lock and the people on this computer, in front of every route (people.rs `door`), when no Node brain is
+/// there to be that door. None lets the request on. bob-core's own rows (/api/core/health) say nothing private; the
+/// file search and the plugin list do wait behind it.
+pub fn lock_door(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> Option<Response<Body>> {
+    let brain = ctx.brain.as_ref().filter(|b| lightsmith_brain::people::owns_the_door(b))?;
+    let path = req.uri().path();
+    if path == "/api/core/health" || (local && unlocks(ctx, req)) {
+        return None;
+    }
+    if local && !host_ok(ctx, req) {
+        return Some(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" })));
+    }
+    let cookies = req.headers().get(header::COOKIE).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let reply = lightsmith_brain::people::door(brain, req.method().as_str(), path, local, lightsmith_brain::people::lock_token(cookies))?;
+    let mut out = answer(reply);
+    if out.status() == StatusCode::UNAUTHORIZED {
+        out.headers_mut().insert(LOCKED, header::HeaderValue::from_static("1"));
+    }
+    Some(out)
+}
+
+/// Set on an answer refused by the passcode lock, so the window shows its lock screen (talk/src/lock.rs).
+pub const LOCKED: &str = "x-lightsmith-locked";
+
+/// POST /unlock, the lock screen's own call: only when this brain is the door.
+pub fn unlocks(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> bool {
+    req.method() == hyper::Method::POST && req.uri().path() == "/unlock" && ctx.brain.as_ref().is_some_and(lightsmith_brain::people::owns_the_door)
+}
+
+/// POST /unlock { who, code }: the owner's passcode or a person's own. The same gates as every other write.
+pub async fn unlock(ctx: &Ctx, req: Request<hyper::body::Incoming>) -> Response<Body> {
+    if let Some(no) = gates(ctx, &req, true) {
+        return no;
+    }
+    let bytes = match http_body_util::Limited::new(req.into_body(), 4096).collect().await {
+        Ok(b) => b.to_bytes(),
+        Err(_) => return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" })),
+    };
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    let text = |k: &str| body.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let (who, code) = (text("who"), text("code"));
+    let brain = ctx.brain.as_ref().expect("unlocks checked").twin();
+    // Checking a passcode is slow on purpose (scrypt), so it runs beside the front door.
+    beside(move || lightsmith_brain::people::unlock(&brain, if who.is_empty() { lightsmith_brain::people::MAIN } else { &who }, &code)).await
+}
+
+/// Runs a slow answer on a thread of its own, so every other request goes on meanwhile.
+async fn beside(f: impl FnOnce() -> lightsmith_brain::Reply + Send + 'static) -> Response<Body> {
+    match tokio::task::spawn_blocking(f).await {
+        Ok(r) => answer(r),
+        Err(_) => json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "That stopped before it finished. The details are in the log." })),
+    }
+}
+
+/// Routes that zip or unzip a whole home, wait for a picked file, check a passcode or ask the small brain.
+const SLOW: &[&str] = &["/api/backup/", "/api/checkins", "/api/users/switch", "/api/everyday/profiles"];
+
+fn slow(method: &str, path: &str) -> bool {
+    method == "POST" && SLOW.iter().any(|s| if s.ends_with('/') { path.starts_with(s) } else { path == *s })
 }
 
 /// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).
@@ -85,7 +139,7 @@ pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> R
     let brain = ctx.brain.as_ref().expect("events_route checked");
     let (first, rx) = brain.desk().events();
     let pipe = std::sync::Arc::new(std::sync::Mutex::new(Pipe::default()));
-    let writer = pipe.clone();
+    let (writer, writer_end) = (pipe.clone(), pipe.clone());
     std::thread::spawn(move || {
         let mut write = |frame: String| {
             let mut p = writer.lock().unwrap();
@@ -101,6 +155,12 @@ pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> R
             true
         };
         lightsmith_brain::agent::live::pump_events(first, rx, std::time::Duration::from_secs(20), &mut write);
+        // The brain ended it (someone else is in, or the lock closed): the window's connection ends and it asks again.
+        let mut p = writer_end.lock().unwrap();
+        p.done = true;
+        if let Some(w) = p.waker.take() {
+            w.wake();
+        }
     });
     Response::builder()
         .status(StatusCode::OK)
@@ -118,9 +178,11 @@ struct Pipe {
     waker: Option<std::task::Waker>,
     /// The window went (hyper dropped the body).
     gone: bool,
+    /// Nothing more comes: the body ends once the frames are out.
+    done: bool,
 }
 
-/// An events body that never ends by itself.
+/// An events body: it ends when the brain closes its side.
 struct SseBody(std::sync::Arc<std::sync::Mutex<Pipe>>);
 
 impl hyper::body::Body for SseBody {
@@ -130,6 +192,7 @@ impl hyper::body::Body for SseBody {
         let mut p = self.0.lock().unwrap();
         match p.frames.pop_front() {
             Some(b) => std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(b)))),
+            None if p.done => std::task::Poll::Ready(None),
             None => {
                 p.waker = Some(cx.waker().clone());
                 std::task::Poll::Pending
@@ -144,17 +207,14 @@ impl Drop for SseBody {
     }
 }
 
-/// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
-/// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
-/// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
-/// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
-    if local && !host_ok(ctx, &req) {
-        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+/// Node's front gates (src/server.js): the Host, the x-bob header, no other website's page and no form's body.
+fn gates(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> Option<Response<Body>> {
+    if local && !host_ok(ctx, req) {
+        return Some(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" })));
     }
-    let method = req.method().as_str().to_string();
+    let method = req.method().as_str();
     if method == "POST" && req.headers().get("x-bob").map(|v| v.as_bytes()) != Some(b"1") {
-        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
+        return Some(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" })));
     }
     // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain web
     // form can't send (JSON, plain bytes, audio or a picture: OK_TYPES).
@@ -164,12 +224,24 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
         let foreign = (!origin.is_empty() && origin != format!("http://{host}") && origin != format!("https://{host}"))
             || (!site.is_empty() && site != "same-origin" && site != "none");
         if foreign {
-            return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" }));
+            return Some(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" })));
         }
         if !ok_type(&h("content-type")) {
-            return json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" }));
+            return Some(json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" })));
         }
     }
+    None
+}
+
+/// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
+/// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
+/// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
+/// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+    if let Some(no) = gates(ctx, &req, local) {
+        return no;
+    }
+    let method = req.method().as_str().to_string();
     let mut call = lightsmith_brain::Call::get(&req.uri().to_string());
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
@@ -189,8 +261,11 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     }
     let brain = ctx.brain.as_ref().expect("rust_route checked");
     brain.activity(&call.method, &call.path);
-    let reply = (r.handle)(brain, &call);
-    answer(reply)
+    if slow(&call.method, &call.path) {
+        let (twin, handle) = (brain.twin(), r.handle);
+        return beside(move || handle(&twin, &call)).await;
+    }
+    answer((r.handle)(brain, &call))
 }
 
 /// A handler's answer as it goes out: JSON with send()'s headers, or raw bytes with their own type and headers.

@@ -440,10 +440,10 @@ impl Shop {
             return String::new();
         }
         let m = &self.inner.machine;
-        if let Some(v) = m.env("HF_TOKEN").filter(|v| !v.is_empty()) {
-            return js::trim(v).to_string();
-        }
         let data = PathBuf::from(js::string_or_empty(get(cfg, "dataDir")));
+        if let Some(v) = crate::secret_box::env_key(&data, m, "HF_TOKEN") {
+            return js::trim(&v).to_string();
+        }
         let b = crate::secret_box::open_box(&data, m, self.inner.outside.as_ref());
         js::trim(&crate::secret_box::saved_key(&data, &b, "HF_TOKEN")).to_string()
     }

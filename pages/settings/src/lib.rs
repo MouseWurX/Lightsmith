@@ -17,6 +17,7 @@ pub mod setup;
 use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Request, Serverless};
+use lightsmith_ui::people::{Lock, People};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
 use lightsmith_ui::tokens::Theme;
@@ -66,13 +67,13 @@ pub enum Call {
 }
 
 /// The settings that open a panel of their own rather than a form.
-pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library) }
+pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), People(People), Lock(Lock) }
 
 impl Panel {
-    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out) } }
-    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Library(p) => p.closed } }
-    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r) } }
-    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Library(p) => p.show(ctx) } }
+    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out), Panel::People(p) => std::mem::take(&mut p.out), Panel::Lock(p) => std::mem::take(&mut p.out) } }
+    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Library(p) => p.closed, Panel::People(p) => p.closed, Panel::Lock(p) => p.closed } }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r), Panel::People(p) => p.answer(what, r), Panel::Lock(p) => p.answer(what, r) } }
+    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Library(p) => p.show(ctx), Panel::People(p) => p.show(ctx), Panel::Lock(p) => p.show(ctx) } }
 }
 
 /// Why a setting's shown value is kept as you set it, instead of taken from a read that answers now.
@@ -308,7 +309,9 @@ impl Wiring {
                 }
             }
         }
-        let out = p.out().into_iter().map(Call::Panel).collect();
+        let mut out: Vec<Call> = p.out().into_iter().map(Call::Panel).collect();
+        // The passcode lock's switch shows what the brain kept, whether the passcode went in or the panel was closed.
+        if p.closed() && matches!(p, Panel::Lock(_)) { out.push(Call::Get { route: "/api/lock".into() }); }
         if p.closed() || self.go_to.is_some() { self.panel = None; }
         out
     }
@@ -351,7 +354,11 @@ impl Wiring {
     /// Turns the screen's edits and button presses into calls.
     pub fn drain(&mut self) -> Vec<Call> {
         let mut out = Vec::new();
-        for (k, v) in std::mem::take(&mut self.screen.changes) { if let Some(c) = self.save(&k, v, "") { out.push(c); } }
+        for (k, v) in std::mem::take(&mut self.screen.changes) {
+            // The passcode lock needs its passcode typed first, on or off.
+            if k == "lock.enabled" { self.panel = Some(Panel::Lock(Lock::open(v == json!(true)))); continue; }
+            if let Some(c) = self.save(&k, v, "") { out.push(c); }
+        }
         for k in std::mem::take(&mut self.screen.actions) { out.extend(self.action(&k)); }
         out
     }
@@ -360,7 +367,7 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
-        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), _ => None };
+        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), "action.people" => Some(Panel::People(People::open())), _ => None };
         if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
@@ -447,12 +454,22 @@ impl Wiring {
     pub fn on_action(&mut self, key: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
         let note = match &result {
             Err(e) => (Status::Bad, e.clone()),
-            Ok((st, body)) => match client::refusal(*st, body) { Some(w) => (Status::Bad, w), None => (Status::Ok, "Done.".into()) },
+            Ok((st, body)) => match client::refusal(*st, body) { Some(w) => (Status::Bad, w), None => (Status::Ok, done(body)) },
         };
         self.screen.notes.insert(key.into(), note);
         let r = self.route(key);
         if self.answers.contains_key(&r.get) { vec![Call::Get { route: r.get }] } else { vec![] }
     }
+}
+
+/// What an action that worked says. Check now tells what it found.
+fn done(body: &Value) -> String {
+    let Some(ran) = body.get("ran").filter(|r| r.is_object()) else { return "Done.".into() };
+    if ran["busy"] == json!(true) { return "A check-in is already running.".into(); }
+    let titles: Vec<&str> = ran["needs"].as_array().into_iter().flatten().filter_map(|n| n["title"].as_str()).collect();
+    let mut s = if titles.is_empty() { "Checked. Nothing needs your attention.".to_string() } else { format!("Needs your attention: {}.", titles.join("; ")) };
+    if let Some(n) = ran["ownNote"].as_str().filter(|n| !n.is_empty()) { s.push_str(&format!(" {n}")); }
+    s
 }
 
 /// The first-run setup and what it needs from the brain.

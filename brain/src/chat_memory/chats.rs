@@ -80,7 +80,7 @@ fn note_files(cfg: &Value) -> Vec<(&'static str, PathBuf)> {
 }
 
 fn session_dir(cfg: &Value) -> PathBuf {
-    Path::new(&js::string_or_empty(get(cfg, "dataDir"))).join("sessions")
+    crate::people::sessions_dir_of(cfg)
 }
 
 /// amnesia.js copyDir: the files (not folders) of one folder into another.
@@ -362,11 +362,7 @@ fn write_pins(b: &Brain, id: &str, list: &[Value]) {
         let _ = std::fs::remove_file(&f);
         return;
     }
-    let _ = std::fs::create_dir_all(sessions(b));
-    let tmp = PathBuf::from(format!("{}.tmp", f.display()));
-    if std::fs::write(&tmp, crate::saving::spaced(&Value::Array(list.to_vec()), 1)).is_ok() {
-        let _ = std::fs::rename(&tmp, &f);
-    }
+    let _ = crate::saving::save_file(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
 }
 
 fn session_now(b: &Brain, id: &str) -> Vec<Value> {

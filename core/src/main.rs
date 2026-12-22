@@ -188,6 +188,13 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         match lightsmith_brain::Home::from_env(&env) {
             Ok(home) => {
                 let mut b = lightsmith_brain::Brain::new(home);
+                // With no Node behind it, the passcode lock and the people on this computer are answered here, and a
+                // restore that waits goes in before anything reads a setting.
+                if brain.is_none() {
+                    lightsmith_brain::people::own_the_door(&b);
+                    lightsmith_brain::secret_box::make_if_none(&b.home.data_dir, &b.machine, b.outside.as_ref(), lightsmith_brain::js::now_ms());
+                    lightsmith_brain::backup::apply_waiting(&b, lightsmith_brain::js::now_ms());
+                }
                 b.agent_engine = opts.agent_engine;
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
@@ -269,6 +276,12 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     None => req,
                 };
                 let local = door.is_none();
+                if let Some(answer) = routes::lock_door(&ctx, &req, local) {
+                    return Ok(answer);
+                }
+                if local && routes::unlocks(&ctx, &req) {
+                    return Ok(routes::unlock(&ctx, req).await);
+                }
                 if local {
                     if let Some(r) = routes::find(&ctx, req.method().as_str(), req.uri().path()) {
                         if !routes::host_ok(&ctx, &req) {

@@ -568,7 +568,9 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
-    let cfg = load_full(home, m).0;
+    let mut cfg = load_full(home, m).0;
+    // The person who is in (Switch user): their chats, memory and e-mail account in place of the owner's.
+    crate::people::overlay(&mut cfg);
     // Lock my chats and memory: a chat or the memory file first saved while the lock is on is saved locked.
     crate::vault::note(&cfg);
     cfg
@@ -864,11 +866,11 @@ impl Settings {
 /// key itself is never read: a locked one counts as there.
 pub fn key_saved(cfg: &Value, m: &Machine, name: &str) -> bool {
     // An environment key wins when it is set at all, even to spaces (secret-box.js keyValue).
-    if let Some(v) = m.env(name).filter(|v| !v.is_empty()) {
-        return !trim(v).is_empty();
+    let data = Path::new(get(cfg, "dataDir").and_then(Value::as_str).unwrap_or(""));
+    if let Some(v) = crate::secret_box::env_key(data, m, name) {
+        return !trim(&v).is_empty();
     }
-    let file = Path::new(get(cfg, "dataDir").and_then(Value::as_str).unwrap_or("")).join("keys.json");
-    js::read_json(&file).and_then(|k| k.get(name).and_then(Value::as_str).map(|s| !trim(s).is_empty())).unwrap_or(false)
+    crate::secret_box::has_key(data, name)
 }
 
 // ---------------------------------------------------------------- item 234: kinds

@@ -1129,12 +1129,18 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
             if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
                 return Ok(Err(e));
             }
-            let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
+            let kept = crate::people::own_dir_of(&env.cfg).join("forgotten-memories.md");
             if let Some(d) = kept.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
             let line = format!("{} [forgotten: {}]\n", js::trim(gone), c.today);
-            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&kept).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+            // Scrambled when the memory it came from is; otherwise added to plainly, as Bob does (not one of the turn's
+            // changes, so Undo leaves the copy).
+            if crate::vault::vault_on(&env.cfg) || std::fs::read(&kept).is_ok_and(|b| crate::vault::is_sealed(&b)) {
+                let _ = crate::vault::append_text(&env.cfg, &kept, &line);
+            } else if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(&kept) {
+                let _ = std::io::Write::write_all(&mut h, line.as_bytes());
+            }
             return Ok(Ok(format!("Forgot this memory line: \"{}\". It's out of my memory now (a copy is kept in forgotten-memories.md in my own folder, in case {who} wants it back).", fact_text(gone))));
         }
         if matches.is_empty() {

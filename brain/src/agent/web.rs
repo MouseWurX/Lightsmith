@@ -1112,11 +1112,11 @@ pub fn no_keys() -> KeyFn {
 /// The brain's keys as secret-box.js keyValue reads them: the environment's first, else the one saved in Settings
 /// (keys.json, opened with the locked box). Read only when a backup search service is asked.
 pub fn brain_keys(b: &crate::Brain) -> KeyFn {
-    let env = b.machine.env.clone();
+    let m = b.machine.clone();
     let data = b.home.data_dir.clone();
     let bx = b.locked_box();
-    Arc::new(move |name: &str| match env.get(name).filter(|v| !v.is_empty()) {
-        Some(v) => v.clone(),
+    Arc::new(move |name: &str| match crate::secret_box::env_key(&data, &m, name) {
+        Some(v) => v,
         None => crate::secret_box::saved_key(&data, &bx, name),
     })
 }

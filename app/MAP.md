@@ -13,4 +13,5 @@ Lightsmith's main window (the `lightsmith` binary).
 | `src/main.rs` `App::shown` (in `ui`) | Tells a page that comes back to the front (`Page::on_front`) |
 | `src/main.rs` `apply_rail_changes` | Plugin pages added to or removed from the rail |
 | `src/main.rs` `outside` | Open, reveal, copy, pick file or folder for the brain |
+| `src/door.rs` | The lock screen over the whole window, Switch user in the rail, and the look that notices the lock closing by itself. `App::start_over` (main.rs) makes every page new when someone else is in. |
 | `src/host.rs` | Finds a running brain or starts and stops it: bob-core `--window` (the Rust brain; no Node); restarts the app on the brain's `restart`; answers its tagged stdout lines; sets the no-data-out switches (`../brain/src/no_data_out.rs`) |

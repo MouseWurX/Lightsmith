@@ -52,6 +52,8 @@ fn core(root: &Path, args: &[&str]) -> Command {
         .env("LOCALAPPDATA", root.join("localappdata"))
         .env("XDG_CONFIG_HOME", root.join("xdg-config"))
         .env("XDG_DATA_HOME", root.join("xdg-data"))
+        // No key keeper of the real computer (its Keychain, Secret Service) is asked for anything.
+        .env("BOB_TEST", "1")
         .env("BOB_APP_DIR", root.join("app"));
     c
 }
@@ -150,6 +152,106 @@ fn on_a_fresh_computer_the_window_is_asked_where_the_home_goes() {
     assert_eq!(noted["agentDir"], json!(suggested.to_string_lossy()));
     assert!(suggested.join("config.json").is_file());
     drop(stdin);
+    drop(kid);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// One request with the window's headers and cookie: (status, body, the bob_lock cookie it set).
+fn ask(port: u16, method: &str, path: &str, body: Option<Value>, cookie: &str) -> (u16, Value, String) {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    let b = body.map(|b| b.to_string()).unwrap_or_default();
+    write!(s, "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\nContent-Type: application/json\r\nCookie: bob_lock={cookie}\r\nContent-Length: {}\r\n\r\n{b}", b.len()).unwrap();
+    let mut raw = String::new();
+    let _ = s.read_to_string(&mut raw);
+    let code = raw.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or_default();
+    let set = head.lines().find_map(|l| l.to_ascii_lowercase().starts_with("set-cookie: bob_lock=").then(|| l["set-cookie: bob_lock=".len()..].split(';').next().unwrap_or("").to_string())).unwrap_or_default();
+    (code, serde_json::from_str(body).unwrap_or(Value::Null), set)
+}
+
+/// The passcode lock, two people and a waiting restore, through the real door with no Node behind it.
+#[test]
+fn the_lock_and_the_people_stand_in_front_of_every_route() {
+    let root = std::env::temp_dir().join(format!("bob-core-people-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let h = home(&root, 0);
+    let inn = h.join("inn");
+    std::fs::create_dir_all(inn.join("bob/sessions")).unwrap();
+    std::fs::write(inn.join("bob/sessions/main.json"), json!([{ "role": "user", "content": "the owner's own words" }]).to_string()).unwrap();
+    // A restore that waits goes in before anything is read.
+    let waiting = inn.join("restore-waiting");
+    std::fs::create_dir_all(waiting.join("inn/bob")).unwrap();
+    std::fs::write(waiting.join("inn/bob/settings.json"), json!({ "profilesOn": true }).to_string()).unwrap();
+    std::fs::write(waiting.join("plan.json"), json!({ "from": "x.zip", "parts": ["settings"], "files": 1 }).to_string()).unwrap();
+    let port = free_port();
+    let mut c = core(&root, &["--listen", &port.to_string(), "--brain", "none", "--rust", "all", "--home", &h.to_string_lossy()]);
+    c.env("BOB_CONFIG", h.join("config.json"));
+    let mut kid = Kid(c.spawn().unwrap());
+    let mut line = String::new();
+    BufReader::new(kid.0.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
+    let post = |path: &str, body: Value, cookie: &str| ask(port, "POST", path, Some(body), cookie);
+    let get = |path: &str, cookie: &str| ask(port, "GET", path, None, cookie);
+
+    let (_, v, _) = get("/api/everyday/profiles", "");
+    assert!(!waiting.exists());
+    assert_eq!(v["on"], true, "the restored settings are in use: {v}");
+    let (code, v, _) = post("/api/everyday/profiles", json!({ "add": "Sam", "passcode": "open-sesame" }), "");
+    assert_eq!(code, 200, "{v}");
+    let sam = v["list"][0]["id"].as_str().unwrap().to_string();
+    let (code, v, owner) = post("/api/lock", json!({ "enabled": true, "newPasscode": "owner-code-1" }), "");
+    assert_eq!((code, owner.is_empty()), (200, false), "turning it on lets this window stay in: {v}");
+
+    // No cookie: nothing but the way in.
+    for path in ["/api/chats", "/api/settings", "/api/history", "/api/events", "/api/core/config", "/api/no-such-thing"] {
+        let (code, v, _) = get(path, "");
+        assert_eq!((code, v["locked"].as_bool()), (401, Some(true)), "{path}: {v}");
+    }
+    assert_eq!(get("/api/core/health", "").0, 200);
+    assert_eq!(get("/api/lock/state", "").1["people"][0]["name"], "Sam");
+    assert_eq!(get("/api/chats", &owner).0, 200);
+    let (code, v, none) = post("/unlock", json!({ "who": "main", "code": "not it" }), "");
+    assert_eq!((code, none.as_str()), (401, ""), "{v}");
+
+    // The owner's events stream ends when Sam signs in, and the owner's cookie is no good any more.
+    let mut events = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    events.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    write!(events, "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nCookie: bob_lock={owner}\r\n\r\n").unwrap();
+    let mut first = [0u8; 12];
+    events.read_exact(&mut first).unwrap();
+    assert_eq!(&first, b"HTTP/1.1 200");
+    let (code, v, cookie) = post("/unlock", json!({ "who": sam, "code": "open-sesame" }), "");
+    assert_eq!(code, 200, "{v}");
+    let mut rest = Vec::new();
+    // Chunked, on a connection that stays open: the stream has ended when its last chunk comes.
+    let mut buf = [0u8; 4096];
+    while !rest.ends_with(b"0\r\n\r\n") {
+        let n = events.read(&mut buf).expect("the stream ends");
+        if n == 0 {
+            break;
+        }
+        rest.extend_from_slice(&buf[..n]);
+    }
+    assert_eq!(get("/api/chats", &owner).0, 401);
+    let (code, v, _) = get("/api/history", &cookie);
+    assert_eq!(code, 200);
+    assert!(!v.to_string().contains("the owner's own words"), "{v}");
+    let (code, v, _) = post("/api/backup/now", json!({}), &cookie);
+    assert!(code == 200 && v["error"].as_str().unwrap_or("").starts_with("Only the owner"), "{v}");
+
+    // Back to the owner is through the lock.
+    assert_eq!(post("/api/users/switch", json!({ "who": "main" }), &cookie).1["lock"], true);
+    assert_eq!(get("/api/history", &cookie).0, 401);
+    let (code, _, cookie) = post("/unlock", json!({ "who": "main", "code": "owner-code-1" }), "");
+    assert_eq!(code, 200);
+    assert!(get("/api/history", &cookie).1.to_string().contains("the owner's own words"));
+
+    // The same gates as every other write: no x-bob header, no unlock.
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(s, "POST /unlock HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
+    let mut raw = String::new();
+    let _ = s.read_to_string(&mut raw);
+    assert!(raw.starts_with("HTTP/1.1 403"), "{raw}");
     drop(kid);
     let _ = std::fs::remove_dir_all(&root);
 }

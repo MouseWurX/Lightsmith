@@ -7,15 +7,15 @@
 //   file      ~/.config/bob/secret-box-<id>.key, a key file only this account can read
 // The box's id is the first 16 hex digits of SHA-256 of the data folder's full path.
 //
-// Lightsmith only opens the box; it never makes one (Node makes it at its first start, and a second key made here
-// would lock Node out), so a Bob with no secret-box.json reads every sealed value as empty, as Node's new box does.
+// With no Node behind bob-core, a home with no secret-box.json gets its box here (`make_if_none`), the way Node makes
+// one at its first start, so its keys and passcodes can be saved locked. A box that is there is only ever opened: a
+// second key would lock out everything saved with the first. With Node behind, the box is Node's to make.
 // Under a test (BOB_TEST=1) Node keeps its box key in memory only, so nothing sealed on disk opens: Rust does the same.
 // The key keepers are asked through `Outside`, so tests pass a fake; nothing here prints or logs a key or a secret.
 //
 // The passcode lock's key (lock.js, vault.js) is here too: the data key that "Lock my chats and memory" scrambles
 // chats and memory with is kept in config.json wrapped by scrypt(passcode). `unwrap_key` opens it from a typed
-// passcode and `unseal` opens a scrambled file with it. Rust doesn't answer while the passcode lock is on
-// (`Brain::may_answer`), so nothing calls them yet; they are ready for the lock's routes at the cut-over.
+// passcode and `unseal` opens a scrambled file with it (safety_routes.rs, people.rs).
 
 use crate::crypto::{base64_decode, gcm_open, gcm_seal, hex_decode, scrypt};
 use crate::outside::Outside;
@@ -153,7 +153,7 @@ fn keepers_for(m: &Machine) -> &'static [&'static str] {
     }
 }
 
-/// secret-box.js openBox for a Bob whose box exists (Lightsmith never makes one): the key from the keeper that
+/// secret-box.js openBox for a home whose box exists: the key from the keeper that
 /// secret-box.json names, or a stuck box when that keeper isn't here or hands nothing back.
 pub fn open_box(data_dir: &Path, m: &Machine, out: &dyn Outside) -> LockedBox {
     let saved = std::fs::read(data_dir.join("secret-box.json")).ok().and_then(|b| {
@@ -170,6 +170,71 @@ pub fn open_box(data_dir: &Path, m: &Machine, out: &dyn Outside) -> LockedBox {
         Some(key) => LockedBox { key: Some(key), how, stuck: false },
         None => LockedBox::closed(&how, true),
     }
+}
+
+/// Hands the box key to one keeper and gives what secret-box.json keeps for it. None when the keeper isn't here. The key
+/// must come back the same, so nothing is ever locked with a key that can't be had again.
+fn wrap_with(how: &str, key: &[u8; 32], id: &str, m: &Machine, out: &dyn Outside) -> Option<Value> {
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    let kept = match how {
+        "dpapi" => {
+            let head = "Add-Type -AssemblyName System.Security; $e=[Text.Encoding]::UTF8.GetBytes('bob secret box'); $b=[Convert]::FromBase64String([Console]::In.ReadLine());";
+            let script = format!("{head} [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($b,$e,'CurrentUser'))");
+            let args: Vec<String> = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script].iter().map(|s| s.to_string()).collect();
+            let got = out.run_input("powershell.exe", &args, format!("{}\n", crate::refs::base64(key)).as_bytes(), KEEPER_TIMEOUT)?;
+            got.trim().to_string()
+        }
+        // `security -i` reads the command from its input, so the key never shows in the list of running programs.
+        "keychain" => {
+            out.run_input("/usr/bin/security", &["-i".into()], format!("add-generic-password -U -s \"{SERVICE}\" -a \"{id}\" -l \"{SERVICE}\" -w \"{hex}\"\n").as_bytes(), KEEPER_TIMEOUT)?;
+            how.to_string()
+        }
+        "libsecret" => {
+            let args: Vec<String> = ["store", &format!("--label={SERVICE}"), "service", "bob-secret-box", "account", id].iter().map(|s| s.to_string()).collect();
+            out.run_input("secret-tool", &args, hex.as_bytes(), KEEPER_TIMEOUT)?;
+            how.to_string()
+        }
+        "file" => {
+            let f = m.home_dir.join(".config").join("bob").join(format!("secret-box-{id}.key"));
+            std::fs::create_dir_all(f.parent()?).ok()?;
+            private_file(&f, &format!("{hex}\n")).ok()?;
+            how.to_string()
+        }
+        _ => return None,
+    };
+    let kept = Value::String(kept);
+    (unwrap_with(how, &kept, id, m, out).as_ref() == Some(key)).then_some(kept)
+}
+
+/// Writes a file only this account can read, from its first byte.
+fn private_file(f: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.create(true).write(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut h = o.open(f)?;
+    #[cfg(unix)]
+    h.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    h.write_all(text.as_bytes())?;
+    h.sync_all()
+}
+
+/// secret-box.js openBox, the first time: a new key, handed to the best key keeper this computer has, and named in
+/// secret-box.json. Nothing happens when that file is there in any shape. Whether a box was made.
+pub fn make_if_none(data_dir: &Path, m: &Machine, out: &dyn Outside, now: f64) -> bool {
+    let file = data_dir.join("secret-box.json");
+    if file.exists() || std::fs::create_dir_all(data_dir).is_err() {
+        return false;
+    }
+    let Ok(key) = <[u8; 32]>::try_from(crate::vault::random_bytes(32)) else { return false };
+    let id = box_id(data_dir);
+    keepers_for(m).iter().any(|how| {
+        let Some(kept) = wrap_with(how, &key, &id, m, out) else { return false };
+        let v = serde_json::json!({ "v": 1, "how": how, "kept": kept, "made": js::iso_time(now) });
+        let part = data_dir.join("secret-box.json.part");
+        private_file(&part, &crate::saving::spaced(&v, 1)).and_then(|_| std::fs::rename(&part, &file)).is_ok()
+    })
 }
 
 /// The box as `Brain` keeps it: opened once, and again only when secret-box.json changes (Node opens it at start and
@@ -190,6 +255,13 @@ impl BoxCache {
         *g = Some((now, b.clone()));
         b
     }
+
+    /// An open box for a test, without this computer's key keeper.
+    #[cfg(test)]
+    pub fn put(&self, data_dir: &Path, b: LockedBox) {
+        let now = std::fs::read(data_dir.join("secret-box.json")).unwrap_or_default();
+        *self.0.lock().unwrap() = Some((now, std::sync::Arc::new(b)));
+    }
 }
 
 // ---------------------------------------------------------------- keys saved in Settings (keys.json)
@@ -199,13 +271,27 @@ pub fn key_name_ok(k: &str) -> bool {
     (3..=64).contains(&k.len()) && k.starts_with(|c: char| c.is_ascii_uppercase()) && k.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
 }
 
-/// secret-box.js loadKeys: keys.json as an object (a byte-order mark dropped), or empty.
+/// secret-box.js loadKeys: keys.json as an object (a byte-order mark dropped), or empty. While a person other than the
+/// owner is in (people.rs), it is their own keys.json.
 pub fn load_keys(data_dir: &Path) -> Map<String, Value> {
+    match crate::people::current(data_dir) {
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    }
+}
+
+/// The owner's keys, whoever is in.
+fn owner_keys(data_dir: &Path) -> Map<String, Value> {
     let t = std::fs::read(data_dir.join("keys.json")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     match serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(&t)) {
         Ok(Value::Object(o)) => o,
         _ => Map::new(),
     }
+}
+
+/// secret-box.js forUser: the person whose key store holds this name now, or None for the owner's.
+fn holder(data_dir: &Path, name: &str) -> Option<crate::people::Who> {
+    crate::people::current(data_dir).filter(|_| !crate::people::OWNER_KEYS.contains(&name))
 }
 
 /// secret-box.js keyNames: the names saved, sorted.
@@ -215,12 +301,36 @@ pub fn key_names(data_dir: &Path) -> Vec<String> {
     v
 }
 
-/// secret-box.js savedKey: a key saved in Settings, opened ("" when it isn't there or the box can't open it).
+/// secret-box.js savedKey: a key saved in Settings, opened ("" when it isn't there or the box can't open it). While a
+/// person is in, only their own; BOB_EMAIL_PASSWORD is then the app password of their own account.
 pub fn saved_key(data_dir: &Path, b: &LockedBox, name: &str) -> String {
-    match load_keys(data_dir).get(name) {
+    let keys = match holder(data_dir, name) {
+        Some(w) if name == "BOB_EMAIL_PASSWORD" => return crate::people::email_password_of(&w, b),
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    };
+    match keys.get(name) {
         Some(Value::String(v)) => b.open(v),
         _ => String::new(),
     }
+}
+
+/// Whether a key is saved under this name, without opening it (a locked one counts).
+pub fn has_key(data_dir: &Path, name: &str) -> bool {
+    let keys = match holder(data_dir, name) {
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    };
+    keys.get(name).and_then(Value::as_str).is_some_and(|s| !js::trim(s).is_empty())
+}
+
+/// secret-box.js keyValue's first half: the key in the computer's environment, which is the owner's. While a person is
+/// in it counts for nothing, except for the names that stay the owner's.
+pub fn env_key(data_dir: &Path, m: &Machine, name: &str) -> Option<String> {
+    if holder(data_dir, name).is_some() {
+        return None;
+    }
+    m.env(name).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 /// The words Node gives a keeper (secret-box.js KEEPERS' labels), for "can't open his locked secrets (...)".
@@ -254,8 +364,7 @@ pub enum KeyNotSaved {
     BadName,
     /// Locked secrets are on and the box is there but can't be opened (BoxStuck): Node's words.
     Stuck(String),
-    /// Locked secrets are on and this home has no box yet. Node makes one here; making a box (a new key handed to the
-    /// computer's key keeper) is not ported yet.
+    /// Locked secrets are on and this home has no box: no key keeper took one (`make_if_none`).
     NoBox,
     /// The file couldn't be written.
     Io(String),
@@ -319,7 +428,13 @@ pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value
     if !key_name_ok(name) {
         return Err(KeyNotSaved::BadName);
     }
-    let mut all = load_keys(data_dir);
+    if let Some(w) = crate::people::current(data_dir) {
+        if crate::people::OWNER_KEYS.contains(&name) {
+            return Err(KeyNotSaved::Io("Only the owner can change that one.".into()));
+        }
+        return crate::people::save_person_key(&w, b, name, value).map_err(KeyNotSaved::Io);
+    }
+    let mut all = owner_keys(data_dir);
     let v = crate::js::trim(value);
     if v.is_empty() {
         all.shift_remove(name);
@@ -447,6 +562,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn a_home_with_no_box_gets_one_and_a_box_there_is_left_alone() {
+        struct Nobody;
+        impl Outside for Nobody {
+            fn run(&self, _: &str, _: &[String], _: Duration) -> Option<String> {
+                None
+            }
+            fn get(&self, _: &str, _: &[(String, String)]) -> Result<crate::outside::WebReply, String> {
+                Err("offline".into())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("ls-new-box-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut m = Machine::test();
+        assert!(!make_if_none(&dir.join("inn/bob"), &m, &Nobody, 0.0), "under a test the computer's keepers are left alone");
+        m.env.remove("BOB_TEST");
+        m.home_dir = dir.join("user");
+        let data = dir.join("inn/bob");
+        // No key keeper answers here, so the key goes in a file only this account can read.
+        assert!(make_if_none(&data, &m, &Nobody, 1_772_445_600_000.0));
+        let said = std::fs::read_to_string(data.join("secret-box.json")).unwrap();
+        assert!(said.contains("\"how\": \"file\"") && !said.contains(std::fs::read_to_string(m.home_dir.join(format!(".config/bob/secret-box-{}.key", box_id(&data)))).unwrap().trim()), "{said}");
+        let b = open_box(&data, &m, &Nobody);
+        assert!(b.ready());
+        assert_eq!(b.open(&b.seal("a passcode").unwrap()), "a passcode");
+        assert!(!make_if_none(&data, &m, &Nobody, 0.0), "never a second key");
+        assert_eq!(std::fs::read_to_string(data.join("secret-box.json")).unwrap(), said);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let f = m.home_dir.join(format!(".config/bob/secret-box-{}.key", box_id(&data)));
+            assert_eq!(std::fs::metadata(f).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

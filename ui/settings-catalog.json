@@ -516,6 +516,17 @@
       "was": "Scheduled check-ins"
     },
     {
+      "key": "action.checkinNow",
+      "section": "agent",
+      "advanced": false,
+      "label": "Check in now",
+      "description": "Runs a check-in now and shows what needs your attention.",
+      "type": "action",
+      "default": null,
+      "was": "Check now",
+      "action": "Check now"
+    },
+    {
       "key": "checkins.how",
       "section": "agent",
       "advanced": true,
@@ -4750,6 +4761,16 @@
       "store": "config.json",
       "was": "Lock my chats and memory",
       "parent": "lock.enabled"
+    },
+    {
+      "key": "action.people",
+      "section": "data",
+      "advanced": false,
+      "label": "People",
+      "description": "Lets several people share this computer, each with their own chats, memory, email account and keys.",
+      "type": "action",
+      "default": null,
+      "was": "Users"
     },
     {
       "key": "lock.idleMinutes",

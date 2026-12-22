@@ -117,10 +117,11 @@ pub fn encode_uri_component(s: &str) -> String {
 
 /// secret-box.js keyValue: the environment's key when it is set at all, else the one saved in Settings.
 pub fn key_value(b: &Brain, cfg: &Value, name: &str) -> String {
-    if let Some(v) = b.machine.env(name).filter(|v| !v.is_empty()) {
-        return v.to_string();
+    let data = std::path::PathBuf::from(js::string_or_empty(get(cfg, "dataDir")));
+    if let Some(v) = crate::secret_box::env_key(&data, &b.machine, name) {
+        return v;
     }
-    crate::secret_box::saved_key(std::path::Path::new(&js::string_or_empty(get(cfg, "dataDir"))), &b.locked_box(), name)
+    crate::secret_box::saved_key(&data, &b.locked_box(), name)
 }
 
 fn bearer(token: &str) -> Vec<(String, String)> {

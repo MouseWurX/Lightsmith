@@ -12,13 +12,14 @@ use serde_json::{json, Value};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request { pub what: String, pub method: &'static str, pub route: String, pub body: Value, pub privacy_ok: String }
 
-fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null, privacy_ok: String::new() } }
-fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body, privacy_ok: String::new() } }
+pub(crate) fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null, privacy_ok: String::new() } }
+pub(crate) fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body, privacy_ok: String::new() } }
 
 /// The brain's reason when it says no: its `error`, or the status.
 pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
     match r {
         Err(e) => Some(e.clone()),
+        Ok((200, b)) if b.get("cancelled") == Some(&json!(true)) => None,
         Ok((st, b)) if *st >= 400 || b.get("ok") == Some(&json!(false)) => {
             let problems: Vec<&str> = b["problems"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             Some(b["error"].as_str().or(b["why"].as_str()).map(str::to_string).or_else(|| (!problems.is_empty()).then(|| problems.join(" "))).unwrap_or_else(|| format!("the brain answered {}", st)))
@@ -28,7 +29,7 @@ pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
 }
 
 fn file_name(p: &str) -> &str { p.rsplit(['/', '\\']).next().unwrap_or(p) }
-fn st(v: &Value, k: &str) -> String { match v.get(k) { Some(Value::String(s)) => s.clone(), Some(Value::Number(n)) => n.to_string(), _ => String::new() } }
+pub(crate) fn st(v: &Value, k: &str) -> String { match v.get(k) { Some(Value::String(s)) => s.clone(), Some(Value::Number(n)) => n.to_string(), _ => String::new() } }
 
 /// A brain time (milliseconds, or an ISO string in UTC) in milliseconds.
 pub fn ms_of(v: &Value) -> Option<f64> {
@@ -57,17 +58,17 @@ pub fn ago(v: &Value, now_ms: f64) -> String {
 }
 
 /// One line of feedback: green when done, red when refused, muted otherwise.
-fn say(ui: &mut Ui, s: Status, text: &str) {
+pub(crate) fn say(ui: &mut Ui, s: Status, text: &str) {
     if text.is_empty() { return; }
     let t = theme(ui);
     let c = match s { Status::Ok => t.success, Status::Bad => t.danger, Status::Warn => t.warning, _ => t.muted };
     ui.label(RichText::new(text).size(SMALL).color(c));
 }
 
-fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
+pub(crate) fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
 
 /// The dialog every panel sits in. Returns true when it should close.
-fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
+pub(crate) fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
     let t = crate::theme_of(ctx);
     let height = (ctx.content_rect().height() - 160.0).max(240.0);
     let mut close = false;
@@ -85,7 +86,7 @@ fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)
     close || r.should_close()
 }
 
-fn row(ui: &mut Ui, label: &str, help: &str, control: impl FnOnce(&mut Ui)) {
+pub(crate) fn row(ui: &mut Ui, label: &str, help: &str, control: impl FnOnce(&mut Ui)) {
     let t = theme(ui);
     ui.horizontal(|ui| {
         let right = 260.0_f32.min(ui.available_width() * 0.5);
@@ -171,6 +172,7 @@ impl Backup {
                 None => {
                     let keys = body["keys"].as_u64().unwrap_or(0);
                     self.save_note = (Status::Ok, format!("Saved {} ({} files{}).", file_name(&st(&body, "file")), st(&body, "files"), if keys > 0 { format!(", {} keys locked", keys) } else { String::new() }));
+                    if body["lockedChats"] == json!(true) { self.save_note = (Status::Warn, format!("{} Encrypted chats and memory stay encrypted in it: they open only on this computer, with your passcode. To move them, turn off Encrypt chats and memory first, then back up.", self.save_note.1)); }
                     self.pass.clear(); self.pass2.clear();
                 }
             },
@@ -794,6 +796,8 @@ mod tests {
         let mut b = Backup::open();
         b.out.clear();
         b.answer("view", Ok((200, json!({ "parts": [] }))));
+        b.answer("pick", Ok((200, json!({ "ok": false, "cancelled": true }))));
+        assert!(b.pick.is_none() && b.restore_note.1.is_empty(), "cancelling the picker isn't an error");
         b.answer("pick", Ok((200, json!({ "file": "/x/b.zip", "parts": ["chats", "notes"], "counts": { "chats": 4, "notes": 1 }, "keys": true }))));
         b.rparts.retain(|p| p == "chats");
         b.rkeys = true;

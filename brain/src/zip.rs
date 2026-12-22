@@ -262,6 +262,8 @@ pub struct ZipIn {
     pub dir: bool,
     pub size: u64,
     pub mtime: f64,
+    /// Bytes to put in instead of the file's own (a backup's list, or a file with its secrets blanked).
+    pub data: Option<Vec<u8>>,
 }
 
 fn mtime_ms(m: &std::fs::Metadata) -> f64 {
@@ -285,13 +287,13 @@ pub fn collect(paths: &[PathBuf], base: &Path, skip: &dyn Fn(&Path) -> bool) -> 
             let mut kids: Vec<String> = std::fs::read_dir(abs).map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
             kids.sort();
             if kids.is_empty() {
-                out.push(ZipIn { abs: abs.to_path_buf(), name: format!("{rel}/"), dir: true, size: 0, mtime: mtime_ms(&st) });
+                out.push(ZipIn { abs: abs.to_path_buf(), name: format!("{rel}/"), dir: true, size: 0, mtime: mtime_ms(&st), data: None });
             }
             for k in kids {
                 walk(&abs.join(k), base, skip, out);
             }
         } else if st.is_file() {
-            out.push(ZipIn { abs: abs.to_path_buf(), name: rel, dir: false, size: st.len(), mtime: mtime_ms(&st) });
+            out.push(ZipIn { abs: abs.to_path_buf(), name: rel, dir: false, size: st.len(), mtime: mtime_ms(&st), data: None });
         }
     }
     let mut out = Vec::new();
@@ -332,7 +334,11 @@ pub fn write_zip(zip: &Path, entries: &[ZipIn], offset_min: &dyn Fn(i64) -> i64)
         let mut central: Vec<u8> = Vec::new();
         for e in entries {
             let nb = e.name.as_bytes();
-            let raw = if e.dir { Vec::new() } else { std::fs::read(&e.abs).map_err(|x| x.to_string())? };
+            let raw = match &e.data {
+                Some(d) => d.clone(),
+                None if e.dir => Vec::new(),
+                None => std::fs::read(&e.abs).map_err(|x| x.to_string())?,
+            };
             let crc = if e.dir { 0 } else { crc32(&raw) };
             let (mut data, mut method) = (raw.clone(), 0u16);
             if !e.dir && raw.len() > 64 {

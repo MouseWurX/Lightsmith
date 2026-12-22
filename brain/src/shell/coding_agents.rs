@@ -852,6 +852,14 @@ impl Agents {
         true
     }
 
+    /// Every running agent is stopped.
+    pub fn stop_every(&self) {
+        let ids: Vec<String> = self.st.lock().unwrap().runs.keys().cloned().collect();
+        for id in ids {
+            self.stop(&id);
+        }
+    }
+
     /// pass: one agent's work to another, with your note.
     pub fn pass(self: &Arc<Self>, from: &str, to: &str, note: &str) -> Result<(), String> {
         let (f, t) = {
@@ -1118,20 +1126,24 @@ fn registry() -> &'static Mutex<HashMap<PathBuf, Arc<Agents>>> {
     R.get_or_init(Default::default)
 }
 
-/// This home's agents, made on first use (the real programs).
+/// The agents of whoever is in at this home (each person has a list and accounts of their own), made on first use
+/// (the real programs).
 pub fn for_brain(b: &Brain) -> Arc<Agents> {
     let mut r = registry().lock().unwrap();
-    r.entry(b.home.data_dir.clone())
+    let own = crate::people::own_dir(&b.home.data_dir);
+    r.entry(own.clone())
         .or_insert_with(|| {
             let (home, machine, desk) = (b.home.clone(), b.machine.clone(), b.agent.clone());
+            let data = b.home.data_dir.clone();
             let os = machine.os();
             Agents::new(
-                b.home.data_dir.clone(),
+                own.clone(),
                 b.machine.clone(),
                 Arc::new(Real { os }),
                 Box::new(move || crate::config::load(&home, &machine)),
                 Box::new(move |ev| {
-                    if let Some(d) = desk.get() {
+                    // Someone else's agents work on, but only their own windows hear of them.
+                    if let Some(d) = desk.get().filter(|_| crate::people::own_dir(&data) == own) {
                         d.broadcast(ev);
                     }
                 }),
@@ -1140,9 +1152,17 @@ pub fn for_brain(b: &Brain) -> Arc<Agents> {
         .clone()
 }
 
+/// A person's agents are stopped and forgotten (Guest signed out, or the person was removed).
+pub fn forget(dir: &Path) {
+    let gone = registry().lock().unwrap().remove(dir);
+    if let Some(a) = gone {
+        a.stop_every();
+    }
+}
+
 /// This home's agents if they were made (GET /api/coding-agents shows them then).
 pub fn running(b: &Brain) -> Option<Arc<Agents>> {
-    registry().lock().unwrap().get(&b.home.data_dir).cloned()
+    registry().lock().unwrap().get(&crate::people::own_dir(&b.home.data_dir)).cloned()
 }
 
 /// Puts a test's list in place for a home.
@@ -1160,6 +1180,9 @@ pub fn route(b: &Brain, c: &Call) -> Reply {
     let body = c.body.clone().unwrap_or(json!({}));
     let p = c.path.as_str();
     if p == "/api/coding-agents/hook" {
+        // Claude Code's hooks were set up by one person; their key finds that person's list, whoever is in now.
+        let owner = registry().lock().unwrap().get(&b.home.data_dir).cloned();
+        let agents = owner.filter(|o| o.hook_ok(&c.hook_key)).unwrap_or(agents);
         // Programs on this computer, not pages: a page's origin is refused, and the key is Claude Code's own.
         if !c.local || !c.origin.is_empty() || !agents.hook_ok(&c.hook_key) {
             return Reply::bytes(403, "text/plain", vec![]);

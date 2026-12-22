@@ -8,6 +8,7 @@
 //   LIGHTSMITH_CUBE=1 shows the brain cube at the top of the rail (off by default; drawn on the CPU, about 9% of one
 //   core while writing and nothing at rest in our cloud test, unproven on home computers as we have yet to test).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod door;
 mod host;
 
 use egui::{CentralPanel, CornerRadius, Frame, Margin, Panel, RichText, Sense, Vec2};
@@ -79,6 +80,7 @@ struct App {
     find: Find,
     /// The brain asked for a restart: open again after closing.
     restart: bool,
+    door: door::Door,
 }
 
 impl App {
@@ -103,7 +105,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false };
+            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false, door: door::Door::default() };
         if listen_now { app.listen(); }
         app
     }
@@ -194,7 +196,7 @@ impl App {
             match ev.get("type").and_then(|t| t.as_str()) {
                 // The pages hear these too (to read again after a gap).
                 Some("quick-lost") => self.online = false,
-                Some("quick-connected") => { self.online = true; self.trouble = None; }
+                Some("quick-connected") => { self.online = true; self.trouble = None; door::look(&self.cx); }
                 // A reminder that came due comes to the front, wherever you are in the app (quiet hours: urgent only;
                 // the chat shows every one).
                 Some("reminder") => {
@@ -213,6 +215,10 @@ impl App {
             // Find anything's file results (Instant file search), for the query in the tag.
             if r.page == "find" {
                 if let Ok(v) = &r.result { self.find.set_files(&r.tag, v); }
+                continue;
+            }
+            if r.page == door::ID {
+                if self.door.answer(&r.tag, r.result, &self.cx) { self.start_over(); }
                 continue;
             }
             if r.page == "app" {
@@ -291,6 +297,14 @@ impl App {
         Panel::bottom("rail-foot").resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
             for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            if let Some(name) = self.door.entry() {
+                let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ICON + 2.0 * SPACE[1]), Sense::click());
+                if r.hovered() { ui.painter().rect_filled(rect, CornerRadius::same(RADIUS_CONTROL), t.surface2.gamma_multiply(0.6)); }
+                let ic = egui::Rect::from_min_size(rect.min + Vec2::new(SPACE[2], SPACE[1]), Vec2::splat(ICON));
+                if let Some(img) = icon(ui.ctx(), self.door.entry_icon(), ICON, t.muted) { img.paint_at(ui, ic); }
+                ui.painter().with_clip_rect(rect).text(egui::pos2(ic.max.x + SPACE[2], rect.center().y), egui::Align2::LEFT_CENTER, &name, egui::FontId::proportional(BODY), t.muted);
+                if r.on_hover_text(self.door.entry_help()).clicked() { self.door.press(); }
+            }
             ui.add_space(SPACE[2]);
             let (word, s) = if self.online { ("Brain connected", Status::Ok) } else if self.host.owns_brain() && self.trouble.is_none() { ("Brain starting", Status::Busy) } else { ("Brain not connected", Status::Warn) };
             badge(ui, s, word);
@@ -306,6 +320,24 @@ impl App {
 }
 
 impl App {
+    /// Someone else is in, or the passcode lock closed or opened: every page starts new, so nothing of the one before
+    /// stays on the screen, and answers still on their way to the old pages are dropped.
+    fn start_over(&mut self) {
+        let c = self.ctx.clone();
+        let (mut cx, replies) = Ctx::new(self.cx.brain.clone(), move || c.request_repaint());
+        cx.window = self.cx.window.clone();
+        self.cx = cx;
+        self.replies = replies;
+        let front = self.pages[self.front].id();
+        self.pages = pages();
+        self.front = self.pages.iter().position(|p| p.id() == front).unwrap_or(0);
+        self.shown = None;
+        self.started = false;
+        self.reminders.clear();
+        self.find = Find::default();
+        door::look(&self.cx);
+    }
+
     /// Plugin pages coming and going (Ctx::add_pages / remove_pages), applied between frames.
     fn apply_rail_changes(&mut self) {
         let front_id = self.pages[self.front].id();
@@ -336,9 +368,26 @@ impl egui_software_backend::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
+        // The passcode lock: nothing else is drawn, and no page starts, until a passcode opens it.
+        let shut = lightsmith_shell::lock::locked(&self.cx.brain.base);
+        if shut != self.door.is_shut() {
+            self.door.set_shut(shut);
+            self.start_over();
+        }
+        if shut {
+            self.pump();
+            CentralPanel::default().frame(Frame::new().fill(lightsmith_ui::theme_of(ui.ctx()).background)).show_inside(ui, |ui| self.door.lock_screen(ui, &self.cx));
+            self.question(ui);
+            return;
+        }
         if !self.started {
             self.started = true;
             for p in self.pages.iter_mut() { p.start(&mut self.cx); }
+            // Pages made new while the brain is there (start_over) are told so: the event itself went to the old ones.
+            if self.online {
+                let ev = serde_json::json!({ "type": "quick-connected" });
+                for p in self.pages.iter_mut() { p.on_event(&ev, &mut self.cx); }
+            }
             if self.cube.is_on() { self.cx.spawn("app", "look", |b| b.get("/api/look")); }
         }
         self.pump();
@@ -355,10 +404,13 @@ impl egui_software_backend::App for App {
         let id = self.pages[self.front].id();
         if self.shown != Some(id) {
             if self.shown.is_some() { let front = self.front; self.pages[front].on_front(&mut self.cx); }
+            // Settings may have changed who shares this computer.
+            door::look(&self.cx);
             self.shown = Some(id);
         }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
+        self.door.show(ui.ctx(), &self.cx);
         self.question(ui);
         self.reminder(ui);
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }

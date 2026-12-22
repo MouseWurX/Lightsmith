@@ -297,8 +297,10 @@ pub fn shelf(plugins_dir: &Path) -> std::sync::Arc<Shelf> {
     kept(plugins_dir.to_path_buf(), stamp(plugins_dir), || Shelf::read(plugins_dir))
 }
 
-/// Your Topics and the older part of every chat under `data_dir` (inn/bob), as a shelf. Kept until a file changes.
+/// Your Topics and the older part of every chat under `data_dir` (inn/bob, or the folder of the person who is in), as a
+/// shelf. Kept until a file changes.
 pub fn past_shelf(data_dir: &Path) -> std::sync::Arc<Shelf> {
+    let data_dir = &crate::people::own_dir(data_dir);
     let sessions = data_dir.join("sessions");
     let mut files = vec![data_dir.join("topics.json")];
     if let Ok(rd) = std::fs::read_dir(&sessions) {
