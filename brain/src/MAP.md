@@ -38,6 +38,8 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
 | `lab_experts.rs` | A home way (kind `experts`): 2 to 8 models of one kind and size become the experts of one new model with a small router; tables copied byte for byte. Handoff: [docs/handoffs/lab-newer-tools.md](../../docs/handoffs/lab-newer-tools.md) |
 | `lab_council.rs` | Teach with parents (GET /api/lab/council, POST /api/lab/council/{check,start,allow}): who may teach, the checks, the run's money limit, the graded answers as preference pairs in `<lab>/protocol/pairs/`; run kind `council`; starter jobs in `brain/data/lab/council-jobs.jsonl` |
+| `lab_fit.rs` | Fit a big model (GET /api/lab/fit, POST /api/lab/fit/{check,start,resume,adapter,stream}): where the experts go, the tests with rerouting off and on, the capture, each step saved in `<lab>/fit/<id>/`; the adapter slot and drive pick in `<lab>/adapters.json`, read by engine/args.rs through `launch`; run kind `fit` |
+| `lab_fit_heal.rs` | Its heal, on the processor: who stood in for whom, ridge fit cut to a low rank, the check on fresh inputs, the LoRA adapter file |
 | `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
 | `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
 | `lab_console.rs` | The Forge console (GET/POST /api/lab/console/*): the record, commands from the model-lab folder as word lists, a model loaded here, the Chat, buttons, logs followed, STOP |

@@ -1793,6 +1793,11 @@ Newer than the recordings (4ac3ae6), so there are no recorded answers: read from
 - The four merge ways added to Bob's mix are more `way`s in lab_merge.rs. parity.rs leaves the added ways out of the comparison.
 - lab-council.js, lab-agents.js and council.mjs are lab_council.rs. On purpose: a run is a Lab run; results are saved
   after every job; code answers run in the app's code sandbox, not bare Node; the child answers with thinking off.
+- moe-fit.js, moe-fit-build.js and moe-fit-worker.js are lab_fit.rs; moe-heal.js is lab_fit_heal.rs; moe-dequant.js is
+  lab_watch.rs `unpack_row`, which gained IQ4_NL and IQ4_XS (checked on llama.cpp's own numbers,
+  tests/golden/moe-dequant-ref.json, from Bob). On purpose: a job is a Lab run, not a queue file; Lamplight is required;
+  the adapter loads with `--lora` and its strength is written into its file, because `--lora-scaled` takes FILE:SCALE in
+  newer builds and splits a Windows path at its colon.
 
 ## Running it
 

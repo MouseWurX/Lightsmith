@@ -361,6 +361,11 @@ fn keep_tail(into: &Arc<Mutex<String>>, more: &[u8], n: usize) {
 }
 
 pub(crate) fn pipe_into(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize) -> Option<std::thread::JoinHandle<()>> {
+    pipe_heard(r, into, n, None)
+}
+
+/// pipe_into, with each piece also given to `hear` as it comes.
+fn pipe_heard(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize, hear: Option<Hear>) -> Option<std::thread::JoinHandle<()>> {
     let mut r = r?;
     Some(std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
@@ -369,6 +374,9 @@ pub(crate) fn pipe_into(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<S
                 break;
             }
             keep_tail(&into, &buf[..k], n);
+            if let Some(h) = &hear {
+                h(&String::from_utf8_lossy(&buf[..k]));
+            }
         }
     }))
 }
@@ -470,6 +478,9 @@ impl Drop for Server {
     }
 }
 
+/// Told everything an engine writes, as it comes.
+pub type Hear = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// What a server is started with besides the brain.
 #[derive(Default)]
 pub struct Serve<'a> {
@@ -479,6 +490,9 @@ pub struct Serve<'a> {
     pub args: Vec<String>,
     /// false: no second try on the processor only.
     pub card_only: bool,
+    pub hear: Option<Hear>,
+    /// How long each try may take to load, in seconds (0: ten minutes).
+    pub load_secs: u64,
 }
 
 /// GET /health answered 200.
@@ -506,10 +520,10 @@ pub fn start_server(exe: &Path, gguf: &str, o: Serve, env: &[(String, String)], 
         log(&format!("llama-server {}", args.join(" ")));
         let mut child = command(exe, &args, env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| crate::runner::spawn_words(&js::ps(exe), &e))?;
         let err = Arc::new(Mutex::new(String::new()));
-        let _reader = pipe_into(child.stderr.take(), err.clone(), 4000);
+        let _reader = pipe_heard(child.stderr.take(), err.clone(), 4000, o.hear.clone());
         let began = Instant::now();
         let mut up = false;
-        while began.elapsed() < Duration::from_secs(600) {
+        while began.elapsed() < Duration::from_secs(if o.load_secs > 0 { o.load_secs } else { 600 }) {
             if stop.aborted() {
                 stop_child(&mut child, Duration::from_secs(5));
                 return Err(STOPPED.into());

@@ -1178,6 +1178,9 @@ fn layout(t: u32) -> Option<(usize, usize)> {
         12 => (256, 144),
         13 => (256, 176),
         14 => (256, 210),
+        // Lightsmith: IQ4_NL and IQ4_XS too (the heal reads running files; lab_fit_heal.rs).
+        20 => (32, 18),
+        23 => (256, 136),
         _ => return None,
     })
 }
@@ -1197,13 +1200,37 @@ fn type_name(t: u32) -> String {
         12 => "Q4_K".into(),
         13 => "Q5_K".into(),
         14 => "Q6_K".into(),
+        20 => "IQ4_NL".into(),
+        23 => "IQ4_XS".into(),
         _ => format!("type {t}"),
     }
 }
 
+/// IQ4_NL and IQ4_XS: the 16 values a 4-bit number stands for.
+const IQ4: [f32; 16] = [-127.0, -104.0, -83.0, -65.0, -49.0, -35.0, -22.0, -10.0, 1.0, 13.0, 25.0, 38.0, 53.0, 69.0, 89.0, 113.0];
+
 /// One block's numbers into y[a..].
 fn unpack_block(t: u32, b: &[u8], o: usize, y: &mut [f32], a: usize) {
     match t {
+        20 => {
+            let d = hb(b, o);
+            for (j, q) in b[o + 2..o + 18].iter().enumerate() {
+                y[a + j] = d * IQ4[(q & 0xF) as usize];
+                y[a + j + 16] = d * IQ4[(q >> 4) as usize];
+            }
+        }
+        // Eight runs of 32: a 6-bit scale each (4 low bits, then 2 high bits), then the numbers as IQ4_NL.
+        23 => {
+            let (d, high) = (hb(b, o), u16::from_le_bytes([b[o + 2], b[o + 3]]));
+            for i in 0..8 {
+                let low = (b[o + 4 + i / 2] >> (4 * (i % 2))) & 0xF;
+                let scale = d * ((low as u16 | (((high >> (2 * i)) & 3) << 4)) as f32 - 32.0);
+                for (j, q) in b[o + 8 + i * 16..o + 24 + i * 16].iter().enumerate() {
+                    y[a + i * 32 + j] = scale * IQ4[(q & 0xF) as usize];
+                    y[a + i * 32 + j + 16] = scale * IQ4[(q >> 4) as usize];
+                }
+            }
+        }
         0 => y[a] = f32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]),
         1 => y[a] = hb(b, o),
         30 => y[a] = f32::from_bits((u16::from_le_bytes([b[o], b[o + 1]]) as u32) << 16),
@@ -1358,6 +1385,11 @@ fn unpack_block(t: u32, b: &[u8], o: usize, y: &mut [f32], a: usize) {
         }
         _ => {}
     }
+}
+
+/// The bytes of `n` values stored as `t`: None for a kind that can't be read, or not whole blocks.
+pub(crate) fn packed_bytes(t: u32, n: usize) -> Option<usize> {
+    layout(t).filter(|(per, _)| n > 0 && n % per == 0).map(|(per, bytes)| n / per * bytes)
 }
 
 /// unpackRow: one row's numbers from its bytes.

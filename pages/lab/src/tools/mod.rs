@@ -17,6 +17,7 @@ pub mod evals;
 pub mod judge;
 pub mod ladder;
 pub mod dials;
+pub mod fit;
 pub mod context;
 pub mod turbo;
 pub mod peek;
@@ -51,6 +52,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(judge::Judge::default()),
         Box::new(ladder::Ladder::default()),
         Box::new(dials::Dials::default()),
+        Box::new(fit::Fit::default()),
         Box::new(context::Context::default()),
         Box::new(turbo::Turbo::default()),
         Box::new(peek::Peek::default()),

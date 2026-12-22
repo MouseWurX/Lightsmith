@@ -215,6 +215,7 @@ words: models forge cut merge heal train evaluate test datasets console playgrou
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.
 
 - **Teach with parents**: one model answers a set of jobs, the answers are checked, and stronger models rank the ones that passed. The result is a preference set the Forge can train on. Parents you pay for need the switch in Settings and a limit for the run.
+- **Fit a big model**: for a model made of experts that is too big for your graphics card. It shows where the experts go, tests rerouting off and on, and makes an adapter that helps the experts that stand in. The adapter and reading from the drive are switched on for each model at the bottom of the page.
 - **Experts from several models** (Forge): 2 to 8 models of the same kind and size become one model that picks between them. It needs fine-tuning before use.
 
 Lab work runs on your GPU and can take hours. A tool shows its own progress, and jobs continue when you switch pages.

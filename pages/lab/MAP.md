@@ -93,3 +93,12 @@ Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.m
 | The child, the kinds of job, the parents (what each grades, or checks facts), the limit, what the run costs, Start | src/tools/parents.rs `Parents` | GET /api/lab/council, POST /api/lab/council/{check, start, allow} |
 
 The run itself shows on Overview (kind `council`). Tests: tests/parents.rs. Handoff: docs/handoffs/lab-newer-tools.md.
+
+## Fit a big model (`src/tools/fit.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Model pick, Check, Start, the job table and its notes, Resume | src/tools/fit.rs `Fit`, `rows`, `notes` | GET /api/lab/fit, POST /api/lab/fit/{check, start, resume} |
+| Use in chat: heal adapter, its strength, cold experts from the drive | src/tools/fit.rs `slots` | POST /api/lab/fit/{adapter, stream} |
+
+Tests: tests/fit.rs. Handoff: docs/handoffs/lab-newer-tools.md.

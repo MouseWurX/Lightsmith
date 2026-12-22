@@ -8,7 +8,7 @@ the group 7 commit; it goes to main through the second parity stack.
 | Experts from several models (`lab-moe.js`) and four more merge ways | Done: `brain/src/lab_experts.rs`, `lab_merge.rs`; the Forge page |
 | Teach with parents (`lab-council.js`, `lab-agents.js`) | Done: `brain/src/lab_council.rs`; Lab, Teach with parents |
 | Rented quant, cut and chat jobs (`lab-rent.js`, `rent-choices.js`) | Next |
-| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Next |
+| Fit a big model (`moe-fit*.js`, `moe-heal.js`, handoffs issue 33) | Done: `brain/src/lab_fit.rs`, `lab_fit_heal.rs`; Lab, Fit a big model |
 
 ## Teach with parents
 
@@ -19,6 +19,16 @@ the group 7 commit; it goes to main through the second parity stack.
    cover the run, never lowered. A service that doesn't report costs is refused.
 
 It isn't offered to the assistant as a tool, because it can spend money.
+
+## Fit a big model
+
+1. Check says where the experts go: card, card and memory, or cold ones from the drive (`LLAMA_MOE_DRIVE`).
+2. The job tests 8 short questions with rerouting off, then on, counts who stood in for whom, captures what the experts
+   read (`llama-act-dump`, when the engine has it), heals on the processor, and tests again with the adapter.
+3. Use in chat puts the adapter in the model's slot and turns drive reading on. Rerouting itself stays the Fast mode switch.
+
+Needs real hardware: whether the heal helps, whether the engine takes the adapter with the expert cache on, and the
+times. First try: a mixture-of-experts model a little bigger than the card.
 
 ## Where it stands
 

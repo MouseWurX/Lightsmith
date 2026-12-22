@@ -74,6 +74,8 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_council;
+pub mod lab_fit;
+pub mod lab_fit_heal;
 pub mod lab_cut;
 pub mod lab_console;
 pub mod lab_console_relay;
@@ -753,6 +755,9 @@ pub const ROUTES: &[Route] = &[
     // Teach with parents (lab_council.rs): Bob's newer Lab tool, after the recordings.
     Route { group: "lab-live", method: "GET", path: "/api/lab/council", handle: lab_council::get_council },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/council/*", handle: lab_council::post_council },
+    // Fit a big model (lab_fit.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/fit", handle: lab_fit::get_fit },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/fit/*", handle: lab_fit::post_fit },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/watch/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/plan", handle: lab_best::best_route },

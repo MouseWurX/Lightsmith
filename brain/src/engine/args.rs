@@ -698,6 +698,16 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     args.extend(hot.args.iter().cloned());
     notes.extend(super::hot::hot_line(model, &hot));
     let hot_env = hot.env;
+    // The model's heal adapter, and its cold experts from the drive (picked in the Lab, Fit a big model). A lever set
+    // by hand wins.
+    if mem.beside_threads.is_none() {
+        let (add, keys, said) = crate::lab_fit::launch(cfg, model, &args, !cpu && has(&args, "--moe-cache-mib") && !env.contains_key("LLAMA_MOE_DRIVE"));
+        args.extend(add);
+        for (k, v) in keys {
+            env.entry(k.into()).or_insert_with(|| v.into());
+        }
+        notes.extend(said);
+    }
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
     let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {
