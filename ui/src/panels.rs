@@ -1206,7 +1206,7 @@ impl Rented {
 
         heading(ui, "Your rentals");
         let rentals: Vec<Value> = list("rentals").into_iter().filter(|r| r["service"] != "runpod-serverless").collect();
-        if rentals.is_empty() { muted(ui, "None yet. Add one, and it appears in chat as \"Rented GPU\" beside Effort."); }
+        if rentals.is_empty() { muted(ui, "None yet. Add one, and it appears in chat as \"Rented GPU\" under the message box."); }
         for r in &rentals {
             let id = json!({ "id": r["id"] });
             let used = r["id"] == v["current"];

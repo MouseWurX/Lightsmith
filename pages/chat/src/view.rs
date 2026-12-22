@@ -661,14 +661,15 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                 .desired_width(f32::INFINITY).frame(Frame::NONE).return_key(None));
             let enter = r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
             if enter { if p.input.ends_with('\n') { p.input.pop(); } acts.push(Act::Send); r.request_focus(); }
+            // On a line of its own: the row below is full.
+            if !p.conv.rented.is_empty() {
+                let (label, tip) = if p.conv.rent_on { ("Rented GPU: On", format!("Your messages run on {}. The chat and any files you attach go to that service, and it costs money. Press to run on this computer again.", p.conv.rented)) }
+                    else { ("Rented GPU: Off", format!("Press to run your messages on {}. It costs money and sends the chat to that service; a card asks you first.", p.conv.rented)) };
+                if button(ui, if p.conv.rent_on { Btn::Secondary } else { Btn::Ghost }, None, label).on_hover_text(tip).clicked() { acts.push(Act::Rent); }
+            }
             ui.horizontal(|ui| {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
-                if !p.conv.rented.is_empty() {
-                    let (label, tip) = if p.conv.rent_on { ("Rented GPU: On", format!("Your messages run on {}. The chat and any files you attach go to that service, and it costs money. Press to run on this computer again.", p.conv.rented)) }
-                        else { ("Rented GPU: Off", format!("Press to run your messages on {}. It costs money and sends the chat to that service; a card asks you first.", p.conv.rented)) };
-                    if button(ui, if p.conv.rent_on { Btn::Secondary } else { Btn::Ghost }, None, label).on_hover_text(tip).clicked() { acts.push(Act::Rent); }
-                }
                 if p.can_speak() {
                     let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
                     if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }

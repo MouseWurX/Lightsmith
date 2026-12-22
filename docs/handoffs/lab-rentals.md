@@ -15,7 +15,7 @@ Group 7 of the Dec 22 gap list. Branch `claude/project-thread-ci3mx9`; it goes t
 
 1. Settings, Models, Rented GPUs: switch a service on (its privacy card first), add its key, set the limits (they
    start at 0), add a rental and use it in chat.
-2. In chat, "Rented GPU" beside Effort sends your messages there. The first one shows the Hire it card with the cost
+2. In chat, "Rented GPU" under the message box sends your messages there. The first one shows the Hire it card with the cost
    and waits. The press holds until about $1 more is spent, or the switch goes off. The model can offer the card too
    (`hire_brain`), never hire.
 3. A pay-per-answer service is asked directly. A machine is started once, shared by jobs, and stopped 30 seconds after

@@ -248,7 +248,7 @@ impl ChatPage {
     /// Your messages run on the rental in the slot.
     pub fn renting(&self) -> bool { self.conv.rent_on && !self.conv.rented.is_empty() }
 
-    /// "Rented GPU" beside Effort. Off also takes back the last Hire it, so the next hire asks again.
+    /// "Rented GPU" under the message box. Off also takes back the last Hire it, so the next hire asks again.
     pub fn toggle_rent(&mut self, cx: &mut Ctx) {
         self.conv.rent_on = !self.conv.rent_on;
         if self.conv.rent_on { self.say(format!("Your next message goes to {}. A card asks you before anything is hired.", self.conv.rented), false); return; }
