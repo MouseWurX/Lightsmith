@@ -15,6 +15,7 @@ detail; this file links them all.
 - [brain/tests/MAP.md](brain/tests/MAP.md)
 - [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
 - [model-lab/MAP.md](model-lab/MAP.md)
+- [ops/installer/MAP.md](ops/installer/MAP.md): the Windows installer and how the Kit workflow builds and tests it.
 - [pages/activity/MAP.md](pages/activity/MAP.md)
 - [pages/chat/MAP.md](pages/chat/MAP.md)
 - [pages/files/MAP.md](pages/files/MAP.md): Files page.
@@ -32,6 +33,7 @@ detail; this file links them all.
 
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
+- [installable-release.md](docs/handoffs/installable-release.md): the Windows installer, the Lab's tool list in the left menu, Model builder job cards at 1280 px.
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
 - [turn-setup-refusals.md](docs/handoffs/turn-setup-refusals.md): turn setup refusals lifted in the Rust brain (loop helpers off, long coder retries, NOT_OFFERED, thinking on every step, brain slots, fitCtx).

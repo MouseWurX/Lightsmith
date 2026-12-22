@@ -112,6 +112,16 @@ impl Harness {
         });
     }
 
+    /// Draws one frame the way the window does while the Lab is in front: the tool list in the rail (`side_menu`),
+    /// then the page beside it.
+    pub fn frame_rail(&mut self) {
+        let (page, cx) = (&mut self.page, &mut self.cx);
+        let _ = self.ctx.run_ui(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() }, |ui| {
+            egui::Panel::left("rail").exact_size(308.0).show_inside(ui, |ui| page.side_menu(ui, cx));
+            egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx));
+        });
+    }
+
     /// Delivers replies until no call is in flight (or 5 s pass), drawing a frame after each.
     pub fn settle(&mut self) {
         let end = Instant::now() + Duration::from_secs(5);
