@@ -26,6 +26,9 @@ Done, with tests:
 - Guest chats (`guestChat`, off by default as a preference): held in memory only. They read no memory and no About me,
   the tools that keep something are turned away, their jobs are not written to queue.json, and their words stay out of
   the logbook. `POST /api/guest {end}` lets one go.
+- In the window (pages/chat/src/extras.rs): an Incognito button beside New chat while Settings, Chat, Incognito chats is
+  on, and Sum up and carry on above the message box once the chat fills 70% of the memory. The menu under a message in
+  an incognito chat is an allow-list, so a new menu item that keeps something stays out of it.
 - Every 7th, 27th and 47th message of a chat was refused (Bob's cat moment, not ported). The moment is left out and the
   message is answered.
 
@@ -42,6 +45,5 @@ Not yet checked in the app. Not checked with a real embedding model either: the 
 
 ## Left
 
-- The window has no button for a guest chat or for Sum up and carry on; both work in the brain only.
 - With Lock my chats and memory on, queue.json (job texts, chat names), topics.json (names and notes) and
   doc-index.json stay in plain text, as in Bob. Only the chats, the memory file and its change log are sealed.

@@ -88,12 +88,31 @@ Type a question or describe a task and press Enter. The reply is written as it a
 
 - **Chat list**: your chats, pinned first, then the most recent. Search chats filters it by title.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
+- **Incognito**: starts a chat that is never saved. See Incognito chats.
 - **Effort**: how much work the assistant does before it answers.
 - **Attach images**: add images to your message.
 - **Dictate**: speak instead of typing.
 
 Find anything (Ctrl+K) also opens a chat by its title.
 See also: #effort, #reasoning, #approvals, #messages, #attach
+
+## Incognito chats {#incognito}
+words: incognito private guest chat nothing saved no memory friend visitor secret
+Turn on Incognito chats in Settings, Chat, and an Incognito button appears beside New chat. In an incognito chat:
+
+- Nothing is written to disk. It isn't in the chat list, Topics or search, and it is gone when you open another chat or close Lightsmith.
+- The assistant doesn't read or write memory, and can't save notes or procedures from it.
+- The log says that an incognito chat was started, never what was said.
+
+Files, images and sounds you ask for are still saved in their usual place. Anyone at this computer can still open your other chats; the passcode lock is for that.
+See also: #chat, #privacy
+
+## Long chats: Sum up and carry on {#sum-up}
+words: long chat full memory context percent meter sum up carry on summarize summary compact shorten forget
+Memory, at the top of a chat, shows how much of the model's memory the chat filled on the last reply. From 70%, older tool results are cut to make room, and **Sum up and carry on** appears above the message box.
+
+Press it to replace the older part of the chat with a short summary for the model. The last 6 messages stay word for word and you continue in the same chat. Nothing is deleted: the older messages stay in the chat's older file. In an incognito chat the summary is held in memory only.
+See also: #chat, #incognito
 
 ## Effort {#effort}
 words: low medium high max minimus medius magnus maximus workflow review planning slower faster
@@ -282,6 +301,8 @@ words: terms definitions meaning what is
 - **Model**: the AI that writes the replies, stored as a file on this computer.
 - **Default model**: the model used for chat unless a task needs another.
 - **Context**: how much of the conversation the model reads at once, in tokens.
+- **Incognito chat**: a chat that is never saved and doesn't use memory. See Incognito chats.
+- **Sum up and carry on**: replaces the older part of a long chat with a summary. See Long chats.
 - **KV cache**: the model's working memory for the context, kept in GPU or system memory.
 - **Inference engine**: the program that runs a model. Lightsmith uses Lamplight, built on llama.cpp.
 - **Brain**: the program behind the window that keeps chats, runs tools and starts the inference engine.

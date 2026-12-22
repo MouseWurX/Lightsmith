@@ -70,6 +70,7 @@ fn start() -> Fake {
                 if method == "POST" && !bob { return reply(&mut s, 403, &json!({ "error": "missing header" })); }
                 match (method, path) {
                     ("GET", "/api/settings") => reply(&mut s, 200, &json!({ "thinkBubble": true, "soloEffort": true, "statusJokes": true })),
+                    ("GET", "/api/harness") => reply(&mut s, 200, &json!({ "guestChat": true })),
                     ("GET", "/api/chats") => reply(&mut s, 200, &json!({ "chats": [
                         { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
                         { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
@@ -126,6 +127,15 @@ fn start() -> Fake {
                                 let text = h[at]["content"].clone();
                                 drop(h);
                                 reply(&mut s, 200, &json!({ "id": "u-1", "text": text, "edited": edited }));
+                            }
+                            "/api/guest" => reply(&mut s, 200, &if v["start"] == json!(true) { json!({ "id": "guest-ab12" }) } else { json!({ "ok": true }) }),
+                            "/api/chat/compact" => {
+                                let mut h = hist.lock().unwrap();
+                                let cut = h.len().saturating_sub(2);
+                                h.drain(..cut);
+                                let kept = h.len();
+                                drop(h);
+                                reply(&mut s, 200, &json!({ "moved": cut, "kept": kept, "summed": true }));
                             }
                             "/api/chat/msg-edit" => {
                                 for m in hist.lock().unwrap().iter_mut() { if m["id"] == v["id"] { m["content"] = v["text"].clone(); m["edited"] = json!(1); } }
@@ -278,6 +288,59 @@ fn a_brain_that_is_not_there_is_said_plainly() {
     w.until("the problem line", |p| p.note.as_ref().map(|n| n.1).unwrap_or(false));
     assert!(w.page.note.as_ref().unwrap().0.contains("Can't reach"), "{:?}", w.page.note);
     assert!(!w.page.connected);
+}
+
+/// The Incognito button starts a chat the brain names, whose menu keeps nothing, and opening another chat lets it go.
+/// Sum up and carry on sends the chat, shows the shorter one and says what it did.
+#[test]
+fn incognito_chats_and_sum_up_and_carry_on() {
+    let fake = start();
+    let posts = |path: &str| -> Vec<Value> { fake.seen.lock().unwrap().posts.iter().filter(|(p, _)| p == path).map(|(_, b)| b.clone()).collect() };
+    let mut w = Window::new(fake.port);
+    w.until("the switch", |p| p.extras.incognito_on);
+    w.until("the list", |p| p.chats.len() == 2);
+    w.page.new_incognito(&mut w.cx);
+    w.until("the incognito chat", |p| p.conv.session() == "guest-ab12");
+    assert_eq!(w.page.note.as_ref().map(|n| n.0.as_str()), Some(lightsmith_page_chat::extras::INCOGNITO_LINE));
+    assert_eq!(posts("/api/guest"), vec![json!({ "start": true })]);
+
+    w.page.open_chat("main", &mut w.cx);
+    w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+    w.until("the incognito chat let go", |_| posts("/api/guest").last() == Some(&json!({ "end": "guest-ab12" })));
+
+    w.page.conv.on_event(&json!({ "type": "chat-fill", "sessionId": "main", "used": 26000, "ctx": 32768 }));
+    w.frame();
+    w.page.sum_up(&mut w.cx);
+    w.page.sum_up(&mut w.cx);
+    w.until("the sum-up", |p| p.note.as_ref().is_some_and(|n| n.0.starts_with("Summed up 1 older message.")));
+    assert_eq!(posts("/api/chat/compact"), vec![json!({ "sessionId": "main" })], "one press, one sum-up");
+    assert!(w.page.conv.fill.is_none() && w.page.extras.summing.is_none());
+    w.page.new_chat(&mut w.cx);
+    w.frame();
+    assert_eq!(posts("/api/guest").len(), 2, "leaving an ordinary chat ends nothing");
+}
+
+/// Pictures of an incognito chat and of the sum-up offer.
+#[test]
+fn pictures_of_incognito_and_sum_up() {
+    let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") else { return };
+    // A window a picture: the renderer gets its fonts with a window's first frames only.
+    for (light, incognito) in [(false, false), (true, false), (false, true), (true, true)] {
+        let fake = start();
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2 && p.extras.incognito_on);
+        if incognito {
+            w.page.new_incognito(&mut w.cx);
+            w.until("the incognito chat", |p| p.conv.session() == "guest-ab12");
+        } else {
+            w.page.open_chat("main", &mut w.cx);
+            w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+            w.page.conv.on_event(&json!({ "type": "chat-fill", "sessionId": "main", "used": 26000, "ctx": 32768 }));
+        }
+        let name = format!("{}-{}.png", if incognito { "incognito" } else { "sum-up" }, if light { "light" } else { "dark" });
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(name));
+    }
 }
 
 #[test]

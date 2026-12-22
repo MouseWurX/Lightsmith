@@ -9,7 +9,9 @@
 //! - GET /api/settings for "Show reasoning", "Plain status messages", "Effort on one model" and Size
 //! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
-//! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it.
+//! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it. Incognito chats and "Sum up
+//! and carry on" are in `extras`, with the calls they use.
+pub mod extras;
 pub mod model;
 mod view;
 pub mod voice;
@@ -64,6 +66,7 @@ pub struct ChatPage {
     stick: bool,
     /// A chat was opened (at start: the most recent one, once the list is in).
     opened: bool,
+    pub extras: extras::Extras,
 }
 
 impl Default for ChatPage { fn default() -> Self { Self::new() } }
@@ -75,6 +78,7 @@ impl ChatPage {
             solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
+            extras: Default::default(),
         }
     }
 
@@ -199,6 +203,7 @@ impl ChatPage {
     pub fn open_chat(&mut self, id: &str, cx: &mut Ctx) {
         if id == self.conv.session() && self.opened { return; }
         if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it, before you switch chats.", false); return; }
+        self.leave(cx);
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
         self.conv = Conversation::new(id, think);
@@ -213,6 +218,7 @@ impl ChatPage {
     /// Starts an empty chat; it joins the list once it has a message.
     pub fn new_chat(&mut self, cx: &mut Ctx) {
         if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it, before you start a new chat.", false); return; }
+        self.leave(cx);
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
@@ -359,12 +365,16 @@ impl Page for ChatPage {
 
     fn start(&mut self, cx: &mut Ctx) {
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
+        self.load_extras(cx);
         self.load_chats(cx);
     }
 
     /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
     /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
-    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); }
+    fn on_front(&mut self, cx: &mut Ctx) {
+        cx.spawn(ID, "settings", |b| b.get("/api/settings"));
+        self.load_extras(cx);
+    }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // Settings changed elsewhere (the brain says so): read them again.
@@ -392,6 +402,7 @@ impl Page for ChatPage {
     }
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
+        let Some(r) = self.extras_reply(r, cx) else { return };
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),

@@ -1,7 +1,7 @@
 // Draws the chat page from its state (lib.rs, model.rs). Built only from the ui crate's tokens and components: no
 // colour or size of its own, line icons only, no emoji.
 use crate::model::{self, CardKind, CardState, Effort, Item, MenuAct, MsgMeta, RowKind, Think};
-use crate::ChatPage;
+use crate::{extras, ChatPage};
 use bob_talk::chat::Kind;
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, Ui, Vec2};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Incognito, SumUp, OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -66,6 +66,8 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::StopReading => p.stop_reading(),
             Act::Open(id) => p.open_chat(&id, cx),
             Act::New => p.new_chat(cx),
+            Act::Incognito => p.new_incognito(cx),
+            Act::SumUp => p.sum_up(cx),
             Act::Send => p.send(cx),
             Act::Stop => p.stop(cx),
             Act::Answer(id, how) => p.answer(&id, &how, cx),
@@ -111,6 +113,7 @@ fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         ui.label(strong("Chats", SUBTITLE).color(t.text));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if button(ui, Btn::Secondary, Some("pen"), "New chat").on_hover_text("Start a new chat").clicked() { acts.push(Act::New); }
+            if p.extras.incognito_on && button(ui, Btn::Ghost, None, "Incognito").on_hover_text("Start a chat that is never saved and doesn't use memory").clicked() { acts.push(Act::Incognito); }
         });
     });
     ui.add_space(SPACE[0]);
@@ -123,7 +126,8 @@ fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         let list = model::filter_chats(&p.chats, &p.search);
         // A new chat isn't saved until its first message: it shows at the top meanwhile.
         if !p.chats.iter().any(|c| c.id == current) && p.search.trim().is_empty() {
-            row(ui, "New chat", if p.conv.chat.msgs.is_empty() { "Not saved yet" } else { "Saving" }, true, false);
+            if p.incognito() { row(ui, extras::INCOGNITO, extras::INCOGNITO_DETAIL, true, false); }
+            else { row(ui, "New chat", if p.conv.chat.msgs.is_empty() { "Not saved yet" } else { "Saving" }, true, false); }
         }
         if list.is_empty() && !p.search.trim().is_empty() { ui.label(RichText::new("No chats match.").size(SMALL).color(t.muted)); }
         for c in list {
@@ -150,7 +154,7 @@ fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::
 
 fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let t = theme(ui);
-    let title = p.chats.iter().find(|c| c.id == p.conv.session()).map(|c| c.title.clone()).unwrap_or_else(|| "New chat".into());
+    let title = p.chats.iter().find(|c| c.id == p.conv.session()).map(|c| c.title.clone()).unwrap_or_else(|| if p.incognito() { extras::INCOGNITO.into() } else { "New chat".into() });
     let (s, w) = if !p.connected { (Status::Warn, "Not connected".to_string()) }
         else if p.conv.busy() { (Status::Busy, "Working".to_string()) }
         else if p.status.is_empty() { (Status::Ok, "Ready".to_string()) } else { (Status::Ok, p.status.clone()) };
@@ -192,7 +196,7 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let now = Instant::now();
     let (plain, busy) = (p.plain, p.conv.busy());
     let can_speak = p.can_speak();
-    let menus: HashMap<usize, Vec<MenuAct>> = (0..p.conv.chat.msgs.len()).map(|i| (i, p.conv.menu(i, can_speak))).filter(|(_, m)| !m.is_empty()).collect();
+    let menus: HashMap<usize, Vec<MenuAct>> = (0..p.conv.chat.msgs.len()).map(|i| (i, extras::allowed(p.conv.session(), p.conv.menu(i, can_speak)))).filter(|(_, m)| !m.is_empty()).collect();
     let latest = p.conv.latest_answer();
     let links = p.file_links.then(|| p.editor.clone());
     let ChatPage { conv, md, editing, confirm_delete, .. } = p;
@@ -600,6 +604,7 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     if let Some((text, bad)) = &p.note {
         line(ui, if *bad { "warning" } else { "bell" }, text, if *bad { t.danger } else { t.muted });
     }
+    if extras::sum_up_row(p, ui) { acts.push(Act::SumUp); }
     // Jobs, the time limit: a thin bar for the running job, with the minutes left.
     if let Some((from, ends)) = p.conv.clock {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
