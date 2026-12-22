@@ -35,6 +35,7 @@ use std::time::{Duration, Instant};
 
 pub mod callouts;
 pub mod command;
+pub mod dash;
 pub mod feed;
 pub mod keys;
 pub mod listen;
@@ -152,6 +153,14 @@ pub struct CopilotView {
     strings_job: Option<Receiver<Result<StringsDone, String>>>,
     strings_busy: &'static str,
     strings_note: Option<(Status, String)>,
+    /// The second-screen dashboard: what it shows, its server while on, where it shows ("off", "monitor", "home",
+    /// or "device:<name>@<tailscale address>"), the Tailscale devices to pick from, and this computer's Tailscale name.
+    board: Arc<dash::Board>,
+    dash: Option<dash::Server>,
+    dash_screen: String,
+    devices: Vec<dash::Device>,
+    ts_name: Option<String>,
+    dash_note: Option<(Status, String)>,
 }
 
 /// What a StarStrings job came back with.
@@ -211,6 +220,12 @@ impl CopilotView {
             strings_job: None,
             strings_busy: "",
             strings_note: None,
+            board: dash::Board::new(),
+            dash: None,
+            dash_screen: "off".to_string(),
+            devices: Vec::new(),
+            ts_name: None,
+            dash_note: None,
             spec,
         }
     }
@@ -245,6 +260,7 @@ impl CopilotView {
         if let Some(h) = text("speech_on") { self.speech_host = h; }
         if let Some(c) = text("strings_channel").filter(|c| live::discover::CHANNELS.contains(&c.as_str())) { self.strings_channel = c; }
         if let Some(off) = v.get("strings_off") { self.picks = strings::Picks::from_json(off); }
+        if let Some(d) = text("dashboard_screen") { self.dash_screen = d; }
     }
 
     fn save_settings(&self) {
@@ -254,7 +270,7 @@ impl CopilotView {
             "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(),
             "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.old_macros, "speech_on": self.speech_host.trim(),
             "telemetry_passphrase": self.passphrase.trim(),
-            "strings_channel": self.strings_channel, "strings_off": self.picks.to_json(),
+            "strings_channel": self.strings_channel, "strings_off": self.picks.to_json(), "dashboard_screen": self.dash_screen,
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
@@ -295,8 +311,9 @@ impl CopilotView {
         let (speak, halt, wake, names, source) = (self.speak.clone(), stop.clone(), cx.waker(), self.names.clone(), live::Source::Game(self.game_path()));
         let voice = self.voice_line();
         let speed = self.speed_now.clone();
+        let board = Some(self.board.clone());
         std::thread::spawn(move || {
-            live::run(live::Run { source, passphrase, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
+            live::run(live::Run { source, passphrase, names, record_to, speak: &speak, voice, speed: Some(speed), board, stop: &halt, tx: &tx, wake: &wake }, engine);
         });
         self.run = Some(Run { stop, rx, live: true });
         self.link = Some(live::Link::Connecting(String::new()));
@@ -702,6 +719,100 @@ impl CopilotView {
         });
     }
 
+    /// Who may open the dashboard for a "Dashboard screen" choice.
+    fn dash_allow(&self) -> dash::Allow {
+        match self.dash_screen.as_str() {
+            "home" => dash::Allow::HomeNetwork,
+            d if d.starts_with("device:") => d.rsplit_once('@').and_then(|(_, ip)| ip.parse().ok()).map_or(dash::Allow::Here, dash::Allow::Device),
+            _ => dash::Allow::Here,
+        }
+    }
+
+    /// Starts, moves or stops the dashboard for the current choice; on "monitor" it opens on the second monitor.
+    fn apply_dash(&mut self) {
+        if self.dash_screen == "off" {
+            self.dash = None;
+            self.dash_note = None;
+            return;
+        }
+        if let Some(d) = &self.dash {
+            d.set_allow(self.dash_allow());
+        } else {
+            let game = listen::SystemGame { game_dir: self.game_path(), passphrase: self.pasted_passphrase() };
+            match dash::Server::start(self.board.clone(), game, self.dash_allow()) {
+                Ok(d) => self.dash = Some(d),
+                Err(e) => { self.dash_note = Some((Status::Bad, format!("The dashboard couldn't start: {e}"))); return; }
+            }
+        }
+        self.dash_note = None;
+        if self.dash_screen == "monitor" { self.open_on_monitor(); }
+    }
+
+    fn open_on_monitor(&mut self) {
+        let Some(d) = &self.dash else { return };
+        let url = format!("http://127.0.0.1:{}/", d.port);
+        self.dash_note = match dash::second_monitor() {
+            None => Some((Status::Warn, format!("No second monitor found. Open {url} in a browser on this computer, or pick a device below."))),
+            Some(rect) => {
+                let profile = self.data_dir.clone().unwrap_or_else(std::env::temp_dir).join("dashboard-window");
+                dash::open_on(&url, rect, &profile).err().map(|e| (Status::Warn, e))
+            }
+        };
+    }
+
+    fn refresh_devices(&mut self) {
+        match dash::read_tailscale() {
+            Ok(j) => { let (me, d) = dash::tailscale_devices(&j); self.ts_name = me; self.devices = d; }
+            Err(e) => { self.devices.clear(); self.dash_note = Some((Status::Warn, e)); }
+        }
+    }
+
+    fn dash_card(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            let label = |c: &str| match c {
+                "off" => "Off".to_string(),
+                "monitor" => "This computer's second monitor".to_string(),
+                "home" => "Any device on my home network".to_string(),
+                d => d.strip_prefix("device:").and_then(|d| d.rsplit_once('@')).map(|(n, _)| format!("{n} (Tailscale)")).unwrap_or_else(|| d.to_string()),
+            };
+            let mut choices: Vec<String> = ["off", "monitor"].iter().map(|s| s.to_string()).collect();
+            choices.extend(self.devices.iter().map(|d| format!("device:{}@{}", d.name, d.ip)));
+            if self.dash_screen.starts_with("device:") && !choices.contains(&self.dash_screen) { choices.push(self.dash_screen.clone()); }
+            choices.push("home".into());
+            let mut picked = self.dash_screen.clone();
+            setting_row(ui, "Dashboard screen",
+                "Shows TACCO's live readings, callouts and action buttons on a second screen: this computer's second monitor, or a device you pick from your Tailscale network, such as a Legion Go or a tablet. Only that device can open it; nothing is reachable from the internet. Off by default, because the readings leave this computer when a device is picked.",
+                |ui| {
+                    egui::ComboBox::from_id_salt("sc-dash-screen").selected_text(label(&picked)).width(260.0).show_ui(ui, |ui| {
+                        for c in &choices { ui.selectable_value(&mut picked, c.clone(), label(c)); }
+                    });
+                });
+            if picked != self.dash_screen {
+                self.dash_screen = picked;
+                self.save_settings();
+                self.apply_dash();
+            }
+            pad(ui, |ui| {
+                if button(ui, Kind::Ghost, None, "Find my Tailscale devices").clicked() { self.refresh_devices(); }
+                if let Some((s, n)) = &self.dash_note { badge(ui, *s, n); }
+                if let Some(d) = &self.dash {
+                    let here = format!("http://127.0.0.1:{}/", d.port);
+                    if self.dash_screen == "monitor" {
+                        badge(ui, Status::Ok, "On this computer's second monitor");
+                        if button(ui, Kind::Secondary, None, "Open it again").clicked() { self.open_on_monitor(); }
+                        muted(ui, &format!("Or open {here} in any browser here."));
+                    } else {
+                        let host = self.ts_name.clone().unwrap_or_else(|| "this computer's name".into());
+                        badge(ui, Status::Ok, "Ready");
+                        muted(ui, &format!("On the device, open http://{host}:{}/ in its browser, then type this pairing code once:", d.port));
+                        ui.label(RichText::new(&d.code).monospace().size(SUBTITLE).color(widgets::theme(ui).text));
+                        muted(ui, "Buttons send a game action only when you tap them, the same actions voice commands use; turn on Voice commands so the game accepts them. Plain web traffic on a home network isn't encrypted; Tailscale encrypts it.");
+                    }
+                }
+            });
+        });
+    }
+
     fn callouts_card(&mut self, ui: &mut Ui) {
         let n = self.rules.len();
         card(ui, |ui| {
@@ -867,6 +978,10 @@ impl Page for CopilotView {
         if let Err(e) = at.set(&self.speech_host) { self.speech_note = Some(e); }
         self.speaker = Some(voice::Speaker::start(voice::System::new(at.clone()), cx.waker()));
         self.speech_at = Some(at);
+        if self.dash_screen != "off" {
+            if self.dash_screen != "monitor" { self.refresh_devices(); }
+            self.apply_dash();
+        }
         let speed = self.speed_now.clone();
         let say = self.say_fn();
         self.hands = Some(macros::Hands::start(keys::System, move || speed.lock().ok().and_then(|s| *s), say, cx.waker(), macros::Limiter::default()));
@@ -891,6 +1006,8 @@ impl Page for CopilotView {
             self.live_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.callouts_card(ui);
+            ui.add_space(SPACE[2]);
+            self.dash_card(ui);
             ui.add_space(SPACE[2]);
             self.commands_card(ui, cx);
             ui.add_space(SPACE[2]);
