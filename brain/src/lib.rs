@@ -169,6 +169,7 @@ pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod wifi_tune;
 pub mod window_routes;
 pub mod status;
 pub mod zone;
@@ -1124,6 +1125,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
     Route { group: "mesh", method: "POST", path: "/api/lend/card", handle: mesh_card::post_card },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/links", handle: mesh_check::get_links },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/wifi", handle: wifi_tune::get_wifi },
+    Route { group: "mesh", method: "POST", path: "/api/share-brains/wifi", handle: wifi_tune::post_wifi },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh_pair::get_pair },

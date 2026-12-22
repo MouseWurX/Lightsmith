@@ -7,6 +7,9 @@
       "/knowledgeEmbedModel": "Lightsmith's own setting (library_embed.rs); Bob has no knowledge library",
       "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
     },
+    "/api/bob-net/pair": {
+      "/cards": "the pairing asks waiting here, for the Pair a computer panel (mesh_pair); Bob's page hears them as events only"
+    },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
     },

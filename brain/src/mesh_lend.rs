@@ -407,6 +407,20 @@ impl Lenders {
         self.state.lock().unwrap().get(address).cloned()
     }
 
+    /// Every listed device's hello at once (`force`: also those answered a moment ago).
+    pub fn hello_all(&self, link: &mesh_link::Link, force: bool) {
+        std::thread::scope(|s| {
+            for d in link.devices() {
+                s.spawn(move || self.hello(link, &d, force));
+            }
+        });
+    }
+
+    /// Settings were saved: what each device said and how it did starts over.
+    pub fn forget(&self) {
+        self.state.lock().unwrap().clear();
+    }
+
     fn skipped(&self, address: &str) -> bool {
         self.state.lock().unwrap().get(address).is_some_and(|s| js::number(get(s, "skipUntil")) > now() as f64)
     }

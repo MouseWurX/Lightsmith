@@ -6,7 +6,7 @@ from Bob 4ac3ae6 (bob-net-pair.js, share-brains.js, and brain-run-on.js's borrow
 their own handoffs on their branches, and they all land through one stack PR:
 
 - [mesh-files.md](mesh-files.md): sending files, folders and models.
-- The card thread: card lending, Check links, whole jobs.
+- [mesh-cards-jobs.md](mesh-cards-jobs.md): card lending, Check links, whole jobs.
 
 ## Code map locations
 
@@ -56,8 +56,6 @@ Deliberate differences from Bob:
    note, the reply, and that tools run on the asking computer.
 2. Still Bob's and not ported in this part: carry (/api/bob-net/carry), glance, cube, party, introduce, cards
    (/api/bob-net/cards), the net overlay.
-3. Once the card thread's `mesh_jobs::hello(b)` lands, lay it over `hello_for`'s takesJobs, jobs, jobsBusy and
-   queue, so a device can say it takes pictures, web and think jobs.
 
 ## What failed
 

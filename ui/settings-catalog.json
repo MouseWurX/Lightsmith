@@ -4586,6 +4586,16 @@
       "was": "Find my other Bobs"
     },
     {
+      "key": "action.meshStatus",
+      "section": "devices",
+      "advanced": false,
+      "label": "Mesh status",
+      "description": "Checks each paired device, GPU sharing, the links between devices and the Wi-Fi band.",
+      "type": "action",
+      "default": null,
+      "was": "SUDDAR scan, Check links, Wi-Fi band and Link log"
+    },
+    {
       "key": "agentDir",
       "section": "data",
       "advanced": false,
