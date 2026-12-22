@@ -244,7 +244,9 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 
 | File | What it holds |
 |---|---|
-| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. The routes that talk to other devices are still Node's |
+| `mesh_pair/` | Pairing (bob-net-pair.js): the sealed handshake (X25519, HKDF-SHA256, AES-256-GCM, the four-digit number), the door side /api/pair/hello, ask, status and finish, and Find devices, Pair, the Yes or No answer and the Tailscale list for this computer. `Here` is everything it reads or writes on this computer, `Knock` the network: tests pass fakes for both |
+| `mesh_lend.rs` | Lend and borrow a brain (share-brains.js): GET /api/lend/hello, POST /api/lend/chat (the Quick brain, streamed as events), `Lenders` (each device's last hello, pick, chat, strikes), `hello(b, address, force)` for the job and card parts, and `BrainBorrow`, the desk's way to ask other devices (agent/live.rs `Borrow`) |
+| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. Pairing and lending are in `mesh_pair/` and `mesh_lend.rs` |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 
