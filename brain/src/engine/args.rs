@@ -6,9 +6,10 @@
 // says), and what Node's engine object remembers between loads comes in as `Memory`, so the builder itself never
 // reads the computer beyond the brain files and the engine's marker files beside it, as Node does.
 //
-// Not ported yet (the builder says so instead of guessing; the load stays Node's until they are): brains on built-in
-// graphics (sharedGraphics), GUPPI fits his working memory to the card (smallStepFit), Hot experts on the card
-// (hotExperts), the second brain beside a job, Bob-Net spreading, and brains found only through Bob's catalogue.
+// Brains on built-in graphics (sharedGraphics) are placed by apu_fit.rs, as Bob's apuFit does right after buildArgs;
+// GUPPI's smaller reading steps come from step_fit.rs. Not ported yet (the builder says so instead of guessing; the
+// load stays Node's until they are): the second brain's place, Bob-Net spreading, and brains found only through Bob's
+// catalogue.
 
 use super::extras::{self as x, has, has_any, sv, Caps, Env, Speeds};
 use super::gguf;
@@ -80,6 +81,10 @@ pub struct Memory {
     /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
     /// the place of every other thread choice, as Node's role check comes first.
     pub beside_threads: Option<usize>,
+    /// Built-in graphics: what each brain may use after running out of memory before (engine-care.json apuFit).
+    pub apu_fit: BTreeMap<String, super::apu_fit::Rec>,
+    /// The smaller reading steps brains needed before (step_fit.rs; Node's careData.stepFit).
+    pub step_fit: BTreeMap<String, Value>,
 }
 
 /// The Conductor's plan for this load.
@@ -91,6 +96,8 @@ pub struct Cond {
     pub cache_base: u64,
     pub win_full: u64,
     pub spare_mib: u64,
+    /// Built-in graphics (condApu): the chat step to start, at most APU_MAX_STEP, no fill, no switching by speed.
+    pub apu: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -100,6 +107,13 @@ pub struct Built {
     pub tune_env: Env,
     pub cond: Cond,
     pub gguf: PathBuf,
+    /// Hot experts' ranking for the engine (Node's hotEnv), passed only while the cache is on the command line.
+    pub hot_env: Env,
+    /// The logbook lines this load's choices call for (Node's this.log('engine', ...) while it builds).
+    pub notes: Vec<String>,
+    /// Whether GUPPI may fit the reading step after this load (step_fit.rs; Node's stepFitCan without the step set
+    /// by hand).
+    pub step_fit_can: bool,
 }
 
 /// A brain's files (resolve).
@@ -329,15 +343,122 @@ fn remove_pair(args: &mut Vec<String>, flag: &str) -> bool {
 /// ('none', 'borrow', 'whole') when the brain runs on the processor in the Gaming session.
 #[allow(clippy::too_many_arguments)]
 pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Option<&str>, port: u16, exe: &Path, f: &Facts, mem: &Memory) -> Result<Built, String> {
-    for (on, what) in [
-        (is_true(&cfg["sharedGraphics"]), "brains on built-in graphics"),
-        (x::step_fit_on(cfg), "GUPPI fits his working memory to the card"),
-        (is_true(&cfg["hotExperts"]), "Hot experts on the card"),
-    ] {
-        if on {
-            return Err(format!("not ported yet: {what}"));
+    let mut b = build_inner(cfg, model, ctx, cpu, card, port, exe, f, mem)?;
+    // startEngineNow (Nov 12, apu-fit.js): on built-in graphics, the brain goes where it really fits, read with the
+    // memory free now.
+    if !cpu && card != Some("none") {
+        let c = num(Some(&ctx_value(ctx, cfg)));
+        apu_place(cfg, model, &mut b.args, if c.is_finite() && c > 0.0 { c as u64 } else { DEFAULT_CTX }, exe, f, mem);
+    }
+    Ok(b)
+}
+
+/// llamacpp.js handPlaced: a placement set by hand (layers, experts, the Brains page, flags in the config file) is
+/// never changed.
+pub fn hand_placed(cfg: &Value, model: &str) -> bool {
+    let lc = lc(cfg);
+    let files = resolve(cfg, model).ok();
+    let model_args = files.as_ref().and_then(|f| f.args.clone()).or_else(|| strings(&lc["modelArgs"][model])).unwrap_or_default();
+    let mut hand = strings(&lc["preArgs"]).unwrap_or_default();
+    hand.extend(strings(&lc["args"]).unwrap_or_default());
+    hand.extend(model_args);
+    if int(&lc["gpuLayers"]).is_some() || int(&lc["nCpuMoe"][model]).is_some() || lc["fit"] == Value::Bool(false) {
+        return true;
+    }
+    let layers = files.as_ref().and_then(|f| gguf::info(&f.gguf)).and_then(|i| i.shape).map(|s| s.layers).unwrap_or(0);
+    if !x::place_args(cfg, model, false, layers).is_empty() {
+        return true;
+    }
+    has_any(&hand, &["-ngl", "--n-gpu-layers", "--gpu-layers", "--fit", "-ot", "--override-tensor", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-dev", "--device", "-ts", "--tensor-split"])
+}
+
+/// llamacpp.js handLoadMode: a load mode set by hand.
+fn hand_load_mode(cfg: &Value, model: &str) -> bool {
+    let lc = lc(cfg);
+    let model_args = resolve(cfg, model).ok().and_then(|f| f.args).or_else(|| strings(&lc["modelArgs"][model])).unwrap_or_default();
+    let mut hand = strings(&lc["preArgs"]).unwrap_or_default();
+    hand.extend(strings(&lc["args"]).unwrap_or_default());
+    hand.extend(model_args);
+    has_any(&hand, &["--load-mode", "-lm", "--mmap", "--no-mmap"])
+}
+
+/// llamacpp.js apuNeed: what this brain needs at a chat memory size (the picture reader counted when it loads).
+pub fn apu_need(cfg: &Value, model: &str, ctx: u64, f: &Facts, mem: &Memory) -> Option<super::apu_fit::Need> {
+    let lc = lc(cfg);
+    let files = resolve(cfg, model).ok()?;
+    let size = std::fs::metadata(&files.gguf).ok()?.len() as f64;
+    let no_eyes = strings(&lc["noEyes"]).unwrap_or_default();
+    let extra = match &files.mmproj {
+        Some(mm) if lc["vision"] != Value::Bool(false) && !no_eyes.iter().any(|m| m == model) && !mem.eye_shut(model) => file_size(mm),
+        _ => 0.0,
+    };
+    let shape = gguf::info(&files.gguf).and_then(|i| i.shape);
+    let c = if ctx > 0 { ctx } else { DEFAULT_CTX };
+    let hand = strings(&lc["args"]);
+    let margs = x::mem_args(cfg, model, hand.as_deref(), f.caps);
+    let hand_v = hand.clone().unwrap_or_default();
+    let t = x::tiers_env(cfg, model, c as f64, f.caps, &hand_v).get("LLAMA_KV_TIERS").cloned().unwrap_or_default();
+    let sk = x::sink_env(cfg, model, c as f64, f.caps, &hand_v).get("LLAMA_KV_SINK").map(|s| format!("sink:{s}")).unwrap_or_default();
+    let tiers = [t, sk].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(",");
+    let kv = crate::place::kv_bytes(shape.as_ref().map(|s| s.per_token), c as f64, &margs, &tiers, 4096.0).unwrap_or((c.min(131072) * 60 * 1024) as f64);
+    let ub = pos_int(&lc["ubatch"]).map(|u| u as f64).unwrap_or(512.0);
+    // Built-in graphics count every brain as dense (the whole file), as the Legion Go's safe range was found with.
+    super::apu_fit::need(size, kv, ub, extra, 0)
+}
+
+/// llamacpp.js apuFit: on built-in graphics, wholly on the graphics when it fits with room to spare, else as many
+/// layers as fit, else the processor alone. Changes args. A placement set by hand is left alone.
+fn apu_place(cfg: &Value, model: &str, args: &mut Vec<String>, ctx: u64, exe: &Path, f: &Facts, mem: &Memory) {
+    use super::apu_fit::{self as apu, Place};
+    if !is_true(&cfg["sharedGraphics"]) || mem.beside_threads.is_some() || hand_placed(cfg, model) {
+        return;
+    }
+    let Some(need) = apu_need(cfg, model, ctx, f, mem) else { return };
+    let layers = resolve(cfg, model).ok().and_then(|fs| gguf::info(&fs.gguf)).and_then(|i| i.shape).map(|s| s.layers).unwrap_or(0);
+    let share = mem.apu_fit.get(model).map(|r| r.share).filter(|s| s.is_finite()).unwrap_or(1.0);
+    // Math.max(0, ((Number(cfg.reservedGraphicsGB) || 0) - 0.5) * GB)
+    let r = num(Some(&cfg["reservedGraphicsGB"]));
+    let carve = (((if r.is_nan() { 0.0 } else { r }) - 0.5) * 1024f64.powi(3)).max(0.0);
+    let (plan, _) = apu::place(&need, layers, f.free_ram, apu::keep_bytes(cfg), carve, x::card_gb(cfg) * 1024f64.powi(3), share);
+    let drop = |args: &mut Vec<String>, flag: &str, value: bool| {
+        let mut i = args.len();
+        while i > 0 {
+            i -= 1;
+            if args[i] == flag {
+                args.drain(i..(i + if value { 2 } else { 1 }).min(args.len()));
+            }
+        }
+    };
+    for fl in ["-ngl", "--n-gpu-layers", "--fit", "--fit-target", "-fitt", "-dev", "--device"] {
+        drop(args, fl, true);
+    }
+    if plan == Place::Card {
+        args.extend(sv(&["-ngl", "999"]));
+        return;
+    }
+    let n = if let Place::Split(n) = plan { n } else { 0 };
+    args.extend(["-ngl".into(), n.to_string()]);
+    let build = match build_no(cfg, exe) {
+        0 => version_build(f.version.as_deref()),
+        b => b,
+    };
+    if plan == Place::Cpu && build >= 5000 {
+        args.extend(sv(&["--device", "none"])); // nothing on the graphics at all
+    }
+    // Nov 23 (Legion Go): the processor's part stays memory-mapped (--load-mode mmap), so Windows can let go of it.
+    // A load mode set by hand is kept.
+    if !hand_load_mode(cfg, model) {
+        drop(args, "--load-mode", true);
+        drop(args, "--no-mmap", false);
+        drop(args, "--mmap", false);
+        if load_flag(build, f.help.as_deref()) == Some("load-mode") {
+            args.extend(sv(&["--load-mode", "mmap"]));
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Option<&str>, port: u16, exe: &Path, f: &Facts, mem: &Memory) -> Result<Built, String> {
     let lc = lc(cfg);
     let files = resolve(cfg, model)?;
     let gguf_file = files.gguf.clone();
@@ -458,6 +579,27 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
     let hand_step = has_any(&hand, &step_flags);
+    // Nov 27 GUPPI fits his working memory to the card (step_fit.rs): the smaller reading step this brain needed
+    // before. A step set by hand, or one GUPPI's Calibrate found for this brain (its profile's ubCap), wins.
+    let mut notes: Vec<String> = Vec::new();
+    let step_fit_can;
+    {
+        let by_hand = prof.as_ref().is_some_and(|p| p.ub_cap > 0.0) || tuned_step || hand_step;
+        let can = x::step_fit_on(cfg) && !cpu && mem.beside_threads.is_none() && !by_hand && !is_true(&cfg["sharedGraphics"]);
+        step_fit_can = can;
+        let asked = num(Some(&ctx_value(ctx, cfg)));
+        let sf = if can && asked > 0.0 { super::step_fit::step_for(&mem.step_fit, model, asked as u64, be, false) } else { None };
+        match sf {
+            Some(r) => {
+                let ub = r["ub"].as_f64().unwrap_or(512.0) as u64;
+                args = x::with_step(&args, ub);
+                notes.push(format!("{model}: reading step {ub}, because at a bigger step this brain's working memory didn't fit the card (GUPPI fits his working memory to the card)"));
+            }
+            // The engine prints the buffer sizes only from -lv 4, so a brain whose step isn't known yet loads with it.
+            None if can && !has_any(&args, &["-lv", "--verbosity", "--log-verbosity"]) => args.extend(sv(&["-lv", "4"])),
+            None => {}
+        }
+    }
     // The Conductor
     let mut cond = Cond::default();
     let card_bytes = x::card_gb(cfg) * 1024f64.powi(3);
@@ -498,12 +640,18 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             }
         }
         let keep_bob = prof.as_ref().is_some_and(|p| p.keep_bob);
-        if !has(&args, "--moe-cache-mib") && !keep_bob && be >= x::FILL_FROM_BE && x::cond_cache_wanted(info.as_ref().map(|i| i.experts).unwrap_or(0), file_size(&gguf_file), card_bytes) {
+        let apu = is_true(&cfg["sharedGraphics"]);
+        if !has(&args, "--moe-cache-mib") && !keep_bob && !apu && be >= x::FILL_FROM_BE && x::cond_cache_wanted(info.as_ref().map(|i| i.experts).unwrap_or(0), file_size(&gguf_file), card_bytes) {
             args.extend(["--moe-cache-mib".into(), x::COND_CACHE_MIB.to_string()]);
         }
         cond.cache_base = args.iter().rposition(|a| a == "--moe-cache-mib").map(|i| num(args.get(i + 1).map(|s| Value::String(s.clone())).as_ref())).filter(|v| v.is_finite() && *v > 0.0).map(|v| v as u64).unwrap_or(0);
         cond.win_full = if x::conductor_on(cfg) && is_true(at(cfg, &["engineTuning", "fitWindow"])) && cond.cache_base > 0 { c_u } else { 0 };
         cond.max = x::read_step_for(c_u);
+        // built-in graphics (the Go's safe range): read at most APU_MAX_STEP, no fill, no switching by speed
+        cond.apu = apu;
+        if apu {
+            cond.max = cond.chat.max(cond.max.min(x::APU_MAX_STEP));
+        }
         if let Some(cap) = mem.cond_cap.get(model).filter(|c| **c > 0) {
             cond.max = cond.chat.max(cond.max.min(*cap));
         }
@@ -515,9 +663,14 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         }
         let recent: Vec<f64> = mem.recent_prompts.iter().copied().filter(|v| *v > 0.0).collect();
         let read_tok = if recent.is_empty() { 16384.0 } else { recent.iter().sum::<f64>() / recent.len() as f64 };
-        cond.max = x::load_step_by_speed(mem.speeds.as_ref(), cond.chat, cond.max, read_tok);
-        let fill = x::fill_env(cond.cache_base, be, &env, cond.max);
-        let at_read = cond.max > cond.chat && fill.contains_key("LLAMA_MOE_CACHE_FILL");
+        if !apu {
+            cond.max = x::load_step_by_speed(mem.speeds.as_ref(), cond.chat, cond.max, read_tok);
+        }
+        let fill = if apu { Env::new() } else { x::fill_env(cond.cache_base, be, &env, cond.max) };
+        // Nov 24, the Legion Go: on built-in graphics it loads at its read step only while that leaves Windows its
+        // floor with the brain in, and only with a copy cache.
+        let apu_room = apu && cond.cache_base > 0 && cond.max > cond.chat && super::apu_fit::step_ok(cond.chat, cond.max, f.free_ram - file_size(&gguf_file));
+        let at_read = cond.max > cond.chat && if apu { apu_room } else { fill.contains_key("LLAMA_MOE_CACHE_FILL") };
         if at_read {
             args = x::load_at_step(&args, cond.max);
         }
@@ -540,6 +693,11 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     if build >= 4100 && !has(&args, "--no-webui") && !has(&args, "--webui") {
         args.push("--no-webui".into());
     }
+    // Nov 16 Hot experts on the card: Lamplight's expert cache, filled at load from this brain's profile (hot.rs).
+    let hot = super::hot::hot_args(cfg, model, &args, cpu || mem.beside_threads.is_some(), build, Some(&gguf_file));
+    args.extend(hot.args.iter().cloned());
+    notes.extend(super::hot::hot_line(model, &hot));
+    let hot_env = hot.env;
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
     let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {
@@ -560,8 +718,9 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     if build >= 7000 && !has_any(&args, &["--cache-ram", "-cram"]) {
         let file = file_size(&gguf_file);
         let floor = env.get("LLAMA_MOE_RAM_FLOOR_MIB").map(|v| x_num(v)).unwrap_or(f64::NAN);
-        let keep = if floor.is_finite() && floor > 0.0 { floor } else { 512.0 } * 1048576.0;
-        let brain_ram = if cpu || has(&args, "--moe-cache-mib") { file } else { (file - card_bytes).max(0.0) };
+        let shared = is_true(&cfg["sharedGraphics"]);
+        let keep = if shared { super::apu_fit::keep_bytes(cfg) } else if floor.is_finite() && floor > 0.0 { floor * 1048576.0 } else { 512.0 * 1048576.0 };
+        let brain_ram = if cpu || shared || has(&args, "--moe-cache-mib") { file } else { (file - card_bytes).max(0.0) };
         args.extend(["--cache-ram".into(), x::ram_cache_mib(f.free_ram.min(f.container_free), brain_ram, keep).to_string()]);
     }
     if !has_any(&args, &["--chat-template", "--chat-template-file"]) {
@@ -569,7 +728,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
         }
     }
-    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone() });
+    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), hot_env: hot_env.clone(), notes: notes.clone(), step_fit_can });
     // Speculative decoding: MTP or a draft brain picked for this brain (the Lab), then the one draft for every brain.
     let tb = &lc["turbo"][model];
     // tb.max || 8, then whole numbers only (draftNumArgs)
@@ -602,7 +761,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     }
     {
         // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
-        let guesser = if cpu || cond.chat > 0 || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
+        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
@@ -672,6 +831,9 @@ pub fn start_env(cfg: &Value, model: &str, ctx: Option<u64>, built: &Built, card
         env.extend(x::copy_per_pass_env(cfg, be));
     }
     env.extend(built.tune_env.clone());
+    if has(args, "--moe-cache-mib") && built.hot_env.contains_key(x::RANKING_ENV) {
+        env.extend(built.hot_env.clone());
+    }
     let c = num(Some(&ctx_value(ctx, cfg)));
     env.extend(x::tiers_env(cfg, model, c, f.caps, args));
     env.extend(x::sink_env(cfg, model, c, f.caps, args));

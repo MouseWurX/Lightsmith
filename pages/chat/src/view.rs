@@ -452,6 +452,10 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
     let ev = st.ev.clone();
     let answered = st.answer.clone();
     // An answered card shrinks to one line, so a long job doesn't fill the chat with spent cards.
+    if let (Some(a), true) = (&answered, ev.get("howto").and_then(|x| x.as_bool()) == Some(true)) {
+        line(ui, if a.starts_with("Not") { "close" } else { "check" }, a, t.muted);
+        return;
+    }
     if let Some(a) = &answered {
         let what = model::clean(if s(&ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(&ev, "text") });
         let what: String = what.chars().take(120).collect();
@@ -462,16 +466,30 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
         .corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
-            let (lead, text) = match st.kind {
+            let howto = ev.get("howto").and_then(|x| x.as_bool()) == Some(true);
+            let (lead, text) = if howto { ("Save as a how-to", s(&ev, "text").to_string()) } else { match st.kind {
                 CardKind::Ask => ("Question", ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or(s(&ev, "text")).to_string()),
                 CardKind::Steps => ("Approval needed", format!("{} steps for one job. {}", st.ticks.len(), s(&ev, "text"))),
                 _ => ("Approval needed", s(&ev, "text").to_string()),
-            };
+            } };
             ui.horizontal(|ui| {
                 if let Some(img) = icon(ui.ctx(), if st.kind == CardKind::Ask { "help" } else { "lock" }, ICON_SMALL, t.accent) { ui.add(img); }
                 ui.label(strong(lead, SMALL).color(t.muted));
             });
             ui.add(egui::Label::new(RichText::new(model::clean(&text)).size(BODY).color(t.text)).wrap());
+            if howto {
+                for (i, step) in ev["steps"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).enumerate() {
+                    ui.label(RichText::new(format!("{}. {}", i + 1, model::clean(step))).size(SMALL).color(t.text));
+                }
+                ui.add_space(SPACE[0]);
+                if let Some(a) = &answered { line(ui, "check", a, t.muted); return; }
+                ui.horizontal_wrapped(|ui| {
+                    if button(ui, Btn::Primary, None, "Save how-to").clicked() { acts.push(Act::Answer(id.clone(), "yes".into())); }
+                    if button(ui, Btn::Ghost, None, "Not now").clicked() { acts.push(Act::Answer(id.clone(), "no".into())); }
+                });
+                ui.add(egui::TextEdit::singleline(&mut st.text).hint_text(format!("Name: {}", s(&ev, "name"))).desired_width(ui.available_width().min(420.0)));
+                return;
+            }
 
             // What exactly would happen.
             if let Some(nt) = ev.get("newTool") {

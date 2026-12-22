@@ -55,10 +55,6 @@ pub fn pack_dir(cfg: &Value, id: &str) -> PathBuf {
 fn approved_file(cfg: &Value) -> PathBuf {
     PathBuf::from(js::string_or_empty(cfg.get("dataDir"))).join("tool-packs.json")
 }
-fn runner_dir(cfg: &Value) -> PathBuf {
-    PathBuf::from(js::string_or_empty(cfg.get("dataDir"))).join("sandbox")
-}
-
 /// clip: control characters and <> to spaces, runs of space to one, trimmed, cut to n.
 fn clip(v: Option<&Value>, n: usize) -> String {
     let s = match v {
@@ -529,7 +525,7 @@ pub fn set_pack_on(px: &Px, id: &str, on: bool) -> Result<Value, String> {
             Some("changed") => return Err(format!("{name}'s files changed after you added it. Add it again so Lightsmith checks it, then switch it on.")),
             _ => {}
         }
-        let holds = sandbox::holds(px.m, &super::maker_hand::tools_dir(cfg), &runner_dir(cfg), false);
+        let holds = sandbox::holds(px.m, &super::maker_hand::tools_dir(cfg), false);
         if !holds.ok {
             return Err(format!("The sandbox doesn't hold on this computer ({}), so tool packs stay off.", holds.why));
         }
@@ -820,7 +816,7 @@ pub fn use_check(env: &Env, m: &Machine, args: &Value) -> Result<(String, Value)
         " It can't see your files.".into()
     };
     let net = if p.tool["internet"] == true {
-        if sandbox::node(m).is_ok_and(|n| n.net) {
+        if sandbox::engine(m).is_ok_and(|n| n.net) {
             " It may use the internet."
         } else {
             " It may use the internet (this computer can't cut it off, so its code was checked instead)."
@@ -863,13 +859,13 @@ pub fn use_run(env: &Env, m: &Machine, stop: &AtomicBool, now: i64, args: &Value
     if let Some(first) = super::maker_hand::code_problems(cfg, m, &code, internet).into_iter().next() {
         return Err(format!("That's refused: {first}"));
     }
-    let holds = sandbox::holds(m, &super::maker_hand::tools_dir(cfg), &runner_dir(cfg), false);
+    let holds = sandbox::holds(m, &super::maker_hand::tools_dir(cfg), false);
     if !holds.ok {
         return Err(format!("The sandbox doesn't hold on this computer ({}), so I won't run tools from packs.", holds.why));
     }
     let secs = js::number(p.tool.get("timeoutSec"));
-    let res = match sandbox::node(m) {
-        Ok(node) => sandbox::run(m, &node, &runner_dir(cfg), &Job { dir: &dir, file: &file, input: &inputs, reads: &p.reads, writes: &p.writes, internet, timeout_sec: if secs > 0.0 { secs as u64 } else { 30 } }, stop),
+    let res = match sandbox::engine(m) {
+        Ok(engine) => sandbox::run(m, &engine, &Job { dir: &dir, file: &file, input: &inputs, reads: &p.reads, writes: &p.writes, internet, timeout_sec: if secs > 0.0 { secs as u64 } else { 30 } }, stop),
         Err(why) => sandbox::Ran { ok: false, error: format!("It couldn't start: {why}"), ..Default::default() },
     };
     let id = js::string(p.pack.get("id"));

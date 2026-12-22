@@ -338,15 +338,19 @@ fn a_hiccup_waits_for_another_try() {
     assert_eq!(l["state"], "done", "{l}");
 }
 
+/// ACE-Step's checkpoints (a download into its own folder) go on the list like any other download now.
 #[test]
-fn what_is_not_ported_answers_before_anything_is_added() {
+fn ace_steps_checkpoints_go_on_the_list() {
     let body = bytes(1000);
     let port = serve(files_for(&body), Arc::new(Knobs::default()));
-    let h = home("refused", &body, None, json!({}), port, None);
+    let h = home("ace", &body, None, json!({}), port, None);
     let r = call(&h.brain, "/api/models/download", json!({ "ids": ["added-tiny-brain", "ace-step-music"], "equip": { "added-tiny-brain": ["bob"] } }));
-    assert_eq!(r.status, 501, "{}", r.body);
-    assert!(!h.root.join("home/inn/bob/downloads.json").exists());
-    assert!(!h.root.join("home/inn/bob/equip-plan.json").exists(), "the plan is kept only once the download can start");
+    assert_eq!(r.status, 200, "{}", r.body);
+    let list = std::fs::read_to_string(h.root.join("home/inn/bob/downloads.json")).unwrap();
+    assert!(list.contains("\"ace-step-music\""), "{list}");
+    assert!(h.root.join("home/inn/bob/equip-plan.json").exists() || line(&h.brain)["state"] == "done");
+    wait_for(&h.brain, |l| l["state"] == "done" || l["state"] == "failed");
+    call(&h.brain, "/api/models/cancel", json!({}));
 }
 
 #[test]
@@ -406,8 +410,8 @@ fn card(id: &str, plan: Value) -> lightsmith_brain::agent::live::Offer {
 }
 
 /// brain-setup-offers.js answerSetup for the model shop's cards: Download it puts the downloads on the list with the
-/// slots they fill; a model already here goes into its slot at once; a card whose download this port can't make yet
-/// answers 501 and stays; a disk without room says so.
+/// slots they fill; a model already here goes into its slot at once; Not now downloads nothing; a disk without room
+/// says so.
 #[test]
 fn set_it_up_cards_download_and_fill_slots() {
     let body = bytes(100_000);
@@ -428,9 +432,8 @@ fn set_it_up_cards_download_and_fill_slots() {
     assert_eq!(r.body, json!({ "ok": true, "done": "equip" }));
     assert_eq!(settings_of(&h.root)["models"]["reviewer"], "added-tiny-brain");
     assert!(logbook(&h.root).contains(" | setup | put added-tiny-brain in its slot (your click)\n"));
-    // A download this port can't make yet (ACE-Step's checkpoints): the card stays for Not now.
+    // Not now: nothing is downloaded.
     desk.add_offer(card("c3", json!({ "kind": "download", "ids": ["ace-step-music", "added-tiny-brain"], "items": items, "sizeGB": 1, "size": "1.0 GB" })));
-    assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": true })).status, 501);
     assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": false })).body, json!({ "ok": true, "done": "none" }));
     // Too big for the disk: 2 GB to spare is asked for.
     desk.add_offer(card("c4", json!({ "kind": "download", "ids": ["added-tiny-brain"], "items": items, "sizeGB": 499.5, "size": "499.5 GB" })));

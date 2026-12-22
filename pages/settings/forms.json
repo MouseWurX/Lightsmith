@@ -133,7 +133,7 @@
       ]
     },
     "share.borrow.bobs": {
-      "title": "Linked devices",
+      "title": "Mesh devices",
       "intro": "Other computers running Lightsmith that this one can send work to.",
       "items": { "heading": "Linked", "empty": "No linked devices yet.", "title": "name", "detail": "address", "addHeading": "Link a device",
                  "remove": { "body": { "removeBob": "{address}" } } },

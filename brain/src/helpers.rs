@@ -79,7 +79,7 @@ pub fn howtos_shelf(cfg: &Value) -> Result<Vec<Value>, String> {
 pub fn get_howtos(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
     match howtos_list(&cfg) {
-        Ok(list) => Reply::ok(json!({ "on": cfg.get("howtos") == Some(&json!(true)), "howtos": list })),
+        Ok(list) => Reply::ok(json!({ "on": crate::agent::howtos::on(&cfg), "howtos": list })),
         Err(e) => Reply::err(500, &e),
     }
 }
@@ -133,7 +133,7 @@ pub fn own_kit(cfg: &Value, os: &str) -> Result<Value, String> {
     deleted.sort_by(|a, b| js::number(b.get("deleted")).partial_cmp(&js::number(a.get("deleted"))).unwrap_or(std::cmp::Ordering::Equal));
     Ok(json!({
         "tools": tools, "howtos": howtos, "maxTools": hands_tables()["maxTools"], "maxHowtos": hands_tables()["maxHowtos"],
-        "makerOn": hands::hand_on(cfg, "maker", os), "howtosOn": cfg.get("howtos") == Some(&json!(true)),
+        "makerOn": hands::hand_on(cfg, "maker", os), "howtosOn": crate::agent::howtos::on(cfg),
         "deleted": deleted,
     }))
 }
@@ -181,7 +181,7 @@ pub fn get_trophies(b: &Brain, _c: &Call) -> Reply {
 // ---- saved prompts (prompts.js, public/prompt-words.js) ---------------------------------------------------------
 
 /// The four prompts offered on an empty list (prompt-words.js STARTERS).
-fn starters() -> Value {
+pub(crate) fn starters() -> Value {
     json!([
         { "name": "Sum it up", "text": "Sum up {file} in five short points." },
         { "name": "Explain simply", "text": "Explain {topic} in plain words, as if I'm new to it." },
@@ -207,7 +207,7 @@ fn one_line(v: Option<&Value>, max: usize) -> String {
 }
 
 /// prompt-words.js cleanPrompt: a prompt as it may be saved, or None when it has no words.
-fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
+pub(crate) fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
     if !p.is_object() && !p.is_array() {
         return None;
     }
@@ -243,7 +243,7 @@ pub(crate) fn base36(mut n: u64) -> String {
 }
 
 /// prompt-words.js newId: 'p', the time in base 36 and two random base-36 digits, not taken yet.
-fn new_id(taken: &[Map<String, Value>], now: f64) -> String {
+pub(crate) fn new_prompt_id(taken: &[Map<String, Value>], now: f64) -> String {
     loop {
         let r = crate::agent::live::random_bytes(2);
         let pick = u64::from(u16::from_le_bytes([r[0], r[1]])) % 1296;
@@ -262,7 +262,7 @@ pub fn clean_prompts(raw: Option<&Value>) -> Vec<Value> {
         let Some(mut c) = clean_prompt(&p) else { continue };
         let id = c["id"].as_str().unwrap_or("").to_string();
         if id.is_empty() || seen.contains(&id) {
-            let fresh = new_id(&out, js::now_ms() + out.len() as f64);
+            let fresh = new_prompt_id(&out, js::now_ms() + out.len() as f64);
             c.insert("id".into(), json!(fresh));
         }
         seen.insert(c["id"].as_str().unwrap_or("").to_string());
@@ -379,4 +379,34 @@ mod tests {
         assert_eq!(base36(1295), "zz");
         assert_eq!(base36(0), "0");
     }
+}
+
+/// POST /api/howtos/answer { id, save, name } (howtos-routes.js): a how-to card's answer, from the phone too.
+pub fn post_howtos_answer(b: &Brain, c: &Call) -> Reply {
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let id = js::string_or_empty(body.get("id"));
+    let save = body.get("save") == Some(&Value::Bool(true));
+    let name = body.get("name").and_then(Value::as_str).unwrap_or("");
+    Reply::ok(crate::agent::howtos::answer(&b.home.data_dir, &b.cfg(), &id, save, name, js::now_ms() as i64, crate::agent::live::new_uuid()))
+}
+
+/// POST /api/howtos/edit { id, name, when, steps } (howtos-routes.js): the person's own edit, on this computer only.
+pub fn post_howtos_edit(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "How-tos can only be changed on this computer.");
+    }
+    let body = c.body.clone().unwrap_or(Value::Null);
+    match crate::agent::howtos::edit(&b.home.data_dir, &js::string_or_empty(body.get("id")), &body, js::now_ms() as i64) {
+        Ok(r) => Reply::ok(json!({ "ok": true, "howto": r })),
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// POST /api/howtos/delete { id } (howtos-routes.js): to the Recently deleted shelf for 30 days, on this computer only.
+pub fn post_howtos_delete(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "How-tos can only be changed on this computer.");
+    }
+    let id = js::string_or_empty(c.body.as_ref().and_then(|v| v.get("id")));
+    Reply::ok(json!({ "ok": crate::agent::howtos::remove(&b.home.data_dir, &id, js::now_ms() as i64) }))
 }

@@ -136,7 +136,7 @@ pub fn forge_args(dir: &str, plan_file: Option<&Path>, kill_pod: Option<&str>) -
     a
 }
 
-fn env_with_key(b: &Brain, cfg: &Value) -> Vec<(String, String)> {
+pub(crate) fn env_with_key(b: &Brain, cfg: &Value) -> Vec<(String, String)> {
     let mut env = crate::lab_run::child_env(b);
     let key = crate::rooms::rent_key(cfg, &b.machine, &b.locked_box(), FORGE_KEY);
     env.retain(|(k, _)| k != FORGE_KEY && k != "ELECTRON_RUN_AS_NODE");

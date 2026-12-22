@@ -161,7 +161,8 @@ pub fn entities(s: &str) -> String {
     while let Some(p) = rest.find('&') {
         out.push_str(&rest[..p]);
         rest = &rest[p..];
-        let Some(semi) = rest[..rest.len().min(12)].find(';') else {
+        // ';' within the next 12 bytes, found on bytes so the window never cuts a multi-byte character.
+        let Some(semi) = rest.as_bytes().iter().take(12).position(|&c| c == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -352,8 +353,9 @@ pub fn codata(text: &str, source: &str, add: &mut dyn FnMut(Fact)) -> usize {
             continue;
         }
         // Columns: quantity (to the first run of 2+ spaces), value, uncertainty, unit.
-        let name = l[..60.min(l.len())].trim();
-        let rest: Vec<&str> = l[60.min(l.len())..].split("  ").map(str::trim).filter(|s| !s.is_empty()).collect();
+        let Some((name, rest)) = l.get(..60).zip(l.get(60..)) else { continue };
+        let name = name.trim();
+        let rest: Vec<&str> = rest.split("  ").map(str::trim).filter(|s| !s.is_empty()).collect();
         if name.is_empty() || rest.is_empty() {
             continue;
         }
@@ -592,7 +594,7 @@ pub fn newest_in_listing(listing: &str, prefix: &str) -> Option<String> {
     let want = format!("{prefix}_");
     while let Some(p) = rest.find(&want) {
         let tail = &rest[p + want.len()..];
-        if tail.len() >= 11 && tail.as_bytes()[..7].iter().enumerate().all(|(i, c)| if i == 4 { *c == b'-' } else { c.is_ascii_digit() }) && &tail[7..11] == ".zim" {
+        if tail.len() >= 11 && tail.as_bytes()[..7].iter().enumerate().all(|(i, c)| if i == 4 { *c == b'-' } else { c.is_ascii_digit() }) && tail.get(7..11) == Some(".zim") {
             let name = format!("{prefix}_{}.zim", &tail[..7]);
             if best.as_ref().is_none_or(|b| name > *b) {
                 best = Some(name);
@@ -1059,6 +1061,20 @@ mod tests {
         raw.extend_from_slice(&packed);
         assert_eq!(cluster_blobs(&raw).unwrap(), vec![b"hello".to_vec()]);
         assert!(cluster_blobs(&[9u8, 0]).is_err());
+    }
+
+    #[test]
+    fn entities_never_cut_a_character() {
+        // Models' crash (8 Dec 2026): a fixed 12-byte window after '&' landed inside a multi-byte character.
+        assert_eq!(entities("&amp; é"), "& é");
+        assert_eq!(entities("&amp;amp;日本"), "&amp;日本");
+        assert_eq!(entities("AT&T 日本語の説明です"), "AT&T 日本語の説明です");
+        assert_eq!(entities("&é日本語;"), "&é日本語;");
+        for n in 0..16 {
+            let s = format!("{}&{}", "x".repeat(n), "é日".repeat(8));
+            assert_eq!(entities(&s), s);
+        }
+        assert_eq!(html_text("<p>caf&eacute; &amp; 日本&#26085;</p>").trim(), "caf&eacute; & 日本日");
     }
 
     #[test]

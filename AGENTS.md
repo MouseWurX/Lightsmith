@@ -27,9 +27,10 @@ Lightsmith is **a nice, simple, but powerful agent harness**. Every change is ju
 
 | Name | What it is |
 |---|---|
-| Lightsmith | This app. Formerly Bob. |
+| Lightsmith | This app: it makes LLMs (the Lab, the Forge) and runs them. Formerly Bob. |
 | Bob | The Electron app Lightsmith replaces ([MouseWurX/Bob](https://github.com/MouseWurX/Bob)). Crates named `bob-*` and keys named `BOB_*` are old names, kept until renamed. |
 | Lamplight | The engine: our llama.cpp-based `llama-server`, in its own repository. |
+| Lightwell | The knowledge database inside Lightsmith: the library of packs (`brain/src/library*.rs`, `knowledge.rs`) and the facts pulled from them, looked up at answer time, never trained in. |
 | brain | Old word for the model plus the program that runs it; `brain/` is the Rust port of Bob's brain program. |
 | the Lab | Where models are made, cut, merged and healed (`brain/src/lab*.rs`, `forge.rs`, `pages/lab/`). |
 | MouseWurX | The umbrella name and GitHub account. |
@@ -83,6 +84,8 @@ you didn't measure.
   it on. Only two kinds stay off: a change still waiting on a real speed or quality
   result, and anything that spends money or sends data out. Anything off says why, in the code and in
   [docs/default-on.md](docs/default-on.md).
+- Don't port Bob's limits that stopped his runs (call caps, step limits, cards under Skip approvals): see
+  [docs/no-hobbles.md](docs/no-hobbles.md).
 - Lossy speed tricks only behind Turbo and its quality gate.
 - Lab changes merge without waiting for the owner's review when they work and a person can use them easily in the
   app (owner, 7 Dec 2026). Run Lab work, rentals included, through the app's own Lab tools, not side scripts.

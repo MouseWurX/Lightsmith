@@ -6,8 +6,9 @@
 // journal (hands-journal.json in the data folder) so undo_files can take it back. Only the folders ticked in Settings,
 // Hands are touched, never read-only folders, the app's own folders, its settings or files with keys or passwords.
 //
-// Not ported, refused by name: print (the gap fix's printer call) and Sort and rename's folder pruning (the Sort Hand
-// is refused in mod.rs check_settings).
+// print (the gap fix, tool-gaps.js printCommand) sends each ticked file to the default printer: Start-Process -Verb
+// Print on Windows (the path in an environment key, never read as a command), lp on a Mac and Linux. Unproven in our
+// lab, as we have yet to test, on a real printer.
 
 use super::{unsupported, Built, Env};
 use crate::hands::{self, Cx};
@@ -137,6 +138,16 @@ fn kind_of(name: &str) -> &'static str {
 
 fn is_dir(p: &Path) -> bool {
     std::fs::metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// tool-gaps.js printCommand: how to send one file to the default printer on this system (program, arguments,
+/// environment). The path goes in an environment key on Windows, so no file name is ever read as a command.
+pub(crate) fn print_command(file: &str, os: &str) -> Option<(&'static str, Vec<String>, std::collections::BTreeMap<String, String>)> {
+    match os {
+        "win" => Some(("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $env:BOB_PRINT_FILE -Verb Print"].map(String::from).to_vec(), [("BOB_PRINT_FILE".to_string(), file.to_string())].into())),
+        "mac" | "linux" => Some(("lp", vec!["--".into(), file.into()], Default::default())),
+        _ => None,
+    }
 }
 
 fn size_of(p: &Path) -> u64 {
@@ -336,9 +347,6 @@ pub fn plan(fx: &Fx, args: &Value) -> Built<Result<Plan, String>> {
     if let Some((_, key)) = GAP_ACTIONS.iter().find(|(a, _)| *a == action) {
         if !super::self_help::tool_on(cfg, key) {
             return Ok(Err(format!("That's off: \"{action}\" needs its switch in Settings, How Bob works, More tools. Nothing was done; say so in one line. Never use another file action to fake it.")));
-        }
-        if action == "print" {
-            return unsupported("file_hands print (the printer call)");
         }
     }
     let acts = file_actions(cfg);
@@ -547,6 +555,18 @@ fn plan_action(fx: &Fx, action: &str, args: &Value) -> Result<Plan, String> {
             let label = if dirs.len() == 1 { format!("Make the folder {}", js::ps(&js::resolve(Path::new(&dirs[0])))) } else { format!("Make {} folders", dirs.len()) };
             done(action, label, rs)
         }
+        "print" => {
+            need_paths(&paths)?;
+            if print_command("x", os_key(fx.env)).is_none() {
+                return Err("Printing isn't here on this system. Nothing was printed; say so.".into());
+            }
+            for f in &paths {
+                let src = guard(fx, Some(&json!(f)), true, "that")?;
+                let dir = is_dir(&src);
+                rs.row(Row { op: "print".into(), from: js::ps(&src), to: "Default printer".into(), note: if dir { String::new() } else { mb(size_of(&src)) }, blocked: if dir { "Only files, not folders.".into() } else { String::new() }, ..Row::default() })?;
+            }
+            done(action, format!("Print {} file{} on the default printer (this can't be undone)", paths.len(), plural(paths.len())), rs)
+        }
         "read_only" | "writable" => {
             need_paths(&paths)?;
             let ro = action == "read_only";
@@ -707,6 +727,18 @@ pub fn apply(fx: &Fx, plan: &Plan, picked: Option<&[String]>) -> Applied {
                     std::fs::set_permissions(&src, perm).map_err(to_err)?;
                     steps.push(json!({ "op": "mode", "path": js::ps(&src), "was": was }));
                     Ok(())
+                }
+                "print" => {
+                    let src = g(&r.from, true)?;
+                    let (cmd, args, env) = print_command(&js::ps(&src), os_key(fx.env)).ok_or("Printing isn't here on this system.")?;
+                    let real = crate::outside::Real;
+                    let way: &dyn crate::outside::Outside = fx.outside.unwrap_or(&real);
+                    let line = format!("{cmd} {}", args.join(" "));
+                    match way.start(cmd, &args, &env, &[], std::time::Duration::from_secs(60)) {
+                        Ok(ran) if ran.code == Some(0) => Ok(()),
+                        Ok(ran) => Err(format!("Command failed: {line}{}", js::trim(&String::from_utf8_lossy(&ran.stderr)).lines().next().map(|l| format!("\n{l}")).unwrap_or_default())),
+                        Err(e) => Err(e),
+                    }
                 }
                 "zip" => {
                     let to = PathBuf::from(&r.to);
@@ -981,16 +1013,38 @@ pub fn undo_check(env: &Env, args: &Value) -> Result<(String, String), String> {
     Ok((text, diff))
 }
 
+/// What undoJob did: the job's label, the steps put back, those that failed, and those to restore by hand.
+pub struct Undone {
+    pub label: String,
+    pub done: Vec<String>,
+    pub failed: Vec<String>,
+    pub manual: Vec<String>,
+}
+
 /// undoJob, and the lines the model reads: one job (the newest not yet undone when no id), last step first.
 pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
     off_undo(fx.env)?;
+    let u = undo_job(fx, &js::string_or_empty(args.get("id")))?;
+    let mut lines = vec![format!("Undid \"{}\".", u.label)];
+    if !u.failed.is_empty() {
+        lines.push(format!("Couldn't undo: {}", u.failed.join("; ")));
+    }
+    if !u.manual.is_empty() {
+        lines.push(format!("These are in the Windows Recycle Bin; restore them from there: {}", u.manual.join("; ")));
+    }
+    Ok(lines.join("\n"))
+}
+
+/// hands-files.js undoJob: one job (the newest not yet undone when `id` is empty), last step first. The Hands page's
+/// Undo calls it directly (the person's click is the approval, so no Hand needs to be on).
+pub fn undo_job(fx: &Fx, id: &str) -> Result<Undone, String> {
     let mut list = load_journal(fx.env);
-    let id = js::string_or_empty(args.get("id"));
+    let id = id.to_string();
     let Some(i) = find_job(&list, &id) else { return Err(if id.is_empty() { "There is nothing to undo." } else { "No file job with that id." }.into()) };
     if js::truthy(list[i].get("undone")) {
         return Err("That job was already undone.".into());
     }
-    let (mut failed, mut manual): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    let (mut done, mut failed, mut manual): (Vec<String>, Vec<String>, Vec<String>) = (Vec::new(), Vec::new(), Vec::new());
     let roots: Vec<PathBuf> = fx.roots().iter().map(PathBuf::from).collect();
     for s in steps_of(&list[i]).iter().rev() {
         let res = (|| -> Result<(), String> {
@@ -1010,10 +1064,12 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                     } else {
                         crate::recycle::move_any(&to, &from).map_err(to_err)?;
                     }
+                    done.push(format!("Moved back: {}", sv(s, "from")));
                 }
                 "create" => {
                     let p = PathBuf::from(sv(s, "path"));
                     if !p.exists() {
+                        done.push(format!("Already gone: {}", sv(s, "path")));
                         return Ok(());
                     }
                     let rr = if roots.is_empty() { vec![parent(&p)] } else { roots.clone() };
@@ -1021,18 +1077,22 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                     if r.gone.is_empty() {
                         return Err(format!("Couldn't put {} in the Recycle Bin.", js::ps(&p)));
                     }
+                    done.push(format!("To the Recycle Bin: {}", sv(s, "path")));
                 }
                 "rmdir" => {
                     let _ = std::fs::create_dir_all(sv(s, "path"));
                 }
                 "mkdir" => {
-                    let _ = std::fs::remove_dir(sv(s, "path")); // not empty any more: leave it
+                    if std::fs::remove_dir(sv(s, "path")).is_ok() {
+                        done.push(format!("Removed the empty folder {}", sv(s, "path")));
+                    } // not empty any more: leave it
                 }
                 "recycle" => {
                     let (from, t) = (PathBuf::from(sv(s, "from")), sv(s, "trashedTo"));
                     if !t.is_empty() && Path::new(&t).exists() && !from.exists() {
                         crate::recycle::move_any(Path::new(&t), &from).map_err(to_err)?;
                         crate::recycle::forget_trash_info(Path::new(&t));
+                        done.push(format!("Put back: {}", sv(s, "from")));
                     } else {
                         manual.push(js::ps(&from));
                     }
@@ -1041,6 +1101,7 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
                 "mode" => {
                     let was = s.get("was").and_then(Value::as_u64).unwrap_or(0o644) as u32;
                     mode_back(Path::new(&sv(s, "path")), was).map_err(to_err)?;
+                    done.push(format!("Read-only setting put back: {}", sv(s, "path")));
                 }
                 _ => {}
             }
@@ -1056,14 +1117,7 @@ pub fn undo_run(fx: &Fx, args: &Value) -> Result<String, String> {
         o.insert("undoneAt".into(), json!(fx.now));
     }
     save_journal(fx.env, &list);
-    let mut lines = vec![format!("Undid \"{label}\".")];
-    if !failed.is_empty() {
-        lines.push(format!("Couldn't undo: {}", failed.join("; ")));
-    }
-    if !manual.is_empty() {
-        lines.push(format!("These are in the Windows Recycle Bin; restore them from there: {}", manual.join("; ")));
-    }
-    Ok(lines.join("\n"))
+    Ok(Undone { label, done, failed, manual })
 }
 
 /// The Files part of the Hands line in the system prompt.
@@ -1182,6 +1236,18 @@ mod tests {
         assert!(super::super::jsre::test(BAD_NAME, "i", "a:b"));
         assert!(!super::super::jsre::test(BAD_NAME, "i", "Report 2026.pdf"));
         assert!(super::super::jsre::test(PARTIAL, "i", "x.CRDOWNLOAD"));
+    }
+
+    #[test]
+    fn print_goes_to_the_default_printer_by_system() {
+        let (cmd, args, env) = print_command("C:\\Docs\\a b.pdf", "win").unwrap();
+        assert_eq!(cmd, "powershell.exe");
+        assert!(args.last().unwrap().contains("$env:BOB_PRINT_FILE"), "the path never goes on the command line");
+        assert_eq!(env.get("BOB_PRINT_FILE").map(String::as_str), Some("C:\\Docs\\a b.pdf"));
+        let (cmd, args, env) = print_command("/home/sam/-x.pdf", "linux").unwrap();
+        assert_eq!((cmd, args, env.len()), ("lp", vec!["--".to_string(), "/home/sam/-x.pdf".to_string()], 0));
+        assert_eq!(print_command("/x", "mac").unwrap().0, "lp");
+        assert!(print_command("/x", "android").is_none());
     }
 
     #[test]

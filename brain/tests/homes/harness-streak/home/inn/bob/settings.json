@@ -1,0 +1,19 @@
+{
+  "safeStart": true,
+  "webSearch": true,
+  "docTools": true,
+  "hands": {
+    "enabled": true
+  },
+  "quietHours": {
+    "on": true,
+    "from": "00:00",
+    "to": "00:00"
+  },
+  "defaultsSeen": [
+    "tesseract-icon",
+    "scut-400",
+    "stock-qwen-brains",
+    "native-hearing"
+  ]
+}

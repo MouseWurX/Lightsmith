@@ -281,9 +281,14 @@ fn next_words(port: u16, input: &str, temperature: f64, min_p: f64, top_p: f64, 
 /// tryTemperature: TRIES short continuations of the same start, one after another, each with its own seed, then the
 /// reshaped odds for the first word at that setting.
 fn try_temperature(port: u16, input: &str, q: &Asked) -> Result<Value, String> {
+    try_temperature_n(port, input, q, TRIES)
+}
+
+/// tryTemperature with `count` tries (the Temperature lesson asks for two).
+fn try_temperature_n(port: u16, input: &str, q: &Asked, count: u64) -> Result<Value, String> {
     let prompt = js::slice(input, MAX_TEXT);
     let mut tries = vec![];
-    for i in 0..TRIES {
+    for i in 0..count {
         let t0 = js::now_ms();
         let (content, _) = complete(port, json!({
             "prompt": prompt, "n_predict": TRY_WORDS, "temperature": js::num(q.temperature), "min_p": js::num(q.min_p), "top_p": js::num(q.top_p),
@@ -366,6 +371,212 @@ pub fn guard_chat(b: &Brain, c: &Call) -> Reply {
         return Reply::err(403, "The Lab is off.");
     }
     match guard_chat_turn(b, &cfg, &body(c)) {
+        Ok(v) => Reply::ok(v),
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+// ---------------------------------------------------------------- Learn > Lessons (lab-lessons.js)
+
+/// lab-lessons.js LONG_TEXT: characters the Context lesson may count.
+const LONG_TEXT: usize = 40000;
+/// lab-lessons.js SYSTEMS.
+const SYSTEMS: [(&str, &str); 2] = [("A pirate", "You are a pirate. Answer in pirate speak."), ("Brief", "Answer in one short sentence.")];
+
+fn weather_tool() -> Value {
+    json!({ "type": "function", "function": { "name": "get_weather", "description": "The weather now in a city.", "parameters": { "type": "object", "properties": { "city": { "type": "string", "description": "The city name" } }, "required": ["city"] } } })
+}
+
+/// The course's lessons (rest-tables.json lab.lessons.lessons, generated from lab-lessons.js LESSONS).
+fn lessons() -> &'static [Value] {
+    crate::voice::tables()["lab"]["lessons"]["lessons"].as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+
+fn lesson(id: &str) -> Option<&'static Value> {
+    lessons().iter().find(|l| l["id"] == json!(id))
+}
+
+/// `strip`: thinking taken out, trimmed.
+fn strip(v: Option<&Value>) -> String {
+    let t = if truthy(v) { js::string(v) } else { String::new() };
+    js::trim(&jsre::replace(r"<think>[\s\S]*?<\/think>", "g", &t, "")).to_string()
+}
+
+/// `reply(j)`: the first choice's message, or {}.
+fn message(j: &Value) -> Value {
+    j.pointer("/choices/0/message").filter(|m| truthy(Some(m))).cloned().unwrap_or(json!({}))
+}
+
+/// factsOf: the brain file's numbers, for the Inside a brain lessons.
+fn facts_of(file: &std::path::Path) -> Result<Value, String> {
+    let g = crate::lab_gguf::read_gguf(file)?;
+    let f = crate::lab_gguf::brain_facts(&g);
+    let n = |k: &str| js::number(f.get(k));
+    let (params, size) = (n("params"), n("size"));
+    let bits = if params != 0.0 && !params.is_nan() { js::round(((size * 8.0) / params) * 10.0) / 10.0 } else { 0.0 };
+    let or0 = |k: &str| if truthy(f.get(k)) { f[k].clone() } else { json!(0) };
+    let layers = if truthy(f.get("engineLayers")) { f["engineLayers"].clone() } else { or0("layers") };
+    Ok(json!({
+        "name": if truthy(f.get("name")) { f["name"].clone() } else { json!("") }, "layers": layers, "paramsB": or0("paramsB"), "activeB": or0("activeB"),
+        "experts": or0("experts"), "used": or0("used"), "type": if truthy(f.get("fileType")) { f["fileType"].clone() } else { json!("") },
+        "fullSize": f.get("fullSize") == Some(&json!(true)), "sizeGB": js::num(js::round((size / 1e9) * 10.0) / 10.0), "bits": js::num(bits),
+    }))
+}
+
+/// ggufTour: the header and the first tensors, never a weight, never the file's path.
+fn gguf_tour(file: &std::path::Path) -> Result<Value, String> {
+    let g = crate::lab_gguf::read_gguf(file)?;
+    let arch = g.meta.get("general.architecture").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+    let mut pick: Vec<String> = ["general.architecture", "general.name", "general.file_type", "general.alignment"].iter().map(|s| s.to_string()).collect();
+    for k in ["block_count", "context_length", "expert_count", "expert_used_count"] {
+        pick.push(format!("{arch}.{k}"));
+    }
+    let facts: Vec<Value> = pick.iter().filter(|k| g.meta.contains_key(k.as_str())).map(|k| json!([k, js::string(g.meta.get(k.as_str()))])).collect();
+    let first: Vec<Value> = g.tensors.iter().take(8).map(|t| json!({ "name": t.name, "dims": t.dims, "type": t.kind, "offset": t.offset })).collect();
+    Ok(json!({ "version": g.version, "keys": g.meta.len(), "tensors": g.tensors.len(), "dataStart": js::num(g.data_start), "facts": facts, "first": first }))
+}
+
+/// The brain file of the brain Bob has loaded (llamacpp.js resolve(current).gguf), when it is there.
+fn loaded_file(b: &Brain, cfg: &Value, model: &str) -> Result<std::path::PathBuf, String> {
+    let look = crate::place::Look::with_caps(cfg, &b.machine, crate::engine::Caps::default());
+    look.gguf_of(model).filter(|f| js::exists(f)).ok_or_else(|| "I can't find the file for the brain I have loaded.".to_string())
+}
+
+/// runTry: one Try it on Bob's loaded brain. Read-only: it tokenises, asks for odds, writes a few words, or reads the
+/// brain file's header.
+pub fn run_try(b: &Brain, cfg: &Value, bd: &Value) -> Result<Value, String> {
+    let l = lesson(&js::string_or_empty(get(bd, "id"))).ok_or("I don't know that lesson.")?;
+    let t = &l["try"];
+    let kind = t["kind"].as_str().unwrap_or("");
+    let text = text(get(bd, "text"), if kind == "context" { LONG_TEXT } else { MAX_TEXT });
+    if kind == "page" {
+        return Err("This lesson opens a Lab page instead.".into());
+    }
+    let g = learn_brain(b, cfg);
+    if !g.ready {
+        return Err(g.why);
+    }
+    let input = if !text.is_empty() { text.clone() } else { js::string_or_empty(t.get("text")) };
+    let port = g.port;
+    match kind {
+        "tokens" => {
+            let mut v = json!({ "kind": "tokens" });
+            for (k, x) in tokenize(port, &input)?.as_object().cloned().unwrap_or_default() {
+                v[k] = x;
+            }
+            Ok(v)
+        }
+        "next" => Ok(json!({ "kind": "next", "top": next_words(port, &input, 1.0, 0.0, 1.0, false, -1.0)?["top"] })),
+        "temps" => {
+            let at = |temperature: f64| Asked { text: String::new(), temperature, min_p: 0.0, top_p: 1.0, seed: -1.0 };
+            let words = |v: &Value| v["tries"].as_array().into_iter().flatten().map(|x| x["text"].clone()).collect::<Vec<_>>();
+            let cold = try_temperature_n(port, &input, &at(0.2), 2)?;
+            let hot = try_temperature_n(port, &input, &at(1.5), 2)?;
+            Ok(json!({ "kind": "temps", "cold": words(&cold), "hot": words(&hot) }))
+        }
+        "context" => {
+            let n = if js::trim(&text).is_empty() { 0 } else { post(port, "/tokenize", &json!({ "content": text }))?.get("tokens").and_then(Value::as_array).map_or(0, Vec::len) };
+            let ctx = g.ctx;
+            let share = if ctx > 0 { js::round((n as f64 / ctx as f64) * 1000.0) / 10.0 } else { 0.0 };
+            Ok(json!({ "kind": "context", "characters": js::len16(&text), "tokens": n, "ctx": ctx, "share": js::num(share) }))
+        }
+        "facts" | "gguf" => {
+            let file = loaded_file(b, cfg, &g.model)?;
+            let rest = if kind == "facts" { facts_of(&file)? } else { gguf_tour(&file)? };
+            let mut v = json!({ "kind": kind });
+            for (k, x) in rest.as_object().cloned().unwrap_or_default() {
+                v[k] = x;
+            }
+            Ok(v)
+        }
+        "chat" => {
+            let ask = |extra: Value| -> Result<Value, String> {
+                let mut body = json!({ "max_tokens": 400, "temperature": 0.7 });
+                for (k, x) in extra.as_object().cloned().unwrap_or_default() {
+                    body[k] = x;
+                }
+                post(port, "/v1/chat/completions", &body)
+            };
+            let user = json!({ "role": "user", "content": input });
+            let off = json!({ "enable_thinking": false });
+            match t["mode"].as_str().unwrap_or("") {
+                "system" => {
+                    let mut out = vec![];
+                    for (label, sys) in SYSTEMS {
+                        let m = message(&ask(json!({ "messages": [{ "role": "system", "content": sys }, user], "chat_template_kwargs": off }))?);
+                        out.push(json!({ "label": label, "text": strip(m.get("content")) }));
+                    }
+                    Ok(json!({ "kind": "chat", "mode": "system", "answers": out }))
+                }
+                "think" => {
+                    let a = message(&ask(json!({ "messages": [user], "chat_template_kwargs": off }))?);
+                    let on = message(&ask(json!({ "messages": [user], "max_tokens": 1500, "chat_template_kwargs": { "enable_thinking": true } }))?);
+                    let raw = if truthy(on.get("content")) { js::string(on.get("content")) } else { String::new() };
+                    let inline = regex::Regex::new(r"<think>([\s\S]*?)</think>").unwrap().captures(&raw).and_then(|c| c.get(1)).map(|m| m.as_str().to_string()).unwrap_or_default();
+                    let thought = js::trim(&if truthy(on.get("reasoning_content")) { js::string(on.get("reasoning_content")) } else { inline }).to_string();
+                    let thinks = !thought.is_empty();
+                    Ok(json!({ "kind": "chat", "mode": "think", "answers": [
+                        { "label": "Thinking off", "text": strip(a.get("content")) },
+                        { "label": "Thinking on", "text": strip(Some(&json!(raw))), "thought": thought, "thinks": thinks },
+                    ] }))
+                }
+                "tools" => {
+                    let m = message(&ask(json!({ "messages": [user], "tools": [weather_tool()], "chat_template_kwargs": off }))?);
+                    let calls: Vec<Value> = m
+                        .get("tool_calls")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .map(|c| {
+                            let f = |k: &str| c.pointer(&format!("/function/{k}")).filter(|v| truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+                            json!({ "name": f("name"), "args": f("arguments") })
+                        })
+                        .collect();
+                    let right = calls.len() == 1 && calls[0]["name"] == "get_weather";
+                    Ok(json!({ "kind": "chat", "mode": "tools", "calls": calls, "text": strip(m.get("content")), "right": right }))
+                }
+                _ => Err("I don't know that step.".into()),
+            }
+        }
+        _ => Err("I don't know that step.".into()),
+    }
+}
+
+/// markDone: a lesson marked done (now) or not, in <lab>/lessons-progress.json (spaced by two).
+pub fn mark_done(cfg: &Value, id: &str, on: bool) -> Result<Value, String> {
+    if lesson(id).is_none() {
+        return Err("I don't know that lesson.".into());
+    }
+    let mut p = crate::lab::read_progress(cfg);
+    if on {
+        p["done"][id] = json!(js::iso_time(js::now_ms().floor()));
+    } else if let Some(d) = p["done"].as_object_mut() {
+        d.remove(id);
+    }
+    let dir = crate::lab::lab_dir(cfg);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("lessons-progress.json"), crate::saving::spaced(&p, 2)).map_err(|e| e.to_string())?;
+    Ok(p)
+}
+
+/// POST /api/lab/lessons/{try,done,reset} (lab-lessons.js lessonsRoute): Lessons must be on (the Lab and "Lab:
+/// Lessons"). Any device may use them: Try it is read-only, and the only thing written is which lessons are done.
+pub fn lessons_post(b: &Brain, c: &Call) -> Reply {
+    let cfg = b.cfg();
+    if !(lab_on(&cfg) && cfg.get("labLessons") == Some(&json!(true))) {
+        return Reply::err(403, "Lessons are off. Turn on \"Lab: Lessons\" in Settings, How Bob works, Brains.");
+    }
+    let x = body(c);
+    let r = match c.path.as_str() {
+        "/api/lab/lessons/try" => run_try(b, &cfg, &x),
+        "/api/lab/lessons/done" => mark_done(&cfg, &js::string_or_empty(get(&x, "id")), get(&x, "done") != Some(&json!(false))),
+        "/api/lab/lessons/reset" => {
+            let _ = std::fs::remove_file(crate::lab::lab_dir(&cfg).join("lessons-progress.json"));
+            Ok(json!({ "done": {} }))
+        }
+        _ => return Reply::err(404, "no"),
+    };
+    match r {
         Ok(v) => Reply::ok(v),
         Err(e) => Reply::err(400, &e),
     }

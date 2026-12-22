@@ -33,7 +33,7 @@ pub fn line(zone: &str, now_ms: i64, kind: &str, text: &str, turn: Option<&str>)
     format!("- {} | {kind} | {}{turn}\n", crate::zone::en_ca_short(zone, now_ms), js::slice(&said, 200))
 }
 
-fn book(cfg: &Value) -> Option<PathBuf> {
+pub(crate) fn book(cfg: &Value) -> Option<PathBuf> {
     cfg.get("logbook").and_then(Value::as_str).filter(|p| !p.is_empty()).map(PathBuf::from)
 }
 

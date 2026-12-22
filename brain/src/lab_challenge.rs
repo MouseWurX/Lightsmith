@@ -604,7 +604,7 @@ fn go(b: &Brain, id: &str, name: &str, brain: Value, packs: Vec<String>, gen: Va
                 let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
                 let none = crate::knowledge::Shelf::default();
                 // The library's packs that are ticked on, and plugin facts; never your chats.
-                let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
+                let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::lightwell::search(&lib, &cfg, q, 5), q);
                 let res = match mine.iter().find(|m| m["id"] == json!(pid)) {
                     Some(my) => run_my_pack_with(&a, my, (my["lookup"] == json!(true)).then_some(&look as &dyn Fn(&str) -> String), &mut on_step, &mut item_log)?,
                     None => run_pack(&a, pid, PackOpts { on_step: &mut on_step, log: &mut item_log, hold_asks: &hold_asks })?,

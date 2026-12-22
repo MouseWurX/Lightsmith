@@ -50,6 +50,11 @@ PY2
 hf_ok() { [ -n "$(plan ".get('publish')")" ] && [ -s $IN/hf-token ]; }
 publish_dir() {   # <local dir> <repo> <what> <model|dataset> <path in repo> [include globs...]
   local D=$1 REPO=$2 WHAT=$3 TYPE=$4 SUB=$5; shift 5; local INC=(); for g in "$@"; do INC+=(--include "$g"); done
+  # Dec 20 (owner): every GGUF on Hugging Face carries a standard quant type in its name (Q4_K_M, IQ2_XXS ...), our own tags
+  # beside it, or the repo page can't tell the quant variants. A bad name stops this upload (kit-common/hf_names.py, from Bob PR 511).
+  local G=() g; for g in "$D"/*.gguf; do [ -f "$g" ] && G+=("$g"); done
+  if [ ${#G[@]} -gt 0 ] && ! python3 "$IN/kit-common/hf_names.py" check "${G[@]##*/}"; then
+    echo "$WHAT: not uploaded, a GGUF name has no standard quant type (or kit-common/hf_names.py is missing)"; return 1; fi
   # PUB_PRIVATE (True/False) overrides publish.private for one upload (a rebuild run sets it per Bob: a tested Bob public, an untested one private)
   local P="${PUB_PRIVATE:-$(plan "['publish'].get('private',True)")}"; local PRIV="" VIS=public; case "$P" in True|true|1) PRIV="--private"; VIS=private;; esac
   # the log goes to out/publish/ (9 Nov: a weights upload failed and its log, written beside the weights, was deleted with them; the

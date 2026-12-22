@@ -77,6 +77,8 @@ struct App {
     events_tx: Sender<Value>,
     ctx: egui::Context,
     find: Find,
+    /// The brain asked for a restart: open again after closing.
+    restart: bool,
 }
 
 impl App {
@@ -101,7 +103,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
+            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false };
         if listen_now { app.listen(); }
         app
     }
@@ -127,6 +129,7 @@ impl App {
                 Ask::BusyDone => self.busy = None,
                 Ask::Show => self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
                 Ask::Quit => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Ask::Restart => { self.restart = true; self.ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 Ask::Stopped => { self.online = false; self.trouble = Some("The brain program stopped.".into()); }
             }
         }
@@ -322,7 +325,15 @@ impl App {
 }
 
 impl egui_software_backend::App for App {
-    fn on_exit(&mut self, _ctx: &egui::Context) { self.host.stop(); }
+    fn on_exit(&mut self, _ctx: &egui::Context) {
+        self.host.stop();
+        // Open again once the brain has stopped, with the same arguments (the Restart button after a freeze).
+        if self.restart {
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn();
+            }
+        }
+    }
 
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
         if !self.started {

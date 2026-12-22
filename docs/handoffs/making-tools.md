@@ -38,10 +38,8 @@ Deliberate differences from Bob:
 - ACE-Step is started with `uv run --directory <ace>` and its process tree is stopped with taskkill on Windows or
   `pkill -f acestep-api` elsewhere.
 
-Still refused by name (each stops the turn with "not ported yet"):
-
-- Pictures and clips through Maestro or a ComfyUI workflow (only stable-diffusion.cpp is ported).
-- save_to with another file type than what was made, and Save as conversion of the made file (save-as.js).
+Maestro, ComfyUI and Save as (save_to with another file type, a type named in the ask, the save_as tool) were the
+last refusals here; they are ported in [tool-leftovers.md](tool-leftovers.md).
 
 ## Not yet checked in the app
 

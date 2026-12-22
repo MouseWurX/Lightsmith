@@ -56,6 +56,19 @@ pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lights
     brain.may_answer().then_some(r)
 }
 
+/// With no Node behind bob-core (--brain none, --window): what a request no Rust route answers gets. A passcode lock
+/// or people's profiles (Brain::may_answer) are Node's door, not ported yet, so they get a plain 503 that says so
+/// instead of an open door; anything else a plain 501 naming the route.
+pub fn not_here(ctx: &Ctx, method: &str, path: &str) -> Response<Body> {
+    if ctx.brain.as_ref().is_some_and(|b| !b.may_answer()) {
+        return json(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &serde_json::json!({ "error": "The passcode lock or people's profiles are on, and Lightsmith can't open them yet. Turn them off in Bob's Settings to use Lightsmith, or keep using Bob for now." }),
+        );
+    }
+    json(StatusCode::NOT_IMPLEMENTED, &serde_json::json!({ "error": format!("Not in Lightsmith yet: {method} {path}") }))
+}
+
 /// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).
 pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
     method == "GET" && path == "/api/events" && ctx.rust.iter().any(|g| g == "agent") && ctx.brain.as_ref().is_some_and(|b| b.may_answer())
@@ -64,8 +77,9 @@ pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
 /// GET /api/events (src/server.js) from the Rust agent: Server-Sent Events, one frame per event as it happens, Bob's
 /// state and the waiting cards first, the beat after 20 seconds of quiet. A thread of the brain's writes the frames;
 /// when the window goes, the body is dropped, the thread sees it and stops, and the bus forgets the listener.
-pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> Response<Body> {
-    if !host_ok(ctx, req) {
+/// `local`: from this computer (checked here); through the door for phones (door.rs checked it).
+pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+    if local && !host_ok(ctx, req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
     let brain = ctx.brain.as_ref().expect("events_route checked");
@@ -132,8 +146,10 @@ impl Drop for SseBody {
 
 /// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
 /// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {
-    if !host_ok(ctx, &req) {
+/// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
+/// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+    if local && !host_ok(ctx, &req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
     let method = req.method().as_str().to_string();
@@ -158,8 +174,12 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
+    call.local = local;
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.file_name = req.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.hook_key = req.headers().get("x-bob-hook").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if call.method == "POST" {
         let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
             return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));

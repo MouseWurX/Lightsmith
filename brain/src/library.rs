@@ -12,7 +12,7 @@
 // source and licence kept. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
 // half-built pack is never searched and a rebuild never loses the old one until the new one is whole.
 //
-// The switch: everything here is searched only when settings.json has "knowledgeLookup": true (one setting, Look up
+// The switch: everything here is searched only while "knowledgeLookup" is on (on unless settings.json says false) (one setting, Look up
 // knowledge, in Settings > Tools). Each installed pack is on unless settings.json "knowledgePacks" says {"<id>": false},
 // so a benchmark pack can be ticked off to compare books-only with books-plus-answers. Results from a benchmark pack say
 // so, and a Benchmarks run made with lookup on is a knowledge system test, not the model's own score.
@@ -417,7 +417,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
         })
         .collect();
     let model = crate::library_embed::model_of(&cfg);
-    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "rented": crate::serverless::job_view(b), "folder": lib.to_string_lossy(), "problems": problems }))
+    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "rented": crate::serverless::job_view(b), "brains": crate::library_facts::brains_here(&cfg, &b.machine), "folder": lib.to_string_lossy(), "problems": problems }))
 }
 
 /// POST /api/knowledge/packs/import {id, name, kind, licence, source, file}: builds a pack from a fact file (JSON

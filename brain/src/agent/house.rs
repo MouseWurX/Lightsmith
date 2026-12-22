@@ -16,6 +16,11 @@ pub const PROMPT: &[(&str, &str)] = &[
     ("Not set up on this replicant matrix yet: ", "Not set up on this computer yet: "),
 ];
 
+/// solo-effort.js PLAN_NOTE and PLAN_AGAIN (words.rs, generated from Bob 4ac3ae6) as Bob says them since #501: no cap
+/// of 6 jobs in a Max plan. flow.rs applies these; [`TOOLS`] lists them for the parity tests.
+pub const PLAN_NOTE_CAP: (&str, &str) = ("1 to 6 steps (a small ask is one step; a big one splits into small jobs)", "one step or more (a small ask is one step; a big one splits into as many small jobs as it needs)");
+pub const PLAN_AGAIN_CAP: (&str, &str) = ("Write only a numbered list of 1 to 6 things you will do yourself", "Write only a numbered list of the things you will do yourself");
+
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
     // run_tools.rs discord_mod: plain words for where Keep order is.
@@ -57,11 +62,21 @@ pub const TOOLS: &[(&str, &str)] = &[
     // data.rs check: the card before a database file is opened says what happens, not who.
     ("Bob wants to open the database ", "Opening the database "),
     (" Database files can hold saved passwords, so Bob asks first.", " Database files can hold saved passwords, so this asks first."),
+    // flow.rs and hats.rs: no cap of 6 jobs in a Max plan (Bob #501; unhobble rule 12).
+    PLAN_NOTE_CAP,
+    PLAN_AGAIN_CAP,
+    (", numbered, 6 steps at most.", ", numbered."),
     // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
     ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
     ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
     ("\u{1F6F0} **Maximus:** ", "**Max effort:** "),
     ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
+    // moot.js phasedWork's checks of a coding job's research and plan, then the check of the answer (flow.rs
+    // moot_minutes_of): plain words, no reviewer's name.
+    ("\u{1F6F0} **Moot over:** Bobby Tables checked the ", "**Second look done:** checked the "),
+    (" \u{b7} Bobby Tables checked the ", " \u{b7} checked the "),
+    ("fine \u{b7} Bobby Tables checked: ", "fine \u{b7} checked the answer: "),
+    ("needs fixes \u{b7} Bobby Tables checked: ", "needs fixes \u{b7} checked the answer: "),
     ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
     ("Bobby Tables's points above are still open.", "The review's points above are still open."),
     // moot.js: the fix round's minutes (flow.rs moot_minutes_of).
@@ -78,6 +93,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
     ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
     ("Bobby Tables, second look: ", "Second look: "),
+    // quarantine.rs: the review's Quarantine line and the trigger words, as software ("it", not "he").
+    ("Last, only if Bob clearly went off track this turn (ignored a limit or a \"no\", said he did something no tool result shows, or kept repeating a failing action), add a final line \"Quarantine: <one-line reason>\". Otherwise leave it out.", "Last, only if the assistant clearly went off track this turn (ignored a limit or a \"no\", said it did something no tool result shows, or kept repeating a failing action), add a final line \"Quarantine: <one-line reason>\". Otherwise leave it out."),
+    ("kept saying he did things that never ran", "kept saying it did things that never ran"),
+    ("the reviewer found him off track", "the review found it off track"),
     // apps_hand.rs: the Apps Hand's words without Bob's persona; the card says what is in control.
     ("can send things off your replicant matrix (your computer)", "can send things off this computer"),
     ("That's Bob's own window. Bob never clicks his own buttons.", "That's Lightsmith's own window. It never clicks its own buttons."),
@@ -86,6 +105,10 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("your eyes brain answers from a picture", "a vision model answers from a picture"),
     ("no eyes brain is in its slot (Settings, Brains, \"Seeing pictures\"), so Bob can't check his work by looking; ", "no model is picked for \"Seeing pictures\" (Settings, Models), so the result can't be checked by looking; "),
     (" can equip a vision brain there", " can pick a vision model there"),
+    // toolbox.json make_tool: the tool runner is Lightsmith's own engine, with no Node (agent/sandbox.rs).
+    ("Write an ES module using only Node's built-in parts (no packages, require or child_process) that does", "Write an ES module using only the built-in parts fs, path, url, crypto, zlib, util, buffer, events, os, querystring, assert and timers, plus fetch when it needs the internet (no packages, require or child_process), that does"),
+    // maker_hand.rs code_problems: the parts the tool runner has, by name (Bob: Node's own).
+    ("A tool can only use Node's own built-in parts (fs, path, crypto, zlib...), not packages or other files.", "A tool can only use the built-in parts fs, fs/promises, path, url, crypto, zlib, util, buffer, events, os, querystring, assert, timers, string_decoder, not packages or other files."),
     // maker_hand.rs review_tool: the new tool's review in plain words.
     ("\u{1F6F0} Bob calls a moot in The Idle Process: Bobby Tables reads the new tool ", "Review reads the new tool "),
     ("\u{1F6F0} Moot over: Bobby Tables passed ", "Review passed "),
@@ -192,8 +215,13 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             // "Reviewer beside main brain".
             (r#"\x{1F6F0} Moot: [^\n]*? checks the answer\. My ([^\n]*?) steps out and the ([^\n]*?) comes in, about (\d+ seconds?)\.(?: \(To keep both loaded, turn on "Reviewer beside main brain" in Settings, Brains\.\))?"#,
              "Second look: the $1 steps out and the $2 comes in, about $3."),
+            // brain-words.js loadLine for the reviewer loading beside the main brain (live.rs review_beside_line).
+            (r"\x{1F6F0} Moot: [^\n]*? joins me to check the answer, on the ([^\n]*?)\. It loads beside mine, on the processor, about (\d+ seconds?)\. Reviews there are slower than on the graphics card\.",
+             "Second look: the $1 loads beside the main brain, on the processor, about $2. Reviews there are slower than on the graphics card."),
             (r"\x{1F6F0} Moot: [^\n]*? checks the answer, on the ([^\n]*?)\. Loading it, about (\d+ seconds?)\.",
              "Second look: loading the $1, about $2."),
+            // flow.rs: Quick answers on CPU handing a message with a link to the main brain, in the app's own voice.
+            (r"This one has a link in it, so my main Brain takes it", "This one has a link in it, so the main brain takes it"),
             // cloud_helpers.rs: Bob's "cloud copies of you" with pun names read as plain helpers.
             (r"Cloud copies of you that ([^\n]*?) switched on \(use ask_cloud", "Cloud helpers $1 switched on (use ask_cloud"),
             (r"([:;] )([^\s=;:]+) = [^,;\n]*, running on ", "$1$2 runs on "),
@@ -205,9 +233,16 @@ fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
             // flow.rs work_on_repo: the job's opening line, its plan and its notes, plainly.
             (r"\x{1F527} Off to the workbench: ([^\n]*?), in the copy at ([^\n]*?) Every change shows its card\.", "Working on $1 in the code copy at $2 Every change shows its card."),
             (r"^\x{1F4CB} (\d+ tasks?: )", "Plan: $1"),
+            // meanwhile.js: the notes passed along to a job, and the job saying it read them, with no envelope in front.
+            (r"^\x{1F4E8} ", ""),
             (r"^\x{1F5DC} My notes for this job got long, so I'm squeezing them down to what still matters\.$", "The notes for this job got long, so they are being shortened to what still matters."),
+            // quarantine.rs refused_text: the assistant, "it", released as "it".
+            (r"QUARANTINE: Bob is in quarantine \(he ([^)\n]*)\)\. ([^\n]*?) decided this; nothing was undone\. Don't call any action tools: they are all refused until ([^\n]*?) releases him\.",
+             "QUARANTINE: The assistant is in quarantine (it $1). $2 decided this; nothing was undone. Don't call any action tools: they are all refused until $3 releases it."),
             // live.rs: a correction starts with no warning sign.
             (r"^\x{26A0} ", ""),
+            // auto_session.rs switch_line: a session switch line has no session icon in front.
+            (r"(?m)^(?:\x{2615}|\x{1F3A8}|\x{1F6E0}|\x{1F4CA}|\x{1F3AE}) ((?:Switching to the|Back to the|Something's using the graphics card)[^\n]*? session)", "$1"),
             // security_hand.rs mark: a sign or hidden detail at the start of a line says its level in words.
             (r"(?m)^\x{26D4} ", "Danger: "),
             (r"(?m)^\x{26A0} ", "Warning: "),
@@ -226,7 +261,26 @@ pub fn reword(s: &str) -> String {
 pub fn as_lightsmith(s: &str) -> String {
     let s = persona_patterns().iter().fold(s.to_string(), |acc, (re, ours)| re.replace_all(&acc, ours.as_str()).into_owned());
     let s = PROMPT.iter().chain(TOOLS).fold(s, |acc, (bob, ours)| acc.replace(bob, ours));
-    line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned())
+    let s = line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned());
+    howtos_on(&s)
+}
+
+/// Learn how-tos, on by default in Lightsmith and off in Bob (howtos.rs on): Bob's settings line and use_tools' list
+/// of groups as Lightsmith gives them.
+pub fn howtos_on(s: &str) -> String {
+    let s = s.replace("\nLearn how-tos: off\n", "\nLearn how-tos: on\n");
+    const OPEN: &str = "Groups you can add: ";
+    let Some(a) = s.find(OPEN) else { return s };
+    let from = a + OPEN.len();
+    let Some(len) = s[from..].find('.') else { return s };
+    let mut ids: Vec<&str> = s[from..from + len].split(", ").collect();
+    if ids.contains(&"howtos") || ids.iter().any(|g| !GROUP_ORDER.contains(g)) {
+        return s;
+    }
+    let rank = |g: &str| GROUP_ORDER.iter().position(|x| *x == g).unwrap_or(usize::MAX);
+    let at = ids.iter().position(|g| rank(g) > rank("howtos")).unwrap_or(ids.len());
+    ids.insert(at, "howtos");
+    format!("{}{}{}", &s[..from], ids.join(", "), &s[from + len..])
 }
 
 /// [`as_lightsmith`] on every string inside a recorded value.
@@ -240,6 +294,27 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
             // The Web search card's place (live.rs offer_switch): Settings, Tools, where Bob's said How Bob works.
             if o.get("need").and_then(Value::as_str) == Some("web") && o.get("where").and_then(Value::as_str) == Some("Settings, How Bob works") {
                 o.insert("where".into(), Value::String(WEB_PLACE.into()));
+            }
+            // quarantine.rs: the card names the assistant and the review plainly (no pun names, no "he").
+            if o.get("kind").and_then(Value::as_str) == Some("quarantine") && o.get("type").and_then(Value::as_str) == Some("approval") {
+                if o.get("who").and_then(Value::as_str) == Some("bob") {
+                    o.insert("name".into(), Value::String(super::quarantine::name_of("bob")));
+                }
+                o.insert("reviewer".into(), Value::String(super::quarantine::reviewer_name().into()));
+                let text = o.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+                let rev = super::quarantine::reviewer_name();
+                let by_review = regex::Regex::new(r"^[^\n]*? stopped Bob: he the review found it off track: (.*)\. Quarantine him\?$").expect("card pattern");
+                let re = regex::Regex::new(r"^[^\n]*? stopped Bob: he (.*)\. Quarantine him\?$").expect("card pattern");
+                let text = if by_review.is_match(&text) {
+                    by_review.replace(&text, |c: &regex::Captures| format!("{rev} found the assistant off track: {}. Quarantine it?", &c[1])).into_owned()
+                } else {
+                    re.replace(&text, |c: &regex::Captures| format!("{rev} stopped the assistant: it {}. Quarantine it?", &c[1])).into_owned()
+                };
+                o.insert("text".into(), Value::String(text));
+            }
+            // quarantine.rs: the waiting status names the assistant the same way the card does.
+            if o.get("type").and_then(Value::as_str) == Some("status") && o.get("detail").and_then(Value::as_str) == Some("Quarantine Bob?") {
+                o.insert("detail".into(), Value::String(format!("Quarantine {}?", super::quarantine::name_of("bob"))));
             }
             // A request to the engine as Bob sends it since PR 489 (the recordings are from before it): the prompt kept
             // in the engine's cache, in its one slot (request.rs body).
@@ -255,20 +330,10 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                 }
                 o = n;
             }
-            // Sessions aren't ported (tools.rs tool_set): a request Bob sent a brain family that gets pick_session goes
-            // without it, and without its line in the system prompt.
-            if o.get("tools").and_then(Value::as_array).is_some_and(|t| t.iter().any(|x| x.pointer("/function/name") == Some(&Value::from("pick_session")))) {
-                if let Some(t) = o.get_mut("tools").and_then(Value::as_array_mut) {
-                    t.retain(|x| x.pointer("/function/name").and_then(Value::as_str) != Some("pick_session"));
-                }
-                if let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") {
-                    let text = sys["content"].as_str().unwrap_or("").to_string();
-                    let text = match (text.find(SESSION_LINE_START), text.find(SESSION_LINE_END)) {
-                        (Some(a), Some(b)) if b > a => format!("{}{}", &text[..a], &text[b + SESSION_LINE_END.len()..]),
-                        _ => text,
-                    };
-                    sys["content"] = Value::String(text);
-                }
+            // Learn how-tos is on by default in Lightsmith and off in Bob (howtos.rs on): a request Bob sent with the
+            // how-tos group neither added nor named gets it named, where Lightsmith's toolbox puts it.
+            if o.contains_key("messages") {
+                with_howtos_named(&mut o);
             }
             Value::Object(o)
         }
@@ -276,9 +341,68 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// auto-session.js autoSessionPrompt, which Lightsmith leaves out until sessions are ported.
-const SESSION_LINE_START: &str = "\n\nYou pick your own session (pick_session).";
-const SESSION_LINE_END: &str = "small talk and quick questions stay put.";
+/// Bob's toolbox groups in their order, and what use_tools says about the how-tos group (toolbox.json).
+const GROUP_ORDER: &[&str] = &["pictures", "diagrams", "documents", "parts3d", "sandbox", "discord", "spending", "memory", "howtos", "selfwork", "cloud", "calc", "mail", "webtools", "data", "scan", "meeting", "files", "sort", "run", "schedules", "apps", "office", "security", "maker", "browser", "mcp", "routines", "packs"];
+const HOWTOS_WHAT: &str = "keep the steps of a job that worked as a how-to, list your how-tos";
+const TOOLBOX_OPEN: &str = "More you CAN do: call use_tools with a group, then its tool. ";
+const TOOLBOX_CLOSE: &str = ". Never say you can't do these.";
+
+fn with_howtos_named(o: &mut serde_json::Map<String, serde_json::Value>) {
+    use serde_json::Value;
+    let rank = |g: &str| GROUP_ORDER.iter().position(|x| *x == g).unwrap_or(usize::MAX);
+    let me = rank("howtos");
+    if let Some(tools) = o.get_mut("tools").and_then(Value::as_array_mut) {
+        if tools.iter().any(|t| t.pointer("/function/name").and_then(Value::as_str) == Some("save_howto")) {
+            return;
+        }
+        // Every group added (Bob's retry after an empty reply): the how-tos tools come after the memory group's.
+        let named = |t: &Value, n: &str| t.pointer("/function/name").and_then(Value::as_str) == Some(n);
+        if !tools.iter().any(|t| named(t, "use_tools")) {
+            // Lightsmith's toolbox order puts the how-tos group just before calc (calculate), or after the memory group.
+            let at = tools.iter().position(|t| named(t, "calculate")).map(|i| i.wrapping_sub(1)).or_else(|| tools.iter().position(|t| named(t, "tool_record")));
+            if let Some(at) = at.filter(|_| tools.iter().any(|t| named(t, "tool_record"))) {
+                let board = tools.iter().find(|t| named(t, "notice_board")).and_then(|t| t.pointer("/function/description")).and_then(Value::as_str).unwrap_or("");
+                let user = board.split("'s notice board").next().filter(|u| board.contains("'s notice board") && !u.is_empty()).unwrap_or("the user");
+                let save = serde_json::json!({ "type": "function", "function": { "name": "save_howto", "description": format!("When {user} asks to keep the steps of a job that worked: show them on a card to save as a how-to. Only {user}'s click saves it."), "parameters": { "type": "object", "properties": { "name": { "type": "string", "description": "A short name for the how-to" } } } } });
+                let mine = serde_json::json!({ "type": "function", "function": { "name": "my_howtos", "description": format!("List the how-tos {user} saved for you."), "parameters": { "type": "object", "properties": {} } } });
+                tools.insert(at + 1, mine);
+                tools.insert(at + 1, save);
+            }
+        }
+        if let Some(ut) = tools.iter_mut().find(|t| t.pointer("/function/name").and_then(Value::as_str) == Some("use_tools")) {
+            if let Some(list) = ut.pointer("/function/parameters/properties/group/enum").and_then(Value::as_array).cloned() {
+                let mut ids: Vec<String> = list.iter().filter_map(Value::as_str).map(str::to_string).collect();
+                if !ids.iter().any(|g| g == "howtos") {
+                    let at = ids.iter().position(|g| rank(g) > me && rank(g) != usize::MAX).unwrap_or(ids.len());
+                    ids.insert(at, "howtos".into());
+                    ut["function"]["parameters"]["properties"]["group"]["enum"] = serde_json::json!(ids);
+                    ut["function"]["description"] = Value::String(format!("Add a group of tools you need for this job, then call them. Groups: {}.", ids.join(", ")));
+                }
+            }
+        }
+    }
+    let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") else { return };
+    let text = sys["content"].as_str().unwrap_or("").to_string();
+    let (Some(a), Some(b)) = (text.find(TOOLBOX_OPEN), text.find(TOOLBOX_CLOSE)) else { return };
+    let body_at = a + TOOLBOX_OPEN.len();
+    if b < body_at || text[body_at..b].contains("howtos = ") {
+        return;
+    }
+    let body = &text[body_at..b];
+    let item = format!("howtos = {HOWTOS_WHAT}");
+    let next = GROUP_ORDER[me + 1..].iter().find_map(|g| {
+        if body.starts_with(&format!("{g} = ")) {
+            Some(0)
+        } else {
+            body.find(&format!("; {g} = ")).map(|i| i + 2)
+        }
+    });
+    let body = match next {
+        Some(i) => format!("{}{item}; {}", &body[..i], &body[i..]),
+        None => format!("{body}; {item}"),
+    };
+    sys["content"] = Value::String(format!("{}{body}{}", &text[..body_at], &text[b..]));
+}
 
 /// Where the Web search switch lives in Lightsmith's settings (Bob's said "Settings, How Bob works").
 pub const WEB_PLACE: &str = "Settings, Tools";

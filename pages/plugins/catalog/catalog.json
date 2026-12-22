@@ -70,8 +70,32 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and ship facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
+      "description": "Preview: callouts and voice commands from Star Citizen's telemetry, mining RS numbers, StarStrings text and game facts, on Windows. Your data stays on this computer: github.com/MouseWurX/Lightsmith/blob/main/docs/tacco-data.md. Independent fan tool, neither endorsed nor supported by RSI or CIG.",
       "files": [
+        {
+          "path": "knowledge/crafting.jsonl",
+          "sha256": "b452f60ecac43821090191f7d5933741106d775d755b6d26d75d309de11e19e7",
+          "size": 1323687,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/crafting.jsonl"
+        },
+        {
+          "path": "knowledge/enemies.jsonl",
+          "sha256": "c8c309311767b19672ecf53fe6ee873cfce3003f6ef67e9d2fa4ba5c95994242",
+          "size": 17953,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/enemies.jsonl"
+        },
+        {
+          "path": "knowledge/items.jsonl",
+          "sha256": "6fc4400e3df27b3738546bf4d2b341c1b4da29f270a2388adc0560406bf3a19d",
+          "size": 3181817,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/items.jsonl"
+        },
+        {
+          "path": "knowledge/locations.jsonl",
+          "sha256": "b1508d787580bbdfabb7e624a783e3c97d26423499ddabb0a833ed920bca2f12",
+          "size": 423276,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/locations.jsonl"
+        },
         {
           "path": "knowledge/mining.jsonl",
           "sha256": "62885a8271cb8dc39fea0fec7c01dd0847437d0d35e5ae7e3f113c9eeb41cf08",
@@ -79,10 +103,22 @@
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/mining.jsonl"
         },
         {
+          "path": "knowledge/missions.jsonl",
+          "sha256": "97863c29206931916b700e38018d37c6bfa2ea471661d8a987b5d7e223c360df",
+          "size": 544167,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/missions.jsonl"
+        },
+        {
           "path": "knowledge/ships.jsonl",
           "sha256": "b61fca5cbbc48b8ac0037bcff26a4eb596fc144def26bfb8ab82f8e68078dba7",
           "size": 195566,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
+        },
+        {
+          "path": "knowledge/trade.jsonl",
+          "sha256": "ba766d22661f5fc3318647820c38adae9c3ba1fde2734552773b87ef77c55529",
+          "size": 125264,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/trade.jsonl"
         },
         {
           "path": "pages/copilot.json",
@@ -92,8 +128,8 @@
         },
         {
           "path": "plugin.json",
-          "sha256": "a6502779b3d31cd4d142854a07dfae9005fc505af96b67041d4aeea0321da71a",
-          "size": 857,
+          "sha256": "f0e3645f0c21e57a9e0235539925d684dd0fea4a98dbd5032b1c1f3588d5e81e",
+          "size": 1052,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],

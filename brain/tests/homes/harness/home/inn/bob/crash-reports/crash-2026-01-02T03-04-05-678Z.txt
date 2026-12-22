@@ -1,0 +1,2 @@
+Bob crash report, 2026-01-02T03:04:05.678Z
+The engine stopped by itself while running Qwen (code 3).

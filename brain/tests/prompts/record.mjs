@@ -27,6 +27,9 @@
 // A case with pictures: files seeded from base64 (pictures on the reference shelf, inn/references); a turn with refs
 // attaches those shelf pictures to its message (POST /api/chat refs); vision: the brains that have a picture reader.
 //
+// A case with noFfmpeg: Bob's PATH leaves out every folder holding FFmpeg, so Save as offers to set it up, as it does
+// on a computer without it (the Rust replay never has FFmpeg).
+//
 // A case with web: the pages a fake web answers with (fake-pc.mjs), so the web tools never reach the internet; every
 // request Bob sent there is kept, in order, as webAsked ([method, address, headers]).
 //
@@ -104,7 +107,8 @@ async function recordCase(name, c) {
     const aceAt = JSON.stringify(c.settings || {}).includes('<ACE>') ? await fakeAce() : null;
     if (aceAt) ace = aceAt.server;
     const settings = JSON.parse(JSON.stringify(c.settings || {}).split('<ACE>').join(aceAt?.url || '').split('<HOME>').join(esc(tmp)).split('<NODE>').join(esc(process.execPath)).split('<FAKE>').join(esc(here)));
-    const brains = [...new Set(Object.values(settings.models || {}).filter(Boolean))];
+    // The session brains (Quick, Gaming, ...) get files too, so a case can run on one.
+    const brains = [...new Set([...Object.values(settings.models || {}), ...Object.values(settings.sessionBrains || {})].filter((m) => typeof m === 'string' && m))];
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`, (c.vision || []).includes(m)));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
@@ -144,7 +148,7 @@ async function recordCase(name, c) {
     const port = await freePort();
     const bob = spawn(process.execPath, ['--import', path.join(here, 'fake-pc.mjs'), path.join(app, 'src', 'server.js')], {
       env: {
-        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
+        PATH: c.noFfmpeg ? String(process.env.PATH || '').split(path.delimiter).filter((d) => !['ffmpeg', 'ffmpeg.exe'].some((x) => fs.existsSync(path.join(d, x)))).join(path.delimiter) : process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
         LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
         ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {}),

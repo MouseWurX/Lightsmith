@@ -387,16 +387,16 @@ pub fn steer_line(text: &str) -> String {
     format!("Got it. I'll read this before my next step: \"{}\"", clip(text, 120))
 }
 
-/// noteForBig: the hidden note the job reads at its next step. Every note here is typed in the chat (the Quick
-/// brain's pass_note isn't ported).
-pub fn note_for_big(notes: &[String], who: &str) -> String {
+/// noteForBig: the hidden note the job reads at its next step. `typed`: every note was typed in the job's chat (Steer
+/// mid-job), not passed along by the app for the Quick brain (Quick brain sees the job, quick.rs).
+pub fn note_for_big(notes: &[String], who: &str, typed: bool) -> String {
     let list: Vec<String> = notes.iter().map(|n| format!("- \"{n}\"")).collect();
-    format!("{} from {who}, typed in the chat while you work:\n{}\nTake it into account from this step on. A note is not an order to stop: only {who} stops or pauses a job, with the Stop button.", if notes.len() == 1 { "A note" } else { "Notes" }, list.join("\n"))
+    format!("{} from {who}, {} while you work:\n{}\nTake it into account from this step on. A note is not an order to stop: only {who} stops or pauses a job, with the Stop button.", if notes.len() == 1 { "A note" } else { "Notes" }, if typed { "typed in the chat" } else { "passed along by your Quick brain" }, list.join("\n"))
 }
 
 /// noteAfterAnswer: the answer was out before the note was read.
-pub fn note_after_answer(notes: &[String], who: &str) -> String {
-    format!("{}\nYour answer above is already shown to {who}. If the note changes it, do or say what changes now; if not, say in one line that you saw it.", note_for_big(notes, who))
+pub fn note_after_answer(notes: &[String], who: &str, typed: bool) -> String {
+    format!("{}\nYour answer above is already shown to {who}. If the note changes it, do or say what changes now; if not, say in one line that you saw it.", note_for_big(notes, who, typed))
 }
 
 /// noteGotLine: the chat says the job read the notes.
@@ -427,9 +427,28 @@ pub struct Before {
     pub before: Option<String>,
 }
 
+/// job-helps.js outsideWrite (Bob's Dec 6 rule, owner: "autonomy shouldn't ask for anything... if it works outside the
+/// allowed folders, we note it; any change should be revertable with the receipt system"): write_file or edit_file on
+/// a full path outside the ticked folders. It always gets its receipt line and Undo, whether Jobs' receipt is on or not.
+pub fn outside_write(cfg: &Value, home: &str, name: &str, args: &Value) -> bool {
+    if !matches!(name, "write_file" | "edit_file") {
+        return false;
+    }
+    outside_path(cfg, &full_path(&js::string_or_empty(args.get("path")), home))
+}
+
+fn outside_path(cfg: &Value, file: &str) -> bool {
+    let p = std::path::Path::new(file);
+    if file.is_empty() || !p.is_absolute() {
+        return false;
+    }
+    let roots = cfg.get("readRoots").and_then(Value::as_array).cloned().unwrap_or_default();
+    !roots.iter().filter_map(Value::as_str).any(|r| super::run_tools::is_inside(std::path::Path::new(r), p))
+}
+
 /// receiptBefore. "~/" is the home folder (Bob's left such a path without Undo).
 pub fn receipt_before(cfg: &Value, home: &str, name: &str, args: &Value) -> Option<Before> {
-    if !on(cfg, "receipt") || !matches!(name, "write_file" | "edit_file") {
+    if !(on(cfg, "receipt") || outside_write(cfg, home, name, args)) || !matches!(name, "write_file" | "edit_file") {
         return None;
     }
     let file = full_path(&js::string_or_empty(args.get("path")), home);
@@ -456,7 +475,8 @@ fn full_path(file: &str, home: &str) -> String {
 /// the id of a file's undo record.
 #[allow(clippy::too_many_arguments)]
 pub fn receipt_after(cfg: &Value, data_dir: &std::path::Path, name: &str, args: &Value, summary: &str, text: &str, before: Option<&Before>, items: &mut Vec<Value>, now: i64, undo_id: &dyn Fn() -> String) {
-    if !on(cfg, "receipt") || failed(text) || items.len() >= 40 {
+    let outside = matches!(name, "write_file" | "edit_file") && before.is_some_and(|b| outside_path(cfg, &b.file));
+    if !(on(cfg, "receipt") || outside) || failed(text) || items.len() >= 40 {
         return;
     }
     match name {
@@ -477,6 +497,9 @@ pub fn receipt_after(cfg: &Value, data_dir: &std::path::Path, name: &str, args: 
             let mut item = json!({ "kind": "file", "what": what, "path": file });
             if !undo.is_empty() {
                 item["undo"] = json!(undo);
+            }
+            if outside {
+                item["outside"] = json!(true);
             }
             items.push(item);
         }
@@ -542,7 +565,7 @@ mod receipt_tests {
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("notes.md");
         std::fs::write(&f, "old\n").unwrap();
-        let cfg = json!({ "jobHelps": { "receipt": true } });
+        let cfg = json!({ "jobHelps": { "receipt": true }, "readRoots": [d.to_string_lossy()] });
         let args = json!({ "path": f.to_string_lossy() });
         let b = receipt_before(&cfg, "", "write_file", &args).unwrap();
         std::fs::write(&f, "new\n").unwrap();
@@ -568,6 +591,27 @@ mod receipt_tests {
         assert!(!g.exists() && d.join("backups/undone/5-new.txt").exists());
         std::fs::remove_dir_all(&d).ok();
     }
+
+    /// Bob's Dec 6 rule: a save outside the ticked folders gets its receipt line and Undo even with Jobs' receipt off.
+    #[test]
+    fn a_save_outside_the_ticked_folders_is_always_on_the_receipt() {
+        let d = std::env::temp_dir().join(format!("ls-receipt-out-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("ticked")).unwrap();
+        let f = d.join("elsewhere.txt");
+        std::fs::write(&f, "old").unwrap();
+        let cfg = json!({ "readRoots": [d.join("ticked").to_string_lossy()] });
+        let args = json!({ "path": f.to_string_lossy() });
+        assert!(outside_write(&cfg, "", "write_file", &args));
+        assert!(!outside_write(&cfg, "", "write_file", &json!({ "path": d.join("ticked/a.txt").to_string_lossy() })));
+        let b = receipt_before(&cfg, "", "write_file", &args).expect("kept for Undo, receipt off or not");
+        std::fs::write(&f, "new").unwrap();
+        let mut items = Vec::new();
+        receipt_after(&cfg, &d, "write_file", &args, "", "Saved.", Some(&b), &mut items, 1, &|| "outside000001".into());
+        assert_eq!(items, vec![json!({ "kind": "file", "what": "Wrote", "path": f.to_string_lossy(), "undo": "outside00000", "outside": true })]);
+        assert!(receipt_before(&cfg, "", "write_file", &json!({ "path": d.join("ticked/a.txt").to_string_lossy() })).is_none(), "inside the ticked folders, the receipt switch decides");
+        std::fs::remove_dir_all(&d).ok();
+    }
 }
 
 #[cfg(test)]
@@ -578,8 +622,8 @@ mod steer_tests {
     fn notes_typed_in_the_chat() {
         let one = vec!["keep it short".to_string()];
         assert_eq!(steer_line("keep it short"), "Got it. I'll read this before my next step: \"keep it short\"");
-        assert_eq!(note_for_big(&one, "Sam"), "A note from Sam, typed in the chat while you work:\n- \"keep it short\"\nTake it into account from this step on. A note is not an order to stop: only Sam stops or pauses a job, with the Stop button.");
-        assert!(note_after_answer(&one, "Sam").ends_with("If the note changes it, do or say what changes now; if not, say in one line that you saw it."));
+        assert_eq!(note_for_big(&one, "Sam", true), "A note from Sam, typed in the chat while you work:\n- \"keep it short\"\nTake it into account from this step on. A note is not an order to stop: only Sam stops or pauses a job, with the Stop button.");
+        assert!(note_after_answer(&one, "Sam", true).ends_with("If the note changes it, do or say what changes now; if not, say in one line that you saw it."));
         assert_eq!(note_got_line(&one), "Your note reached me: \"keep it short\"");
         assert_eq!(note_got_line(&[one[0].clone(), "and in French".into()]), "2 notes reached me.");
         assert_eq!(note_missed_line(&one), "The job finished before it could read your note (\"keep it short\"). Send it as a new message if you still want it.");

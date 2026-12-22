@@ -109,8 +109,14 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));
-    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "howtos", "editOwn", "quickNotes", "quickSeesJob"] {
+    // Learn how-tos: on unless switched off (agent/howtos.rs; Bob's is off unless switched on).
+    put("howtos", not_off("howtos"));
+    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "quickNotes"] {
         put(k, on(k));
+    }
+    // On by default in Lightsmith (agent/quick.rs): Edit his own messages and Quick brain sees the job.
+    for k in ["editOwn", "quickSeesJob"] {
+        put(k, not_off(k));
     }
     for k in config::extra_switches() {
         put(&k, on(&k));
@@ -1183,7 +1189,7 @@ pub fn repo_job_brain(cfg: &Value) -> (Option<(String, String)>, Option<String>)
 }
 
 /// server.js selfWorkNow with self-work.js selfWorkView.
-fn self_work_view(cfg: &Value) -> Value {
+pub(crate) fn self_work_view(cfg: &Value) -> Value {
     let brains = gather_brains(cfg);
     let want = at(cfg, &["selfWork", "model"]).filter(|w| truthy(Some(w))).map(|w| string(Some(w)));
     let here: Vec<&(Pick, &str)> = brains.iter().filter(|(p, _)| p.here).collect();

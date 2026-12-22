@@ -364,15 +364,19 @@ pub fn plugins_dir(home: &crate::home::Home) -> PathBuf {
     home.agent_dir.join("plugins")
 }
 
-/// Whether the model's lookup tool is switched on (settings.json "knowledgeLookup": true). Off by default.
+/// Whether the model's lookup tool is switched on. On by default since 8 Dec 2026 (the Star Citizen quiz: 12 of 100
+/// alone, 100 of 100 with lookup, see docs/decisions.md); settings.json "knowledgeLookup": false turns it off. The tool
+/// is still only offered when there is something to search.
 pub fn tool_on(cfg: &Value) -> bool {
-    cfg.get(SWITCH) == Some(&Value::Bool(true))
+    cfg.get(SWITCH) != Some(&Value::Bool(false))
 }
 
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
 /// short numbered lines; or a plain "nothing found".
 pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit], query: &str) -> String {
-    let facts = shelf.lookup(query, None, 5);
+    // A plugin fact Lightwell already serves as table lines (pack "plugin-<id>", same thing) is not given twice.
+    let served: std::collections::HashSet<(String, String)> = library.iter().filter(|h| crate::lightwell::is_fact(h)).map(|h| (h.pack.clone(), crate::lightwell::key_of(&h.fact.title))).collect();
+    let facts: Vec<_> = shelf.lookup(query, None, 5).into_iter().filter(|(f, _)| !served.contains(&(format!("plugin-{}", f.plugin), crate::lightwell::key_of(&crate::lightwell::plugin_thing(&f.title).0)))).collect();
     let mine = past.lookup(query, None, 3);
     if facts.is_empty() && mine.is_empty() && library.is_empty() {
         return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
@@ -390,9 +394,19 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
         }
     }
-    if !library.is_empty() {
+    // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
+    let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    if !lines.is_empty() {
+        out.push_str("From Lightwell (facts, best first):\n");
+        for (i, h) in lines.iter().enumerate() {
+            let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
+            let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
+            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+        }
+    }
+    if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
-        for (i, h) in library.iter().enumerate() {
+        for (i, h) in passages.iter().enumerate() {
             let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
@@ -417,7 +431,7 @@ pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let plugins: Vec<Value> = s.plugins.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
     // The knowledge library's pieces come back apart ("library"), each with its pack and kind; a plugin filter
     // keeps the answer to that plugin's facts only.
-    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::library_embed::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
+    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::lightwell::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
     crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "problems": s.problems }))
 }
 
@@ -483,10 +497,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tool_is_off_unless_switched_on() {
-        assert!(!tool_on(&json!({})));
-        assert!(!tool_on(&json!({ "knowledgeLookup": "yes" })));
+    fn the_tool_is_on_unless_switched_off() {
+        assert!(tool_on(&json!({})));
         assert!(tool_on(&json!({ "knowledgeLookup": true })));
+        assert!(!tool_on(&json!({ "knowledgeLookup": false })));
     }
 
     #[test]
@@ -530,12 +544,13 @@ mod tests {
         std::fs::create_dir_all(sc.join("knowledge")).unwrap();
         std::fs::write(sc.join("plugin.json"), json!({ "id": "star-citizen", "name": "TACCO for Star Citizen", "version": "1.0.0", "permissions": [], "pages": [], "knowledge": ["knowledge/facts.jsonl"] }).to_string()).unwrap();
         std::fs::write(sc.join("knowledge/facts.jsonl"), r#"{"id":"c2","title":"Crusader C2 Hercules","text":"Heavy cargo ship. Cargo 696 SCU.","patch":"4.3"}"#).unwrap();
-        let plain = tools::lookup_tool(&env(json!({}))).expect("a plugin's own facts need no switch");
+        let plain = tools::lookup_tool(&env(json!({ "knowledgeLookup": false }))).expect("a plugin's own facts need no switch");
         let words = plain["function"]["description"].as_str().unwrap();
         assert!(words.contains("TACCO for Star Citizen") && !words.contains("earlier chats"), "{words}");
-        let e0 = env(json!({}));
+        let e0 = env(json!({ "knowledgeLookup": false }));
         let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new() };
         assert!(run_tools::run(&c0, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap().contains("696 SCU"));
+        assert!(tools::lookup_tool(&env(json!({}))).unwrap()["function"]["description"].as_str().unwrap().contains("earlier chats"), "the switch is on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
         assert!(t["function"]["description"].as_str().unwrap().contains("earlier chats"));
         assert_eq!(t["function"]["name"], "lookup");

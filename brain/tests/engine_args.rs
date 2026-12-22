@@ -147,6 +147,7 @@ fn rust_side(c: &Value, templates: &Path, parent: &Env) -> Value {
     let mem = Memory {
         recent_prompts: f["recentPrompts"].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default(),
         profile: p.is_object().then(|| Profile { fit_target_mib: n("fitTargetMiB"), ub_cap: n("ubCap"), cpu_moe: p["cpuMoe"].as_i64(), wddm_budget: p["wddmBudget"] == true, keep_bob: p["keepBob"] == true, cap: n("cap"), fill_spare_mib: n("fillSpareMiB") }),
+        apu_fit: lightsmith_brain::engine::apu_fit::from_json(&f["apuFit"]),
         ..Default::default()
     };
     let exe = lightsmith_brain::engine::args::exe_path(cfg, "linux");

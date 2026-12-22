@@ -223,6 +223,125 @@ pub fn saved_key(data_dir: &Path, b: &LockedBox, name: &str) -> String {
     }
 }
 
+/// The words Node gives a keeper (secret-box.js KEEPERS' labels), for "can't open his locked secrets (...)".
+pub fn keeper_label(how: &str) -> String {
+    match how {
+        "dpapi" => "Windows (DPAPI, this Windows account only)".into(),
+        "keychain" => "the Mac Keychain".into(),
+        "libsecret" => "the Linux key keeper (Secret Service)".into(),
+        "file" => "a key file only your account can read".into(),
+        "" | "none" => "no key keeper".into(),
+        h => h.into(),
+    }
+}
+
+/// secret-box.js keepers' labels (the same words as `keeper_label`).
+pub fn box_label(how: &str) -> String {
+    keeper_label(how)
+}
+
+/// secret-box.js saveKey for the owner, with the switch read from settings (lockSecrets, on by default) and the refusal
+/// in words: the one writer for a key kept locked (a password, a private calendar link, a service key). Read it back
+/// with `saved_key`. `Brain::save_key` calls this with the brain's own box.
+pub fn save_key_cfg(cfg: &Value, data_dir: &Path, bx: &LockedBox, name: &str, value: &str) -> Result<(), String> {
+    save_key(data_dir, cfg.get("lockSecrets") != Some(&Value::Bool(false)), bx, name, value).map_err(|e| e.words())
+}
+
+/// Why a key wasn't saved (secret-box.js saveKey throwing).
+#[derive(Debug, PartialEq)]
+pub enum KeyNotSaved {
+    /// The name isn't capital letters, digits and _.
+    BadName,
+    /// Locked secrets are on and the box is there but can't be opened (BoxStuck): Node's words.
+    Stuck(String),
+    /// Locked secrets are on and this home has no box yet. Node makes one here; making a box (a new key handed to the
+    /// computer's key keeper) is not ported yet.
+    NoBox,
+    /// The file couldn't be written.
+    Io(String),
+}
+
+impl KeyNotSaved {
+    pub fn words(&self) -> String {
+        match self {
+            KeyNotSaved::BadName => "A key name is capital letters, digits and _, like HF_TOKEN.".into(),
+            KeyNotSaved::Stuck(m) | KeyNotSaved::Io(m) => m.clone(),
+            KeyNotSaved::NoBox => "Couldn't save the key: this computer has no locked box for keys yet.".into(),
+        }
+    }
+}
+
+impl LockedBox {
+    /// Box.seal with a fresh random IV, as Node draws one.
+    pub fn seal(&self, text: &str) -> Option<String> {
+        let iv: [u8; 12] = crate::agent::live::random_bytes(12).try_into().ok()?;
+        self.seal_with_iv(text, iv)
+    }
+}
+
+/// Every text in `v` sealed (sealCopy with all: true); false when one couldn't be.
+fn seal_all(v: &mut Value, b: &LockedBox, depth: usize) -> bool {
+    if depth > 10 {
+        return true;
+    }
+    match v {
+        Value::String(s) if !s.is_empty() => match b.seal(s) {
+            Some(sealed) => {
+                *s = sealed;
+                true
+            }
+            None => false,
+        },
+        Value::Object(o) => o.values_mut().all(|x| seal_all(x, b, depth + 1)),
+        Value::Array(a) => a.iter_mut().all(|x| seal_all(x, b, depth + 1)),
+        _ => true,
+    }
+}
+
+/// Whether `v` holds a text that isn't sealed (plainCount with all: true).
+fn any_plain(v: &Value, depth: usize) -> bool {
+    if depth > 10 {
+        return false;
+    }
+    match v {
+        Value::String(s) => !s.is_empty() && !is_locked(s),
+        Value::Object(o) => o.values().any(|x| any_plain(x, depth + 1)),
+        Value::Array(a) => a.iter().any(|x| any_plain(x, depth + 1)),
+        _ => false,
+    }
+}
+
+/// secret-box.js saveKey (the owner's keys, inn/bob/keys.json): the value trimmed and saved under `name`, or the name
+/// taken away when the value is empty. With locked secrets on (`lock_on`, the default) every key in the file is
+/// written sealed with the box; a box that can't be opened refuses as Node's does (BoxStuck) while a key would be left
+/// plain. Written whole with one space, as writeSecretJson(cfg, keysFile, all, 1, { all: true }).
+pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value: &str) -> Result<(), KeyNotSaved> {
+    if !key_name_ok(name) {
+        return Err(KeyNotSaved::BadName);
+    }
+    let mut all = load_keys(data_dir);
+    let v = crate::js::trim(value);
+    if v.is_empty() {
+        all.shift_remove(name);
+    } else {
+        all.insert(name.into(), Value::String(v.to_string()));
+    }
+    let mut out = Value::Object(all);
+    if lock_on {
+        if b.ready() {
+            if !seal_all(&mut out, b, 0) {
+                return Err(KeyNotSaved::Io("Couldn't save the key.".into()));
+            }
+        } else if any_plain(&out, 0) {
+            if b.how.is_empty() && !b.stuck {
+                return Err(KeyNotSaved::NoBox);
+            }
+            return Err(KeyNotSaved::Stuck(format!("Locked secrets can't be opened ({}). Start a new box in Settings, This computer, Locked secrets.", keeper_label(&b.how))));
+        }
+    }
+    crate::saving::save_json(&data_dir.join("keys.json"), &out, 1).map_err(|e| KeyNotSaved::Io(e.to_string()))
+}
+
 /// secret-box.js openCopy: a copy with every secret opened (`all`: every string, as for an app's environment).
 pub fn open_copy(v: &Value, b: &LockedBox, all: bool) -> Value {
     fn walk(v: &mut Value, b: &LockedBox, all: bool, depth: usize) {
@@ -417,5 +536,54 @@ mod tests {
         assert_eq!(unseal(&chat, &[5u8; 32]).as_deref(), Some("[]"));
         assert_eq!(unseal(&chat, &[6u8; 32]), None);
         assert_eq!(unseal(b"[1]", &[6u8; 32]).as_deref(), Some("[1]"));
+    }
+
+    #[test]
+    fn a_saved_key_is_sealed_and_an_empty_one_taken_away() {
+        let dir = std::env::temp_dir().join(format!("ls-save-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let b = LockedBox::with_key([7; 32], "file");
+        std::fs::write(dir.join("keys.json"), json!({ "HF_TOKEN": "plain one" }).to_string()).unwrap();
+        save_key(&dir, true, &b, "XAI_API_KEY", "  xai-made-up  ").unwrap();
+        let k = load_keys(&dir);
+        assert!(k.values().all(|v| is_locked(v.as_str().unwrap())), "every key sealed, the old plain one too");
+        assert_eq!(saved_key(&dir, &b, "XAI_API_KEY"), "xai-made-up");
+        assert_eq!(saved_key(&dir, &b, "HF_TOKEN"), "plain one");
+        assert!(std::fs::read_to_string(dir.join("keys.json")).unwrap().contains("\n \"HF_TOKEN\""), "one space, as Node writes it");
+        save_key(&dir, true, &b, "XAI_API_KEY", " ").unwrap();
+        assert!(load_keys(&dir).get("XAI_API_KEY").is_none());
+        assert_eq!(save_key(&dir, true, &b, "bad name", "x"), Err(KeyNotSaved::BadName));
+        // A box that can't be opened refuses while a key would sit plain; with locked secrets off it is written plain.
+        let stuck = LockedBox::closed("dpapi", true);
+        let e = save_key(&dir, true, &stuck, "NEW_KEY", "v").unwrap_err();
+        assert_eq!(e.words(), "Locked secrets can't be opened (Windows (DPAPI, this Windows account only)). Start a new box in Settings, This computer, Locked secrets.");
+        assert_eq!(save_key(&dir, true, &LockedBox::closed("", false), "NEW_KEY", "v"), Err(KeyNotSaved::NoBox));
+        save_key(&dir, false, &stuck, "NEW_KEY", "v").unwrap();
+        assert_eq!(load_keys(&dir)["NEW_KEY"], json!("v"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_key_is_saved_locked_read_back_and_removed() {
+        let d = temp("save-key");
+        let bx = LockedBox::with_key(KEY, "file");
+        let cfg = json!({});
+        save_key_cfg(&cfg, &d, &bx, "CALENDAR_LINK_1", "  https://example.invalid/cal.ics ").unwrap();
+        let raw = load_keys(&d);
+        assert!(is_locked(raw["CALENDAR_LINK_1"].as_str().unwrap()), "{raw:?}");
+        assert_eq!(saved_key(&d, &bx, "CALENDAR_LINK_1"), "https://example.invalid/cal.ics");
+        // A stuck box writes nothing rather than a plain secret; an already locked value stays as it is.
+        let stuck = LockedBox::closed("dpapi", true);
+        assert!(save_key_cfg(&cfg, &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap_err().contains("can't be opened"));
+        assert_eq!(key_names(&d), vec!["CALENDAR_LINK_1".to_string()]);
+        // Locked secrets switched off: saved plainly.
+        save_key_cfg(&json!({ "lockSecrets": false }), &d, &stuck, "EMAIL_PASSWORD", "made-up").unwrap();
+        assert_eq!(load_keys(&d)["EMAIL_PASSWORD"], "made-up");
+        // An empty value removes it; a bad name is refused.
+        save_key_cfg(&cfg, &d, &bx, "CALENDAR_LINK_1", "").unwrap();
+        assert!(!load_keys(&d).contains_key("CALENDAR_LINK_1"));
+        assert!(save_key_cfg(&cfg, &d, &bx, "bad name", "x").is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

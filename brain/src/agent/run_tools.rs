@@ -114,10 +114,12 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
+        "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
+        "edit_my_message" => super::quick::edit_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         // hands.js: `run: ${cmd} ${[].concat(args || []).join(' ')}`.slice(0, 120)
         "run_command" => {
@@ -149,6 +151,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
+        "pick_session" => format!("session: {}", tpl(args.get("session"))),
         "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "workshop_list" => "workshop: list".into(),
@@ -205,7 +208,11 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "open_app" | "app_look" | "app_act" => super::apps_hand::summary(name, args),
         "browser_open" | "browser_read" | "browser_act" => super::browser_hand::summary(name, args),
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
+        // howtos.js (Bob: "Looking at his how-tos").
+        "save_howto" => "Writing down the steps as a how-to".to_string(),
+        "my_howtos" => "Looking at the saved how-tos".to_string(),
         n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
+        "save_as" => super::save_as::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -227,6 +234,13 @@ pub struct Ctx<'a> {
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
 /// that isn't ported yet is Unsupported.
 pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
+    match run_one(c, name, args) {
+        Err(super::Unsupported(s)) if s.starts_with(super::THROWN) => Ok(Err(s[super::THROWN.len_utf8()..].to_string())),
+        r => r,
+    }
+}
+
+fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
         "list_folder" => list_folder(c, args),
@@ -243,6 +257,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         } else {
             "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string()
         })),
+        "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
@@ -254,7 +269,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
             let past = if all { crate::knowledge::past_shelf(&c.env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
             let q = js::string_or_empty(args.get("query"));
-            let lib = if all { crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
+            let lib = if all { crate::lightwell::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
             Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
         }
         // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.
@@ -378,11 +393,8 @@ pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
     Ok(out)
 }
 
-/// tools.js isSensitive with the secrets limit on (its default).
+/// tools.js isSensitive: the app's own settings and key files always, other secret files while the secrets limit is on.
 pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
-    if env.cfg.pointer("/hands/limits/secrets") == Some(&Value::Bool(false)) {
-        return unsupported("the secrets hard limit switched off");
-    }
     let data = PathBuf::from(cfg_str(env, "dataDir"));
     if is_inside(&env.home.config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
         return Ok(true);
@@ -391,6 +403,11 @@ pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
         return Ok(true);
+    }
+    // The secrets hard limit switched off ("Keep secret files private" off): the app's own files above stay off-limits,
+    // everything else is readable.
+    if !crate::hands::limit_on(&env.cfg, "secrets") {
+        return Ok(false);
     }
     const NAMES: &[&str] = &["local.properties", "keystore.properties", "google-services.json", "credentials.json", ".npmrc", ".git-credentials"];
     let secret_name = NAMES.contains(&low.as_str()) || low == ".env" || low.starts_with(".env.") || ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"].iter().any(|k| low.starts_with(k));
@@ -462,7 +479,7 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     let buf = match std::fs::read(&file) {
         Ok(b) => b,
-        Err(_) => return unsupported("read_file on a file that can't be read"),
+        Err(e) => return Ok(Err(sys_err(&e, "open", &file))),
     };
     let ext = crate::recycle::parse_name(&file).1.trim_start_matches('.').to_lowercase();
     // doc-text.js DOC_EXT and OLD_EXT.
@@ -783,9 +800,7 @@ fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
         return super::notes::run(c, args);
     }
-    if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
-        return unsupported("a locked notice board (Lock my chats and memory)");
-    }
+    // Lock my chats and memory leaves the notice board plain (Node reads it through vault.js and saves it with saveFile).
     let content = arg(args, "content").map(|v| if v.is_null() { String::new() } else { tpl(Some(v)) }).unwrap_or_default();
     let read = |f: &Path| String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()).to_string();
     match action {
@@ -953,12 +968,22 @@ pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     }
     let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
     super::turn_changes::before_change(file);
-    if std::fs::write(&tmp, text).is_err() || std::fs::rename(&tmp, file).is_err() {
+    if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file)) {
         let _ = std::fs::remove_file(&tmp);
-        return unsupported("a file that can't be written (Node's error names the system's code)");
+        return super::thrown(sys_err(&e, "open", file));
     }
     super::turn_changes::after_change(file);
     Ok(())
+}
+
+/// vault.js writeText for the memory file: locked while Lock my chats and memory is on. Err(words) when the app is
+/// locked (no key held), as Node's VaultLocked reaches the brain.
+fn vault_save(env: &Env, file: &Path, text: &str) -> Built<Result<(), String>> {
+    match crate::vault::write_text(&env.cfg, file, text) {
+        Ok(()) => Ok(Ok(())),
+        Err(crate::vault::WriteErr::Locked) => Ok(Err(crate::vault::LOCKED.into())),
+        Err(crate::vault::WriteErr::Io(_)) => unsupported("a file that can't be written (Node's error names the system's code)"),
+    }
 }
 
 fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
@@ -986,12 +1011,11 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             }
         }
     }
-    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
-        return unsupported("a locked memory file (Lock my chats and memory)");
-    }
     let file = PathBuf::from(cfg_str(env, "memoryFile"));
     let clean = js::trim(&js::squash_space(&fact)).to_string();
-    let mut before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+    // vault.js readText (Lock my chats and memory): a locked file with no key held reads as nothing here, as Node's
+    // try/catch has it; the write below then says the app is locked.
+    let mut before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
     // Item 16: an earlier line this corrects goes (word for word only); others that may disagree are named.
     let mut dropped = false;
     let replaces = arg(args, "replaces").filter(|r| js::truthy(Some(r))).map(|r| tpl(Some(r)));
@@ -1002,7 +1026,9 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             dropped = true;
             lines.remove(at);
             before = lines.join("\n");
-            save(&file, &before)?;
+            if let Err(e) = vault_save(env, &file, &before)? {
+                return Ok(Err(e));
+            }
         }
     }
     let clash = if dropped { Vec::new() } else { clashes(&clean, &before) };
@@ -1020,17 +1046,13 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         js::trim(&jsre::replace(r"\s*\(\d{4}-\d{2}-\d{2}\)\s*$", "", &l, "")) == clean
     });
     if !already {
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
+        // vault.js appendText: added to a plain file, or the whole file locked again with Lock my chats and memory on.
+        // Undo of the turn puts the old end back (item 238).
+        match crate::vault::append_text(&env.cfg, &file, &line) {
+            Ok(()) => {}
+            Err(crate::vault::WriteErr::Locked) => return Ok(Err(crate::vault::LOCKED.into())),
+            Err(crate::vault::WriteErr::Io(_)) => return unsupported("a memory file that can't be written"),
         }
-        let mut text = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
-        text.push_str(&line);
-        // vault.js: Undo of the turn puts the old end back (item 238).
-        super::turn_changes::before_change(&file);
-        if std::fs::write(&file, text).is_err() {
-            return unsupported("a memory file that can't be written");
-        }
-        super::turn_changes::after_change(&file);
     }
     let till = jsre::first(r"\d{4}-\d{2}-\d{2}", "", &until).and_then(|m| m.first().cloned().flatten()).map(|(_, d)| format!(" I'll stop reading it after {d}.")).unwrap_or_default();
     let gone = if dropped { " The earlier line it corrects is gone." } else { "" };
@@ -1092,13 +1114,11 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
     let Some(said) = arg(args, "fact").filter(|f| js::truthy(Some(f))).map(|f| tpl(Some(f))) else {
         return Ok(Err("Which memory? Give the line, or the words the user used for it.".into()));
     };
-    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
-        return unsupported("a locked memory file (Lock my chats and memory)");
-    }
     let file = PathBuf::from(cfg_str(env, "memoryFile"));
     let who = super::who(&env.cfg);
     crate::saving::one_writer(&file, || {
-        let before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+        // vault.js readText in Node's try/catch: a locked file with no key held is nothing to match.
+        let before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
         let before = before.replace("\r\n", "\n");
         let matches = memory_matches(&before, &said);
         let fact_text = super::recall::fact_text;
@@ -1106,7 +1126,9 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
             let (at, gone) = &matches[0];
             let mut lines: Vec<&str> = before.split('\n').collect();
             lines.remove(*at);
-            save(&file, &lines.join("\n"))?;
+            if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
+                return Ok(Err(e));
+            }
             let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
             if let Some(d) = kept.parent() {
                 let _ = std::fs::create_dir_all(d);
