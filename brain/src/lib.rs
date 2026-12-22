@@ -43,6 +43,7 @@ pub mod harness_routes;
 pub mod health;
 pub mod phone;
 pub mod refs;
+pub mod refusal;
 pub mod routines;
 pub mod rent;
 pub mod routine_run;
@@ -954,6 +955,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "rooms", method: "GET", path: "/api/email-account", handle: rooms::get_email_account },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
+    // Answer without refusing: the chat model's switch, its set-up job and Stop.
+    Route { group: "agent", method: "GET", path: "/api/refusal", handle: refusal::get_view },
+    Route { group: "agent", method: "POST", path: "/api/refusal/switch", handle: refusal::switch },
+    Route { group: "agent", method: "POST", path: "/api/refusal/setup", handle: refusal::setup },
+    Route { group: "agent", method: "POST", path: "/api/refusal/stop", handle: refusal::stop },
     Route { group: "agent", method: "POST", path: "/api/gaming-lock", handle: agent::game_switch::post_gaming_lock },
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },

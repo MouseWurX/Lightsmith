@@ -59,6 +59,12 @@ pub trait Link: Send + Sync {
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
     }
+    /// Answer without refusing was switched for `model` (refusal.rs): the engine is told now when it can be. "live":
+    /// done with the model kept. "reload": it loads again before the next message. "next-load": it isn't loaded.
+    /// "no-dial": this engine can't take the saved result, so it has to be set up again.
+    fn refusal_changed(&self, _cfg: &Value, _model: &str) -> &'static str {
+        "next-load"
+    }
     /// One-line notes from the engine launcher for the chat (a load spilled past the card, and what was done), taken
     /// once.
     fn engine_notes(&self) -> Vec<String> {
@@ -129,24 +135,42 @@ impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
         self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
+    fn refusal_changed(&self, cfg: &Value, model: &str) -> &'static str {
+        let main = &self.engines.main;
+        let Some((name, ctx)) = main.current() else { return "next-load" };
+        if name != model {
+            return "next-load";
+        }
+        let cpu = main.report().cpu;
+        if !main.is_loaded(model, &crate::engine::Opts { ctx, cpu, embed: false }) {
+            return "reload";
+        }
+        if main.sync_refusal(cfg, model) { "live" } else { "no-dial" }
+    }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
+            self.engines.main.sync_refusal(&self.cfg, model);
             return Ok(());
         }
         // The same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
         let from = self.engines.main.loaded().first().map(|l| l.name.clone()).filter(|n| n != model);
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o).map(|_| ())
+        self.engines.start(&self.cfg, model, &o)?;
+        self.engines.main.sync_refusal(&self.cfg, model);
+        Ok(())
     }
     fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu, embed: false };
         if self.engines.main.is_loaded(model, &o) {
+            self.engines.main.sync_refusal(&self.cfg, model);
             return Ok(());
         }
         let from = self.engines.main.loaded().first().map(|l| l.name.clone());
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o).map(|_| ())
+        self.engines.start(&self.cfg, model, &o)?;
+        self.engines.main.sync_refusal(&self.cfg, model);
+        Ok(())
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()

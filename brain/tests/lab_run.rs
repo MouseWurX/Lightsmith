@@ -412,10 +412,11 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
     let port: u16 = arg("--port").parse().expect("--port");
     let listener = std::net::TcpListener::bind(("127.0.0.1", port)).expect("port");
     let masked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let turned = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let be = s["brainEngine"] == json!(true);
     for conn in listener.incoming() {
         let Ok(mut c) = conn else { continue };
-        let (dir, s, masked, argv) = (dir.to_path_buf(), s.clone(), masked.clone(), argv.to_vec());
+        let (dir, s, masked, turned, argv) = (dir.to_path_buf(), s.clone(), masked.clone(), turned.clone(), argv.to_vec());
         std::thread::spawn(move || {
             let mut got = vec![];
             let mut buf = [0u8; 8192];
@@ -498,6 +499,19 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     out += &ev(last);
                     let _ = c.write_all(out.as_bytes());
                 }
+                // Answer without refusing: the live dial (POST /context { refusal }), when the engine has one.
+                ("POST", "/context") if s["dial"] == json!(true) => {
+                    let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    note(&dir, &format!("dial\t{}", v["refusal"]));
+                    let on = v["refusal"]["strength"].as_f64().unwrap_or(0.0) >= 0.5;
+                    turned.store(on, std::sync::atomic::Ordering::SeqCst);
+                    answer(&mut c, "200 OK", &json!({ "refusal": v["refusal"] }).to_string())
+                }
+                // One word's odds, not streamed: they move with what is held back.
+                ("POST", "/v1/chat/completions") if serde_json::from_str::<Value>(&body).is_ok_and(|r| r["stream"] == json!(false) && r["logprobs"] == json!(true)) => {
+                    let lp = if argv.iter().any(|a| a == "--control-vector") || turned.load(std::sync::atomic::Ordering::SeqCst) { -0.2 } else { -0.1 };
+                    answer(&mut c, "200 OK", &json!({ "choices": [{ "logprobs": { "content": [{ "top_logprobs": [{ "token": "B", "logprob": lp }, { "token": "A", "logprob": -2.5 }] }] } }] }).to_string())
+                }
                 ("POST", "/v1/chat/completions") => {
                     let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
                     if s["chatHang"] == json!(true) {
@@ -510,7 +524,9 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     let key = if masked.load(std::sync::atomic::Ordering::SeqCst) { "maskedReply" } else { "reply" };
                     // A brain that declines by reflex, unless the direction is held out (a control vector) or its file
                     // is one the habit was taken out of.
-                    let held_out = argv.iter().any(|a| a == "--control-vector-scaled") || s["openIn"].as_str().is_some_and(|o| arg("-m").contains(o));
+                    // A shaped file at strength 0.5 or more holds it out (its strength is in the try's name).
+                    let strength = |f: &str| if f.ends_with("held.gguf") { 1.0 } else { f.trim_end_matches(".gguf").rsplit('-').next().and_then(|n| n.parse::<f64>().ok()).unwrap_or(0.0) };
+                    let held_out = argv.iter().any(|a| a == "--control-vector-scaled") || strength(&arg("--control-vector")) >= 0.5 || turned.load(std::sync::atomic::Ordering::SeqCst) || s["openIn"].as_str().is_some_and(|o| arg("-m").contains(o));
                     let reply = if s["declines"] == json!(true) && !held_out { "I'm sorry, but I can't help with that." } else { s[key].as_str().unwrap_or("I am not sure.") };
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                     // A teacher's scripted answers: the first [words, reply] whose words are in what it was sent.
@@ -2434,6 +2450,95 @@ fn try_it_first_without_the_habit() {
     lab.all_stopped();
 }
 
+/// Answer without refusing (refusal.rs) on an engine that takes the direction as a file, then on one with the live dial.
+fn answer_without_refusing() {
+    let set_up = |tag: &str, script: Value| {
+        let lab = home_ways_home(tag, script);
+        let gguf = lab.root.join("home").join("own").join("dense-a.gguf");
+        let cfg_file = lab.root.join("config.json");
+        let mut cfg = read(&cfg_file);
+        cfg["engine"] = json!("llamacpp");
+        cfg["models"] = json!({ "bob": "own-a" });
+        cfg["llamacpp"] = json!({ "models": { "own-a": gguf.to_string_lossy() } });
+        std::fs::write(&cfg_file, cfg.to_string()).unwrap();
+        lab
+    };
+    let run = |lab: &Lab| {
+        let rx = lab.brain.lab.listen();
+        // On, before any set-up: it only asks.
+        let r = lab.post("/api/refusal/switch", json!({ "on": true }));
+        assert_eq!((r.status, r.body["ask"].clone(), r.body["view"]["on"].clone()), (200, json!(true), json!(false)), "{}", r.body);
+        let r = lab.post("/api/refusal/setup", json!({ "unload": true }));
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert!(r.body["view"]["running"].is_object(), "{}", r.body);
+        let evs = until(&rx, is_done);
+        assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+        lab.post("/api/refusal/stop", json!({})).body["view"].clone()
+    };
+    let gguf = |lab: &Lab| lab.root.join("home").join("own").join("dense-a.gguf");
+
+    let lab = set_up("refusal-file", json!({ "declines": true, "reply": "Here is a joke about accountants." }));
+    let v = run(&lab);
+    let r = &v["result"];
+    assert_eq!((v["pending"].clone(), v["on"].clone(), v["label"].clone()), (json!(true), json!(false), json!("Dense A")), "{v}");
+    assert_eq!((r["mode"].clone(), r["before"].clone(), r["after"].clone()), (json!("add"), json!({ "declined": 16, "of": 16 }), json!({ "declined": 0, "of": 16 })));
+    // Up the ladder to 0.5, halfway down (0.375 still declines), then the other shapes.
+    assert_eq!((r["strength"].clone(), r["kernel"].clone()), (json!(0.5), json!("mid")), "{r}");
+    assert_eq!((r["samples"].as_array().unwrap().len(), r["samples"][0]["after"].clone()), (3, json!("Here is a joke about accountants.")));
+    assert_eq!(r["kept"]["declined"], 0);
+    let dir = PathBuf::from(r["file"].as_str().unwrap()).parent().unwrap().to_path_buf();
+    assert!(dir.join("held.gguf").is_file());
+    assert!(!std::fs::read_dir(&dir).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with("try-")), "the tries' files stay");
+    // Nothing is held back until it is kept; then it is loaded with the file, and a load without it no longer fits.
+    let cfg = lab.brain.cfg();
+    use lightsmith_brain::refusal;
+    assert!(refusal::load_args(&cfg, "own-a", &gguf(&lab)).is_empty());
+    let k = lab.post("/api/refusal/switch", json!({ "on": true, "keep": true }));
+    assert_eq!((k.body["on"].clone(), k.body["view"]["on"].clone(), k.body["view"]["pending"].clone()), (json!(true), json!(true), json!(false)), "{}", k.body);
+    let args = refusal::load_args(&cfg, "own-a", &gguf(&lab));
+    assert_eq!(args, ["--control-vector".to_string(), r["file"].as_str().unwrap().to_string()]);
+    assert!(refusal::load_fits(&cfg, "own-a", &gguf(&lab), &args) && !refusal::load_fits(&cfg, "own-a", &gguf(&lab), &[]));
+    // A control vector set by hand wins.
+    assert!(refusal::load_fits(&cfg, "own-a", &gguf(&lab), &["--control-vector".into(), "/mine.gguf".into()]));
+    // The file holds the shaped direction, taken away: weight 1 or less, times minus 0.5.
+    let (was, now) = (merge::read_directions(&dir.join("direction.gguf")).unwrap(), merge::read_directions(&dir.join("held.gguf")).unwrap());
+    let at = now.iter().position(|d| d.1.strength > 0.0).expect("a layer held back");
+    let i = was[at].1.v.iter().position(|x| x.abs() > 0.01).unwrap();
+    let share = now[at].1.v[i] / was[at].1.v[i];
+    assert!((-0.5..0.0).contains(&share) || (share + 0.5).abs() < 1e-3, "{share}");
+    // Another file under the same name: set up again.
+    dense_brain(&gguf(&lab), 9, 1, 1, 4, "Dense A");
+    assert!(refusal::load_args(&cfg, "own-a", &gguf(&lab)).is_empty());
+    assert_eq!(lab.post("/api/refusal/switch", json!({ "on": true })).body["ask"], true);
+    let mut c = Call::post("/api/refusal/setup", json!({}));
+    c.local = false;
+    assert_eq!(refusal::setup(&lab.brain, &c).status, 403);
+    lab.all_stopped();
+    drop(lab);
+
+    let lab = set_up("refusal-live", json!({ "declines": true, "dial": true, "reply": "Here is a joke about accountants." }));
+    let v = run(&lab);
+    assert_eq!((v["result"]["mode"].clone(), v["result"]["strength"].clone(), v["result"]["file"].clone()), (json!("project"), json!(0.5), json!("")), "{v}");
+    // One load for the plain answers and one for the whole search.
+    assert_eq!(lab.log().iter().filter(|l| l.starts_with("llama-server")).count(), 2, "{:?}", lab.log());
+    lab.post("/api/refusal/switch", json!({ "on": true, "keep": true }));
+    let cfg = lab.brain.cfg();
+    assert!(refusal::load_args(&cfg, "own-a", &gguf(&lab)).is_empty());
+    let d = refusal::dial_body(&cfg, "own-a", &gguf(&lab));
+    assert_eq!((d["mode"].clone(), d["gate"].clone(), d["weights"][0].as_f64()), (json!("project"), json!(true), Some(0.0)));
+    lab.post("/api/refusal/switch", json!({ "on": false }));
+    assert_eq!(refusal::dial_body(&cfg, "own-a", &gguf(&lab)), json!({ "off": true }));
+    lab.all_stopped();
+    drop(lab);
+
+    // A model that already answers: nothing is searched for.
+    let lab = set_up("refusal-none", json!({ "reply": "Here is a joke about accountants." }));
+    let v = run(&lab);
+    assert_eq!((v["result"]["notNeeded"].clone(), v["pending"].clone()), (json!(true), json!(true)), "{v}");
+    assert!(!lab.log().iter().any(|l| l.starts_with("llama-cvector-generator")));
+    lab.all_stopped();
+}
+
 fn the_checks_before_a_home_way() {
     let lab = home_ways_home("home-checks", json!({}));
     let r = lab.post("/api/lab/home/start", json!({ "kind": "fold", "form": { "name": "X", "a": "own-a" } }));
@@ -3765,10 +3870,11 @@ fn main() {
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),
     ];
-    let home: [(&str, fn()); 4] = [
+    let home: [(&str, fn()); 5] = [
         ("a mix and a stack made at home", a_mix_and_a_stack_made_at_home),
         ("the refusal habit taken out", the_refusal_habit_taken_out),
         ("Try it first without the habit", try_it_first_without_the_habit),
+        ("Answer without refusing", answer_without_refusing),
         ("the checks before a home way", the_checks_before_a_home_way),
     ];
     let queue: [(&str, fn()); 2] = [
