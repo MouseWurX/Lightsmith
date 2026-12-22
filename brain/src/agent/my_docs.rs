@@ -8,14 +8,15 @@
 // finds) and "Search notes apps" (notesFolders: an Obsidian vault's notes read without their settings block, [[link]]
 // brackets and #tag marks; the folders themselves join readRoots in config.rs).
 //
+// With Semantic document search (docMeaning) on, files that mean the same in other words follow the word finds, from
+// the document index (doc_index.rs).
+//
 // Where Lightsmith differs: folders are walked sorted by name (Node takes the order the system lists them in, which no
-// two computers need agree on), and with Semantic document search (docMeaning) on, the answer says meaning search
-// isn't available here yet instead of offering matches by meaning: Bob's meaning index (doc-index.js) needs the
-// Memory slot's embedding model, which isn't ported.
+// two computers need agree on).
 
 use super::doc_text::{self, DOC_EXT};
 use super::jsre;
-use super::run_tools::{is_inside, is_sensitive};
+use super::run_tools::{is_inside, is_sensitive, is_sensitive_in};
 use super::{Built, Env};
 use crate::js;
 use serde_json::Value;
@@ -27,14 +28,16 @@ use std::time::Instant;
 pub const TEXT_EXT: &[&str] = &["txt", "md", "markdown", "csv", "tsv", "json", "log", "html", "htm", "xml", "yml", "yaml", "ini", "toml", "tex", "srt", "vtt"];
 const MAX_FILES: usize = 5000;
 const MAX_HITS: usize = 30;
-const MAX_MS: u128 = 25_000;
+const MAX_TIME: std::time::Duration = std::time::Duration::from_secs(25);
 const TEXT_BYTES: u64 = 5 * 1024 * 1024;
 const DOC_BYTES: u64 = 25 * 1024 * 1024;
 const CACHE: usize = 300;
 const DEPTH: usize = 12;
 const SKIP_DIRS: &[&str] = &["node_modules", ".git", ".svn", ".hg", "__pycache__", "$recycle.bin", "system volume information", "appdata", ".cache", "library", ".trash", "binaries", "intermediate", "deriveddatacache"];
 const OFF: &str = "Searching inside documents is off. It's in Settings, How Bob works: \"Read and search documents\".";
-const NO_MEANING: &str = "\n(Meaning search isn't available here yet, so these are word matches only.)";
+const NO_MEANING: &str = "\n(Meaning search isn't ready: the document index is empty or still being made, or the Memory slot's embedding model isn't on this computer.)";
+/// queryVector: how long a search waits for the question's vector.
+const MEANING_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
 
 pub fn on(cfg: &Value) -> bool {
     cfg.get("docTools") == Some(&Value::Bool(true))
@@ -44,7 +47,7 @@ fn places_on(cfg: &Value) -> bool {
     cfg.get("docPlaces") == Some(&Value::Bool(true)) && on(cfg)
 }
 
-fn meaning_on(cfg: &Value) -> bool {
+pub fn meaning_on(cfg: &Value) -> bool {
     on(cfg) && cfg.get("docMeaning") == Some(&Value::Bool(true))
 }
 
@@ -63,7 +66,7 @@ fn cache() -> &'static Mutex<(Vec<PathBuf>, HashMap<PathBuf, (String, String)>)>
     C.get_or_init(Default::default)
 }
 
-fn stamp(meta: &std::fs::Metadata) -> String {
+pub(super) fn stamp(meta: &std::fs::Metadata) -> String {
     let ms = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0);
     format!("{}:{}", meta.len(), ms)
 }
@@ -89,6 +92,13 @@ fn words_of(file: &Path, meta: &std::fs::Metadata) -> String {
         c.1.remove(&old);
     }
     text
+}
+
+/// forgetWords: a document that changed is read again next time.
+pub fn forget_words(file: &Path) {
+    let mut c = cache().lock().unwrap();
+    c.0.retain(|f| f != file);
+    c.1.remove(file);
 }
 
 /// clearDocCache: "Read and search documents" switched off.
@@ -118,7 +128,7 @@ fn in_vault(cfg: &Value, file: &Path) -> bool {
 }
 
 /// readWords: a file's words within the size limits ('' when too big or unreadable).
-fn read_words(cfg: &Value, file: &Path, meta: &std::fs::Metadata) -> String {
+pub(super) fn read_words(cfg: &Value, file: &Path, meta: &std::fs::Metadata) -> String {
     let is_doc = DOC_EXT.contains(&ext_of(file).as_str());
     if meta.len() > if is_doc { DOC_BYTES.min(doc_text::MAX_DOC_BYTES) } else { TEXT_BYTES } {
         return String::new();
@@ -180,6 +190,57 @@ fn snippet(text: &str, first: &str) -> String {
     format!("{}{body}{}", if i > 0 { "\u{2026}" } else { "" }, if s.len() > i + 200 { "\u{2026}" } else { "" })
 }
 
+/// What a walk through folders came to: how many files it looked at, and why it stopped ("" when it got through).
+pub(super) struct Walked {
+    pub scanned: usize,
+    pub stopped: &'static str,
+}
+
+/// walkFiles: every file of the wanted kinds in `roots`, folders and names in order, without hidden files, Office's
+/// lock files, secret files and program folders. `visit` ends the walk by giving a reason.
+pub(super) fn walk_files(secret: &dyn Fn(&Path) -> bool, roots: &[PathBuf], want: &[&str], files: usize, time: std::time::Duration, stop: &std::sync::atomic::AtomicBool, visit: &mut dyn FnMut(&Path, &std::fs::Metadata) -> Option<&'static str>) -> Walked {
+    let start = Instant::now();
+    let mut w = Walked { scanned: 0, stopped: "" };
+    // The folders still to do, the next one last; each folder's own files and folders keep their order.
+    let mut todo: Vec<(PathBuf, usize, bool)> = roots.iter().rev().map(|r| (r.clone(), 0, true)).collect();
+    while let Some((path, depth, is_dir)) = todo.pop() {
+        if stop.load(std::sync::atomic::Ordering::SeqCst) {
+            w.stopped = "stopped";
+        } else if w.scanned >= files {
+            w.stopped = "files";
+        } else if start.elapsed() > time {
+            w.stopped = "time";
+        }
+        if !w.stopped.is_empty() {
+            return w;
+        }
+        if !is_dir {
+            w.scanned += 1;
+            if let Some(why) = std::fs::metadata(&path).ok().and_then(|m| visit(&path, &m)) {
+                w.stopped = why;
+                return w;
+            }
+            continue;
+        }
+        if depth > DEPTH {
+            continue;
+        }
+        let Ok(read) = std::fs::read_dir(&path) else { continue };
+        let mut entries: Vec<std::fs::DirEntry> = read.flatten().collect();
+        entries.sort_by_key(|e| std::cmp::Reverse(e.file_name()));
+        for e in entries {
+            let name = e.file_name().to_string_lossy().to_string();
+            let full = path.join(&name);
+            let Ok(ft) = e.file_type() else { continue };
+            let take = if ft.is_dir() { !SKIP_DIRS.contains(&name.to_lowercase().as_str()) } else { ft.is_file() && want.contains(&ext_of(&full).as_str()) };
+            if take && !name.starts_with('.') && !name.starts_with("~$") && !secret(&full) {
+                todo.push((full, depth + 1, ft.is_dir()));
+            }
+        }
+    }
+    w
+}
+
 pub struct Hit {
     pub file: PathBuf,
     pub inside: bool,
@@ -199,82 +260,78 @@ pub fn find(env: &Env, roots: &[PathBuf], q: &str, kind: &str) -> Built<Result<(
         _ => DOC_EXT.iter().chain(TEXT_EXT).copied().collect(),
     };
     let places = places_on(&env.cfg);
-    let start = Instant::now();
     let mut hits: Vec<Hit> = Vec::new();
-    let mut scanned = 0usize;
-    let mut stopped: &'static str = "";
     let read_pdf = |f: &Path| std::fs::read(f).ok().and_then(|b| doc_text::pdf_pages(&b).ok());
-    #[allow(clippy::too_many_arguments)]
-    fn walk(env: &Env, dir: &Path, depth: usize, want: &[&str], ts: &[String], places: bool, start: Instant, hits: &mut Vec<Hit>, scanned: &mut usize, stopped: &mut &'static str, read_pdf: &dyn Fn(&Path) -> Option<Vec<String>>) -> Built<()> {
-        if !stopped.is_empty() || depth > DEPTH {
-            return Ok(());
+    let secret = |f: &Path| is_sensitive_in(&env.cfg, &env.home.config_file, f);
+    let w = walk_files(&secret, roots, &want, MAX_FILES, MAX_TIME, &std::sync::atomic::AtomicBool::new(false), &mut |full, meta| {
+        if hits.len() >= MAX_HITS {
+            return Some("hits");
         }
-        let Ok(read) = std::fs::read_dir(dir) else { return Ok(()) };
-        let mut entries: Vec<std::fs::DirEntry> = read.flatten().collect();
-        entries.sort_by_key(|e| e.file_name());
-        for e in entries {
-            if !stopped.is_empty() {
-                return Ok(());
-            }
-            if *scanned >= MAX_FILES {
-                *stopped = "files";
-                return Ok(());
-            }
-            if start.elapsed().as_millis() > MAX_MS {
-                *stopped = "time";
-                return Ok(());
-            }
-            let name = e.file_name().to_string_lossy().to_string();
-            let full = dir.join(&name);
-            if name.starts_with('.') || name.starts_with("~$") || is_sensitive(env, &full)? {
-                continue;
-            }
-            let Ok(ft) = e.file_type() else { continue };
-            if ft.is_dir() {
-                if !SKIP_DIRS.contains(&name.to_lowercase().as_str()) {
-                    walk(env, &full, depth + 1, want, ts, places, start, hits, scanned, stopped, read_pdf)?;
-                }
-                continue;
-            }
-            if !ft.is_file() || !want.contains(&ext_of(&full).as_str()) {
-                continue;
-            }
-            *scanned += 1;
-            let Ok(meta) = std::fs::metadata(&full) else { continue };
-            if hits.len() >= MAX_HITS {
-                *stopped = "hits";
-                return Ok(());
-            }
-            let fname = jsre::replace(r"[-_.]", "g", &name.to_lowercase(), " ");
-            let text = read_words(&env.cfg, &full, &meta);
-            let low = text.to_lowercase();
-            if !ts.iter().all(|w| low.contains(w.as_str()) || fname.contains(w.as_str())) {
-                continue;
-            }
-            let first = ts.iter().find(|w| low.contains(w.as_str()));
-            let place = match first {
-                Some(f) if places && hits.len() < 10 => place_of(&full, &text, f, read_pdf),
-                _ => None,
-            };
-            hits.push(Hit { file: full, inside: first.is_some(), snippet: first.map(|f| snippet(&text, f)).unwrap_or_default(), place });
+        let name = full.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let fname = jsre::replace(r"[-_.]", "g", &name, " ");
+        let text = read_words(&env.cfg, full, meta);
+        let low = text.to_lowercase();
+        if !ts.iter().all(|w| low.contains(w.as_str()) || fname.contains(w.as_str())) {
+            return None;
         }
-        Ok(())
-    }
-    for r in roots {
-        if !stopped.is_empty() {
-            break;
-        }
-        walk(env, r, 0, &want, &ts, places, start, &mut hits, &mut scanned, &mut stopped, &read_pdf)?;
-    }
-    Ok(Ok((hits, scanned, stopped)))
+        let first = ts.iter().find(|w| low.contains(w.as_str()));
+        let place = match first {
+            Some(f) if places && hits.len() < 10 => place_of(full, &text, f, &read_pdf),
+            _ => None,
+        };
+        hits.push(Hit { file: full.to_path_buf(), inside: first.is_some(), snippet: first.map(|f| snippet(&text, f)).unwrap_or_default(), place });
+        None
+    });
+    Ok(Ok((hits, w.scanned, w.stopped)))
 }
 
-fn read_roots(cfg: &Value) -> Vec<String> {
+pub(super) fn read_roots(cfg: &Value) -> Vec<String> {
     cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect()
+}
+
+/// housekeeping.js docsByMeaning: the files whose words mean the most what `q` means. None when it can't be told:
+/// the index is empty, or no embedding model answers in time (never in the Gaming session).
+fn by_meaning(env: &Env, q: &str, roots: &[PathBuf], embed: Option<Box<super::meaning::Embed>>) -> Option<Vec<super::doc_index::Near>> {
+    let data_dir = &env.home.data_dir;
+    if !super::doc_index::has_pieces(data_dir) {
+        return None;
+    }
+    let ask = super::meaning::as_query(&super::doc_index::model_of(data_dir), q);
+    let e = embed?;
+    let v = super::meaning::within(MEANING_WAIT, move || e(&[ask]).and_then(|mut v| v.pop()))?;
+    let docs = super::doc_index::Docs { cfg: &env.cfg, config_file: &env.home.config_file, data_dir };
+    Some(super::doc_index::search(&docs, &v, roots))
+}
+
+/// meaningHits: the meaning finds the word search didn't already give, with a snippet read from the file now.
+fn meaning_rows(env: &Env, near: &[super::doc_index::Near], hits: &[Hit], kind: &str) -> String {
+    let want: Option<&[&str]> = match kind {
+        "documents" => Some(&DOC_EXT),
+        "text" => Some(TEXT_EXT),
+        _ => None,
+    };
+    let mut rows = Vec::new();
+    for n in near {
+        if hits.iter().any(|h| h.file == n.file) || want.is_some_and(|w| !w.contains(&ext_of(&n.file).as_str())) {
+            continue;
+        }
+        let Ok(meta) = std::fs::metadata(&n.file) else { continue };
+        let words: Vec<u16> = read_words(&env.cfg, &n.file, &meta).encode_utf16().skip(n.at).take(n.len).collect();
+        let text = js::trim(&js::squash_space(&String::from_utf16_lossy(&words))).to_string();
+        let said = if text.is_empty() { String::new() } else { format!("\n  {}{}", js::slice(&text, 200), if js::len16(&text) > 200 { "\u{2026}" } else { "" }) };
+        rows.push(format!("{} ({}% alike){said}", js::ps(&n.file), js::round(n.score * 100.0)));
+    }
+    rows.join("\n")
 }
 
 /// findDocsTool's run.
 pub fn run(env: &Env, args: &Value) -> Built<Result<String, String>> {
+    let embed = if meaning_on(&env.cfg) { super::meaning::live(&env.cfg) } else { None };
+    run_with(env, args, embed)
+}
+
+/// The same with the embedding model given (a fake in tests).
+fn run_with(env: &Env, args: &Value, embed: Option<Box<super::meaning::Embed>>) -> Built<Result<String, String>> {
     if !on(&env.cfg) {
         return Ok(Ok(OFF.into()));
     }
@@ -322,7 +379,16 @@ pub fn run(env: &Env, args: &Value) -> Built<Result<String, String>> {
         let note = if hits.iter().any(|h| h.place.is_some()) { "\nWhen you name one of these files in your answer, keep its place right after the path, like \"(page 3)\", so a click opens it there." } else { "" };
         format!("{}\n\n{tail}{note}", rows.join("\n"))
     };
-    Ok(Ok(if meaning_on(&env.cfg) { format!("{found}{NO_MEANING}") } else { found }))
+    if !meaning_on(&env.cfg) {
+        return Ok(Ok(found));
+    }
+    Ok(Ok(match by_meaning(env, &words, &roots, embed) {
+        None => format!("{found}{NO_MEANING}"),
+        Some(near) => match meaning_rows(env, &near, &hits, &kind) {
+            rows if rows.is_empty() => found,
+            rows => format!("{found}\n\nClose in meaning (other words, same idea):\n{rows}"),
+        },
+    }))
 }
 
 pub fn summary(args: &Value) -> String {

@@ -227,9 +227,9 @@ call's body is written <HOME>/..., the home copy it is sent to. Node behaviour k
 - notesFolders answers each folder with missing and vault; housekeeping folders are refused as folderRefusal says
   (a system folder, Bob's own, the whole home folder, one that isn't there).
 
-What only a running part of Node does after a save is not done, and needs nothing on disk: the housekeeper filling
-memory and document vectors (memoryRecall, docMeaning on) and watching documents (docFresh, notesFolders), the
-engine's memory modes (brainMode, ollamaKeepAlive, quickOnCpu), the idle check (autoSession), the queue's pump
+After a save the housekeeper fills the document index and starts or stops the watch over the document folders
+(docMeaning, docFresh, notesFolders). What only a running part of Node does and is not done here, and needs nothing on
+disk: the engine's memory modes (brainMode, ollamaKeepAlive, quickOnCpu), the idle check (autoSession), the queue's pump
 (chatWhileBusy), the second download slot (downloads), the battery look and the one-minute test on a new card
 (laptopMode, newCardTest: card-seen.json is written as cardCheck writes it), the engine keeper's check
 (engineUpdates turned on: Settings, Engines asks GET /api/engines/latest). Turned off, the document switches delete
@@ -354,10 +354,11 @@ Deliberate difference: the housekeeping brain's questions go with thinking off (
 sampling that goes with it), as the owner's rule allows thinking on plan and review steps only; Node leaves thinking
 to the brain. tests/live.rs takes such a request as Node's when it differs only there (as for Max on one brain).
 
-Not ported (501 by name, before anything changes): "Tidy up now" with Lock my chats and memory, Expiring memories,
-the weekly digest, Relevant memories only, Memory sources or the document index on, or with an embedding model on
-this computer (Node then files topics by meaning and keeps their vectors; without one it matches names, as here);
-"Sum up and carry on" in a guest chat or with the lock on.
+With Lock my chats and memory on, the sealed files are read and saved sealed once the passcode is typed; before that
+"Tidy up now" and "Sum up and carry on" answer 401 and change nothing. Expiring memories, the weekly digest, Relevant
+memories only, Memory sources and the document index run in Node's order. With the embedding model on this computer a
+group joins the topic whose vector is nearest (above 0.86) when no id or name matches; without it, names only.
+"Sum up and carry on" in a guest chat keeps the summary in memory and saves no facts.
 
 The idle round (housekeeping.js tick on its five-minute timer, hk_brain.rs `tick`): started with the desk (the agent
 group), it does nothing unless housekeeping is on and Bob is idle: no job running or waiting and ten quiet minutes
@@ -366,8 +367,7 @@ since the last activity (the desk's `touch`: a chat message, a turn's end, a ses
 housekeeping brain only while that brain is the one loaded (or Wake the brain for it is on), stops at the next chat
 once the user is back (the round in Tasks says so), scans at most every six hours (SCAN_EVERY), does the automatic
 tidies ("tidied by itself: ..."), says what waits ("tidy") at most once a day (ASK_EVERY) and notes lastRun. With
-any of the parts above switched on, or a person's profile in use (profileNow), the timer's round waits rather than
-do half of Node's. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet). GET /api/idle counts quiet
+a person's profile in use (profileNow), or the chats locked, the timer's round waits. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet). GET /api/idle counts quiet
 time as server.js's quietFor does: from brain.lastActivity (`Brain::last_activity`: set when the brain starts and
 on every POST but /api/quit), or from the desk's own last activity (a turn's end, the queue) when that is later.
 While Node runs, each side counts its own requests, so the two answers differ by when each last heard from the user.
@@ -380,13 +380,12 @@ first when the file is missing; writing it never fails a route. The time zone is
 them by every ported write: Settings ("changed: <keys>", the engine named, "saving what Bob makes in", "Qwen word
 settings", "session | now <id>"), Put it back, the presets and a chat's preset, Bob's models and roles, editing,
 deleting, Try again and clearing chats, merging topics, forgetting a topic, tidying (each item, or why it couldn't),
-the housekeeping brain's summaries and filing, the Set it up cards, a job waiting for a download. Node's guest-word
-filter has nothing to do here (Lightsmith runs no guest chats). Not written yet: the agent turn's own lines (tools,
+the housekeeping brain's summaries and filing, the Set it up cards, a job waiting for a download. A guest
+chat's words are kept out of it (`hush`, the newest 20, in memory only). Not written yet: the agent turn's own lines (tools,
 errors, why a turn stopped, the engine's lines), which tests/live.rs does not compare.
 
 Not ported, so not in ROUTES (Node keeps answering them while it runs): /api/chat/try, /api/chat/save-test,
-/api/chats/share, look and bring-in, and the `redo` field of POST /api/chat that follows Try again (the agent still
-refuses it by name).
+/api/chats/share, look and bring-in.
 
 **setup answer** (POST /api/setup/answer, group "agent", live.rs post_setup_answer). The desk keeps every Set it up
 card it shows by id, with its switch or the model shop's plan and its job, a day (SetupOffers). Node behaviour kept:

@@ -341,10 +341,7 @@ pub fn post_amnesia(b: &Brain, c: &Call) -> Reply {
 // ---- Try from here (try-from-here.js) -----------------------------------------------------------------------------
 
 fn write_chat_json(f: &Path, v: &Value) {
-    if let Some(d) = f.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let _ = crate::saving::save_file(f, &crate::saving::compact(v));
+    let _ = crate::vault::save_keeping(f, &crate::saving::compact(v));
 }
 
 fn sessions(b: &Brain) -> PathBuf {
@@ -352,7 +349,7 @@ fn sessions(b: &Brain) -> PathBuf {
 }
 
 fn read_pins(b: &Brain, id: &str) -> Vec<Value> {
-    chats::read_json_bom(&sessions(b).join(format!("{}.pins.json", safe_id(id)))).and_then(|v| v.as_array().cloned()).unwrap_or_default()
+    chats::read_pins(&sessions(b).join(format!("{}.pins.json", safe_id(id))))
 }
 
 /// pins.js writePins: none left removes the file.
@@ -362,11 +359,7 @@ fn write_pins(b: &Brain, id: &str, list: &[Value]) {
         let _ = std::fs::remove_file(&f);
         return;
     }
-    let _ = std::fs::create_dir_all(sessions(b));
-    let tmp = PathBuf::from(format!("{}.tmp", f.display()));
-    if std::fs::write(&tmp, crate::saving::spaced(&Value::Array(list.to_vec()), 1)).is_ok() {
-        let _ = std::fs::rename(&tmp, &f);
-    }
+    let _ = crate::vault::save_keeping(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
 }
 
 fn session_now(b: &Brain, id: &str) -> Vec<Value> {

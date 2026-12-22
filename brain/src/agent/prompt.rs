@@ -69,12 +69,13 @@ impl Hat {
     }
 }
 
-/// A file's text as util.js readText gives it (a byte-order mark dropped), or "" when it isn't there.
+/// A file's text as util.js readText gives it (a byte-order mark dropped), or "" when it isn't there. A locked file
+/// (Lock my chats and memory) opens with the key held, and is "" with none.
 pub(crate) fn read_text(p: &Path) -> String {
-    match std::fs::read_to_string(p) {
-        Ok(t) => t.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(t),
-        Err(_) => String::new(),
-    }
+    let Ok(buf) = std::fs::read(p) else { return String::new() };
+    let text = if crate::vault::is_sealed(&buf) { crate::vault::unseal_any(&buf).ok() } else { String::from_utf8(buf).ok() };
+    let t = text.unwrap_or_default();
+    t.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(t)
 }
 
 /// JS s.slice(0, n): the first n UTF-16 units (cut at a whole character).
@@ -116,8 +117,16 @@ pub fn backstory(env: &Env) -> String {
     js_head(&read_text(&env.home.data_dir.join("backstory.md")), 4000).to_string()
 }
 
+/// A guest chat's turn (live.rs run_job sets it): no memory and no About me in the instructions (guest-chat.js).
+fn guest_now(env: &Env) -> bool {
+    super::is_true(&env.cfg, "/guestNow")
+}
+
 /// brain-prompting.js about(): the "aboutUser" setting and inn/bob/about-me.md, one per line.
 pub fn about(env: &Env) -> String {
+    if guest_now(env) {
+        return String::new();
+    }
     let file = read_text(&env.home.data_dir.join("about-me.md"));
     let file = js_head(&file, 4000).trim().to_string();
     let set = env.cfg.get("aboutUser").and_then(Value::as_str).unwrap_or("").trim().to_string();
@@ -127,6 +136,9 @@ pub fn about(env: &Env) -> String {
 /// brain-chats.js memory(): inn/bob-memory.md without its [from: ...] tags (memory-more.js memoryForPrompt), the last
 /// 4000 characters. With Expiring memories on, lines whose day has passed (`today`, YYYY-MM-DD) are left out.
 pub fn memory(env: &Env, today: &str) -> String {
+    if guest_now(env) {
+        return String::new();
+    }
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
     let day = if super::recall::expiry_on(&env.cfg) { today } else { "" };
     let mut m = read_text(&file);
@@ -375,8 +387,8 @@ pub fn solo_prompt(e: Effort, user: &str) -> String {
 }
 
 /// The turn note (brain-run-on.js turnNote): the time read at the start of the turn, then the extras, each after a
-/// blank line, the Jobs helpers' lines last. No meanwhile line, preset, guest note or cat: check_settings and flow.rs
-/// refuse the settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
+/// blank line, the Jobs helpers' lines last. No meanwhile line, preset or guest note: check_settings refuses
+/// the settings that bring them. Bob's cat moments are left out. The waiting-offer line and recalled bits are added by flow.rs at each step.
 pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) -> String {
     let who = who(&env.cfg);
     let effort_line = if solo { solo_prompt(effort, "{{USER}}") } else { effort_prompt(effort).to_string() };

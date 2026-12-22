@@ -114,27 +114,30 @@ pub fn log_memory_change(cfg: &Value, before: &str, after: &str, who: &str, at: 
         let _ = std::fs::create_dir_all(d);
     }
     let line = format!("{}\n", crate::saving::compact(&entry));
-    let _ = std::fs::OpenOptions::new().create(true).append(true).open(&f).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+    // memIo: locked with the memory file while Lock my chats and memory is on.
+    let _ = crate::vault::append_text(cfg, &f, &line);
     if std::fs::metadata(&f).is_ok_and(|m| m.len() > 1024 * 1024) {
-        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        let Ok(Some(text)) = crate::vault::read_text(cfg, &f) else { return };
         let all: Vec<&str> = text.split('\n').filter(|l| !l.is_empty()).collect();
         let keep = &all[all.len().saturating_sub(500)..];
-        let _ = crate::saving::save_file(&f, &format!("{}\n", keep.join("\n")));
+        let _ = crate::vault::write_text(cfg, &f, &format!("{}\n", keep.join("\n")));
     }
 }
 
-/// vault.js readText for the memory file (a plain file: Rust answers only while the lock is off).
+/// vault.js readText for the memory file. None when it isn't there, or is locked and no key is held.
 fn read_memory(cfg: &Value) -> Option<String> {
     let f = cfg_path(cfg, "memoryFile");
     chats::read_vault_text(&f).unwrap_or_default()
 }
 
-/// vault.js writeText for the memory file: saved whole, the change logged.
+/// vault.js writeText for the memory file: saved whole (locked while Lock my chats and memory is on), the change
+/// logged. Nothing is written while the file is locked and no key is held.
 fn write_memory(cfg: &Value, text: &str, who: &str) {
     let f = cfg_path(cfg, "memoryFile");
-    let before = std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let _ = crate::saving::save_file(&f, text);
-    log_memory_change(cfg, &before, text, who, now());
+    let Ok(before) = crate::vault::read_text(cfg, &f) else { return };
+    if crate::vault::write_text(cfg, &f, text).is_ok() {
+        log_memory_change(cfg, &before.unwrap_or_default(), text, who, now());
+    }
 }
 
 /// housekeeping.js backupMemory: a copy of the memory file in tidy-backups, thrown away at once.
@@ -310,7 +313,7 @@ fn redact(b: &Brain, cfg: &Value, session: &str, ids: &[Value], name: &str) -> R
     if cur_changed {
         recycle::backup_to_bin(b, cfg, &sessions.join(format!("{id}.json")), "before forgetting");
         crate::agent::chats::stamp(&mut cur, now() as i64, crate::agent::live::new_msg_id);
-        let _ = crate::saving::save_json(&chats::chat_file(b, session), &Value::Array(cur), 0);
+        let _ = crate::vault::save_keeping(&chats::chat_file(b, session), &crate::saving::compact(&Value::Array(cur)));
     }
     if old_changed {
         recycle::backup_to_bin(b, cfg, &sessions.join(format!("{id}.older.json")), "before forgetting");
@@ -318,9 +321,9 @@ fn redact(b: &Brain, cfg: &Value, session: &str, ids: &[Value], name: &str) -> R
         if old.is_empty() {
             let _ = std::fs::remove_file(&f);
         } else {
-            let _ = crate::saving::save_json(&f, &Value::Array(old), 0);
+            let _ = crate::vault::save_keeping(&f, &crate::saving::compact(&Value::Array(old)));
         }
-        let _ = crate::saving::save_json(&chats::summary_file(b, session), &json!({ "summary": "", "upto": 0, "updated": js::num(now().floor()) }), 0);
+        let _ = crate::vault::save_keeping(&chats::summary_file(b, session), &crate::saving::compact(&json!({ "summary": "", "upto": 0, "updated": js::num(now().floor()) })));
     }
     drop_messages(b, session, Some(ids));
     Ok(n1 + n2)
@@ -441,6 +444,10 @@ pub struct Keeper {
     pub list_round: std::sync::atomic::AtomicBool,
     /// The rounds in Tasks (housekeeping-runs.json), read on first use and held (hk_brain.rs).
     pub runs: std::sync::Mutex<Option<Vec<Value>>>,
+    /// The folders listened to for changed documents ("Live document index", hk_brain.rs sync_doc_watch).
+    pub watch: std::sync::Mutex<Option<crate::agent::doc_index::Watch>>,
+    /// A test's stand-in for the Memory slot's embedding model; None is the real one (meaning.rs `live`).
+    pub embed: std::sync::Mutex<Option<std::sync::Arc<crate::agent::meaning::Embed>>>,
 }
 
 /// hk-settings.js UNITS.

@@ -229,6 +229,8 @@ pub struct Ctx<'a> {
     pub emit: Option<&'a dyn Fn(Value)>,
     /// brain.notesProject: the project or topic the chat is on, for an Auto note's #tag ("" for none).
     pub notes_project: String,
+    /// The chat the tool is used in (ctx.sessionId), for a memory's [from: ...] tag. "" outside a chat.
+    pub session: String,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -395,29 +397,35 @@ pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
 
 /// tools.js isSensitive: the app's own settings and key files always, other secret files while the secrets limit is on.
 pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
-    let data = PathBuf::from(cfg_str(env, "dataDir"));
-    if is_inside(&env.home.config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
-        return Ok(true);
+    Ok(is_sensitive_in(&env.cfg, &env.home.config_file, file))
+}
+
+/// The same with only the settings and their file, for work outside a turn (the document index).
+pub(crate) fn is_sensitive_in(cfg: &Value, config_file: &Path, file: &Path) -> bool {
+    let of = |k: &str| cfg.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let data = PathBuf::from(of("dataDir"));
+    if is_inside(config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
+        return true;
     }
     let base = file.file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default();
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
-        return Ok(true);
+        return true;
     }
     // The secrets hard limit switched off ("Keep secret files private" off): the app's own files above stay off-limits,
     // everything else is readable.
-    if !crate::hands::limit_on(&env.cfg, "secrets") {
-        return Ok(false);
+    if !crate::hands::limit_on(cfg, "secrets") {
+        return false;
     }
     const NAMES: &[&str] = &["local.properties", "keystore.properties", "google-services.json", "credentials.json", ".npmrc", ".git-credentials"];
     let secret_name = NAMES.contains(&low.as_str()) || low == ".env" || low.starts_with(".env.") || ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"].iter().any(|k| low.starts_with(k));
     let ext = file.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
     const EXT: &[&str] = &[".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".db", ".sqlite", ".sqlite3", ".kdbx"];
     if secret_name || EXT.contains(&ext.as_str()) {
-        return Ok(true);
+        return true;
     }
-    let agent = cfg_str(env, "agentDir");
-    Ok(!agent.is_empty() && is_inside(&Path::new(&agent).join("open-webui-data"), file))
+    let agent = of("agentDir");
+    !agent.is_empty() && is_inside(&Path::new(&agent).join("open-webui-data"), file)
 }
 
 /// tools.js resolveUserPath.
@@ -993,11 +1001,6 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, Some("forget" | "remove" | "delete")) {
         return forget(c, args, forget_on);
     }
-    for (on, what) in [("/memorySources", "where each memory came from")] {
-        if super::truthy(env.cfg.pointer(on)) {
-            return unsupported(what);
-        }
-    }
     let fact = arg(args, "fact").map(|f| tpl(Some(f))).unwrap_or_default();
     if fact.is_empty() {
         return Ok(Err("Nothing to remember.".into()));
@@ -1038,7 +1041,9 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     // Expiring memories (memory-more.js untilTag): "remember this for the week" keeps the line until a day.
     let keep = arg(args, "keep").filter(|k| js::truthy(Some(k))).map(|k| tpl(Some(k))).unwrap_or_default();
     let until = super::recall::until_tag(&env.cfg, &keep, &c.today);
-    let line = format!("- {}{until}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
+    // Memory sources: the chat it came from ([from: id]).
+    let from = super::recall::from_tag(&env.cfg, &c.session);
+    let line = format!("- {}{until}{from}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");

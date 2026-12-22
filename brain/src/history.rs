@@ -6,8 +6,8 @@
 //
 // Read from the chat's file (inn/bob/sessions/<id>.json) on every call. Node holds each chat it has opened in memory
 // and writes the file when a turn ends, so while Node runs a turn this answer lags behind Node's by that turn: the
-// question you just sent and Bob's words so far are in Node's memory only, until the turn finishes. Guest chats are
-// never written to disk, so only Node can show them. See PORT.md.
+// question you just sent and Bob's words so far are in Node's memory only, until the turn finishes. A guest chat is
+// never written to disk: the chat desk holds it (live.rs GuestChat). See PORT.md.
 
 use crate::chats::{self, js, read_json_bom, read_plain_json, session_dir, Locked};
 use crate::{Brain, Call, Reply};
@@ -21,6 +21,9 @@ const FADE_DEFAULT_MINUTES: f64 = 60.0;
 /// Brain.session(id) as read from disk: the recent part of the chat. Missing, unreadable or locked is empty, as in Node
 /// (Node also keeps a locked chat out of its memory; Lightsmith keeps nothing in memory).
 fn session(b: &Brain, id: &str) -> Vec<Value> {
+    if chats::is_guest_id(id) {
+        return crate::chat_writes::read_session(b, id);
+    }
     // brainChats.sessionFile: the id's letters, digits and dashes (no 80 cut, unlike chats.js safeId).
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     match chats::read_vault_json(&session_dir(b).join(format!("{clean}.json"))) {

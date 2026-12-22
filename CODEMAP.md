@@ -97,6 +97,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
 - [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
 - [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
+- [tidy-and-chat-actions.md](docs/handoffs/tidy-and-chat-actions.md): Tidy up with every setting on, Try again and Edit, guest chats and Sum up and carry on in the Rust brain.
 - [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
 - [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.

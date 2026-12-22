@@ -4,19 +4,40 @@
 // ends with " | turn <its id's first 8 word characters>" (turn-log.js turnField). The file starts with its header when
 // it isn't there. Writing it never stops what Bob was doing.
 //
-// Node also takes a guest chat's words out of every line while that guest's job is around (guestWords); Lightsmith
-// runs no guest chats yet, so it has none to take out.
+// A guest chat's words are taken out of every line while its job is around (guestWords, `hush`).
 
 use crate::js;
 use serde_json::Value;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 pub const HEADER: &str = "# Bob's logbook\n\nEverything Bob did, newest at the bottom.\n\n";
 
 /// turn-log.js turnTag: the turn id's word characters, at most 8.
 pub fn turn_tag(id: &str) -> String {
     id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(8).collect()
+}
+
+fn hushed() -> &'static Mutex<Vec<(String, String)>> {
+    static H: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+    &H
+}
+
+/// brain.guestWords: a guest chat's message, never to be written in the logbook (the newest 20; kept in memory only).
+pub fn hush(job: &str, words: &str) {
+    let bit = js::slice(js::trim(&js::squash_space(words)), 24);
+    if js::len16(&bit) >= 4 {
+        let mut h = hushed().lock().unwrap();
+        h.push((job.to_string(), bit));
+        let cut = h.len().saturating_sub(20);
+        h.drain(..cut);
+    }
+}
+
+/// The guest chat was left: its words are let go.
+pub fn unhush(job: &str) {
+    hushed().lock().unwrap().retain(|(j, _)| j != job);
 }
 
 /// The line as brain.js log writes it, at `now_ms`.
@@ -29,6 +50,7 @@ pub fn line(zone: &str, now_ms: i64, kind: &str, text: &str, turn: Option<&str>)
         (false, true) => format!("{said} "),
         _ => said,
     };
+    let said = hushed().lock().unwrap().iter().fold(said, |s, (_, bit)| s.replace(bit.as_str(), "(guest words)"));
     let turn = turn.map(|t| format!(" | turn {}", turn_tag(t))).filter(|_| turn.is_some_and(|t| !t.is_empty())).unwrap_or_default();
     format!("- {} | {kind} | {}{turn}\n", crate::zone::en_ca_short(zone, now_ms), js::slice(&said, 200))
 }
@@ -84,6 +106,23 @@ mod tests {
         assert!(t.starts_with(HEADER));
         assert_eq!(t.lines().filter(|l| l.starts_with("- ")).count(), 2);
         assert!(t.ends_with("| setup | again\n"), "{t}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A guest chat's words never reach the logbook, whatever writes the line, until the chat is left.
+    #[test]
+    fn a_guest_chats_words_stay_out() {
+        let dir = std::env::temp_dir().join(format!("ls-logbook-guest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("logbook.md");
+        let cfg = json!({ "logbook": f.to_string_lossy(), "timeZone": "UTC" });
+        hush("job-guest-1", "Quarterly surprise party");
+        log(&cfg, "queue", "waiting: Quarterly surprise party for the office");
+        let t = std::fs::read_to_string(&f).unwrap_or_default();
+        assert!(!t.contains("Quarterly surprise"), "{t}");
+        unhush("job-guest-1");
+        log(&cfg, "queue", "waiting: Quarterly surprise party for the office");
+        assert!(std::fs::read_to_string(&f).unwrap().contains("Quarterly surprise"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

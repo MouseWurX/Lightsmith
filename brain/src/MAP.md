@@ -236,6 +236,7 @@ Handoff: [docs/handoffs/rust-safety.md](../../docs/handoffs/rust-safety.md).
 | `agent/run_tools.rs` | The `reminders` tool (repeats, urgent), `remember` (forget, keep until a day), `list_folder` (sort by newest or biggest), quick notes on `notice_board` |
 | `agent/notes.rs` | Quick notes and Auto notes (notes.js): note, find, take away, the notes that fit a message |
 | `agent/recall.rs` | What each message carries: pinned messages, memories that fit (per project when Per-project memories is on), Auto notes, and expired memories left out |
+| `hk_brain.rs` | Tidy up now, the five-minute round and Sum up and carry on: summaries, topics by name and by meaning, vectors for topics, memory lines and how-tos, the document index and its watch, the Sunday digest; locked files through `vault.rs`. Handoff: [docs/handoffs/tidy-and-chat-actions.md](../../docs/handoffs/tidy-and-chat-actions.md) |
 | `housekeeping.rs` `drop_expired_memories`, `hk_brain.rs` | Expiring memories: lines past their day leave the memory file on the idle tick, after a backup |
 
 The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).
@@ -266,6 +267,6 @@ Slice 9 of the Node-out plan. Handoff: [docs/handoffs/chat-memory-routes.md](../
 |---|---|
 | `chat_memory/mod.rs` | Shared helpers: the body, the logbook line, today's date in the user's time zone |
 | `chat_memory/chats.rs` | Try from here (POST /api/chat/try), Save as test (/api/chat/save-test, my-tests.jsonl), Share a chat (/api/chats/share, scrubbed Markdown), Look and Bring in other apps' chats (/api/chats/look, /bring-in: ChatGPT, Claude, Open WebUI, Bob, transcripts), GET /api/fade, Amnesia (GET+POST /api/amnesia) |
-| `chat_memory/memory.rs` | Memory edits (POST /api/memory/text), where facts came from (GET /api/memory/sources), Forget a line (/forget), what recall would bring back (/recall), the weekly digest (/api/digest/now) |
+| `chat_memory/memory.rs` | Memory edits (POST /api/memory/text), where facts came from (GET /api/memory/sources), Forget a line (/forget), what recall would bring back (/recall), the weekly digest (/api/digest/now, and `check_digest` on the housekeeping timer from Sunday 9 AM to Tuesday) |
 | `chat_memory/kit.rs` | Saved prompts (POST /api/prompts), the reference shelf (POST /api/refs, /upright, /update, /delete), own kit delete, restore and purge (/api/own-kit/*) |
 | `chat_memory/tests.rs` | Unit tests for what parity can't compare (new ids and times) |

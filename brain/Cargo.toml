@@ -62,6 +62,10 @@ tungstenite = { version = "0.28", default-features = false, features = ["handsha
 # Windows, Mac and Linux; only the module loader is switched on. A tool reaches files and the internet only through
 # the app's own checked calls.
 rquickjs = { version = "0.15", features = ["loader"] }
+# Why notify: "Live document index" (agent/doc_index.rs) reads a document again soon after it is saved, which needs the
+# system's own file-change notes (Bob: Node's fs.watch): inotify, FSEvents and ReadDirectoryChangesW behind one call.
+# Pure Rust (CC0). Only the Mac backend is named, as notify asks for one of two there.
+notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 # Why getrandom: "Lock my chats and memory" and the passcode lock (vault.rs, lock.js) make a random data key, salts and

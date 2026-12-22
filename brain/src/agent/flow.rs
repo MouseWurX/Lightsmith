@@ -394,6 +394,13 @@ pub trait Driver {
     fn before(&self) -> Vec<Value> {
         Vec::new()
     }
+    /// Try again or Edit (redo.js): the message is in the chat already, so the brain gets this hidden note instead of
+    /// the message a second time.
+    fn redo_note(&self) -> Option<String> {
+        None
+    }
+    /// The job runs again on the message with this id, which is in the chat already.
+    fn asked_before(&mut self, _id: &str) {}
     /// The session this job just switched to, when it runs again after pick_session (job.switchedTo).
     fn switched_to(&self) -> Option<String> {
         None
@@ -817,7 +824,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     let solo = is_true(&env.cfg, "/soloEffort");
     let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false, link_main: None };
     let base = t.msgs.len();
-    // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
+    // brain-turns.js run: the moot's opening line, or Effort on one brain's,
     // before the ask goes into the chat.
     if !solo && t.effort.careful() {
         let line = moot_opening(env, t.effort, base)?;
@@ -1005,17 +1012,19 @@ impl Turn<'_> {
     /// results are in self.msgs.
     fn run_on(&mut self, note: &str, phase: Phase, no_tools: bool, left: Option<usize>) -> Built<bool> {
         let last_is_ask = self.msgs.iter().rev().find(|m| m["role"] == "user").is_some_and(|u| hats_text(u).starts_with(&self.text));
-        // 1.5.41: run again after a session switch: the user's message is in the chat once already, so the brain gets
-        // only the hidden note (auto_session.rs switched_note).
-        let switched = if self.ran { None } else { self.driver.switched_to().filter(|_| last_is_ask) };
+        // 1.5.41: run again after a session switch, or on Try again and Edit: the user's message is in the chat once
+        // already, so the brain gets only the hidden note (auto_session.rs switched_note, live.rs REDO_NOTE).
+        let rerun = if self.ran || !last_is_ask { None } else { self.driver.switched_to().map(|id| super::auto_session::switched_note(&id)).or_else(|| self.driver.redo_note()) };
         // brain-run-on.js: a later part of a job runs "again" (a hidden note only) while the chat's last message is
         // still its ask. When another message came after it, the part starts as a first run does: the ask goes into
         // the chat again, with its notes.
-        let again = (self.ran || switched.is_some()) && last_is_ask;
+        let again = (self.ran || rerun.is_some()) && last_is_ask;
         self.ran = true;
         self.driver.new_run();
-        if let Some(id) = &switched {
-            let n = super::auto_session::switched_note(id);
+        if let Some(n) = rerun {
+            if let Some(id) = self.msgs.iter().rfind(|m| m["role"] == "user").and_then(|u| u["id"].as_str().map(str::to_string)) {
+                self.driver.asked_before(&id);
+            }
             self.msgs.push(hidden(&if note.is_empty() { n } else { format!("{n}\n\n{note}") }));
         } else if again {
             self.msgs.push(hidden(note));
@@ -1063,10 +1072,6 @@ impl Turn<'_> {
             if let Some(note) = crate::skills::forced_note(&self.env.cfg, &self.env.home, &self.text) {
                 self.msgs.push(hidden(&note));
             }
-        }
-        let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
-        if turn_no % 20 == 7 {
-            return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
         }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
         // Jobs, One question before a vague big job: a hint to ask once with ask_user before starting.
@@ -3327,7 +3332,7 @@ fn solo_opening(max: bool) -> &'static str {
 }
 
 /// m.text ?? m.content
-fn hats_text(m: &Value) -> String {
+pub(crate) fn hats_text(m: &Value) -> String {
     m.get("text").filter(|v| !v.is_null()).or_else(|| m.get("content")).and_then(Value::as_str).unwrap_or("").to_string()
 }
 

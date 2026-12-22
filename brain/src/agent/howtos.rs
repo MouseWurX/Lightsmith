@@ -501,6 +501,11 @@ pub fn give_meaning(data_dir: &Path, cfg: &Value, r: &Value) {
     });
 }
 
+/// howtos.js staleVectors: the how-tos with no vector made with the search openings, as (id, the text to embed).
+pub fn stale_vectors(data_dir: &Path) -> Vec<(String, String)> {
+    load_all(data_dir, 0).iter().filter(|r| !js::truthy(r.get("deleted")) && super::meaning::fresh_vec(r).is_none()).map(|r| (js::string_or_empty(r.get("id")), format!("{}. {}", js::string_or_empty(r.get("name")), js::string_or_empty(r.get("when"))))).collect()
+}
+
 /// howtos.js setVec: a how-to's meaning vector, marked as made with the search openings.
 pub fn set_vec(data_dir: &Path, id: &str, v: &[f64]) {
     let mut all = load_all(data_dir, 0);

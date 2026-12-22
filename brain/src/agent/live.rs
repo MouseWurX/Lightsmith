@@ -679,7 +679,8 @@ fn write_queue(file: &Path, queue: &mut Vec<Job>, now: i64) {
         }
         true
     });
-    let all: Vec<Value> = queue.iter().map(Job::saved).collect();
+    // A guest chat's jobs are never written down (guest-chat.js).
+    let all: Vec<Value> = queue.iter().filter(|j| !crate::chats::is_guest_id(&j.session)).map(Job::saved).collect();
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -806,6 +807,23 @@ pub type BoxFn = Arc<dyn Fn() -> Arc<crate::secret_box::LockedBox> + Send + Sync
 
 type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
 
+/// A guest chat's messages, the older ones put away by a trim or "Sum up and carry on", and their summary.
+#[derive(Clone, Debug, Default)]
+pub struct GuestChat {
+    pub msgs: Vec<Value>,
+    pub older: Vec<Value>,
+    pub summary: String,
+    /// How many of `older` the summary covers.
+    pub upto: usize,
+}
+
+/// redo.js: the hidden notes for Try again and Edit.
+const REDO_NOTE: &str = "The user pressed Try again: answer their message above afresh. Don't mention an earlier answer unless they ask.";
+const EDIT_NOTE: &str = "The user edited their message above and sent it again: answer it as it reads now.";
+/// guest-chat.js GUEST_BLOCKED and GUEST_NO_MEMORY: the tools that would keep something from a guest chat.
+const GUEST_BLOCKED: &[&str] = &["remember", "take_note", "save_howto", "forget_topic", "notice_board"];
+const GUEST_NO_MEMORY: &str = "Not in a guest chat: nothing from it is remembered or noted. Tell the user to ask in an ordinary chat if they want it kept.";
+
 struct Inner {
     setup: Setup,
     bus: Bus,
@@ -860,6 +878,8 @@ struct Inner {
     /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
     /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
     no_mid_system: Mutex<std::collections::HashSet<String>>,
+    /// Guest chats (guest-chat.js), by id: held here only, gone when they are left or the app closes.
+    guests: Mutex<HashMap<String, GuestChat>>,
     /// brain.waking: a load for POST /api/wake is under way, so another doesn't start beside it.
     waking: std::sync::atomic::AtomicBool,
 }
@@ -877,7 +897,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), guests: Default::default(), waking: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1169,13 +1189,21 @@ impl Desk {
         if js::trim(&text).is_empty() {
             return Reply::err(400, "empty");
         }
-        for k in ["rent", "redo"] {
-            if body.get(k).is_some_and(|v| js::truthy(Some(v)) && v != &json!([])) {
-                return Reply::err(501, &format!("not ported yet: {k} on a chat message"));
-            }
+        if body.get("rent").is_some_and(|v| js::truthy(Some(v)) && v != &json!([])) {
+            return Reply::err(501, "not ported yet: rent on a chat message");
         }
         let session = body.get("sessionId").map(text_of).unwrap_or_else(|| "main".into());
         self.touch();
+        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
+        // Lock my chats and memory: a chat that can't be read isn't answered (and never written over).
+        crate::vault::note(&cfg);
+        let msgs = match self.session_msgs(&session) {
+            Ok(m) if !crate::vault::shut(&cfg) => m,
+            _ => return Reply::err(401, crate::vault::LOCKED),
+        };
+        let guest_chat = crate::chats::is_guest_id(&session);
+        // Try again and Edit (redo.js), after POST /api/chat/redo: the message is in the chat already, pictures and all.
+        let redo = body.get("redo").and_then(Value::as_str).filter(|r| ["again", "edit"].contains(r) && cfg.get("chatRedo") != Some(&Value::Bool(false)));
         // Nov 13: stop and wait words ("stop", "no no", "hold on", "wait 10 minutes", "go on"), as a whole short
         // message while a job of yours runs, waits or is paused: the app acts at once (stop-words.js).
         if let Some(r) = self.heed(&session, &text) {
@@ -1192,9 +1220,7 @@ impl Desk {
         let effort = body.get("effort").map(text_of).unwrap_or_else(|| "low".into());
         let id = new_uuid();
         // job-home.js jobHome: the chat's title as it is now, and where pictures go.
-        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
-        let file = self.file_of(&session);
-        let title = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Vec<Value>>(t.trim_start_matches('\u{feff}')).ok()).map(|m| crate::chats::chat_title(&m.iter().collect::<Vec<_>>())).unwrap_or_default();
+        let title = if msgs.is_empty() { String::new() } else { crate::chats::chat_title(&msgs.iter().collect::<Vec<_>>()) };
         let folder = [cfg.get("saveDir"), cfg.get("painterDir")].into_iter().flatten().find(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
         let effort = if ["low", "medium", "high", "extreme"].contains(&effort.as_str()) { effort } else { "low".to_string() };
         // Anything the housekeeper was asking the brain gives way at once.
@@ -1204,7 +1230,7 @@ impl Desk {
         // Pictures attached (server.js: ids of pictures on the reference shelf, at most 4 kept on the job).
         let env_now = (self.inner.setup.env)();
         let shelf: Vec<String> = env_now.as_ref().map(|e| crate::refs::shelf_list(&e.home.inn_dir)).unwrap_or_default().iter().filter_map(|r| r.get("id").and_then(Value::as_str).map(str::to_string)).collect();
-        let refs: Vec<Value> = match body.get("refs") {
+        let refs: Vec<Value> = match body.get("refs").filter(|_| redo.is_none()) {
             Some(Value::Array(a)) => a.clone(),
             Some(v) if !v.is_null() => vec![v.clone()],
             _ => Vec::new(),
@@ -1215,7 +1241,16 @@ impl Desk {
         .take(4)
         .map(Value::from)
         .collect();
-        let job = Job { id: id.clone(), session, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
+        let mut extra = Map::new();
+        if let Some(r) = redo {
+            extra.insert("redo".into(), json!(r));
+        }
+        // A guest chat has no file to take a title from, and its words stay out of the logbook.
+        let title = if guest_chat { "" } else { title.as_str() };
+        if guest_chat {
+            crate::logbook::hush(&id, &text);
+        }
+        let job = Job { id: id.clone(), session, extra, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(title, 80), folder, who: super::who(&cfg), ..Job::default() };
         let mut st = self.inner.st.lock().unwrap();
         st.queue.push(job);
         self.save_queue(&mut st);
@@ -1951,6 +1986,51 @@ impl Desk {
         self.inner.bus.send(json!({ "type": "brain" }));
     }
 
+    /// A chat's recent messages: a guest chat's from memory, any other's from its file (Locked while Lock my chats and
+    /// memory is on and no key is held).
+    fn session_msgs(&self, session: &str) -> Result<Vec<Value>, crate::chats::Locked> {
+        if crate::chats::is_guest_id(session) {
+            return Ok(self.guest(session).msgs);
+        }
+        let text = crate::chats::read_vault_text(&self.file_of(session))?;
+        Ok(text.and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default())
+    }
+
+    /// A guest chat as held in memory (guest-chat.js): empty when nothing was said yet.
+    pub fn guest(&self, id: &str) -> GuestChat {
+        self.inner.guests.lock().unwrap().get(id).cloned().unwrap_or_default()
+    }
+
+    /// Holds a guest chat until it is left or the app closes. Never written to disk.
+    pub fn set_guest(&self, id: &str, chat: GuestChat) {
+        self.inner.guests.lock().unwrap().insert(id.to_string(), chat);
+    }
+
+    /// brain-chats.js forgetGuest: the guest chat was left. Its messages go, and its finished jobs leave Tasks; one
+    /// still running is stopped first.
+    pub fn forget_guest(&self, id: &str) {
+        if !crate::chats::is_guest_id(id) {
+            return;
+        }
+        let running = self.inner.st.lock().unwrap().running.as_ref().map(|r| r.0.clone());
+        let mine = |st: &State| st.queue.iter().filter(|j| j.session == id).map(|j| j.id.clone()).collect::<Vec<_>>();
+        let ids = mine(&self.inner.st.lock().unwrap());
+        if running.is_some_and(|r| ids.contains(&r)) {
+            self.stop();
+        }
+        let mut st = self.inner.st.lock().unwrap();
+        for j in st.queue.iter_mut().filter(|j| j.session == id && j.state == "working") {
+            j.drop_after = true;
+        }
+        st.queue.retain(|j| j.session != id || j.state == "working");
+        self.save_queue(&mut st);
+        drop(st);
+        for j in ids {
+            crate::logbook::unhush(&j);
+        }
+        self.inner.guests.lock().unwrap().remove(id);
+    }
+
     fn file_of(&self, session: &str) -> PathBuf {
         let clean: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
         self.inner.setup.sessions.join(format!("{clean}.json"))
@@ -1993,7 +2073,12 @@ impl Desk {
             self.set_state("thinking", "", None, None);
         }
         let file = self.file_of(&job.session);
-        let mut msgs: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+        // A locked chat no key opens (locked since the message was sent): the turn stops below, and nothing is written.
+        let (mut msgs, locked) = match self.session_msgs(&job.session) {
+            Ok(m) => (m, false),
+            Err(_) => (Vec::new(), true),
+        };
+        let guest_chat = crate::chats::is_guest_id(&job.session);
         let base = msgs.len();
         let register = |id: &str| {
             let (tx, rx) = mpsc::channel();
@@ -2003,12 +2088,21 @@ impl Desk {
         let forget = |id: &str| {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
-        let env = (s.env)();
+        let env = (s.env)().and_then(|mut e| {
+            if locked || crate::vault::shut(&e.cfg) {
+                return super::stop_plainly(crate::vault::LOCKED);
+            }
+            // A guest chat reads no memory: prompt.rs leaves the memory file and About me out (guestNow).
+            if guest_chat {
+                e.cfg["guestNow"] = json!(true);
+            }
+            Ok(e)
+        });
         // The chat brain's memory (the Size setting), for the trim when the chat is saved (chats::Fit). The count kept
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             live.env = Some(env.clone());
@@ -2022,21 +2116,29 @@ impl Desk {
             let today = clock.today_if(super::recall::expiry_on(&env.cfg))?;
             // The Memory slot's embedding model, while it is in use anyway (meaning.rs): never for another Bob's job.
             let guest = job.extra.contains_key("guest");
+            // brain-run-on.js again: the same ask runs a second time (a session switch, Try again, Edit).
+            let again = (live.switched_to.is_some() || live.redo.is_some()) && msgs.iter().rfind(|m| m["role"] == "user").is_some_and(|u| flow::hats_text(u).starts_with(&job.text));
             let embed: Option<Arc<super::meaning::Embed>> = if super::meaning::wanted(&env.cfg) && !guest { super::meaning::live(&env.cfg).map(Arc::from) } else { None };
-            let (recalled, notes_project, q) = super::recall::recall_by(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today, embed.clone());
+            let (recalled, notes_project, q) = if guest_chat {
+                // Only this chat's own early part, when "Sum up and carry on" put it away.
+                let sum = self.guest(&job.session).summary;
+                (if sum.is_empty() { sum } else { super::recall::earlier(&sum) }, String::new(), None)
+            } else {
+                super::recall::recall_by(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today, embed.clone())
+            };
             env.recalled = recalled;
             *self.inner.notes_project.lock().unwrap() = notes_project;
             // brain-run-on.js: the tool groups the message means, as well as the ones its words name. Not for a run
             // again after a session switch, nor with Send all tools on.
             if let Some(e) = embed {
-                if live.switched_to.is_none() && !super::is_true(&env.cfg, "/allTools") {
+                if !again && !super::is_true(&env.cfg, "/allTools") {
                     let groups = tools::usable_groups(&env)?;
                     env.meaning_groups = super::meaning::meaning_groups(&env, &job.text, groups, q.clone(), e);
                 }
             }
             live.env = Some(env.clone());
             // Learn how-tos: a saved how-to that closely fits this request rides in the turn note (howtos.rs).
-            if super::howtos::on(&env.cfg) && !job.extra.contains_key("guest") {
+            if super::howtos::on(&env.cfg) && !guest && !guest_chat && !again {
                 if let Some(h) = super::howtos::find_match_by(&env.home.data_dir, &job.text, (s.now)(), q.as_deref()) {
                     emit(json!({ "type": "tool", "name": "howto", "summary": super::howtos::using_line(&h) }));
                     let note = super::howtos::prompt(&h, &super::who(&env.cfg));
@@ -2047,7 +2149,7 @@ impl Desk {
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         if res.is_ok() && !stop.load(Ordering::SeqCst) {
-            live.howto_after(&job.session, &job.text, job.extra.contains_key("guest"));
+            live.howto_after(&job.session, &job.text, guest_chat || job.extra.contains_key("guest"));
         }
         // brain-turns.js: notes the job never read are said, so they aren't lost.
         let left: Vec<String> = self.take_notes(&job.id).into_iter().map(|n| n.0).collect();
@@ -2246,7 +2348,18 @@ impl Desk {
     /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat is trimmed in
     /// chunks to fit (chats::trim_chunked; the first `cut` messages go first, as the turn left them out), the older
     /// ones go to its older file, pictures stay on the shelf, and the file is written in one go.
+    ///
+    /// A guest chat is kept in memory only.
     fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, fit: &chats::Fit, cut: usize, session: &str) {
+        if crate::chats::is_guest_id(session) {
+            chats::stamp(msgs, (self.inner.setup.now)(), new_msg_id);
+            let dropped = chats::trim_chunked(msgs, fit, cut);
+            let mut g = self.guest(session);
+            g.older.extend(chats::older_of(&dropped));
+            g.msgs = msgs.clone();
+            self.set_guest(session, g);
+            return;
+        }
         chats::save_turn(file, &self.inner.setup.sessions, session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
     }
 }
@@ -2959,6 +3072,8 @@ struct Live<'a> {
     switch_to: Option<(String, String)>,
     /// The session the job switched to before this run (job.switchedTo).
     switched_to: Option<String>,
+    /// Try again ("again") or Edit ("edit"): the message is in the chat already (job.redo).
+    redo: Option<String>,
     /// How many pictures came with the job (ctx.job.refs), for pick_session's Art check.
     job_refs: usize,
     job: String,
@@ -3908,6 +4023,13 @@ impl Driver for Live<'_> {
     fn switched_to(&self) -> Option<String> {
         self.switched_to.clone()
     }
+    fn redo_note(&self) -> Option<String> {
+        let redo = self.redo.as_deref()?;
+        Some(self.carry_on.clone().unwrap_or_else(|| if redo == "edit" { EDIT_NOTE } else { REDO_NOTE }.to_string()))
+    }
+    fn asked_before(&mut self, id: &str) {
+        self.ask_id = Some(id.to_string());
+    }
     fn switch_to(&self) -> Option<(String, String)> {
         self.switch_to.clone()
     }
@@ -4754,6 +4876,10 @@ impl Live<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
+        // A guest chat keeps nothing.
+        if GUEST_BLOCKED.contains(&name.as_str()) && crate::chats::is_guest_id(&self.session) {
+            return Ok(Ran { text: GUEST_NO_MEMORY.into(), ok: None, hinted: true, ..Default::default() });
+        }
         let mut summary = run_tools::summary(&name, &args)?;
         let who = super::who(&env.cfg);
         // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
@@ -5017,7 +5143,7 @@ impl Live<'_> {
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
         let notes_project = self.desk.inner.notes_project.lock().unwrap().clone();
-        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch), notes_project };
+        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch), notes_project, session: self.session.clone() };
         // Bob PR 489 (Milestone 10): the same read of a file that hasn't changed since answers a short note. Lightsmith
         // keys it on everything that picks the piece (line, part, find), where Bob's key left part and find out and so
         // answered the note for the next part of the same file.

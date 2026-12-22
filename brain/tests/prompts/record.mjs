@@ -239,7 +239,7 @@ async function recordCase(name, c) {
           else if (t.queue) reply = await act({ queue: t.queue }, lastId);
           id = lastId;
         } else {
-          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort', 'refs'].includes(k))) });
+          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort', 'refs', 'redo'].includes(k))) });
           const body = await r.json();
           id = body.turnId;
           // A message the app acted on itself (stop and wait words): no job, no turn. Its answer is kept.

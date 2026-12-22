@@ -150,6 +150,18 @@ pub fn bytes_keeping(file: &Path, text: &str) -> Result<Vec<u8>, Locked> {
     Ok(text.as_bytes().to_vec())
 }
 
+/// A chat's file (its messages, older part, summary or pins) saved whole, scrambled when `bytes_keeping` says so.
+/// Nothing is written over a file no key held opens.
+pub fn save_keeping(file: &Path, text: &str) -> Result<(), WriteErr> {
+    let bytes = bytes_keeping(file, text).map_err(|_| WriteErr::Locked)?;
+    save_bytes(file, &bytes).map_err(WriteErr::Io)
+}
+
+/// The vault is on and no passcode has been typed: nothing of the chats or the memory can be read or written.
+pub fn shut(cfg: &Value) -> bool {
+    vault_on(cfg) && !has_key(cfg)
+}
+
 /// vault.js unseal with the key held for this home.
 pub fn unseal(cfg: &Value, buf: &[u8]) -> Result<String, Locked> {
     unseal_with(buf, key(cfg).as_ref())

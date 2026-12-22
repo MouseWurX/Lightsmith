@@ -15,8 +15,8 @@
 //! On disk, as Bob keeps them (inn/bob): tool-group-vectors.json { model, groups: { id: { hash, vecs } } } and
 //! memory-vectors.json { model, vecs: { key: vector } }.
 //!
-//! Lightsmith's difference: Bob fills the memory lines' vectors in its idle housekeeping round; here the lines a turn
-//! finds without a vector are embedded in the background after the turn's look-up, up to 256 at a time.
+//! The memory lines' vectors are filled in the idle housekeeping round (hk_brain.rs). Lightsmith's difference: the
+//! lines a turn finds without a vector are also embedded in the background after the turn's look-up.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -105,6 +105,11 @@ pub fn wanted(cfg: &Value) -> bool {
 
 /// housekeeping.js embed's "no embedding model" memory: a miss is tried again after 10 minutes.
 static MISSED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// housekeeping.js noEmbed = false: the model may be here now (a setting that needs it was just switched on).
+pub fn try_again() {
+    *MISSED.lock().unwrap() = None;
+}
 
 /// The embedding model on this computer through the engine launcher (housekeeping.js embed, embedder.js): None when
 /// it isn't downloaded or can't start. Gaming never starts it (embedder.js embed).

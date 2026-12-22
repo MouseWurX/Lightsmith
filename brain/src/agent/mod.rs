@@ -17,6 +17,7 @@ pub mod calendar;
 pub mod cloud_helpers;
 pub mod compare;
 pub mod data;
+pub mod doc_index;
 pub mod doc_text;
 pub mod facts;
 pub mod file_tools;

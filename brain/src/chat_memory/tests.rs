@@ -176,3 +176,15 @@ fn forgetting_takes_out_every_line_with_the_key() {
     assert_eq!(kept, "# Memory\n- Something else\n");
     assert_eq!(forget_line(text, "nope"), (text.to_string(), 0));
 }
+
+/// Digest.check: due from Sunday 9 AM to the end of Tuesday, once for each Sunday.
+#[test]
+fn the_sunday_digest_is_due_once_from_sunday_morning_to_tuesday() {
+    use super::memory::due_sunday;
+    let due = |date: &str, hour: u32, last: &str| due_sunday(date, hour, last);
+    assert_eq!(due("2026-03-15", 8, ""), None, "Sunday before 9");
+    assert_eq!(due("2026-03-15", 9, "").as_deref(), Some("2026-03-15"));
+    assert_eq!(due("2026-03-17", 23, "2026-03-08").as_deref(), Some("2026-03-15"), "the computer was off on Sunday");
+    assert_eq!(due("2026-03-18", 9, ""), None, "Wednesday is too late");
+    assert_eq!(due("2026-03-16", 12, "2026-03-15"), None, "made already");
+}

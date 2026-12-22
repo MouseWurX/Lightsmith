@@ -141,7 +141,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("onBattery", Value::Null);
     put("engineNote", s(if is_true(get(cfg, "engineNotes")) { engine_note(cfg) } else { String::new() }));
     put("docMeaning", on("docMeaning"));
-    put("docIndex", Value::Null);
+    put("docIndex", if on("docTools") == json!(true) && on("docMeaning") == json!(true) { crate::agent::doc_index::view(&dir_of(cfg, "dataDir")) } else { Value::Null });
     put("chatPresets", on("chatPresets"));
     put("chatRedo", not_off("chatRedo"));
     for k in ["docView", "parts3d"] {
@@ -454,10 +454,7 @@ fn workshop_view(cfg: &Value) -> Value {
 /// server.js memoryBanksView with recall.js banks: the general bank and one per project, with their line counts.
 fn memory_banks_view(cfg: &Value) -> Value {
     let file = dir_of(cfg, "memoryFile");
-    let text = match std::fs::read(&file) {
-        Ok(bytes) if !bytes.starts_with(b"BOBVAULT1\n") => String::from_utf8_lossy(&bytes).into_owned(),
-        _ => String::new(),
-    };
+    let text = crate::vault::read_text(cfg, &file).ok().flatten().unwrap_or_default();
     let mut banks: Vec<(String, u64)> = vec![(String::new(), 0)];
     if let Some(p) = get(cfg, "projects").and_then(Value::as_object) {
         for k in p.keys() {

@@ -70,6 +70,13 @@ pub fn read_json_bom(p: &Path) -> Option<Value> {
     crate::home::read_json(p)
 }
 
+/// A chat's pins file, through the vault (Lock my chats and memory covers every file of a chat). Empty when it isn't
+/// there or no key held opens it.
+pub(crate) fn read_pins(p: &Path) -> Vec<Value> {
+    let text = read_vault_text(p).ok().flatten().unwrap_or_default();
+    list_of(serde_json::from_str(text.trim_start_matches('\u{feff}')).ok())
+}
+
 pub(crate) fn list_of(v: Option<Value>) -> Vec<Value> {
     match v {
         Some(Value::Array(a)) => a,
@@ -517,7 +524,7 @@ pub fn is_guest_id(id: &str) -> bool {
 pub fn get_pins(b: &Brain, c: &Call) -> Reply {
     let id = safe_id(c.q("session").unwrap_or(""));
     let on = b.cfg().get("pinMessages") == Some(&Value::Bool(true));
-    let pins = if !id.is_empty() && !is_guest_id(&id) { list_of(read_json_bom(&pins_file(b, &id))) } else { vec![] };
+    let pins = if !id.is_empty() && !is_guest_id(&id) { read_pins(&pins_file(b, &id)) } else { vec![] };
     Reply::ok(json!({ "on": on, "pins": pins }))
 }
 

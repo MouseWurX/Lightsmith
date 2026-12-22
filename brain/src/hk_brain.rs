@@ -21,15 +21,26 @@
 // Deliberate difference: the owner's rule is thinking on plan and review steps only, so these questions go with
 // thinking off (`enable_thinking: false` and the sampling that goes with it). Node leaves thinking to the brain.
 //
-// Not ported (answered 501 by name): topic matching by meaning (an embedding model on the computer), Expiring
-// memories, the weekly digest, Relevant memories only, Memory sources, the document index, Lock my chats and memory.
-// The idle round runs every five minutes while the desk runs (tick): only with housekeeping on and Bob idle (no job
-// running or waiting, ten quiet minutes), asking a brain only while the housekeeping brain is loaded, stopping once
-// the user is back; it waits while any of the parts above is switched on.
+// The timer runs every five minutes while the desk runs (tick). Each part has its own switch:
+// - Lock my chats and memory: nothing is done until the passcode has been typed; what is written stays locked.
+// - Expiring memories: lines whose day has passed leave the memory file (idle).
+// - Live document index: the folders listened to for changed documents (agent/doc_index.rs).
+// - Sunday digest: made and shown when one is due, idle or not (chat_memory/memory.rs).
+// - Relevant memories only, and Semantic document search: vectors for new memory lines and documents, and vectors made
+//   before the search openings made again (idle, never in the Gaming session, only with the embedding model here).
+// - The round itself: only with housekeeping on and the app idle (no job running or waiting, ten quiet minutes), asking a
+//   brain only while the housekeeping brain is loaded, stopping once the user is back.
+// Topics are matched by id, then name, then meaning (a vector closer than 0.86). Memory sources tags each fact with
+// the chat it came from, Relevant memories only with its project.
+//
+// A guest chat is never written to disk, so "Sum up and carry on" there keeps the older part and its summary in the
+// chat desk's memory (live.rs GuestChat), and no fact from it is remembered.
 
 use crate::agent::live::Beside;
+use crate::agent::meaning::{self, Embed};
 use crate::agent::request::{self, Ask, Think};
 use crate::agent::stream::{self, Fail};
+use crate::agent::{doc_index, howtos, my_docs, recall};
 use crate::chat_writes::{add_span, clip, drop_empty_spans, load_topics, msg_ids, save_topics, unique};
 use crate::chats::{self, said, LOCKED};
 use crate::housekeeping::{self as hk, norm_name};
@@ -133,9 +144,9 @@ pub fn ask(b: &Brain, cfg: &Value, prompt: &str) -> Result<Value, String> {
     }
 }
 
-/// housekeeping.js addFacts: facts Bob should keep go to the memory file, tagged with their topic, without repeats.
-/// How many went in.
-pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str) -> usize {
+/// housekeeping.js addFacts: facts worth keeping go to the memory file without repeats, tagged with their topic, their
+/// project (Relevant memories only) and the chat they came from (Memory sources). How many went in.
+pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str, project: &str, from: &str) -> usize {
     let list: Vec<String> = js::concat_list(facts)
         .iter()
         .map(|f| js::trim(&js::squash_space(&js::string(Some(f)))).to_string())
@@ -146,11 +157,16 @@ pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str) -> 
         return 0;
     }
     let file = std::path::PathBuf::from(cfg.get("memoryFile").and_then(Value::as_str).unwrap_or(""));
-    let text = chats::read_vault_text(&file).ok().flatten().unwrap_or_default();
+    // Locked and no key held: nothing is read as empty, nothing is written.
+    let Ok(before) = crate::vault::read_text(cfg, &file) else { return 0 };
+    let text = before.unwrap_or_default();
     let mut have: Vec<String> = text.split('\n').map(hk::mem_key).filter(|k| !k.is_empty()).collect();
     let at = clock(b);
     let day = js::iso_time(at)[..10].to_string();
     let tag = if topic.is_empty() { String::new() } else { format!(" [topic: {}]", topic.replace(['[', ']'], "")) };
+    let bank = js::slice(&project.replace(['[', ']'], ""), 60);
+    let bank = if bank.is_empty() || !recall::recall_on(cfg) { String::new() } else { format!(" [project: {bank}]") };
+    let from = recall::from_tag(cfg, from);
     let mut add = String::new();
     let mut n = 0;
     for f in list {
@@ -159,20 +175,17 @@ pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str) -> 
             continue;
         }
         have.push(k);
-        add.push_str(&format!("- {f} ({day}){tag}\n"));
+        add.push_str(&format!("- {f} ({day}){tag}{bank}{from}\n"));
         n += 1;
     }
     if n > 0 {
-        // vault.js appendText: the end of the file, the change logged.
-        let old = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).into_owned()).ok();
+        // vault.js appendText: the end of the file (locked again whole while the lock is on), the change logged.
         let lead = if !text.is_empty() && !text.ends_with('\n') { "\n" } else { "" };
         let piece = format!("{lead}{add}");
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
+        if crate::vault::append_text(cfg, &file, &piece).is_err() {
+            return 0;
         }
-        let _ = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut h| std::io::Write::write_all(&mut h, piece.as_bytes()));
-        let before = old.unwrap_or_default();
-        hk::log_memory_change(cfg, &before, &format!("{before}{piece}"), "housekeeping", at);
+        hk::log_memory_change(cfg, &text, &format!("{text}{piece}"), "housekeeping", at);
     }
     n
 }
@@ -184,33 +197,188 @@ pub fn summarize_older(b: &Brain, cfg: &Value, id: &str) -> Result<bool, String>
     let upto = js::number(prev.get("upto")).floor();
     let from = if upto.is_nan() { 0 } else if upto < 0.0 { (older.len() as f64 + upto).max(0.0) as usize } else { (upto as usize).min(older.len()) };
     let fresh = &older[from..];
-    if fresh.is_empty() {
-        return Ok(false);
-    }
-    let text: Vec<String> = fresh.iter().map(|m| format!("{}: {}", speaker(cfg, m), js::slice(&said(m), 1500))).collect();
-    let text = tail16(&text.join("\n"), 24000);
-    let who = user_name(cfg, "the user");
-    let so_far = prev.get("summary").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "(none)".into());
-    let prompt = format!("Here is the summary so far of the early part of a chat between {who} and Bob (their AI helper), then more of that early part.\nUpdate the summary. Keep decisions, facts, plans and open to-dos; drop small talk.\nAlso list lasting facts about {who} worth remembering for months (preferences, projects, plans). Never secrets or passwords.\nAnswer as {{\"summary\": \"under 200 words\", \"facts\": [\"...\"]}}.\n\nSUMMARY SO FAR:\n{so_far}\n\nMORE OF THE CHAT:\n{text}");
-    let r = ask(b, cfg, &prompt)?;
-    if !js::truthy(r.get("summary")) {
-        return Ok(false);
-    }
-    let file = chats::session_dir(b).join(format!("{}.summary.json", chats::safe_id(id)));
-    let s = json!({ "summary": js::slice(&js::string(r.get("summary")), 2500), "upto": older.len(), "updated": js::num(clock(b).floor()) });
-    let _ = crate::saving::save_json(&file, &s, 0);
-    let n = add_facts(b, cfg, r.get("facts"), "");
+    let Some((summary, facts)) = sum_up(b, cfg, fresh, prev.get("summary"))? else { return Ok(false) };
+    let s = json!({ "summary": summary, "upto": older.len(), "updated": js::num(clock(b).floor()) });
+    let _ = crate::vault::save_keeping(&chats::summary_file(b, id), &crate::saving::compact(&s));
+    let n = add_facts(b, cfg, Some(&facts), "", "", id);
     let facts = if n > 0 { format!("; {n} fact{} to memory", if n == 1 { "" } else { "s" }) } else { String::new() };
     crate::logbook::log(cfg, "housekeeping", &format!("summed up the early part of chat {id}{facts}"));
     Ok(true)
 }
 
-/// topics.js absorb: the brain's grouping of new messages merged into Topics. The topics touched.
-fn absorb(b: &Brain, session: &str, groups: &[Map<String, Value>], at: &Map<String, Value>, now: f64) -> Vec<Value> {
+/// summarizeOlder's question: `fresh` rolled into the summary so far. The new summary and the facts worth keeping, or
+/// None when there is nothing to sum up or the answer had no summary.
+fn sum_up(b: &Brain, cfg: &Value, fresh: &[Value], so_far: Option<&Value>) -> Result<Option<(String, Value)>, String> {
+    if fresh.is_empty() {
+        return Ok(None);
+    }
+    let text: Vec<String> = fresh.iter().map(|m| format!("{}: {}", speaker(cfg, m), js::slice(&said(m), 1500))).collect();
+    let text = tail16(&text.join("\n"), 24000);
+    let who = user_name(cfg, "the user");
+    let so_far = so_far.filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "(none)".into());
+    let prompt = format!("Here is the summary so far of the early part of a chat between {who} and Bob (their AI helper), then more of that early part.\nUpdate the summary. Keep decisions, facts, plans and open to-dos; drop small talk.\nAlso list lasting facts about {who} worth remembering for months (preferences, projects, plans). Never secrets or passwords.\nAnswer as {{\"summary\": \"under 200 words\", \"facts\": [\"...\"]}}.\n\nSUMMARY SO FAR:\n{so_far}\n\nMORE OF THE CHAT:\n{text}");
+    let r = ask(b, cfg, &prompt)?;
+    if !js::truthy(r.get("summary")) {
+        return Ok(None);
+    }
+    Ok(Some((js::slice(&js::string(r.get("summary")), 2500), r.get("facts").cloned().unwrap_or(Value::Null))))
+}
+
+// ---- Vectors (housekeeping.js embed, refreshVectors, fillMemoryVectors, refreshOldVectors, fillDocIndex) -------------
+
+/// A group's topic is the same one when their vectors are closer than this.
+const SAME_TOPIC: f64 = 0.86;
+
+/// The Memory slot's embedding model: None in the Gaming session, or when it isn't on this computer.
+fn embedder(b: &Brain, cfg: &Value) -> Option<Arc<Embed>> {
+    if let Some(e) = b.keeper.embed.lock().unwrap().clone() {
+        return Some(e);
+    }
+    meaning::live(cfg).map(Arc::from)
+}
+
+/// topics.js topicText.
+fn topic_text(t: &Value) -> String {
+    let s = |k: &str| t.get(k).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+    let project = s("project");
+    js::slice(&format!("{}{}: {} {}", if project.is_empty() { String::new() } else { format!("{project} > ") }, s("name"), s("summary"), s("note")), 1200)
+}
+
+/// housekeeping.js refreshVectors: up to 64 topics with no vector made with the search openings get one.
+fn refresh_vectors(b: &Brain, cfg: &Value) {
+    let need: Vec<Value> = load_topics(b).0.into_iter().filter(|t| meaning::fresh_vec(t).is_none()).take(64).collect();
+    if need.is_empty() {
+        return;
+    }
+    let Some(e) = embedder(b, cfg) else { return };
+    let model = meaning::embed_model(cfg);
+    let Some(vecs) = e(&need.iter().map(|t| meaning::as_doc(&model, &topic_text(t))).collect::<Vec<_>>()) else { return };
+    // The topics may have changed meanwhile: only the vectors are put in.
+    let (mut topics, cursors) = load_topics(b);
+    for (t, v) in need.iter().zip(vecs) {
+        if let Some(x) = topics.iter_mut().find(|x| x.get("id") == t.get("id")) {
+            x["vec"] = json!(v);
+            x["vp"] = json!(meaning::PREFIX_V);
+        }
+    }
+    save_topics(b, &topics, &cursors);
+}
+
+/// housekeeping.js fillMemoryVectors ("Relevant memories only"): vectors for the memory lines that have none.
+fn fill_memory_vectors(b: &Brain, cfg: &Value) {
+    let file = std::path::PathBuf::from(cfg.get("memoryFile").and_then(Value::as_str).unwrap_or(""));
+    let Ok(Some(text)) = crate::vault::read_text(cfg, &file) else { return };
+    let Some(e) = embedder(b, cfg) else { return };
+    let lines: Vec<(String, String, String)> = recall::parse_memory(&text, "").iter().map(|l| (l.key.clone(), l.project.clone(), l.text.clone())).collect();
+    meaning::fill_memory(&b.home.data_dir, &meaning::embed_model(cfg), &lines, e.as_ref());
+}
+
+/// housekeeping.js refreshOldVectors: topics and how-tos with no vector, or one made before the search openings.
+fn refresh_old_vectors(b: &Brain, cfg: &Value) {
+    if load_topics(b).0.iter().any(|t| meaning::fresh_vec(t).is_none() && (js::truthy(t.get("note")) || js::truthy(t.get("summary")))) {
+        refresh_vectors(b, cfg);
+    }
+    let dir = &b.home.data_dir;
+    let stale: Vec<(String, String)> = howtos::stale_vectors(dir).into_iter().take(32).collect();
+    if stale.is_empty() {
+        return;
+    }
+    let Some(e) = embedder(b, cfg) else { return };
+    let model = meaning::embed_model(cfg);
+    for ((id, _), v) in stale.iter().zip(e(&stale.iter().map(|(_, t)| meaning::as_doc(&model, t)).collect::<Vec<_>>()).unwrap_or_default()) {
+        howtos::set_vec(dir, id, &v);
+    }
+}
+
+/// housekeeping.js fillDocIndex ("Semantic document search"): new and changed documents get their vectors, a batch at a
+/// time.
+fn fill_doc_index(b: &Brain, cfg: &Value) {
+    let Some(e) = embedder(b, cfg) else { return };
+    let docs = doc_index::Docs { cfg, config_file: &b.home.config_file, data_dir: &b.home.data_dir };
+    let r = doc_index::fill(&docs, &doc_index::doc_roots(cfg), e.as_ref(), &meaning::embed_model(cfg), clock(b));
+    if r.added + r.dropped > 0 {
+        let left = if r.left > 0 { format!(", {} still to do", r.left) } else { String::new() };
+        crate::logbook::log(cfg, "housekeeping", &format!("document index: {} read, {} gone{left}", r.added, r.dropped));
+    }
+}
+
+/// Semantic document search was switched on: the first batch is read now, in the background.
+pub fn fill_docs_soon(b: &Brain, cfg: &Value) {
+    if !my_docs::meaning_on(cfg) {
+        return;
+    }
+    meaning::try_again();
+    let (me, cfg) = (b.twin(), cfg.clone());
+    let _ = std::thread::Builder::new().name("document-index".into()).spawn(move || fill_doc_index(&me, &cfg));
+}
+
+/// housekeeping.js forgetDocIndex: the switch went off, so the index is deleted and no folder is listened to.
+pub fn forget_doc_index(b: &Brain, cfg: &Value) {
+    doc_index::clear(&b.home.data_dir);
+    sync_doc_watch(b, cfg);
+}
+
+/// housekeeping.js syncDocWatch ("Live document index"): listens to the folders the assistant may read while the switch
+/// is on, and to none while it is off. Only where the chats run (the desk).
+pub fn sync_doc_watch(b: &Brain, cfg: &Value) {
+    let mut held = b.keeper.watch.lock().unwrap();
+    if !doc_index::fresh_on(cfg) || b.agent.get().is_none() {
+        *held = None;
+        return;
+    }
+    let roots = doc_index::doc_roots(cfg);
+    if held.as_ref().is_some_and(|w| w.wants(&roots)) {
+        return;
+    }
+    *held = None;
+    let me = b.twin();
+    *held = doc_index::Watch::start(cfg, &b.home.config_file, &b.home.data_dir, doc_index::WATCH_WAIT, Box::new(move |files| docs_changed(&me, files)));
+    if let Some(w) = held.as_mut() {
+        w.sync(&roots);
+    }
+}
+
+/// The same from a settings page, in the background: a big folder takes a while to start listening to.
+pub fn sync_doc_watch_soon(b: &Brain, cfg: &Value) {
+    if !doc_index::fresh_on(cfg) {
+        return sync_doc_watch(b, cfg);
+    }
+    let (me, cfg) = (b.twin(), cfg.clone());
+    let _ = std::thread::Builder::new().name("documents-listen".into()).spawn(move || sync_doc_watch(&me, &cfg));
+}
+
+/// housekeeping.js docsChanged: changed documents are read again now. Never in the Gaming session; while a reply is being
+/// written, or the index is being built, they are handed back for the next wait.
+fn docs_changed(b: &Brain, files: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    for f in &files {
+        my_docs::forget_words(f);
+    }
+    let cfg = b.cfg();
+    if !doc_index::fresh_on(&cfg) {
+        return Vec::new();
+    }
+    let Some(e) = embedder(b, &cfg) else { return Vec::new() };
+    if b.agent.get().is_some_and(|d| d.working_now()) || doc_index::building(&b.home.data_dir) {
+        return files;
+    }
+    let docs = doc_index::Docs { cfg: &cfg, config_file: &b.home.config_file, data_dir: &b.home.data_dir };
+    let r = doc_index::refresh(&docs, &files, e.as_ref(), &meaning::embed_model(&cfg));
+    if r.busy {
+        return files;
+    }
+    if r.added + r.dropped > 0 {
+        crate::logbook::log(&cfg, "housekeeping", &format!("kept documents fresh: {} read again, {} gone", r.added, r.dropped));
+    }
+    Vec::new()
+}
+
+/// topics.js absorb: the brain's grouping of new messages merged into Topics. `vecs` are the groups' vectors, when the
+/// embedding model is here: they catch "art direction" for "Art style". The topics touched.
+fn absorb(b: &Brain, session: &str, groups: &[Map<String, Value>], vecs: &[Vec<f64>], at: &Map<String, Value>, now: f64) -> Vec<Value> {
     let (mut topics, cursors) = load_topics(b);
     let mut touched = Vec::new();
     let sess = json!(session);
-    for g in groups {
+    for (n, g) in groups.iter().enumerate() {
         let name = clip(g.get("name"), 80);
         let ids: Vec<Value> = js::concat_list(g.get("msgIds")).iter().map(|x| json!(js::string(Some(x)))).filter(|x| at.contains_key(x.as_str().unwrap_or(""))).collect();
         if name.is_empty() || ids.is_empty() {
@@ -223,7 +391,18 @@ fn absorb(b: &Brain, session: &str, groups: &[Map<String, Value>], at: &Map<Stri
                 norm_name(&js::string_or_empty(x.get("name"))) == nn || x.get("aliases").and_then(Value::as_array).is_some_and(|a| a.iter().any(|a| norm_name(&js::string_or_empty(Some(a))) == nn))
             })
         };
-        let i = match by_id.or_else(by_name) {
+        let by_meaning = || {
+            let v = vecs.get(n)?;
+            let mut best: Option<(usize, f64)> = None;
+            for (i, t) in topics.iter().enumerate() {
+                let s = meaning::fresh_vec(t).map_or(0.0, |tv| meaning::cosine(v, &tv));
+                if s > best.map_or(SAME_TOPIC, |b| b.1) {
+                    best = Some((i, s));
+                }
+            }
+            best.map(|b| b.0)
+        };
+        let i = match by_id.or_else(by_name).or_else(by_meaning) {
             Some(i) => i,
             None => {
                 let id: String = crate::agent::live::new_msg_id();
@@ -334,16 +513,21 @@ pub fn refresh_topics(b: &Brain, cfg: &Value, id: &str) -> Result<bool, String> 
             g
         })
         .collect();
-    let touched = absorb(b, id, &groups, &at, now);
+    let model = meaning::embed_model(cfg);
+    let of = |g: &Map<String, Value>, k: &str| js::string_or_empty(g.get(k));
+    let words: Vec<String> = groups.iter().map(|g| meaning::as_doc(&model, &format!("{} > {}: {}", of(g, "project"), of(g, "name"), of(g, "summary")))).collect();
+    let vecs = if groups.is_empty() { Vec::new() } else { embedder(b, cfg).and_then(|e| e(&words)).unwrap_or_default() };
+    let touched = absorb(b, id, &groups, &vecs, &at, now);
     for g in &groups {
         let topic = g.get("name").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
-        add_facts(b, cfg, g.get("facts"), &topic);
+        add_facts(b, cfg, g.get("facts"), &topic, &of(g, "project"), id);
     }
     // setCursor: the newest message's time.
     let newest = fresh.iter().map(|m| at_of(m)).fold(f64::NEG_INFINITY, f64::max);
     let (topics, mut cursors) = load_topics(b);
     cursors.insert(id.to_string(), js::num(newest));
     save_topics(b, &topics, &cursors);
+    refresh_vectors(b, cfg);
     if !touched.is_empty() {
         crate::logbook::log(cfg, "housekeeping", &format!("filed chat {id} under {} topic{}", touched.len(), if touched.len() == 1 { "" } else { "s" }));
     }
@@ -362,7 +546,7 @@ pub fn summary_before_tidy(b: &Brain, cfg: &Value, id: &str, all: &[Value]) -> O
         let who = user_name(cfg, "the user");
         let r = ask(b, cfg, &format!("Write one paragraph (under 120 words) saying what this chat was about and where it landed, plus lasting facts about {who} worth remembering (never secrets).\nAnswer as {{\"summary\":\"\",\"facts\":[\"\"]}}.\n\n{earlier}CHAT:\n{text}"))?;
         let summary = js::slice(&js::string(Some(js::or(r.get("summary"), &json!("")))), 1500);
-        add_facts(b, cfg, r.get("facts"), "");
+        add_facts(b, cfg, r.get("facts"), "", "", id);
         Ok(summary)
     };
     run().ok()
@@ -539,6 +723,7 @@ impl Beside for Rounds {
     }
     fn pause(&self) {
         self.0.keeper.stop.store(true, Ordering::SeqCst);
+        doc_index::pause(&self.0.home.data_dir);
     }
 }
 
@@ -555,32 +740,6 @@ pub fn attach(b: &Brain) {
 }
 
 // ---- Tidy up now and Sum up and carry on --------------------------------------------------------------------------
-
-/// What housekeeping here can't do yet, by name.
-fn unported(b: &Brain, cfg: &Value) -> Option<String> {
-    let on = |k: &str| cfg.get(k) == Some(&Value::Bool(true));
-    let lock = cfg.pointer("/lock/encrypt") == Some(&Value::Bool(true)) && cfg.pointer("/lock/enabled") == Some(&Value::Bool(true));
-    let why = if lock {
-        "housekeeping with Lock my chats and memory on"
-    } else if on("weeklyDigest") {
-        "housekeeping with the weekly digest on"
-    } else if on("memoryRecall") {
-        "housekeeping with Relevant memories only on"
-    } else if on("memorySources") {
-        "housekeeping with Memory sources on"
-    } else if on("docTools") && on("docMeaning") {
-        "housekeeping with the document index on"
-    } else {
-        let model = js::at(cfg, &["housekeeping", "embedModel"]).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "nomic-embed-text".into());
-        let found = cfg.as_object().and_then(|m| crate::config::catalog_file_for(m, &model)).is_some_and(|f| js::truthy(f.get("gguf")));
-        if !found {
-            return None;
-        }
-        "filing Topics by meaning with an embedding model"
-    };
-    let _ = b;
-    Some(why.to_string())
-}
 
 /// housekeeping.js IDLE_MS: quiet this long before any housekeeping.
 pub const IDLE_MS: i64 = 10 * 60_000;
@@ -609,24 +768,37 @@ fn brain_loaded(b: &Brain, cfg: &Value) -> bool {
 /// What it did.
 pub fn tick(b: &Brain, force: bool) -> Value {
     let cfg = b.cfg();
+    crate::vault::note(&cfg);
+    if crate::vault::shut(&cfg) {
+        return json!({ "skipped": true, "locked": true });
+    }
+    if js::truthy(cfg.get("profileNow")) {
+        return json!({ "skipped": true, "profile": true });
+    }
+    // Idle, and no round running ("Tidy up now" holds `working` itself).
+    let free = || force || (idle(b) && !b.keeper.working.load(Ordering::SeqCst));
     // Expiring memories: run-out lines leave the memory file while the computer is idle (or on Tidy up now).
-    if crate::agent::recall::expiry_on(&cfg) && (force || idle(b)) && !b.keeper.working.load(Ordering::SeqCst) {
+    if recall::expiry_on(&cfg) && free() {
         let now = js::now_ms() as i64;
         let zone = cfg.get("timeZone").and_then(Value::as_str).unwrap_or("").to_string();
         let off = crate::days::zone_offset(&b.machine, &zone, now).unwrap_or_else(|| (b.machine.local_offset)(now));
         crate::housekeeping::drop_expired_memories(b, &cfg, &crate::agent::run_tools::ymd(now + off * 60_000));
     }
+    sync_doc_watch(b, &cfg);
+    // The Sunday digest: plain code, so any time it is due.
+    crate::chat_memory::memory::check_digest(b, &cfg, clock(b));
+    if recall::recall_on(&cfg) && free() {
+        fill_memory_vectors(b, &cfg);
+    }
+    if my_docs::meaning_on(&cfg) && free() {
+        fill_doc_index(b, &cfg);
+    }
+    let enabled = js::truthy(hk::hk_settings(&cfg).get("enabled"));
+    if (enabled || recall::recall_on(&cfg)) && free() {
+        refresh_old_vectors(b, &cfg);
+    }
     if !force {
-        // The parts Lightsmith doesn't run yet (the lock, expiring memories, the digest, vectors, the document index):
-        // the timer's round waits for them rather than doing half of what Node does.
-        if unported(b, &cfg).is_some() {
-            return json!({ "skipped": true, "unported": true });
-        }
-        if js::truthy(cfg.get("profileNow")) {
-            return json!({ "skipped": true, "profile": true });
-        }
-        let hks = hk::hk_settings(&cfg);
-        if !js::truthy(hks.get("enabled")) || !idle(b) {
+        if !enabled || !idle(b) {
             return json!({ "skipped": true });
         }
         if b.keeper.working.swap(true, Ordering::SeqCst) {
@@ -728,8 +900,8 @@ pub fn post_run(b: &Brain, c: &Call) -> Reply {
         return Reply::err(403, "Tidying and topics can only be changed on this replicant matrix itself.");
     }
     let cfg = b.cfg();
-    if let Some(why) = unported(b, &cfg) {
-        return Reply::err(501, &format!("not ported yet: {why}"));
+    if crate::vault::shut(&cfg) {
+        return Reply::err(401, LOCKED);
     }
     if b.keeper.working.swap(true, Ordering::SeqCst) {
         return Reply::ok(json!({ "busy": true }));
@@ -754,17 +926,23 @@ pub fn post_compact(b: &Brain, c: &Call) -> Reply {
     let body = c.body.clone().unwrap_or(Value::Null);
     let id = body.get("sessionId").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "main".into());
     let cfg = b.cfg();
-    if chats::is_guest_id(&id) {
-        return Reply::err(501, "not ported yet: Sum up and carry on in a guest chat");
-    }
-    if let Some(why) = unported(b, &cfg).filter(|w| w.contains("Lock my chats")) {
-        return Reply::err(501, &format!("not ported yet: {why}"));
+    crate::vault::note(&cfg);
+    if crate::vault::shut(&cfg) {
+        return Reply::err(401, LOCKED);
     }
     if crate::chat_writes::chat_busy(b, &id, true) {
         return Reply::err(409, "Bob is still on this chat. Wait until he has finished.");
     }
+    let guest = chats::is_guest_id(&id);
     let file = crate::chat_writes::session_file(b, &id);
-    let mut msgs: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+    let mut msgs: Vec<Value> = if guest {
+        crate::chat_writes::read_session(b, &id)
+    } else {
+        match chats::read_vault_text(&file) {
+            Ok(t) => t.and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default(),
+            Err(_) => return Reply::err(401, LOCKED),
+        }
+    };
     let now = clock(b) as i64;
     crate::agent::chats::stamp(&mut msgs, now, crate::agent::live::new_msg_id);
     let mut cut = msgs.len().saturating_sub(COMPACT_KEEP);
@@ -780,6 +958,26 @@ pub fn post_compact(b: &Brain, c: &Call) -> Reply {
         if let Some(o) = m.as_object_mut() {
             o.shift_remove("fill");
         }
+    }
+    if guest {
+        // Nothing of a guest chat reaches the disk: its older part and summary stay with it, and no fact is kept.
+        let mut g = b.desk().guest(&id);
+        g.older.extend(crate::agent::chats::older_of(&dropped));
+        g.msgs = msgs.clone();
+        b.desk().set_guest(&id, g.clone());
+        let r = sum_up(b, &cfg, &g.older[g.upto.min(g.older.len())..], Some(&json!(g.summary)));
+        let summed = if let Ok(Some((summary, _))) = r {
+            // The chat may have been left while it was summed up.
+            if !b.desk().guest(&id).msgs.is_empty() {
+                g.upto = g.older.len();
+                g.summary = summary;
+                b.desk().set_guest(&id, g);
+            }
+            true
+        } else {
+            false
+        };
+        return Reply::ok(json!({ "moved": dropped.len(), "kept": msgs.len(), "summed": summed }));
     }
     let sessions = chats::session_dir(b);
     crate::agent::chats::keep_older(&crate::agent::chats::older_file(&sessions, &id), &dropped);

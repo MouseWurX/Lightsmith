@@ -117,7 +117,9 @@ const REFUSED: &[(&str, &str)] = &[];
 /// Recordings where Lightsmith goes on past where Bob 4ac3ae6 stopped, on purpose (tests/prompts.rs NOT_BOB has the
 /// reasons and checks their first requests; done_loop.rs, the prompts tests and every_call_in_a_reply_runs check what
 /// Lightsmith does instead).
-const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls"];
+/// memory-locked: Bob answers a message while the chats are locked and nothing of it is kept; Lightsmith says it is
+/// locked before anything runs (a_locked_chat_is_refused_and_a_sealed_one_survives_a_turn).
+const NOT_BOB: &[&str] = &["solo-high-improve", "solo-max-rounds", "seven-calls", "memory-locked"];
 
 /// A helper copy's request (its job comes under "## The job" in its first message) whose last message is a tool
 /// result, from a copy other than the reviewer (a review is all reviewing, and thinks on each step).
@@ -709,6 +711,10 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
             if m.get(k).is_some() {
                 m[k] = json!(0);
             }
+        }
+        // Try again and Edit keep the versions before, each with its own clock.
+        for v in m.get_mut("versions").and_then(Value::as_array_mut).into_iter().flatten() {
+            v["at"] = json!(0);
         }
         if let Some(v) = m.get("id").cloned() {
             m["id"] = ids.of(&v);
@@ -1345,6 +1351,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             if let Some(refs) = turn.get("refs") {
                 body["refs"] = refs.clone();
             }
+            if let Some(again) = turn.get("redo") {
+                body["redo"] = again.clone();
+            }
             let r = desk.chat(&body);
             match r.body["turnId"].as_str() {
                 Some(t) => t.to_string(),
@@ -1357,9 +1366,17 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         };
         if let Some(r) = &reply {
             // A path in the answer (the Add it card's folder) reads with the home folder as <HOME>.
-            let r = &scrub(r, &root_s);
-            if Some(r) != turn.get("reply") {
-                return Err(format!("{name} turn {i}: answered\n  want {}\n  got  {r}", turn.get("reply").cloned().unwrap_or(Value::Null)));
+            let mut r = scrub(r, &root_s);
+            let mut want = turn.get("reply").cloned().unwrap_or(Value::Null);
+            // Try again answers with the message's own id, random on each side.
+            if turn["post"] == "/api/chat/redo" {
+                for x in [&mut r, &mut want] {
+                    assert!(x["body"]["id"].as_str().is_some_and(|s| s.len() == 8), "{x}");
+                    x["body"]["id"] = json!("<id>");
+                }
+            }
+            if r != want {
+                return Err(format!("{name} turn {i}: answered\n  want {want}\n  got  {r}"));
             }
         }
         let mut during: Vec<(Value, bool)> = turn.get("during").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|d| (d, false)).collect();
@@ -2009,4 +2026,225 @@ fn with_skip_approvals_on_a_save_outside_the_ticked_folders_goes_ahead_on_the_re
     assert!(!own.exists(), "Lightsmith's own data folder stays closed");
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A Brain with a real desk on a scripted model: what the tests below about locked chats, guest chats and Tidy up share.
+struct Rig {
+    brain: Brain,
+    desk: Desk,
+    home: Home,
+    machine: Machine,
+    rx: std::sync::mpsc::Receiver<Value>,
+    m: Mock,
+    root: PathBuf,
+}
+
+impl Rig {
+    fn new(tag: &str, extra: Value, replies: Vec<Value>) -> Rig {
+        let root = short_temp().join(format!("ls-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home_dir = root.join("home");
+        std::fs::create_dir_all(home_dir.join("inn/bob/sessions")).unwrap();
+        let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+        cfg["userName"] = json!("Sam");
+        cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+        for (k, v) in extra.as_object().unwrap() {
+            cfg[k] = v.clone();
+        }
+        let config_file = root.join("config.json");
+        std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+        let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+        let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+        let m = mock(replies, clock.clone(), 0);
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+        let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+            link,
+            now: Box::new(move || clock.load(Ordering::SeqCst)),
+            zone: "UTC".into(),
+            sessions: home.data_dir.join("sessions"),
+        });
+        let rx = desk.subscribe();
+        let brain = Brain::with_machine(home.clone(), machine.clone());
+        let _ = brain.agent.set(desk.clone());
+        lightsmith_brain::hk_brain::attach(&brain);
+        Rig { brain, desk, home, machine, rx, m, root }
+    }
+
+    fn cfg(&self) -> Value {
+        config::load(&self.home, &self.machine)
+    }
+
+    fn chat_file(&self, name: &str) -> PathBuf {
+        self.home.data_dir.join("sessions").join(name)
+    }
+
+    fn post(&self, path: &str, body: Value) -> lightsmith_brain::Reply {
+        let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+        (lightsmith_brain::find(&on, "POST", path).unwrap_or_else(|| panic!("no route {path}")).handle)(&self.brain, &Call::post(path, body))
+    }
+
+    /// One message, to its end: the answer.
+    fn say(&self, session: &str, text: &str) -> String {
+        let r = self.desk.chat(&json!({ "sessionId": session, "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().unwrap_or_else(|| panic!("a turn starts: {:?}", r.body)).to_string();
+        let mut last = String::new();
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            assert!(Instant::now() < until, "the turn ends");
+            let Ok(ev) = self.rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["turnId"] != json!(id) {
+                continue;
+            }
+            match ev["type"].as_str() {
+                Some("final") => last = ev["text"].as_str().unwrap_or("").to_string(),
+                Some("error") => panic!("the turn failed: {ev}"),
+                Some("done") => break,
+                _ => {}
+            }
+        }
+        let until = Instant::now() + Duration::from_secs(5);
+        while self.desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        last
+    }
+
+    /// Every file under the home that holds these words.
+    fn files_with(&self, words: &str) -> Vec<PathBuf> {
+        fn walk(d: &Path, words: &str, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, words, out);
+                } else if String::from_utf8_lossy(&std::fs::read(&p).unwrap_or_default()).contains(words) {
+                    out.push(p);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.root, words, &mut out);
+        out
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        lightsmith_brain::vault::set_key(&self.cfg(), None);
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// Lock my chats and memory: while no passcode was typed nothing is answered and nothing on disk changes; once it was,
+/// the chat's earlier messages reach the model, the new ones join them, and Tidy up and Sum up and carry on read the
+/// sealed files and leave them sealed.
+#[test]
+fn a_locked_chat_is_refused_and_a_sealed_one_survives_a_turn() {
+    use lightsmith_brain::vault;
+    let summed = json!({ "content": "{\"summary\": \"They planned the garden.\", \"facts\": [\"Sam grows tomatoes\"]}" });
+    let rig = Rig::new("sealed", json!({ "lock": { "enabled": true, "encrypt": true } }), vec![json!({ "content": "Beans next." }), summed]);
+    let cfg = rig.cfg();
+    let file = rig.chat_file("main.json");
+    let old: Vec<Value> = (0..12).map(|i| json!({ "role": if i % 2 == 0 { "user" } else { "assistant" }, "content": format!("Garden line {i}"), "id": format!("a{i:07}"), "at": 1_773_476_760_000_i64 + i })).collect();
+    let key = [9u8; 32];
+    std::fs::write(&file, vault::seal_with(&json!(old).to_string(), &key)).unwrap();
+    let memory = PathBuf::from(cfg["memoryFile"].as_str().unwrap());
+    std::fs::write(&memory, vault::seal_with("# Memory\n- The user likes tea (2026-03-01)\n", &key)).unwrap();
+    let before = std::fs::read(&file).unwrap();
+
+    assert_eq!(rig.desk.chat(&json!({ "sessionId": "main", "text": "What next?", "effort": "low" })).status, 401);
+    assert_eq!(rig.post("/api/chat/compact", json!({ "sessionId": "main" })).status, 401);
+    assert_eq!(rig.post("/api/hk/run", json!({})).status, 401);
+    assert_eq!(std::fs::read(&file).unwrap(), before, "locked: the chat's file is as it was");
+    assert!(rig.m.log.lock().unwrap().is_empty(), "locked: no model was asked");
+
+    vault::set_key(&cfg, Some(key));
+    assert_eq!(rig.say("main", "What next?"), "Beans next.");
+    let sent = rig.m.log.lock().unwrap()[0].clone();
+    assert!(sent.contains("Garden line 11"), "the sealed chat reaches the model");
+    let open = |f: &Path| {
+        let raw = std::fs::read(f).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+        assert!(vault::is_sealed(&raw), "{} stays sealed", f.display());
+        vault::unseal_with(&raw, Some(&key)).unwrap()
+    };
+    let now: Vec<Value> = serde_json::from_str(&open(&file)).unwrap();
+    assert_eq!(now.len(), 14, "the twelve messages from before and the two new ones");
+
+    let r = rig.post("/api/chat/compact", json!({ "sessionId": "main" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(open(&rig.chat_file("main.summary.json")).contains("They planned the garden."));
+    assert!(open(&rig.chat_file("main.older.json")).contains("Garden line 0"));
+    assert!(open(&memory).contains("Sam grows tomatoes") && open(&memory).contains("likes tea"));
+    // The Tasks list (queue.json) keeps a chat's name and each job's own words in plain text, as Bob's does.
+    let plain: Vec<PathBuf> = rig.files_with("Garden line").into_iter().filter(|f| f.file_name().is_none_or(|n| n != "queue.json")).collect();
+    assert_eq!(plain, Vec::<PathBuf>::new(), "no plain copy of the chat is left");
+    assert_eq!(rig.files_with("grows tomatoes"), Vec::<PathBuf>::new(), "nor of the memory");
+}
+
+/// A guest chat: it follows its own thread, reads no memory, can be summed up, and leaves none of its words on disk.
+/// Leaving it lets it go.
+#[test]
+fn a_guest_chat_is_summed_up_in_memory_and_leaves_nothing_on_disk() {
+    let mut replies: Vec<Value> = (0..6).map(|i| json!({ "content": format!("Zanzibar answer {i}.") })).collect();
+    replies.push(json!({ "content": "{\"summary\": \"They planned a Zanzibar trip.\", \"facts\": [\"Sam is going to Zanzibar\"]}" }));
+    replies.push(json!({ "content": "Pack light." }));
+    let rig = Rig::new("guest", json!({ "guestChat": true, "aboutUser": "Sam keeps bees." }), replies);
+    let memory = PathBuf::from(rig.cfg()["memoryFile"].as_str().unwrap());
+    std::fs::write(&memory, "# Memory\n- The user likes tea (2026-03-01)\n").unwrap();
+    let id = "guest-ab12";
+    for i in 0..6 {
+        rig.say(id, &format!("Zanzibar question {i}"));
+    }
+    let asked = rig.m.log.lock().unwrap().last().unwrap().clone();
+    assert!(asked.contains("Zanzibar answer 4"), "the guest chat follows its own thread");
+    assert!(!asked.contains("likes tea") && !asked.contains("keeps bees"), "a guest chat reads no memory");
+
+    let r = rig.post("/api/chat/compact", json!({ "sessionId": id }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(rig.desk.guest(id).summary.contains("Zanzibar trip"));
+    assert_eq!(rig.say(id, "What should I pack?"), "Pack light.");
+    let asked = rig.m.log.lock().unwrap().last().unwrap().clone();
+    assert!(asked.contains("They planned a Zanzibar trip."), "the summary goes with the next message");
+    assert_eq!(rig.files_with("Zanzibar"), Vec::<PathBuf>::new(), "none of it is on disk");
+    assert!(!rig.chat_file("guest-ab12.json").exists());
+
+    rig.desk.forget_guest(id);
+    assert!(rig.desk.guest(id).msgs.is_empty() && rig.desk.guest(id).summary.is_empty());
+}
+
+/// Topics by meaning: a group with another name but the same meaning joins the topic there is, every topic and memory
+/// line gets a vector, and with the embedding model gone Tidy up still runs on names.
+#[test]
+fn tidy_up_matches_topics_by_meaning() {
+    let group = |name: &str| json!({ "content": json!({ "topics": [{ "existing": "", "name": name, "project": "Home", "summary": "Vegetable beds", "note": "Beans too", "open": [], "facts": [], "msgIds": ["m1u00000", "m1a00000"] }] }).to_string() });
+    for (tag, near) in [("near", true), ("names", false)] {
+        let rig = Rig::new(&format!("topics-{tag}"), json!({ "memoryRecall": true }), vec![json!({ "content": "Hi." }), group("Vegetable patch")]);
+        let chat = json!([{ "role": "user", "content": "Where do the beans go?", "id": "m1u00000", "at": 1_773_476_760_000_i64 }, { "role": "assistant", "content": "By the fence.", "id": "m1a00000", "at": 1_773_476_761_000_i64 }]);
+        std::fs::write(rig.chat_file("other.json"), chat.to_string()).unwrap();
+        let topics = json!({ "topics": [{ "id": "t1", "name": "Garden", "project": "Home", "summary": "Growing food", "note": "Tomatoes first", "open": [], "spans": [], "pics": [], "pinned": false, "edited": false, "lastSeen": 1_773_476_000_000_i64 }], "cursors": { "main": 4_102_444_800_000_i64 } });
+        std::fs::write(rig.home.data_dir.join("topics.json"), topics.to_string()).unwrap();
+        std::fs::write(rig.cfg()["memoryFile"].as_str().unwrap(), "# Memory\n- The user likes tea (2026-03-01)\n").unwrap();
+        if near {
+            *rig.brain.keeper.embed.lock().unwrap() = Some(Arc::new(|texts: &[String]| Some(texts.iter().map(|t| if t.contains("Garden") || t.contains("Vegetable") { vec![1.0, 0.1] } else { vec![0.0, 1.0] }).collect())));
+        } else {
+            *rig.brain.keeper.embed.lock().unwrap() = Some(Arc::new(|_: &[String]| None));
+        }
+        rig.say("main", "Hello");
+        assert_eq!(rig.post("/api/hk/run", json!({})).body, json!({ "started": true }));
+        let until = Instant::now() + Duration::from_secs(30);
+        while rig.rx.recv_timeout(Duration::from_millis(50)).map(|e| e["type"] != "tidy-done").unwrap_or(true) {
+            assert!(Instant::now() < until, "{tag}: Tidy up ends");
+        }
+        let kept = read(&rig.home.data_dir.join("topics.json"));
+        let list = kept["topics"].as_array().unwrap();
+        if near {
+            assert_eq!(list.len(), 1, "the same meaning is the same topic: {kept}");
+            assert_eq!((&list[0]["id"], &list[0]["note"]), (&json!("t1"), &json!("Beans too")));
+            assert!(list[0]["vec"].is_array(), "{kept}");
+        } else {
+            assert_eq!(list.len(), 2, "with no embedding model only names count: {kept}");
+        }
+    }
 }
