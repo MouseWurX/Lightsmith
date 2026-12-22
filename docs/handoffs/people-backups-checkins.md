@@ -60,6 +60,6 @@ Group 2 of the Dec 22 gap list: Bob parity for Switch user, removing a person, b
 
 ## Full check (Dec 22)
 
-`cargo build` and `cargo test --release --locked --workspace --no-fail-fast` in the cloud on Linux: 1,819 tests passed and
-the parity test failed on wording alone (Lightsmith's own words for backup parts and three refusals). Those are now in the
-ignore list of `brain/tests/cases.json`, and the parity test passes. Windows and Mac have not been built yet.
+After the merges and the passcode reset: `cargo build` and `cargo test --release --locked --workspace --no-fail-fast` in the
+cloud on Linux, with link-time optimization off to save time: 2,035 tests passed, none failed. Windows and Mac have not been
+built yet; only `term/src/hush.rs` was type-checked for Windows.
