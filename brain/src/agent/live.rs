@@ -2494,22 +2494,14 @@ fn download_ready(job: &mut Job, dl: &[(String, String)]) -> bool {
 /// POST /api/setup/answer { id, yes } (server.js, brain-setup-offers.js answerSetup): a Set it up card pressed (the
 /// phone's too: the card's id is the permission). Not now: { ok, done: "none" }. Switch it on: the setting saved (a
 /// Hand through the Hands settings, with the hands event), the job carries on, settings-changed. Web search shows its
-/// privacy card first (428) until the press comes again with x-bob-privacy-ok: web-search. A card that downloads or
-/// equips a model answers 501 by name before it is taken (the shop's equip plan and a job waiting for its download
-/// are not ported).
+/// privacy card first (428) until the press comes again with x-bob-privacy-ok: web-search. A card for a model or an
+/// engine downloads it or puts it in its slot (setup_plan).
 pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
     let body = c.body.clone().unwrap_or(Value::Null);
     let id = body.get("id").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default();
     let yes = body.get("yes") == Some(&Value::Bool(true));
     let desk = b.desk();
     let peek = desk.offer(&id);
-    // A download this port can't make yet (an engine, a pull through Ollama...) answers 501 before the card is taken.
-    if let Some(plan) = peek.as_ref().filter(|o| yes && o.sw.is_none()).and_then(|o| o.plan.as_ref()).filter(|p| p.get("kind").and_then(Value::as_str) != Some("equip")) {
-        let ids: Vec<String> = js::concat_list(plan.get("ids")).iter().map(|x| js::string(Some(x))).collect();
-        if let Some(why) = b.shop().refused(&ids) {
-            return Reply::err(501, &format!("not ported yet: {why}"));
-        }
-    }
     let mut s = crate::config::Settings::open(&b.home, &b.machine);
     if yes && peek.as_ref().and_then(|o| o.sw.as_deref()) == Some("web") {
         if let Some(stop) = crate::settings_write::privacy_gate(&json!({ "webSearch": true }), &s.cfg, &c.privacy_ok) {
@@ -2614,7 +2606,7 @@ fn setup_plan(b: &crate::Brain, desk: &Desk, cfg: &Value, plan: &Value, job: Opt
     if ids.is_empty() {
         ids.push("undefined".into()); // shop.download(plan.ids[0]) with nothing named
     }
-    if let Err((_, why)) = shop.download(&ids) {
+    if let Err(why) = shop.download(&ids) {
         return Reply::ok(json!({ "ok": false, "why": why }));
     }
     if let Some(job) = job {

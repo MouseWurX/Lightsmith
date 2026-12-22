@@ -61,6 +61,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [chat-memory-routes.md](docs/handoffs/chat-memory-routes.md): chat and memory write routes in the Rust brain (slice 9).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
 - [email-calendar.md](docs/handoffs/email-calendar.md): Read email, Organize email and Read calendar in the Rust brain.
+- [downloads-setup.md](docs/handoffs/downloads-setup.md): engine and model downloads, models found on the drives, the Programs tab.
 - [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
 - [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).

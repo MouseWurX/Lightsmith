@@ -80,6 +80,7 @@ pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
 pub mod maestro;
+pub mod model_find;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_cut;
@@ -514,7 +515,8 @@ impl Brain {
     }
 
     /// Starts the background work of the groups bob-core runs (off by default: nothing starts unless its group is
-    /// named): the routines' minute look ("routines-run") and the engine keeper ("engine-keeper").
+    /// named): the routines' minute look ("routines-run"), the engine keeper ("engine-keeper") and the model
+    /// shop's start ("model-writes").
     pub fn start_groups(&self, groups: &[String]) {
         *self.groups.lock().unwrap() = groups.to_vec();
         let on = |g: &str| groups.iter().any(|x| x == g);
@@ -523,6 +525,9 @@ impl Brain {
         }
         if on("engine-keeper") {
             engine_keeper::start(self);
+        }
+        if on("model-writes") {
+            models::start(self);
         }
         if on("harness") {
             harness_routes::start(self);
@@ -1107,6 +1112,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
+    Route { group: "model-writes", method: "POST", path: "/api/models/find-on-drives", handle: model_find::post },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-find", handle: catalog_pages::find },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/look", handle: catalog_pages::added },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/add", handle: catalog_pages::added },

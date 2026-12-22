@@ -298,8 +298,13 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
   locked secrets) goes in the Authorization header to https://huggingface.co only, redirects followed by hand (at most
   8, each hop checked), and a 401 or 403 with the key sent says to accept the model's terms. ACE-Step's checkpoints go
   into its own folder at their repo paths (ModelShop.dest), and its half-finished cache is tidied after. A brain that
-  comes only through Ollama while Ollama isn't the engine goes on the list and fails there with Node's words. Only a
-  download into a folder other than ACE-Step's still answers 501 (none in the catalogue).
+  comes only through Ollama while Ollama isn't the engine goes on the list and fails there with Node's words.
+  Nothing on the download route answers 501 any more: a refusal is a 409 with its reason, and an entry with "notYet"
+  is refused with that reason before anything goes on the list.
+- Models already on the drives (model_find.rs, Bob's model-find.js of Dec 14, newer than the recorded answers): POST
+  /api/models/find-on-drives, and once by itself after the first start ("findModelsAtStart": false in config.json
+  turns that off). At start the shop also carries on with waiting downloads (Node leaves them waiting), rescans the
+  model folders and checks for a newer model list once a day.
 - Maestro's models are asked over plain HTTP on this computer only (maestro.url in config.json; settings.json never
   keeps it) while Maestro is switched on, with a connect timeout and a five-second wait for each read (Node allows
   five seconds in all); a Maestro pick is checked against them. Chatterbox is picked once the voice workshop has it.
@@ -411,8 +416,7 @@ ask me again."), plans the slots, puts the downloads on the list and the job wai
 answering { ok, done: "download", names, size }; a download the shop refuses answers ok: false with its reason, as
 Node's catch does. "Not now" and "switched on <key> (your click)" go in the logbook. Tested in tests/downloads.rs
 (a card added to the desk, downloads from the fake Hugging Face) and live.rs's unit tests (the job waiting, then
-interrupted). Not ported (501 by name, before the card is taken): a card whose download includes a brain that is
-still answered 501 (above); engines go on the list as Node puts them there. The
+interrupted). Engines go on the list as Node puts them there. The
 folder card (offerFolder) is never shown by the Rust agent.
 
 ### Write routes still Node's (inventory)
@@ -499,8 +503,6 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download of a brain behind a Hugging Face account | reading HF_TOKEN from the locked secrets (signedFetch). Model downloads, Ollama pulls, every engine (with Bob's own installers and the set-ups after a download), the equip plan and thenJob are ported (shop.rs, engine_install.rs, workshop.rs, live.rs) |
-| POST /api/setup/answer with such a brain to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
 

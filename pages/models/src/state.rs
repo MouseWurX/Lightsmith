@@ -75,6 +75,8 @@ pub struct Model {
     pub own: bool,
     pub own_file: String,
     pub can_download: bool,
+    /// Why it is listed but can't be downloaded yet ("notYet"), or empty.
+    pub not_yet: String,
     /// Why a download needs a Hugging Face sign-in first, when it does.
     pub sign_in: Option<String>,
     /// Roles the catalog offers it for (brain job ids).
@@ -105,6 +107,7 @@ impl Model {
             have,
             own: m.get("own").and_then(Value::as_bool).unwrap_or(false) || !s(m, "ownFile").is_empty(),
             own_file: s(m, "ownFile").into(),
+            not_yet: s(m, "notYet").into(),
             can_download: st.get("canDownload").and_then(Value::as_bool).unwrap_or(false),
             sign_in,
             jobs: strs(m, "jobs"),
@@ -277,6 +280,102 @@ pub fn read_roles(r: &Value) -> Vec<Role> {
     out
 }
 
+/// One program models run on, from "engines" in GET /api/models.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Program {
+    pub id: String,
+    pub name: String,
+    pub what: String,
+    pub size_gb: f32,
+    pub installed: bool,
+    /// The installed version, or empty when it isn't recorded.
+    pub version: String,
+    /// The version kept from before the last update, for Go back.
+    pub previous: String,
+    /// Why it can't run on this computer, when it can't.
+    pub unavailable: Option<String>,
+    /// Lightsmith installed it in its own folder, so Remove deletes only that.
+    pub own: bool,
+    /// Newer builds can replace it and go back.
+    pub can_swap: bool,
+    /// Files an update still lacks; the old version stays in use until they are here.
+    pub missing: String,
+    /// Which version is not fetched again by itself, and why; or empty.
+    pub held: String,
+}
+
+/// The page's own name and sentence for a program, by its id.
+fn program_words(id: &str) -> Option<(&'static str, &'static str)> {
+    Some(match id {
+        "llamacpp" => ("llama.cpp", "Runs language models. Lamplight is built on it."),
+        "brainengine" => ("Lamplight", "Runs language models. The default engine where it has a build."),
+        "sdcpp" => ("stable-diffusion.cpp", "Creates and edits images and short video clips."),
+        "whispercpp" => ("whisper.cpp", "Turns speech into text on the processor."),
+        "piper" => ("Piper", "Reads replies aloud on the processor."),
+        "audio" => ("Audio tools", "Creates music (ACE-Step 1.5) and sound effects (AudioLDM 2). Uses its own Python."),
+        "model3d" => ("3D workshop", "Turns a picture into a textured 3D model (TRELLIS.2). Needs an NVIDIA graphics card. The nvdiffrast part is for non-commercial use, and DINOv3 comes under Meta's own licence."),
+        "kokoro" => ("Kokoro voices", "Reads replies aloud with natural-sounding voices, on the processor."),
+        "chatterbox" => ("Chatterbox voice", "Reads replies aloud and can copy a voice from a short recording. Uses the graphics card."),
+        "uv" => ("uv", "Starts connected apps (MCP) that come as Python packages."),
+        "ffmpeg" => ("FFmpeg", "Converts sound, video and WebP pictures."),
+        "libreoffice" => ("LibreOffice", "Converts and edits documents, spreadsheets and slides."),
+        "openscad" => ("OpenSCAD", "Creates exact 3D parts as STL files."),
+        _ => return None,
+    })
+}
+
+impl Program {
+    pub fn read(e: &Value) -> Self {
+        let id = s(e, "id");
+        let (name, what) = program_words(id).unwrap_or((s(e, "name"), ""));
+        Program {
+            id: id.into(),
+            name: name.into(),
+            what: what.into(),
+            size_gb: f(e, "sizeGB"),
+            installed: e["installed"] == json!(true),
+            version: s(e, "version").into(),
+            previous: s(e, "previous").into(),
+            unavailable: (e["available"] == json!(false)).then(|| "Not available on this computer.".to_string()),
+            own: e["own"] == json!(true) && e["bundled"] != json!(true),
+            can_swap: e["canSwap"] == json!(true),
+            missing: s(&e["incomplete"], "what").into(),
+            held: if e["blocked"].is_object() {
+                let v = Some(s(&e["blocked"], "version")).filter(|v| !v.is_empty()).unwrap_or("The last version");
+                if e["blocked"]["windows"] == json!(true) { format!("Windows blocked {v}, so it is not installed again automatically.") } else { format!("{v} was replaced by an earlier version, so it is not installed again automatically.") }
+            } else { String::new() },
+        }
+    }
+
+    /// The lines under its name.
+    pub fn lines(&self) -> Vec<String> {
+        let mut facts: Vec<String> = Vec::new();
+        if self.installed { if !self.version.is_empty() { facts.push(format!("Version {}", self.version)); } }
+        else if self.size_gb > 0.0 { facts.push(format!("About {}", gb(self.size_gb))); }
+        if !self.previous.is_empty() { facts.push(format!("Previous version kept: {}", self.previous)); }
+        let mut l = vec![self.what.clone(), facts.join(" · ")];
+        if let Some(w) = &self.unavailable { l.push(w.clone()); }
+        if !self.missing.is_empty() { l.push(format!("An update is waiting for {}. The current version stays in use until then.", self.missing)); }
+        l.push(self.held.clone());
+        l.retain(|x| !x.is_empty());
+        l
+    }
+}
+
+/// What a program's button sends: install the tested version, get the newest, finish an update that lacks files, go
+/// back to the version before, or remove it.
+pub fn program_call(what: &str, id: &str) -> Option<Call> {
+    let get = |suffix: &str| Some(("/api/models/download", json!({ "ids": [format!("engine:{id}{suffix}")] })));
+    match what {
+        "install" => get(""),
+        "update" => get("@newest"),
+        "finish" => get("@missing"),
+        "back" => Some(("/api/engines/back", json!({ "id": id }))),
+        "uninstall" => Some(("/api/engines/remove", json!({ "id": id }))),
+        _ => None,
+    }
+}
+
 /// Everything GET /api/models says, read once per answer.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Catalog {
@@ -287,6 +386,10 @@ pub struct Catalog {
     pub active: Vec<(String, String)>,
     /// The catalog's date ("2026-12-31").
     pub updated: String,
+    /// The programs models run on (engines, voices, converters).
+    pub programs: Vec<Program>,
+    /// What the last search of the drives found, in words; empty before the first.
+    pub drives: String,
     /// Catalog entries left out because a file comes from an uploader we never download from.
     pub blocked: usize,
 }
@@ -308,10 +411,16 @@ impl Catalog {
             c.active = o.iter().filter_map(|(k, v)| v.as_str().filter(|s| !s.is_empty()).map(|s| (k.clone(), s.to_string()))).collect();
         }
         c.updated = s(v, "updated").into();
+        c.programs = v.get("engines").and_then(Value::as_array).into_iter().flatten().map(Program::read).collect();
+        c.drives = s(v, "drivesText").into();
         c
     }
 
     pub fn model(&self, id: &str) -> Option<&Model> { self.models.iter().find(|m| m.id == id) }
+    /// The open download of a program, whichever version it fetches.
+    pub fn program_download(&self, id: &str) -> Option<&Download> {
+        self.downloads.iter().find(|d| d.open() && d.id.strip_prefix("engine:").is_some_and(|e| e.split('@').next() == Some(id)))
+    }
     pub fn download(&self, id: &str) -> Option<&Download> { self.downloads.iter().find(|d| d.id == id && d.open()) }
     pub fn open_downloads(&self) -> Vec<&Download> { self.downloads.iter().filter(|d| d.open()).collect() }
     /// Models here (installed or partly), your own files after the catalog's.

@@ -448,36 +448,24 @@ impl Shop {
         js::trim(&crate::secret_box::saved_key(&data, &b, "HF_TOKEN")).to_string()
     }
 
-    /// Why this port can't download an entry yet, or None.
-    fn not_ported(cfg: &Value, d_kind: &str, entry: Option<&Value>) -> Option<&'static str> {
-        if d_kind == "engine" {
-            return None;
-        }
-        let entry = entry?;
-        let _ = cfg;
-        // Only ACE-Step's checkpoints go into a folder of their own; any other "into" is unknown to this port.
-        if truthy(get(entry, "into")) && st(entry, "into") != "ace-checkpoints" {
-            return Some("a download into an unknown folder");
-        }
-        None
-    }
-
-    /// ModelShop.describe: what goes on the list for an id, or why it can't (409), or that Rust can't yet (501).
-    fn describe(&self, cfg: &Value, id: &str) -> Result<Value, (u16, String)> {
+    /// ModelShop.describe: what goes on the list for an id, or why it can't.
+    fn describe(&self, cfg: &Value, id: &str) -> Result<Value, String> {
         if let Some(eid) = id.strip_prefix("engine:") {
             let eid = eid.strip_suffix("@newest").or_else(|| eid.strip_suffix("@missing")).unwrap_or(eid);
             let Some(e) = crate::setup::engines_for(&self.inner.machine).into_iter().find(|e| e["id"] == *eid) else {
-                return Err((409, "No such engine.".into()));
+                return Err("No such engine.".into());
             };
             return Ok(json!({ "id": id, "name": e["name"], "kind": "engine" }));
         }
-        let entry = Shop::entry(cfg, id).ok_or((409, "No such model in the catalog.".to_string()))?;
+        let entry = Shop::entry(cfg, id).ok_or("No such model in the catalog.")?;
         let blocked = models::gated_block(cfg, &self.inner.machine, &entry);
         if !blocked.is_empty() {
-            return Err((409, blocked));
+            return Err(blocked);
         }
-        if let Some(why) = Shop::not_ported(cfg, "model", Some(&entry)) {
-            return Err((501, format!("not ported yet: {why}")));
+        // An entry listed before its files are published (Bob's Our Models).
+        let not_yet = st(&entry, "notYet");
+        if !not_yet.is_empty() {
+            return Err(format!("{} isn't available to download yet. {not_yet}", st(&entry, "name")));
         }
         let via = via_ollama(cfg, &entry);
         Ok(json!({ "id": id, "name": entry["name"], "kind": "model", "total": js::num((js::number(get(&entry, "sizeGB")) * 1e9).round()), "viaOllama": via }))
@@ -485,7 +473,7 @@ impl Shop {
 
     /// ModelShop.download: put downloads on the list (the user already confirmed each one) and start what may start.
     /// The first one's progress, or its line on the list while it waits.
-    pub fn download(&self, ids: &[String]) -> Result<Value, (u16, String)> {
+    pub fn download(&self, ids: &[String]) -> Result<Value, String> {
         let cfg = self.cfg();
         let mut items = Vec::new();
         for id in ids {
@@ -571,9 +559,9 @@ impl Shop {
                 i += 1;
                 continue;
             }
-            // Downloads Lightsmith can't make yet stay on the list, waiting (Ollama pulls...).
+            // A model that left the catalog stays on the list, waiting.
             let entry = Shop::entry(&cfg, &id);
-            if entry.is_none() || Shop::not_ported(&cfg, &st(d, "kind"), entry.as_ref()).is_some() {
+            if entry.is_none() {
                 i += 1;
                 continue;
             }
@@ -915,7 +903,7 @@ impl Shop {
             }
             p["done"] = json!(0);
         }
-        let mut found = scan_held(cfg);
+        let mut added: Vec<Value> = Vec::new();
         for (i, (f, size, sha)) in heads.iter().enumerate() {
             let name = models::save_name_of(f);
             let url = st(f, "url");
@@ -1067,13 +1055,19 @@ impl Shop {
             std::fs::rename(&part, &fin).map_err(|e| e.to_string())?;
             record_brain_file(cfg, &fin, got, &digest);
             a.pubv.lock().unwrap()["done"] = json!(base + got);
-            if let Some(files) = found.get_mut("files").and_then(Value::as_array_mut).filter(|_| !truthy(get(entry, "into"))) {
-                files.push(json!({ "path": js::ps(&fin), "name": name, "size": got, "kind": entry["category"], "owner": "Bob" }));
+            if !truthy(get(entry, "into")) {
+                added.push(json!({ "path": js::ps(&fin), "name": name, "size": got, "kind": entry["category"], "owner": "Bob" }));
             }
         }
         // 1.5.37: ACE-Step's own half-finished download (left before the files were fetched here) is only clutter now.
         if st(entry, "into") == "ace-checkpoints" {
             let _ = std::fs::remove_dir_all(crate::agent::making::ace_models_dir(cfg).join(".cache").join("huggingface"));
+        }
+        // Added to the scan as it is now: another may have run while this downloaded.
+        let mut found = scan_held(cfg);
+        if let Some(files) = found.get_mut("files").and_then(Value::as_array_mut) {
+            files.retain(|f| !added.iter().any(|a| a["path"] == f["path"]));
+            files.append(&mut added);
         }
         let _ = std::fs::write(Path::new(&js::string(get(cfg, "dataDir"))).join("model-scan.json"), crate::saving::spaced(&found, 1));
         Ok(Round::Done)
@@ -1314,15 +1308,10 @@ impl Shop {
     }
 
     /// ModelShop.resume: back in line, and started when its turn comes.
-    pub fn resume(&self, id: &str) -> Result<bool, String> {
-        let cfg = self.cfg();
+    pub fn resume(&self, id: &str) -> bool {
         {
             let mut s = self.inner.st.lock().unwrap();
-            let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "paused" | "failed")) else { return Ok(false) };
-            let why = if st(d, "kind") == "engine" { None } else { Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) };
-            if let Some(why) = why {
-                return Err(why.to_string());
-            }
+            let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "paused" | "failed")) else { return false };
             d["state"] = json!("queued");
             d["error"] = config::undef();
             d["note"] = config::undef();
@@ -1331,7 +1320,7 @@ impl Shop {
             self.save(&s);
         }
         self.pump();
-        Ok(true)
+        true
     }
 
     /// ModelShop.cancel: one (its half-done files deleted), or everything not finished when no id is given.
@@ -1409,15 +1398,6 @@ impl Shop {
         s.dl.retain(|d| !matches!(st(d, "state").as_str(), "done" | "cancelled"));
         self.save(&s);
         true
-    }
-
-    /// The 501 a download of these ids would answer (describe's not-ported reasons), before anything changes.
-    pub fn refused(&self, ids: &[String]) -> Option<String> {
-        let cfg = self.cfg();
-        ids.iter().find_map(|id| match self.describe(&cfg, id) {
-            Err((501, why)) => Some(why),
-            _ => None,
-        })
     }
 
     /// One entry of the download list by its id (shop.dl.find), as it is now.

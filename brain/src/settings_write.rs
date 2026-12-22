@@ -650,11 +650,14 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             None => put(&mut out, "engineUpdates", Out::View),
         }
     }
-    // ModelShop.pumpDownloads: a second download may start now; Lightsmith's downloads read it as they go.
+    // ModelShop.pumpDownloads: a second download may start now.
     if js_obj(b, "downloads") {
         let mut d = js::spread(get(&s.cfg, "downloads"));
         d.extend(js::spread(get(b, "downloads")));
         s.save(&json!({ "downloads": Value::Object(d) }))?;
+        if let Some(shop) = brain.shop.get() {
+            shop.pump();
+        }
         put(&mut out, "downloads", Out::Value(get(&s.cfg, "downloads").cloned().unwrap_or(Value::Null)));
     }
     if is_str(b, "language") {

@@ -6307,6 +6307,1050 @@
           "sha256": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3"
         }
       ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "family": "Qwen",
+      "category": "coding",
+      "jobs": [
+        "tinker",
+        "bob",
+        "reviewer",
+        "deep",
+        "office",
+        "eyes",
+        "ledger",
+        "scout"
+      ],
+      "name": "Qwen 4 35B-A3B",
+      "published": "2026-12-03",
+      "what": "Qwen's newest all-rounder and coder: sees pictures, thinks before it answers (or not, when asked), and can keep up to 1M in mind. Only 3B of it works at a time, and its big word table (11.5 GB) stays on the drive and is read as needed, so it runs on a 16 GB card with part of it in RAM. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 37.1,
+      "vramGB": 16,
+      "params": 35,
+      "activeParams": 3,
+      "experts": true,
+      "thinks": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "files": [
+        {
+          "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 24719106144,
+          "sha256": "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8"
+        },
+        {
+          "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        },
+        {
+          "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3/mmproj-F16.gguf",
+          "role": "mmproj",
+          "saveAs": "Qwen4-35B-A3B-mmproj-F16.gguf",
+          "verify": true,
+          "bytes": 899283200,
+          "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6"
+        }
+      ],
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      }
+    },
+    {
+      "id": "bobert-101bob-iq2-xxs",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bobert 101Bob IQ2_XXS",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 80% of its experts removed (REAP80), no training after the cut.",
+      "sizeGB": 56.75,
+      "vramGB": 58,
+      "params": 101,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bobert 101Bob",
+        "quant": "IQ2_XXS"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-IQ2_XXS-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44832484224,
+          "sha256": "7c383fd20174095c3feadb488ded8777580818eb5b4f747095a848ca5fbfdc54"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-IQ2_XXS-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 11913920736,
+          "sha256": "8c691d8e0c73cd51ef4f427ff2a04ad844abc0776c8a10a26b2b23db1a21d5f5"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bobert-101bob-iq2-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bobert 101Bob IQ2_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 80% of its experts removed (REAP80), no training after the cut.",
+      "sizeGB": 61.0,
+      "vramGB": 62,
+      "params": 101,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bobert 101Bob",
+        "quant": "IQ2_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-IQ2_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44826237952,
+          "sha256": "c9deb31e4fc346922bf8a4716f930f0a0daba28179dca0586b30cb905c1719b3"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-IQ2_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 16175711328,
+          "sha256": "4ae22c9970ea4eb0e031013b5addce2e0254266220b47b056b4bb173803be75b"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bobert-101bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bobert 101Bob Q3_K_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 80% of its experts removed (REAP80), no training after the cut.",
+      "sizeGB": 81.65,
+      "vramGB": 83,
+      "params": 101,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bobert 101Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-Q3_K_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44914172800,
+          "sha256": "a1600058efcbfaf2b64f7116d06ec7d024c9e0f753a9b6a5ba8b98e5dcdaef1e"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bobert-101Bob-A6B-Flash-Next-REAP80-GGUF/resolve/3c1898f84b655237237a5664149d9e6c3d86e15f/Bobert-101Bob-A6B-Flash-Next-REAP80-Q3_K_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 36733029600,
+          "sha256": "969c063c6b7c6e337d5c588790b7056160ee81eff3173848de12ef691b346171"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-89bob-iq2-xxs",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 89Bob IQ2_XXS",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 70% of its experts removed (REAP70), no training after the cut.",
+      "sizeGB": 53.53,
+      "vramGB": 55,
+      "params": 89,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 89Bob",
+        "quant": "IQ2_XXS"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ2_XXS-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 45007621632,
+          "sha256": "854af33fb6e7dbf5f881ec910c988789b6ed690c21b27d259a3d63407d3de046"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ2_XXS-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 8517607008,
+          "sha256": "a3bee9a6123c5bb7f701347911e19fd4725ed322f67c3a0bc80a20142509d47c"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-89bob-iq2-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 89Bob IQ2_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 70% of its experts removed (REAP70), no training after the cut.",
+      "sizeGB": 57.28,
+      "vramGB": 58,
+      "params": 89,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 89Bob",
+        "quant": "IQ2_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ2_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44946192512,
+          "sha256": "aed2fe0f171b8b0dcbfaffb13fb6c11636a84fdab5674ec31eb7d544fb57e543"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ2_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 12333230048,
+          "sha256": "37bd47ac064aa45fb31c6c97576d06e7f76aa5ce3054e0691b56daabda3e1894"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-89bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 89Bob Q3_K_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 70% of its experts removed (REAP70), no training after the cut.",
+      "sizeGB": 75.4,
+      "vramGB": 76,
+      "params": 89,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 89Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-Q3_K_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44983363392,
+          "sha256": "fad8e1656b9164d74ff93f80efa028f42dd0d49439baafdf0bd1fa2bd2b249ec"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-Q3_K_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 30418893088,
+          "sha256": "591239b1f77be99f2bee8cc301b934402855b8dba623adb685d3d1fc697e2a4a"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-89bob-iq4-xs",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 89Bob IQ4_XS",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 70% of its experts removed (REAP70), no training after the cut.",
+      "sizeGB": 77.85,
+      "vramGB": 79,
+      "params": 89,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 89Bob",
+        "quant": "IQ4_XS"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ4_XS-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44770046368,
+          "sha256": "c83ac7550cd45331fa0761fd4911210525289f549ed81419b914502592f8f2a7"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-IQ4_XS-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 33075241152,
+          "sha256": "cfd488f16fb6fbca9e53bae50af1899227fb253659fb6d96152d1177161e4673"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-89bob-q4-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 89Bob Q4_K_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 70% of its experts removed (REAP70), no training after the cut.",
+      "sizeGB": 95.01,
+      "vramGB": 96,
+      "params": 89,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 89Bob",
+        "quant": "Q4_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-Q4_K_M-00001-of-00003.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44925202336,
+          "sha256": "8a1b7c5b28b874a4054f2eaf2fdf831e83deacb77bb087bd12c6dc1a958fa63c"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-Q4_K_M-00002-of-00003.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 44753340288,
+          "sha256": "783bdd4372fa6ac39dbccbbd47614f46bf2a85cb3ba60ae798d6d98d2676e5e8"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Riker-89Bob-A6B-Flash-Next-REAP70-GGUF/resolve/440db37113e8602c5c94b3734ace4a12b51695e6/Riker-89Bob-A6B-Flash-Next-REAP70-Q4_K_M-00003-of-00003.gguf",
+          "role": "gguf-part-3",
+          "verify": true,
+          "bytes": 5332159392,
+          "sha256": "0ffd9fed365c7560b1e7f9cc98fcc1a6cd0aadaf4a31aef126a85041fa99a5d1"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-77bob-iq2-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 77Bob IQ2_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 60% of its experts removed (REAP60), no training after the cut.",
+      "sizeGB": 53.56,
+      "vramGB": 55,
+      "params": 77,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 77Bob",
+        "quant": "IQ2_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-IQ2_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44880438976,
+          "sha256": "11a7c64bb419d83fc842ee38bf34a402403cb21aed78a6f2a01d14402f0f0c18"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-IQ2_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 8676456864,
+          "sha256": "3796014474361aa20430094bac2d78b7d0d81fc0edf4c1c14afd1855c51e1eb7"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-77bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 77Bob Q3_K_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 60% of its experts removed (REAP60), no training after the cut.",
+      "sizeGB": 69.16,
+      "vramGB": 70,
+      "params": 77,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 77Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-Q3_K_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44883093280,
+          "sha256": "f1af29f2436deb041d25af93ba9d8bb8f1d921eb18c0f5477f32c285b21c65e5"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-Q3_K_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 24274217248,
+          "sha256": "8a1a5e4a1a328c76e68122cc185848145d046d86838764046b6db144bbe6480a"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-77bob-iq4-xs",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 77Bob IQ4_XS",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 60% of its experts removed (REAP60), no training after the cut.",
+      "sizeGB": 71.3,
+      "vramGB": 72,
+      "params": 77,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 77Bob",
+        "quant": "IQ4_XS"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-IQ4_XS-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 45009301440,
+          "sha256": "24761a547a7e32fac9e6e4b8a68efe11adb523625bfe5bfedee0f542487ad441"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-IQ4_XS-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 26293363360,
+          "sha256": "dfe5b4672f4ba8b9fb83a9c58addbed974a198a72fedaf89408fc9598812ab56"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-77bob-q4-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 77Bob Q4_K_M",
+      "published": "2026-11-24",
+      "what": "Qwen3.8 Flash-Next with 60% of its experts removed (REAP60), no training after the cut.",
+      "sizeGB": 86.96,
+      "vramGB": 88,
+      "params": 77,
+      "activeParams": 6,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 77Bob",
+        "quant": "Q4_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.8 Flash-Next",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-Q4_K_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 44991876576,
+          "sha256": "a5af6cf8cb9a9ac903ffe6cace85e0fd369aaad95aaa6a32475a6dd379843f9c"
+        },
+        {
+          "url": "https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/resolve/4a0c7080a8e30391281e99a25422672a7c26c4e0/Bill-77Bob-A6B-Flash-Next-REAP60-Q4_K_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 41972151424,
+          "sha256": "7e49298018162200483ed88c83b9a5ae8a245c2c2396447d6f45f67332e45391"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bobert-35bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bobert 35Bob Q3_K_M",
+      "published": "2026-11-09",
+      "what": "The whole Qwen3.6 35B-A3B, trained on our tool lessons.",
+      "sizeGB": 16.76,
+      "vramGB": 18,
+      "params": 35,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bobert 35Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/35Bob-Bobert/resolve/7dd5307168afc157098b9b589316e773dc78048f/35Bob-Q3_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 16764764256,
+          "sha256": "5ab29e67f4f463cc9ef9cf791ab68850fcb45d503831adb4d6063d49007d8377"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bobert-35bob-q4-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bobert 35Bob Q4_K_M",
+      "published": "2026-11-09",
+      "what": "The whole Qwen3.6 35B-A3B, trained on our tool lessons.",
+      "sizeGB": 21.17,
+      "vramGB": 22,
+      "params": 35,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bobert 35Bob",
+        "quant": "Q4_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/35Bob-Bobert/resolve/7dd5307168afc157098b9b589316e773dc78048f/35Bob-Q4_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 21166757984,
+          "sha256": "c4b2f9f4266d37349e92b66f86a9a7a1403affdf259c784bf5a08dcf71c16c94"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-28bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 28Bob Q3_K_M",
+      "published": "2026-11-08",
+      "what": "Qwen3.6 35B-A3B cut to 28B and healed with our lessons.",
+      "sizeGB": 13.87,
+      "vramGB": 15,
+      "params": 28,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 28Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/28Bob-Riker/resolve/5a46bf8d91c56ff1e1541f87934c3624c7e4120a/28Bob-Q3_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 13873840224,
+          "sha256": "d3b65bbc3ae8529f721675350b2f2a6e12e3205269345eaf6066d3e535684267"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "riker-28bob-q4-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Riker 28Bob Q4_K_M",
+      "published": "2026-11-08",
+      "what": "Qwen3.6 35B-A3B cut to 28B and healed with our lessons.",
+      "sizeGB": 17.49,
+      "vramGB": 18,
+      "params": 28,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Riker 28Bob",
+        "quant": "Q4_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/28Bob-Riker/resolve/5a46bf8d91c56ff1e1541f87934c3624c7e4120a/28Bob-Q4_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 17494120544,
+          "sha256": "c96ae59c62b6e1802788d07e2d3e2edb540b3a765dd71689d92a1b546e4439e7"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-20bob-q3-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 20Bob Q3_K_M",
+      "published": "2026-11-11",
+      "what": "Bobert 35Bob cut to 20B and healed with our lessons.",
+      "sizeGB": 10.02,
+      "vramGB": 11,
+      "params": 20,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 20Bob",
+        "quant": "Q3_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/20Bob-Bill/resolve/7736cfb3706c7ba29b882fe5a37915f5e44fbaec/20Bob-Q3_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 10019274848,
+          "sha256": "820164810123404f7901d450006d67d131b5b6f625a558352ade11c8e35bd6f7"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "bill-20bob-q4-k-m",
+      "family": "MouseWurX",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "deep",
+        "tinker",
+        "reviewer",
+        "office",
+        "scout"
+      ],
+      "name": "Bill 20Bob Q4_K_M",
+      "published": "2026-11-11",
+      "what": "Bobert 35Bob cut to 20B and healed with our lessons.",
+      "sizeGB": 12.6,
+      "vramGB": 14,
+      "params": 20,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "Bill 20Bob",
+        "quant": "Q4_K_M"
+      },
+      "cutFrom": {
+        "name": "Qwen3.6 35B-A3B",
+        "by": "Alibaba"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/20Bob-Bill/resolve/7736cfb3706c7ba29b882fe5a37915f5e44fbaec/20Bob-Q4_K_M.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 12597270624,
+          "sha256": "6343ad6475d3ae15babbbf81ab63bdcab34a15e31ba687d2fd6d76b08ac139eb"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      }
+    },
+    {
+      "id": "wicktrim-4b-heal-wick-2",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": [
+        "bob",
+        "office",
+        "scout"
+      ],
+      "name": "WickTrim 4B HEAL-WICK-2",
+      "published": "2026-12-02",
+      "what": "Qwen3.5 4B with the refusals cut out (Heretic), in our own WickTrim 2-bit quant format (WQH2_M) and healed on its own successful jobs. Answers without refusing, so what it says is on you.",
+      "sizeGB": 1.54,
+      "vramGB": 3,
+      "params": 4,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "ours": {
+        "line": "WickTrim 4B",
+        "quant": "HEAL-WICK-2"
+      },
+      "cutFrom": {
+        "name": "Qwen3.5 4B Heretic",
+        "by": "tvall43, on Alibaba's Qwen3.5 4B"
+      },
+      "community": {
+        "by": "MouseWurX",
+        "base": "Qwen3.5 4B Heretic (tvall43)",
+        "baseBy": "Alibaba",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/MouseWurX/Qwen3.5-4B-heretic-WickTrim-GGUF/resolve/dc1d06c53da8a298d6181cab6f1e7026bc4817e4/HEAL-WICK-2-IQ2_XXS.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 1535528256,
+          "sha256": "e0dfc9c6e6af121dbe691be600da0687703cdfc78f36fee155b36e29b9b6931f"
+        }
+      ],
+      "use": {
+        "models": {
+          "bob": "$model"
+        }
+      },
+      "notYet": "Its files are private on Hugging Face for now; they become downloadable once they are published.",
+      "naughty": true
     }
   ],
   "packs": [
