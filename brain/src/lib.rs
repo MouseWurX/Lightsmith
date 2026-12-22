@@ -76,6 +76,8 @@ pub mod lab;
 pub mod lab_council;
 pub mod lab_fit;
 pub mod lab_fit_heal;
+pub mod lab_rent;
+pub mod lab_rent_run;
 pub mod lab_cut;
 pub mod lab_console;
 pub mod lab_console_relay;
@@ -383,6 +385,8 @@ impl Brain {
             reminders::start_timer(self);
             // server.js: rented machines left running from before are looked for, five seconds after start.
             rental_run::start_timer(&desk);
+            // A rented Lab job that was running when the app closed is watched again.
+            lab_rent_run::pick_up(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
@@ -758,6 +762,9 @@ pub const ROUTES: &[Route] = &[
     // Fit a big model (lab_fit.rs), the same.
     Route { group: "lab-live", method: "GET", path: "/api/lab/fit", handle: lab_fit::get_fit },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/fit/*", handle: lab_fit::post_fit },
+    // Rented jobs (lab_rent.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/rent", handle: lab_rent::get_rent },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/rent/*", handle: lab_rent::post_rent },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/watch/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/plan", handle: lab_best::best_route },

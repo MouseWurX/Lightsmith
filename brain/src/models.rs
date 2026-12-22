@@ -487,7 +487,7 @@ pub(crate) fn status_of(cfg: &Value, m: &Machine, scan: &Value, entry: &Value, o
 }
 
 /// rentAsOf: how a rented machine fetches a brain from Bob's list (Owner/Repo/file.gguf), or ''.
-fn rent_as_of(entry: &Value) -> String {
+pub(crate) fn rent_as_of(entry: &Value) -> String {
     let f = js::concat_list(get(entry, "files")).into_iter().find(|f| st(f, "role") == "gguf");
     let url = f.map(|f| js::string_or_empty(get(&f, "url"))).unwrap_or_default();
     let r = re(r"(?i)^https://huggingface\.co/([\w.-]+/[\w.-]+)/resolve/[0-9a-f]{40}/([^?#]+\.gguf)$");

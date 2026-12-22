@@ -196,11 +196,11 @@ struct Made {
     per_hour: Option<f64>,
 }
 
-fn list_of<'a>(j: &'a Value, key: &str) -> Vec<&'a Value> {
+pub(crate) fn list_of<'a>(j: &'a Value, key: &str) -> Vec<&'a Value> {
     j.as_array().or_else(|| j.get(key).and_then(Value::as_array)).map(|a| a.iter().collect()).unwrap_or_default()
 }
 
-fn hourly(p: &Value) -> Option<f64> {
+pub(crate) fn hourly(p: &Value) -> Option<f64> {
     p.get("cost").and_then(Value::as_f64).or_else(|| p.get("costPerHr").and_then(Value::as_f64))
 }
 
@@ -784,6 +784,11 @@ impl Rentals {
     pub fn machine_cost(&self, d: &Desk, r: &Value) -> f64 {
         let now = d.now();
         self.held.lock().unwrap().runs.iter().find(|x| get(&x.rental, "id") == get(r, "id")).map_or(0.0, |x| x.cost(now))
+    }
+
+    /// A rented Lab job's cost in the spending list (lab_rent_run.rs), so this month's total has it.
+    pub(crate) fn note(&self, d: &Desk, row: Value) {
+        self.write(d, row);
     }
 
     /// One more row in the spending list (rentals-ledger.json, the newest 2000 kept).

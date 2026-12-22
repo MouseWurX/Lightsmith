@@ -552,7 +552,7 @@ pub fn case_for(list: &[Value], id: &str, why: &str, now: f64) -> Option<Value> 
 }
 
 /// my-tests.js saveTest: the case added (the oldest go past 500). How many there are now.
-fn save_test(cfg: &Value, c: &Value) -> usize {
+pub(crate) fn save_test(cfg: &Value, c: &Value) -> usize {
     let data = get(cfg, "dataDir").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(".");
     let f = Path::new(data).join("my-tests.jsonl");
     let old: Vec<Value> = std::fs::read_to_string(&f)

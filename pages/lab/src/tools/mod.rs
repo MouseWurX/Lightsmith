@@ -11,6 +11,7 @@ pub mod parents;
 pub mod forge;
 pub mod senses;
 pub mod console;
+pub mod rent;
 pub mod protocol;
 pub mod steps;
 pub mod evals;
@@ -46,6 +47,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(forge::Forge::default()),
         Box::new(senses::Senses::default()),
         Box::new(console::Console::default()),
+        Box::new(rent::Rent::default()),
         Box::new(protocol::Protocol::default()),
         Box::new(steps::Steps::default()),
         Box::new(evals::Evals::default()),

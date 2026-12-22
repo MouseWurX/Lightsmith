@@ -1785,7 +1785,7 @@ here counts, serves or switches. Node behaviour kept:
   every 0.4 s with a connect timeout until it says ready, Node's codes and words for an old build, a load error, an
   empty start, a death while loading and the load limit; stopped on any failure).
 
-## Bob's Lab tools since Dec 6 (lab_experts.rs, lab_merge.rs, lab_council.rs)
+## Bob's Lab tools since Dec 6 (lab_experts.rs, lab_merge.rs, lab_council.rs, lab_fit.rs, lab_rent.rs)
 
 Newer than the recordings (4ac3ae6), so there are no recorded answers: read from Bob's main and tested on their own.
 
@@ -1798,6 +1798,10 @@ Newer than the recordings (4ac3ae6), so there are no recorded answers: read from
   tests/golden/moe-dequant-ref.json, from Bob). On purpose: a job is a Lab run, not a queue file; Lamplight is required;
   the adapter loads with `--lora` and its strength is written into its file, because `--lora-scaled` takes FILE:SCALE in
   newer builds and splits a Windows path at its colon.
+- lab-rent.js, rent-choices.js and rent-job.mjs are lab_rent.rs and lab_rent_run.rs; the GPU's own scripts are in
+  brain/data/rentjob/. On purpose: the watcher is a thread, picked up again when the app opens, not a Node process; the
+  GPU is told to remove itself at the limit too; one GPU type is asked for unless the user allows the others; free disk
+  space is checked before a download; $10 stays free, not $20; GPUs are named `lightsmith-lab-...`.
 
 ## Running it
 

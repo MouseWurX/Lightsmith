@@ -79,6 +79,8 @@ struct Inner {
     queue_tick: Mutex<()>,
     /// The Forge console (lab_console.rs), made on first use.
     console: std::sync::OnceLock<Arc<crate::lab_console::Console>>,
+    /// The rented jobs being watched (lab_rent_run.rs).
+    rents: crate::lab_rent_run::Rents,
 }
 
 /// The Lab's memory: the run list and the job. Cheap to clone; every clone is the same Lab.
@@ -103,6 +105,11 @@ impl Lab {
 
     fn loaded<'a>(st: &'a mut St, cfg: &Value) -> &'a mut Vec<Value> {
         st.runs.get_or_insert_with(|| crate::lab_view::lab_runs_file(cfg))
+    }
+
+    /// The rented jobs being watched.
+    pub fn rents(&self) -> &crate::lab_rent_run::Rents {
+        &self.inner.rents
     }
 
     /// The run list as held now.
