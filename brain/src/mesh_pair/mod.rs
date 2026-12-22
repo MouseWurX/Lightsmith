@@ -43,7 +43,7 @@ const HELLO_MS: u64 = 2000;
 pub const SCAN_NETS: usize = 2;
 pub const SCAN_AT_ONCE: usize = 64;
 pub const SCAN_HELLO_MS: u64 = 700;
-const OLD_OR_SHUT: &str = "That device won't pair over the home network. If it runs Bob older than 1.5.213, update it first. Otherwise its door is shut: turn on device access and Home network access there, then press Pair again.";
+const OLD_OR_SHUT: &str = "That device won't pair over the home network. If it runs Bob older than 1.5.213, update it first. Otherwise turn on Mesh access and Home network access there (Settings, Mesh), then press Pair again.";
 
 // ---------------------------------------------------------------- sealed pairing
 
@@ -532,7 +532,7 @@ impl Pairing {
             return json!({ "ok": false, "why": "That pairing card is too old now. Press Pair again on the other device." });
         };
         if yes && !h.door_open() {
-            return json!({ "ok": false, "why": "Turn on device access here first (Settings, Devices, Pair a phone)." });
+            return json!({ "ok": false, "why": "Turn on Mesh access here first (Settings, Mesh)." });
         }
         a.state = if yes { "yes" } else { "no" }.into();
         a.at = h.now();
@@ -871,9 +871,9 @@ impl Pairing {
         if let Some(t) = &token {
             body["token"] = t.clone();
         }
-        let (st, j) = self.knock.call(&address, "POST", "/api/pair/ask", Some(&body), 4000).map_err(|_| "No device answered there. Is Lightsmith or Bob open on it, with device access on?".to_string())?;
+        let (st, j) = self.knock.call(&address, "POST", "/api/pair/ask", Some(&body), 4000).map_err(|_| "No device answered there. Is Lightsmith or Bob open on it, with Mesh access on?".to_string())?;
         if st == 403 {
-            return Err(if home { OLD_OR_SHUT.into() } else { "That device's door is shut. Turn on device access there, then press Pair again.".into() });
+            return Err(if home { OLD_OR_SHUT.into() } else { "Mesh access is off on that device. Turn it on there (Settings, Mesh), then press Pair again.".into() });
         }
         if st == 404 {
             return Err("That device is too old to pair. Update it, or add it by hand under Mesh devices.".into());

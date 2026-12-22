@@ -1,5 +1,5 @@
-// The settings panels that are more than a form: Back up or restore, the Health page, Pair a phone and Serverless
-// cloud GPUs. Each is drawn
+// The settings panels that are more than a form: Back up or restore, the Health page, Pair a phone, Pair a computer
+// and Serverless cloud GPUs. Each is drawn
 // as a dialog over the settings window from the brain's answers. Nothing here calls the brain: a panel queues
 // `Request`s in `out`, the settings page makes them and hands each answer back with `answer`.
 use crate::tokens::*;
@@ -508,6 +508,187 @@ impl Phone {
         }
         heading(ui, "On the phone");
         muted(ui, "Android: install Tailscale and sign in with the same account, open the app, add the address above, then enter the passcode. iPhone: in Safari, open the address followed by /phone/, enter the passcode, then Share, Add to Home Screen.");
+        say(ui, self.note.0, &self.note.1);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Pair a computer
+
+/// Pair a computer: your other computers running Lightsmith (or Bob) found over Tailscale and the home network, a pair
+/// by address, the number both screens show, and the pairing asks waiting for a Yes here.
+#[derive(Default)]
+pub struct Devices {
+    /// GET /api/bob-net/find: tailscale, home, bobs (one row per device), offline, door, live, here, homeNet.
+    pub find: Value,
+    /// GET /api/bob-net/pair: pairing (address -> state, code, name, why) and cards (asks waiting here).
+    pub pair: Value,
+    /// An address typed by hand.
+    pub address: String,
+    pub finding: bool,
+    /// A pair view is asked for and its answer isn't back yet.
+    pub asking: bool,
+    /// When the pair view was last asked for (seconds of the window's clock).
+    pub asked_at: f64,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+/// What a found device's row says: its status and the words for it.
+pub fn device_status(r: &Value) -> (Status, &'static str) {
+    if r["paired"] == json!(true) { return (Status::Ok, "Paired"); }
+    if r["bob"] == json!(true) {
+        if r["needsUpdate"] == json!(true) || r["pair"].as_u64().unwrap_or(0) < 1 { return (Status::Warn, "Needs an update"); }
+        if r["door"] == json!(false) { return (Status::Warn, "Mesh access off"); }
+        return (Status::Off, "Ready to pair");
+    }
+    match r["why"].as_str() { Some("door") => (Status::Warn, "Mesh access off"), _ => (Status::Off, "Not running") }
+}
+
+/// What an outgoing pairing says (GET /api/bob-net/pair's entry, or a find row's `pairing`).
+pub fn pairing_line(p: &Value, name: &str) -> (Status, String) {
+    let code = st(p, "code");
+    match p["state"].as_str().unwrap_or("") {
+        "waiting" => (Status::Busy, format!("Check that {name} shows {code}, then press Yes there.")),
+        "paired" | "done" => (Status::Ok, if p["both"] == json!(true) { format!("Paired with {name}, both ways.") } else { format!("Paired with {name}.") }),
+        "no" => (Status::Bad, format!("{name} said no.")),
+        "failed" => (Status::Bad, if st(p, "why").is_empty() { "Pairing failed. Press Pair again.".into() } else { st(p, "why") }),
+        "expired" | "timeout" => (Status::Warn, "Nobody answered in time. Press Pair again.".into()),
+        "" => (Status::Off, String::new()),
+        other => (Status::Off, other.to_string()),
+    }
+}
+
+impl Devices {
+    pub fn open() -> Self { let mut d = Devices::default(); d.find_again(); d.out.push(get("pair", "/api/bob-net/pair")); d.asking = true; d }
+
+    pub fn find_again(&mut self) { self.finding = true; self.out.push(get("find", "/api/bob-net/find")); }
+
+    pub fn pair_with(&mut self, address: &str) {
+        let a = address.trim();
+        if a.is_empty() { self.note = (Status::Warn, "Type the other computer's address first, for example 100.64.0.2:7777.".into()); return; }
+        self.note = (Status::Busy, format!("Asking {a}."));
+        self.out.push(post("start", "/api/bob-net/pair", json!({ "address": a })));
+    }
+
+    pub fn reply(&mut self, id: &str, yes: bool) { self.out.push(post("answer", "/api/bob-net/answer", json!({ "id": id, "yes": yes }))); }
+
+    /// Whether anything is waiting on the other computer or on you, so the view is asked for again.
+    pub fn live(&self) -> bool {
+        let waiting = self.pair["pairing"].as_object().is_some_and(|m| m.values().any(|p| p["state"] == "waiting"));
+        waiting || self.pair["cards"].as_array().is_some_and(|c| !c.is_empty())
+    }
+
+    /// Ask for the pair view again every two seconds while something waits, every ten otherwise (a new ask may come).
+    pub fn tick(&mut self, now: f64) {
+        if self.asking { return; }
+        let every = if self.live() { 2.0 } else { 10.0 };
+        if now - self.asked_at >= every { self.asked_at = now; self.asking = true; self.out.push(get("pair", "/api/bob-net/pair")); }
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        if what == "pair" { self.asking = false; }
+        if what == "find" { self.finding = false; }
+        if let Some(e) = refused(&r) { self.note = (Status::Bad, e); return; }
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        match what {
+            "find" => self.find = body,
+            "pair" => self.pair = body,
+            "start" => {
+                let a = st(&body, "address");
+                if !a.is_empty() { self.pair["pairing"][a.as_str()] = body.clone(); }
+                self.note = (Status::Off, String::new());
+                self.address.clear();
+            }
+            "answer" => {
+                self.note = if body["ok"] == json!(false) { (Status::Bad, st(&body, "why")) } else { (Status::Ok, "Answered.".into()) };
+                self.asking = true;
+                self.out.push(get("pair", "/api/bob-net/pair"));
+            }
+            _ => {}
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        self.tick(now);
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        if dialog(ctx, "devices", "Pair a computer", |ui| self.body(ui)) { self.closed = true; }
+    }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        muted(ui, "Pair this computer with your other computers running Lightsmith. Both need Mesh access on. A four-digit number shows on both screens; press Yes on the other computer only when the numbers match.");
+        let f = self.find.clone();
+        if !f.is_null() && f["here"] == json!(false) {
+            say(ui, Status::Warn, "Mesh access is off here, or this computer is not on Tailscale or a home network. Turn on Mesh access in this section, and start Tailscale or turn on Home network access.");
+        }
+
+        // Asks from other computers, waiting for your answer.
+        let cards = self.pair["cards"].as_array().cloned().unwrap_or_default();
+        let mut reply = None;
+        if !cards.is_empty() {
+            heading(ui, "Waiting for you");
+            for c in &cards {
+                let name = if st(c, "name").is_empty() { st(c, "address") } else { st(c, "name") };
+                ui.label(strong(&format!("{name} wants to pair"), BODY).color(t.text));
+                ui.label(RichText::new(format!("Number: {}", st(c, "number"))).monospace().size(SUBTITLE).color(t.text));
+                muted(ui, &format!("Press Yes only if {name} shows the same number.{}", if c["already"] == json!(true) { " It is already paired; Yes pairs it again with a new passcode." } else { "" }));
+                ui.horizontal(|ui| {
+                    if button(ui, Kind::Primary, None, "Yes, pair").clicked() { reply = Some((st(c, "id"), true)); }
+                    if button(ui, Kind::Ghost, None, "No").clicked() { reply = Some((st(c, "id"), false)); }
+                });
+                ui.add_space(SPACE[1]);
+            }
+        }
+        if let Some((id, yes)) = reply { self.reply(&id, yes); }
+
+        heading(ui, "Found");
+        let rows = f["bobs"].as_array().cloned().unwrap_or_default();
+        let mut pair = None;
+        if self.finding && f.is_null() { muted(ui, "Looking on Tailscale and your home network."); }
+        else if f["tailscale"] == json!(false) && f["home"] == json!(false) { muted(ui, "Tailscale is not running here and Home network access is off, so there is nowhere to look. You can still pair by address below."); }
+        else if rows.is_empty() { muted(ui, "No other computers found. Make sure Lightsmith is open on them with Mesh access on."); }
+        for (i, r) in rows.iter().enumerate() {
+            if i > 0 { divider(ui); }
+            let name = if st(r, "name").is_empty() { st(r, "device") } else { st(r, "name") };
+            let (s, word) = device_status(r);
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width() - 120.0);
+                    ui.horizontal(|ui| { ui.label(strong(&name, BODY).color(t.text)); badge(ui, s, word); });
+                    let via = match r["via"].as_str() { Some("home") => "home network", Some("tailscale") => "Tailscale", _ => "" };
+                    ui.label(RichText::new(if via.is_empty() { st(r, "address") } else { format!("{} over {via}", st(r, "address")) }).size(SMALL).color(t.muted));
+                    let (ps, line) = pairing_line(&r["pairing"], &name);
+                    say(ui, ps, &line);
+                });
+                if r["bob"] == json!(true) && r["paired"] != json!(true) && r["pairing"]["state"] != "waiting" {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if button(ui, Kind::Secondary, None, "Pair").clicked() { pair = Some(st(r, "address")); } });
+                }
+            });
+        }
+        let offline: Vec<&str> = f["offline"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        if !offline.is_empty() { muted(ui, &format!("Offline on Tailscale: {}.", offline.join(", "))); }
+        ui.add_space(SPACE[1]);
+        if button(ui, Kind::Ghost, None, if self.finding { "Looking" } else { "Look again" }).clicked() && !self.finding { self.find_again(); }
+
+        // Pairings started by address, which the list above doesn't show.
+        let shown: Vec<String> = rows.iter().map(|r| st(r, "address")).collect();
+        if let Some(m) = self.pair["pairing"].as_object() {
+            for (a, p) in m.iter().filter(|(a, _)| !shown.contains(a)) {
+                let name = if st(p, "name").is_empty() { a.clone() } else { st(p, "name") };
+                let (ps, line) = pairing_line(p, &name);
+                say(ui, ps, &line);
+            }
+        }
+
+        heading(ui, "Pair by address");
+        muted(ui, "For a computer the list doesn't show: its Tailscale or home network address, with the port.");
+        ui.horizontal(|ui| {
+            ui.add(TextEdit::singleline(&mut self.address).hint_text("100.64.0.2:7777").desired_width(220.0));
+            if button(ui, Kind::Secondary, None, "Pair").clicked() { pair = Some(self.address.clone()); }
+        });
+        if let Some(a) = pair { self.pair_with(&a); }
         say(ui, self.note.0, &self.note.1);
     }
 }
@@ -1187,5 +1368,61 @@ mod library_tests {
         assert_eq!(super::thousands("412880"), "412,880");
         assert_eq!(super::thousands("698"), "698");
         assert_eq!(super::capital("about 310 MB download"), "About 310 MB download");
+    }
+}
+
+#[cfg(test)]
+mod devices_tests {
+    use super::*;
+
+    #[test]
+    fn pairing_asks_for_the_view_and_follows_the_number() {
+        let mut d = Devices::open();
+        let routes: Vec<String> = d.out.drain(..).map(|r| format!("{} {}", r.method, r.route)).collect();
+        assert_eq!(routes, ["GET /api/bob-net/find", "GET /api/bob-net/pair"]);
+        d.answer("pair", Ok((200, json!({ "pairing": {}, "cards": [] }))));
+        d.pair_with("  ");
+        assert!(d.out.is_empty() && d.note.0 == Status::Warn, "an empty address asks for one");
+        d.address = "100.64.0.2:7777".into();
+        d.pair_with(&d.address.clone());
+        assert_eq!(d.out[0].body, json!({ "address": "100.64.0.2:7777" }));
+        d.out.clear();
+        d.answer("start", Ok((200, json!({ "address": "100.64.0.2:7777", "state": "waiting", "code": "4821", "since": 1 }))));
+        assert!(d.address.is_empty() && d.live());
+        assert_eq!(pairing_line(&d.pair["pairing"]["100.64.0.2:7777"], "Den"), (Status::Busy, "Check that Den shows 4821, then press Yes there.".into()));
+        // While it waits the view is asked for every two seconds, never twice at once.
+        d.tick(1.0);
+        assert!(d.out.is_empty());
+        d.tick(2.5);
+        d.tick(3.0);
+        assert_eq!(d.out.len(), 1);
+        d.answer("pair", Ok((200, json!({ "pairing": { "100.64.0.2:7777": { "state": "paired", "code": "4821", "name": "Den", "both": true } }, "cards": [] }))));
+        d.tick(5.0);
+        assert_eq!(d.out.len(), 1, "nothing waits now: every ten seconds");
+        d.tick(12.5);
+        assert_eq!(d.out.len(), 2);
+        assert_eq!(pairing_line(&d.pair["pairing"]["100.64.0.2:7777"], "Den").1, "Paired with Den, both ways.");
+    }
+
+    #[test]
+    fn an_ask_from_another_computer_is_answered_here() {
+        let mut d = Devices::open();
+        d.out.clear();
+        d.answer("pair", Ok((200, json!({ "pairing": {}, "cards": [{ "type": "pair-ask", "id": "a1", "name": "Den", "number": "4821" }] }))));
+        assert!(d.live());
+        d.reply("a1", true);
+        assert_eq!((d.out[0].route.as_str(), d.out[0].body.clone()), ("/api/bob-net/answer", json!({ "id": "a1", "yes": true })));
+        d.out.clear();
+        d.answer("answer", Ok((200, json!({ "ok": false, "why": "That pairing card is too old now." }))));
+        assert_eq!(d.note, (Status::Bad, "That pairing card is too old now.".into()));
+    }
+
+    #[test]
+    fn found_devices_say_where_they_stand() {
+        assert_eq!(device_status(&json!({ "bob": true, "pair": 2, "paired": true })).1, "Paired");
+        assert_eq!(device_status(&json!({ "bob": true, "pair": 2 })).1, "Ready to pair");
+        assert_eq!(device_status(&json!({ "bob": true, "pair": 0 })).1, "Needs an update");
+        assert_eq!(device_status(&json!({ "bob": false, "why": "door" })).1, "Mesh access off");
+        assert_eq!(device_status(&json!({ "bob": false, "why": "quiet" })).1, "Not running");
     }
 }

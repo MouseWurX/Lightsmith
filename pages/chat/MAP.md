@@ -16,6 +16,7 @@ approval cards, the composer, voice, and the chat memory meter with Size. It tal
 | Drawing: chat list, header (title, memory meter, Size, status badge), messages, cards, composer (Attach, Effort, Read aloud, Dictate, Send, Stop) | src/view.rs `show`, `header`, `memory_meter`, `size_picker`, `composer`, `effort_picker` | |
 | Jobs helpers (Settings, Jobs): the job receipt under an answer (Open, Undo), the time bar above the composer, Stop after this step beside Stop (softStop on), file:line links in replies (fileLinks on, opening the editor set in jobHelps.editor) | src/model.rs `ReceiptItem`, `parse_receipt`, `receipt_summary`, `clock_text`, `file_lines`, `link_file_lines`, `editor_url`, `Conversation::receipts`, `clock`; src/view.rs `receipt`, `composer`; src/lib.rs `stop_after`, `undo_receipt` | the `job-clock` event; `receipt` on a saved answer in /api/history; POST /api/stop-after, /api/jobs/undo |
 | Voice: playing replies, push-to-talk | src/voice.rs `Player`, `Recorder` | POST /api/speak, /api/transcribe |
+| Mesh notes: a reply another of your devices writes (Borrow a brain) or hands back, a pairing ask, a device paired | src/model.rs `on_event` ("borrow", "pair-ask", "pair-done") | the `borrow` event (brain/src/agent/live.rs `borrowed`), `pair-ask` and `pair-done` (brain/src/mesh_pair) |
 | Tests: the page against a fake brain, drawn headless; pictures with `LIGHTSMITH_SHOT_DIR=dir` | tests/fake_brain.rs (`pictures_of_the_page`), tests/common/ | |
 | A check by hand against a running Bob brain | tests/live_bob.rs | |
 

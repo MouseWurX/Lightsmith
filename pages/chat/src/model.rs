@@ -951,6 +951,18 @@ impl Conversation {
                 self.chat.on_event(ev);
                 return true;
             }
+            // Mesh pairing: another computer asks to pair with this one. The answer is given in Settings, where both
+            // numbers can be checked side by side.
+            "pair-ask" => {
+                let name = if s(ev, "name").is_empty() { s(ev, "address") } else { s(ev, "name") };
+                self.push(Kind::Note, &format!("{name} wants to pair with this computer (number {}). Answer in Settings, Mesh, Pair a computer.", s(ev, "number")), "");
+                return true;
+            }
+            "pair-done" => {
+                let name = if s(ev, "name").is_empty() { s(ev, "address") } else { s(ev, "name") };
+                if !name.is_empty() { self.push(Kind::Note, &format!("Paired with {name}."), ""); return true; }
+                return false;
+            }
             "approval-result" => {
                 let id = s(ev, "id").to_string();
                 let allowed = ev.get("allowed").and_then(|x| x.as_bool()).unwrap_or(false);

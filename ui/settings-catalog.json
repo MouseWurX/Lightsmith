@@ -4576,6 +4576,16 @@
       "was": "Your phone"
     },
     {
+      "key": "action.pairDevice",
+      "section": "devices",
+      "advanced": false,
+      "label": "Pair a computer",
+      "description": "Finds your other computers running Lightsmith and pairs them after a number check.",
+      "type": "action",
+      "default": null,
+      "was": "Find my other Bobs"
+    },
+    {
       "key": "agentDir",
       "section": "data",
       "advanced": false,
