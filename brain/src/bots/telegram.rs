@@ -1,4 +1,4 @@
-// Telegram (telegram.js; Settings, Agents, Telegram). Off unless switched on.
+// Telegram (telegram.js; Settings, Connectors, Telegram). Off unless switched on.
 //
 // The person makes their own bot with Telegram's @BotFather and pastes its token, kept in the locked store. Lightsmith
 // asks Telegram for new messages itself, one long request at a time, so no port is opened on this computer.

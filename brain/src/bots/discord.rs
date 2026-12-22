@@ -1,4 +1,4 @@
-// Discord (discord.js; Settings, Agents, Discord). Off unless switched on.
+// Discord (discord.js; Settings, Connectors, Discord). Off unless switched on.
 //
 // Lightsmith joins the person's Discord server as a bot they make themselves in the Discord Developer Portal; its token
 // is kept in the locked store and never shown again. Never a normal user account (that's against Discord's rules).
@@ -841,7 +841,7 @@ impl Discord {
         if let Some(u) = self.st.lock().unwrap().unlisted.iter_mut().find(|u| u.0 == channel) {
             u.1 = name.clone();
         }
-        self.log(&format!("ignored a message in {}: it isn't on the channel list (Settings, Agents, Discord can add it)", if name.is_empty() { format!("channel {channel}") } else { format!("#{name}") }));
+        self.log(&format!("ignored a message in {}: it isn't on the channel list (Settings, Connectors, Discord can add it)", if name.is_empty() { format!("channel {channel}") } else { format!("#{name}") }));
     }
 
     /// "Show the whole channel": kept on the channel's page; nothing runs and nothing is answered.
@@ -938,7 +938,7 @@ impl Discord {
             return Err((409, "Discord isn't connected right now, so it wasn't sent."));
         }
         if !s.channels.iter().any(|c| c == channel) {
-            return Err((409, "That channel isn't on the list. Add it in Settings, Agents, Discord, to talk there."));
+            return Err((409, "That channel isn't on the list. Add it in Settings, Connectors, Discord, to talk there."));
         }
         let now = self.host.now();
         {

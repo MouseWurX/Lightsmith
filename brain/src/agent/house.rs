@@ -24,7 +24,7 @@ pub const PLAN_AGAIN_CAP: (&str, &str) = ("Write only a numbered list of 1 to 6 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
     // run_tools.rs discord_mod: plain words for where Keep order is.
-    ("Keep order is off. It's in Settings, Agents, Discord, Keep order.", "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order."),
+    ("Keep order is off. It's in Settings, Agents, Discord, Keep order.", "Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order."),
     // receipts.rs: the Receipt tracker's place in Lightsmith's Settings, and plain words.
     ("The spending sheet is off. It's in Settings, \u{1F5D3} Everyday helpers: \"Receipt tracker\".", "The spending sheet is off. It can be turned on in Settings, Everyday helpers, Receipt tracker."),
     ("Bob's locked box isn't open, so the sheet wasn't saved (it's never kept plain).", "The encrypted store isn't open, so the sheet wasn't saved (it is never kept unencrypted)."),

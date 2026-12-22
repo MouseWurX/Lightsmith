@@ -373,7 +373,7 @@
     "saved": "tokenFound"
    },
    "skip": "the Telegram bridge only counts a token of Telegram's format (TOKEN_RX), so the checker's test value never shows as found; a real token would connect to Telegram (network service)",
-   "note": "Saved into locked secrets as BOB_TELEGRAM_TOKEN; saving one turns the bot on, so the privacy card (428) comes first. Never sent back; tokenFound says one is there.",
+   "note": "Saved into locked secrets as BOB_TELEGRAM_TOKEN; saving one turns the bot on. Never sent back; tokenFound says one is there.",
    "read": "tokenFound"
   },
   "email.password": {

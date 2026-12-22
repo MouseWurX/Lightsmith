@@ -1,4 +1,4 @@
-// Keep order on Discord (discord-mod.js; Settings, Agents, Discord, Keep order). Off unless switched on.
+// Keep order on Discord (discord-mod.js; Settings, Connectors, Discord, Keep order). Off unless switched on.
 //
 // Plain rules in code; no model is loaded for any of it:
 //   - deletes spam (a flood, the same message again and again, mass mentions), scam links, slurs and the owner's own
@@ -1330,7 +1330,7 @@ impl KeepOrder for Tool {
         let d = &self.0;
         let s = d.rules();
         if !d.order_on(&s) {
-            return "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".into();
+            return "Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order.".into();
         }
         let act = action_of(a);
         match act.as_str() {

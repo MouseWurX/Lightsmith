@@ -18,10 +18,10 @@ fn log(set: &Set, t: &str) {
     set.host.log("settings", &format!("{t} (your click)"));
 }
 
-/// Switching a bot on sends messages through its company: its privacy card comes first. A Telegram token turns it on.
+/// Switching a bot on sends messages through its company: its privacy card comes first. Pasting a Telegram token is a go
+/// of its own, without a second question (the owner, 6 Dec 2026: "too much safety"); the page says what it does.
 fn first_card(c: &Call, id: &'static str, b: &Value, cfg: &Value) -> Option<Reply> {
-    let token = id == "telegram" && b["token"].as_str().is_some_and(|t| telegram::token_ok(js::trim(t)));
-    if (b["enabled"] != true && !token) || cfg[id]["enabled"] == true {
+    if b["enabled"] != true || cfg[id]["enabled"] == true {
         return None;
     }
     let ok: Vec<&str> = c.privacy_ok.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
@@ -73,7 +73,7 @@ fn save_telegram(set: &Set, b: &Value) -> Result<(), String> {
         t.drop_code();
         log(set, "Telegram account set by hand");
     }
-    // Pasting the token turns it on (past the privacy card). An empty one takes it away.
+    // Pasting the token is the go: it starts. An empty one takes it away.
     if let Some(k) = b["token"].as_str().map(js::trim) {
         if !k.is_empty() && !telegram::token_ok(k) {
             return Err("That doesn't look like a Telegram bot token. Copy the whole token @BotFather gave you (digits, a colon, then letters).".into());
@@ -267,9 +267,6 @@ mod tests {
             let r = f(&b, &Call { privacy_ok: id.into(), ..Call::post("/api/x", json!({ "enabled": true })) });
             assert_eq!((r.status, r.body["enabled"].clone(), r.body["status"].clone()), (200, json!(true), json!("no token")));
         }
-        let off = Brain::with_machine(crate::Home::new(dir.join("other.json"), Some(dir.clone()), &Value::Null), crate::Machine::test());
-        let r = post_telegram(&off, &Call::post("/api/x", json!({ "token": "123456:abcdefghijABCDEFGHIJabcdefghijABCDE" })));
-        assert_eq!((r.status, off.cfg()["telegram"]["enabled"] == true), (428, false), "a token turns the bot on, so the card comes first");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

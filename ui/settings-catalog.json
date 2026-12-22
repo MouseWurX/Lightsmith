@@ -4160,7 +4160,7 @@
       "section": "connectors",
       "advanced": true,
       "label": "Telegram bot token",
-      "description": "The token from BotFather, kept in locked secrets.",
+      "description": "The token from BotFather, kept in locked secrets. Saving one connects the bot; messages pass through Telegram.",
       "type": "secret",
       "default": "",
       "store": "keys.json",

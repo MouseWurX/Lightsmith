@@ -24,8 +24,9 @@ and in the chats the bots carry Lightsmith's name and plain wording.
 - **Settings panels** for all of these: Connectors (Telegram setup, Discord setup and requests, Set up email) and
   Tools and permissions (Calendars, Web services, Check a password).
 
-Everything that sends data out stays off until switched on, past its privacy card. Saving a Telegram token turns that
-bot on, so the card comes before the token is kept.
+Everything that sends data out stays off until switched on, past its privacy card. Pasting a Telegram token
+is the one exception, as in Bob (the owner's call, 6 Dec 2026): saving it connects the bot, and the panel says so and
+that messages pass through Telegram.
 
 ## Where it is in the code map
 

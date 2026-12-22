@@ -252,7 +252,7 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
         // discord-mod.js modTool: the live desk answers through the Discord bot (bots/discord_mod.rs); where nothing runs
         // the bot (a routine, a test) it answers as with the bot off.
-        "discord_mod" => Ok(Ok("Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string())),
+        "discord_mod" => Ok(Ok("Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order.".to_string())),
         "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
