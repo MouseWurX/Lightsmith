@@ -360,7 +360,7 @@ mod tests {
         let c = cfg(&t.0);
         let (into, mine) = (found_dir(&c), models_dir(&c));
         let no: Linker = |_, _| Err(std::io::ErrorKind::PermissionDenied.into());
-        let far = t.0.join("other/far.gguf");
+        let far = t.0.join("other").join("far.gguf");
         big(&far, 21);
         #[cfg(unix)]
         {
