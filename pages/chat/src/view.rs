@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Rent, OpenFile(String), HideSecret(usize), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Rent, OpenFile(String), HideSecret(usize), Answers(String), WalkDone(String), WalkBack(String), WalkRun(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -70,6 +70,10 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::Send => p.send(cx),
             Act::Stop => p.stop(cx),
             Act::Answer(id, how) => p.answer(&id, &how, cx),
+            Act::Answers(hat) => p.set_answers(&hat, cx),
+            Act::WalkDone(id) => p.walk_done(&id, cx),
+            Act::WalkBack(id) => { if let Some(c) = p.conv.cards.get_mut(&id) { c.walk_back(); } }
+            Act::WalkRun(id) => p.walk_run(&id, cx),
             Act::Attach => {
                 if let Some(files) = rfd::FileDialog::new().set_title("Attach images").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_files() {
                     p.attach_paths(files, cx);
@@ -102,6 +106,7 @@ fn menu_act(p: &mut ChatPage, i: usize, m: MenuAct, ctx: &egui::Context, cx: &mu
         MenuAct::Edit => { p.confirm_delete = None; p.editing = Some((i, text)); }
         MenuAct::Delete => { p.editing = None; p.confirm_delete = Some(i); }
         MenuAct::SaveTest => p.save_test(i, cx),
+        MenuAct::SaveLesson => p.save_lesson(i, cx),
         MenuAct::UndoChanges => p.undo_changes(i, cx),
     }
 }
@@ -207,7 +212,7 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let latest = p.conv.latest_answer();
     let links = p.file_links.then(|| p.editor.clone());
     let ChatPage { conv, md, editing, confirm_delete, .. } = p;
-    let model::Conversation { chat, thinks, cards, pics, meta, receipts, undone, secrets, .. } = conv;
+    let model::Conversation { chat, thinks, cards, pics, meta, receipts, decisions, undone, secrets, .. } = conv;
     ScrollArea::vertical().id_salt("chat-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let width = ui.available_width().min(820.0);
@@ -232,6 +237,7 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                                         markdown(ui, md, &model::link_file_lines(&m.text, ed));
                                     } else { markdown(ui, md, &m.text); }
                                     if let Some(x) = meta.get(i) { history_marks(ui, x, m.kind == Kind::You); }
+                                    if let Some(d) = decisions.get(i) { decided(ui, *i, d); }
                                     if let Some(r) = receipts.get(i) { receipt(ui, *i, r, undone, acts); }
                                 }).response;
                                 if let Some(list) = menus.get(i) {
@@ -279,6 +285,20 @@ fn secret(ui: &mut Ui, i: usize, x: &model::Secret, acts: &mut Vec<Act>) {
             if !x.note.is_empty() { ui.label(RichText::new(&x.note).size(SMALL).color(t.muted)); }
             if button(ui, Btn::Ghost, None, "Dismiss").clicked() { acts.push(Act::HideSecret(i)); }
         });
+}
+
+/// What the assistant decided on its own, folded under its answer.
+fn decided(ui: &mut Ui, i: usize, list: &[model::Decision]) {
+    let t = theme(ui);
+    let head = format!("Decided without asking ({})", list.len());
+    egui::CollapsingHeader::new(RichText::new(head).size(SMALL).color(t.muted)).id_salt(("decided", i)).show(ui, |ui| {
+        for d in list {
+            ui.add(egui::Label::new(RichText::new(&d.pick).size(SMALL).color(t.text)).wrap().selectable(true));
+            for (what, words) in [("Other options", &d.others), ("Why", &d.why), ("To change it", &d.change)] {
+                if !words.is_empty() { ui.add(egui::Label::new(RichText::new(format!("{what}: {words}")).size(CAPTION).color(t.muted)).wrap().selectable(true)); }
+            }
+        }
+    });
 }
 
 /// Jobs, the job receipt: what the job did, under its answer, with Open for a file and Undo while it can be put back.
@@ -498,9 +518,10 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
     if let Some(a) = &answered {
         let what = model::clean(if s(&ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(&ev, "text") });
         let what: String = what.chars().take(120).collect();
-        line(ui, if a.starts_with("Denied") || a.starts_with("Closed") { "close" } else { "check" }, &format!("{a}: {what}"), t.muted);
+        line(ui, if ["Denied", "Closed", "No answer", "Not answered", "Stopped"].iter().any(|w| a.starts_with(w)) { "close" } else { "check" }, &format!("{a}: {what}"), t.muted);
         return;
     }
+    if st.kind == CardKind::Walk { walk_card(ui, st, &id, acts); return; }
     Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, if answered.is_some() { t.border } else { t.accent }))
         .corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -611,6 +632,60 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
         });
 }
 
+/// Steps only you can do, one at a time: what to do, Open for its page, a box for a value or a key, Run or Copy for a
+/// command, then Done, Back or Stop. A key goes to the locked store and never into the chat.
+fn walk_card(ui: &mut Ui, st: &mut CardState, id: &str, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    let step = st.walk_step().clone();
+    let (at, all) = (st.walk.at, st.walk_len());
+    let n = step["n"].as_u64().unwrap_or(at as u64 + 1);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.accent)).corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
+        ui.horizontal(|ui| {
+            if let Some(img) = icon(ui.ctx(), "hand", ICON_SMALL, t.accent) { ui.add(img); }
+            ui.label(strong(&model::clean(s(&st.ev["walk"], "title")), SMALL).color(t.muted));
+            ui.label(RichText::new(format!("Step {} of {all}", at + 1)).size(SMALL).color(t.muted));
+        });
+        ui.label(strong(&model::clean(s(&step, "title")), BODY).color(t.text));
+        ui.add(egui::Label::new(RichText::new(model::clean(s(&step, "do"))).size(BODY).color(t.text)).wrap().selectable(true));
+        let url = s(&step, "url");
+        if !url.is_empty() {
+            let place = url.split("//").nth(1).and_then(|r| r.split(['/', '?', '#']).next()).unwrap_or("the settings page");
+            if button(ui, Btn::Secondary, None, &format!("Open {place}")).on_hover_text(url).clicked() { acts.push(Act::OpenFile(url.to_string())); }
+        }
+        let run = s(&step, "run");
+        if !run.is_empty() {
+            code_block(ui, run);
+            ui.horizontal(|ui| {
+                if ui.add_enabled_ui(!st.walk.waiting, |ui| button(ui, Btn::Secondary, None, if st.walk.ran.contains_key(&n) { "Run again" } else { "Run" })).inner.clicked() { acts.push(Act::WalkRun(id.into())); }
+                if button(ui, Btn::Ghost, None, "Copy").clicked() { ui.ctx().copy_text(run.to_string()); st.walk.msg = "Copied.".into(); }
+            });
+            if let Some(line) = st.walk.ran.get(&n) { ui.add(egui::Label::new(RichText::new(line).size(SMALL).color(t.muted)).wrap()); }
+        }
+        let (ask, secret) = (s(&step, "ask"), s(&step, "secret"));
+        let mut enter = false;
+        if !ask.is_empty() {
+            ui.label(RichText::new(model::clean(ask)).size(SMALL).color(t.text));
+            let r = ui.add_enabled(!st.walk.waiting, egui::TextEdit::singleline(&mut st.text).id_salt(("walk", id, n)).password(!secret.is_empty()).char_limit(8192).desired_width(ui.available_width().min(420.0)));
+            enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if !secret.is_empty() {
+                let words = if st.walk.saved.contains(secret) { "Saved. Leave the box empty to keep it." } else { "Saved locked on this computer. The assistant never sees it." };
+                ui.label(RichText::new(words).size(CAPTION).color(t.muted));
+            }
+        }
+        if step["final"] == true { ui.label(RichText::new("This step can't be undone.").size(SMALL).color(t.warning)); }
+        if !st.walk.msg.is_empty() { ui.add(egui::Label::new(RichText::new(&st.walk.msg).size(SMALL).color(t.text)).wrap()); }
+        ui.add_space(SPACE[0]);
+        ui.horizontal(|ui| {
+            let words = if at + 1 == all { "Done, finish" } else { "Done, next" };
+            if ui.add_enabled_ui(!st.walk.waiting, |ui| button(ui, Btn::Primary, None, words)).inner.clicked() || enter { acts.push(Act::WalkDone(id.into())); }
+            if at > 0 && button(ui, Btn::Secondary, None, "Back").clicked() { acts.push(Act::WalkBack(id.into())); }
+            if button(ui, Btn::Ghost, None, "Stop").on_hover_text("Stop here. The assistant hears which steps were done and carries on with what it can.").clicked() { acts.push(Act::Answer(id.into(), "no".into())); }
+        });
+    });
+}
+
 /// An offer (Hire it, Set it up, Switch it on...): what it does and costs, one button to take it and one to leave it.
 fn offer_card(ui: &mut Ui, st: &CardState, acts: &mut Vec<Act>) {
     let t = theme(ui);
@@ -707,9 +782,17 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             ui.horizontal(|ui| {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
+                answers_picker(p, ui, acts);
                 if p.can_speak() {
                     let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
-                    if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    // The buttons on the right come first: with little room this is only its icon, and with none it waits.
+                    let right = if p.conv.busy() { if p.soft_stop { 250.0 } else { 90.0 } } else { 180.0 };
+                    let room = ui.available_width() - right;
+                    if room > 36.0 {
+                        let words = if room > 150.0 { label } else { "" };
+                        let kind = if p.read_replies && words.is_empty() { Btn::Secondary } else { Btn::Ghost };
+                        if button(ui, kind, Some("speaker"), words).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    }
                     if p.reading() && button(ui, Btn::Ghost, Some("close"), "Stop reading").clicked() { acts.push(Act::StopReading); }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -780,6 +863,19 @@ fn memory_meter(p: &ChatPage, ui: &mut Ui) {
     lit.set_width(r.width() * share);
     ui.painter().rect_filled(lit, CornerRadius::same(3), colour);
     resp.on_hover_text(tip);
+}
+
+/// Who answers in this chat: Automatic, or one specialist for every message.
+fn answers_picker(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
+    if p.answers.choices.is_empty() { return; }
+    let mut pick = p.answers.hat.clone();
+    let r = egui::ComboBox::from_id_salt("answers").width(150.0)
+        .selected_text(RichText::new(format!("Answers: {}", p.answers.label())).size(SMALL))
+        .show_ui(ui, |ui| {
+            for (id, label) in &p.answers.choices { ui.selectable_value(&mut pick, id.clone(), RichText::new(label).size(SMALL)); }
+        });
+    r.response.on_hover_text("Who answers in this chat. Automatic: the assistant answers, and hands a job to a specialist when one fits. A specialist: every message in this chat goes straight to it.");
+    if pick != p.answers.hat { acts.push(Act::Answers(pick)); }
 }
 
 fn effort_picker(p: &mut ChatPage, ui: &mut Ui) {

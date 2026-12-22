@@ -27,8 +27,9 @@ use std::time::{Duration, Instant};
 
 pub mod away;
 
-/// brain-words.js APPROVAL_TIMEOUT_MS: a card nobody answers in 10 minutes isn't a no; the job waits in Tasks.
-const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
+/// brain-words.js APPROVAL_TIMEOUT_MS (Bob, Dec 10 2026): a card nobody answers in 3 minutes isn't a no. The step is left
+/// for the person's OK, the job goes on without it, and then waits in Tasks to ask again (decisions.rs).
+const APPROVAL_TIMEOUT: Duration = Duration::from_secs(180);
 /// The words a stopped turn ends with (brain-turns.js startTurn).
 const STOPPED_LINE: &str = "\n\n*(Stopped.)*";
 /// Bob PR 489 (Milestone 10): the note for a read already in the chat. Bob's named lines worked out from the file's size;
@@ -981,6 +982,10 @@ struct Inner {
     hold_gen: std::sync::atomic::AtomicU64,
     /// Hand cards and commands waiting or running now, for the count the switch answers with.
     hand_busy: std::sync::atomic::AtomicUsize,
+    /// How long a card waits for an answer, in milliseconds (APPROVAL_TIMEOUT; tests set a short one).
+    card_wait: std::sync::atomic::AtomicU64,
+    /// The walk-through cards waiting now, by card id (walk.rs; brain.walks).
+    walks: Mutex<HashMap<String, super::walk::Walk>>,
     /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
     /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
     no_mid_system: Mutex<std::collections::HashSet<String>>,
@@ -1005,7 +1010,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1953,6 +1958,27 @@ impl Desk {
         Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
+    /// The walk-through card with this id, while it waits.
+    pub fn walk(&self, id: &str) -> Option<super::walk::Walk> {
+        self.inner.walks.lock().unwrap().get(id).cloned()
+    }
+
+    /// Notes on a waiting walk-through card what was saved or run from it.
+    pub fn walk_did(&self, id: &str, note: impl FnOnce(&mut super::walk::Walk)) {
+        if let Some(w) = self.inner.walks.lock().unwrap().get_mut(id) {
+            note(w);
+        }
+    }
+
+    /// How long a card waits for an answer (the tests' way to a short wait).
+    pub fn set_card_wait(&self, wait: Duration) {
+        self.inner.card_wait.store(wait.as_millis() as u64, Ordering::SeqCst);
+    }
+
+    fn card_wait(&self) -> Duration {
+        Duration::from_millis(self.inner.card_wait.load(Ordering::SeqCst))
+    }
+
     /// POST /api/stop: the running job stops. { stopped }.
     pub fn stop(&self) -> Reply {
         // Stop everything stops the Browser Hand's browser too (Bob: hands.js track).
@@ -2308,7 +2334,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2) };
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         // A job from another device runs with its own few tools and nothing of the owner's (mesh_jobs.rs guest_cfg); a
         // guest chat with no memory, about-me or how-tos.
@@ -2377,7 +2403,12 @@ impl Desk {
         for (text, kind) in live.corrections.iter().take(6) {
             live.trace.push(correction_step(text, kind, &label));
         }
-        let (shown, correction, checked, fin_at) = pick_answer(&mut msgs[base..]);
+        let (mut shown, correction, checked, fin_at) = pick_answer(&mut msgs[base..]);
+        // plain-reply.js: the final answer in plain words, in the chat and in what the window shows.
+        if let Some(m) = fin_at.filter(|_| !live.guest).map(|i| &mut msgs[base + i]) {
+            shown = super::plain_reply::plain(&shown);
+            m["content"] = json!(shown);
+        }
         // Saved files and things shown with show_made go with the answer as cards (at most 24).
         if !live.media.is_empty() {
             let at = fin_at.map(|i| base + i).or_else(|| msgs[base..].iter().rposition(|m| m["role"] == "assistant" && !has_calls(m)).map(|i| base + i));
@@ -2449,12 +2480,27 @@ impl Desk {
             }
             emit(json!({ "type": "reply-speed", "speed": sp }));
         }
+        // assume.js: what was decided alone goes under the answer, for the person to check.
+        if !live.decided.is_empty() && !live.guest {
+            let list = Value::Array(live.decided.iter().map(super::decisions::Decision::view).collect());
+            if let Some(i) = last_answer(&msgs) {
+                msgs[i]["decisions"] = list.clone();
+                self.save(&file, &mut msgs, &fit, 0, &job.session);
+            }
+            emit(json!({ "type": "decisions", "list": list }));
+        }
+        // A guest chat's job doesn't wait in Tasks either: nothing of it is kept.
+        let left: Vec<String> = if res.is_ok() && !live.guest && !crate::chats::is_guest_id(&job.session) { live.left.borrow().iter().map(|l| l.1.clone()).collect() } else { Vec::new() };
+        if !left.is_empty() {
+            emit(json!({ "type": "announce", "text": super::decisions::left_line(&left) }));
+        }
         emit(json!({ "type": "done" }));
         // startTurn's finally: idle once no turn runs, then the job's end on the Tasks list.
         self.set_state("idle", "", None, None);
         let mut st = self.inner.st.lock().unwrap();
         if let Some(j) = st.queue.iter_mut().find(|j| j.id == job.id) {
             let (state, error) = match &res {
+                Ok(()) if !left.is_empty() => ("interrupted", Some(super::decisions::PARKED.to_string())),
                 Ok(()) => ("done", None),
                 Err(_) if j.state == "paused" => ("paused", None),
                 Err(_) if stop.load(Ordering::SeqCst) => ("cancelled", None),
@@ -2462,6 +2508,17 @@ impl Desk {
             };
             j.state = state.into();
             j.error = error;
+            // A step nobody gave an OK for: the job waits in Tasks, and Carry on asks again.
+            if state == "interrupted" {
+                j.handoff = Some(live.ledger.view());
+                j.plan_carry_on();
+                j.cut_step = None;
+                let why = super::decisions::carry_on_why(&left);
+                j.carry_on = Some(match j.carry_on.take() {
+                    Some(note) => format!("{why}{}", note.find('\n').map_or("]", |i| &note[i..])),
+                    None => format!("{why}]"),
+                });
+            }
             // The job's record, short once it is over (handoff.js slimHandoff).
             j.handoff = Some(handoff::slim(&live.ledger.view()));
             // Carried on (or not) once; the note isn't used again. Pause pressed just as the reply finished: it simply
@@ -3295,6 +3352,12 @@ struct Live<'a> {
     job_refs: usize,
     /// Rented GPUs and services (rental_run.rs): what this job asked for and where it runs now.
     rent: Rent,
+    /// The job came from another computer: its chat isn't kept here.
+    guest: bool,
+    /// What the assistant decided on its own in this job (decisions.rs).
+    decided: Vec<super::decisions::Decision>,
+    /// Steps nobody answered the card for: each call's key and what its card said (job.leftKeys, job.leftForOk).
+    left: std::cell::RefCell<Vec<(String, String)>>,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -3411,9 +3474,9 @@ impl Live<'_> {
                     if self.stop.load(Ordering::SeqCst) || deny_after.is_some_and(|d| from.elapsed() > d) {
                         break Answer::No;
                     }
-                    if from.elapsed() > APPROVAL_TIMEOUT {
-                        // Item 196: nobody answered in time. That isn't a no: the step says so and the turn ends.
-                        // Node also parks the job in Tasks for a later OK; Lightsmith doesn't park it yet.
+                    if from.elapsed() > self.desk.card_wait() {
+                        // Item 196: nobody answered in time. That isn't a no: the step is left for the OK (leave_step)
+                        // and the job goes on.
                         self.timed_out.set(true);
                         break Answer::No;
                     }
@@ -3426,13 +3489,17 @@ impl Live<'_> {
             *self.deny_note.borrow_mut() = Some((super::job_helps::clip(&self.said.borrow(), 200), (self.now)()));
         }
         let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
-        self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
+        let mut result = json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() });
+        if self.timed_out.get() {
+            result["unanswered"] = json!(true); // not a no: the chat page says the step is left for later
+        }
+        self.emit(result);
         self.desk.set_state(&back, "", None, None);
         Ok(allowed)
     }
 
     /// brain-asking.js askUser (item 25): one question with choices on a card. The pick (or what was typed under
-    /// "Something else") goes back; no answer in 10 minutes, or Stop, and Bob carries on with his best guess.
+    /// "Something else") goes back; with no answer in time, the model looks up what it can and decides (decisions.rs).
     fn ask_user(&self, args: &Value, who: &str) -> Result<String, String> {
         let squash = |t: &str, n: usize| js::slice(js::trim(&js::squash_space(t)), n);
         let q = squash(&args.get("question").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default(), 300);
@@ -3456,22 +3523,66 @@ impl Live<'_> {
         let rx = (self.register)(&id);
         self.desk.set_state("waiting", &q, None, None);
         self.emit(json!({ "type": "approval", "id": id, "text": q, "ask": { "question": q, "choices": list } }));
-        let from = Instant::now();
-        let said = loop {
-            match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, note, _, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
-                Err(RecvTimeoutError::Disconnected) => break String::new(),
-                Err(RecvTimeoutError::Timeout) => {
-                    if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
-                        break String::new();
-                    }
-                }
-            }
+        let said = match self.typed_on(&rx, self.desk.card_wait()) {
+            Some((v, note, _, _)) if v.allowed() => js::slice(js::trim(&note), 500),
+            _ => String::new(),
         };
         (self.forget)(&id);
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": !said.is_empty() }));
         self.desk.set_state("thinking", "", None, None);
-        Ok(if said.is_empty() { format!("{who} didn't answer. Carry on with your best guess and say which you picked.") } else { format!("{who} picked: {said}") })
+        Ok(if said.is_empty() { format!("{who} didn't answer. Decide yourself: look up what you can with read-only tools, {}", super::decisions::DECIDE_YOURSELF) } else { format!("{who} picked: {said}") })
+    }
+
+    /// The answer on a card, waited for at most `limit`; none when the time is up or Stop was pressed. The wait doesn't
+    /// count toward the job's time.
+    fn typed_on(&self, rx: &mpsc::Receiver<Said>, limit: Duration) -> Option<Said> {
+        let (from, waited_from) = (Instant::now(), (self.now)());
+        let said = loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(said) => break Some(said),
+                Err(RecvTimeoutError::Disconnected) => break None,
+                Err(RecvTimeoutError::Timeout) if self.stop.load(Ordering::SeqCst) || from.elapsed() > limit => break None,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        };
+        self.waited.set(self.waited.get() + ((self.now)() - waited_from).max(0));
+        said
+    }
+
+    /// brain-asking.js walkMeThrough: the steps only the person can do, one at a time on one card (walk.rs). The model
+    /// hears which were done, never a key.
+    fn walk_me_through(&self, args: &Value, who: &str) -> Result<String, String> {
+        if self.guest {
+            return Ok("Not for this job: list the steps in your reply instead.".into());
+        }
+        let walk = super::walk::clean(args)?;
+        let id = new_uuid();
+        let rx = (self.register)(&id);
+        let prev = self.desk.state_now();
+        let back = if prev.is_empty() || prev == "waiting" { "thinking".to_string() } else { prev };
+        self.desk.set_state("waiting", &walk.title, None, None);
+        self.emit(json!({ "type": "approval", "id": id, "text": walk.title, "walk": walk.view() }));
+        self.desk.inner.walks.lock().unwrap().insert(id.clone(), walk.clone());
+        let said = self.typed_on(&rx, super::walk::WAIT).filter(|s| s.0.allowed()).map(|s| s.1);
+        (self.forget)(&id);
+        let walk = self.desk.inner.walks.lock().unwrap().remove(&id).unwrap_or(walk);
+        self.emit(json!({ "type": "approval-result", "id": id, "allowed": said.is_some() }));
+        self.desk.set_state(&back, "", None, None);
+        Ok(walk.result(&said.unwrap_or_default(), who))
+    }
+
+    fn is_left(&self, key: &str) -> bool {
+        self.left.borrow().iter().any(|l| l.0 == key)
+    }
+
+    /// Nobody answered this step's card: it is left for the person's OK (asked again once the job is over and they press
+    /// Carry on). Returns what the model reads (brain-words.js NO_ANSWER_NOTE).
+    fn leave_step(&self, key: String, what: &str, who: &str) -> String {
+        let mut left = self.left.borrow_mut();
+        if !left.iter().any(|l| l.0 == key) {
+            left.push((key, js::slice(js::trim(&js::squash_space(what)), 200)));
+        }
+        format!("Not done: nobody answered the card in time ({who} didn't say no). This step is left for {who}'s OK and asked again when the job ends; don't retry it. Decide the rest yourself: look up what you need with read-only tools (read, search, list, look at), {}", super::decisions::DECIDE_YOURSELF)
     }
 
     /// together.js askOnce: one card with every step on it. Returns how many were allowed.
@@ -3479,6 +3590,14 @@ impl Live<'_> {
         let card = json!({ "text": together::TOGETHER_TEXT, "allowAll": false, "hand": true, "together": items.iter().map(together::Item::card).collect::<Vec<_>>() });
         let answer = self.card(card)?;
         let picks = self.picks.borrow_mut().take();
+        if self.timed_out.take() {
+            // Not a no: each step is left for the OK, and its own call hears that.
+            let who = self.env.as_ref().map(|e| super::who(&e.cfg)).unwrap_or_default();
+            for i in items {
+                self.leave_step(i.key.clone(), &i.need.text, &who);
+            }
+            return Ok(Vec::new());
+        }
         Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
     }
 
@@ -3567,6 +3686,11 @@ impl Live<'_> {
             self.plan.change = js::slice(&note, 500);
             return Ok(Some(format!("{who} wants a change before you start: \"{note}\". Nothing has been done. Make a new plan with that change and call show_plan again (or ask one short question if the change isn't clear).")));
         }
+        if self.timed_out.take() {
+            // Nobody answered: not a no. Each step that needs an OK still asks on its own card.
+            self.plan.shown = true;
+            return Ok(Some(format!("{who} didn't answer the plan card. Go ahead with the steps that can be undone; a step that needs an OK asks on its own card.")).filter(|_| !from_system));
+        }
         if !answer.allowed() {
             self.plan.declined = true;
             return Ok(Some(format!("{who} said not now. Nothing has been done. Don't start this job or try another way; say that's fine and ask what they'd like instead.")));
@@ -3634,6 +3758,10 @@ impl Live<'_> {
             return Ok(Ok("None of those steps needs an OK. Go ahead and do them.".into()));
         }
         let ok_ns = self.ask_once(&items)?;
+        let (one, who) = (&items[0], super::who(&env.cfg));
+        if self.is_left(&one.key) {
+            return Ok(Ok(self.leave_step(one.key.clone(), &one.need.text, &who)));
+        }
         Ok(Ok(together::answer_text(&items, &ok_ns)))
     }
 
@@ -4418,6 +4546,30 @@ impl Driver for Live<'_> {
 
     fn switched_to(&self) -> Option<String> {
         self.switched_to.clone()
+    }
+    fn chat_hat(&self) -> Option<super::prompt::Hat> {
+        let env = self.env.as_ref().filter(|_| !self.guest)?;
+        super::chat_hats::hat_for(&env.home.data_dir, &self.session)
+    }
+    fn decided(&mut self, confidence: Option<u32>, list: Vec<super::decisions::Decision>) {
+        let at = js::iso_time((self.now)() as f64);
+        let rows: Vec<Value> = list
+            .iter()
+            .map(|d| {
+                let mut row = json!({ "at": at, "chat": self.session, "job": self.job, "confidence": confidence });
+                row.as_object_mut().unwrap().extend(d.view().as_object().cloned().unwrap_or_default());
+                row
+            })
+            .collect();
+        // Nothing is kept from a guest chat (chats.rs is_guest_id), this log included.
+        if let Some(env) = self.env.as_ref().filter(|_| !self.guest && !crate::chats::is_guest_id(&self.session)) {
+            super::decisions::save(&env.home.data_dir, &rows);
+        }
+        for d in list {
+            if !self.decided.iter().any(|o| o.pick == d.pick) {
+                self.decided.push(d);
+            }
+        }
     }
     fn switch_to(&self) -> Option<(String, String)> {
         self.switch_to.clone()
@@ -5533,6 +5685,10 @@ impl Live<'_> {
         if self.strikes.blocked(&name) {
             return Ok(Ran { text: guards::struck_out(&name, &who, &self.strikes.last_error(&name)), ok: None, hinted: true, ..Default::default() });
         }
+        // The same step already went unanswered in this job: no second wait for it.
+        if self.is_left(&together::step_key(&name, &args)) {
+            return Ok(Ran { text: self.leave_step(together::step_key(&name, &args), "", &who), ok: None, hinted: true, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() });
+        }
         // Jobs, Reuse look-ups (job-helps.js cachedLook): the same search or page within the hour is the saved answer.
         let look_kept = matches!(name.as_str(), "web_search" | "fetch_page") && super::job_helps::on(&env.cfg, "lookupCache");
         let look_hit = if look_kept { self.desk.inner.look_cache.lock().unwrap().get(&name, &args, (self.now)()) } else { None };
@@ -5774,6 +5930,10 @@ impl Live<'_> {
                                 }
                             }
                             let answer = self.card(card)?;
+                            if self.timed_out.take() {
+                                let said = self.leave_step(together::step_key(&name, &args), &need.text, &who);
+                                return declined(self, &said).map(|r| Ran { hinted: true, ..r });
+                            }
                             if !answer.allowed() {
                                 return declined(self, SAID_NO);
                             }
@@ -5813,6 +5973,7 @@ impl Live<'_> {
             "read_file" if read_again => Ok(READ_AGAIN.to_string()),
             "ask_user" => self.ask_user(&args, &who),
             "discord_mod" if keep_order.is_some() => Ok(keep_order.as_ref().expect("keep order").run(&args).replace("{{USER}}", &who)),
+            super::walk::TOOL => self.walk_me_through(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
             "show_plan" => Ok(self.show_plan_tool(&env, &args)?),
             "show_made" => {
@@ -6014,8 +6175,7 @@ impl Live<'_> {
             Err(m) => format!("Error: {m}"),
         };
         if self.timed_out.take() {
-            let mins = APPROVAL_TIMEOUT.as_secs() / 60;
-            text = format!("Not done: nobody answered the card in {mins} minutes (it timed out; {who} didn't say no). Say so in one line and stop.");
+            text = self.leave_step(together::step_key(&name, &args), &summary, &who);
         }
         // verify.js afterTool: a saved file is read back.
         let (ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;

@@ -61,7 +61,7 @@ pub fn post_pwned(b: &Brain, c: &Call) -> Reply {
 }
 
 /// The chat's working details for a Hand's job outside a chat turn (Undo, a recipe run now).
-fn env_of(b: &Brain, cfg: &Value) -> Env {
+pub(crate) fn env_of(b: &Brain, cfg: &Value) -> Env {
     Env {
         cfg: cfg.clone(),
         home: b.home.clone(),

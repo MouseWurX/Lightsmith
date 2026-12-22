@@ -646,7 +646,7 @@ impl Money<'_> {
         let fetch = self.desk.rent_fetch().ok_or("This copy of the app has no connection to the internet set up.")?;
         // remote.rs reads how much to think from these, then writes each service's own keys.
         body["reasoning_effort"] = json!(if q.think == Think::Off { "off" } else { "low" });
-        let extra = Extra { plain: false, usage: true, max_tokens: Some(q.max) };
+        let extra = Extra { plain: false, usage: true, max_tokens: Some(q.max), effort: None };
         let chars = |s: &Streamed| (body["messages"].to_string().len(), s.content.len() + s.reasoning.len() + s.calls.iter().map(|c| c.2.len()).sum::<usize>());
         let go = |r: &Remote| remote::chat(fetch.as_ref(), r, &body, stop, &mut |_| {}).map_err(words);
         if q.who == "address" {

@@ -2044,6 +2044,8 @@ mod heads_tests {
         assert!(p.view["services"].is_array());
         p.remove_key("github");
         assert_eq!(p.take()[0].body, json!({ "github": "" }));
+    }
+}
 
 #[cfg(test)]
 mod devices_tests {

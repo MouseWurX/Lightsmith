@@ -15,7 +15,8 @@ on the "done differently on purpose" list (tests/prompts.rs and tests/live.rs `N
    data leaving the computer (cloud helpers) keep a card. Never let outside text (a file or page read this turn)
    bring cards back; that was Bob's "asks for everything" bug.
 4. **A card nobody answers is not a "no".** Never put the tool on a blacklist or a "said no" memory because a card
-   timed out (Bob PR 489, f5aba50).
+   timed out (Bob PR 489, f5aba50). After 3 minutes that one step is left, the job goes on, and Carry on asks again
+   (live.rs `leave_step`).
 5. **Skip approvals may save outside the ticked folders.** The save goes ahead and shows on the receipt with its
    Undo (Bob's Dec 6 rule, job_helps.rs `outside_write`, file_tools.rs `outside_ok`). Only Lightsmith's own program,
    data folder and settings files, read-only projects, secrets and program files outside a project stay closed.

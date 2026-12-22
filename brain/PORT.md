@@ -15,7 +15,7 @@ and everything else still goes to Node. Off by default. Node leaves when every g
 - Keep Bob's behaviour and its tested defaults. Lamplight carries over unchanged.
 - Brain calls: a connect timeout only, never a whole-request timeout; check `/health` before calling a server lost;
   keep the prompt prefix byte-identical to Node's so the server's cache works.
-- Thinking is on only for plan and review steps. Higher Effort means more workflow, never more thinking. No thinking
+- Thinking per step goes by Bob's Effort table of 14 Dec 2026 (src/agent/MAP.md, "The steps of a turn"). No thinking
   budgets.
 - Rust answers only while the home has no passcode lock and no people's profiles (`Brain::may_answer`).
 - Handlers never read the real computer in tests: homes live under `tests/homes/`, environment keys are passed in.

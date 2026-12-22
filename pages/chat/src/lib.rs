@@ -8,6 +8,8 @@
 //! - POST /api/approve for cards, POST /api/stop to stop
 //! - POST /api/refs?kind=chat&name= (the image's bytes) for attachments
 //! - GET /api/settings for "Show reasoning", "Plain status messages", "Effort on one model" and Size
+//! - GET and POST /api/chat-hat for who answers in the chat (Automatic, or a specialist)
+//! - POST /api/walk-key and /api/walk-run for the walk-through card
 //! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it.
@@ -17,7 +19,7 @@ pub mod voice;
 
 use egui_commonmark::CommonMarkCache;
 use lightsmith_shell::{Brain, Ctx, Findable, Page, Reply, Slot};
-use model::{Attachment, ChatInfo, Conversation, Effort, HeadInfo};
+use model::{Answers, Attachment, ChatInfo, Conversation, Effort, HeadInfo, WalkNext};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -42,6 +44,8 @@ pub struct ChatPage {
     pub size: Option<u64>,
     /// sessionCtx as the brain has it, so a Size change keeps the other sessions' sizes.
     pub session_ctx: Value,
+    /// Who answers in this chat.
+    pub answers: Answers,
     pub attach: Vec<Attachment>,
     pub uploading: usize,
     /// The line above the composer: (text, is a problem).
@@ -76,7 +80,7 @@ impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
-            solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
+            solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
@@ -100,8 +104,43 @@ impl ChatPage {
     fn load_history(&self, cx: &Ctx) {
         let sid = self.conv.session().to_string();
         let s2 = sid.clone();
+        self.load_answers(cx);
         cx.spawn(ID, format!("history:{}", sid), move |b| b.get(&format!("/api/history?session={}", enc(&sid))));
         cx.spawn(ID, format!("turn-changes:{}", s2), move |b| b.get(&format!("/api/turn-changes?session={}", enc(&s2))));
+    }
+
+    fn load_answers(&self, cx: &Ctx) {
+        let sid = self.conv.session().to_string();
+        cx.spawn(ID, format!("answers:{sid}"), move |b| b.get(&format!("/api/chat-hat?session={}", enc(&sid))));
+    }
+
+    /// Picks who answers in this chat from the next message on ("" is Automatic).
+    pub fn set_answers(&mut self, hat: &str, cx: &mut Ctx) {
+        if hat == self.answers.hat { return; }
+        self.answers.hat = hat.into();
+        let body = json!({ "sessionId": self.conv.session(), "hat": hat });
+        cx.spawn(ID, "answers-set", move |b| b.post("/api/chat-hat", &body));
+    }
+
+    /// Done on a walk-through card: the next step, the key saved first, or the whole answer.
+    pub fn walk_done(&mut self, id: &str, cx: &mut Ctx) {
+        let Some(card) = self.conv.cards.get_mut(id) else { return };
+        let next = card.walk_done();
+        self.walk_on(id, next, cx);
+    }
+
+    fn walk_on(&mut self, id: &str, next: WalkNext, cx: &mut Ctx) {
+        match next {
+            WalkNext::Stay => {}
+            WalkNext::Finish => self.answer(id, "yes", cx),
+            WalkNext::SaveKey(body) => cx.spawn(ID, format!("walk-key:{id}"), move |b| b.post("/api/walk-key", &body)),
+        }
+    }
+
+    /// Run on a walk-through step: the brain runs the step's own command, with every check it has.
+    pub fn walk_run(&mut self, id: &str, cx: &mut Ctx) {
+        let Some((n, body)) = self.conv.cards.get_mut(id).and_then(|c| c.walk_run()) else { return };
+        cx.spawn(ID, format!("walk-run:{n}:{id}"), move |b| b.post("/api/walk-run", &body));
     }
 
     /// Size: the main chat's memory, saved in Settings (POST /api/settings). The model loads at the new size with the
@@ -200,6 +239,13 @@ impl ChatPage {
         cx.spawn(ID, "save-test", move |b| b.post("/api/chat/save-test", &body));
     }
 
+    /// Keeps a reply, with your question and every step, in the Lab's lesson set "From my chats".
+    pub fn save_lesson(&mut self, i: usize, cx: &mut Ctx) {
+        let Some(id) = self.id_of(i) else { return };
+        let body = json!({ "sessionId": self.conv.session(), "id": id });
+        cx.spawn(ID, "save-lesson", move |b| b.post("/api/chat/save-lesson", &body));
+    }
+
     /// Puts back the files, notes and memory your message's turn changed.
     pub fn undo_changes(&mut self, i: usize, cx: &mut Ctx) {
         let Some(id) = self.id_of(i) else { return };
@@ -240,7 +286,7 @@ impl ChatPage {
         self.confirm_delete = None;
         self.note = None;
         self.stick = true;
-        let _ = cx;
+        self.load_answers(cx);
     }
 
     pub fn send(&mut self, cx: &mut Ctx) {
@@ -294,6 +340,7 @@ impl ChatPage {
         }
         let (body, words) = card.answer_body(how);
         card.answer = Some(words.clone());
+        card.text.clear();
         if let Some(c) = self.conv.chat.msgs.iter_mut().filter_map(|m| m.card.as_mut()).find(|c| c.id == id) { c.answer = Some(words); }
         cx.spawn(ID, "approve", move |b| b.post("/api/approve", &body));
     }
@@ -502,6 +549,29 @@ impl Page for ChatPage {
             ("save-test", Ok(v)) => {
                 let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
                 self.say(format!("Saved as a test. The Lab has {} saved test{}.", n, if n == 1 { "" } else { "s" }), false);
+            }
+            ("save-lesson", Ok(v)) => {
+                let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
+                self.say(format!("Saved as a lesson. \"From my chats\" in the Lab has {} lesson{}.", n, if n == 1 { "" } else { "s" }), false);
+            }
+            (t, Ok(v)) if t.starts_with("answers:") => { if &t["answers:".len()..] == self.conv.session() { self.answers = Answers::from(&v); } }
+            // An older brain has no such call: the picker stays hidden.
+            (t, Err(_)) if t.starts_with("answers:") => self.answers = Answers::default(),
+            ("answers-set", Ok(v)) => {
+                let label = v.get("label").and_then(|x| x.as_str()).unwrap_or("Automatic");
+                self.say(if self.answers.hat.is_empty() { "Automatic: the assistant answers, and hands a job to a specialist when one fits.".to_string() } else { format!("{label} answers in this chat from the next message.") }, false);
+            }
+            ("answers-set", Err(e)) => { self.say(e, true); self.load_answers(cx); }
+            (t, res) if t.starts_with("walk-key:") => {
+                let id = t["walk-key:".len()..].to_string();
+                let Some(card) = self.conv.cards.get_mut(&id) else { return };
+                let next = card.walk_saved(&res);
+                self.walk_on(&id, next, cx);
+            }
+            (t, res) if t.starts_with("walk-run:") => {
+                let mut it = t["walk-run:".len()..].splitn(2, ':');
+                let n = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                if let Some(card) = self.conv.cards.get_mut(it.next().unwrap_or("")) { card.walk_ran(n, &res); }
             }
             ("undo", Ok(v)) => { let t = v.get("text").and_then(|x| x.as_str()).unwrap_or("Changes undone.").to_string(); self.say(model::clean(&t), false); self.load_history(cx); }
             (t, Err(_)) if t.starts_with("turn-changes:") => {}
