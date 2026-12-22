@@ -784,18 +784,23 @@ pub fn uv_found(cfg: &Value, m: &Machine) -> &'static str {
     ""
 }
 
-/// Presets Lightsmith never offers. The third-party Blender MCP add-on (ahujasid/blender-mcp) checks for updates and
-/// sends usage pings by default, so it is out under the owner's no-data-out rule (Dec 7, 2026); Bob is building his
-/// own local-only Blender connection, which comes here once it is ready. The servers a person already added are kept.
-const LEFT_OUT_PRESETS: &[&str] = &["blender"];
-
-/// Bob's MCP presets (mcp.js MCP_PRESETS) without the ones in LEFT_OUT_PRESETS.
+/// Bob's MCP presets (mcp.js MCP_PRESETS), with Lightsmith's own Blender add-on (agent/blender.rs) in place of the
+/// third-party one, which checks for updates and sends usage pings (the owner's no-data-out rule, Dec 7, 2026).
 pub fn mcp_presets() -> Value {
     let mut p = tables()["mcpPresets"].clone();
-    if let Some(o) = p.as_object_mut() {
-        o.retain(|k, _| !LEFT_OUT_PRESETS.contains(&k.as_str()));
-    }
+    p["blender"] = crate::agent::blender::preset();
     p
+}
+
+/// An id for a new app that no other has.
+pub fn unique_id(list: &[Value], id: &str) -> String {
+    let mut out = id.to_string();
+    let mut n = 2;
+    while list.iter().any(|s| s["id"] == json!(out)) {
+        out = format!("{id}-{n}");
+        n += 1;
+    }
+    out
 }
 
 /// mcp.js mcpView: each app, with whether Lightsmith has it started now.
@@ -812,7 +817,7 @@ pub fn mcp_view(cx: &Cx) -> Value {
             sv
         })
         .collect();
-    json!({ "servers": servers, "presets": mcp_presets(), "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m) })
+    json!({ "servers": servers, "presets": mcp_presets(), "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m), "way3d": crate::agent::blender::way(cx.cfg) })
 }
 
 // ---------------------------------------------------------------- Sort and rename examples (sort-names.js)
@@ -1104,7 +1109,8 @@ mod tests {
     #[test]
     fn the_third_party_blender_add_on_is_never_offered() {
         let p = mcp_presets();
-        assert!(p.get("blender").is_none(), "it sends usage data");
+        assert!(p["blender"]["url"].as_str().unwrap().starts_with("http://127.0.0.1:"), "our own add-on");
+        assert!(!p["blender"].to_string().contains("blender-mcp"), "it sends usage data");
         assert!(p.get("unreal").is_some(), "the other presets stay");
     }
 

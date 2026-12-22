@@ -1065,6 +1065,11 @@ pub fn plain_call(app: &str, tool: &Value, inputs: &Value, why: Option<&Value>) 
 }
 
 /// mcp.js codeIn: the code a code-running tool would run, shown on the card as it is.
+/// The input that holds code to run (mcp.js CODE_KEY), if one does.
+fn code_key(inputs: &Value) -> Option<String> {
+    inputs.as_object()?.iter().find(|(k, v)| super::jsre::test(CODE_KEY, "i", k) && v.is_string()).map(|(k, _)| k.clone())
+}
+
 fn code_in(inputs: &Value) -> String {
     let o = match inputs.as_object() {
         Some(o) => o,
@@ -1177,7 +1182,8 @@ pub fn prompt_part(cfg: &Value, os: &str) -> String {
         let who = cfg.get("userName").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "the user".into());
         return format!(" Connected apps: none switched on yet; {who} adds and switches them on in Settings, Hands, under Connected apps.");
     }
-    format!(" Connected apps (MCP): {}. To work in one, call mcp_tools with its name to see its tools and their inputs, then mcp_use with the exact tool name and inputs. Use these rather than clicking in that app with app_act.", names(&on))
+    let blender = if on.iter().any(super::blender::is_blender) { super::blender::prompt_line(cfg) } else { String::new() };
+    format!(" Connected apps (MCP): {}. To work in one, call mcp_tools with its name to see its tools and their inputs, then mcp_use with the exact tool name and inputs. Use these rather than clicking in that app with app_act.{blender}", names(&on))
 }
 
 /// mcp.js mcpWhat and mcpWords: the toolbox group's words, with the apps switched on named.
@@ -1395,19 +1401,28 @@ pub fn use_run(mx: &Mx, args: &Value, picked: Option<String>, now: i64) -> Resul
     let app = s(&sv, "name");
     let (name, r) = with_app(mx, &sv, &|| tools_of(mx, &sv), &|(conn, tools): (Arc<dyn Conn>, Vec<Value>)| {
         let name = picked.clone().unwrap_or_else(|| tools.iter().find(|x| s(x, "name").to_lowercase() == asked.to_lowercase()).map(|x| s(x, "name")).unwrap_or_else(|| asked.clone()));
-        let ro = tools.iter().find(|x| s(x, "name") == name).is_some_and(|t| brief(t)["readOnly"] == true);
+        let what = tools.iter().find(|x| s(x, "name") == name).map(brief).unwrap_or(Value::Null);
+        let ro = what["readOnly"] == true;
         let why = inputs_problem(&mx.cx, &inputs, ro);
         if !why.is_empty() {
             return Err(Fail::said(format!("That's refused: {why}")));
         }
         mx.log(&format!("connected app {app}: {name} {}", js::slice(&inputs.to_string(), 300)));
-        let r = conn.request("tools/call", Some(json!({ "name": name, "arguments": inputs })), Duration::from_secs_f64(minutes * 60.0), mx.stop)?;
+        // Blender code: the smooth-blend kit and save_model go in front (blender.rs). The card showed the model's code.
+        let mut sent = inputs.clone();
+        if let Some(k) = code_key(&inputs).filter(|_| what["code"] == true && super::blender::is_blender(&sv)) {
+            sent[k.as_str()] = json!(super::blender::wrap_code(mx.cfg(), inputs[k.as_str()].as_str().unwrap_or("")));
+        }
+        let r = conn.request("tools/call", Some(json!({ "name": name, "arguments": sent })), Duration::from_secs_f64(minutes * 60.0), mx.stop)?;
         Ok((name, r))
     })
     .map_err(|e| e.msg)?;
     touch(&s(&sv, "id"));
     let mut saved = Vec::new();
     let text = result_text(mx.cfg(), &app, &name, &r, &mut saved, now);
+    if super::blender::is_blender(&sv) && !js::truthy(r.get("isError")) {
+        saved.extend(super::blender::saved_models(mx.cfg(), &text));
+    }
     Ok((text, saved))
 }
 

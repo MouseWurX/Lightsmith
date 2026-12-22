@@ -641,7 +641,12 @@ pub fn made_list(b: &Brain, cfg: &Value, kind: &str, q: &str, limit: f64) -> Res
                 v.insert("sound".into(), sound.clone());
             }
         }
-        if !kind.is_empty() && v["kind"] != kind {
+        // 3D models made in Blender: by smooth blend or as a mesh (agent/blender.rs).
+        let way = crate::agent::blender::way_of(cfg, Path::new(&p));
+        if let Some(w) = way {
+            v.insert("way".into(), json!(w));
+        }
+        if if kind == "blend" || kind == "mesh" { way != Some(kind) } else { !kind.is_empty() && v["kind"] != kind } {
             continue;
         }
         out.push(Value::Object(v));
