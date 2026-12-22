@@ -81,6 +81,9 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `hands.rs` `post_packs`, `post_mytools`, `post_sandbox` | The Tools page's clicks on tool packs (add from a folder or .zip, switch, remove, Show code), on the Maker's tools (switch, Recently deleted, Show code) and Check the sandbox (hands-routes.js) |
 | `hands_routes.rs` | The Hands page's other clicks (hands-routes.js): POST /api/hands/settings (master switch, each Hand, hard limits, the folders ticked for chat, with pasted paths cleaned and non-folders named back), /stop (one running command, from anywhere), /undo (a file job), /recipes and /run-recipe, /mcp (add, paste a setup, switch, remove, Check; app keys locked in the box, never written plain) |
 | `window_routes.rs` | Window leftovers: GET /api/look (Lightsmith's own theme colours for the cube and Quick view), GET /api/downloads (the model shop's list), POST /api/pick-folder (the computer's own folder picker) |
+| `n8n_import.rs` | An n8n workflow turned into a routine and a report (n8n-import.js); `routines.rs` saves it, switched off |
+| `page_watch.rs` | Watch web pages (page-watch.js): the list in page-watches.json, one look at a page, the watch_page tool, the look every 5 minutes; the routine start "Web page changes" uses the same look |
+| `routine_run.rs` | Runs routines (routine-run.js): the once-a-minute look at what starts each one (time, folder, email, web page), each step, its tools with the step's fields under the names the tools read, "Ask the brain" on Lamplight or Ollama |
 | `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. The calendar test and the one-time downloads answer plainly that they aren't here yet |
 | `recycle.rs` `recycle_with` | Throwing things away without a Brain (the Files Hand): the computer and the way to PowerShell passed in |
 | `media_tags.rs` | Tags and names of music, video and photo files (media-tags.js): ID3, FLAC, Ogg and MP4 tags, the date a photo was taken, episode and film names; the chat's Sort and rename Hand (agent/sort_hand.rs) |
@@ -115,6 +118,7 @@ its privacy card and key. Nothing here creates or rents anything on RunPod.
 |---|---|
 | `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); a cached Hugging Face model (`hf_repo`, `model_reference`, `cached_dir`, `save_input`, `attach_model`, RunPod GraphQL `saveEndpoint`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
 | `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
+| `rental_run.rs` | Jobs on what is hired (rental.js Rentals.chat, Machines): `Rentals` (approval, the Hire it card, limits, one machine per rental, stopped 30 s after its last job, machines left running, Stop), `Service` (RunPod, Vast.ai and Lambda: start, look, stop, list; a lost create answer looked up by its unique name), `server_command` (the machine's own time limit and key), `prompt_line`. Every call goes through `Fetch::send_web`, the key on curl's standard input. Used by agent/live.rs (`rent_remote`, `offer_rent`, `answer_rent`). Handoff: [docs/handoffs/lab-rentals.md](../../docs/handoffs/lab-rentals.md) |
 
 Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
 [docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
@@ -197,6 +201,16 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 
 Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downloads.rs`. Handoff:
 [docs/handoffs/models-engine-leftovers.md](../../docs/handoffs/models-engine-leftovers.md).
+
+## Downloads and setup
+
+| Where | What |
+|---|---|
+| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), and the first look after the first start (`first_look`) |
+| `models.rs` `start`, `rescan`, `freshen` | Start-up work of group "model-writes": waiting downloads carry on, the model folders are scanned, the first look at the drives, the daily model list check (`catalog.rs` `due`); GET /api/models scans again in the background when the scan is over ten minutes old |
+| `shop.rs` `describe`, `download` | Every refusal is a sentence (409), also for an entry with `notYet` |
+
+Handoff: [docs/handoffs/downloads-setup.md](../../docs/handoffs/downloads-setup.md).
 
 ## Home folder at start-up (`home_find.rs`)
 

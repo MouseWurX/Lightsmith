@@ -125,7 +125,7 @@ pub fn remote(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result<Rem
     if js::trim(&k).is_empty() {
         return Err(format!("{} needs your {} key ({}). Add it in Settings, Keys; you get one at {}.", b.name, s.name, s.key, s.key_page));
     }
-    Ok(Remote { name: s.name.to_string(), base: s.base.to_string(), key: k, model: b.model.to_string(), style: s.style })
+    Ok(Remote { name: s.name.to_string(), base: s.base.to_string(), key: k, model: b.model.to_string(), style: s.style, extra: Default::default() })
 }
 
 /// The list as GET /api/cloud-brains answers it.

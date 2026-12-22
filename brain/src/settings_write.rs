@@ -166,6 +166,12 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         s.save(&json!({ "wantsAsked": is_true(get(b, "wantsAsked")) }))?;
         put(&mut out, "wantsAsked", Out::View);
     }
+    // Review on another computer (review-server.js): { url, model, name }, cleaned, or null to review here.
+    if has(b, "reviewServer") {
+        let v = crate::config::clean_review_server(get(b, "reviewServer"));
+        s.save(&json!({ "reviewServer": v }))?;
+        put(&mut out, "reviewServer", Out::Value(crate::config::clean_review_server(get(&s.cfg, "reviewServer"))));
+    }
     // Cloud brains (cloud_brains.rs): Lightsmith's own switch. Turned off while a cloud brain is the main brain, the
     // chat says why at the next turn rather than switching brains for you.
     switches!(&[crate::cloud_brains::SWITCH]);
@@ -650,11 +656,14 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             None => put(&mut out, "engineUpdates", Out::View),
         }
     }
-    // ModelShop.pumpDownloads: a second download may start now; Lightsmith's downloads read it as they go.
+    // ModelShop.pumpDownloads: a second download may start now.
     if js_obj(b, "downloads") {
         let mut d = js::spread(get(&s.cfg, "downloads"));
         d.extend(js::spread(get(b, "downloads")));
         s.save(&json!({ "downloads": Value::Object(d) }))?;
+        if let Some(shop) = brain.shop.get() {
+            shop.pump();
+        }
         put(&mut out, "downloads", Out::Value(get(&s.cfg, "downloads").cloned().unwrap_or(Value::Null)));
     }
     if is_str(b, "language") {

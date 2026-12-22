@@ -78,7 +78,7 @@ libc = "0.2"
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
 # model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs). The Browser Hand's browser in a job object that ends it when the brain's process ends (CreateJobObjectW: agent/browser_cdp.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_JobObjects", "Win32_Security"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_JobObjects", "Win32_Security", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 

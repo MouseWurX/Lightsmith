@@ -955,9 +955,8 @@ pub fn mine_run(mx: &Mx, args: &Value) -> Result<String, String> {
     if all.is_empty() {
         return Ok("No tools made yet.".into());
     }
-    if super::is_true(cfg, "/toolLearning") {
-        return Err("not ported yet: the made tools' scorecard (Tool learning)".into());
-    }
+    // The scorecard, with Tool learning on (tool_learn.rs).
+    let learned = learning(cfg);
     let strs = |v: &Value| -> Vec<String> { v.as_array().map(|l| l.iter().map(|x| js::string(Some(x))).collect()).unwrap_or_default() };
     Ok(all
         .iter()
@@ -970,10 +969,11 @@ pub fn mine_run(mx: &Mx, args: &Value) -> Result<String, String> {
             };
             let (r, w) = (strs(&x["reads"]), strs(&x["writes"]));
             format!(
-                "{}: {}{} [{st}; reads {}; changes {}; internet {}]",
+                "{}: {}{} [{st}{}; reads {}; changes {}; internet {}]",
                 js::string(x.get("name")),
                 js::string(x.get("what")),
                 if js::truthy(x.get("when")) { format!(" Use when {}", js::string(x.get("when"))) } else { String::new() },
+                learned.as_ref().map(|j| super::tool_learn::made_score(j, &js::string(x.get("name")))).unwrap_or_default(),
                 if r.is_empty() { "its own folder".into() } else { r.join("; ") },
                 if w.is_empty() { "nothing outside it".into() } else { w.join("; ") },
                 if x["internet"] == true { "yes" } else { "no" }
@@ -983,9 +983,16 @@ pub fn mine_run(mx: &Mx, args: &Value) -> Result<String, String> {
         .join("\n"))
 }
 
+/// What was learned from this home's tool calls, with Tool learning on.
+fn learning(cfg: &Value) -> Option<Value> {
+    let dir = js::string_or_empty(cfg.get("dataDir"));
+    (super::tool_learn::on(cfg) && !dir.is_empty()).then(|| super::tool_learn::load(std::path::Path::new(&dir)))
+}
+
 /// use_my_tool's schema description: the made tools, and the ones on the shelf.
 pub fn use_schema(cfg: &Value, mut s: Value) -> Value {
     let mine = usable(cfg);
+    let learned = learning(cfg);
     let shelf: Vec<String> = hands::list_tools(cfg, true).iter().map(|x| js::string(x.get("name"))).collect();
     let list = mine
         .iter()
@@ -994,11 +1001,12 @@ pub fn use_schema(cfg: &Value, mut s: Value) -> Value {
             let ins = x["inputs"].as_object().map(|o| o.iter().map(|(k, v)| format!("{k} {}", js::string(v.get("type")))).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             let ex = x.get("example").filter(|e| e.as_object().is_some_and(|o| !o.is_empty())).map(|e| format!(", like {}", js::slice(&serde_json::to_string(e).unwrap_or_default(), 120))).unwrap_or_default();
             format!(
-                "{}: {}{} Inputs: {}{ex}.",
+                "{}: {}{} Inputs: {}{ex}.{}",
                 js::string(x.get("name")),
                 js::string(x.get("what")),
                 if when.is_empty() { String::new() } else { format!(" Use when {}.", super::jsre::replace(r"[.\s]+$", "", &when, "")) },
-                if ins.is_empty() { "none".into() } else { ins }
+                if ins.is_empty() { "none".into() } else { ins },
+                learned.as_ref().map(|j| super::tool_learn::made_line(j, &js::string(x.get("name")))).unwrap_or_default()
             )
         })
         .collect::<Vec<_>>()

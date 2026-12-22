@@ -1,6 +1,6 @@
 // Pictures of the Models page with no window, filled from the brain's recorded answers:
 //   cargo run --release -p lightsmith-page-models --features shot --bin models-shot -- OUT_DIR [--light] [--scale 2]
-// It writes models-here.png, models-catalog.png, models-roles.png and models-cloud.png, for review.
+// It writes models-here.png, models-catalog.png, models-roles.png, models-programs.png and models-cloud.png, for review.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_page_models::{ModelsPage, Tab};
@@ -46,7 +46,7 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let (mut cx, _rx) = Ctx::new(Brain::new(1), || {});
     let mut r = EguiSoftwareRender::new(ColorFieldOrder::Rgba);
-    for (tab, name) in [(Tab::Here, "models-here.png"), (Tab::Catalog, "models-catalog.png"), (Tab::Roles, "models-roles.png")] {
+    for (tab, name) in [(Tab::Here, "models-here.png"), (Tab::Catalog, "models-catalog.png"), (Tab::Roles, "models-roles.png"), (Tab::Programs, "models-programs.png")] {
         let mut p = ModelsPage::with_answers(models.clone(), body("GET /api/roles"), body("GET /api/settings"), hw.clone());
         p.tab = tab;
         shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join(name)).unwrap();
@@ -65,5 +65,5 @@ fn main() {
     p.on_get("cloud", cloud);
     p.tab = Tab::Cloud;
     shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join("models-cloud.png")).unwrap();
-    println!("Wrote models-here.png, models-catalog.png, models-roles.png and models-cloud.png to {}", out.display());
+    println!("Wrote models-here.png, models-catalog.png, models-roles.png, models-programs.png and models-cloud.png to {}", out.display());
 }

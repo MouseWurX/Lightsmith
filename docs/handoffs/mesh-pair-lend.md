@@ -61,3 +61,10 @@ Deliberate differences from Bob:
 
 Nothing is open. Two test expectations were first written against my reading of Bob and were wrong, so they now
 follow Bob: a token ask counts toward the rate limit, and the home scan list for a /30.
+
+## Review on another computer (Bob main, review-server.js)
+
+- Setting `reviewServer` { url, model, name } (Settings, Models, advanced): `config.rs clean_review_server`, saved by `settings_write.rs`, shown by `settings.rs`.
+- The review's thinking runs on that server (`agent/live.rs review_far`, `stream.rs chat_seen_at`); files are still read here. If it fails, one line says so and the review runs here for the rest of the job.
+- Parity: `/reviewServer` is in the `/api/settings` ignore list of `brain/tests/cases.json` (newer than the recorded Bob).
+- Not yet checked in the app or against a real second computer.

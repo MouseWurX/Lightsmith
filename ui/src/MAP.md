@@ -13,7 +13,7 @@ pages own those.
 | Settings screen (sections, search, rows), first-run setup, component gallery | `screens.rs` (`Settings`, `Setup`, `Gallery`); catalog in `../settings-catalog.json` |
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
 | Mesh status (each device's state, GPU sharing now, Check links, Wi-Fi band, link log) and the "This GPU is helping run a model for..." line Activity shows | `mesh_status.rs` (`MeshStatus`, `state`, `details`, `lent_line`) |
-| Back up or restore, Health page, Pair a phone, Pair a computer (Mesh pairing), Serverless cloud GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Devices`, `Serverless`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
+| Back up or restore, Health page, Pair a phone, Pair a computer (Mesh pairing), Serverless cloud GPUs, Rented GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Devices`, `Serverless`, `Rented`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |
 | Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog; live file results from instant file search under the fixed results (`wants_files`, `set_files`; the window asks `GET /api/core/find-files` in `app/src/main.rs`) | `find.rs` (`Item`, `rank`, `Find`) |
 | Help (F1): reads `../help.md`, settings reference made from the catalog, search, the Help screen | `help.rs` (`parse`, `settings_reference`, `all_topics`, `matching`, `Help`); topics in `../help.md` |

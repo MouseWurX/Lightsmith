@@ -278,6 +278,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     // cloud.js: the helpers switched on, front desk only (a hat has none of the tools).
     if desk_on {
         prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
+        prompt += &crate::rental_run::prompt_line(&who, cfg);
     }
     // The reference shelf (refs.js describe) is only read for picture work.
     if picture_work {

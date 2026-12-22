@@ -325,12 +325,14 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !offer_needed(env) {
         add(&["offer_setup"]);
     }
-    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs). Rented brains are refused by
-    // check_settings, so hire_brain stays off.
+    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs).
     if super::cloud_helpers::helpers(env).is_empty() {
         add(&["ask_cloud"]);
     }
-    add(&["hire_brain"]);
+    // tools.js: hire_brain only while a rental is in its slot (rental_run.rs).
+    if !matches!(crate::rent::current_rental(cfg), Ok(Some(_))) {
+        add(&["hire_brain"]);
+    }
     if free_on(cfg) {
         add(&["ask_together"]);
     }

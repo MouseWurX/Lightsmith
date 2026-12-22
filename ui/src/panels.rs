@@ -537,6 +537,7 @@ pub struct Devices {
 /// What a found device's row says: its status and the words for it.
 pub fn device_status(r: &Value) -> (Status, &'static str) {
     if r["paired"] == json!(true) { return (Status::Ok, "Paired"); }
+    if r["pairing"]["state"] == "waiting" { return (Status::Busy, "Waiting for Yes"); }
     if r["bob"] == json!(true) {
         if r["needsUpdate"] == json!(true) || r["pair"].as_u64().unwrap_or(0) < 1 { return (Status::Warn, "Needs an update"); }
         if r["door"] == json!(false) { return (Status::Warn, "Mesh access off"); }
@@ -1120,6 +1121,448 @@ mod tests {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ Rented GPUs
+
+/// A rental being added: the fields the person types.
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct RentalDraft { pub service: String, pub pick: String, pub name: String, pub model: String, pub card: String, pub cards: u64, pub cards_ok: bool, pub address: String, pub key_env: String }
+
+impl RentalDraft {
+    pub fn new() -> Self { RentalDraft { service: "openrouter".into(), card: "48".into(), cards: 1, ..Default::default() } }
+}
+
+/// A model from the catalogue that can be rented: for a machine, where it lives and the card it needs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RentPick { pub key: String, pub name: String, pub model: String, pub hf: String, pub card: String, pub cards: u64, pub answer_only: bool }
+
+/// The catalogue's models too big for one card here (bigBrains), and those with a file a rented machine can fetch.
+pub fn rent_picks(models: &Value) -> Vec<RentPick> {
+    let big = models["bigBrains"].as_array().into_iter().flatten().map(|b| {
+        let only = b.pointer("/rent/answerOnly") == Some(&json!(true));
+        RentPick { key: format!("big:{}", st(b, "id")), name: st(b, "name"), model: if only { String::new() } else { st(b, "hf") }, hf: st(b, "hf"), card: b.pointer("/rent/card").and_then(Value::as_f64).map_or("141".into(), |n| n.to_string()), cards: b.pointer("/rent/cards").and_then(Value::as_u64).unwrap_or(1), answer_only: only }
+    });
+    let files = models["models"].as_array().into_iter().flatten().filter(|m| !st(m, "rentAs").is_empty() && m["maxCardGB"].as_f64().unwrap_or(0.0) == 0.0).map(|m| {
+        let file = st(m, "rentAs");
+        let need = m["vramGB"].as_f64().unwrap_or(0.0) + 4.0;
+        let card = [24.0, 48.0, 80.0, 141.0].into_iter().find(|c| *c >= need).unwrap_or(141.0);
+        RentPick { key: format!("cat:{}", st(m, "id")), name: st(m, "name"), hf: file.split('/').take(2).collect::<Vec<_>>().join("/"), model: file, card: card.to_string(), cards: 1, answer_only: false }
+    });
+    big.chain(files).collect()
+}
+
+/// Settings, Rented GPUs: services on or off, their keys, the limits, the rentals and the machines running now.
+/// RunPod serverless has its own panel (Serverless cloud GPUs).
+#[derive(Default)]
+pub struct Rented {
+    /// GET /api/rent: caps, current, spentText, services, rentals, running, leftover, cards, cardCounts, recent.
+    pub view: Value,
+    pub picks: Vec<RentPick>,
+    /// The privacy card the app asks for before a service goes on, and the service it is for.
+    pub privacy: Option<(String, Value)>,
+    /// The key being typed: (its name, the key). Cleared as soon as it is sent.
+    pub key: Option<(String, String)>,
+    /// The limits as typed: a month, one job, the longest run in minutes.
+    pub caps: [String; 3],
+    pub draft: RentalDraft,
+    pub adding: bool,
+    pub busy: bool,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+const CAPS: [(&str, &str, &str); 3] = [("month", "Most to spend in a month (US$)", "Running machines count too. 0 means nothing can be hired."), ("job", "Most one job may cost (US$)", "A job that reaches it stops there and goes on here. 0 means nothing can be hired."), ("minutes", "Longest a machine may run (minutes)", "The machine is stopped then, whatever it is doing.")];
+
+/// What a service is, in the app's words.
+fn service_about(id: &str) -> &'static str {
+    match id {
+        "openrouter" => "Pay per answer. Hundreds of open models with one key.",
+        "together" => "Pay per answer. Hosts the large open models.",
+        "lambda" => "Pay per answer, with the same key as Lambda machines.",
+        "runpod" => "A whole graphics card by the minute, started for the job and removed after it.",
+        "vast" => "Other people's cards by the minute, often the cheapest. The chat travels to the machine over an unencrypted connection.",
+        "lambda-machine" => "A whole graphics card by the minute. Needs an SSH key on your Lambda account. The chat travels to the machine over an unencrypted connection. Lambda bills until the machine is removed, and only this app removes it, so keep the app open while one runs.",
+        "gemini" => "Pay per answer, from Google with your own Gemini key.",
+        "other" => "Any service or server with an OpenAI-style API, at the address you type. With an http address the chat is not encrypted on the way.",
+        _ => "",
+    }
+}
+
+/// Why a rental can't be hired yet, if it can't.
+fn not_ready(r: &Value, service: &Value) -> Option<String> {
+    let name = st(service, "name");
+    if service["enabled"] != json!(true) { return Some(format!("{name} is off. Turn it on above.")); }
+    let key = st(r, "keyEnvName");
+    // A server of your own may need no key.
+    if key.is_empty() || r["ready"]["ok"] != json!(false) { return None; }
+    Some(format!("No {key} key yet. Add it above."))
+}
+
+/// The brain's words for these calls, as the app says them (the route's own texts are Bob's, kept for its recordings).
+fn plain(t: &str) -> String {
+    t.replace("Switch on Let Bob hire from ", "Turn on ").replace("Pick the brain from \"Pick a brain from Bob's list\"", "Choose it in Model from the catalogue").replace("press Check the price", "choose Check the price").replace("this replicant matrix itself", "this computer").replace("Rented brains", "Rented GPUs")
+}
+
+impl Rented {
+    pub fn open() -> Self {
+        let mut p = Rented { draft: RentalDraft::new(), ..Default::default() };
+        p.out.push(get("view", "/api/rent"));
+        p.out.push(get("models", "/api/models"));
+        // Asks each machine service that is on for machines left running.
+        p.out.push(post("check", "/api/rent/check", json!({})));
+        p
+    }
+
+    fn send(&mut self, what: &str, route: &str, body: Value, busy: &str) {
+        self.busy = true;
+        self.note = (Status::Busy, busy.into());
+        self.out.push(post(what, route, body));
+    }
+
+    fn service(&self, id: &str) -> Value { self.view["services"].as_array().into_iter().flatten().find(|s| s["id"] == id).cloned().unwrap_or(Value::Null) }
+
+    pub fn turn(&mut self, id: &str, on: bool) {
+        self.send(&format!("on:{id}"), "/api/rent/settings", json!({ "enabled": { id: on } }), "Working.");
+    }
+
+    /// The privacy card was read: the service goes on.
+    pub fn confirm(&mut self) {
+        let Some((id, card)) = self.privacy.take() else { return };
+        self.send(&format!("on:{id}"), "/api/rent/settings", json!({ "enabled": { &id: true }, "warned": { &id: true } }), "Working.");
+        if let Some(r) = self.out.last_mut() { r.privacy_ok = st(&card, "id"); }
+    }
+
+    pub fn save_key(&mut self) {
+        let Some((name, value)) = self.key.take() else { return };
+        if value.trim().is_empty() { self.note = (Status::Bad, "Paste the key first.".into()); self.key = Some((name, value)); return; }
+        self.send("key", "/api/secrets", json!({ "addKey": { "name": name, "value": value.trim() } }), "Saving the key.");
+    }
+
+    pub fn save_caps(&mut self) {
+        let mut caps = json!({});
+        for (i, (k, label, _)) in CAPS.iter().enumerate() {
+            match self.caps[i].trim().trim_start_matches('$').parse::<f64>() {
+                Ok(n) if n >= 0.0 && n.is_finite() => caps[*k] = json!(n),
+                _ => { self.note = (Status::Bad, format!("{label} must be a number, 0 or more.")); return; }
+            }
+        }
+        self.send("caps", "/api/rent/settings", json!({ "caps": caps }), "Saving the limits.");
+    }
+
+    /// A catalogue model picked for the service chosen: fills in its name, file and card. What to know about it.
+    pub fn picked(&mut self) -> String {
+        let Some(p) = self.picks.iter().find(|p| p.key == self.draft.pick).cloned() else { return String::new() };
+        let s = self.service(&self.draft.service);
+        self.draft.name = p.name.clone();
+        self.draft.model.clear();
+        if s["kind"] != "machine" { return format!("Press Find to look for {} in {}'s model list.", p.name, st(&s, "name")); }
+        if p.answer_only { return format!("{} is too large for one machine. Choose a pay-per-answer service.", p.name); }
+        self.draft.model = p.model;
+        self.draft.card = p.card.clone();
+        if p.cards > 1 { format!("{} needs {} of the {} GB cards. Set Cards on the machine to {} to see what that costs.", p.name, p.cards, p.card, p.cards) } else { String::new() }
+    }
+
+    pub fn find(&mut self) {
+        let hf = self.picks.iter().find(|p| p.key == self.draft.pick).map(|p| p.hf.clone()).unwrap_or_default();
+        let d = self.draft.clone();
+        if d.name.trim().is_empty() && hf.is_empty() { self.note = (Status::Bad, "Choose a model or type its name first.".into()); return; }
+        self.send("find", "/api/rent/find", json!({ "service": d.service, "hf": hf, "name": d.name.trim(), "address": d.address.trim(), "keyEnv": d.key_env.trim() }), "Looking.");
+    }
+
+    /// What the machine in the draft costs an hour, when it has more than one card: said before it can be added.
+    pub fn cards_warning(&self) -> Option<String> {
+        if self.service(&self.draft.service)["kind"] != "machine" || self.draft.cards < 2 { return None; }
+        let one = self.view["cards"].as_array()?.iter().find(|c| c["id"] == self.draft.card.as_str())?["perHour"].as_f64()?;
+        let hour = one * self.draft.cards as f64;
+        Some(format!("{} cards cost about ${:.2} an hour, about ${:.0} a day, billed whether or not the model is busy.", self.draft.cards, hour, hour * 24.0))
+    }
+
+    pub fn add(&mut self) {
+        let d = self.draft.clone();
+        let machine = self.service(&d.service)["kind"] == "machine";
+        let bad = if d.model.trim().is_empty() { Some("Type the model's name as the service lists it.") }
+            else if d.service == "other" && !d.address.trim().starts_with("http") { Some("Type the server's address, starting with https:// or http://.") }
+            else if machine && d.cards > 1 && !d.cards_ok { Some("Confirm the cost of several cards first.") } else { None };
+        if let Some(b) = bad { self.note = (Status::Bad, b.into()); return; }
+        let mut body = json!({ "service": d.service, "model": d.model.trim(), "name": d.name.trim() });
+        if machine { body["card"] = json!(d.card); body["cards"] = json!(d.cards); }
+        if d.service == "other" { body["address"] = json!(d.address.trim()); body["keyEnv"] = json!(d.key_env.trim()); }
+        self.send("add", "/api/rent/add", body, "Adding.");
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        if what == "models" { if let Ok((200, b)) = &r { self.picks = rent_picks(b); } return; }
+        let first = self.view.is_null();
+        if what != "view" && what != "check" { self.busy = false; }
+        if let (Some(id), Ok((428, b))) = (what.strip_prefix("on:"), &r) {
+            if let Some(p) = b["privacy"].as_array().and_then(|a| a.first()) { self.privacy = Some((id.into(), p.clone())); self.note = (Status::Warn, "Read the privacy card, then confirm.".into()); return; }
+        }
+        // A machine that couldn't be stopped still sends the list.
+        let list = matches!(&r, Ok((_, b)) if b["services"].is_array());
+        let no = refused(&r);
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        if list { self.view = body.clone(); }
+        if first && list || what == "caps" && no.is_none() { for (i, (k, _, _)) in CAPS.iter().enumerate() { self.caps[i] = st(&self.view["caps"], k); } }
+        self.note = match (what, no) {
+            ("view" | "check", None) => return,
+            ("stopone", Some(_)) if list => (Status::Bad, "It couldn't be stopped. Stop it on the service's website so it doesn't keep billing.".into()),
+            ("view", Some(e)) => (Status::Bad, format!("Could not read the rentals: {e}")),
+            (_, Some(e)) => (Status::Bad, plain(&e)),
+            ("key", None) => { self.out.push(get("view", "/api/rent")); (Status::Ok, "Key saved in the locked store.".into()) }
+            ("caps", None) => (Status::Ok, "Limits saved.".into()),
+            ("price", None) => (Status::Ok, "Price read.".into()),
+            ("find", None) if st(&body, "model").is_empty() => (Status::Warn, plain(&st(&body, "why"))),
+            ("find", None) => { self.draft.model = st(&body, "model"); (Status::Ok, format!("Found: {}", self.draft.model)) }
+            ("add", None) => { self.adding = false; self.draft = RentalDraft::new(); (Status::Ok, format!("Added. {}", plain(&st(&body, "priceNote"))).trim().to_string()) }
+            ("stop", None) if body["failed"].as_i64().unwrap_or(0) > 0 => (Status::Bad, "Not every machine could be stopped. The ones still running are listed below.".into()),
+            ("stop" | "stopone", None) => (Status::Ok, "Stopped.".into()),
+            (_, None) => (Status::Off, String::new()),
+        };
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "rented", "Rented GPUs", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        muted(ui, "Runs a large job on a model or a graphics card you rent by the answer or by the minute. The chat goes to that service. A card with the cost asks you before anything is hired, and the limits below stop it.");
+        say(ui, self.note.0, &self.note.1);
+        if self.view.is_null() { if self.note.1.is_empty() { muted(ui, "Reading."); } return; }
+        let v = self.view.clone();
+        let list = |k: &str| v[k].as_array().cloned().unwrap_or_default();
+        let idle = !self.busy;
+
+        let (running, left) = (list("running"), list("leftover"));
+        if !running.is_empty() || !left.is_empty() {
+            heading(ui, "Running now");
+            for m in &running {
+                let name = list("rentals").iter().find(|r| r["id"] == m["rental"]).map(|r| st(r, "name")).unwrap_or_default();
+                say(ui, Status::Warn, &format!("{name}: {} minutes, about {} so far.{}", m["minutes"], st(m, "usd"), if m["starting"] == json!(true) { " Starting." } else { "" }));
+            }
+            for m in &left {
+                ui.horizontal(|ui| {
+                    say(ui, Status::Bad, &format!("Left running: {} {}{}", st(m, "serviceName"), st(m, "id"), m["perHour"].as_f64().filter(|p| *p > 0.0).map(|p| format!(", about ${p:.2} an hour")).unwrap_or_default()));
+                    if ui.add_enabled_ui(idle, |ui| button(ui, Kind::Danger, None, "Stop")).inner.clicked() { self.send("stopone", "/api/rent/stop-leftover", json!({ "id": m["id"] }), "Stopping."); }
+                });
+            }
+            if ui.add_enabled_ui(idle, |ui| button(ui, Kind::Danger, None, "Stop everything")).inner.clicked() { self.send("stop", "/api/rent/stop", json!({}), "Stopping."); }
+            divider(ui);
+        }
+
+        heading(ui, "Limits");
+        for (i, (_, label, help)) in CAPS.iter().enumerate() { row(ui, label, help, |ui| { ui.add(TextEdit::singleline(&mut self.caps[i]).desired_width(90.0)); }); }
+        ui.horizontal(|ui| {
+            if ui.add_enabled_ui(idle, |ui| button(ui, Kind::Secondary, None, "Save limits")).inner.clicked() { self.save_caps(); }
+            muted(ui, &format!("Spent this month: about {} (an estimate; the service's bill is the record).", st(&v, "spentText")));
+        });
+        divider(ui);
+
+        heading(ui, "Services");
+        for s in list("services").iter().filter(|s| s["id"] != "runpod-serverless") {
+            let id = st(s, "id");
+            let mut on = s["enabled"] == json!(true);
+            row(ui, &st(s, "name"), service_about(&id), |ui| {
+                if switch(ui, &mut on).changed() { self.turn(&id, on); }
+                let env = st(s, "keyEnv");
+                if !env.is_empty() {
+                    if button(ui, Kind::Ghost, None, if s["keyFound"] == json!(true) { "Change key" } else { "Add key" }).clicked() { self.key = Some((env, String::new())); }
+                    say(ui, if s["keyFound"] == json!(true) { Status::Ok } else { Status::Off }, if s["keyFound"] == json!(true) { "Key found" } else { "No key" });
+                }
+            });
+            if self.key.as_ref().is_some_and(|k| k.0 == st(s, "keyEnv")) && list("services").iter().find(|x| x["keyEnv"] == s["keyEnv"]).is_some_and(|x| x["id"] == s["id"] || x["id"] == "runpod-serverless") {
+                self.key_box(ui, &format!("Get one at {}.", st(s, "keyPage")));
+            }
+            if let Some((_, card)) = self.privacy.clone().filter(|p| p.0 == id) {
+                Frame::new().fill(t.surface2).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+                    ui.label(strong(&st(&card, "name"), BODY).color(t.text));
+                    for (k, label) in [("sends", "Sends"), ("to", "To"), ("sees", "Who sees it")] { if !st(&card, k).is_empty() { muted(ui, &format!("{}: {}", label, st(&card, k))); } }
+                    for a in card["advice"].as_array().into_iter().flatten().filter_map(Value::as_str) { muted(ui, a); }
+                    ui.horizontal(|ui| {
+                        if button(ui, Kind::Primary, None, "Turn on").clicked() { self.confirm(); }
+                        if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.privacy = None; self.note = (Status::Off, String::new()); }
+                    });
+                });
+                ui.add_space(SPACE[2]);
+            }
+        }
+        divider(ui);
+
+        heading(ui, "Your rentals");
+        let rentals: Vec<Value> = list("rentals").into_iter().filter(|r| r["service"] != "runpod-serverless").collect();
+        if rentals.is_empty() { muted(ui, "None yet. Add one, and it appears in chat as \"Rented GPU\" under the message box."); }
+        for r in &rentals {
+            let id = json!({ "id": r["id"] });
+            let used = r["id"] == v["current"];
+            ui.add_space(SPACE[1]);
+            ui.horizontal(|ui| {
+                ui.label(strong(&st(r, "name"), BODY).color(t.text));
+                if used { badge(ui, Status::Ok, "Used in chat"); }
+            });
+            muted(ui, &format!("{} on {}{}. Costs {}.", st(r, "model"), st(r, "serviceName"), if st(r, "cardsText").is_empty() { String::new() } else { format!(", {}", st(r, "cardsText")) }, st(r, "price")));
+            if let Some(why) = not_ready(r, &self.service(&st(r, "service"))) { say(ui, Status::Warn, &why); }
+            // Another service's key goes under the name you gave it.
+            let own = st(r, "keyEnv");
+            if r["service"] == "other" && !own.is_empty() {
+                if self.key.as_ref().is_some_and(|k| k.0 == own) { self.key_box(ui, ""); }
+                else if button(ui, Kind::Ghost, None, "Add its key").clicked() { self.key = Some((own, String::new())); }
+            }
+            ui.horizontal(|ui| {
+                if button(ui, Kind::Ghost, None, if used { "Take out of chat" } else { "Use in chat" }).clicked() { self.send("slot", "/api/rent/settings", json!({ "current": if used { json!("") } else { r["id"].clone() } }), "Working."); }
+                if r["kind"] == "answer" && button(ui, Kind::Ghost, None, "Check the price").clicked() { self.send("price", "/api/rent/price", id.clone(), "Reading the price."); }
+                if button(ui, Kind::Ghost, None, "Remove").clicked() { self.send("remove", "/api/rent/remove", id, "Removing."); }
+            });
+        }
+        ui.add_space(SPACE[2]);
+        if self.adding { self.form(ui); } else if button(ui, Kind::Secondary, None, "Add a rental").clicked() { self.adding = true; }
+        let recent = list("recent");
+        if !recent.is_empty() {
+            divider(ui);
+            egui::CollapsingHeader::new(RichText::new("Recent costs").size(SMALL)).show(ui, |ui| {
+                for x in &recent { muted(ui, &format!("{} {}: {}{}", st(x, "at").get(..10).unwrap_or(""), st(x, "name"), st(x, "usd"), x["minutes"].as_f64().map(|m| format!(", {m} minutes")).unwrap_or_default())); }
+            });
+        }
+    }
+
+    /// Where a key is pasted; `get` says where one comes from.
+    fn key_box(&mut self, ui: &mut Ui, get: &str) {
+        let (mut save, mut cancel) = (false, false);
+        ui.horizontal(|ui| {
+            if let Some(k) = self.key.as_mut() { ui.add(TextEdit::singleline(&mut k.1).password(true).hint_text(format!("Paste {}", k.0)).desired_width(280.0)); }
+            save = button(ui, Kind::Primary, None, "Save key").clicked();
+            cancel = button(ui, Kind::Ghost, None, "Cancel").clicked();
+        });
+        muted(ui, format!("Kept in the locked store on this computer and sent only to this service. {get}").trim_end());
+        if save { self.save_key(); }
+        if cancel { self.key = None; }
+    }
+
+    fn form(&mut self, ui: &mut Ui) {
+        let field = |ui: &mut Ui, label: &str, help: &str, text: &mut String| row(ui, label, help, |ui| { ui.add(TextEdit::singleline(text).desired_width(240.0)); });
+        let before = (self.draft.service.clone(), self.draft.pick.clone());
+        let services: Vec<Value> = self.view["services"].as_array().into_iter().flatten().filter(|s| s["id"] != "runpod-serverless").cloned().collect();
+        row(ui, "Service", "", |ui| {
+            ComboBox::from_id_salt("rent-service").width(240.0).selected_text(st(&self.service(&self.draft.service), "name")).show_ui(ui, |ui| for s in &services { ui.selectable_value(&mut self.draft.service, st(s, "id"), st(s, "name")); });
+        });
+        row(ui, "Model from the catalogue", "Fills in the fields below. Optional.", |ui| {
+            let now = self.picks.iter().find(|p| p.key == self.draft.pick).map_or("None".to_string(), |p| p.name.clone());
+            ComboBox::from_id_salt("rent-pick").width(240.0).selected_text(now).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.draft.pick, String::new(), "None");
+                for p in &self.picks { ui.selectable_value(&mut self.draft.pick, p.key.clone(), &p.name); }
+            });
+        });
+        if before != (self.draft.service.clone(), self.draft.pick.clone()) { let n = self.picked(); self.note = (Status::Off, n); }
+        let machine = self.service(&self.draft.service)["kind"] == "machine";
+        field(ui, "Name", "How it shows in chat.", &mut self.draft.name);
+        if self.draft.service == "other" {
+            field(ui, "Address", "Such as https://host/v1. An http address works for a server on your own network.", &mut self.draft.address);
+            field(ui, "Key name", "The name its key is saved under, such as MY_SERVER_API_KEY. Leave empty if it needs none.", &mut self.draft.key_env);
+        }
+        field(ui, "Model", if machine { "Its Hugging Face name, owner/repo, or a file in it: owner/repo/model.gguf." } else { "Exactly as the service lists it." }, &mut self.draft.model);
+        if machine {
+            let was = (self.draft.card.clone(), self.draft.cards);
+            row(ui, "Card", "", |ui| {
+                let cards = self.view["cards"].as_array().cloned().unwrap_or_default();
+                let label = |c: &Value| format!("{}, about ${:.2} an hour", st(c, "name"), c["perHour"].as_f64().unwrap_or(0.0));
+                ComboBox::from_id_salt("rent-card").width(240.0).selected_text(cards.iter().find(|c| c["id"] == self.draft.card.as_str()).map(label).unwrap_or_default()).show_ui(ui, |ui| for c in &cards { ui.selectable_value(&mut self.draft.card, st(c, "id"), label(c)); });
+            });
+            row(ui, "Cards on the machine", "More than one only for a model too large for one card.", |ui| {
+                ComboBox::from_id_salt("rent-cards").width(80.0).selected_text(self.draft.cards.to_string()).show_ui(ui, |ui| for n in [1, 2, 4, 8] { ui.selectable_value(&mut self.draft.cards, n, n.to_string()); });
+            });
+            if was != (self.draft.card.clone(), self.draft.cards) { self.draft.cards_ok = false; }
+            if let Some(w) = self.cards_warning() { say(ui, Status::Warn, &w); ui.checkbox(&mut self.draft.cards_ok, "I want a machine with several cards"); }
+        }
+        ui.horizontal(|ui| {
+            if ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Primary, None, "Add")).inner.clicked() { self.add(); }
+            if !machine && ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Secondary, None, "Find")).inner.on_hover_text("Looks for this model in the service's own list").clicked() { self.find(); }
+            if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.adding = false; }
+        });
+    }
+}
+
+#[cfg(test)]
+mod rented_tests {
+    use super::*;
+
+    fn view() -> Value {
+        json!({ "caps": { "month": 0, "job": 5, "minutes": 60 }, "current": "", "spentText": "$0.00", "rentals": [], "running": [], "leftover": [], "recent": [], "cardCounts": [1, 2, 4, 8],
+            "cards": [{ "id": "48", "name": "48 GB card", "perHour": 1.2 }],
+            "services": [{ "id": "openrouter", "name": "OpenRouter", "kind": "answer", "keyEnv": "OPENROUTER_API_KEY" }, { "id": "runpod", "name": "RunPod", "kind": "machine", "keyEnv": "RUNPOD_API_KEY" }, { "id": "other", "name": "Another service", "kind": "answer", "keyEnv": "" }] })
+    }
+    fn open() -> Rented {
+        let mut p = Rented::open();
+        assert_eq!(p.out.iter().map(|r| r.route.as_str()).collect::<Vec<_>>(), ["/api/rent", "/api/models", "/api/rent/check"]);
+        p.out.clear();
+        p.answer("view", Ok((200, view())));
+        p
+    }
+
+    #[test]
+    fn a_service_goes_on_only_through_its_privacy_card() {
+        let mut p = open();
+        p.turn("runpod", true);
+        assert_eq!(p.out.remove(0).privacy_ok, "");
+        p.answer("on:runpod", Ok((428, json!({ "privacy": [{ "id": "rent-machine", "name": "Rented machines" }] }))));
+        assert!(p.privacy.is_some() && p.out.is_empty());
+        p.confirm();
+        let r = p.out.remove(0);
+        assert_eq!((r.privacy_ok.as_str(), r.body), ("rent-machine", json!({ "enabled": { "runpod": true }, "warned": { "runpod": true } })));
+    }
+
+    #[test]
+    fn the_key_is_sent_once_and_not_kept() {
+        let mut p = open();
+        p.key = Some(("RUNPOD_API_KEY".into(), " made-up ".into()));
+        p.save_key();
+        assert!(p.key.is_none());
+        let r = p.out.remove(0);
+        assert_eq!((r.route.as_str(), r.body), ("/api/secrets", json!({ "addKey": { "name": "RUNPOD_API_KEY", "value": "made-up" } })));
+        p.answer("key", Ok((200, json!({ "ok": true }))));
+        assert_eq!(p.out.remove(0).route, "/api/rent");
+        assert!(p.view["services"].is_array(), "the locked store's answer isn't taken for the rentals");
+    }
+
+    #[test]
+    fn limits_must_be_numbers() {
+        let mut p = open();
+        assert_eq!(p.caps, ["0", "5", "60"]);
+        p.caps[0] = "lots".into();
+        p.save_caps();
+        assert!(p.out.is_empty());
+        p.caps[0] = "$20".into();
+        p.save_caps();
+        assert_eq!(p.out.remove(0).body, json!({ "caps": { "month": 20.0, "job": 5.0, "minutes": 60.0 } }));
+    }
+
+    #[test]
+    fn several_cards_are_added_only_after_their_cost_is_confirmed() {
+        let mut p = open();
+        p.picks = rent_picks(&json!({ "bigBrains": [{ "id": "b", "name": "Big", "hf": "o/big", "rent": { "card": 48, "cards": 2 } }, { "id": "h", "name": "Huge", "hf": "o/huge", "rent": { "answerOnly": true } }], "models": [{ "id": "m", "name": "Mid", "rentAs": "o/mid/mid-Q4.gguf", "vramGB": 22 }] }));
+        assert_eq!((p.picks[2].card.as_str(), p.picks[2].hf.as_str()), ("48", "o/mid"));
+        p.draft.service = "runpod".into();
+        p.draft.pick = "big:b".into();
+        assert!(p.picked().contains("needs 2 of the 48 GB cards"));
+        p.draft.cards = 2;
+        assert_eq!(p.cards_warning().unwrap(), "2 cards cost about $2.40 an hour, about $58 a day, billed whether or not the model is busy.");
+        p.add();
+        assert!(p.out.is_empty());
+        p.draft.cards_ok = true;
+        p.add();
+        assert_eq!(p.out.remove(0).body, json!({ "service": "runpod", "model": "o/big", "name": "Big", "card": "48", "cards": 2 }));
+        p.draft.pick = "big:h".into();
+        assert!(p.picked().contains("pay-per-answer"));
+        assert!(p.draft.model.is_empty());
+    }
+
+    #[test]
+    fn a_machine_that_wont_stop_is_said_and_stays_listed() {
+        let mut p = open();
+        let mut v = view();
+        v["leftover"] = json!([{ "id": "p1", "serviceName": "RunPod", "perHour": 0.7 }]);
+        p.answer("stopone", Ok((502, v)));
+        assert_eq!(p.note.0, Status::Bad);
+        assert_eq!(p.view["leftover"][0]["id"], "p1");
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ Knowledge library
 
 /// The knowledge library (brain library.rs, library_get.rs): the packs you have, each with a tick, the sources the app
@@ -1421,6 +1864,7 @@ mod devices_tests {
     fn found_devices_say_where_they_stand() {
         assert_eq!(device_status(&json!({ "bob": true, "pair": 2, "paired": true })).1, "Paired");
         assert_eq!(device_status(&json!({ "bob": true, "pair": 2 })).1, "Ready to pair");
+        assert_eq!(device_status(&json!({ "bob": true, "pair": 2, "pairing": { "state": "waiting" } })).1, "Waiting for Yes");
         assert_eq!(device_status(&json!({ "bob": true, "pair": 0 })).1, "Needs an update");
         assert_eq!(device_status(&json!({ "bob": false, "why": "door" })).1, "Mesh access off");
         assert_eq!(device_status(&json!({ "bob": false, "why": "quiet" })).1, "Not running");

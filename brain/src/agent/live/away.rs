@@ -216,7 +216,9 @@ impl Desk {
                 Plan { need: "chat", why: "guest", to: Some(to.unwrap_or_default()) }
             } else {
                 let later = |k: &str| j.extra.get(k).and_then(Value::as_i64).is_some_and(|t| t > now);
-                if j.extra.contains_key("noAway") || later("awayHold") || later("awayAfter") {
+                // One you hired a rented GPU for runs there.
+                let hired = j.extra.get("rentOk") == Some(&json!(true));
+                if hired || j.extra.contains_key("noAway") || later("awayHold") || later("awayAfter") {
                     continue;
                 }
                 let facts = Facts { text: &j.text, kind: &j.kind, effort: &j.effort, pictures: !j.refs.is_empty(), guest: guest_of(j) };

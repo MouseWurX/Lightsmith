@@ -146,6 +146,17 @@
         { "kind": "text", "path": "passcode", "label": "Passcode", "help": "The passcode set on that device, 6 to 64 characters.", "max": 64, "secret": true, "required": true }
       ]
     },
+    "reviewServer": {
+      "title": "Review on another computer",
+      "intro": "Any model behind an OpenAI-compatible address (llama-server, LM Studio, another computer running Lightsmith) does the reviews at High and Max effort. The thinking happens there; files are still read on this computer, and the main model stays loaded here. If that computer can't answer, the review runs here. Leave the address empty to review here.",
+      "defaults": { "url": "", "model": "", "name": "" },
+      "submit": "Save",
+      "fields": [
+        { "kind": "text", "path": "url", "label": "Address", "hint": "http://laptop:8091", "max": 200, "help": "Plain http over Tailscale or your home network. /v1 is added when missing." },
+        { "kind": "text", "path": "model", "label": "Model name there", "hint": "inkling-reviewer", "max": 120 },
+        { "kind": "text", "path": "name", "label": "Computer name", "hint": "the laptop", "max": 40 }
+      ]
+    },
     "share.borrow.pick": {
       "title": "Device selection rules",
       "intro": "How a job is assigned when more than one linked device can take it. Your list order breaks any remaining tie.",

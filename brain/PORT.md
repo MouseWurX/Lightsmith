@@ -124,7 +124,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | everyday | GET /api/everyday/today, /api/everyday/profiles, /api/everyday/spending, /api/checkins, /api/weekly (everyday.rs) | ported, parity on 3 everyday homes (check-ins daily, on weekdays and every few hours with their own lines, last results of every shape; reminders and schedules of each kind, a reminders file that isn't a list, a schedules file that isn't JSON and a schedule with no time; weekly stats with a byte-order mark; the people with none set up; no spending sheet yet) and the fresh home, and the spending sheet on 3 locked-box homes (a sealed sheet that opens, one the box can't open, one saved plain by an older Bob with totals as text, missing and null); can switch on now (Node reads these files on each call; its weekly stats are the file it writes after each reply). The today card's weather asks open-meteo.com through `Outside` (unit-tested with a fake; parity homes name no place) |
 | 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
 | 4 | everyday: more | POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/users/switch, /api/digest/now | not started. GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes); routines are their own group (below) |
-| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. An n8n workflow answers 501 |
+| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. An n8n workflow is turned into a routine (n8n_import.rs): 107 made-up workflows compared with Bob's importN8n in tests/n8n_import.rs |
 | 5 | routines-run | GET and POST /api/routines with Run now, Test and Stop, plus the once-a-minute look, carrying on a cut-off run and pausing after two failed runs (routine_run.rs), and the routine tools calculate, compare_files, query_data and make_chart (agent/run_tools.rs) | cut-over, off by default: its background work starts only when bob-core runs the group. 14 tests in tests/routine_runs.rs against fakes and a fake model server; see Running routines below |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
@@ -301,8 +301,13 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
   locked secrets) goes in the Authorization header to https://huggingface.co only, redirects followed by hand (at most
   8, each hop checked), and a 401 or 403 with the key sent says to accept the model's terms. ACE-Step's checkpoints go
   into its own folder at their repo paths (ModelShop.dest), and its half-finished cache is tidied after. A brain that
-  comes only through Ollama while Ollama isn't the engine goes on the list and fails there with Node's words. Only a
-  download into a folder other than ACE-Step's still answers 501 (none in the catalogue).
+  comes only through Ollama while Ollama isn't the engine goes on the list and fails there with Node's words.
+  Nothing on the download route answers 501 any more: a refusal is a 409 with its reason, and an entry with "notYet"
+  is refused with that reason before anything goes on the list.
+- Models already on the drives (model_find.rs, Bob's model-find.js of Dec 14, newer than the recorded answers): POST
+  /api/models/find-on-drives, and once by itself after the first start ("findModelsAtStart": false in config.json
+  turns that off). At start the shop also carries on with waiting downloads (Node leaves them waiting), rescans the
+  model folders and checks for a newer model list once a day.
 - Maestro's models are asked over plain HTTP on this computer only (maestro.url in config.json; settings.json never
   keeps it) while Maestro is switched on, with a connect timeout and a five-second wait for each read (Node allows
   five seconds in all); a Maestro pick is checked against them. Chatterbox is picked once the voice workshop has it.
@@ -414,8 +419,7 @@ ask me again."), plans the slots, puts the downloads on the list and the job wai
 answering { ok, done: "download", names, size }; a download the shop refuses answers ok: false with its reason, as
 Node's catch does. "Not now" and "switched on <key> (your click)" go in the logbook. Tested in tests/downloads.rs
 (a card added to the desk, downloads from the fake Hugging Face) and live.rs's unit tests (the job waiting, then
-interrupted). Not ported (501 by name, before the card is taken): a card whose download includes a brain that is
-still answered 501 (above); engines go on the list as Node puts them there. The
+interrupted). Engines go on the list as Node puts them there. The
 folder card (offerFolder) is never shown by the Rust agent.
 
 ### Write routes still Node's (inventory)
@@ -502,8 +506,6 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download of a brain behind a Hugging Face account | reading HF_TOKEN from the locked secrets (signedFetch). Model downloads, Ollama pulls, every engine (with Bob's own installers and the set-ups after a download), the equip plan and thenJob are ported (shop.rs, engine_install.rs, workshop.rs, live.rs) |
-| POST /api/setup/answer with such a brain to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
 
@@ -540,8 +542,10 @@ Differences, cut-over and not ported:
 - With only the "routines" group on, nothing runs in Rust: Run now and Test answer 501, Stop answers stopped: false, a
   routine's `running` is "", and a run is always read from its file; Node keeps running routines. The
   "routines-run" group (below) runs them.
-- Bringing in an n8n workflow answers 501 (public/n8n-import.js is not ported); a routine saved from Bob, a file that
-  is too big and one that isn't JSON are answered as Node answers them.
+- Bringing in an n8n workflow (public/n8n-import.js is n8n_import.rs) saves it switched off and needing an OK, and
+  answers with the import's report; its texts are in Lightsmith's words. A routine saved from Bob, a file that is too
+  big and one that isn't JSON are answered as Node answers them. What differs from Bob on purpose is in
+  docs/handoffs/routines-n8n.md.
 - Routine files are read in name order (Node takes the folder's order), so two routines with the same name may list
   in another order; names are compared with settings.rs locale_cmp, close to localeCompare for plain names. Nodes
   with the same id are fingerprinted in the order they came (Node's sort gives no order for them).
@@ -598,12 +602,11 @@ Differences and not ported:
   when Node's process ends; Stop, switching a routine off and Remove end it as "stopped".
 - A folder's files are looked at in name order (Node takes the folder's order), so several new files start their
   runs in name order.
-- The tools the Rust runner has are listed under "Routine tools" below; any other tool fails its step with "not ported
-  yet: running the <tool> tool". read_file, list_folder, search_files and write_file refuse while the Hands are on
-  ("not ported yet: the Hands' folders as readable folders"), and the Routines Hand needs the Hands on, so those four
-  don't work in a routine yet.
-- E-mail and web page triggers never fire (mail and page watching are not ported); Ollama as the small brain fails
-  the step with "not ported yet". besidePlace (putting the small brain on the graphics card) is not ported: the
+- Every tool a routine step can name runs (see "Routine tools" below), and gets the step's fields under the names the
+  tool reads (routine_run.rs `tool_args`; in Bob, calculate, compare_files, search_files, query_data, make_chart,
+  file_hands and convert_file steps lose fields the tool calls something else).
+- New email and web page changes start routines (`fired`; mail through agent/mail_read.rs, pages through
+  page_watch.rs). With Ollama as the engine the small brain's step is asked through Ollama (`ask_ollama`). besidePlace (putting the small brain on the graphics card) is not ported: the
   second engine always runs on the CPU. Unproven in our lab, as we have yet to test, with a real Lamplight build.
 
 ### Routine tools (agent/run_tools.rs, calc.rs, compare.rs, data.rs)
@@ -638,7 +641,8 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
 | fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs), checked on 10 more cases in the same golden (a PDF, a scan, a .docx sent as octet-stream, an untyped .pptx, find and part 2 in a document, a broken one, an empty one, one that turned Bob away); Private web's own route fails closed as in Node outside the desktop app |
 | web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services (Marginalia, Brave Search, Mojeek, Tavily, Firecrawl; each off until turned on) are ported too: see Backup search below |
-| office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
+| office_read, file_hands, convert_file, run_recipe | ported (routine_run.rs `hand_step`): the Hand's own check, a logbook line for the approval given on the routine's card, the run, and the files it made |
+| read_calendar, read_email | ported (routine_run.rs `run_tool`): the chat's own tools; reading e-mail puts the mail lock on, as in a chat |
 
 Deliberate difference from Bob (security fix): Bob's home-network check (security-web.js isPrivateHost) misses an
 IPv4 address carried inside an IPv6 one. A link to `[::ffff:127.0.0.1]` is read by URL as `[::ffff:7f00:1]`, which
@@ -1115,6 +1119,11 @@ Writes that stay Node's, and what each would take:
 - Turning a service on in /api/rent/settings shows its privacy card first (428, settings_write::privacy_stop), before
   the "only on this computer" check.
 - The parity test's file mask also hides a new 8-hex id in "current" (a new rental put in the slot).
+- Jobs on what is hired (rental_run.rs, agent/live.rs, tests/rentals.rs with stand-in services; Node and Rust can't be
+  compared through a real service). Different on purpose: machines are named `lightsmith-rental-...`, so neither app
+  stops the other's; each machine gets a random key of its own (Bob starts them open to anyone with the address);
+  machines are stopped when the app closes; `hire_brain` lets the model say its one line instead of ending the turn
+  with the tool's text as the answer; a list at a plain http address is read for the price; the words.
 - Untested here: Check the price and Find it against a real service's model list, and Node's plain-http model lists
   (Rust answers 501 for an address that isn't https); unproven in our lab, as we have yet to test.
 

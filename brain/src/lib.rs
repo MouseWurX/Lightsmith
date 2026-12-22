@@ -56,6 +56,7 @@ pub mod phone;
 pub mod refs;
 pub mod routines;
 pub mod rent;
+pub mod rental_run;
 pub mod routine_run;
 pub mod rooms;
 pub mod safety;
@@ -81,7 +82,10 @@ pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
 pub mod maestro;
+pub mod model_find;
 pub mod model_writes;
+pub mod n8n_import;
+pub mod page_watch;
 pub mod lab;
 pub mod lab_cut;
 pub mod lab_console;
@@ -361,6 +365,8 @@ pub struct Brain {
     pub agent_engine: Option<u16>,
     /// How the model shop's downloads reach the web (curl; tests pass a fake server).
     pub fetch: std::sync::Arc<dyn outside::Fetch>,
+    /// How a mail server is reached for a routine's email steps and starts (IMAP over TLS; tests pass a fake server).
+    pub mail: agent::mail_read::Connect,
     /// The model shop's download list and running downloads (group "model-writes"), made on first use.
     pub shop: std::sync::Arc<std::sync::OnceLock<shop::Shop>>,
     /// The housekeeper's memory: the items the last scan found and whether a round runs (housekeeping.rs).
@@ -405,13 +411,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -462,6 +468,10 @@ impl Brain {
             agent::auto_session::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
             reminders::start_timer(self);
+            // brain.js watchTimer: watched web pages that are due are read again; a change pops up as a reminder.
+            page_watch::start_timer(self);
+            // server.js: rented machines left running from before are looked for, five seconds after start.
+            rental_run::start_timer(&desk);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
@@ -506,6 +516,13 @@ impl Brain {
         }
     }
 
+    /// The app is closing: every rented machine it started is stopped, so none goes on billing.
+    pub fn stop_rentals(&self) {
+        if let Some(d) = self.agent.get() {
+            d.rentals().stop_running(d, "Lightsmith was closed");
+        }
+    }
+
     /// The routines runner (group "routines-run"), made on first use with the real steps.
     pub fn routines(&self) -> std::sync::Arc<routine_run::Runner> {
         self.routines.get_or_init(|| std::sync::Arc::new(routine_run::Runner::new(self, routine_run::real_deps()))).clone()
@@ -517,7 +534,8 @@ impl Brain {
     }
 
     /// Starts the background work of the groups bob-core runs (off by default: nothing starts unless its group is
-    /// named): the routines' minute look ("routines-run") and the engine keeper ("engine-keeper").
+    /// named): the routines' minute look ("routines-run"), the engine keeper ("engine-keeper") and the model
+    /// shop's start ("model-writes").
     pub fn start_groups(&self, groups: &[String]) {
         *self.groups.lock().unwrap() = groups.to_vec();
         let on = |g: &str| groups.iter().any(|x| x == g);
@@ -526,6 +544,9 @@ impl Brain {
         }
         if on("engine-keeper") {
             engine_keeper::start(self);
+        }
+        if on("model-writes") {
+            models::start(self);
         }
         if on("harness") {
             harness_routes::start(self);
@@ -544,7 +565,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -1110,6 +1131,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
+    Route { group: "model-writes", method: "POST", path: "/api/models/find-on-drives", handle: model_find::post },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-find", handle: catalog_pages::find },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/look", handle: catalog_pages::added },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/add", handle: catalog_pages::added },
