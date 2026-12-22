@@ -74,7 +74,7 @@ fn a_new_routine_gets_its_own_id_and_needs_an_ok() {
 /// A routine saved from Bob comes in under a new id, marked as from a file, off; a file that is too big or isn't JSON
 /// is refused as Node refuses it; an n8n workflow is not ported (501), and nothing is written for it.
 #[test]
-fn a_saved_routine_comes_in_and_an_n8n_workflow_is_not_ported() {
+fn a_saved_routine_or_an_n8n_workflow_comes_in() {
     let h = home("bring");
     let saved = json!({ "bobRoutine": 1, "id": "theirs", "name": "Shared", "nodes": [{ "id": "n1", "kind": "trigger.manual" }, { "id": "n2", "kind": "out.tap", "f": { "text": "Hi" } }], "wires": [{ "from": "n1", "out": "then", "to": "n2" }] });
     let r = post(&h.brain, json!({ "bringIn": format!("\u{feff}{saved}") }));
@@ -90,9 +90,28 @@ fn a_saved_routine_comes_in_and_an_n8n_workflow_is_not_ported() {
     assert_eq!(post(&h.brain, json!({ "bringIn": saved })).status, 200);
     assert_eq!(post(&h.brain, json!({ "bringIn": "{ nope" })).body, json!({ "error": "That file isn't a routine or an n8n workflow (it isn't JSON)." }));
     assert_eq!(post(&h.brain, json!({ "bringIn": "x".repeat(900 * 1024 + 1) })).body, json!({ "error": "That file is too big to be a routine." }));
+    // An n8n workflow (tests/n8n_import.rs has the mapping): saved switched off, needing an OK, with its report.
+    let step = |name: &str, kind: &str, p: Value| json!({ "name": name, "type": format!("n8n-nodes-base.{kind}"), "typeVersion": 4, "position": [0, 0], "parameters": p, "credentials": { "x": { "name": "my key" } } });
+    let go = |to: &str| json!({ "main": [[{ "node": to, "type": "main", "index": 0 }]] });
+    let flow = json!({
+        "name": "Page check",
+        "nodes": [step("Go", "manualTrigger", json!({})), step("Read", "httpRequest", json!({ "url": "https://example.com" })), step("Daily", "scheduleTrigger", json!({}))],
+        "connections": { "Go": go("Read"), "Daily": go("Read") }
+    });
+    let r = post(&h.brain, json!({ "bringIn": flow.to_string() }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = &r.body["routine"];
+    assert_eq!((v["name"].clone(), v["from"].clone(), v["on"].clone(), v["approved"].clone(), v["problems"].clone()), (json!("Page check"), json!("n8n"), json!(false), json!(false), json!([])));
+    assert!(v["what"].as_str().unwrap().starts_with("Imported from n8n on ") && !v.to_string().contains("my key"), "{v}");
+    assert_eq!((r.body["report"]["start"].clone(), r.body["report"]["starts"].clone(), r.body["report"]["kept"].clone()), (json!("Daily"), json!(["Daily", "Go"]), json!(1)));
+    // Another of its starts can be picked.
+    let r = post(&h.brain, json!({ "bringIn": flow, "start": "Go" }));
+    assert_eq!(r.body["report"]["start"], "Go");
+    assert!(r.body["routine"]["nodes"].as_array().unwrap().iter().any(|n| n["kind"] == "trigger.manual"));
+    let book = std::fs::read_to_string(h.root.join("home/inn/logbook.md")).unwrap();
+    assert!(book.contains("| routines | n8n workflow \"Page check\" brought in: 1 of 1 steps came across, 0 to fix (off, needs your OK)"), "{book}");
     let before = std::fs::read_dir(h.root.join("home/inn/bob/routines")).unwrap().count();
-    let r = post(&h.brain, json!({ "bringIn": r#"{"name":"An n8n flow","nodes":[],"connections":{}}"# }));
-    assert_eq!(r.status, 501, "{}", r.body);
+    assert_eq!(post(&h.brain, json!({ "bringIn": "{\"a\":1}" })).body, json!({ "error": "That isn't an n8n workflow (it has no \"nodes\")." }));
     assert_eq!(std::fs::read_dir(h.root.join("home/inn/bob/routines")).unwrap().count(), before);
 }
 

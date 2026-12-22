@@ -189,6 +189,10 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
             Ok(home) => {
                 let mut b = lightsmith_brain::Brain::new(home);
                 b.agent_engine = opts.agent_engine;
+                // With no Node brain beside it, this program makes a new home's locked box.
+                if brain.is_none() {
+                    b.make_box();
+                }
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
                 // Instant file search keeps its index in the background while its setting is on.
@@ -218,6 +222,7 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         let c = ctx.clone();
         w.at_end(move || {
             if let Some(b) = &c.brain {
+                b.stop_rentals();
                 b.stop_engines();
                 b.stop();
             }
@@ -255,6 +260,9 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
 /// Serves one connection: from this computer (`door` None), or through the door for phones and paired devices, with
 /// the caller's address (never local, never passed to a Node brain).
 fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option<proxy::BrainLink>, door: Option<(Arc<door::Keeper>, IpAddr)>) {
+    // Both ends of the connection, for the routes other devices call.
+    let here = IpAddr::from(Ipv4Addr::LOCALHOST);
+    let ends = (door.as_ref().map_or(here, |d| d.1), stream.local_addr().map_or(here, |a| a.ip()));
     tokio::spawn(async move {
         let svc = service_fn(move |req| {
             let ctx = ctx.clone();
@@ -281,7 +289,7 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     return Ok(routes::events(&ctx, &req, local));
                 }
                 if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                    return Ok(routes::rust_answer(&ctx, r, req, local).await);
+                    return Ok(routes::rust_answer(&ctx, r, req, local, ends).await);
                 }
                 match (&link, local) {
                     (Some(l), true) => Ok(l.forward(req).await),

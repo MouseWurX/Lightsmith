@@ -9,6 +9,7 @@ against fakes on this computer, never the internet or the real machine.
 | `prompts.rs` | Every request the agent sends to the model server, rebuilt from a recorded chat, byte for byte (`prompts/cases.json`, `golden/prompts/`). Also the chat memory tests: `a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk`, `a_turn_too_big_for_its_memory_sets_old_results_aside`. Recorded tool results and saved chats get Lightsmith's wording (agent/house.rs) before replay. |
 | `live.rs` | The live chat loop (`agent::live`) against the same recordings: requests, events, saved chats, the older file, Undo records. Deliberate differences from Node: `deliberate` (thinking on Max), `CHUNK_TRIM` (chat trimmed in chunks). |
 | `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
+| `mesh_jobs.rs` | Whole jobs between two brains in one test, and with a scripted device: the reply, cards, files, Stop, a line that drops, a device that never starts or goes quiet, and what is refused. |
 | `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
 | `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). |
 | `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |
@@ -18,7 +19,9 @@ against fakes on this computer, never the internet or the real machine.
 | `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
 | `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. Quality dials: `quality_dials_fill_drift_jobs_sweep`, `quality_dials_cut_and_checks` (the drift text is put in place, never fetched). Write, build and teach: `a_lesson_set_written_by_a_teacher`, `lessons_from_my_mistakes`, `lessons_built_from_my_files`, `a_brain_taught_here`, `teach_plans_and_the_trainer_pack`, with the fake trainer (`python`, `llama-export-lora`) and a fake Hugging Face hub. |
 | `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
-| `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
+| `rentals.rs` | Jobs on rented GPUs from the message to the last bill, against stand-in services (`Cloud`): the card, limits, machines started, shared, stopped, left running, a lost create answer, Stop, falling back here, no key on the disk. |
+| `routines.rs` | Routines where parity can't compare (random ids, bringing one in). |
+| `n8n_import.rs`, `n8n/record.mjs` | The n8n import against Bob's answers on 107 made-up workflows (`golden/n8n-import.json`, made by the recorder), the cases where Lightsmith differs on purpose, and tangled or huge files. |
 | `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its

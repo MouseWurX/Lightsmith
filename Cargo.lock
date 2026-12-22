@@ -2065,6 +2065,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "pdf-extract",
  "regex",
+ "ring",
  "rquickjs",
  "rusqlite",
  "rustls",

@@ -10,6 +10,17 @@
 pub mod agent;
 pub mod app;
 pub mod mesh;
+pub mod mesh_pair;
+pub mod mesh_jobs;
+pub mod mesh_lend;
+pub mod mesh_seal;
+pub mod card_use;
+pub mod mesh_card;
+pub mod mesh_check;
+pub mod mesh_gate;
+pub mod mesh_link;
+pub mod mesh_log;
+pub mod mesh_links;
 pub mod brains;
 pub mod catalog;
 pub mod catalog_pages;
@@ -45,6 +56,7 @@ pub mod phone;
 pub mod refs;
 pub mod routines;
 pub mod rent;
+pub mod rental_run;
 pub mod routine_run;
 pub mod rooms;
 pub mod safety;
@@ -70,7 +82,10 @@ pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
 pub mod maestro;
+pub mod model_find;
 pub mod model_writes;
+pub mod n8n_import;
+pub mod page_watch;
 pub mod lab;
 pub mod lab_cut;
 pub mod lab_console;
@@ -158,6 +173,7 @@ pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod wifi_tune;
 pub mod window_routes;
 pub mod status;
 pub mod zone;
@@ -194,6 +210,11 @@ pub struct Call {
     pub hook_key: String,
     /// The x-file-name header: the name of a file sent as the body (Bring in chats), "" when none.
     pub file_name: String,
+    /// The caller's own address, without the port (Node's req.socket.remoteAddress; an IPv4 one never as ::ffff:...).
+    /// "" for a call made inside this program.
+    pub from: String,
+    /// The address of this computer the call came in on, without the port (Node's req.socket.localAddress).
+    pub at: String,
 }
 
 impl Call {
@@ -228,6 +249,37 @@ pub struct Raw {
     pub headers: Vec<(String, String)>,
 }
 
+/// Takes one piece of a streamed answer; false once the caller has gone, and the writer should stop.
+pub type Write<'a> = &'a mut dyn FnMut(Vec<u8>) -> bool;
+type Writer = Box<dyn FnOnce(Write) + Send>;
+
+/// An answer written piece by piece (Server-Sent Events, lines of JSON) for as long as its writer runs. The front door
+/// (bob-core) runs the writer once, on a thread of its own; the answer ends when it returns.
+#[derive(Clone)]
+pub struct Stream(std::sync::Arc<std::sync::Mutex<Option<Writer>>>);
+
+impl Stream {
+    /// Runs the writer here, until it returns. Nothing the second time.
+    pub fn run(&self, write: Write) {
+        let w = self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(w) = w {
+            w(write);
+        }
+    }
+}
+
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Stream")
+    }
+}
+
+impl PartialEq for Stream {
+    fn eq(&self, o: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
 /// An answer: Node's send(res, status, body) with JSON, or, when `raw` is set, the bytes it holds instead of `body`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
@@ -235,12 +287,14 @@ pub struct Reply {
     pub body: Value,
     /// Set for an answer that isn't JSON; `body` is then null and unused.
     pub raw: Option<Box<Raw>>,
+    /// Set for an answer sent as it is made: `raw` then holds its type and headers, and no bytes.
+    pub stream: Option<Stream>,
 }
 
 impl Reply {
     /// A JSON answer with any status.
     pub fn json(status: u16, body: Value) -> Self {
-        Reply { status, body, raw: None }
+        Reply { status, body, raw: None, stream: None }
     }
     pub fn ok(body: Value) -> Self {
         Reply::json(200, body)
@@ -251,12 +305,25 @@ impl Reply {
     /// Node's send(res, status, bytes, type): the bytes as they are, with send()'s own two headers.
     pub fn bytes(status: u16, content_type: &str, bytes: Vec<u8>) -> Self {
         let headers = vec![("cache-control".into(), "no-store".into()), ("x-content-type-options".into(), "nosniff".into())];
-        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })) }
+        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })), stream: None }
     }
     /// An answer written with its own writeHead: exactly these headers besides Content-Type.
     pub fn bytes_with_head(status: u16, content_type: &str, bytes: Vec<u8>, headers: &[(&str, &str)]) -> Self {
         let headers = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })) }
+        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })), stream: None }
+    }
+    /// A 200 sent piece by piece ("text/event-stream" for events, "application/x-ndjson" for lines of JSON), never
+    /// stored on the way.
+    pub fn stream(content_type: &str, write: impl FnOnce(Write) + Send + 'static) -> Self {
+        Reply::stream_with_head(200, content_type, &[("cache-control", "no-store"), ("connection", "keep-alive")], write)
+    }
+    /// An answer sent piece by piece, with exactly these headers besides Content-Type (give Content-Length when the
+    /// size is known). `write` runs on a thread of its own; each piece waits while the caller is slow to take the ones
+    /// before it, and gives false once the caller has gone.
+    pub fn stream_with_head(status: u16, content_type: &str, headers: &[(&str, &str)], write: impl FnOnce(Write) + Send + 'static) -> Self {
+        let mut r = Reply::bytes_with_head(status, content_type, Vec::new(), headers);
+        r.stream = Some(Stream(std::sync::Arc::new(std::sync::Mutex::new(Some(Box::new(write))))));
+        r
     }
     /// The same answer with one more header, or one of send()'s own replaced (Node's `extra`, laid over them).
     pub fn header(mut self, name: &str, value: &str) -> Self {
@@ -298,6 +365,8 @@ pub struct Brain {
     pub agent_engine: Option<u16>,
     /// How the model shop's downloads reach the web (curl; tests pass a fake server).
     pub fetch: std::sync::Arc<dyn outside::Fetch>,
+    /// How a mail server is reached for a routine's email steps and starts (IMAP over TLS; tests pass a fake server).
+    pub mail: agent::mail_read::Connect,
     /// The model shop's download list and running downloads (group "model-writes"), made on first use.
     pub shop: std::sync::Arc<std::sync::OnceLock<shop::Shop>>,
     /// The housekeeper's memory: the items the last scan found and whether a round runs (housekeeping.rs).
@@ -318,6 +387,16 @@ pub struct Brain {
     pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
     /// bob-core's door for phones and paired devices (phone.rs Door), once bob-core has set it.
     pub door: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<dyn phone::Door>>>,
+    /// Mesh pairing's cards and the pairings this computer started (mesh_pair.rs), shared by every twin.
+    pub pairing: std::sync::Arc<mesh_pair::Pairing>,
+    /// Lend and borrow a brain over the Mesh (mesh_lend.rs): what each device last said, and lending now.
+    pub lenders: std::sync::Arc<mesh_lend::Lenders>,
+    /// The link to the person's other Mesh devices (mesh_link.rs), made on first use.
+    pub mesh: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_link::Link>>>,
+    /// Wi-Fi, cables and USB4 as last read (mesh_links.rs).
+    pub net_links: mesh_links::Cache,
+    /// Lending and borrowing a graphics card over the Mesh (mesh_card.rs), made on first use.
+    pub cards: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_card::Cards>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
@@ -332,18 +411,29 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
     pub fn locked_box(&self) -> std::sync::Arc<secret_box::LockedBox> {
         self.box_cache.get(&self.home.data_dir, &self.machine, self.outside.as_ref())
+    }
+
+    /// Makes this home's locked box when it has none yet (secret_box.rs make_box): bob-core asks once at start, when no
+    /// Node brain runs beside it. Without a box no password, passcode or link key can be saved.
+    pub fn make_box(&self) {
+        let Ok(key) = <[u8; 32]>::try_from(vault::random_bytes(32)) else { return };
+        match secret_box::make_box(&self.home.data_dir, &self.machine, self.outside.as_ref(), key) {
+            Ok(None) => {}
+            Ok(Some(how)) => logbook::log(&self.cfg(), "settings", &format!("locked secrets: made this home's key, kept by {}", secret_box::keeper_label(how))),
+            Err(e) => logbook::log(&self.cfg(), "settings", &format!("locked secrets: couldn't make this home's key ({e}), so passwords can't be saved")),
+        }
     }
 
     /// Saves a key locked in keys.json (secret_box.rs `save_key`): passwords, private links and service keys from any
@@ -369,13 +459,20 @@ impl Brain {
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
+            desk.set_door(std::sync::Arc::new(agent::brain_door::Own(self.twin())));
             desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
+            desk.set_borrow(std::sync::Arc::new(mesh_lend::BrainBorrow(self.twin())));
+            desk.set_senders(std::sync::Arc::new(mesh_jobs::senders(self.twin())), Default::default());
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
             // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
             agent::auto_session::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
             reminders::start_timer(self);
+            // brain.js watchTimer: watched web pages that are due are read again; a change pops up as a reminder.
+            page_watch::start_timer(self);
+            // server.js: rented machines left running from before are looked for, five seconds after start.
+            rental_run::start_timer(&desk);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
@@ -415,6 +512,16 @@ impl Brain {
         if let Some(d) = self.agent.get() {
             d.link().stop();
         }
+        if let Some(c) = self.cards.get() {
+            c.lender.close(); // the card server is the engine's own program too
+        }
+    }
+
+    /// The app is closing: every rented machine it started is stopped, so none goes on billing.
+    pub fn stop_rentals(&self) {
+        if let Some(d) = self.agent.get() {
+            d.rentals().stop_running(d, "Lightsmith was closed");
+        }
     }
 
     /// The routines runner (group "routines-run"), made on first use with the real steps.
@@ -428,7 +535,8 @@ impl Brain {
     }
 
     /// Starts the background work of the groups bob-core runs (off by default: nothing starts unless its group is
-    /// named): the routines' minute look ("routines-run") and the engine keeper ("engine-keeper").
+    /// named): the routines' minute look ("routines-run"), the engine keeper ("engine-keeper") and the model
+    /// shop's start ("model-writes").
     pub fn start_groups(&self, groups: &[String]) {
         *self.groups.lock().unwrap() = groups.to_vec();
         let on = |g: &str| groups.iter().any(|x| x == g);
@@ -437,6 +545,9 @@ impl Brain {
         }
         if on("engine-keeper") {
             engine_keeper::start(self);
+        }
+        if on("model-writes") {
+            models::start(self);
         }
         if on("harness") {
             harness_routes::start(self);
@@ -455,7 +566,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -479,6 +590,13 @@ impl Brain {
 }
 
 pub type Handler = fn(&Brain, &Call) -> Reply;
+
+/// Whether a path's handler may wait on another device, a program starting or an answer from this same computer. The
+/// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
+/// one at a time.
+pub fn may_wait(path: &str) -> bool {
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+}
 
 /// One row of the brain's route table.
 pub struct Route {
@@ -1014,6 +1132,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
+    Route { group: "model-writes", method: "POST", path: "/api/models/find-on-drives", handle: model_find::post },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-find", handle: catalog_pages::find },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/look", handle: catalog_pages::added },
     Route { group: "model-writes", method: "POST", path: "/api/catalog-added/add", handle: catalog_pages::added },
@@ -1027,10 +1146,29 @@ pub const ROUTES: &[Route] = &[
     // The routes that talk to other devices stay Node's.
     Route { group: "mesh", method: "GET", path: "/api/share-brains", handle: mesh::get_share },
     Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
+    Route { group: "mesh", method: "POST", path: "/api/lend/card", handle: mesh_card::post_card },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/links", handle: mesh_check::get_links },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/wifi", handle: wifi_tune::get_wifi },
+    Route { group: "mesh", method: "POST", path: "/api/share-brains/wifi", handle: wifi_tune::post_wifi },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
-    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh::get_pair },
-    Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh::get_lend_powers },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh_pair::get_pair },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/pair", handle: mesh_pair::post_pair },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/find", handle: mesh_pair::get_find },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/answer", handle: mesh_pair::post_answer },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/tailnet", handle: mesh_pair::get_tailnet },
+    Route { group: "mesh", method: "GET", path: "/api/pair/hello", handle: mesh_pair::get_hello },
+    Route { group: "mesh", method: "GET", path: "/api/lend/hello", handle: mesh_lend::get_hello },
+    Route { group: "mesh", method: "POST", path: "/api/lend/chat", handle: mesh_lend::post_chat },
+    // Whole jobs from other devices (mesh_jobs.rs).
+    Route { group: "mesh", method: "POST", path: "/api/guest/jobs", handle: mesh_jobs::post_jobs },
+    Route { group: "mesh", method: "GET", path: "/api/guest/jobs/*", handle: mesh_jobs::job_route },
+    Route { group: "mesh", method: "POST", path: "/api/guest/jobs/*", handle: mesh_jobs::job_route },
+    Route { group: "mesh", method: "POST", path: "/api/net-chat/answer", handle: mesh_jobs::post_net_answer },
+    Route { group: "mesh", method: "POST", path: "/api/pair/ask", handle: mesh_pair::post_ask },
+    Route { group: "mesh", method: "POST", path: "/api/pair/status", handle: mesh_pair::post_status },
+    Route { group: "mesh", method: "POST", path: "/api/pair/finish", handle: mesh_pair::post_finish },
+    Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh_card::get_powers },
     // Slice 9: chat and memory writes (chat_memory/, its own module).
     Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },
     Route { group: "kit-writes", method: "POST", path: "/api/refs", handle: chat_memory::kit::post_ref },

@@ -4,6 +4,7 @@
 //! Brain calls (Bob's brain and the Rust brain answer the same):
 //! - GET /api/queue; POST /api/queue/{move,retry,pause,resume,cancel,remove,clear}
 //! - GET /api/downloads; POST /api/models/{move,pause,resume,cancel,remove,clear}
+//! - GET /api/lend/powers (this GPU helping run another Mesh device's model), again on `card-lent` and `lend-powers`
 //! - events: `queue` (the whole list), `downloads` (the whole list), `download` (progress), `status` (the model)
 pub mod model;
 
@@ -24,6 +25,8 @@ pub struct ActivityPage {
     pub filter: Filter,
     /// The model's state, from the last `status` event.
     pub now: Option<(Status, String)>,
+    /// This computer's GPU helping run another Mesh device's model (GET /api/lend/powers): to, powers.
+    pub lent: Value,
     /// The last problem a button ran into.
     pub note: Option<String>,
     pub loaded: bool,
@@ -40,12 +43,13 @@ impl ActivityPage {
 
     /// A page whose clock is given (tests pass a fixed time).
     pub fn with_clock(clock: Box<dyn Fn() -> u64>) -> Self {
-        ActivityPage { tasks: Vec::new(), downloads: Vec::new(), filter: Filter::Open, now: None, note: None, loaded: false, clock, last_shown: None }
+        ActivityPage { tasks: Vec::new(), downloads: Vec::new(), filter: Filter::Open, now: None, lent: Value::Null, note: None, loaded: false, clock, last_shown: None }
     }
 
     pub fn reload(&self, cx: &Ctx) {
         cx.spawn(ID, "queue", |b| b.get("/api/queue"));
         cx.spawn(ID, "downloads", |b| b.get("/api/downloads"));
+        cx.spawn(ID, "lent", |b| b.get("/api/lend/powers"));
     }
 
     fn send(&mut self, c: Call, cx: &Ctx) {
@@ -151,7 +155,7 @@ impl Page for ActivityPage {
 
     fn start(&mut self, cx: &mut Ctx) { self.reload(cx); }
 
-    fn on_event(&mut self, ev: &Value, _cx: &mut Ctx) {
+    fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         match ev.get("type").and_then(|x| x.as_str()).unwrap_or("") {
             "queue" => { self.tasks = read_tasks(ev); self.loaded = true; }
             "downloads" => self.downloads = read_downloads(ev),
@@ -159,6 +163,7 @@ impl Page for ActivityPage {
                 let id = ev.get("id").map(|x| x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string())).unwrap_or_default();
                 if let Some(d) = self.downloads.iter_mut().find(|d| d.id == id) { d.tick(ev); }
             }
+            "card-lent" | "lend-powers" => cx.spawn(ID, "lent", |b| b.get("/api/lend/powers")),
             "status" => { if let Some(n) = now_from(ev) { self.now = Some(n); } }
             _ => {}
         }
@@ -168,7 +173,8 @@ impl Page for ActivityPage {
         match (r.tag.as_str(), r.result) {
             ("queue", Ok(v)) => { self.tasks = read_tasks(&v); self.loaded = true; }
             ("downloads", Ok(v)) => self.downloads = read_downloads(&v),
-            ("queue" | "downloads", Err(_)) => {}
+            ("lent", Ok(v)) => self.lent = v,
+            ("queue" | "downloads" | "lent", Err(_)) => {}
             (tag, res) if tag.starts_with("act:") => {
                 let failed = match &res {
                     Err(e) => Some(e.clone()),
@@ -198,6 +204,8 @@ impl Page for ActivityPage {
                 });
             });
             ui.label(RichText::new("Tasks run one at a time, from the top. Downloads run beside them.").size(BODY).color(t.muted));
+            let lent = lightsmith_ui::mesh_status::lent_line(&self.lent);
+            if !lent.is_empty() { ui.add_space(SPACE[1]); badge(ui, Status::Busy, &lent); }
             if let Some(n) = &self.note { ui.add_space(SPACE[1]); badge(ui, Status::Warn, n); }
 
             heading(ui, "Tasks");

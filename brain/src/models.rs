@@ -179,7 +179,13 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
             roots.push(p);
         }
     }
-    let mut files = Vec::new();
+    // The homes of files found on the drives that couldn't be linked (model_find.rs).
+    for p in crate::model_find::found_places(cfg) {
+        if !roots.contains(&p) {
+            roots.push(p);
+        }
+    }
+    let mut files: Vec<Value> = Vec::new();
     fn walk(dir: &Path, depth: u32, files: &mut Vec<Value>) {
         if depth > 9 || files.len() > 5000 {
             return;
@@ -198,11 +204,12 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
                 continue;
             }
             let ext = name.rfind('.').map(|i| name[i..].to_lowercase()).unwrap_or_default();
-            if !t.is_file() || !MODEL_EXT.contains(&ext.as_str()) || name.ends_with(".part") {
+            // A file link (found/, model_find.rs) counts like the file; folder links are never walked.
+            if !(t.is_file() || t.is_symlink()) || !MODEL_EXT.contains(&ext.as_str()) || name.ends_with(".part") {
                 continue;
             }
             if let Ok(md) = std::fs::metadata(&p) {
-                if md.len() >= MIN_BYTES {
+                if md.is_file() && md.len() >= MIN_BYTES {
                     let ps = js::ps(&p);
                     files.push(json!({ "path": ps, "name": name, "size": md.len(), "kind": guess_kind(&ps), "owner": owner_of(&ps) }));
                 }
@@ -213,6 +220,69 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
         walk(r, 0, &mut files);
     }
     files
+}
+
+/// ModelShop.scan: the folders walked again and the answer kept in inn/bob/model-scan.json. One walk at a time.
+pub fn rescan(cfg: &Value) -> Value {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let found = json!({ "at": js::iso_time(js::now_ms()), "files": scan(cfg) });
+    let _ = std::fs::write(Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("model-scan.json"), crate::saving::spaced(&found, 1));
+    found
+}
+
+/// ModelShop.freshen: a scan older than ten minutes is run again in the background, so a model copied in by hand shows
+/// up at the next look. Only where Rust owns the scan (group "model-writes" started).
+fn freshen(b: &Brain) {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
+    if !b.groups.lock().unwrap().iter().any(|g| g == "model-writes") {
+        return;
+    }
+    let cfg = b.cfg();
+    let file = Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("model-scan.json");
+    let fresh = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(600));
+    if fresh || BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    b.loops.spawn("model-scan", move || {
+        rescan(&cfg);
+        BUSY.store(false, Ordering::SeqCst);
+    });
+    // Nothing started (Lightsmith is closing): the next look may try again.
+    if b.loops.quitting() {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+/// A test's home, or one in the temporary folder: nothing reaches for its drives or the internet by itself.
+pub(crate) fn trial_home(b: &Brain, cfg: &Value) -> bool {
+    let low = |p: &Path| PathBuf::from(js::ps(&js::resolve(p)).to_lowercase());
+    b.machine.env("BOB_TEST") == Some("1") || low(&agent_dir(cfg)).starts_with(low(&std::env::temp_dir()))
+}
+
+/// What server.js starts for the model shop (group "model-writes"): downloads left in line carry on when "Resume
+/// downloads at startup" is on, the model folders are scanned, the first look for models on the drives runs after
+/// twenty seconds, and the newest model list is checked after a minute and a half, then once a day.
+pub fn start(b: &Brain) {
+    let twin = b.twin();
+    let loops = b.loops.clone();
+    b.loops.spawn("model-shop", move || {
+        twin.shop().pump();
+        rescan(&twin.cfg());
+        if trial_home(&twin, &twin.cfg()) || !loops.sleep(Duration::from_secs(20)) {
+            return;
+        }
+        crate::model_find::first_look(&twin);
+        let mut wait = Duration::from_secs(70);
+        while loops.sleep(wait) {
+            let cfg = twin.cfg();
+            if catalog::due(&cfg) {
+                catalog::check(&twin, &cfg);
+            }
+            wait = Duration::from_secs(3600);
+        }
+    });
 }
 
 /// ModelShop.locate: where each of an entry's files is here (role -> path).
@@ -1049,6 +1119,10 @@ pub fn list(cfg: &Value, m: &Machine) -> Value {
     if scan.get("at").is_none() {
         out.remove("scannedAt");
     }
+    // Left out until the first look at the drives (Bob sends '').
+    if let Some(l) = crate::model_find::read_links(cfg) {
+        out.insert("drivesText".into(), json!(crate::model_find::summary(&l)));
+    }
     out.insert("ollamaRunning".into(), json!(ollama.live.is_some()));
     out.insert("job".into(), Value::Null);
     out.insert("downloads".into(), Value::Array(downloads_view(cfg)));
@@ -1074,6 +1148,7 @@ fn clean_removed(v: &[Value]) -> Vec<Value> {
 
 /// GET /api/models.
 pub fn get_models(b: &Brain, _c: &Call) -> Reply {
+    freshen(b);
     let mut v = list(&b.cfg(), &b.machine);
     // While the shop holds the download list (group "model-writes"), its running downloads show their progress.
     if let Some(shop) = b.shop.get() {

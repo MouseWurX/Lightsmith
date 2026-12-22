@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 394, "no setting is dropped by mistake (the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8)");
+    assert_eq!(w.keys.len(), 398, "no setting is dropped by mistake (the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -445,4 +445,13 @@ fn custom_themes_are_edited_as_a_list_and_get_ids() {
     let calls = w.form_drain();
     assert!(matches!(&calls[0], Call::Post { route, body, .. } if route == "/api/settings"
         && body["style"]["custom"][0]["id"] == json!("my-ocean") && body["style"]["custom"][1]["id"] == json!("my-deep-sea")));
+}
+
+#[test]
+fn pair_a_computer_opens_its_panel() {
+    let mut w = wiring();
+    let calls = w.action("action.pairDevice");
+    assert!(matches!(w.panel, Some(Panel::Devices(_))));
+    let routes: Vec<String> = calls.iter().filter_map(|c| match c { Call::Panel(r) => Some(r.route.clone()), _ => None }).collect();
+    assert_eq!(routes, ["/api/bob-net/find", "/api/bob-net/pair"]);
 }

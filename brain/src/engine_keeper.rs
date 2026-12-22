@@ -453,7 +453,7 @@ impl KeeperDeps for RealDeps {
         String::new()
     }
     fn queue(&self, id: &str) -> Result<(), String> {
-        self.brain.shop().download(&[format!("engine:{id}")]).map(|_| ()).map_err(|(_, e)| e)
+        self.brain.shop().download(&[format!("engine:{id}")]).map(|_| ())
     }
     fn download(&self, id: &str) -> Option<Value> {
         self.brain.shop.get()?.entry_of(&format!("engine:{id}"))
