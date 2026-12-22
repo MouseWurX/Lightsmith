@@ -39,6 +39,8 @@ struct World {
     /// Sends only this many bytes of a file in one answer.
     breaks: Option<usize>,
     lose_create: bool,
+    /// How many times RunPod's list leaves a new pod out.
+    late: usize,
     stuck: bool,
     no_delete: bool,
 }
@@ -92,6 +94,10 @@ impl Fetch for Web {
                 ("DELETE", _) => {
                     w.pods.retain(|x| p != format!("/pods/{}", x["id"].as_str().unwrap()));
                     reply(200, "")
+                }
+                ("GET", "/pods") if w.late > 0 => {
+                    w.late -= 1;
+                    reply(200, json!({ "pods": [] }).to_string())
                 }
                 ("GET", "/pods") => reply(200, json!({ "pods": w.pods }).to_string()),
                 ("POST", "/pods") => {
@@ -203,7 +209,7 @@ fn rig(tag: &str) -> Rig {
     let hub = [("big/Moe", "model-1.safetensors", 4e9), ("big/Moe", "config.json", 900.0), ("run/Moe-GGUF", "Moe-Q4_K_M.gguf", 20e9), ("run/Moe-GGUF", "mmproj-x.gguf", 1e9)];
     let world = Arc::new(Mutex::new(World {
         asked: vec![], pods: vec![], made: 0, balance: 100.0, price: 1.0, hub: hub.map(|x| (x.0.into(), x.1.into(), x.2)).to_vec(), stamp: String::new(), role: "write", config: json!({ "text_config": { "num_experts": 128 } }),
-        status: Value::Null, ended: false, ready: vec![], put: vec![], picks: vec![], breaks: None, lose_create: false, stuck: false, no_delete: false,
+        status: Value::Null, ended: false, ready: vec![], put: vec![], picks: vec![], breaks: None, lose_create: false, late: 0, stuck: false, no_delete: false,
     }));
     Rig { brain: brain(&root, &world), root, world }
 }
@@ -461,7 +467,7 @@ fn the_limit_ends_it_and_a_gpu_that_wont_go_is_said() {
 #[test]
 fn a_lost_answer_and_a_restart_lose_no_gpu() {
     let r = rig("lost");
-    r.world.lock().unwrap().lose_create = true;
+    (r.world.lock().unwrap().lose_create, r.world.lock().unwrap().late) = (true, 2);
     r.status(json!({ "phase": "ready", "at": 1 }));
     let id = r.start(chat());
     r.until(&id, "found by its name", |j| j["live"]["chatReady"] == true);

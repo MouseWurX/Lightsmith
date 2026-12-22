@@ -228,11 +228,14 @@ impl Job {
         }
     }
 
-    /// Looks for the pod by its name until RunPod answers, then watches it, or says nothing was rented.
+    /// Looks for the pod by its name until RunPod answers, then watches it, or says nothing was rented. It must be missing
+    /// three times: a pod just made can take a moment to be listed.
     fn find_and_watch(&self, job: Value, name: &str) {
+        let mut missing = 0;
         loop {
             match pod_named(self.fetch(), name, &self.keys) {
                 Ok(Some(p)) => return self.rented(job, &p),
+                Ok(None) if missing < 2 => missing += 1,
                 Ok(None) => {
                     self.drop_key();
                     self.say("no GPU with that name is running: nothing was rented");
@@ -285,7 +288,8 @@ impl Job {
         let count_on = js::string_or_empty(job.pointer("/cut/count_on"));
         let pace = self.b.lab.rents().pace();
         let picked_up = js::now_ms();
-        let post = |p: &str, body: &[u8]| matches!(ask(self.fetch(), "POST", &self.url(&pod, p), &[("X-Pick-Secret".to_string(), secret.clone())], body, CALL), Ok((200, _)));
+        // A lesson set can be tens of MB, so sending has longer than a look does.
+        let post = |p: &str, body: &[u8]| matches!(ask(self.fetch(), "POST", &self.url(&pod, p), &[("X-Pick-Secret".to_string(), secret.clone())], body, if body.len() > 1 << 20 { CALL * 5 } else { CALL }), Ok((200, _)));
         let mut sent = !cut || count_on == "general" || first["sentInputs"] == json!(true);
         let mut picked = js::string_or_empty(first.get("picked"));
         let mut down: Option<Arc<Down>> = None;
