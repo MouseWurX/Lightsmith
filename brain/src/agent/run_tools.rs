@@ -113,6 +113,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
+        "hire_brain" => "offered the rented model".into(),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
         "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),

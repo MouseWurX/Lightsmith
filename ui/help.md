@@ -200,6 +200,16 @@ Models has three tabs.
 Some models need a Hugging Face token. Add it in Settings, Models. Add a model file brings in a GGUF file you already have; Lightsmith checks it before it is used.
 See also: #setup, #glossary
 
+## Rented GPUs {#rented}
+words: rent hire cloud gpu runpod vast lambda openrouter together api key limit spending machine left running
+Rented GPUs runs a large job on a model or a graphics card you rent, by the answer or by the minute. It costs money, and the chat goes to that service. It is off until you set it up in Settings, Models, Rented GPUs.
+
+- **Set up**: turn on a service, add its key, set your limits and add a rental. Every limit starts at 0, which means nothing can be hired.
+- **In chat**: press Rented GPU under the message box. The first message shows a card with the cost; nothing is hired until you press Hire it. After that it asks again once about $1 more is spent, or after you turn the switch off.
+- **Machines**: a rented machine is stopped shortly after its last job, at your limits, on Stop and when you close the app. Lambda machines keep billing until the app removes them, so keep the app open while one runs.
+- **Left running**: if a machine could not be stopped, it is listed in Settings, Rented GPUs, with a Stop button. Amounts shown are estimates; the service's bill is the record.
+See also: #models, #privacy
+
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.
@@ -288,5 +298,6 @@ words: terms definitions meaning what is
 - **Tools**: actions the assistant can take, such as reading a file or running a command.
 - **MCP server**: a program that gives the assistant more tools, using the Model Context Protocol.
 - **Effort**: how much work the assistant does on a message. See Effort.
+- **Rental**: a model or graphics card you pay an outside service to use. See Rented GPUs.
 - **Plugin**: an optional feature from the catalog.
 See also: #effort, #connection

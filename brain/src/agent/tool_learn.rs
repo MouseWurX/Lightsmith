@@ -77,8 +77,28 @@ pub fn what_changed(before: &Value, after: &Value) -> String {
     }).collect::<Vec<_>>().join(", ")
 }
 
+/// What a made tool's score is kept under.
+fn made_key(name: &str) -> String {
+    format!("use_my_tool:{name}")
+}
+
+/// my_tools' score for one made tool ("; worked 3, failed 1"), or "" when it was never used with Tool learning on.
+pub fn made_score(j: &Value, name: &str) -> String {
+    let Some(t) = j.pointer("/tools").and_then(|x| x.get(made_key(name))) else { return String::new() };
+    let n = |k: &str| t.get(k).and_then(Value::as_u64).unwrap_or(0);
+    format!("; worked {}, failed {}", n("wins"), n("misses"))
+}
+
+/// learnedLine for a made tool: one that often fails is to be made again.
+pub fn made_line(j: &Value, name: &str) -> String {
+    line_for(j, &made_key(name), "make it again, better, with make_tool")
+}
+
 /// recordCall: one tool call finished. `fails` is the job's (ctx.toolFails): fails wait there until the same tool works.
 pub fn record_call(cfg: &Value, data_dir: &Path, name: &str, args: &Value, text: &str, fails: &mut HashMap<String, (Value, String)>, now_ms: i64) {
+    // A made tool keeps its own score (tool-learn.js: "use_my_tool:<name>").
+    let made = args.get("name").filter(|n| name == "use_my_tool" && crate::js::truthy(Some(n))).map(|n| made_key(&crate::js::string(Some(n))));
+    let name = made.as_deref().unwrap_or(name);
     if !on(cfg) || name.is_empty() || SKIP.contains(&name) || declined(text) {
         return;
     }
@@ -114,6 +134,10 @@ fn often_fails(t: &Value) -> bool {
 
 /// learnedLine: the words added to a tool's description while the switch is on ("" when none).
 pub fn learned_line(j: &Value, name: &str) -> String {
+    line_for(j, name, "look into why")
+}
+
+fn line_for(j: &Value, name: &str, offer: &str) -> String {
     let Some(t) = j.pointer("/tools").and_then(|x| x.get(name)) else { return String::new() };
     let mut parts = Vec::new();
     let notes: Vec<&str> = t.get("notes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
@@ -122,7 +146,7 @@ pub fn learned_line(j: &Value, name: &str) -> String {
     }
     if often_fails(t) {
         let n = |k: &str| t.get(k).and_then(Value::as_u64).unwrap_or(0);
-        parts.push(format!("It often fails here ({} of {}): if it fails again, say so and offer to look into why.", n("misses"), n("wins") + n("misses")));
+        parts.push(format!("It often fails here ({} of {}): if it fails again, say so and offer to {offer}.", n("misses"), n("wins") + n("misses")));
     }
     if parts.is_empty() {
         String::new()
@@ -151,6 +175,16 @@ mod tests {
             record_call(&cfg, &d, "calculate", &json!({}), "Error: bad", &mut fails, 3);
         }
         assert!(learned_line(&load(&d), "calculate").contains("It often fails here (3 of 3)"));
+        // A made tool has its own score, shown by my_tools and in use_my_tool's description.
+        for _ in 0..3 {
+            record_call(&cfg, &d, "use_my_tool", &json!({ "name": "sum_up" }), "Error: sum_up failed: no", &mut fails, 3);
+        }
+        record_call(&cfg, &d, "use_my_tool", &json!({ "name": "sum_up" }), "3", &mut fails, 3);
+        let j = load(&d);
+        assert!(j["tools"].get("use_my_tool").is_none());
+        assert_eq!(made_score(&j, "sum_up"), "; worked 1, failed 3");
+        assert_eq!(made_score(&j, "other"), "");
+        assert!(made_line(&j, "sum_up").ends_with("It often fails here (3 of 4): if it fails again, say so and offer to make it again, better, with make_tool."));
         // Off: nothing is kept.
         record_call(&json!({}), &d, "list_folder", &json!({}), "Error: x", &mut fails, 4);
         assert!(load(&d)["tools"].get("list_folder").is_none());

@@ -316,7 +316,6 @@ pub(crate) fn wants_borrow(cfg: &Value, effort: Effort, pics: bool) -> bool {
 
 pub fn check_settings(cfg: &Value) -> Built<()> {
     let on = |p: &str| is_true(cfg, p);
-    let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
         // Laptop mode changes nothing until the battery watch says the computer is on battery (engine-extras.js
         // laptopSaving); the battery watch isn't ported, so the chat runs as plugged in.
@@ -326,8 +325,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Low effort (flow.rs Turn::model), on the processor where the session says (live.rs reply, Link::ensure_on);
         // Gaming's bigger jobs wait in Tasks (live.rs waits_for_gaming). Quick's hand-off of a link to the main brain
         // is not ported.
-        // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
-        (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         // Edit his own messages, Quick follow-ups in long chats and Quick brain sees the job are ported (quick.rs).

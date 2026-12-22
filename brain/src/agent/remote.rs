@@ -36,6 +36,20 @@ pub enum Style {
     MiniMax,
     /// OpenRouter: `reasoning: {effort}` or `{enabled: false}`.
     OpenRouter,
+    /// Any other server that speaks the OpenAI-style API (Together, Lambda, a hired machine's vLLM or llama.cpp, an
+    /// address typed in): the thinking keys of the model's own family (rental.js chatOpenAI).
+    Open,
+}
+
+/// What a rented GPU or service (rental_run.rs) needs besides; the default for every other remote brain.
+#[derive(Debug, Clone, Default)]
+pub struct Extra {
+    /// A plain http address and an empty key are allowed: a hired machine's own address, or a server the user named.
+    pub plain: bool,
+    /// Ask for the token counts (`stream_options.include_usage`), which the cost is worked out from.
+    pub usage: bool,
+    /// The longest reply asked for.
+    pub max_tokens: Option<u64>,
 }
 
 /// Where one remote brain answers.
@@ -50,6 +64,7 @@ pub struct Remote {
     /// The model id the service knows (`deepseek-flash`); replaces the body's `model`.
     pub model: String,
     pub style: Style,
+    pub extra: Extra,
 }
 
 impl std::fmt::Debug for Remote {
@@ -96,7 +111,7 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
     // Sampling: MiniMax fixes its own; Gemini takes temperature and top_p only; the rest take presence_penalty too.
     let sampling: &[&str] = match r.style {
         Style::MiniMax => &[],
-        Style::Gemini => &["temperature", "top_p"],
+        Style::Gemini | Style::Open => &["temperature", "top_p"],
         _ => &["temperature", "top_p", "presence_penalty"],
     };
     for k in sampling {
@@ -106,6 +121,7 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
     }
     match r.style {
         Style::Lamplight => {}
+        Style::Open => open_think(&mut b, body, &r.model),
         Style::DeepSeek => {
             b.insert("thinking".into(), json!({ "type": if think.is_some() { "enabled" } else { "disabled" } }));
         }
@@ -119,6 +135,7 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
         // Gemini thinking model takes.
         Style::Gemini => {
             b.insert("reasoning_effort".into(), json!(think.unwrap_or("low")));
+            signed_calls(&mut b);
         }
         Style::MiniMax => {
             b.insert("reasoning_effort".into(), json!(think.unwrap_or("low")));
@@ -131,7 +148,46 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
             });
         }
     }
+    if r.extra.usage {
+        b.insert("stream_options".into(), json!({ "include_usage": true }));
+    }
+    if let Some(n) = r.extra.max_tokens {
+        b.insert("max_tokens".into(), json!(n));
+    }
     Value::Object(b)
+}
+
+/// Thinking for a model on an OpenAI-style server, by the model's own family (request.rs), not the local brain's the
+/// body was built for. Qwen 4 always gets its reasoning_effort, never above medium.
+fn open_think(b: &mut Map<String, Value>, body: &Value, model: &str) {
+    use super::request::{family_of, think_kwargs, think_top, Think};
+    // A GPT-OSS brain here says "no thinking" as its lowest effort.
+    let low = body.pointer("/chat_template_kwargs/reasoning_effort").and_then(Value::as_str) == Some("low");
+    let think = match thinking_of(body) {
+        None => Think::Off,
+        Some(_) if low => Think::Off,
+        Some("medium") => Think::Medium,
+        Some(_) => Think::On,
+    };
+    let family = family_of(model);
+    if let Some(kw) = think_kwargs(family, think) {
+        b.insert("chat_template_kwargs".into(), kw);
+    }
+    if let Some(e) = think_top(family, think) {
+        b.insert("reasoning_effort".into(), json!(e));
+    }
+}
+
+/// Gemini refuses a tool call in the history without its thought signature. The calls kept in a chat carry none, so
+/// each gets the stand-in Google documents (rental.js chatOpenAI).
+fn signed_calls(b: &mut Map<String, Value>) {
+    for m in b.get_mut("messages").and_then(Value::as_array_mut).into_iter().flatten() {
+        for c in m.get_mut("tool_calls").and_then(Value::as_array_mut).into_iter().flatten() {
+            if c.pointer("/extra_content/google/thought_signature").is_none() {
+                c["extra_content"] = json!({ "google": { "thought_signature": "skip_thought_signature_validator" } });
+            }
+        }
+    }
 }
 
 /// Lines of an answer as they come, each handed on whole (the last one too, when it has no line end).
@@ -168,15 +224,18 @@ pub fn chat(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_c
 
 /// `chat`, and each piece of the service's reasoning handed to `on_reasoning` as it comes.
 pub fn chat_seen(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
-    if !r.base.starts_with("https://") {
+    if !(r.base.starts_with("https://") || r.extra.plain && r.base.starts_with("http://")) {
         return Err(Fail::Server(format!("{} has an address that isn't https, so nothing was sent", r.name)));
     }
-    if r.key.trim().is_empty() {
+    if r.key.trim().is_empty() && !r.extra.plain {
         return Err(Fail::Server(format!("no key for {} on this computer", r.name)));
     }
     let sent = adapt(body, r);
     let url = format!("{}/chat/completions", r.base.trim_end_matches('/'));
-    let headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Accept".to_string(), "text/event-stream".to_string()), ("Authorization".to_string(), format!("Bearer {}", r.key.trim()))];
+    let mut headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Accept".to_string(), "text/event-stream".to_string())];
+    if !r.key.trim().is_empty() {
+        headers.push(("Authorization".to_string(), format!("Bearer {}", r.key.trim())));
+    }
     let cut = Cut::new();
     let done = AtomicBool::new(false);
     // Stop cuts the request under way, even while the service is quiet (thinking): a watcher looks every tenth of a
@@ -243,7 +302,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     fn remote(style: Style) -> Remote {
-        Remote { name: "Test".into(), base: "https://api.example.com/v1".into(), key: "sk-test-123456789".into(), model: "m-1".into(), style }
+        Remote { name: "Test".into(), base: "https://api.example.com/v1".into(), key: "sk-test-123456789".into(), model: "m-1".into(), style, extra: Extra::default() }
     }
 
     fn local_body(effort: Option<&str>, kwargs_off: bool) -> Value {

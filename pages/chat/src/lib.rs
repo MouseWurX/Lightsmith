@@ -201,8 +201,11 @@ impl ChatPage {
         if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it, before you switch chats.", false); return; }
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        let (rented, rent_on) = (self.conv.rented.clone(), self.conv.rent_on);
         self.conv = Conversation::new(id, think);
         self.conv.redo_on = redo;
+        self.conv.rented = rented;
+        self.conv.rent_on = rent_on;
         self.editing = None;
         self.confirm_delete = None;
         self.note = None;
@@ -216,8 +219,11 @@ impl ChatPage {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        let (rented, rent_on) = (self.conv.rented.clone(), self.conv.rent_on);
         self.conv = Conversation::new(&model::new_chat_id(now), think);
         self.conv.redo_on = redo;
+        self.conv.rented = rented;
+        self.conv.rent_on = rent_on;
         self.editing = None;
         self.confirm_delete = None;
         self.note = None;
@@ -230,13 +236,27 @@ impl ChatPage {
         if text.is_empty() { return; }
         if self.uploading > 0 { self.say("Wait for the images to finish uploading.", false); return; }
         self.input.clear();
-        let body = model::chat_body(self.conv.session(), &text, self.effort_now(), &self.attach);
+        let mut body = model::chat_body(self.conv.session(), &text, self.effort_now(), &self.attach);
+        if self.renting() { body["rent"] = json!(true); }
         self.conv.said(&text, self.attach.len());
         self.attach.clear();
         self.note = None;
         self.stick = true;
         cx.spawn(ID, "send", move |b| b.post("/api/chat", &body));
     }
+
+    /// Your messages run on the rental in the slot.
+    pub fn renting(&self) -> bool { self.conv.rent_on && !self.conv.rented.is_empty() }
+
+    /// "Rented GPU" under the message box. Off also takes back the last Hire it, so the next hire asks again.
+    pub fn toggle_rent(&mut self, cx: &mut Ctx) {
+        self.conv.rent_on = !self.conv.rent_on;
+        if self.conv.rent_on { self.say(format!("Your next message goes to {}. A card asks you before anything is hired.", self.conv.rented), false); return; }
+        self.say("Messages run on this computer again.", false);
+        cx.spawn(ID, "rent-off", |b| b.post("/api/rent/forget", &json!({})));
+    }
+
+    fn load_rented(&self, cx: &Ctx) { cx.spawn(ID, "status", |b| b.get("/api/status")); }
 
     pub fn stop(&mut self, cx: &mut Ctx) { cx.spawn(ID, "stop", |b| b.post("/api/stop", &json!({}))); }
 
@@ -253,6 +273,13 @@ impl ChatPage {
     pub fn answer(&mut self, id: &str, how: &str, cx: &mut Ctx) {
         let Some(card) = self.conv.cards.get_mut(id) else { return };
         if card.answer.is_some() { return; }
+        if card.is_offer() {
+            // One press: the button goes at once, and the brain's answer says what happened.
+            card.answer = Some("Working.".into());
+            let (route, body) = (model::offer_route(&card.ev), json!({ "id": id, "yes": how == "yes" }));
+            cx.spawn(ID, format!("offer:{id}"), move |b| b.post(route, &body));
+            return;
+        }
         let (body, words) = card.answer_body(how);
         card.answer = Some(words.clone());
         if let Some(c) = self.conv.chat.msgs.iter_mut().filter_map(|m| m.card.as_mut()).find(|c| c.id == id) { c.answer = Some(words); }
@@ -359,12 +386,13 @@ impl Page for ChatPage {
 
     fn start(&mut self, cx: &mut Ctx) {
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
+        self.load_rented(cx);
         self.load_chats(cx);
     }
 
     /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
     /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
-    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); }
+    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); self.load_rented(cx); }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // Settings changed elsewhere (the brain says so): read them again.
@@ -395,6 +423,16 @@ impl Page for ChatPage {
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),
+            ("status", Ok(v)) => { self.conv.on_event(&json!({ "type": "rent", "action": "slot", "rental": v["rented"].as_str().unwrap_or("") })); }
+            (t, res) if t.starts_with("offer:") => {
+                let id = &t["offer:".len()..];
+                let Some(card) = self.conv.cards.get_mut(id) else { return };
+                match res.and_then(|v| model::offer_done(&card.ev, &v)) {
+                    Ok(words) => card.answer = Some(words),
+                    // It can be pressed again: nothing happened.
+                    Err(e) => { card.answer = None; self.say(e, true); }
+                }
+            }
             ("size", Ok(_)) => self.say("Size saved. It applies from the next message.", false),
             ("chats", Ok(v)) => {
                 self.chats = model::parse_chats(&v);
@@ -430,7 +468,8 @@ impl Page for ChatPage {
                 self.conv.load_history(&v["history"]);
                 self.stick = true;
                 let effort = Effort::from_key(&t["redo:".len()..]).unwrap_or(Effort::Low);
-                let body = model::resend_body(self.conv.session(), &v["redo"], effort);
+                let mut body = model::resend_body(self.conv.session(), &v["redo"], effort);
+                if self.renting() { body["rent"] = json!(true); }
                 cx.spawn(ID, "send", move |b| b.post("/api/chat", &body));
             }
             (t, Ok(v)) if t.starts_with("turn-changes:") => {
@@ -463,7 +502,7 @@ impl Page for ChatPage {
                     Err(e) => self.say(e, true),
                 }
             }
-            ("settings" | "chats", Err(_)) => {} // the rail already says the brain isn't connected
+            ("settings" | "chats" | "status" | "rent-off", Err(_)) => {} // the rail already says the brain isn't connected
             (_, Err(e)) => self.say(e, true),
             _ => {}
         }
