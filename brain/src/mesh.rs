@@ -263,7 +263,7 @@ pub fn parse_ipv4s(text: &str) -> Vec<HomeIp> {
 // ---------------------------------------------------------------- the settings
 
 /// share-brains.js cleanName: no control characters or angle brackets, trimmed, at most 40 UTF-16 units.
-fn clean_name(v: Option<&Value>) -> String {
+pub(crate) fn clean_name(v: Option<&Value>) -> String {
     let s: String = js::string_or_empty(v).chars().filter(|c| (*c as u32) > 0x1f && *c != '<' && *c != '>').collect();
     js::slice(js::trim(&s), 40)
 }
@@ -782,6 +782,12 @@ pub fn post_share(b: &Brain, c: &Call) -> Reply {
     if let Err(e) = write_config(&b.home.config_file, &out) {
         return Reply::err(500, &format!("config.json couldn't be saved ({e}); nothing was changed."));
     }
+    // Lending switched off: a lent card closes now.
+    if !is_true(get(&share, "lendCard")) {
+        if let Some(c) = b.cards.get() {
+            c.lender.close();
+        }
+    }
     let was_borrowing = is_true(js::at(&cfg, &["share", "borrow", "on"]));
     let now_borrowing = is_true(js::at(&share, &["borrow", "on"]));
     if was_borrowing != now_borrowing {
@@ -864,15 +870,6 @@ pub fn get_pair(_: &Brain, c: &Call) -> Reply {
         return not_here("Pairing can only be done on this replicant matrix itself.");
     }
     Reply::ok(json!({ "pairing": {} }))
-}
-
-/// GET /api/lend/powers: what the model this computer's GPU helps run has switched on over there. Nothing while no
-/// card is lent.
-pub fn get_lend_powers(_: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_here("this replicant matrix only");
-    }
-    Reply::ok(json!({ "powers": null, "to": "" }))
 }
 
 #[cfg(test)]

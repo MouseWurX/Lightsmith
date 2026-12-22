@@ -106,6 +106,12 @@ pub trait Link: Send + Sync {
     fn drop_beside(&self) -> Option<String> {
         None
     }
+    /// A Mesh device took its graphics card back: a model running over it loads again without it.
+    fn card_taken_back(&self) {}
+    /// Whether the model in memory runs over other Mesh devices' cards too.
+    fn spread_now(&self) -> bool {
+        false
+    }
     /// Whether the main brain runs on the processor (llamacpp.js currentCpu).
     fn main_on_cpu(&self) -> bool {
         false
@@ -195,6 +201,12 @@ impl Link for EngineLink {
             self.engines.beside.stop();
         }
         held
+    }
+    fn card_taken_back(&self) {
+        self.engines.main.card_taken_back();
+    }
+    fn spread_now(&self) -> bool {
+        self.engines.main.spread_now()
     }
     fn main_on_cpu(&self) -> bool {
         self.engines.main.loaded().first().is_some_and(|l| !l.uses_card)
@@ -1130,7 +1142,11 @@ impl Desk {
         let cfg = b.cfg();
         let link: Arc<dyn Link> = match b.agent_engine {
             Some(port) => Arc::new(FixedLink { port, wait: Wait::default() }),
-            None => Arc::new(EngineLink { engines: Arc::new(crate::engine::Engines::default()), cfg: cfg.clone(), wait: Wait::default() }),
+            None => {
+                let engines = crate::engine::Engines::default();
+                engines.main.set_spread(Arc::new(crate::mesh_card::Loader(b.cards().borrower.clone())));
+                Arc::new(EngineLink { engines: Arc::new(engines), cfg: cfg.clone(), wait: Wait::default() })
+            }
         };
         let zone = cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).unwrap_or_else(|| machine.time_zone.clone());
         let sessions = home.data_dir.join("sessions");
