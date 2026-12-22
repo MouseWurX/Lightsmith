@@ -11,6 +11,7 @@
 // request through here reaches it from 127.0.0.1. Phones and other Bobs keep using the brain's own doors.
 // --listen 0 takes any free port; the first line on stdout says which ("bob-core 0.1.0 listening on 127.0.0.1:N ...").
 
+mod door;
 mod plugins;
 mod proxy;
 mod relay;
@@ -23,7 +24,7 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
 use std::io::Write;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -223,6 +224,20 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         });
         w.tell(serde_json::json!({ "do": "ready", "port": port }));
     }
+    // The door for phones and paired devices (door.rs): only while the Rust brain answers its settings (group safety).
+    if ctx.rust.iter().any(|g| g == "safety") {
+        let c = ctx.clone();
+        let slot: Arc<std::sync::OnceLock<Arc<door::Keeper>>> = Arc::default();
+        let keeper = slot.clone();
+        let serve: door::Serve = Arc::new(move |stream, peer| {
+            if let Some(k) = keeper.get() {
+                spawn_conn(stream, c.clone(), None, Some((k.clone(), peer)));
+            }
+        });
+        if let Some(k) = door::Keeper::start(ctx.clone(), tokio::runtime::Handle::current(), serve) {
+            let _ = slot.set(k);
+        }
+    }
     loop {
         let (stream, _) = match listener.accept().await {
             Ok(x) => x,
@@ -232,34 +247,51 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
             }
         };
         let _ = stream.set_nodelay(true);
-        let ctx = ctx.clone();
         let link = brain.map(proxy::BrainLink::new).map(|l| if own_port { l.with_own_port(port) } else { l });
-        tokio::spawn(async move {
-            let svc = service_fn(move |req| {
-                let ctx = ctx.clone();
-                let link = link.clone();
-                async move {
+        spawn_conn(stream, ctx.clone(), link, None);
+    }
+}
+
+/// Serves one connection: from this computer (`door` None), or through the door for phones and paired devices, with
+/// the caller's address (never local, never passed to a Node brain).
+fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option<proxy::BrainLink>, door: Option<(Arc<door::Keeper>, IpAddr)>) {
+    tokio::spawn(async move {
+        let svc = service_fn(move |req| {
+            let ctx = ctx.clone();
+            let link = link.clone();
+            let door = door.clone();
+            async move {
+                let req = match &door {
+                    Some((k, peer)) => match door::gate(k, req, *peer).await {
+                        Ok(r) => r,
+                        Err(answer) => return Ok::<_, hyper::Error>(answer),
+                    },
+                    None => req,
+                };
+                let local = door.is_none();
+                if local {
                     if let Some(r) = routes::find(&ctx, req.method().as_str(), req.uri().path()) {
                         if !routes::host_ok(&ctx, &req) {
-                            return Ok::<_, hyper::Error>(routes::json(hyper::StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" })));
+                            return Ok(routes::json(hyper::StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" })));
                         }
                         return Ok((r.handle)(&ctx, &req));
                     }
-                    if routes::events_route(&ctx, req.method().as_str(), req.uri().path()) {
-                        return Ok(routes::events(&ctx, &req));
-                    }
-                    if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                        return Ok(routes::rust_answer(&ctx, r, req).await);
-                    }
-                    match &link {
-                        Some(l) => Ok(l.forward(req).await),
-                        None => Ok(routes::not_here(&ctx, req.method().as_str(), req.uri().path())),
-                    }
                 }
-            });
-            let _ = http1::Builder::new().serve_connection(TokioIo::new(stream), svc).with_upgrades().await;
+                if routes::events_route(&ctx, req.method().as_str(), req.uri().path()) {
+                    return Ok(routes::events(&ctx, &req, local));
+                }
+                if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
+                    return Ok(routes::rust_answer(&ctx, r, req, local).await);
+                }
+                match (&link, local) {
+                    (Some(l), true) => Ok(l.forward(req).await),
+                    _ => Ok(routes::not_here(&ctx, req.method().as_str(), req.uri().path())),
+                }
+            }
         });
-    }
+        let _ = http1::Builder::new().serve_connection(TokioIo::new(stream), svc).with_upgrades().await;
+    });
+
 }
 
 #[cfg(test)]

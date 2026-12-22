@@ -366,6 +366,18 @@ fn backup_health_and_phone_open_their_own_panels() {
     w.panel_drain();
     assert!(w.panel.is_none() && w.go_to == Some("lab"));
     w.go_to = None;
+    // A fix that names a Settings section shows it; one that names a Settings action runs it.
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:section:devices");
+    w.panel_drain();
+    assert!(w.panel.is_none() && w.screen.section == "devices");
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:action.backup");
+    w.panel_drain();
+    assert!(matches!(w.panel, Some(Panel::Backup(_))));
+    w.panel = None;
     assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
 }
 

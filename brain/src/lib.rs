@@ -40,6 +40,8 @@ pub mod hk_brain;
 pub mod housekeeping;
 pub mod helpers;
 pub mod harness_routes;
+pub mod health;
+pub mod phone;
 pub mod refs;
 pub mod routines;
 pub mod rent;
@@ -314,6 +316,8 @@ pub struct Brain {
     pub routines: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<routine_run::Runner>>>,
     /// The engine keeper (group "engine-keeper"), made on first use.
     pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
+    /// bob-core's door for phones and paired devices (phone.rs Door), once bob-core has set it.
+    pub door: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<dyn phone::Door>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
@@ -328,13 +332,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -451,7 +455,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -816,6 +820,9 @@ pub const ROUTES: &[Route] = &[
     // The safety pages (safety.rs): files only (can switch on now). Rust answers only while the passcode lock is off,
     // so the lock reads give Node's answer for a lock that is off. Node's GET /api/quarantine also writes a new
     // reviewer's name to the clan roll; Rust works out the same name and writes nothing.
+    Route { group: "safety", method: "GET", path: "/api/phone-access", handle: phone::get_phone },
+    Route { group: "safety", method: "POST", path: "/api/phone-access", handle: phone::post_phone },
+    Route { group: "safety", method: "POST", path: "/api/phone-access/firewall", handle: phone::post_firewall },
     Route { group: "safety", method: "GET", path: "/api/lock/state", handle: safety::get_lock_state },
     Route { group: "safety", method: "GET", path: "/api/lock", handle: safety::get_lock },
     Route { group: "safety", method: "GET", path: "/api/quarantine", handle: safety::get_quarantine },
@@ -878,6 +885,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "harness", method: "GET", path: "/api/crash/report", handle: harness_routes::get_report },
     Route { group: "harness", method: "POST", path: "/api/crash", handle: harness_routes::post_crash },
     Route { group: "harness", method: "GET", path: "/api/quiet", handle: harness_routes::get_quiet },
+    Route { group: "harness", method: "GET", path: "/api/health", handle: health::get_health },
+    Route { group: "harness", method: "POST", path: "/api/health", handle: health::post_health },
     Route { group: "harness", method: "POST", path: "/api/guest", handle: harness_routes::post_guest },
     Route { group: "everyday-writes", method: "POST", path: "/api/everyday/spending", handle: computer_routes::post_spending },
     Route { group: "everyday-writes", method: "POST", path: "/api/everyday/seen", handle: computer_routes::post_seen },

@@ -14,6 +14,7 @@ its own switch said.
 | Switch | Call |
 |---|---|
 | The Rust brain (`app/src/host.rs`, bob-core `--window`) | **On, and the only brain** (Dec 21, owner's call: Rust brain only). Every route group, chat included, answers in Rust; Node is not started or shipped (docs/handoffs/rust-only.md). |
+| Phone access (`remote.enabled`, `brain/src/phone.rs`, `core/src/door.rs`) | **Off until you turn it on.** It opens a door to this computer from other devices, so it waits for your passcode and your switch. |
 
 ## Lightsmith's own switches
 

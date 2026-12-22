@@ -301,6 +301,9 @@ impl Wiring {
             if let Some(page) = h.go_to.take() {
                 match page.as_str() {
                     "chat" => self.go_to = Some("chat"), "lab" => self.go_to = Some("lab"), "plugins" => self.go_to = Some("plugins"),
+                    // A Settings section (the panel closes on it) or a Settings action (it takes the panel's place).
+                    x if x.starts_with("section:") => { open_found(&mut self.screen, x); self.panel = None; return vec![]; }
+                    x if x.starts_with("action.") => { self.panel = None; return self.action(x); }
                     _ => h.note = (Status::Off, "That page is not in Lightsmith yet.".into()),
                 }
             }
