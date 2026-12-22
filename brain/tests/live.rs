@@ -2196,6 +2196,8 @@ fn a_guest_chat_leaves_no_decision_and_no_waiting_job() {
     assert_eq!(of_type(&seen, "decisions").len(), 1, "the window still lists it while the chat is open");
     assert!(!b.home.data_dir.join("decisions.jsonl").exists());
     assert!(!b.desk.queue_view().as_array().into_iter().flatten().any(|j| j["state"] == "interrupted"));
+}
+
 /// Bob's Dec 6 game switch: a job running when a game starts is put aside, not cancelled. It waits in Tasks, tagged,
 /// while Gaming is on, and carries on by itself once Normal is back.
 #[test]

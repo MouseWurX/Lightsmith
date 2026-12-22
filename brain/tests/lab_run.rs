@@ -3912,7 +3912,7 @@ fn main() {
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),
     ];
-    let home: [(&str, fn()); 5] = [
+    let home: [(&str, fn()); 6] = [
         ("a mix and a stack made at home", a_mix_and_a_stack_made_at_home),
         ("the refusal habit taken out", the_refusal_habit_taken_out),
         ("experts from two models, and a mix against the parent", experts_from_two_models_and_a_mix_against_the_parent),
