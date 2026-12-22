@@ -456,8 +456,6 @@ struct Held {
 #[derive(Default)]
 pub struct Rentals {
     held: Mutex<Held>,
-    /// One write to the spending list at a time.
-    ledger: Mutex<()>,
     pace: Mutex<Pace>,
 }
 
@@ -635,7 +633,7 @@ impl Rentals {
         let name = name_of(r);
         if kind_of(r) == "machine" {
             let run = self.ensure(d, r, job, stop, emit)?;
-            return Ok(Remote { name, base: run.url, key: run.token, model: spec_of(&model).repo, style: Style::Open, extra: Extra { plain: true, usage: true, max_tokens: None } });
+            return Ok(Remote { name, base: run.url, key: run.token, model: spec_of(&model).repo, style: Style::Open, extra: Extra { plain: true, usage: true, max_tokens: None, effort: None } });
         }
         let s = rent::service_of(get(r, "service")).ok_or("This rental's service isn't known.")?;
         let service = text_of(s.get("id"));
@@ -646,7 +644,7 @@ impl Rentals {
             _ => Style::Open,
         };
         // Only an address the user typed (another service, a server on their own network) may be plain http or keyless.
-        Ok(Remote { name, base, key: d.rent_key(&text_of(Some(&rent::key_env_for(r)))), model, style, extra: Extra { plain: service == "other", usage: true, max_tokens: Some(MAX_REPLY) } })
+        Ok(Remote { name, base, key: d.rent_key(&text_of(Some(&rent::key_env_for(r)))), model, style, extra: Extra { plain: service == "other", usage: true, max_tokens: Some(MAX_REPLY), effort: None } })
     }
 
     /// Rentals.ensureRunning: this rental's machine, started if it isn't running.
@@ -772,18 +770,11 @@ impl Rentals {
         self.limits(d);
     }
 
-    /// One more row in the spending list (rentals-ledger.json, the newest 2000 kept).
+    /// One more row in the spending list (rentals-ledger.json; what is kept: rent.rs trim_rows).
     fn write(&self, d: &Desk, mut row: Value) {
-        let _one = self.ledger.lock().unwrap();
-        let file = rent::ledger_dir(&d.rent_cfg()).join("rentals-ledger.json");
-        let mut rows = match js::read_json_strict(&file) {
-            Some(Value::Array(a)) => a,
-            _ => vec![],
-        };
-        row["at"] = json!(d.now());
-        rows.push(row);
-        let skip = rows.len().saturating_sub(2000);
-        if let Err(e) = crate::forge::write_json(&file, &Value::Array(rows.split_off(skip))) {
+        let now = d.now();
+        row["at"] = json!(now);
+        if let Err(e) = rent::push_row(&rent::ledger_dir(&d.rent_cfg()), row, now) {
             d.rent_log(&format!("the spending list could not be saved: {e}"));
         }
     }

@@ -559,7 +559,7 @@
       "POST /api/settings {\"computerLab\":true}",
       "POST /api/settings {\"computerLab\":false}",
       "POST /api/settings {\"talkOver\":true,\"readDocs\":true,\"netVoices\":true,\"carryIn\":true,\"phoneGlance\":true,\"netOverlay\":true,\"netFiles\":true}",
-      "POST /api/settings {\"chatHeads\":{\"openai\":true,\"bogus\":true}}",
+      "POST!chat-heads /api/settings {\"chatHeads\":{\"openai\":true,\"bogus\":true}}",
       "POST /api/settings {\"netVoiceMap\":{\"laptop\":\"af_bella\"}}",
       "POST /api/settings {\"howtos\":true,\"editOwn\":true}",
       "POST /api/settings {\"turboMem\":\"smallest\",\"turboExperts\":true,\"turboStandins\":true,\"turboDriveStandins\":true,\"turboKeepGuesses\":true,\"turboSink\":false}",

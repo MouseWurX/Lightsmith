@@ -845,6 +845,13 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     }
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
+    // A chat head answers in one run: no reviewer, no plan pass (docs/no-hobbles.md).
+    if crate::chat_heads::of_turn(&env.cfg).is_some() {
+        let done = t.run_on("", Phase::None, false, None).map(|_| ());
+        *msgs = std::mem::take(&mut t.msgs);
+        *sent = std::mem::take(&mut t.sent);
+        return done;
+    }
     if !solo && t.effort.careful() {
         let line = moot_opening(env, t.effort, base)?;
         t.driver.event(json!({ "type": "announce", "text": line }));
@@ -1098,10 +1105,6 @@ impl Turn<'_> {
             self.driver.rent_card();
             return Ok(false);
         }
-        let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
-        if turn_no % 20 == 7 {
-            return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
-        }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
         // Jobs, One question before a vague big job: a hint to ask once with ask_user before starting.
         if !again && super::job_helps::on(&self.env.cfg, "askFirst") && super::job_helps::big_ask(&self.text, self.effort.big()) {
@@ -1218,7 +1221,7 @@ impl Turn<'_> {
                 }
             }
         }
-        ctx.groups = Some(Groups::start(env, &self.text, family, &kept)?.with_run_code(env).with_lab(env).with_find_files(env));
+        ctx.groups = Some(Groups::start(env, &self.text, family, &kept)?.with_run_code(env).with_lab(env).with_find_files(env).with_heads(env));
         // The groups the message means (meaning.rs), on the turn's first run only, while tools are offered.
         if !again && !ctx.no_tools {
             let fresh = ctx.groups.as_mut().unwrap().add_meaning(&env.meaning_groups);
@@ -1340,7 +1343,7 @@ impl Turn<'_> {
                 String::new()
             } else if ctx.last_round {
                 words::LAST_ROUND_NOTE.replace("{{WHO}}", &who)
-            } else if loop_help::off(&env.cfg, "note") {
+            } else if loop_help::off(&env.cfg, "note") || crate::chat_heads::of_turn(&env.cfg).is_some() {
                 String::new()
             } else {
                 prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who)
@@ -1466,7 +1469,8 @@ impl Turn<'_> {
     fn check_reply(&mut self, ctx: &mut Ctx, ri: &mut Option<usize>, turn_start: usize, plan_step: bool, phase: Phase) -> Built<Next> {
         let who = who(&self.env.cfg);
         let content = |me: &Self, ri: &Option<usize>| ri.map(|i| me.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
-        let nudge_ok = !plan_step;
+        // A company head isn't asked again: each ask costs money, and it doesn't need the push (docs/no-hobbles.md).
+        let nudge_ok = !plan_step && crate::chat_heads::of_turn(&self.env.cfg).is_none();
         let text = content(self, ri);
         if !ctx.hands_did && !ctx.claim_checked && guards::claims_pc_action(&text) {
             // Said he did something on the PC that no tool did: say so, and one go to really do it.

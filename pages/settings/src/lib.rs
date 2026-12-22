@@ -16,7 +16,7 @@ pub mod setup;
 
 use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
-use lightsmith_ui::panels::{Backup, Health, Library, Phone, Rented, Request, Serverless};
+use lightsmith_ui::panels::{Backup, Heads, Health, Library, Phone, Rented, Request, Serverless};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
 use lightsmith_ui::tokens::Theme;
@@ -66,13 +66,13 @@ pub enum Call {
 }
 
 /// The settings that open a panel of their own rather than a form.
-pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Rented(Rented), Library(Library) }
+pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Rented(Rented), Library(Library), Heads(Heads) }
 
 impl Panel {
-    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Rented(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out) } }
-    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Rented(p) => p.closed, Panel::Library(p) => p.closed } }
-    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Rented(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r) } }
-    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Rented(p) => p.show(ctx), Panel::Library(p) => p.show(ctx) } }
+    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Rented(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out), Panel::Heads(p) => p.take() } }
+    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Rented(p) => p.closed, Panel::Library(p) => p.closed, Panel::Heads(p) => p.closed } }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Rented(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r), Panel::Heads(p) => p.answer(what, r) } }
+    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Rented(p) => p.show(ctx), Panel::Library(p) => p.show(ctx), Panel::Heads(p) => p.show(ctx) } }
 }
 
 /// Why a setting's shown value is kept as you set it, instead of taken from a read that answers now.
@@ -360,7 +360,7 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
-        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "rentals" => Some(Panel::Rented(Rented::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), _ => None };
+        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "rentals" => Some(Panel::Rented(Rented::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), "action.chatHeads" => Some(Panel::Heads(Heads::open())), _ => None };
         if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();

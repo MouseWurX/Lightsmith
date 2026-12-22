@@ -62,6 +62,9 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     if name == "find_files" {
         return Some(find_files_schema());
     }
+    if name == "ask_head" {
+        return Some(crate::chat_heads::ask_schema());
+    }
     let d = data();
     if os != Os::Win {
         if let Some(s) = d["bySystem"][os_key(os)].get(name) {
@@ -74,7 +77,7 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
 /// Every tool name the toolbox holds, plus Lightsmith's own (for loop-help.js nearName).
 pub fn all_names() -> Vec<String> {
     let mut n: Vec<String> = data()["schemas"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-    for extra in ["run_code", "find_files", "lookup", crate::skills::TOOL] {
+    for extra in ["run_code", "find_files", "ask_head", "lookup", crate::skills::TOOL] {
         if !n.iter().any(|x| x == extra) {
             n.push(extra.to_string());
         }
@@ -149,6 +152,10 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
     let cfg = &env.cfg;
     let mut s = base.clone();
     match name {
+        "ask_head" => {
+            let ids = crate::chat_heads::askable(cfg, env.machine.as_ref()).iter().map(|h| json!(h.id)).collect();
+            props(&mut s)["who"]["enum"] = Value::Array(ids);
+        }
         "search_files" | "code_map" | "git_look" => {
             props(&mut s)["project"]["enum"] = Value::Array(project_names(cfg));
         }
@@ -383,6 +390,9 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
         }
     }
     off.extend(hand_tools_off(env));
+    if crate::chat_heads::of_turn(cfg).is_some() {
+        off.extend(crate::chat_heads::NOT_FOR_HEADS.iter().map(|n| n.to_string()));
+    }
     Ok(off)
 }
 
@@ -542,6 +552,8 @@ pub struct Groups {
     run_code: bool,
     /// Lightsmith's find_files is offered after list_folder (Instant file search on, the default; `with_find_files`).
     find_files: bool,
+    /// ask_head is offered with the core tools (a chat head is on and has its key, `with_heads`).
+    heads: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -559,7 +571,7 @@ impl Groups {
         // tool-sets.js toolSetsOn: toolSets false (or false for this family) uses Bob's own wording, hiding nothing.
         let fam_off = family.is_some_and(|f| env.cfg.pointer(&format!("/toolSets/{f}")) == Some(&Value::Bool(false)));
         let set = if env.cfg.get("toolSets") == Some(&Value::Bool(false)) || fam_off { ToolSet { hide: &[], words: &[], sticky: None } } else { tool_set(family) };
-        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
+        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, heads: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -607,6 +619,12 @@ impl Groups {
         self.find_files = crate::file_index::is_on(&env.cfg);
         self
     }
+    /// head-talk.js ask_head: offered while a chat head can be asked (chat_heads.rs). Kept apart from `start` for the same
+    /// reason as `with_run_code`.
+    pub fn with_heads(mut self, env: &Env) -> Groups {
+        self.heads = !crate::chat_heads::askable(&env.cfg, env.machine.as_ref()).is_empty();
+        self
+    }
     /// The groups this computer has, in Node's order.
     pub fn ids(&self) -> Vec<String> {
         self.all.iter().map(|g| g.id.clone()).collect()
@@ -646,6 +664,9 @@ impl Groups {
         if tool == "find_files" {
             return self.find_files;
         }
+        if tool == "ask_head" {
+            return self.heads;
+        }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
@@ -669,6 +690,9 @@ impl Groups {
         }
         if self.run_code {
             names.push("run_code".into());
+        }
+        if self.heads {
+            names.push("ask_head".into());
         }
         for g in &self.loaded {
             if let Some(t) = self.tools_of(g) {

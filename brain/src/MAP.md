@@ -133,6 +133,19 @@ A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
 | `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
 | `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
 
+## Chat heads (`chat_heads.rs`, `agent/anthropic.rs`, `agent/responses.rs`)
+
+Claude, OpenAI and Gemini on the user's own key, each in its own chat; off by default (costs money, sends the chat out).
+Handoff: [../../docs/handoffs/chat-heads.md](../../docs/handoffs/chat-heads.md).
+
+| File | What it holds |
+|---|---|
+| `chat_heads.rs` | The companies and heads (`SERVICES`, `HEADS`), a head's turn settings (`head_cfg`), list prices and `cost`, monthly limits (`headLimits`), `send` (limit checked, cost held then settled in rentals-ledger.json), `ask` for the ask_head tool, keys and key files (`cloudKeyFiles`, read again at each start), the GitHub token, heads for the newest own chats, GET and POST /api/chat-heads, the privacy card |
+| `agent/anthropic.rs` | Claude's own Messages API: the request (`request`, prompt cache marks) and its stream (`Reader`) |
+| `agent/responses.rs` | OpenAI's Responses API: the request and its stream |
+| `agent/remote.rs` `Style::Anthropic`, `Style::Responses`, `google_line` | Which form a service speaks; Gemini's thoughts kept out of the answer |
+| `agent/live.rs` `head_send`, `ask_head`, `busy_sessions` | A head's job loads nothing here; the talk an ask leaves in the head's own chat |
+
 ## Work on repositories (`code_copy.rs`)
 
 | File | What it holds |

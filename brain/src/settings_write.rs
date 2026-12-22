@@ -78,6 +78,9 @@ pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Re
     if crate::cloud_brains::turning_on(b, cfg) {
         need.push(crate::cloud_brains::PRIVACY_ID);
     }
+    if crate::chat_heads::turning_on(b, cfg) {
+        need.push(crate::chat_heads::PRIVACY_ID);
+    }
     privacy_stop(need, &ok)
 }
 
@@ -92,6 +95,8 @@ pub(crate) fn privacy_stop(mut need: Vec<&str>, ok: &[&str]) -> Option<Reply> {
         card.insert("id".into(), json!(id));
         if *id == crate::cloud_brains::PRIVACY_ID {
             card.extend(js::spread(Some(&crate::cloud_brains::privacy_card())));
+        } else if *id == crate::chat_heads::PRIVACY_ID {
+            card.extend(js::spread(Some(&crate::chat_heads::privacy_card())));
         } else {
             card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
         }

@@ -164,10 +164,10 @@ pub fn presets(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- cloud.js
 
-struct Provider {
+pub(crate) struct Provider {
     id: &'static str,
-    name: &'static str,
-    key: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) key: &'static str,
     page: &'static str,
     model: &'static str,
     models: &'static [&'static str],
@@ -183,6 +183,11 @@ const PROVIDERS: &[Provider] = &[
     Provider { id: "gemini", name: "Gemini (Google)", key: "GEMINI_API_KEY", page: "https://aistudio.google.com/apikey", model: "", models: &[], base: "https://generativelanguage.googleapis.com/v1beta/openai", anthropic: false },
     Provider { id: "openrouter", name: "OpenRouter (many models)", key: "OPENROUTER_API_KEY", page: "https://openrouter.ai/keys", model: "", models: &[], base: "https://openrouter.ai/api/v1", anthropic: false },
 ];
+
+/// A cloud helper's service by its id.
+pub(crate) fn provider(id: &str) -> Option<&'static Provider> {
+    PROVIDERS.iter().find(|p| p.id == id)
+}
 
 fn key_name_ok(k: &str) -> bool {
     js::chars_ok(k, 3, 64, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')

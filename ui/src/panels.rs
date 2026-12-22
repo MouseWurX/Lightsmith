@@ -66,6 +66,23 @@ fn say(ui: &mut Ui, s: Status, text: &str) {
 
 fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
 
+/// A privacy card inside a panel: Some(true) once Turn on is pressed, Some(false) on Cancel.
+fn privacy_box(ui: &mut Ui, card: &Value) -> Option<bool> {
+    let t = theme(ui);
+    let mut said = None;
+    Frame::new().fill(t.surface2).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+        ui.label(strong(&st(card, "name"), BODY).color(t.text));
+        for (k, label) in [("sends", "Sends"), ("to", "To"), ("sees", "Who sees it")] { if !st(card, k).is_empty() { muted(ui, &format!("{}: {}", label, st(card, k))); } }
+        for a in card["advice"].as_array().into_iter().flatten().filter_map(Value::as_str) { muted(ui, a); }
+        ui.horizontal(|ui| {
+            if button(ui, Kind::Primary, None, "Turn on").clicked() { said = Some(true); }
+            if button(ui, Kind::Ghost, None, "Cancel").clicked() { said = Some(false); }
+        });
+    });
+    ui.add_space(SPACE[2]);
+    said
+}
+
 /// The dialog every panel sits in. Returns true when it should close.
 fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
     let t = crate::theme_of(ctx);
@@ -1190,16 +1207,11 @@ impl Rented {
                 self.key_box(ui, &format!("Get one at {}.", st(s, "keyPage")));
             }
             if let Some((_, card)) = self.privacy.clone().filter(|p| p.0 == id) {
-                Frame::new().fill(t.surface2).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
-                    ui.label(strong(&st(&card, "name"), BODY).color(t.text));
-                    for (k, label) in [("sends", "Sends"), ("to", "To"), ("sees", "Who sees it")] { if !st(&card, k).is_empty() { muted(ui, &format!("{}: {}", label, st(&card, k))); } }
-                    for a in card["advice"].as_array().into_iter().flatten().filter_map(Value::as_str) { muted(ui, a); }
-                    ui.horizontal(|ui| {
-                        if button(ui, Kind::Primary, None, "Turn on").clicked() { self.confirm(); }
-                        if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.privacy = None; self.note = (Status::Off, String::new()); }
-                    });
-                });
-                ui.add_space(SPACE[2]);
+                match privacy_box(ui, &card) {
+                    Some(true) => self.confirm(),
+                    Some(false) => { self.privacy = None; self.note = (Status::Off, String::new()); }
+                    None => {}
+                }
             }
         }
         divider(ui);
@@ -1629,5 +1641,226 @@ mod library_tests {
         assert_eq!(super::thousands("412880"), "412,880");
         assert_eq!(super::thousands("698"), "698");
         assert_eq!(super::capital("about 310 MB download"), "About 310 MB download");
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Chat heads
+
+/// Settings, Chat heads: Claude, OpenAI and Gemini on your own key, each with its key, model and monthly limit, and
+/// the GitHub token.
+#[derive(Default)]
+pub struct Heads {
+    /// GET /api/chat-heads: heads, services, mine, github.
+    pub view: Value,
+    /// The privacy card, and the request that asked for it (sent again once it is confirmed).
+    pub privacy: Option<(Request, Value)>,
+    /// The key being pasted: (the company, or "github", and the key). Cleared as soon as it is sent.
+    pub key: Option<(String, String)>,
+    /// The monthly limits as typed, by company.
+    pub limits: std::collections::HashMap<String, String>,
+    /// The change being saved, until its answer comes.
+    waiting: Option<Request>,
+    pub busy: bool,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+impl Heads {
+    pub fn open() -> Self {
+        Heads { out: vec![get("view", "/api/chat-heads")], ..Default::default() }
+    }
+
+    fn send(&mut self, what: &str, body: Value) {
+        self.busy = true;
+        self.note = (Status::Busy, "Saving.".into());
+        self.out.push(post(what, "/api/chat-heads", body));
+    }
+
+    pub fn turn(&mut self, id: &str, on: bool) { self.send("on", json!({ "service": id, "on": on })); }
+
+    pub fn save_key(&mut self) {
+        let Some((id, k)) = self.key.take() else { return };
+        if k.trim().is_empty() { self.note = (Status::Bad, "Paste the key first.".into()); self.key = Some((id, k)); return; }
+        let body = if id == "github" { json!({ "github": k.trim() }) } else { json!({ "service": id, "key": k.trim() }) };
+        self.send("key", body);
+    }
+
+    pub fn remove_key(&mut self, id: &str) {
+        self.send("gone", if id == "github" { json!({ "github": "" }) } else { json!({ "service": id, "key": "" }) });
+    }
+
+    pub fn key_file(&mut self, id: &str, path: &str) { self.send("key", json!({ "service": id, "keyFile": path })); }
+
+    pub fn save_limit(&mut self, id: &str) {
+        match self.limits.get(id).map(|t| t.trim().trim_start_matches('$').parse::<f64>()) {
+            Some(Ok(n)) if n >= 0.0 && n.is_finite() => self.send("limit", json!({ "service": id, "limit": n })),
+            _ => self.note = (Status::Bad, "Give the monthly limit in dollars, like 20. 0 stops every request.".into()),
+        }
+    }
+
+    /// The privacy card was read: the same request goes again.
+    pub fn confirm(&mut self) {
+        let Some((mut r, card)) = self.privacy.take() else { return };
+        r.privacy_ok = st(&card, "id");
+        self.busy = true;
+        self.note = (Status::Busy, "Saving.".into());
+        self.out.push(r);
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        self.busy = false;
+        let asked = self.waiting.take();
+        if let (Some(req), Ok((428, b))) = (asked, &r) {
+            if let Some(card) = b["privacy"].as_array().and_then(|a| a.first()) {
+                self.privacy = Some((req, card.clone()));
+                self.note = (Status::Warn, "Read the privacy card, then confirm.".into());
+                return;
+            }
+        }
+        if let Some(e) = refused(&r) {
+            self.note = (Status::Bad, if what == "view" { format!("Could not read the chat heads: {e}") } else { e });
+            return;
+        }
+        let first = self.view.is_null();
+        self.view = r.map(|x| x.1).unwrap_or(Value::Null);
+        if first || what == "limit" {
+            for s in self.view["services"].as_array().into_iter().flatten() { self.limits.insert(st(s, "id"), st(s, "limit")); }
+        }
+        self.note = match what {
+            "view" => (Status::Off, String::new()),
+            "key" => (Status::Ok, "Key saved in the locked store.".into()),
+            "gone" => (Status::Ok, "Key removed.".into()),
+            "limit" => (Status::Ok, "Limit saved.".into()),
+            _ => (Status::Ok, "Saved.".into()),
+        };
+    }
+
+    /// The requests to send. One that may come back with a privacy card is kept until its answer.
+    pub fn take(&mut self) -> Vec<Request> {
+        let out = std::mem::take(&mut self.out);
+        if let Some(r) = out.iter().rev().find(|r| r.method == "POST") { self.waiting = Some(r.clone()); }
+        out
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "heads", "Chat heads", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        muted(ui, "Chat with Claude, OpenAI or Gemini on your own key. Each one that is on has its own chat above your chats, and any chat can ask it a question. It costs money, and what the chat reads goes to that company.");
+        say(ui, self.note.0, &self.note.1);
+        if self.view.is_null() { if self.note.1.is_empty() { muted(ui, "Reading."); } return; }
+        if let Some((_, card)) = self.privacy.clone() {
+            match privacy_box(ui, &card) {
+                Some(true) => self.confirm(),
+                Some(false) => { self.privacy = None; self.note = (Status::Off, String::new()); }
+                None => {}
+            }
+        }
+        for s in self.view["services"].as_array().cloned().unwrap_or_default() {
+            let id = st(&s, "id");
+            let saved = s["keySaved"] == json!(true);
+            ui.push_id(&id, |ui| {
+                heading(ui, &st(&s, "name"));
+                let mut on = s["on"] == json!(true);
+                row(ui, "Use it in chat", if saved { "" } else { "Add a key to use it." }, |ui| {
+                    if ui.add_enabled_ui(!self.busy && (saved || on), |ui| switch(ui, &mut on)).inner.changed() { self.turn(&id, on); }
+                });
+                let file = st(&s, "keyFile");
+                let help = if file.is_empty() { format!("Get one at {}.", st(&s, "keyPage")) } else { format!("Read from {file} each time the app starts.") };
+                self.key_row(ui, &id, "Key", &help, saved, true);
+                let models: Vec<String> = s["models"].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(String::from)).collect();
+                if !models.is_empty() {
+                    let was = st(&s, "model");
+                    let mut pick = was.clone();
+                    row(ui, "Model", "", |ui| {
+                        ComboBox::from_id_salt("head-model").width(200.0).selected_text(&pick).show_ui(ui, |ui| for m in &models { ui.selectable_value(&mut pick, m.clone(), m); });
+                    });
+                    if pick != was { self.send("model", json!({ "service": id, "model": pick })); }
+                }
+                let spent = match s["spent"].as_f64() { Some(n) => format!("About ${n:.2} spent this month, counted from list prices. The company's bill is the record."), None => st(&s, "problem") };
+                row(ui, "Monthly limit (US$)", &spent, |ui| {
+                    if ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Ghost, None, "Save")).inner.clicked() { self.save_limit(&id); }
+                    ui.add(TextEdit::singleline(self.limits.entry(id.clone()).or_default()).desired_width(80.0));
+                });
+            });
+        }
+        heading(ui, "GitHub");
+        self.key_row(ui, "github", "Token", "Lets the assistant call GitHub's API for you. Use a fine-grained token with only the access it needs.", self.view["github"] == json!(true), false);
+    }
+
+    fn key_row(&mut self, ui: &mut Ui, id: &str, label: &str, help: &str, saved: bool, file: bool) {
+        let mut ask = String::new();
+        row(ui, label, help, |ui| ui.add_enabled_ui(!self.busy, |ui| {
+            if saved && button(ui, Kind::Ghost, None, "Remove").clicked() { ask = "remove".into(); }
+            if file && button(ui, Kind::Ghost, None, "From a file").on_hover_text("A text file that holds the key. It is read again each time the app starts.").clicked() { ask = "file".into(); }
+            if button(ui, Kind::Ghost, None, if saved { "Change" } else { "Add" }).clicked() { ask = "add".into(); }
+            say(ui, if saved { Status::Ok } else { Status::Off }, if saved { "Saved" } else { "None" });
+        }).inner);
+        match ask.as_str() {
+            "remove" => self.remove_key(id),
+            "add" => self.key = Some((id.into(), String::new())),
+            "file" => if let Some(f) = rfd::FileDialog::new().set_title("Choose the file that holds the key").pick_file() { self.key_file(id, &f.display().to_string()); },
+            _ => {}
+        }
+        if self.key.as_ref().is_some_and(|k| k.0 == id) {
+            let (mut save, mut cancel) = (false, false);
+            ui.horizontal(|ui| {
+                if let Some(k) = self.key.as_mut() { ui.add(TextEdit::singleline(&mut k.1).password(true).hint_text("Paste it here").desired_width(280.0)); }
+                save = button(ui, Kind::Primary, None, "Save key").clicked();
+                cancel = button(ui, Kind::Ghost, None, "Cancel").clicked();
+            });
+            muted(ui, "Kept in the locked store on this computer and sent only to this company.");
+            if save { self.save_key(); }
+            if cancel { self.key = None; }
+        }
+    }
+}
+
+#[cfg(test)]
+mod heads_tests {
+    use super::*;
+
+    fn view(on: bool) -> Value {
+        json!({ "services": [{ "id": "claude", "name": "Claude", "on": on, "keySaved": on, "limit": 20, "spent": 1.5, "model": "a", "models": ["a", "b"] }], "github": false })
+    }
+
+    #[test]
+    fn a_key_is_sent_once_and_again_after_the_privacy_card() {
+        let mut p = Heads::open();
+        assert_eq!(p.take()[0], get("view", "/api/chat-heads"));
+        p.answer("view", Ok((200, view(false))));
+        assert_eq!(p.limits["claude"], "20");
+        p.key = Some(("claude".into(), "  ".into()));
+        p.save_key();
+        assert!(p.take().is_empty() && p.note.0 == Status::Bad);
+        p.key = Some(("claude".into(), " made-up-key ".into()));
+        p.save_key();
+        assert!(p.key.is_none(), "the typed key is not kept in its box");
+        assert_eq!(p.take(), vec![post("key", "/api/chat-heads", json!({ "service": "claude", "key": "made-up-key" }))]);
+        p.answer("key", Ok((428, json!({ "ok": false, "privacy": [{ "id": "chat-heads", "name": "Chat heads" }] }))));
+        assert!(p.privacy.is_some() && p.take().is_empty(), "nothing goes until the card is confirmed");
+        p.confirm();
+        let again = p.take().remove(0);
+        assert_eq!((again.body["key"].as_str(), again.privacy_ok.as_str()), (Some("made-up-key"), "chat-heads"));
+        p.answer("key", Ok((200, view(true))));
+        assert!(p.waiting.is_none() && p.view["services"][0]["on"] == true);
+    }
+
+    #[test]
+    fn a_limit_must_be_a_number_and_a_refusal_keeps_the_view() {
+        let mut p = Heads::open();
+        p.take();
+        p.answer("view", Ok((200, view(true))));
+        p.limits.insert("claude".into(), "lots".into());
+        p.save_limit("claude");
+        assert!(p.take().is_empty());
+        p.limits.insert("claude".into(), "$12.5".into());
+        p.save_limit("claude");
+        assert_eq!(p.take()[0].body, json!({ "service": "claude", "limit": 12.5 }));
+        p.answer("limit", Ok((400, json!({ "error": "No." }))));
+        assert_eq!(p.note, (Status::Bad, "No.".into()));
+        assert!(p.view["services"].is_array());
+        p.remove_key("github");
+        assert_eq!(p.take()[0].body, json!({ "github": "" }));
     }
 }

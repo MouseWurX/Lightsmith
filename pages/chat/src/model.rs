@@ -44,6 +44,31 @@ pub fn parse_chats(v: &Value) -> Vec<ChatInfo> {
     out
 }
 
+/// A company's chat head (Claude, OpenAI or Gemini on the user's own key): its own chat, above the list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeadInfo {
+    pub session: String,
+    pub name: String,
+    /// The model it runs, or what it needs first.
+    pub detail: String,
+    /// What it costs so far this month, for the hover text.
+    pub tip: String,
+    pub ready: bool,
+}
+
+/// GET /api/chat-heads: the heads that are on, and the chats with a job running or waiting.
+pub fn parse_heads(v: &Value) -> (Vec<HeadInfo>, Vec<String>) {
+    let list = |k: &str| v[k].as_array().cloned().unwrap_or_default();
+    let heads = list("heads").iter().filter(|h| h["on"] == true).map(|h| {
+        let ready = h["ready"] == true;
+        let spent = list("services").iter().find(|x| x["id"] == h["service"]).and_then(|x| x["spent"].as_f64().map(|n| format!(" About ${n:.2} of ${} spent this month.", x["limit"]))).unwrap_or_default();
+        HeadInfo { session: s(h, "session").into(), name: s(h, "name").into(), detail: if ready { s(h, "model").into() } else { "Add its key in Settings, Chat heads".into() }, tip: format!("{}{spent}", s(h, "what")), ready }
+    }).collect();
+    let mut busy: Vec<String> = Vec::new();
+    for (k, id) in [("heads", "session"), ("mine", "id")] { busy.extend(list(k).iter().filter(|x| x["busy"] == true).map(|x| s(x, id).to_string())); }
+    (heads, busy)
+}
+
 /// The chats whose title contains every word typed (any case).
 pub fn filter_chats<'a>(list: &'a [ChatInfo], q: &str) -> Vec<&'a ChatInfo> {
     let words: Vec<String> = q.split_whitespace().map(|w| w.to_lowercase()).collect();

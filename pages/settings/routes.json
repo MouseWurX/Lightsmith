@@ -1578,6 +1578,12 @@
    },
    "note": "Opens a folder picker, then shows the zip."
   },
+  "action.chatHeads": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (Bob: Models, Cloud keys and the cube switches): GET /api/chat-heads; POST /api/chat-heads {service, key | keyFile | on | model | limit} or {github}. Turning one on is privacy-gated (428, chat-heads). Never returns keys."
+  },
   "action.serverless": {
    "action": {
     "goTo": "settings"

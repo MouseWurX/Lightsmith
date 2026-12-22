@@ -473,16 +473,85 @@ fn ledger(cfg: &Value) -> Vec<Value> {
     }
 }
 
-/// Ledger.monthSpent: what the rows since the start of this month on the computer's own clock add up to.
-fn month_spent(m: &crate::Machine, rows: &[Value], now: i64) -> Result<f64, Odd> {
+/// The list, or why it can't be read: for a limit that must hold (chat_heads.rs). No list yet is an empty one.
+pub(crate) fn ledger_strict(cfg: &Value) -> Result<Vec<Value>, String> {
+    read_rows(&ledger_dir(cfg).join("rentals-ledger.json"))
+}
+
+fn read_rows(file: &std::path::Path) -> Result<Vec<Value>, String> {
+    let bad = || "The spending list (rentals-ledger.json in the data folder) can't be read, so nothing that costs money is sent.".to_string();
+    match std::fs::read_to_string(file) {
+        Ok(t) => serde_json::from_str::<Vec<Value>>(t.trim_start_matches('\u{feff}')).map_err(|_| bad()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(_) => Err(bad()),
+    }
+}
+
+/// One write to the spending list at a time, whichever part of the app writes it.
+static LEDGER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The rows kept: the newest 2000, and every row of the last 32 days, so a month's limits always see the whole month.
+pub(crate) fn trim_rows(mut rows: Vec<Value>, now: i64) -> Vec<Value> {
+    let old = rows.iter().take(rows.len().saturating_sub(2000)).take_while(|r| js::number(get(r, "at")) < (now - 32 * 86_400_000) as f64).count();
+    rows.split_off(old)
+}
+
+/// Changes the spending list under its lock.
+fn change_rows(file: &std::path::Path, now: i64, change: &dyn Fn(&mut Vec<Value>)) -> Result<(), String> {
+    let _one = LEDGER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut rows = read_rows(file)?;
+    change(&mut rows);
+    crate::forge::write_json(file, &Value::Array(trim_rows(rows, now))).map_err(|e| e.to_string())
+}
+
+/// A row as it is, at the end of the list in this folder.
+pub(crate) fn push_row(dir: &std::path::Path, row: Value, now: i64) -> Result<(), String> {
+    change_rows(&dir.join("rentals-ledger.json"), now, &|rows| rows.push(row.clone()))
+}
+
+/// A row written before its request goes out, for `settle_row`: its id.
+pub(crate) fn add_row(cfg: &Value, mut row: Value, now: i64) -> Result<String, String> {
+    let id = crate::agent::live::new_uuid();
+    row["at"] = json!(now);
+    row["id"] = json!(id);
+    push_row(&ledger_dir(cfg), row, now)?;
+    Ok(id)
+}
+
+/// The held row gets what it really cost, or goes when nothing was billed.
+pub(crate) fn settle_row(cfg: &Value, id: &str, with: Option<Value>) -> Result<(), String> {
+    change_rows(&ledger_dir(cfg).join("rentals-ledger.json"), 0, &|rows| {
+        let Some(i) = rows.iter().rposition(|r| r["id"] == id) else { return };
+        match &with {
+            None => {
+                rows.remove(i);
+            }
+            Some(w) => {
+                let (at, mut w) = (rows[i]["at"].clone(), w.clone());
+                w["at"] = at;
+                w["id"] = json!(id);
+                rows[i] = w;
+            }
+        }
+    })
+}
+
+/// The start of this month on the computer's own clock.
+pub(crate) fn month_start(m: &crate::Machine, now: i64) -> f64 {
     let l = crate::days::local(m, now);
-    let from = crate::days::from_local(m, l.y, l.mo, 1, 0, 0) as f64;
+    crate::days::from_local(m, l.y, l.mo, 1, 0, 0) as f64
+}
+
+/// Ledger.monthSpent: what the rows since the start of this month on the computer's own clock add up to. Chat heads have
+/// limits of their own (chat_heads.rs), so their rows don't count here.
+fn month_spent(m: &crate::Machine, rows: &[Value], now: i64) -> Result<f64, Odd> {
+    let from = month_start(m, now);
     let mut n = 0.0;
     for r in rows {
         if r.is_null() {
             return Err(Odd::Thrown(null_read("at")));
         }
-        if js::number(r.as_object().and_then(|o| o.get("at"))) >= from {
+        if js::number(r.as_object().and_then(|o| o.get("at"))) >= from && !r["rental"].as_str().is_some_and(|x| x.starts_with("head")) {
             let u = js::number(get(r, "usd"));
             n += if u.is_nan() || u == 0.0 { 0.0 } else { u };
         }

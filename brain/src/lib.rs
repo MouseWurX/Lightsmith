@@ -15,6 +15,7 @@ pub mod catalog;
 pub mod catalog_pages;
 pub mod code_copy;
 pub mod chat_export;
+pub mod chat_heads;
 pub mod chat_memory;
 pub mod chat_writes;
 pub mod chats;
@@ -366,6 +367,8 @@ impl Brain {
 
     pub fn desk(&self) -> &agent::live::Desk {
         self.agent.get_or_init(|| {
+            // cloud.js reloadCloudKeyFiles: keys kept in text files are read again at each start.
+            chat_heads::reload_key_files(self);
             let desk = agent::live::Desk::for_brain(self);
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
@@ -540,6 +543,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "models", method: "GET", path: "/api/presets", handle: brains::presets },
     Route { group: "models", method: "GET", path: "/api/cloud", handle: brains::cloud },
     Route { group: "models", method: "GET", path: "/api/cloud-brains", handle: cloud_brains::get_list },
+    Route { group: "models", method: "GET", path: "/api/chat-heads", handle: chat_heads::get_heads },
     Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
     Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
     Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
@@ -1014,6 +1018,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/models/use", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/cloud-brains/use", handle: cloud_brains::use_brain },
+    Route { group: "model-writes", method: "POST", path: "/api/chat-heads", handle: chat_heads::post_heads },
     Route { group: "model-writes", method: "POST", path: "/api/models/cancel", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/pause", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/resume", handle: model_writes::downloads },

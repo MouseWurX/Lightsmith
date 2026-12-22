@@ -240,10 +240,10 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     // A family's hidden tools are never named to it (tool-sets.js): Qwen and GPT-OSS hide ask_specialist, so its lines
     // go; Qwen hides pick_session, so it gets no session line (auto-session.js autoSessionPrompt, front desk only).
     if let Some(groups) = desk {
-        if groups.hides("ask_specialist") {
+        if groups.hides("ask_specialist") || crate::chat_heads::of_turn(cfg).is_some() {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
         }
-        if !groups.hides("pick_session") {
+        if !groups.hides("pick_session") && crate::chat_heads::of_turn(cfg).is_none() {
             prompt += &super::auto_session::prompt_line(cfg);
         }
     }
@@ -270,6 +270,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     if desk_on {
         prompt += &super::cloud_helpers::prompt_line(&who, &super::cloud_helpers::helpers(env));
         prompt += &crate::rental_run::prompt_line(&who, cfg);
+        prompt += &crate::chat_heads::prompt_line(cfg);
     }
     // The reference shelf (refs.js describe) is only read for picture work.
     if picture_work {
@@ -352,7 +353,8 @@ pub fn real_state(env: &Env, model: &str, session: &str, waiting: usize) -> Stri
     let gb = |b: f64| format!("{:.1}", b / 1e9);
     let used = env.ram_total.saturating_sub(env.ram_free) as f64;
     let wait = if waiting > 0 { format!("{waiting} more message{} waiting", if waiting == 1 { "" } else { "s" }) } else { "nothing else waiting".into() };
-    let model = if model.is_empty() { "no brain" } else { model };
+    let head = crate::chat_heads::of_model(model).map(|h| h.model(&env.cfg));
+    let model = head.as_deref().unwrap_or(if model.is_empty() { "no brain" } else { model });
     format!("Right now (real, from the app): you're thinking on {model} in the {session} session; {wait}; the PC's RAM is {} of {} GB in use.", gb(used), gb(env.ram_total as f64))
 }
 
@@ -380,6 +382,8 @@ pub fn solo_prompt(e: Effort, user: &str) -> String {
 /// refuse the settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
 pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) -> String {
     let who = who(&env.cfg);
+    // A chat head has no reviewer copy: it is asked once, and its own thinking carries the effort.
+    let effort = if crate::chat_heads::of_turn(&env.cfg).is_some() && effort.careful() { Effort::Medium } else { effort };
     let effort_line = if solo { solo_prompt(effort, "{{USER}}") } else { effort_prompt(effort).to_string() };
     let extras: String = [state.to_string(), effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
     format!("Current date and time for {who}: {now}.{extras}")

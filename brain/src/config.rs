@@ -1331,7 +1331,7 @@ pub fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "headLimits", "cloudKeyFiles"];
 
 /// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
 /// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
@@ -1566,6 +1566,8 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         set!(k, on);
     }
     set!("chatHeads", |v: Option<&Value>| clean_chat_heads(v));
+    set!("headLimits", crate::chat_heads::clean_limits);
+    set!("cloudKeyFiles", crate::chat_heads::clean_key_files);
     for k in ["netOverlay", "mathView", "shortcuts", "docView"] {
         set!(k, on);
     }

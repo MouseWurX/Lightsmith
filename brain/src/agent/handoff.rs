@@ -39,7 +39,7 @@ const KINDS: &[(&str, bool, bool)] = &[
     ("compare_files", true, false), ("read_picture_text", true, false), ("watch_page", false, false), ("make_chart", false, false),
     ("meeting_notes", false, false), ("call_api", false, true),
     ("show_plan", true, false), ("ask_together", true, false), ("offer_setup", true, false), ("ask_specialist", false, false),
-    ("work_on_repo", false, false), ("hire_brain", false, false), ("ask_cloud", false, false), ("pack_job", false, false),
+    ("work_on_repo", false, false), ("hire_brain", false, false), ("ask_cloud", false, false), ("ask_head", false, false), ("pack_job", false, false),
     // Lightsmith's own Lab tools (lab_tools.rs).
     ("lab_status", true, false), ("lab_form", true, false), ("lab_report", true, false), ("lab_start", false, false),
     ("lab_stop", false, false), ("forge_plan", false, false),
