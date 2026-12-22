@@ -605,7 +605,7 @@ pub(crate) fn raw_config(b: &Brain) -> Value {
 /// Bob's settings with `share` as config.json holds it. Node keeps the share it last saved in memory; read from the
 /// file each time, the same share comes back (the settings view leaves out secrets and drops a speed cap that a newer
 /// default replaced, so it isn't used for share).
-fn with_saved_share(b: &Brain, raw: &Value) -> Value {
+pub(crate) fn with_saved_share(b: &Brain, raw: &Value) -> Value {
     let mut cfg = b.cfg();
     if let Value::Object(o) = &mut cfg {
         match get(raw, "share") {
@@ -721,7 +721,7 @@ fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
 }
 
 /// share-brains.js Lenders.bobs: the listed devices whose address this computer can use.
-fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
+pub(crate) fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
     let home_cache = std::cell::OnceCell::new();
     let cached = || home_cache.get_or_init(home).clone();
     list(js::at(cfg, &["share", "borrow", "bobs"])).into_iter().filter(|x| clean_bob_address(cfg, &js::string_or_empty(get(x, "address")), &cached).is_some()).collect()
