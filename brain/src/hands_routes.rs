@@ -26,6 +26,40 @@ fn refused_from_afar(c: &Call) -> Option<Reply> {
     (!c.local).then(|| Reply::err(403, "Hands can only be changed on this computer itself."))
 }
 
+/// POST /api/hands/pwned { prefix }: the "Check a password safely" box. The window scrambles the password (SHA-1) and
+/// sends only the first 5 characters of the scramble; Have I Been Pwned answers with every ending it knows for them, and
+/// the window looks for its own. Neither the password nor its whole scramble comes here, and nothing is logged.
+pub fn post_pwned(b: &Brain, c: &Call) -> Reply {
+    if let Some(r) = refused_from_afar(c) {
+        return r;
+    }
+    let prefix = js::string_or_empty(body(c).get("prefix"));
+    if prefix.len() != 5 || !prefix.bytes().all(|x| x.is_ascii_hexdigit()) {
+        return Reply::err(409, "A 5-character hash prefix is needed.");
+    }
+    // Padding: the answer's size says nothing about what was asked.
+    let head = [("user-agent".to_string(), "password-check".to_string()), ("add-padding".to_string(), "true".to_string())];
+    let cut = crate::outside::Cut::new();
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let k = cut.clone();
+    std::thread::spawn(move || {
+        if rx.recv_timeout(std::time::Duration::from_secs(15)) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            k.cut();
+        }
+    });
+    let r = b.fetch.open("GET", &format!("https://api.pwnedpasswords.com/range/{}", prefix.to_uppercase()), &head, &cut).and_then(|mut o| {
+        let mut t = String::new();
+        std::io::Read::read_to_string(&mut std::io::Read::take(&mut o.body, 4 << 20), &mut t).map_err(|e| e.to_string())?;
+        Ok((o.status, t))
+    });
+    drop(tx);
+    match r {
+        Ok((200, t)) => Reply::ok(json!({ "range": t })),
+        Ok((code, _)) => Reply::err(409, &format!("The password check service answered {code}.")),
+        Err(_) => Reply::err(409, "The password check service couldn't be reached."),
+    }
+}
+
 /// The chat's working details for a Hand's job outside a chat turn (Undo, a recipe run now).
 fn env_of(b: &Brain, cfg: &Value) -> Env {
     Env {

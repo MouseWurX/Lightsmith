@@ -16,6 +16,7 @@ pub mod setup;
 
 use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
+use lightsmith_ui::connect_panels as connect;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Request, Serverless};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
@@ -66,13 +67,45 @@ pub enum Call {
 }
 
 /// The settings that open a panel of their own rather than a form.
-pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library) }
+pub enum Panel {
+    Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library),
+    Telegram(connect::Telegram), Discord(connect::Discord), Email(connect::Email), Calendars(connect::Calendars), WebServices(connect::WebServices), PasswordCheck(connect::PasswordCheck),
+}
+
+/// The same words for whichever panel is open: `$p` is a panel with its own queue, `$c` one that shares a desk.
+macro_rules! each {
+    ($me:expr, $p:ident => $own:expr, $c:ident => $desk:expr) => {
+        match $me {
+            Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own,
+            Panel::Telegram($c) => $desk, Panel::Discord($c) => $desk, Panel::Email($c) => $desk, Panel::Calendars($c) => $desk, Panel::WebServices($c) => $desk, Panel::PasswordCheck($c) => $desk,
+        }
+    };
+}
 
 impl Panel {
-    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out) } }
-    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Library(p) => p.closed } }
-    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r) } }
-    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Library(p) => p.show(ctx) } }
+    /// The panel an action row opens.
+    fn of(key: &str) -> Option<Panel> {
+        Some(match key {
+            "action.backup" => Panel::Backup(Backup::open()),
+            "action.healthPage" => Panel::Health(Health::open()),
+            "action.pairPhone" => Panel::Phone(Phone::open()),
+            "action.serverless" => Panel::Serverless(Serverless::open()),
+            "action.knowledgeLibrary" => Panel::Library(Library::open()),
+            "action.telegram" => Panel::Telegram(connect::Telegram::open()),
+            "action.discord" => Panel::Discord(connect::Discord::open()),
+            "action.emailAccount" => Panel::Email(connect::Email::open()),
+            "action.calendars" => Panel::Calendars(connect::Calendars::open()),
+            "action.webServices" => Panel::WebServices(connect::WebServices::open()),
+            "action.passwordCheck" => Panel::PasswordCheck(connect::PasswordCheck::open()),
+            _ => return None,
+        })
+    }
+    fn out(&mut self) -> Vec<Request> { each!(self, p => std::mem::take(&mut p.out), c => std::mem::take(&mut c.desk.out)) }
+    /// Whether it changes settings that also have rows on the page (the bots and accounts).
+    fn connects(&self) -> bool { each!(self, _p => false, _c => true) }
+    fn closed(&self) -> bool { each!(self, p => p.closed, c => c.desk.closed) }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { each!(self, p => p.answer(what, r), c => c.answer(what, r)) }
+    pub fn show(&mut self, ctx: &egui::Context) { each!(self, p => p.show(ctx), c => c.show(ctx)) }
 }
 
 /// Why a setting's shown value is kept as you set it, instead of taken from a read that answers now.
@@ -309,7 +342,11 @@ impl Wiring {
             }
         }
         let out = p.out().into_iter().map(Call::Panel).collect();
-        if p.closed() || self.go_to.is_some() { self.panel = None; }
+        let (closed, connects) = (p.closed(), p.connects());
+        let mut out: Vec<Call> = out;
+        if closed || self.go_to.is_some() { self.panel = None; }
+        // What an account or bot panel changed shows on the rows behind it.
+        if closed && connects { out.extend(self.start()); }
         out
     }
 
@@ -360,8 +397,7 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
-        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), _ => None };
-        if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
+        if let Some(p) = Panel::of(key) { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
         let a = r.action.clone().unwrap_or(Value::Null);

@@ -12,8 +12,8 @@ use serde_json::{json, Value};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request { pub what: String, pub method: &'static str, pub route: String, pub body: Value, pub privacy_ok: String }
 
-fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null, privacy_ok: String::new() } }
-fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body, privacy_ok: String::new() } }
+pub(crate) fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null, privacy_ok: String::new() } }
+pub(crate) fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body, privacy_ok: String::new() } }
 
 /// The brain's reason when it says no: its `error`, or the status.
 pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
@@ -28,7 +28,7 @@ pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
 }
 
 fn file_name(p: &str) -> &str { p.rsplit(['/', '\\']).next().unwrap_or(p) }
-fn st(v: &Value, k: &str) -> String { match v.get(k) { Some(Value::String(s)) => s.clone(), Some(Value::Number(n)) => n.to_string(), _ => String::new() } }
+pub(crate) fn st(v: &Value, k: &str) -> String { match v.get(k) { Some(Value::String(s)) => s.clone(), Some(Value::Number(n)) => n.to_string(), _ => String::new() } }
 
 /// A brain time (milliseconds, or an ISO string in UTC) in milliseconds.
 pub fn ms_of(v: &Value) -> Option<f64> {
@@ -57,17 +57,17 @@ pub fn ago(v: &Value, now_ms: f64) -> String {
 }
 
 /// One line of feedback: green when done, red when refused, muted otherwise.
-fn say(ui: &mut Ui, s: Status, text: &str) {
+pub(crate) fn say(ui: &mut Ui, s: Status, text: &str) {
     if text.is_empty() { return; }
     let t = theme(ui);
     let c = match s { Status::Ok => t.success, Status::Bad => t.danger, Status::Warn => t.warning, _ => t.muted };
     ui.label(RichText::new(text).size(SMALL).color(c));
 }
 
-fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
+pub(crate) fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
 
 /// The dialog every panel sits in. Returns true when it should close.
-fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
+pub(crate) fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
     let t = crate::theme_of(ctx);
     let height = (ctx.content_rect().height() - 160.0).max(240.0);
     let mut close = false;
@@ -85,7 +85,7 @@ fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)
     close || r.should_close()
 }
 
-fn row(ui: &mut Ui, label: &str, help: &str, control: impl FnOnce(&mut Ui)) {
+pub(crate) fn row(ui: &mut Ui, label: &str, help: &str, control: impl FnOnce(&mut Ui)) {
     let t = theme(ui);
     ui.horizontal(|ui| {
         let right = 260.0_f32.min(ui.available_width() * 0.5);
@@ -1167,7 +1167,7 @@ impl Library {
 }
 
 /// "412880" as "412,880".
-fn thousands(n: &str) -> String {
+pub(crate) fn thousands(n: &str) -> String {
     if n.len() <= 3 || !n.chars().all(|c| c.is_ascii_digit()) { return n.to_string(); }
     let mut out = String::new();
     for (i, c) in n.chars().enumerate() { if i > 0 && (n.len() - i) % 3 == 0 { out.push(','); } out.push(c); }

@@ -3,7 +3,8 @@
 // lightsmith_shell::Page; adding one is one line in `pages()`. Find anything (Ctrl+K) lists every page in the rail and
 // what each page offers through `Page::finds`, so a new page needs nothing more to be found. F1 opens Help.
 //
-//   lightsmith [--port 7777] [--light]
+//   lightsmith [--port 7777] [--light] [--minimized]
+//   --minimized is how the Windows task "Lightsmith schedules" opens it.
 //   If no brain answers on the port, Lightsmith starts Bob's brain program itself (app/src/host.rs) and stops it on close.
 //   LIGHTSMITH_CUBE=1 shows the brain cube at the top of the rail (off by default; drawn on the CPU, about 9% of one
 //   core while writing and nothing at rest in our cloud test, unproven on home computers as we have yet to test).
@@ -38,15 +39,16 @@ fn pages() -> Vec<Box<dyn Page>> {
     ]
 }
 
-struct Opts { port: u16, light: bool }
+struct Opts { port: u16, light: bool, minimized: bool }
 
 fn opts() -> Opts {
-    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), light: false };
+    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), light: false, minimized: false };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
             "--port" => { if let Some(p) = a.next().and_then(|p| p.parse().ok()) { o.port = p; } }
             "--light" => o.light = true,
+            "--minimized" => o.minimized = true,
             _ => {}
         }
     }
@@ -84,6 +86,7 @@ struct App {
 impl App {
     fn new(ctx: &egui::Context, o: &Opts) -> Self {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
+        if o.minimized { ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)); }
         let brain = Brain::new(o.port);
         let c = ctx.clone();
         let (mut cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());

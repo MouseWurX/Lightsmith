@@ -23,6 +23,7 @@ pub mod file_tools;
 pub mod done_loop;
 pub mod flow;
 pub mod guards;
+pub mod guest;
 pub mod chats;
 pub mod handoff;
 pub mod files_hand;

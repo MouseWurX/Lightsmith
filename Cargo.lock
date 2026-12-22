@@ -2228,6 +2228,7 @@ dependencies = [
  "egui_software_backend",
  "resvg",
  "serde_json",
+ "sha1",
 ]
 
 [[package]]

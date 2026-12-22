@@ -60,6 +60,8 @@ On since 20 Dec 2026: Learn procedures (`howtos`), once its saving and recall we
 
 What the assistant may touch on your computer. Turning these on by default changes what the assistant can do to your files, so it is your call, not a clear case.
 
+Run schedules when closed adds a task to Windows Task Scheduler, so it waits for your switch. Telegram, Discord and Read email are in the list of things that send data out.
+
 Tools and permissions (`hands.enabled`), File access (`hands.files.on`), Sort and rename files (`hands.sort.on`), Command access (`hands.run.on`), Schedules (`hands.schedules.on`), Run schedules when closed (`scheduleTask`), App control (`hands.apps.on`), Office documents (`hands.office.on`), Security and privacy tools (`hands.security.on`), Create tools (`hands.maker.on`), Browser control (`hands.browser.on`), MCP apps (`hands.mcp.on`), Routines (`hands.routines.on`), Tool packs (`hands.packs.on`), Allow for today (`hands.today`), Skip approvals (`hands.free`), Offline sandbox for commands (`hands.strictOffline`), Reviewer quarantine (`quarantine.on`), Workshop: run commands (`labConsole`), Code sandbox (`sandboxCode`), Python in the sandbox (`moreTools.python`), Work on repositories (`selfWork.enabled`), Offline mode (`noInternet.on`), Show uncensored models (`naughtyList`), Run tests after code edits (`jobHelps.runTests`), Create folders (`moreTools.makeFolders`), Make files read-only (`moreTools.readOnlyFiles`), Print files (`moreTools.printFiles`)
 
 ### Stays off: personal preference, not a feature (35)

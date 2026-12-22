@@ -1064,10 +1064,6 @@ impl Turn<'_> {
                 self.msgs.push(hidden(&note));
             }
         }
-        let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
-        if turn_no % 20 == 7 {
-            return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
-        }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
         // Jobs, One question before a vague big job: a hint to ask once with ask_user before starting.
         if !again && super::job_helps::on(&self.env.cfg, "askFirst") && super::job_helps::big_ask(&self.text, self.effort.big()) {
@@ -1198,7 +1194,19 @@ impl Turn<'_> {
         }
         let state = prompt::real_state(env, &model, crate::status::current_session(&env.cfg)["label"].as_str().unwrap_or("Normal"), 0);
         let turn_time = self.clock.text()?;
-        let mut base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
+        // A guest's job (guest.rs): its own short prompt and note, and only its room's tools.
+        let guest = super::guest::of(&env.cfg);
+        let guest_tools = guest.map(super::guest::tools).unwrap_or_default();
+        for t in &guest_tools {
+            let g = ctx.groups.as_mut().expect("groups are set");
+            if let Some(id) = g.group_of(t) {
+                g.add(&id);
+            }
+        }
+        let mut base_note = match guest {
+            Some(_) => super::guest::note(&turn_time),
+            None => prompt::turn_note(env, &turn_time, &state, self.effort, self.solo),
+        };
         // Skills (Lightsmith's own, off by default): the chat's own skill rides in the turn note, which sits just before
         // the latest message and changes every turn anyway, so the start of the prompt stays the same.
         let skill = crate::skills::job_note(&env.cfg, &env.home, "bob");
@@ -1261,6 +1269,9 @@ impl Turn<'_> {
             if plan_step {
                 tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
             }
+            if guest.is_some() {
+                tools.retain(|t| t["function"]["name"].as_str().is_some_and(|n| guest_tools.contains(&n)));
+            }
             if follow_ups {
                 self.driver.keep_steady(&groups.loaded);
             }
@@ -1286,7 +1297,13 @@ impl Turn<'_> {
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
-            let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?;
+            let steady = match guest {
+                Some(g) => {
+                    let here: Vec<&str> = tools.iter().filter_map(|t| t["function"]["name"].as_str()).collect();
+                    super::guest::prompt(g, &here)
+                }
+                None => prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?,
+            };
             // Bob stopped with "more than this brain can hold" once a chat outgrew the memory; Lightsmith leaves the
             // oldest exchanges out instead, in one chunk (fit_memory).
             let memory = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
@@ -1319,7 +1336,7 @@ impl Turn<'_> {
                 let mut note_text = base_note.clone();
                 let pending = self.driver.pending();
                 let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
-                if !plain && !names.is_empty() {
+                if !plain && guest.is_none() && !names.is_empty() {
                     note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
                 }
                 if !env.recalled.is_empty() {
@@ -1912,7 +1929,9 @@ impl Turn<'_> {
             let mut ok: Option<bool> = None;
             let text: String;
             let before = self.driver.before();
-            if let Some(b) = call.get("bounce").and_then(Value::as_str) {
+            if let Some(no) = super::guest::refused(&self.env.cfg, &name) {
+                text = no;
+            } else if let Some(b) = call.get("bounce").and_then(Value::as_str) {
                 text = b.to_string();
             } else if let Some(note) = super::handoff::done_before(&before, &name, &args) {
                 // Item 245: this exact action finished before Bob restarted (or the job paused). It isn't done twice.

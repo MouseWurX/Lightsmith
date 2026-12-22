@@ -597,6 +597,17 @@ fn load_link(cx: &Cal, cal: &Value) -> Result<(String, Vec<Event>), String> {
     Ok((js::string_or_empty(cal.get("name")), events))
 }
 
+/// The Settings test (more-tools-routes.js testCalendar): reads one calendar; its name and how many events it holds.
+pub fn test_one(cal: &Value, key: &dyn Fn(&str) -> String, fetch: &dyn crate::outside::Fetch, now: i64) -> Result<(String, usize), String> {
+    let got = if cal.get("kind").and_then(Value::as_str) == Some("file") {
+        load_file(cal).unwrap_or_else(|_| Err("That file can't be read here.".into()))
+    } else {
+        let cfg = Value::Null;
+        load_link(&Cal { cfg: &cfg, on: true, now, zone: "UTC".into(), off: &|_, _| 0, key, fetch: Some(fetch), cut: crate::outside::Cut::new() }, cal)
+    };
+    got.map(|(name, events)| (name, events.len()))
+}
+
 /// calendar-read.js calendarTool's run.
 pub fn run(cx: &Cal, args: &Value) -> Built<Result<String, String>> {
     let z = cx.off;

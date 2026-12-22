@@ -217,6 +217,8 @@ Tools lists what the assistant can use on this computer: allowed folders, saved 
 - **Custom tools**: tools the assistant made, and tool packs. They run in an isolated environment; Check sandbox confirms it still holds.
 - **MCP servers**: a new server is added switched off. Press Check, then switch it on.
 - **Schedules**: jobs set to run at set times. Run schedules while Lightsmith is closed adds a scheduled task for your account only, with no administrator rights.
+- **Calendars and web services**: add them in Settings, Tools and permissions. Private links and keys are kept locked on this computer.
+- **Check a password**: in Settings, Tools and permissions. It finds out whether a password has turned up in a known breach. Only the first 5 characters of its hash are sent; the password never leaves the window.
 
 Every action is also written to the logbook.
 See also: #approvals, #routines
@@ -257,6 +259,19 @@ A change is saved at once, then read back, so what you see is what is in effect.
 The settings reference in Help lists every setting with its default.
 See also: #privacy, #find
 
+## Telegram, Discord and email {#connect}
+words: telegram discord bot token pairing code phone chat email account app password imap smtp moderation requests channel
+Reach Lightsmith from a chat app through a bot of your own, or let it read your email. All of it is in Settings, Connectors, and off until you switch it on.
+
+- **Telegram**: open Telegram setup, paste the token from @BotFather, then send your bot the pairing code. Only the paired account gets an answer.
+- **Discord**: open Discord setup and requests, paste your bot's token and add the channels it may answer in. A message that starts with the wake phrase is a request, and waits for your Accept unless you turn on Accept requests automatically.
+- **What others can use**: someone else's request uses only the job types you allow. It never gets your files, memory or settings.
+- **Moderation**: the bot can act on floods, word lists and links. A kick or a ban always waits for you.
+- **Email**: open Set up email and enter your address and an app password, which you make in your provider's security settings. Test reading and sending there.
+
+**The bot stays on Reconnecting**: check this computer's internet connection. **The token was refused**: make a new one and paste it.
+See also: #settings, #privacy, #tools
+
 ## Privacy {#privacy}
 words: data leaves computer offline local web search cloud send network telemetry privacy card
 Lightsmith runs models on this computer. Nothing leaves it unless a setting you turned on needs to, and each such setting shows a privacy card that says exactly what is sent, before it takes effect.
@@ -286,6 +301,8 @@ words: terms definitions meaning what is
 - **Inference engine**: the program that runs a model. Lightsmith uses Lamplight, built on llama.cpp.
 - **Brain**: the program behind the window that keeps chats, runs tools and starts the inference engine.
 - **Tools**: actions the assistant can take, such as reading a file or running a command.
+- **Pairing code**: a one-time code you send your bot so it knows which account is yours.
+- **App password**: a separate password your email provider makes for one app.
 - **MCP server**: a program that gives the assistant more tools, using the Model Context Protocol.
 - **Effort**: how much work the assistant does on a message. See Effort.
 - **Plugin**: an optional feature from the catalog.

@@ -106,7 +106,7 @@ pub fn asset_print(a: &Value) -> String {
 }
 
 /// Date.parse of an ISO time GitHub or a marker writes ("2026-11-02T10:11:12Z", with or without milliseconds).
-fn iso_ms(s: &str) -> f64 {
+pub(crate) fn iso_ms(s: &str) -> f64 {
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| -> Option<i64> { s.get(r).filter(|t| t.bytes().all(|c| c.is_ascii_digit())).and_then(|t| t.parse().ok()) };
     let (Some(y), Some(mo), Some(d)) = (digits(0..4), digits(5..7), digits(8..10)) else { return f64::NAN };
