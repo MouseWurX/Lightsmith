@@ -381,6 +381,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
         }
     }
     off.extend(hand_tools_off(env));
+    // A job from another Mesh device has only its own few tools (mesh_jobs.rs).
+    if crate::mesh_jobs::guest_of(cfg).is_some() {
+        off.extend(data()["schemas"].as_object().into_iter().flat_map(|o| o.keys()).filter(|t| !crate::mesh_jobs::may_use(cfg, t)).cloned());
+    }
     Ok(off)
 }
 
@@ -707,6 +711,7 @@ impl Groups {
         if let Some(t) = crate::skills::tool(&env.cfg, &env.home) {
             list.push(tidy_schema(&t));
         }
+        list.retain(|t| crate::mesh_jobs::may_use(&env.cfg, t["function"]["name"].as_str().unwrap_or("")));
         Ok(list)
     }
 }

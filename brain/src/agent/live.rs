@@ -25,6 +25,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub mod away;
+
 /// brain-words.js APPROVAL_TIMEOUT_MS: a card nobody answers in 10 minutes isn't a no; the job waits in Tasks.
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
 /// The words a stopped turn ends with (brain-turns.js startTurn).
@@ -264,6 +266,8 @@ pub struct Bus {
     subs: Arc<Mutex<Vec<Sender<Value>>>>,
     /// OK cards not answered yet (brain.js waitingCards): a window that opens later gets them (1.5.206).
     cards: Arc<Mutex<Vec<Value>>>,
+    /// Jobs done here for other Mesh devices: each hears its own job's events.
+    guests: Arc<crate::mesh_jobs::Guests>,
 }
 
 impl Bus {
@@ -279,6 +283,7 @@ impl Bus {
             _ => {}
         }
         self.subs.lock().unwrap().retain(|s| s.send(ev.clone()).is_ok());
+        self.guests.watch(&ev);
     }
     /// How many windows are listening.
     pub fn listeners(&self) -> usize {
@@ -522,17 +527,26 @@ impl Job {
         self.state == "waiting"
     }
 
+    /// Being sent to another Mesh device, or waiting for one that can do it.
+    fn held_away(&self, now: i64) -> bool {
+        self.extra.contains_key("away") || self.extra.get("awayHold").and_then(Value::as_i64).is_some_and(|t| t > now)
+    }
+
     /// brain-queue.js jobsView for one job.
     fn view(&self) -> Value {
         let out = self.steps.iter().find(|x| x["state"] == "in progress");
+        // With another Mesh device now, or done by one.
+        let away = self.extra.get("away").and_then(|a| a["name"].as_str()).filter(|_| self.state == "working");
+        let by = away.or_else(|| self.extra.get("sentTo").and_then(Value::as_str).filter(|_| self.state != "waiting" && self.state != "working"));
+        let guest = self.extra.get("guest").and_then(|g| g["from"].as_str());
         let status = match self.state.as_str() {
             "waiting" => "queued",
-            "working" if out.is_some() => "delegated",
+            "working" if out.is_some() || away.is_some() => "delegated",
             "working" => "in progress",
             "done" => "completed",
             s => s,
         };
-        let mut v = json!({ "id": self.id, "sessionId": self.session, "kind": self.kind, "text": js::slice(&self.text, 140), "state": self.state, "status": status, "at": self.at });
+        let mut v = json!({ "id": self.id, "sessionId": self.session, "kind": self.kind, "text": format!("{}{}", guest.map(|g| format!("From {g}: ")).unwrap_or_default(), js::slice(&self.text, 140)), "state": self.state, "status": status, "at": self.at });
         if let Some(t) = self.started_at {
             v["startedAt"] = json!(t);
         }
@@ -543,7 +557,8 @@ impl Job {
             v["error"] = json!(e);
         }
         v["pics"] = json!(self.refs.len());
-        v["delegatedTo"] = out.map(|o| json!({ "hat": o["hat"], "label": o["label"], "copy": o["copy"] })).unwrap_or(Value::Null);
+        let sent = |n: &str| json!({ "hat": "away", "label": "another Mesh device", "copy": n, "sent": true });
+        v["delegatedTo"] = away.map(sent).or_else(|| out.map(|o| json!({ "hat": o["hat"], "label": o["label"], "copy": o["copy"] }))).or_else(|| by.map(sent)).unwrap_or(Value::Null);
         let from = self.steps.len().saturating_sub(8);
         v["steps"] = Value::Array(self.steps[from..].to_vec());
         v["effort"] = json!(if self.effort.is_empty() { "low" } else { self.effort.as_str() });
@@ -683,10 +698,11 @@ fn load_queue_file(file: &Path, resume_on: bool, now: i64) -> Vec<Job> {
         let mut job = Job::from_saved(j);
         if j.get("guest").is_some_and(|g| js::truthy(Some(g))) && (job.state == "working" || job.state == "waiting") {
             job.state = "cancelled".into();
-            job.error = Some("Bob was closed; the other Bob runs it again.".into());
+            job.error = Some("Lightsmith was closed; the other device runs it again.".into());
         }
-        if job.extra.get("away").is_some() && job.state != "working" {
-            job.extra.remove("away");
+        // With another device when this computer was closed: Carry on or Try again runs it from here.
+        for k in ["away", "awayHold", "awayAfter", "awayWaits"] {
+            job.extra.shift_remove(k);
         }
         if job.state == "working" {
             let mode = job.plan_carry_on();
@@ -848,6 +864,11 @@ struct State {
     /// Notes for a running job, waiting for its next step (meanwhile.js watch.notes): typed in its chat (Steer mid-job,
     /// true) or passed along by the app for the Quick brain (Quick brain sees the job, false).
     notes: HashMap<String, Vec<(String, bool)>>,
+    /// Jobs another Mesh device is doing now (away.rs), and the OK cards that came from them: card id, job id.
+    away: HashMap<String, Arc<away::AwayNow>>,
+    away_cards: HashMap<String, String>,
+    /// Messages for the running job's chat from outside its turn, added when it ends.
+    late: Vec<(String, Vec<Value>)>,
 }
 
 /// The desk's way to the web and the web state its tools share.
@@ -857,6 +878,12 @@ pub type BoxFn = Arc<dyn Fn() -> Arc<crate::secret_box::LockedBox> + Send + Sync
 type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
 
 struct Inner {
+    /// The way to send jobs to other Mesh devices (away.rs), when the app put it there.
+    senders: Mutex<Option<(Arc<crate::mesh_jobs::Senders>, away::AwayTimes)>>,
+    /// Guest chats, and the chats with other devices: in memory only, never saved.
+    guest_chats: Mutex<HashMap<String, Vec<Value>>>,
+    /// Chats with a device that isn't asked for answers.
+    net_quiet: Mutex<std::collections::HashSet<String>>,
     setup: Setup,
     bus: Bus,
     st: Mutex<State>,
@@ -929,7 +956,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1281,6 +1308,7 @@ impl Desk {
         st.queue.push(job);
         self.save_queue(&mut st);
         let ahead = st.queue.iter().filter(|j| j.waiting() && j.id != id).count() + usize::from(st.running.is_some());
+        self.away_pass(&mut st);
         self.start_worker(&mut st);
         Reply::ok(json!({ "jobId": id, "turnId": id, "ahead": ahead }))
     }
@@ -1306,6 +1334,7 @@ impl Desk {
         self.touch();
         let mut st = self.inner.st.lock().unwrap();
         self.save_queue(&mut st);
+        self.away_pass(&mut st);
         self.start_worker(&mut st);
     }
 
@@ -1544,6 +1573,15 @@ impl Desk {
 
     /// brain.js stop(id): the running job (that one, or any) stops.
     fn stop_in(st: &mut State, id: Option<&str>) -> bool {
+        // With another device: it is told to stop.
+        if let Some(a) = id.and_then(|i| st.away.get(i)) {
+            a.stop();
+            return true;
+        }
+        if id.is_none() && st.running.is_none() {
+            st.away.values().for_each(|a| a.stop());
+            return !st.away.is_empty();
+        }
         match &st.running {
             Some((rid, flag)) if id.is_none_or(|i| i == rid) => {
                 flag.store(true, Ordering::SeqCst);
@@ -1565,7 +1603,8 @@ impl Desk {
             self.save_queue(st);
             return true;
         }
-        if j.state != "working" {
+        // A job with another device can be stopped, not paused.
+        if j.state != "working" || j.extra.contains_key("away") {
             return false;
         }
         j.pausing = true;
@@ -1659,6 +1698,7 @@ impl Desk {
             j.cut_step = None;
         }
         j.pick_up = j.state == "interrupted" && j.carry_on.is_some();
+        j.extra.shift_remove("sentTo");
         j.resumed = 0;
         j.state = "waiting".into();
         j.error = None;
@@ -1754,6 +1794,10 @@ impl Desk {
             let out = super::howtos::answer(&env.home.data_dir, &env.cfg, &id, body.get("allow") == Some(&Value::Bool(true)), &note, (self.inner.setup.now)(), new_uuid());
             self.inner.bus.send(json!({ "type": "approval-result", "id": id, "allowed": out["saved"].is_object() }));
             return Reply::ok(out);
+        }
+        // A card from a job another device is doing.
+        if let Some(r) = self.answer_away(&id, body) {
+            return r;
         }
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
         let ok = tx.is_some_and(|t| t.send((answer, note, items, rows)).is_ok());
@@ -1896,10 +1940,13 @@ impl Desk {
             let job = {
                 let mut st = self.inner.st.lock().unwrap();
                 let now = (self.inner.setup.now)();
+                // Jobs another Mesh device should do leave the line first (away.rs).
+                self.add_late(&mut st);
+                self.away_pass(&mut st);
                 let mut gave_up = false;
                 let mut pick = None;
                 for (i, j) in st.queue.iter_mut().enumerate() {
-                    if !j.waiting() || j.drop_after {
+                    if !j.waiting() || j.drop_after || j.held_away(now) {
                         continue;
                     }
                     // 1.5.38: waits for the download it needs.
@@ -1934,6 +1981,8 @@ impl Desk {
                 let job = j.clone();
                 st.running = Some((job.id.clone(), Arc::new(AtomicBool::new(false))));
                 self.save_queue(&mut st);
+                // The rest would wait behind this one now.
+                self.away_pass(&mut st);
                 job
             };
             let stop = self.inner.st.lock().unwrap().running.as_ref().map(|r| r.1.clone()).unwrap();
@@ -1941,7 +1990,9 @@ impl Desk {
             let more = {
                 let mut st = self.inner.st.lock().unwrap();
                 st.running = None;
-                st.queue.iter().any(|j| j.waiting() && !j.drop_after && j.after.is_none())
+                self.add_late(&mut st);
+                let now = (self.inner.setup.now)();
+                st.queue.iter().any(|j| j.waiting() && !j.drop_after && j.after.is_none() && !j.held_away(now))
             };
             // brain-turns.js: pump first, then settle, so a waiting job keeps its brain.
             if !more {
@@ -2066,7 +2117,7 @@ impl Desk {
             self.set_state("thinking", "", None, None);
         }
         let file = self.file_of(&job.session);
-        let mut msgs: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+        let mut msgs: Vec<Value> = self.chat_msgs(&job.session);
         let base = msgs.len();
         let register = |id: &str| {
             let (tx, rx) = mpsc::channel();
@@ -2083,7 +2134,15 @@ impl Desk {
         let keep = chats::history_keep(size.unwrap_or(0));
         let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len(), borrowing: None };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
+        // A job from another device runs with its own few tools and nothing of the owner's (mesh_jobs.rs guest_cfg); a
+        // guest chat with no memory, about-me or how-tos.
+        let guest = job.extra.contains_key("guest") || crate::chats::is_guest_id(&job.session);
         let res = env.and_then(|mut env| {
+            if let Some(g) = job.extra.get("guest") {
+                env.cfg = crate::mesh_jobs::guest_cfg(&env.cfg, g);
+            } else if guest {
+                crate::mesh_jobs::hush(&mut env.cfg);
+            }
             live.env = Some(env.clone());
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
             if env.machine.is_some() {
@@ -2094,11 +2153,14 @@ impl Desk {
             // quick notes that fit, in the turn note.
             let today = clock.today_if(super::recall::expiry_on(&env.cfg))?;
             // The Memory slot's embedding model, while it is in use anyway (meaning.rs): never for another Bob's job.
-            let guest = job.extra.contains_key("guest");
             let embed: Option<Arc<super::meaning::Embed>> = if super::meaning::wanted(&env.cfg) && !guest { super::meaning::live(&env.cfg).map(Arc::from) } else { None };
-            let (recalled, notes_project, q) = super::recall::recall_by(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today, embed.clone());
-            env.recalled = recalled;
-            *self.inner.notes_project.lock().unwrap() = notes_project;
+            let mut q = None;
+            if !guest {
+                let (recalled, notes_project, by) = super::recall::recall_by(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap(), &today, embed.clone());
+                env.recalled = recalled;
+                q = by;
+                *self.inner.notes_project.lock().unwrap() = notes_project;
+            }
             // brain-run-on.js: the tool groups the message means, as well as the ones its words name. Not for a run
             // again after a session switch, nor with Send all tools on.
             if let Some(e) = embed {
@@ -2109,7 +2171,7 @@ impl Desk {
             }
             live.env = Some(env.clone());
             // Learn how-tos: a saved how-to that closely fits this request rides in the turn note (howtos.rs).
-            if super::howtos::on(&env.cfg) && !job.extra.contains_key("guest") {
+            if super::howtos::on(&env.cfg) && !guest {
                 if let Some(h) = super::howtos::find_match_by(&env.home.data_dir, &job.text, (s.now)(), q.as_deref()) {
                     emit(json!({ "type": "tool", "name": "howto", "summary": super::howtos::using_line(&h) }));
                     let note = super::howtos::prompt(&h, &super::who(&env.cfg));
@@ -2120,7 +2182,7 @@ impl Desk {
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         if res.is_ok() && !stop.load(Ordering::SeqCst) {
-            live.howto_after(&job.session, &job.text, job.extra.contains_key("guest"));
+            live.howto_after(&job.session, &job.text, guest);
         }
         // brain-turns.js: notes the job never read are said, so they aren't lost.
         let left: Vec<String> = self.take_notes(&job.id).into_iter().map(|n| n.0).collect();
@@ -2272,6 +2334,10 @@ impl Desk {
             j.at = (s.now)();
             st.queue.push(j);
         }
+        // A job from another device leaves nothing here but what the devices chat keeps.
+        if job.extra.contains_key("guest") && !st.queue.iter().any(|j| j.id == job.id && j.waiting()) {
+            self.end_guest_chat(&job.session);
+        }
         self.save_queue(&mut st);
         drop(st);
         if let (Some((id, why)), Some(env)) = (switch, live.env.as_ref()) {
@@ -2320,6 +2386,10 @@ impl Desk {
     /// chunks to fit (chats::trim_chunked; the first `cut` messages go first, as the turn left them out), the older
     /// ones go to its older file, pictures stay on the shelf, and the file is written in one go.
     fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, fit: &chats::Fit, cut: usize, session: &str) {
+        if crate::chats::is_guest_id(session) {
+            chats::stamp(msgs, (self.inner.setup.now)(), new_msg_id);
+            return self.keep_guest_chat(session, msgs);
+        }
         chats::save_turn(file, &self.inner.setup.sessions, session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
     }
 }
@@ -3706,6 +3776,11 @@ impl Live<'_> {
     /// what Bob is told. `quiet` (the Switch it on card after a promise): "" when no card could be made.
     fn offer(&mut self, env: &Env, what: &str, quiet: bool) -> Built<String> {
         let who = super::who(&env.cfg);
+        // Nobody at this computer can press a card for a job from another device (a missing part still tells that
+        // device what to set up, below).
+        if crate::mesh_jobs::guest_of(&env.cfg).is_some() && super::setup_offer::need(what).is_none() {
+            return Ok(if quiet { String::new() } else { "Not here: that is switched off on this computer. Say so in one line.".into() });
+        }
         if self.offered.iter().any(|o| o == what) {
             return Ok(if quiet { String::new() } else { format!("The card for this is already under the chat. Don't call offer_setup again and don't repeat what you said: if you've told {who} about the card, stop here.") });
         }
@@ -4648,6 +4723,10 @@ impl Driver for Live<'_> {
         // Quarantine (quarantine.js gate): before the call runs, an action by someone in quarantine is refused, and a
         // watch that has tripped asks on its card first.
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        // A job from another device: only its own tools.
+        if let Some(env) = self.env.as_ref().filter(|e| !crate::mesh_jobs::may_use(&e.cfg, &name)) {
+            return Ok(Ran { text: crate::mesh_jobs::not_here(&env.cfg), hinted: true, ..Default::default() });
+        }
         let who = self.actor();
         if let Some(env) = self.env.clone() {
             let data = env.home.data_dir.clone();
