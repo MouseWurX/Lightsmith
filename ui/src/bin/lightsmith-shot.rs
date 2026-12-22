@@ -96,6 +96,18 @@ fn main() {
     ph.note = Default::default();
     set.section = "devices".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
+    // Files between devices: the panel, and the cards the window shows over every page.
+    let copy = |id: &str, title: &str, kind: &str, state: &str, why: &str, done: f64| json!({ "type": "net-file", "id": id, "from": "Laptop", "kind": kind, "title": title, "state": state, "why": why, "total": 18.4e9, "done": done, "rate": 112e6, "where": "", "own": false, "gone": false });
+    let mut mf = lightsmith_ui::mesh_files::MeshFiles::open();
+    mf.answer("view", Ok((200, json!({ "on": true, "door": true, "bobs": [{ "name": "Laptop", "address": "100.64.0.6:7777" }], "brains": [{ "id": "q", "name": "Qwen3.8 27B", "bytes": 13.1e9 }],
+        "inbox": [copy("1", "Holiday photos", "folder", "paused", "The line to Laptop dropped (timeout).", 7.9e9)],
+        "outbox": [{ "id": "2", "to": "Laptop", "kind": "brain", "title": "Qwen3.8 27B", "state": "sending", "total": 13.1e9, "sent": 6.2e9 }] }))));
+    mf.path = "D:\\Video\\interview.mp4".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); mf.show(c.ctx()); }).save_png(out.join("panel-mesh-files.png")).unwrap();
+    let mut mc = lightsmith_ui::mesh_files::Cards::default();
+    mc.on_event(&json!({ "type": "net-file-ask", "id": "3", "from": "Laptop", "kind": "brain", "title": "Qwen3.8 27B", "total": 13.1e9, "count": 2, "files": [{ "name": "Qwen3.8-27B-IQ3_S.gguf", "bytes": 12.2e9 }, { "name": "mmproj-Qwen3.8-27B.gguf", "bytes": 0.9e9 }], "room": 212e9 }));
+    mc.on_event(&copy("4", "interview.mp4", "file", "copying", "", 7.9e9));
+    shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); mc.show(c.ctx()); }).save_png(out.join("mesh-file-cards.png")).unwrap();
     let mut sv = panels::Serverless::open();
     sv.answer("view", Ok((200, json!({ "on": true, "keyFound": true, "caps": { "month": 50 }, "spentText": "$3.42", "storageText": "$7.77 a month for storage",
         "endpoints": [{ "id": "a1b2c3d4", "name": "Flash-Next", "model": "Qwen3.8-Flash-Next-Q4_K_M", "endpointId": "abc123xyz", "cardName": "141 GB card", "price": "about $6.99 an hour while it works, plus $7.77 a month for storage", "inSlot": true }] }))));

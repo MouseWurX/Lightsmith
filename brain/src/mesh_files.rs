@@ -1567,7 +1567,8 @@ pub fn device_stop(b: &Brain, c: &Call) -> Reply {
     said(b.mesh_files().inbox.sender_stopped(&plain(v["id"].as_str(), 40), &plain(v["token"].as_str(), 80)))
 }
 
-/// GET /api/net-files: everything the Mesh screen shows about files and models.
+/// GET /api/net-files: everything the Mesh screen shows about files and models. `door` is Lightsmith's own: whether the
+/// other devices can reach this one at all.
 pub fn window_view(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, HERE_ONLY);
@@ -1575,7 +1576,13 @@ pub fn window_view(b: &Brain, c: &Call) -> Reply {
     let f = b.mesh_files();
     let bobs: Vec<Value> = b.mesh_link().devices().iter().map(|d| json!({ "name": d.name, "address": d.address })).collect();
     let last = f.outbox.last.lock().unwrap().clone();
-    Reply::ok(json!({ "on": on(&b.cfg()), "bobs": bobs, "brains": models_to_copy(b), "inbox": f.inbox.view(), "outbox": f.outbox.view(), "last": last, "folder": js::ps(&f.inbox.side.folder) }))
+    let cfg = b.cfg();
+    let mut v = json!({ "on": on(&cfg), "door": is_true(js::at(&cfg, &["remote", "enabled"])), "bobs": bobs, "inbox": f.inbox.view(), "outbox": f.outbox.view(), "last": last, "folder": js::ps(&f.inbox.side.folder) });
+    // Finding the models reads the drive, so a window that only follows a copy leaves them out.
+    if c.q("models") != Some("0") {
+        v["brains"] = json!(models_to_copy(b));
+    }
+    Reply::ok(v)
 }
 
 /// POST /api/net-files/pick: the system's own file or folder picker.
@@ -1625,7 +1632,8 @@ fn send_from(b: &Brain, v: &Value) -> Result<(String, String, bool), String> {
         }
         return out.send(&address, "brain", &name_of(&m), &files);
     }
-    if let Some(dir) = s("folder") {
+    // A folder typed where a file was asked for is a folder all the same.
+    if let Some(dir) = s("folder").or_else(|| s("file").filter(|f| js::is_abs(f) && Path::new(f).is_dir())) {
         if !js::is_abs(dir) {
             return Err("Pick a folder first.".into());
         }

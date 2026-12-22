@@ -59,7 +59,7 @@ The routes that talk to other devices, in the order the app would need them:
    on can ask each device, and /bob-net/party, /net-overlay and /lend/hello can be answered.
 3. Lending and borrowing: /lend/chat, /lend/card (share-card.js), carry (/bob-net/carry, POST carry-out), cards,
    introductions, /net-chat/answer.
-4. Files and models between devices: /api/net-files*, /api/bob-net/files/* (bob-net-files.js, net-files-routes.js).
+4. Files and models between devices: done, see [mesh-files.md](mesh-files.md).
 5. Machine-bound reads: /share-brains/links (trip times), /share-brains/wifi (the Wi-Fi card).
 
 Until then, after the switch-over these answer 501.

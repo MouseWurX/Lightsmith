@@ -42,6 +42,8 @@ pdf-extract = "0.12"
 # Mozilla's root certificates (what Node ships), both already in the workspace's lock file (the plugins page's ureq).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
+# Why ring: SHA-256 with the processor's own instructions, for checking whole models (hash.rs). rustls brings it already.
+ring = { version = "0.17", default-features = false }
 # Why unicode-normalization and encoding_rs: e-mail is read as Bob reads it (email-safe.js, email-read.js): NFKC turns
 # fancy letters into plain ones before the danger checks, and a message in another character set (ISO-8859-1,
 # Windows-1252, Shift_JIS...) is decoded as TextDecoder does. Both are pure Rust and already in the lock file.

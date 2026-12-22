@@ -71,6 +71,8 @@ struct App {
     questions: Vec<Ask>,
     /// Reminders that came due, waiting to be dismissed, oldest first (the `reminder` event).
     reminders: Vec<Value>,
+    /// Files and models other Mesh devices offer, and how each copy is going.
+    mesh_files: lightsmith_ui::mesh_files::Cards,
     busy: Option<String>,
     /// Why the brain isn't there, when we know.
     trouble: Option<String>,
@@ -103,7 +105,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false };
+            host, asks, questions: vec![], reminders: vec![], mesh_files: Default::default(), busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false };
         if listen_now { app.listen(); }
         app
     }
@@ -188,6 +190,18 @@ impl App {
         if done { self.reminders.remove(0); }
     }
 
+    // What other Mesh devices send here, in the corner of the window over whichever page is open.
+    fn mesh_cards(&mut self, ui: &mut egui::Ui) {
+        self.mesh_files.show(ui.ctx());
+        for r in std::mem::take(&mut self.mesh_files.out) {
+            let base = self.cx.brain.base.clone();
+            self.cx.spawn("mesh-files", r.what, move |_| lightsmith_page_settings::wrap(lightsmith_page_settings::client::call(&base, r.method, &r.route, Some(&r.body), "")));
+        }
+        if let Some(folder) = self.mesh_files.open.take() {
+            if let Err(e) = open::that_detached(&folder) { self.cx.status = Some(format!("The folder could not be opened: {e}")); }
+        }
+    }
+
     fn pump(&mut self) {
         self.take_asks();
         while let Ok(ev) = self.events.try_recv() {
@@ -204,6 +218,11 @@ impl App {
                         self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                     }
                 }
+                // An offer from another device waits ten minutes for an answer, so it shows over every page.
+                Some(t) if t.starts_with("net-file") => {
+                    self.online = true;
+                    if self.mesh_files.on_event(&ev) { self.ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational)); }
+                }
                 _ => self.online = true,
             }
             self.cube.on_event(&ev);
@@ -213,6 +232,10 @@ impl App {
             // Find anything's file results (Instant file search), for the query in the tag.
             if r.page == "find" {
                 if let Ok(v) = &r.result { self.find.set_files(&r.tag, v); }
+                continue;
+            }
+            if r.page == "mesh-files" {
+                self.mesh_files.answer(&r.tag, lightsmith_page_settings::unwrap(r.result));
                 continue;
             }
             if r.page == "app" {
@@ -359,6 +382,7 @@ impl egui_software_backend::App for App {
         }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
+        self.mesh_cards(ui);
         self.question(ui);
         self.reminder(ui);
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }

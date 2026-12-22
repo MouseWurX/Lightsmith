@@ -240,11 +240,14 @@ Handoff: [docs/handoffs/rust-safety.md](../../docs/handoffs/rust-safety.md).
 
 The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).
 
-## Mesh settings (`mesh.rs`; group `mesh`)
+## Mesh (`mesh.rs`, `mesh_link.rs`, `mesh_links.rs`, `mesh_files.rs`; group `mesh`)
 
 | File | What it holds |
 |---|---|
-| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. The routes that talk to other devices are still Node's |
+| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. `speed_cap` is the Wi-Fi speed cap |
+| `mesh_link.rs` | Calling another Mesh device: `Link` (sign-in and its cookie, the home address first, then Tailscale; `device_from` says which device a caller is). `Wire` is the network, `Tcp` the real one, `tests::Fake` a made-up one |
+| `mesh_links.rs` | What this computer is linked with (Wi-Fi, cable, USB network, USB4), read in the background: `Brain::links`, `kind_of`, `on_wifi` |
+| `mesh_files.rs`, `mesh_files/tests.rs` | Files, folders and models between devices: `Outbox` (offers, pieces, hashes), `Inbox` (the card, copying, stop, resume, discard), `Side` (all they reach, given by tests), the routes /api/bob-net/files/* and /api/net-files*. Handoff: [../../docs/handoffs/mesh-files.md](../../docs/handoffs/mesh-files.md) |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 
