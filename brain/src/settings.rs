@@ -292,6 +292,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("stopWords", not_off("stopWords"));
     put("labPro", on("labPro"));
     put("labLessons", on("labLessons"));
+    put("reviewServer", crate::config::clean_review_server(get(cfg, "reviewServer")));
     let mut v = Value::Object(o);
     js::normalize(&mut v);
     v

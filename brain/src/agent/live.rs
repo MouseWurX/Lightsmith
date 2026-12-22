@@ -2081,7 +2081,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len(), borrowing: None };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len(), borrowing: None, review_far: None };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             live.env = Some(env.clone());
@@ -2932,6 +2932,9 @@ fn group_of(name: &str, args: &Value) -> Option<String> {
 
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
 struct Live<'a> {
+    /// A reviewer on another computer for this job (review-server.js): None until the first review asks, false once it
+    /// couldn't check (reviews then run here for the rest of the job).
+    review_far: Option<bool>,
     /// Borrow a brain for this job (brain-run-on.js borrowing, lender, tried): None when this computer thinks it.
     borrowing: Option<Borrowing>,
     /// The eyes brain is describing this attached picture (its load line names its slot).
@@ -3825,6 +3828,72 @@ impl Live<'_> {
 }
 
 impl Live<'_> {
+    /// review-server.js serverCheck: one review step on the reviewer set in Settings. Ok(None) when there is none, for
+    /// a guest's job, or once it failed in this job (said in the chat once).
+    fn review_far(&mut self, body: &Value) -> Built<Option<Value>> {
+        if self.review_far == Some(false) || self.session.starts_with("guest-") {
+            return Ok(None);
+        }
+        let Some(env) = self.env.as_ref() else { return Ok(None) };
+        let s = crate::config::clean_review_server(env.cfg.get("reviewServer"));
+        if s.is_null() {
+            return Ok(None);
+        }
+        let (url, model, name) = (s["url"].as_str().unwrap_or("").to_string(), s["model"].as_str().unwrap_or("").to_string(), s["name"].as_str().unwrap_or("").to_string());
+        if self.review_far.is_none() {
+            self.review_far = Some(true);
+            let on = if model.is_empty() { String::new() } else { format!(" ({model})") };
+            (self.emit)(json!({ "type": "announce", "text": format!("The review runs on {name}{on}. If it can't, it runs here.") }));
+            self.desk.log("moot", &format!("check goes to {name} ({} at {url})", if model.is_empty() { "its model" } else { &model }));
+        }
+        let mut sent = body.clone();
+        sent["model"] = json!(if model.is_empty() { "reviewer" } else { &model });
+        if let Some(o) = sent.as_object_mut() {
+            // No reply size is sent (no caps), and the engine's own slot and cache keys mean nothing there.
+            for k in ["max_tokens", "id_slot", "cache_prompt"] {
+                o.remove(k);
+            }
+        }
+        let quiet = self.quiet;
+        let emit = self.emit;
+        let shown = std::cell::Cell::new(0usize);
+        let mut on = |t: &str| {
+            shown.set(shown.get() + t.chars().count());
+            if !quiet {
+                emit(json!({ "type": "token", "text": t }));
+            }
+        };
+        let mut on_think = |_: &str| {};
+        let got = stream::chat_seen_at(&url, &sent.to_string(), &self.link.wait(), self.stop, &mut on, &mut on_think);
+        let why = match got {
+            Ok(g) if !js::trim(&g.content).is_empty() || !g.calls.is_empty() => {
+                let mut msg = json!({ "role": "assistant", "content": g.content });
+                if !g.calls.is_empty() {
+                    let calls: Vec<Value> = g
+                        .calls
+                        .iter()
+                        .map(|(id, n, raw)| {
+                            let args: Value = if raw.is_empty() { json!({}) } else { serde_json::from_str(raw).ok().or_else(|| super::guards::repair_json(raw)).unwrap_or_else(|| Value::String(raw.clone())) };
+                            json!({ "id": id.clone().filter(|i| !i.is_empty()).unwrap_or_else(new_call_id), "function": { "name": n, "arguments": args } })
+                        })
+                        .collect();
+                    msg["tool_calls"] = Value::Array(calls);
+                }
+                return Ok(Some(msg));
+            }
+            Ok(_) => "it came back empty".to_string(),
+            Err(Fail::Stopped) => return unsupported("Stopped."),
+            Err(Fail::Lost(w) | Fail::Server(w)) => w,
+        };
+        if shown.get() > 0 {
+            (self.emit)(json!({ "type": "token-undo", "chars": shown.get() }));
+        }
+        self.review_far = Some(false);
+        self.desk.log("moot", &format!("{name} couldn't check ({}); checking here", js::slice(&why, 200)));
+        (self.emit)(json!({ "type": "announce", "text": format!("{name} couldn't do the review ({}), so it runs here.", js::slice(&why, 120)) }));
+        Ok(None)
+    }
+
     /// brain-asking.js fallbackBrain: the main chat brain, when the brain that didn't load is another one (a session's,
     /// a hat's, the Quick brain). None for the main brain itself and for cloud brains.
     fn fallback_for(&self, model: &str) -> Option<String> {
@@ -4238,6 +4307,13 @@ impl Driver for Live<'_> {
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
         let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
+        // A reviewer on another computer (Settings, Models, Review on another computer): the review's thinking runs
+        // there and its file reading here; the main brain stays loaded. If it can't, the check runs here.
+        if review && cloud.is_none() && self.hat.as_ref().is_none_or(|h| h.0 == "reviewer") {
+            if let Some(msg) = self.review_far(body)? {
+                return Ok(msg);
+            }
+        }
         // Borrow a brain: another of your devices thinks this reply when one is free; else it is thought here.
         if !review && cloud.is_none() && self.looking.is_none() {
             if let Some(msg) = self.borrowed(body)? {

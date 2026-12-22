@@ -1444,6 +1444,16 @@
       "was": "Engine for the Lab"
     },
     {
+      "key": "reviewServer",
+      "section": "models",
+      "advanced": true,
+      "label": "Review on another computer",
+      "description": "A model on another computer, such as a laptop running llama-server or LM Studio, does the reviews at High and Max effort. Files are still read here.",
+      "type": "action",
+      "default": null,
+      "was": "Review on another computer"
+    },
+    {
       "key": "llamacpp.ctx",
       "section": "performance",
       "advanced": false,
