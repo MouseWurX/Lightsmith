@@ -377,8 +377,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             put(&mut out, k, Out::View);
         }
     }
-    // autoSession: Node arms its idle check again (auto-session.js); Lightsmith has no idle switch yet.
-    switches!(&["autoSession"]);
+    // The idle check and the game watcher read these at every look (auto_session.rs, game_switch.rs).
+    switches!(&["autoSession", "gameSwitch"]);
     switches!(SWITCHES_C);
     // Skills (skills.rs): Lightsmith's own switch.
     switches!(&[crate::skills::SWITCH]);

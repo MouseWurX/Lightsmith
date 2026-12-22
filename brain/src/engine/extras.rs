@@ -860,6 +860,11 @@ pub fn stretch_plan(i: &gguf::Info) -> Option<(u64, u64)> {
     if arch.starts_with("qwen35") {
         return (i.ctx_train == Some(262144)).then_some((262144, 1048576));
     }
+    // Qwen 4 is trained for 1M, so the family's stretch of 4 reaches 4M. Not in Qwen's card, and unproven in our lab, as
+    // we have yet to test; only past 1M, and only when picked.
+    if arch.starts_with("qwen4") {
+        return (i.ctx_train == Some(1048576)).then_some((1048576, 4194304));
+    }
     if arch == "qwen3" || arch == "qwen3moe" {
         if i.ctx_train == Some(262144) && i.name.to_lowercase().contains("coder") {
             return Some((262144, 1048576));

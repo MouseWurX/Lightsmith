@@ -61,6 +61,11 @@ fn s(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
+/// sessions.js gamingBrainWanted: a plugin asked for the Gaming brain even with Single model on.
+pub(crate) fn gaming_brain_wanted(cfg: &Value) -> bool {
+    cfg["gamingBrainFor"].as_object().is_some_and(|o| o.values().any(|v| *v == Value::Bool(true)))
+}
+
 /// sessionBrains(cfg): which brain each session job runs on.
 pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     let m = &cfg["models"];
@@ -81,8 +86,9 @@ pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     out.insert("office".into(), or(&sb["office"], &or(&m["ledger"], &m["bob"])));
     out.insert("deep".into(), or(&sb["deep"], &or(&m["reviewer"], &m["bob"])));
     if is_true(&cfg["oneBrain"]) && truthy(&m["bob"]) {
-        for k in ["small", "gaming"] {
-            out.insert(k.into(), json!(""));
+        out.insert("small".into(), json!(""));
+        if !gaming_brain_wanted(cfg) {
+            out.insert("gaming".into(), json!(""));
         }
         for k in ["coding", "office", "deep"] {
             out.insert(k.into(), m["bob"].clone());
@@ -91,7 +97,7 @@ pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     out
 }
 
-pub const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144];
+pub const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 
 fn session_ctx(cfg: &Value, id: &str, hat: &str) -> Option<i64> {
     if let Some(v) = cfg["sessionCtx"][id].as_i64().filter(|v| CTX_CHOICES.contains(v)) {

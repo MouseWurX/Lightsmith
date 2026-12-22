@@ -2010,3 +2010,58 @@ fn with_skip_approvals_on_a_save_outside_the_ticked_folders_goes_ahead_on_the_re
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Bob's Dec 6 game switch: a job running when a game starts is put aside, not cancelled. It waits in Tasks, tagged,
+/// while Gaming is on, and carries on by itself once Normal is back.
+#[test]
+fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
+    let root = short_temp().join(format!("ls-aside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-12-22T09:26:00Z")));
+    let m = mock(vec![json!({ "content": "One two three four five six seven eight." }), json!({ "content": "All done." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+    let (h2, m2, hd, c2) = (home.clone(), machine.clone(), home_dir.display().to_string(), clock.clone());
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let pick = |id: &str| config::Settings::open(&home, &machine).save(&json!({ "session": id, "sessionBy": "bob" })).unwrap();
+    let job = || desk.queue_view()[0].clone();
+    let rx = desk.subscribe();
+    desk.chat(&json!({ "sessionId": "main", "text": "Tell me a story about a ship", "effort": "low" }));
+    // The game starts as the turn does, before the model answers.
+    let until = Instant::now() + Duration::from_secs(30);
+    while !rx.recv_timeout(Duration::from_millis(50)).is_ok_and(|ev| ev["type"] == "start") {
+        assert!(Instant::now() < until, "the turn starts");
+    }
+    pick("light");
+    desk.put_aside();
+    desk.wait_for_turns(Duration::from_secs(8));
+    let j = job();
+    assert_eq!((j["state"].clone(), j["pickUp"].clone(), j["gaming"]["tag"].clone()), (json!("waiting"), json!(true), json!("Waiting: Gaming is on")), "{j}");
+    assert!(desk.waits_on_gaming(&config::load(&home, &machine)));
+    std::thread::sleep(Duration::from_millis(200));
+    desk.session_switched();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(job()["state"], "waiting", "it keeps waiting while Gaming is on");
+    pick("normal");
+    desk.session_switched();
+    let until = Instant::now() + Duration::from_secs(30);
+    while job()["state"] != "done" && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(job()["state"], "done", "{}", job());
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}

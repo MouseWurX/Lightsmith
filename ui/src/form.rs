@@ -203,6 +203,21 @@ impl Form {
         }).collect()
     }
 
+    /// A map row's own choices and help, from the brain's entry for it (`rowFrom`).
+    fn row(&self, field: &mut Value, src: &Value, name: &str) {
+        let route = src.get("route").and_then(Value::as_str).unwrap_or(&self.own_route);
+        let list = self.sources.get(route).and_then(|a| get(a, &path_of(s(src, "path")))).and_then(Value::as_array);
+        let Some(entry) = list.into_iter().flatten().find(|e| e.get(s(src, "key")).map(shown).as_deref() == Some(name)) else { return };
+        if let Some(h) = entry.get(s(src, "help")).and_then(Value::as_str) { field["help"] = json!(h); }
+        let sizes = s(src, "unit") == "tokens";
+        let mut options = field.get("options").and_then(Value::as_array).cloned().unwrap_or_default();
+        for c in entry.get(s(src, "options")).and_then(Value::as_array).into_iter().flatten() {
+            let label = match c.as_u64() { Some(n) if sizes => tokens(n), _ => shown(c) };
+            options.push(json!([c, label]));
+        }
+        field["options"] = json!(options);
+    }
+
     /// Draws the form as a dialog. Sets `outcome` when Save or Cancel is pressed.
     pub fn show(&mut self, ctx: &egui::Context) {
         let t = crate::theme_of(ctx);
@@ -474,14 +489,16 @@ impl Form {
         if !s(f, "label").is_empty() { crate::widgets::heading(ui, s(f, "label")); }
         if !s(f, "help").is_empty() { ui.label(RichText::new(s(f, "help")).size(SMALL).color(t.muted)); }
         let obj = cur.as_object().cloned().unwrap_or_default();
-        let fixed: Option<Vec<String>> = f.get("keysFrom").map(|src| self.from(src).into_iter().map(|(v, _)| shown(&v)).collect());
+        let from: Option<Vec<(String, String)>> = f.get("keysFrom").map(|src| self.from(src).into_iter().map(|(v, l)| (shown(&v), l)).collect());
+        let fixed: Option<Vec<String>> = from.as_ref().map(|l| l.iter().map(|(v, _)| v.clone()).collect());
         let names: Vec<String> = fixed.clone().unwrap_or_else(|| obj.keys().cloned().collect());
         if names.is_empty() { ui.label(RichText::new(s(f, "empty")).size(SMALL).color(t.muted)); }
         let mut gone = None;
         for n in &names {
             let mut vf = f.get("value").cloned().unwrap_or(json!({ "kind": "text" }));
-            vf["label"] = json!(n);
+            vf["label"] = json!(from.iter().flatten().find(|(v, _)| v == n).map_or(n, |(_, l)| l));
             vf["path"] = json!("");
+            if let Some(src) = f.get("rowFrom") { self.row(&mut vf, src, n); }
             let ip: Path = p.iter().cloned().chain([n.clone()]).collect();
             if !obj.contains_key(n) && fixed.is_some() { if let Some(d) = vf.get("default") { set(&mut self.value, &ip, Some(d.clone())); self.original = self.value.clone(); } }
             ui.horizontal(|ui| {
@@ -508,6 +525,11 @@ impl Form {
             }
         }
     }
+}
+
+/// A context size as people write it: 32K, 1M.
+fn tokens(n: u64) -> String {
+    if n >= 1 << 20 && n % (1 << 20) == 0 { format!("{}M", n >> 20) } else if n >= 1024 { format!("{}K", n >> 10) } else { n.to_string() }
 }
 
 /// A choice written as [value, label], a plain value, or { value, label }.
@@ -634,6 +656,20 @@ mod tests {
         assert_eq!(f.choices(&json!({ "from": { "path": "groups", "value": "id", "label": "label" } })), vec![(json!("web"), "Web".into())]);
         assert_eq!(f.choices(&json!({ "from": { "route": "/api/settings", "path": "kokoroVoices" } })), vec![(json!("af"), "Aoife".into())]);
         assert_eq!(f.choices(&json!({ "from": { "route": "/api/settings", "path": "checkLabels" } })), vec![(json!("disk"), "Disk space".into())]);
+    }
+
+    #[test]
+    fn a_map_row_takes_its_own_choices_from_the_brain() {
+        let mut f = Form::new("brainCtx", json!({ "fields": [] }), Some(json!({})), "/api/settings");
+        f.sources.insert("/api/brain-ctx".into(), json!({ "brains": [{ "model": "qwen4", "choices": [32768, 1048576, 4194304], "guide": "Made for 1M." }] }));
+        let src = json!({ "route": "/api/brain-ctx", "path": "brains", "key": "model", "options": "choices", "help": "guide", "unit": "tokens" });
+        let mut row = json!({ "kind": "choice", "options": [[null, "Automatic"]] });
+        f.row(&mut row, &src, "qwen4");
+        assert_eq!(row["options"], json!([[null, "Automatic"], [32768, "32K"], [1048576, "1M"], [4194304, "4M"]]));
+        assert_eq!(row["help"], "Made for 1M.");
+        let mut other = json!({ "kind": "choice" });
+        f.row(&mut other, &src, "not there");
+        assert_eq!(other, json!({ "kind": "choice" }));
     }
 
     #[test]

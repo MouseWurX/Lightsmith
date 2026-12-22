@@ -1331,7 +1331,7 @@ pub fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "gameSwitch", "gamingBrainFor"];
 
 /// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
 /// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
@@ -1397,7 +1397,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         let mut o = Map::new();
         for k in ["normal", "art", "coding", "office", "deep", "light"] {
             if let Some(x) = get(&sc, k) {
-                o.insert(k.into(), if js::num_in(Some(x), &[8192.0, 16384.0, 32768.0, 65536.0, 131072.0, 262144.0]) { x.clone() } else { Value::Null });
+                o.insert(k.into(), if crate::place::CTX_CHOICES.iter().any(|c| x.as_f64() == Some(*c as f64)) { x.clone() } else { Value::Null });
             }
         }
         Value::Object(o)
@@ -1435,7 +1435,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     for k in ["oneBrain", "useOllama", "allTools", "memoryRecall", "resumeJobs", "planFirst", "quickOnCpu", "brainCtxOn", "brainCtxStretch"] {
         set!(k, on);
     }
-    set!("brainCtx", |v: Option<&Value>| Value::Object(clean_name_map(v, |n| if n.is_null() { Some(Value::Null) } else { js::num_in(Some(n), &[8192.0, 16384.0, 32768.0, 65536.0, 131072.0, 262144.0, 524288.0, 1048576.0]).then(|| n.clone()) })));
+    set!("brainCtx", |v: Option<&Value>| Value::Object(clean_name_map(v, |n| if n.is_null() { Some(Value::Null) } else { crate::place::all_ctx().any(|c| n.as_f64() == Some(c as f64)).then(|| n.clone()) })));
     set!("brainPlace", |v: Option<&Value>| {
         Value::Object(clean_name_map(v, |p| {
             if !p.is_object() {
@@ -1610,6 +1610,12 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("sessionBy", |v: Option<&Value>| sv(if js::str_in(v, &["bob"]).is_some() { "bob" } else { "you" }));
     set!("gamingLock", on);
     set!("autoSession", not_off);
+    set!("gameSwitch", not_off);
+    // Dec 6: the plugins that keep the Gaming brain while Single model is on (config.js gamingBrainFor).
+    set!("gamingBrainFor", |v: Option<&Value>| {
+        let ok = |k: &str| (1..=64).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b));
+        json!(v.and_then(Value::as_object).into_iter().flatten().filter(|(k, on)| ok(k) && **on == Value::Bool(true)).map(|(k, _)| (k.clone(), json!(true))).collect::<Map<String, Value>>())
+    });
     set!("pictureNoWait", not_off);
     set!("updates", |v: Option<&Value>| json!({ "autoCheck": is_true(v.and_then(|x| get(x, "autoCheck"))) }));
     set!("engineUpdates", |v: Option<&Value>| json!({ "auto": not_false(v.and_then(|x| get(x, "auto"))) }));

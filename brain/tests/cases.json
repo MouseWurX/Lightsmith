@@ -5,7 +5,8 @@
       "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
       "/knowledgeLookup": "Lightsmith's own switch (knowledge.rs, library.rs); Bob has no lookup",
       "/knowledgeEmbedModel": "Lightsmith's own setting (library_embed.rs); Bob has no knowledge library",
-      "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
+      "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills",
+      "/gameSwitch": "Bob's own from Dec 6, newer than the recording (agent/game_switch.rs)"
     },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
@@ -20,6 +21,12 @@
       "/freeGB": "the disk's free space when the answer was recorded: it changes with every build on the computer that runs the test"
     },
     "/api/brain-ctx": {
+      "/brains/0/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
+      "/brains/1/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
+      "/brains/2/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
+      "/brains/3/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
+      "/brains/4/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
+      "/brains/5/guide": "Lightsmith words the guide for its own settings page (place.rs ctx_guide)",
       "/brains/0/room/524288/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/0/room/524288/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/0/room/1048576/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",

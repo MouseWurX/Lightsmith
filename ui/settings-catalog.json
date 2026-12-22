@@ -1817,6 +1817,16 @@
       "was": "Lock brain memory"
     },
     {
+      "key": "gameSwitch",
+      "section": "performance",
+      "advanced": false,
+      "label": "Switch to Gaming when a game starts",
+      "description": "Frees the graphics card when a game starts and resumes your jobs when it closes. Needs an NVIDIA card. On Linux, most games are not detected.",
+      "type": "switch",
+      "default": true,
+      "was": "Switch to Gaming when a game starts"
+    },
+    {
       "key": "hotExperts",
       "section": "performance",
       "advanced": true,
