@@ -1654,7 +1654,7 @@ fn live_turns_match_node() {
     }
     files.retain(|f| !NOT_BOB.iter().any(|c| f.file_stem().is_some_and(|s| s == *c)));
     let mut failed = Vec::new();
-    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
+    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0usize);
     for f in &files {
         match run_case(f, &clock) {
             Ok((a, b, c, d)) => {
