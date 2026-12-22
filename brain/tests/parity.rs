@@ -548,10 +548,14 @@ fn bob_more_tools(v: &mut Value) {
             o.values_mut().for_each(bob_more_tools);
         }
         Value::Array(a) => a.iter_mut().for_each(bob_more_tools),
-        // A saved file, kept as its text.
-        Value::String(t) if t.contains("\"defaultsV\"") => {
-            for k in KEYS {
-                *t = t.replace(&format!("\"{k}\": true"), &format!("\"{k}\": {}", if k == "pictureText" { "null" } else { "false" }));
+        // A saved file, kept as its text: only its moreTools part (hands.limits has a "passwords" of its own).
+        Value::String(t) => {
+            if let Some(at) = t.find("\"moreTools\": {") {
+                let mut tail = t.split_off(at);
+                for k in KEYS {
+                    tail = tail.replacen(&format!("\"{k}\": true"), &format!("\"{k}\": {}", if k == "pictureText" { "null" } else { "false" }), 1);
+                }
+                t.push_str(&tail);
             }
         }
         _ => {}
