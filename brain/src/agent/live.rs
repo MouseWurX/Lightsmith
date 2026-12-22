@@ -5329,7 +5329,7 @@ fn keep_speed_history(cfg: &Value, speeds: &[super::speed::Request], now_ms: i64
 /// The line a message gets once when it waits because no brain loads while gaming (sessions.js GAMING_PAUSED_LINE).
 pub(crate) const GAMING_PAUSED_LINE: &str = "Paused while you game: no brain loads until you switch the session back. This message is answered then.";
 
-fn gaming(cfg: &Value) -> bool {
+pub(crate) fn gaming(cfg: &Value) -> bool {
     crate::status::current_session(cfg)["id"] == "light"
 }
 

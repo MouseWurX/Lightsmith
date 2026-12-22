@@ -192,8 +192,17 @@ pub fn disk_free(dir: &Path) -> Option<u64> {
     let r = unsafe { libc::statfs(c.as_ptr(), &mut s) };
     (r == 0).then(|| (s.f_bavail as u64).saturating_mul(s.f_bsize as u64))
 }
-/// Windows: not read yet (Node asks GetDiskFreeSpaceEx through libuv); unproven in our lab, as we have yet to test.
-#[cfg(not(unix))]
+/// Windows: what the person may still write there (GetDiskFreeSpaceEx, as libuv asks).
+#[cfg(windows)]
+pub fn disk_free(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let w: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0u64;
+    // SAFETY: w ends in a zero, free is writable, and the two sizes not asked for may be null.
+    let r = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(w.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    (r != 0).then_some(free)
+}
+#[cfg(not(any(unix, windows)))]
 pub fn disk_free(_dir: &Path) -> Option<u64> {
     None
 }

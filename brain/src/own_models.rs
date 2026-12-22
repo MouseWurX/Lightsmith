@@ -24,17 +24,18 @@ fn title(kind: &str) -> &'static str {
     match kind {
         "mmproj" => "Pick its picture reader (mmproj .gguf), or Cancel for none",
         "docs" => "Pick a document or chat log for the lesson builder",
+        "any" => "Pick a file to send",
         _ => "Pick the model file (.gguf)",
     }
 }
 
-/// own-models.js pickFileArgs for the kinds this route offers (gguf, mmproj, docs): the programs to try, in order.
+/// own-models.js pickFileArgs for the kinds this route offers (gguf, mmproj, docs) and for Mesh's file sending (any): the programs to try, in order.
 pub fn pick_file_args(kind: &str, platform: &str) -> Vec<(String, Vec<String>)> {
     let t = title(kind);
-    let any = kind == "docs";
+    let any = matches!(kind, "docs" | "any");
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     if platform == "win32" {
-        let filter = if any { "$d.Filter = 'Documents and chat logs|*.txt;*.md;*.docx;*.doc;*.odt;*.rtf;*.pdf;*.epub;*.html;*.htm;*.json;*.jsonl|All files (*.*)|*.*'" } else { "$d.Filter = 'Model files (*.gguf)|*.gguf'" };
+        let filter = if kind == "any" { "$d.Filter = 'All files (*.*)|*.*'" } else if any { "$d.Filter = 'Documents and chat logs|*.txt;*.md;*.docx;*.doc;*.odt;*.rtf;*.pdf;*.epub;*.html;*.htm;*.json;*.jsonl|All files (*.*)|*.*'" } else { "$d.Filter = 'Model files (*.gguf)|*.gguf'" };
         let script = [
             "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
             "Add-Type -AssemblyName System.Windows.Forms",

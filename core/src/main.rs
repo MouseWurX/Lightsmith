@@ -255,6 +255,9 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
 /// Serves one connection: from this computer (`door` None), or through the door for phones and paired devices, with
 /// the caller's address (never local, never passed to a Node brain).
 fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option<proxy::BrainLink>, door: Option<(Arc<door::Keeper>, IpAddr)>) {
+    // Both ends of the connection, for the routes other devices call.
+    let here = IpAddr::from(Ipv4Addr::LOCALHOST);
+    let ends = (door.as_ref().map_or(here, |d| d.1), stream.local_addr().map_or(here, |a| a.ip()));
     tokio::spawn(async move {
         let svc = service_fn(move |req| {
             let ctx = ctx.clone();
@@ -281,7 +284,7 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     return Ok(routes::events(&ctx, &req, local));
                 }
                 if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                    return Ok(routes::rust_answer(&ctx, r, req, local).await);
+                    return Ok(routes::rust_answer(&ctx, r, req, local, ends).await);
                 }
                 match (&link, local) {
                     (Some(l), true) => Ok(l.forward(req).await),
