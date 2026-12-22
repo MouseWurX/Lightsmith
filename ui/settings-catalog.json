@@ -4377,6 +4377,17 @@
       "parent": "remote.enabled"
     },
     {
+      "key": "action.meshFiles",
+      "section": "devices",
+      "advanced": false,
+      "label": "Files between devices",
+      "description": "Send a file, a folder or a model to a linked device, and see what is on its way.",
+      "type": "action",
+      "default": null,
+      "was": "Brain Copying",
+      "action": "Open"
+    },
+    {
       "key": "netOverlay",
       "section": "devices",
       "advanced": true,

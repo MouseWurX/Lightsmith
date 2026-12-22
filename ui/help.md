@@ -338,6 +338,25 @@ Plugins add optional features to Lightsmith. Each plugin appears in the navigati
 A plugin marked Not for this computer needs something this computer does not have.
 See also: #start
 
+## Files and models between devices {#mesh-files}
+words: mesh send copy file folder model transfer laptop another device receive accept offer partial resume brain copying files and brains bob-net
+Send a file, a folder or a model straight from one of your Mesh devices to another, with nothing in between.
+
+Turn on Mesh access and Send files and models in Settings, Mesh, on both devices. Then open Files between devices there, choose the device, and choose a file, a folder or a model.
+
+- **Accepting**: a card appears on the other device with the name, the size and the room left on its drive. Nothing is copied until someone presses Accept. An offer waits 10 minutes.
+- **Where it goes**: files and folders go in From other devices, in the home folder. A model joins the other models, with its card and picture reader. Nothing is overwritten: a second copy gets a name of its own.
+- **Stopping and resuming**: Stop keeps the part already copied, and Resume continues from there, also after a lost connection or a restart. The sending device keeps an offer for 3 days.
+- **Checking**: every copy is compared with the original before it gets its final name. One that differs is thrown away.
+- **Speed**: on Wi-Fi a copy stays under the Mesh speed limit, 400 Mbit/s unless you change it. A network cable has no limit. Copies wait while either device is in Gaming mode.
+
+At least 10 GB always stays free on the drive. A folder can hold up to 2000 files; zip a larger one first. Links and empty files in a folder are left out.
+
+- **The other device says it isn't taking files**: turn on Send files and models there too.
+- **It can't be reached**: check that Lightsmith is open there, and that Mesh access is on in both places.
+- **Can a model skip the download on a second computer?** Yes. Choose it under Model and press Send model.
+See also: #models, #settings, #privacy, #glossary
+
 ## Settings {#settings}
 words: preferences options configuration sections search reset defaults advanced
 Settings are grouped into sections by what they do. Each setting has one sentence that says what it does.
@@ -402,4 +421,6 @@ words: terms definitions meaning what is
 - **Effort**: how much work the assistant does on a message. See Effort.
 - **Rental**: a model or graphics card you pay an outside service to use. See Rented GPUs.
 - **Plugin**: an optional feature from the catalog.
+- **Mesh**: your own devices running Lightsmith, linked directly over Tailscale or your home network.
+- **Picture reader**: the extra file (mmproj) that lets a model read images.
 See also: #effort, #connection

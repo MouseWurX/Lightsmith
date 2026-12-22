@@ -6462,7 +6462,7 @@ fn held_for_gaming(cfg: &Value) -> bool {
     gaming(cfg) || cfg.get("gamingLock") == Some(&Value::Bool(true))
 }
 
-fn gaming(cfg: &Value) -> bool {
+pub(crate) fn gaming(cfg: &Value) -> bool {
     crate::status::current_session(cfg)["id"] == "light"
 }
 

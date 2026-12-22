@@ -83,7 +83,11 @@ pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> R
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
     let brain = ctx.brain.as_ref().expect("events_route checked");
-    let (first, rx) = brain.desk().events();
+    let (mut first, rx) = brain.desk().events();
+    // A file or model another device offered while no window was open. Only this computer's window may answer it.
+    if local && ctx.rust.iter().any(|g| g == "mesh") {
+        first.extend(brain.mesh_files().inbox.waiting());
+    }
     let pipe = std::sync::Arc::<Line>::default();
     let writer = pipe.clone();
     std::thread::spawn(move || {

@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 404, "no setting is dropped by mistake (gameSwitch, the three company status icon switches became one Chat heads row, labCouncil, the six account and bot panels, the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
+    assert_eq!(w.keys.len(), 405, "no setting is dropped by mistake (Files between devices, gameSwitch, the three company status icon switches became one Chat heads row, labCouncil, the six account and bot panels, the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -379,6 +379,19 @@ fn backup_health_and_phone_open_their_own_panels() {
     assert!(matches!(w.panel, Some(Panel::Backup(_))));
     w.panel = None;
     assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
+}
+
+#[test]
+fn files_between_devices_opens_its_panel() {
+    let mut w = wiring();
+    assert!(matches!(&w.action("action.meshFiles")[..], [Call::Panel(r)] if r.route == "/api/net-files"));
+    w.on_panel("view", Ok((200, json!({ "on": true, "bobs": [{ "name": "Den", "address": "100.64.0.2:7777" }], "brains": [], "inbox": [], "outbox": [] }))));
+    let Some(Panel::MeshFiles(p)) = w.panel.as_mut() else { panic!() };
+    p.path = "/home/x/a.zip".into();
+    p.send(false);
+    assert!(matches!(&w.panel_drain()[..], [Call::Panel(r)] if r.route == "/api/net-files/send"));
+    // Offered: the lists are read again, without looking for the models a second time.
+    assert!(matches!(&w.on_panel("send", Ok((200, json!({ "ok": true, "to": "Den" }))))[..], [Call::Panel(r)] if r.route == "/api/net-files?models=0"));
 }
 
 #[test]

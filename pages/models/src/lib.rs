@@ -313,6 +313,7 @@ impl ModelsPage {
             ui.add_space(SPACE[1]);
             search(ui, &mut self.query, "Search models");
         });
+        ui.label(egui::RichText::new("Already on another of your devices? Copy it from there: Settings, Mesh, Files between devices.").size(SMALL).color(t.muted));
         ui.add_space(SPACE[2]);
         let list = c.browse(&self.category, &self.query, &hw);
         let mut foot = format!("{} models", list.len());

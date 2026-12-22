@@ -16,6 +16,7 @@ pub mod setup;
 
 use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
+use lightsmith_ui::mesh_files::MeshFiles;
 use lightsmith_ui::connect_panels as connect;
 use lightsmith_ui::mesh_status::MeshStatus;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Devices, Rented, Heads, Request, Serverless};
@@ -69,7 +70,7 @@ pub enum Call {
 
 /// The settings that open a panel of their own rather than a form.
 pub enum Panel {
-    Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented), Heads(Heads),
+    Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented), Heads(Heads), MeshFiles(MeshFiles),
     Telegram(connect::Telegram), Discord(connect::Discord), Email(connect::Email), Calendars(connect::Calendars), WebServices(connect::WebServices), PasswordCheck(connect::PasswordCheck),
 }
 
@@ -78,7 +79,7 @@ macro_rules! each {
     ($me:expr, $p:ident => $own:expr, $c:ident => $desk:expr) => {
         match $me {
             Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own,
-            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::Heads($p) => $own,
+            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::Heads($p) => $own, Panel::MeshFiles($p) => $own,
             Panel::Telegram($c) => $desk, Panel::Discord($c) => $desk, Panel::Email($c) => $desk, Panel::Calendars($c) => $desk, Panel::WebServices($c) => $desk, Panel::PasswordCheck($c) => $desk,
         }
     };
@@ -97,6 +98,7 @@ impl Panel {
             "action.pairDevice" => Panel::Devices(Devices::open()),
             "rentals" => Panel::Rented(Rented::open()),
             "action.chatHeads" => Panel::Heads(Heads::open()),
+            "action.meshFiles" => Panel::MeshFiles(MeshFiles::open()),
             "action.telegram" => Panel::Telegram(connect::Telegram::open()),
             "action.discord" => Panel::Discord(connect::Discord::open()),
             "action.emailAccount" => Panel::Email(connect::Email::open()),
@@ -626,8 +628,9 @@ pub fn open_found(screen: &mut Settings, key: &str) {
     }
 }
 
-fn wrap(r: Result<(u16, Value), String>) -> Result<Value, String> { r.map(|(s, v)| json!({ "status": s, "body": v })) }
-fn unwrap(r: Result<Value, String>) -> Result<(u16, Value), String> { r.map(|v| (v["status"].as_u64().unwrap_or(0) as u16, v["body"].clone())) }
+/// A call's status and answer as one value, the shape `Ctx::spawn` carries; `unwrap` takes it apart again.
+pub fn wrap(r: Result<(u16, Value), String>) -> Result<Value, String> { r.map(|(s, v)| json!({ "status": s, "body": v })) }
+pub fn unwrap(r: Result<Value, String>) -> Result<(u16, Value), String> { r.map(|v| (v["status"].as_u64().unwrap_or(0) as u16, v["body"].clone())) }
 
 impl Default for SettingsPage { fn default() -> Self { Self::new() } }
 
@@ -649,6 +652,7 @@ impl Page for SettingsPage {
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // The brain came (Lightsmith started it) or came back (a restart): read everything again.
         if ev["type"] == "quick-connected" && self.pending == 0 { let c = self.w.start(); self.run(c, cx); }
+        if let Some(Panel::MeshFiles(p)) = self.w.panel.as_mut() { p.on_event(ev); }
     }
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {

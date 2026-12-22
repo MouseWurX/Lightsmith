@@ -19,6 +19,7 @@ pub mod card_use;
 pub mod mesh_card;
 pub mod mesh_check;
 pub mod mesh_gate;
+pub mod mesh_files;
 pub mod mesh_link;
 pub mod mesh_log;
 pub mod mesh_links;
@@ -404,6 +405,8 @@ pub struct Brain {
     pub net_links: mesh_links::Cache,
     /// Lending and borrowing a graphics card over the Mesh (mesh_card.rs), made on first use.
     pub cards: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_card::Cards>>>,
+    /// Files, folders and models going between Mesh devices (mesh_files.rs), made on first use.
+    pub mesh_files: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_files::MeshFiles>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
     /// The Telegram and Discord bots (bots/), shared by every twin.
@@ -420,13 +423,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default(), mesh_files: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default(), mesh_files: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -583,7 +586,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone(), mesh_files: self.mesh_files.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -612,7 +615,7 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
 /// one at a time.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.
@@ -1206,6 +1209,20 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "POST", path: "/api/pair/status", handle: mesh_pair::post_status },
     Route { group: "mesh", method: "POST", path: "/api/pair/finish", handle: mesh_pair::post_finish },
     Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh_card::get_powers },
+    // Sending files, folders and models between Mesh devices (mesh_files.rs): the other device's calls, then the window's.
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/files/get", handle: mesh_files::device_get },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/files/hash", handle: mesh_files::device_hash },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/offer", handle: mesh_files::device_offer },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/offer-folder", handle: mesh_files::device_offer },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/said", handle: mesh_files::device_said },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/files/stop", handle: mesh_files::device_stop },
+    Route { group: "mesh", method: "GET", path: "/api/net-files", handle: mesh_files::window_view },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/pick", handle: mesh_files::window_pick },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/send", handle: mesh_files::window_send },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/answer", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/stop", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/resume", handle: mesh_files::window_act },
+    Route { group: "mesh", method: "POST", path: "/api/net-files/forget", handle: mesh_files::window_act },
     // Slice 9: chat and memory writes (chat_memory/, its own module).
     Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },
     Route { group: "kit-writes", method: "POST", path: "/api/refs", handle: chat_memory::kit::post_ref },

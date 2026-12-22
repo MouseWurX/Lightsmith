@@ -275,7 +275,7 @@ Handoff: [docs/handoffs/rust-safety.md](../../docs/handoffs/rust-safety.md).
 
 The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agent answers /api/events), `../../app/src/main.rs` `reminder` (the pop-up), `../../pages/chat/src/model.rs` (the note in the chat). Handoff: [docs/handoffs/reminders-memory-folders.md](../../docs/handoffs/reminders-memory-folders.md).
 
-## Mesh settings (`mesh.rs`; group `mesh`)
+## Mesh (`mesh.rs`, `mesh_link.rs`, `mesh_links.rs`, `mesh_files.rs`; group `mesh`)
 
 | File | What it holds |
 |---|---|
@@ -290,6 +290,7 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `agent/live/away.rs` | The desk's side of a job sent to another device: sending it, following it, its cards and files, Stop, and a chat with one device |
 | `mesh_check.rs` | Check links: each path to each device, timed, and what would be faster |
 | `wifi_tune.rs` | The Wi-Fi band: Check, Calibrate (one elevated PowerShell, driven by step files) and Put it back. `Host` is what it needs of the computer |
+| `mesh_files.rs`, `mesh_files/tests.rs` | Files, folders and models between devices: `Outbox` (offers, pieces, hashes), `Inbox` (the card, copying, stop, resume, discard), `Side` (all they reach, given by tests), the routes /api/bob-net/files/* and /api/net-files*. Handoff: [../../docs/handoffs/mesh-files.md](../../docs/handoffs/mesh-files.md) |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 
