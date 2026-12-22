@@ -722,7 +722,7 @@ pub(crate) fn chat(b: &Brain, dir: &Path, id: &str, job: &Value, live: &Value, m
     let stop = b.lab.rents().on().get(id).cloned();
     let (Some(stop), false) = (stop, key.is_empty()) else { return Err("That chat has ended.".into()) };
     let model = js::string_or_empty(job.pointer("/source/file"));
-    let r = Remote { name: "The rented GPU".into(), base: format!("https://{}-8766.proxy.runpod.net/v1", js::string_or_empty(live.get("podId"))), key, model: model.clone(), style: Style::Lamplight, extra: Extra { plain: true, usage: true, max_tokens: None } };
+    let r = Remote { name: "The rented GPU".into(), base: format!("https://{}-8766.proxy.runpod.net/v1", js::string_or_empty(live.get("podId"))), key, model: model.clone(), style: Style::Lamplight, extra: Extra { plain: true, usage: true, max_tokens: None, effort: None } };
     // Qwen 4 always gets its effort (owner's rule): off, or low when the user asks for thinking.
     let (family, think) = (family_of(&model), if think { Think::On } else { Think::Off });
     let mut body = json!({ "model": model, "messages": messages, "stream": true });
