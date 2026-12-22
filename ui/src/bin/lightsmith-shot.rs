@@ -138,6 +138,36 @@ fn main() {
     sv.draft = panels::EndpointDraft { name: "Flash-Next".into(), image: "ghcr.io/owner/lightsmith-lamplight-worker:1".into(), model: "Qwen3.8-Flash-Next".into(), card: "141".into(), per_hour: "6.99".into(), storage: "7.77".into(), volume: "vol_example".into(), model_path: "/runpod-volume/flash-next-q4.gguf".into(), ..Default::default() };
     set.section = "models".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); sv.show(c.ctx()); }).save_png(out.join("panel-serverless.png")).unwrap();
+    // Accounts and bots: Telegram waiting to be paired, Discord with a request and a kick waiting, email, calendars, web
+    // services and the password check.
+    {
+        use lightsmith_ui::connect_panels as connect;
+        set.section = "connectors".into();
+        let mut tg = connect::Telegram::open();
+        tg.answer("telegram", Ok((200, json!({ "enabled": true, "tokenFound": true, "status": "on", "botName": "@my_lightsmith_bot", "pairCode": "482913", "approve": true }))));
+        shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); tg.show(c.ctx()); }).save_png(out.join("panel-telegram.png")).unwrap();
+        let mut dc = connect::Discord::open();
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64 - 180000.0;
+        dc.answer("discord", Ok((200, json!({ "enabled": true, "tokenFound": true, "status": "on", "botName": "Lightsmith", "wake": "hey lightsmith*", "channels": ["100000000000000001"], "dmEnabled": true, "paired": true, "ownerName": "Pat",
+            "unlisted": [{ "id": "100000000000000002", "name": "art" }], "mod": { "enabled": true, "waiting": [{ "id": "a1", "kind": "kick", "name": "Sam", "why": "third warning" }], "flags": [{ "id": "b2", "name": "Alex", "text": "a message", "why": "unclear link" }], "log": [{ "at": at, "what": "warned", "name": "Sam" }] } }))));
+        dc.answer("room", Ok((200, json!({ "connected": true, "channels": [{ "id": "100000000000000001", "name": "general" }], "lines": [{ "id": "1", "kind": "ask", "at": at, "name": "Sam", "whereName": "general", "text": "Draw a lighthouse at dusk.", "state": "waiting" }] }))));
+        shot(&mut r, &ctx, Vec2::new(960.0, 1700.0), scale, |c| { set.show(c); dc.show(c.ctx()); }).save_png(out.join("panel-discord.png")).unwrap();
+        let mut em = connect::Email::open();
+        em.answer("email", Ok((200, json!({ "user": "pat@example.com", "host": "imap.example.com", "port": 993, "folder": "INBOX", "sendHost": "smtp.example.com", "sendPort": 465, "sendAuto": true, "passwordSaved": true, "readOn": true, "test": "Reading works. 4 messages today." }))));
+        shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); em.show(c.ctx()); }).save_png(out.join("panel-email.png")).unwrap();
+        set.section = "tools".into();
+        let more = json!({ "calendar": true, "webApi": true, "calendars": [{ "id": "c1", "name": "Work", "kind": "link", "linkSaved": true }], "apis": [{ "id": "a1", "name": "weather", "base": "https://api.example.com", "keySaved": true }] });
+        let mut cal = connect::Calendars::open();
+        cal.answer("more", Ok((200, more.clone())));
+        shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); cal.show(c.ctx()); }).save_png(out.join("panel-calendars.png")).unwrap();
+        let mut ws = connect::WebServices::open();
+        ws.answer("more", Ok((200, more)));
+        shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); ws.show(c.ctx()); }).save_png(out.join("panel-web-services.png")).unwrap();
+        let mut pw = connect::PasswordCheck::open();
+        pw.answer("settings", Ok((200, json!({ "hands": { "enabled": true, "security": { "on": true } } }))));
+        pw.result = (lightsmith_ui::widgets::Status::Bad, "Seen 12,345 times in known breaches. Stop using it, and change it wherever you did.".into());
+        shot(&mut r, &ctx, Vec2::new(960.0, 560.0), scale, |c| { set.show(c); pw.show(c.ctx()); }).save_png(out.join("panel-password.png")).unwrap();
+    }
     let mut rg = panels::Rented::open();
     rg.answer("view", Ok((200, json!({ "caps": { "month": 20, "job": 3, "minutes": 60 }, "current": "r1", "spentText": "$1.12",
         "cards": [{ "id": "48", "name": "48 GB card", "perHour": 1.2 }], "recent": [], "leftover": [{ "id": "pod7", "serviceName": "RunPod", "perHour": 0.7 }],

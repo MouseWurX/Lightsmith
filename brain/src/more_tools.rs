@@ -7,7 +7,7 @@
 //
 // Passwords, private calendar links and service keys go only into the locked store (Brain::save_key), never into the
 // settings; with locked secrets on and no box that opens, the save is refused in words and nothing is written.
-// Not here yet, said in plain words when asked: the Settings test of a calendar and the one-time downloads (Python
+// Not here yet, said in plain words when asked: the one-time downloads (Python
 // for the sandbox, its packages, the spelling word list). The rest saves as Bob saves it.
 
 use crate::js::{self, truthy};
@@ -377,8 +377,16 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
             let _ = b.save_key(&calendar_key(&js::string(Some(id))), "");
             crate::agent::calendar::forget(&js::string(Some(id)));
         }
-        if bd.get("testCalendar").is_some_and(|v| truthy(Some(v))) {
-            out.insert("test".into(), json!("Testing a calendar from Settings isn't in Lightsmith yet. Ask in chat what's on it instead."));
+        if let Some(id) = bd.get("testCalendar").filter(|v| truthy(Some(v))) {
+            let m = more_tools(&b.cfg());
+            let cal = m["calendars"].as_array().into_iter().flatten().find(|x| x["id"] == *id);
+            let keys = crate::agent::web::brain_keys(b);
+            let said = match cal.map(|x| crate::agent::calendar::test_one(x, &|n| keys(n), b.fetch.as_ref(), js::now_ms() as i64)) {
+                None => "That calendar is gone.".to_string(),
+                Some(Ok((name, n))) => format!("{name}: {n} event{} read.", if n == 1 { "" } else { "s" }),
+                Some(Err(e)) => format!("It didn't work: {e}"),
+            };
+            out.insert("test".into(), json!(said));
         }
         if let Some(a) = bd.get("addApi").filter(|v| v.is_object()) {
             let m = more_tools(&b.cfg());

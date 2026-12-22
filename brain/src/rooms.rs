@@ -1,22 +1,13 @@
-// The rooms' reads: GET /api/telegram (telegram.js telegramView) and GET /api/coding-agents (coding-agents.js
-// CodingAgents.view with hooksConnected). Both are cut-over: Node keeps the Telegram bridge (its poll loop, bot name and
-// pairing code) and the coding agents (their runs, the Claude Code sessions outside Bob) in memory.
+// The rooms' reads: GET /api/coding-agents (coding-agents.js CodingAgents.view with hooksConnected), the email account,
+// and where a saved key is looked for (rent_key). Telegram and Discord are in bots/.
 
-use crate::js::{self, get, truthy};
+use crate::js::{self, get};
 use crate::{Brain, Call, Machine, Reply};
 use crate::secret_box::LockedBox;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
-// ---------------------------------------------------------------- Telegram (telegram.js)
-
-const TOKEN_ENV: &str = "BOB_TELEGRAM_TOKEN";
-
-/// telegram.js TOKEN_RX: /^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.
-fn token_ok(t: &str) -> bool {
-    let Some((id, rest)) = t.split_once(':') else { return false };
-    (5..=15).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_digit()) && (30..=60).contains(&rest.len()) && rest.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
-}
+// ---------------------------------------------------------------- keys
 
 /// secret-box.js savedKey: a key saved in Settings (keys.json), opened with Bob's locked box; "" when it isn't
 /// there or the box can't open it.
@@ -81,63 +72,6 @@ pub fn rent_key(cfg: &Value, m: &Machine, bx: &LockedBox, name: &str) -> String 
         return s;
     }
     env_file(m, name).unwrap_or_default()
-}
-
-/// telegram.js cleanUsername.
-fn clean_username(v: Option<&Value>) -> String {
-    let s = js::string_or_empty(v);
-    let t = js::trim(&s);
-    let t = t.strip_prefix('@').unwrap_or(t);
-    let ok = (5..=32).contains(&t.len()) && t.starts_with(|c: char| c.is_ascii_alphabetic()) && t.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
-    if ok {
-        t.to_lowercase()
-    } else {
-        String::new()
-    }
-}
-
-/// Number.isSafeInteger.
-fn safe_integer(v: Option<&Value>) -> Option<f64> {
-    let n = v?.as_f64()?;
-    (n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0).then_some(n)
-}
-
-/// GET /api/telegram: telegramView for a bridge that is not running. Cut-over: Node's bridge, made at start, keeps its
-/// poll loop, bot name and pairing code in memory. Rust answers only where that memory holds nothing: Bob on Telegram
-/// off, or on with an account already paired and no token (Node's status "no token"). While it waits to be paired
-/// Node shows a random pairing code it made, and with a token it is talking to Telegram, so those answer 501. A token
-/// sealed in the locked box is opened with it.
-pub fn get_telegram(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return Reply::err(403, "Telegram can only be set up on this replicant matrix itself.");
-    }
-    let cfg = b.cfg();
-    let t = cfg.get("telegram").filter(|t| truthy(Some(t))).cloned().unwrap_or(json!({}));
-    let enabled = t.get("enabled") == Some(&Value::Bool(true));
-    let owner = safe_integer(t.get("ownerId"));
-    let found = token_ok(js::trim(&rent_key(&cfg, &b.machine, &b.locked_box(), TOKEN_ENV)));
-    if enabled && found {
-        return Reply::err(501, "not ported yet: Bob on Telegram running (its connection is Node's)");
-    }
-    if enabled && owner.is_none_or(|n| n == 0.0) {
-        return Reply::err(501, "not ported yet: the Telegram pairing code (Node's memory)");
-    }
-    let owner_name = js::slice(&js::string_or_empty(t.get("ownerName")), 80);
-    Reply::ok(json!({
-        "enabled": enabled,
-        "paired": owner.is_some_and(|n| n != 0.0),
-        "pairLocked": false,
-        "ownerName": owner_name,
-        "ownerUser": clean_username(t.get("ownerUser")),
-        "approve": t.get("approve") == Some(&Value::Bool(true)),
-        "pictures": t.get("pictures") == Some(&Value::Bool(true)),
-        "tokenEnv": TOKEN_ENV,
-        "tokenFound": found,
-        "status": if enabled { "no token" } else { "off" },
-        "botName": "",
-        "pairCode": "",
-        "pairUntil": "",
-    }))
 }
 
 // ---------------------------------------------------------------- Coding agents (coding-agents.js)
@@ -540,6 +474,15 @@ pub fn smtp_for(imap_host: &str) -> (String, f64) {
     (re.replace(&h, "smtp.").into_owned(), 465.0)
 }
 
+/// The server, port and address mail is sent from with these settings.
+pub(crate) fn sending(cfg: &Value) -> (String, u16, String) {
+    let mt = get(cfg, "moreTools").filter(|v| v.is_object()).cloned().unwrap_or(json!({}));
+    let (host, port) = smtp_for(&host_of(mt.get("emailHost")));
+    let own = host_of(mt.get("emailSendHost"));
+    let host = if own.is_empty() { host } else { own };
+    (host, port_of(mt.get("emailSendPort"), port) as u16, clip(mt.get("emailUser"), 160))
+}
+
 /// GET /api/email-account: email-account.js accountView, for whoever is in (people.rs lays their account over
 /// moreTools.email*, and forUser names them). The app password is never shown, only whether one is saved: secret-box.js keyValue, the environment Bob
 /// started with, then the locked box.
@@ -571,20 +514,90 @@ pub fn get_email_account(b: &Brain, _c: &Call) -> Reply {
     }))
 }
 
+/// POST /api/email-account { host, port, user, folder, sendHost, sendPort, password, forgetPassword, testRead,
+/// testSend } (email-account.js): the owner's account. The password goes only into the locked store. testSend sends one
+/// email from the account to itself.
+pub fn post_email_account(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Your email account can only be changed on this computer itself.");
+    }
+    let r = save_email_account(b, &c.body.clone().filter(Value::is_object).unwrap_or_else(|| json!({})), &crate::agent::mail_read::real_connect(), &crate::email_send::Real);
+    let view = |head: Value, code: u16| {
+        let mut o = get_email_account(b, c).body;
+        for (k, v) in head.as_object().into_iter().flatten() {
+            o[k.as_str()] = v.clone();
+        }
+        Reply::json(code, o)
+    };
+    match r {
+        Ok(Some(said)) => view(json!({ "test": said }), 200),
+        Ok(None) => view(json!({}), 200),
+        Err(e) => view(json!({ "error": e }), 400),
+    }
+}
+
+fn save_email_account(b: &Brain, bd: &Value, read: &crate::agent::mail_read::Connect, send: &dyn crate::email_send::Ways) -> Result<Option<String>, String> {
+    use crate::more_tools::{clean_more_tools, more_tools, EMAIL_KEY};
+    let log = |t: &str| crate::logbook::log(&b.cfg(), "settings", &format!("Email account: {t}"));
+    let cfg = b.cfg();
+    // The account of whoever is in: the owner's is in the settings, anyone else's in their own folder (people.rs).
+    let person = js::truthy(cfg.get("profileNow"));
+    if person {
+        let p = bd["password"].as_str().map(js::trim).filter(|p| !p.is_empty());
+        let forget = bd["forgetPassword"] == true;
+        if p.is_some() || forget || ["host", "port", "user", "folder", "sendHost", "sendPort"].iter().any(|k| bd.get(*k).is_some()) {
+            crate::people::save_account(b, &cfg, bd, p, forget)?;
+            log("saved for the person who is signed in");
+        }
+    }
+    let mut all = more_tools(&cfg);
+    let mut any = false;
+    for (k, f) in [("host", "emailHost"), ("port", "emailPort"), ("user", "emailUser"), ("folder", "emailFolder"), ("sendHost", "emailSendHost"), ("sendPort", "emailSendPort")] {
+        if let Some(v) = bd.get(k).filter(|_| !person) {
+            all[f] = v.clone();
+            any = true;
+        }
+    }
+    if any {
+        crate::config::Settings::open(&b.home, &b.machine).save(&json!({ "moreTools": clean_more_tools(Some(&all)) })).map_err(|e| format!("Couldn't save that ({e})."))?;
+        log("details saved");
+    }
+    if let Some(p) = bd["password"].as_str().map(js::trim).filter(|p| !p.is_empty() && !person) {
+        b.save_key(EMAIL_KEY, p)?;
+        log("app password saved (locked)");
+    }
+    if bd["forgetPassword"] == true && !person {
+        b.save_key(EMAIL_KEY, "")?;
+        log("app password removed");
+    }
+    let keys = crate::agent::web::brain_keys(b);
+    if bd["testSend"] == true {
+        let a = get_email_account(b, &Call::get("/api/email-account")).body;
+        let t = |k: &str| js::string_or_empty(a.get(k));
+        let (host, user) = (t("sendHost"), t("user"));
+        let r = crate::email_send::to_self(send, &host, a["sendPort"].as_u64().unwrap_or(465) as u16, &user, &keys(EMAIL_KEY), "Lightsmith: test email", "This is a test from Settings, Email account. Sending works.", js::now_ms() as i64);
+        return Ok(Some(match r {
+            Ok(()) => {
+                log("test email sent to the account itself");
+                format!("Sent a test email to {}.", crate::email_send::mask(&user))
+            }
+            Err(e) => format!("Sending didn't work: {e}."),
+        }));
+    }
+    if bd["testRead"] == true {
+        let mail = crate::agent::mail_read::Mail { cfg: b.cfg(), password: std::sync::Arc::new(move || keys(EMAIL_KEY)), connect: read.clone(), now: js::now_ms() as i64, data_dir: crate::people::own_dir(&b.home.data_dir) };
+        return Ok(Some(match crate::agent::mail_read::list_mail(&mail, 1.0, "", "", 1.0, false) {
+            Ok((n, _)) => format!("Reading works. {n} message{} today.", if n == 1 { "" } else { "s" }),
+            Err(e) => format!("Reading didn't work: {e}"),
+        }));
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn telegram_tokens_and_names() {
-        assert!(token_ok("12345:abcdefghijABCDEFGHIJ0123456789"));
-        assert!(!token_ok("1234:abcdefghijABCDEFGHIJ0123456789"));
-        assert!(!token_ok("12345:short"));
-        assert!(!token_ok("12345:abcdefghijABCDEFGHIJ012345678 "));
-        assert_eq!(clean_username(Some(&json!(" @Some_Body "))), "some_body");
-        assert_eq!(clean_username(Some(&json!("abc"))), "");
-        assert_eq!(clean_username(Some(&json!("1abcde"))), "");
-    }
+    use crate::bots::telegram::TOKEN_ENV;
 
     #[test]
     fn keys_come_from_the_environment_the_env_file_or_the_locked_box() {
@@ -691,5 +704,22 @@ mod tests {
         assert_eq!(a[1]["name"], "my-helper-1");
         assert_eq!(a[1]["account"], "work-acct");
         assert_eq!(s["custom"], json!({ "cmd": "", "args": [] }));
+    }
+
+    #[test]
+    fn the_email_accounts_details_are_saved_cleaned_and_only_from_here() {
+        let dir = std::env::temp_dir().join(format!("ls-email-account-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.json"), r#"{"lockSecrets":false}"#).unwrap();
+        let b = Brain::with_machine(crate::Home::new(dir.join("config.json"), Some(dir.clone()), &Value::Null), Machine::test());
+        let post = |v: Value| post_email_account(&b, &Call::post("/api/email-account", v));
+        assert_eq!(post_email_account(&b, &Call { local: false, ..Call::post("/api/email-account", json!({})) }).status, 403);
+        let r = post(json!({ "host": "imap.example.com", "user": "me@example.com", "port": "993", "password": " made-up " }));
+        assert_eq!((r.status, &r.body["sendHost"], &r.body["passwordSaved"], &r.body["canSend"]), (200, &json!("smtp.example.com"), &json!(true), &json!(true)));
+        assert!(!r.body.to_string().contains("made-up") && !b.cfg().to_string().contains("made-up"));
+        let r = post(json!({ "forgetPassword": true, "folder": "Work" }));
+        assert_eq!((&r.body["passwordSaved"], &r.body["host"], &r.body["folder"]), (&json!(false), &json!("imap.example.com"), &json!("Work")), "the rest stays");
+        assert_eq!(post(json!({ "testSend": true })).body["test"], "Sending didn't work: no app password is saved for this account.");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

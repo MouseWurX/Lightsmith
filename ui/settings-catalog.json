@@ -2492,6 +2492,17 @@
       "parent": "hands.enabled"
     },
     {
+      "key": "action.passwordCheck",
+      "section": "tools",
+      "advanced": false,
+      "label": "Check a password",
+      "description": "Finds out whether a password has turned up in a known breach, without sending it.",
+      "type": "action",
+      "default": null,
+      "was": "Check a password safely",
+      "action": "Open"
+    },
+    {
       "key": "hands.maker.on",
       "section": "tools",
       "advanced": false,
@@ -3106,6 +3117,17 @@
       "was": "Show reminders on my phone"
     },
     {
+      "key": "action.calendars",
+      "section": "tools",
+      "advanced": false,
+      "label": "Calendars",
+      "description": "Add, test and remove the calendars the model can read.",
+      "type": "action",
+      "default": null,
+      "was": "Add a calendar",
+      "action": "Open"
+    },
+    {
       "key": "moreTools.email",
       "section": "tools",
       "advanced": true,
@@ -3144,6 +3166,17 @@
       "type": "switch",
       "default": false,
       "was": "Let Bob watch web pages"
+    },
+    {
+      "key": "action.webServices",
+      "section": "tools",
+      "advanced": false,
+      "label": "Web services",
+      "description": "Add and remove the web APIs the model can call.",
+      "type": "action",
+      "default": null,
+      "was": "Add a web service",
+      "action": "Open"
     },
     {
       "key": "moreTools.webApi",
@@ -3792,6 +3825,17 @@
       "action": "Edit"
     },
     {
+      "key": "action.discord",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Discord setup and requests",
+      "description": "Add your bot token and channels, pair your account, and answer requests and moderation.",
+      "type": "action",
+      "default": null,
+      "was": "Bob on Discord: pairing code, requests, Keep order",
+      "action": "Open"
+    },
+    {
       "key": "discord.enabled",
       "section": "connectors",
       "advanced": false,
@@ -3820,7 +3864,7 @@
       "label": "Discord wake phrase",
       "description": "The phrase that calls the assistant in a channel.",
       "type": "text",
-      "default": "hey bob*",
+      "default": "hey lightsmith*",
       "store": "config.json",
       "was": "Wake phrase"
     },
@@ -4089,6 +4133,17 @@
       "was": "Bot token"
     },
     {
+      "key": "action.telegram",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Telegram setup",
+      "description": "Add your bot token and pair your Telegram account.",
+      "type": "action",
+      "default": null,
+      "was": "Bob on Telegram: pairing code, token",
+      "action": "Open"
+    },
+    {
       "key": "telegram.enabled",
       "section": "connectors",
       "advanced": false,
@@ -4137,11 +4192,22 @@
       "section": "connectors",
       "advanced": true,
       "label": "Telegram bot token",
-      "description": "The token from BotFather, kept in locked secrets.",
+      "description": "The token from BotFather, kept in locked secrets. Saving one connects the bot; messages pass through Telegram.",
       "type": "secret",
       "default": "",
       "store": "keys.json",
       "was": "Bot token"
+    },
+    {
+      "key": "action.emailAccount",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Set up email",
+      "description": "Add your email account, save its app password and test it.",
+      "type": "action",
+      "default": null,
+      "was": "Email account: test reading and sending, forget password",
+      "action": "Open"
     },
     {
       "key": "email.user",

@@ -56,6 +56,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [harness-computer-routes.md](docs/handoffs/harness-computer-routes.md): harness, crash, quiet, guest, everyday writes, users, check-ins and backup settings routes in the Rust brain (slice 10).
 - [quick-brain.md](docs/handoffs/quick-brain.md): Edit his own messages, Quick follow-ups and Quick brain sees the job in the Rust brain.
 - [pictures-to-brain.md](docs/handoffs/pictures-to-brain.md): pictures attached in chat reach the Rust brain (eyes brain or image parts), the reference shelf, picture edits.
+- [telegram-discord-accounts.md](docs/handoffs/telegram-discord-accounts.md): the Telegram and Discord bots, email, calendar and web service forms, the password check, and schedules while the app is closed.
 - [missing-chat-tools.md](docs/handoffs/missing-chat-tools.md): the last 14 chat tools offered but not ported (passwords, API calls, spelling, meeting notes, text in pictures, code map, git, tool call log, diagrams and more).
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
@@ -164,7 +165,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | Path | What it is |
 |---|---|
 | `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
-| `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. |
+| `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. `wake()` is `--wake`: opens the app minimized when a schedule is due. |
 | `core/src/routes.rs` | The route table: what the front door answers itself. |
 | `core/src/door.rs` | The door for phones and paired devices: while phone access is on, listens on this computer's Tailscale and home addresses and lets a caller in with the passcode's cookie (POST /login). |
 | `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
@@ -187,6 +188,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
 | `brain/src/voice*.rs`, `runner.rs`, `engine/ears.rs` | Speech in and out: whisper.cpp, Piper, Kokoro, Chatterbox, Bob's own ears, Ollama, xAI (opt-in). See brain/src/MAP.md, Voice. |
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
+| `brain/src/bots/`, `email_send.rs`, `wake_task.rs` | The Telegram and Discord bots (off by default), the email account's test email, and the Windows task that runs schedules while the app is closed. |
 | `brain/src/rent.rs`, `rental_run.rs` | Rented GPUs: settings and limits; jobs, machines and stopping them (review area: spends money). |
 | `brain/src/safety.rs`, `safety_routes.rs`, `vault.rs`, `secret_box.rs`, `crypto.rs`, `agent/quarantine.rs` | Lock, Lock my chats and memory (the scrambled files), quarantine, sealed secrets. Handoff: [docs/handoffs/rust-safety.md](docs/handoffs/rust-safety.md). |
 | `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |

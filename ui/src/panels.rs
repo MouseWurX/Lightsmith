@@ -1795,7 +1795,7 @@ impl Library {
 }
 
 /// "412880" as "412,880".
-fn thousands(n: &str) -> String {
+pub(crate) fn thousands(n: &str) -> String {
     if n.len() <= 3 || !n.chars().all(|c| c.is_ascii_digit()) { return n.to_string(); }
     let mut out = String::new();
     for (i, c) in n.chars().enumerate() { if i > 0 && (n.len() - i) % 3 == 0 { out.push(','); } out.push(c); }

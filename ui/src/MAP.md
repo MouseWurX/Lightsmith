@@ -13,6 +13,7 @@ pages own those.
 | Settings screen (sections, search, rows), first-run setup, component gallery | `screens.rs` (`Settings`, `Setup`, `Gallery`); catalog in `../settings-catalog.json` |
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
 | People, turning the passcode lock on or off (Settings), Switch user, the lock screen (the main window) | `people.rs` (`People`, `Lock`, `SwitchUser`, `LockScreen`) |
+| Telegram, Discord, Email account, Calendars, Web services, Check a password (dialogs) | `connect_panels.rs` (`Desk`: the shared queue, note and privacy card; `imap_for`, `password_hash`, `times_seen`) |
 | Mesh status (each device's state, GPU sharing now, Check links, Wi-Fi band, link log) and the "This GPU is helping run a model for..." line Activity shows | `mesh_status.rs` (`MeshStatus`, `state`, `details`, `lent_line`) |
 | Back up or restore, Health page, Pair a phone, Pair a computer (Mesh pairing), Serverless cloud GPUs, Rented GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Devices`, `Serverless`, `Rented`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |

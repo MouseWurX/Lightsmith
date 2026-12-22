@@ -193,8 +193,7 @@ pub fn view(cfg: &Value, m: &crate::Machine, now: f64) -> Value {
     json!({ "on": crate::hands::hand_on(cfg, "schedules", m.os()), "list": s.list(now), "next": s.next_run(now), "windowsTask": cfg.get("scheduleTask") == Some(&json!(true)), "platform": m.platform })
 }
 
-/// POST /api/hands/schedules { id, on } | { remove }: the person's click is the OK. { windowsTask } (Bob's Windows
-/// Task Scheduler wake-up for Bob.exe) is not ported.
+/// POST /api/hands/schedules { id, on } | { remove }: the person's click is the OK. { windowsTask } is post_route's.
 pub fn post(cfg: &Value, m: &crate::Machine, body: &Value, now: f64) -> Result<Value, String> {
     let s = Schedules { cfg, m };
     if js::truthy(body.get("remove")) {
@@ -204,8 +203,6 @@ pub fn post(cfg: &Value, m: &crate::Machine, body: &Value, now: f64) -> Result<V
         let on = body["on"] == true;
         s.update(&js::string(body.get("id")), &json!({ "enabled": on }), now)?;
         crate::logbook::log(cfg, "hands", &format!("schedule {} (your click)", if on { "on" } else { "off" }));
-    } else if body.get("windowsTask").is_some() {
-        return Err("Waking the app on a schedule through Windows Task Scheduler is not available in Lightsmith yet. Schedules run while the app is open.".into());
     }
     Ok(view(cfg, m, now))
 }
@@ -217,6 +214,17 @@ pub fn get_route(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
 pub fn post_route(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !c.local {
         return crate::Reply::err(403, "Schedules can only be changed on this computer itself.");
+    }
+    // Wake Lightsmith for schedules (wake_task.rs): the setting is saved only once Windows has the task.
+    if let Some(on) = c.body.as_ref().and_then(|x| x.get("windowsTask")).map(|v| *v == true) {
+        let done = crate::wake_task::set(b.outside.as_ref(), &b.machine, on, &|p| p.is_file()).and_then(|()| {
+            crate::config::Settings::open(&b.home, &b.machine).save(&json!({ "scheduleTask": on })).map_err(|e| format!("Couldn't save that ({e})."))
+        });
+        if let Err(e) = done {
+            return crate::Reply::err(409, &e);
+        }
+        crate::logbook::log(&b.cfg(), "hands", &format!("Windows task \"{}\" {} (your click)", crate::wake_task::NAME, if on { "added" } else { "removed" }));
+        return get_route(b, c);
     }
     match post(&b.cfg(), &b.machine, c.body.as_ref().unwrap_or(&Value::Null), js::now_ms()) {
         Ok(v) => crate::Reply::ok(v),

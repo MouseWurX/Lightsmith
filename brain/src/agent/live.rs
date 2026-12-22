@@ -426,6 +426,13 @@ pub trait Beside: Send + Sync {
     fn pause(&self);
 }
 
+/// Keep order on Discord as the chat's discord_mod tool sees it (discord-mod.js modTool).
+pub trait KeepOrder: Send + Sync {
+    /// The card an action needs first, always shown whatever else is set; None when it needs none.
+    fn card(&self, args: &Value) -> Option<String>;
+    fn run(&self, args: &Value) -> String;
+}
+
 /// The model shop as the queue sees it (brain.shop): a job told to wait for its downloads starts once they are in.
 pub trait Downloads: Send + Sync {
     /// Each download on the list, (id, state).
@@ -740,7 +747,7 @@ fn load_queue_file(file: &Path, resume_on: bool, now: i64) -> Vec<Job> {
         let mut job = Job::from_saved(j);
         if j.get("guest").is_some_and(|g| js::truthy(Some(g))) && (job.state == "working" || job.state == "waiting") {
             job.state = "cancelled".into();
-            job.error = Some("Lightsmith was closed; the other device runs it again.".into());
+            job.error = Some(if crate::mesh_jobs::is_room_chat(&job.session) { "Lightsmith was closed before this finished." } else { "Lightsmith was closed; the other device runs it again." }.into());
         }
         // With another device when this computer was closed: Carry on or Try again runs it from here.
         for k in ["away", "awayHold", "awayAfter", "awayWaits"] {
@@ -869,6 +876,11 @@ fn target_job(queue: &[Job], session: &str, kind: stop_words::Kind) -> Option<St
 /// brain-queue.js PAUSED_LINE: what the job's chat says when Pause stops it partway.
 const PAUSED_LINE: &str = "Paused. It waits in Tasks; Resume carries on from the last finished step.";
 
+/// What a public room's request asks for (bots/discord.rs), by its words alone.
+pub(crate) fn kind_of(text: &str) -> &'static str {
+    guess_kind(text, false)
+}
+
 /// brain.js Brain.guessKind: what a message asks for, by its words.
 fn guess_kind(text: &str, has_pics: bool) -> &'static str {
     let t = text.to_lowercase();
@@ -975,6 +987,8 @@ struct Inner {
     /// Commands allowed here for today (Hands, Allow this here for today; brain-tool-runs.js todayOk): "cwd\ncommand"
     /// to the end of that day.
     today_ok: Mutex<HashMap<String, i64>>,
+    /// Keep order on Discord, for the discord_mod tool (bots/discord_mod.rs), where the app gives it.
+    keep_order: Mutex<Option<Arc<dyn KeepOrder>>>,
     /// The chat-page Hands switch (hands.js holdHands): each stop adds one, and a Hand card or command started before
     /// it ends (a card answers No, a command stops).
     hold_gen: std::sync::atomic::AtomicU64,
@@ -1004,7 +1018,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1198,6 +1212,11 @@ impl Desk {
     /// The routines the Routines Hand's tool lists and runs (the brain's own runner in the app; a fake in tests).
     pub fn set_routines(&self, door: Arc<dyn super::routines_hand::RoutinesDoor>) {
         *self.inner.routines.lock().unwrap() = Some(door);
+    }
+
+    /// Keep order on Discord, for the discord_mod tool.
+    pub fn set_keep_order(&self, k: Arc<dyn KeepOrder>) {
+        *self.inner.keep_order.lock().unwrap() = Some(k);
     }
 
     /// Borrow a brain: the devices that lend theirs (mesh_lend.rs BrainBorrow).
@@ -1444,6 +1463,16 @@ impl Desk {
         self.away_pass(&mut st);
         self.start_worker(&mut st);
         Reply::ok(json!({ "jobId": id, "turnId": id, "ahead": ahead }))
+    }
+
+    /// The jobs of one chat that wait or run, by id (the bots' /stop, and their limit of jobs at once).
+    pub fn jobs_of(&self, session: &str) -> Vec<String> {
+        self.inner.st.lock().unwrap().queue.iter().filter(|j| j.session == session && (j.waiting() || j.state == "working")).map(|j| j.id.clone()).collect()
+    }
+
+    /// Whether a job still waits or runs.
+    pub fn job_open(&self, id: &str) -> bool {
+        self.inner.st.lock().unwrap().queue.iter().any(|j| j.id == id && (j.waiting() || j.state == "working"))
     }
 
     /// The worker that runs the queue's jobs one at a time, when it isn't running already.
@@ -2090,6 +2119,10 @@ impl Desk {
                     // sessions.js waitsForGaming: in the Gaming session a job that needs the card waits in Tasks until
                     // the session changes (session_switched pumps again). With no Gaming brain, chat waits too, and
                     // says so once.
+                    // A public room's job never runs on a computer that is gaming (sessions.js: job.guest.public).
+                    if gaming(&cfg) && j.extra.get("guest").is_some_and(|g| g["public"] == true) {
+                        continue;
+                    }
                     if waits_for_gaming(&cfg, &j.kind, &j.effort) {
                         if j.kind == "chat" && no_gaming_brain(&cfg) && j.extra.get("gamingNoted").is_none() {
                             j.extra.insert("gamingNoted".into(), json!(true));
@@ -2438,14 +2471,15 @@ impl Desk {
         // What the engine really holds the brain with, when a reply said so; else the Size setting.
         let memory = live.stats.map(|(_, ctx)| ctx as usize).filter(|c| *c > 0).or(size.map(|c| c as usize)).unwrap_or(flow::LOW_CTX as usize);
         let fit = chats::Fit { keep, ctx: memory };
-        self.save(&file, &mut msgs, &fit, live.cut, &job.session);
+        let save = |msgs: &mut Vec<Value>, cut: usize| self.save(&file, msgs, &fit, cut, &job.session);
+        save(&mut msgs, live.cut);
         if let Some(id) = last_answer(&msgs).and_then(|i| msgs[i].get("id").cloned()) {
             emit(json!({ "type": "answer-id", "id": id }));
         }
         if let Some((used, ctx)) = live.stats {
             if let Some(i) = last_answer(&msgs) {
                 msgs[i]["fill"] = json!({ "used": used, "ctx": ctx });
-                self.save(&file, &mut msgs, &fit, 0, &job.session);
+                save(&mut msgs, 0);
             }
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
         }
@@ -2453,9 +2487,9 @@ impl Desk {
         if let Some(sp) = super::speed::turn(&live.speeds) {
             if let Some(i) = last_answer(&msgs) {
                 msgs[i]["speed"] = sp.clone();
-                self.save(&file, &mut msgs, &fit, 0, &job.session);
+                save(&mut msgs, 0);
             }
-            if let Some(env) = &live.env {
+            if let (Some(env), false) = (&live.env, guest) {
                 keep_speed_history(&env.cfg, &live.speeds, (s.now)());
             }
             emit(json!({ "type": "reply-speed", "speed": sp }));
@@ -5100,6 +5134,11 @@ impl Driver for Live<'_> {
     /// brain-tool-runs.js runTool: every save the tool makes is tied to this turn (Undo takes the whole turn back), and
     /// the window hears the turn changed something.
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran> {
+        let mut call = call.clone();
+        if let (Some(env), Some(a)) = (&self.env, call.pointer_mut("/function/arguments")) {
+            crate::mesh_jobs::trim_args(&env.cfg, a);
+        }
+        let call = &call;
         // mail-guard.js mailInChat: e-mail anywhere in the chat's tool results locks it.
         if !self.mail_read && msgs.iter().any(|m| m["role"] == "tool" && m["content"].as_str().is_some_and(super::mail_safe::holds_mail)) {
             self.mail_read = true;
@@ -5541,6 +5580,9 @@ impl Live<'_> {
         // Organize email: every change shows its card (alwaysAsk); the sort plan is a card of its own (ownCard).
         let email_change = name == "manage_email" && args.get("action").and_then(Value::as_str) != Some("sort");
         let email_sort = name == "manage_email" && !email_change;
+        // Keep order on Discord (discord-mod.js modTool): a kick, a ban or deleting a flagged message always asks.
+        let keep_order = if name == "discord_mod" { self.desk.inner.keep_order.lock().unwrap().clone() } else { None };
+        let mod_card = keep_order.as_ref().and_then(|k| k.card(&args));
         let mail_way = matches!(name.as_str(), "read_email" | "manage_email").then(|| self.mail(&env));
         let email_on = super::self_help::tool_on(&env.cfg, "email");
         let tidy_on = email_on && super::self_help::tool_on(&env.cfg, "emailTidy");
@@ -5583,9 +5625,11 @@ impl Live<'_> {
         let mut office_plan: Option<super::office_hand::Plan> = None;
         let after_outside = self.outside_read;
         let mut extra = Value::Null;
-        if checked || email_change || (mail_card && !email_sort) || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
+        if checked || email_change || mod_card.is_some() || (mail_card && !email_sort) || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let found = if email_change {
                 super::mail_manage::check(mail_way.as_ref().unwrap(), &args, tidy_on).map(|t| t.map(|text| file_tools::Need { text, diff: None }))
+            } else if let Some(text) = &mod_card {
+                Ok(Some(file_tools::Need { text: text.clone(), diff: None }))
             } else if !checked {
                 Ok(None)
             } else if mcp_hand {
@@ -5683,7 +5727,7 @@ impl Live<'_> {
             }
             // A card nothing skips: mail changes, anything in a chat that holds e-mail, and a web service call that sends
             // or changes something (it can cost money).
-            let always = mail_card || email_change || name == "call_api";
+            let always = mail_card || email_change || name == "call_api" || mod_card.is_some();
             let group: Option<String> = match name.as_str() {
                 "schedule_job" | "change_schedule" => Some("schedules".to_string()),
                 "mcp_use" => super::mcp_hand::approval_group(&env.cfg, &args),
@@ -5784,6 +5828,7 @@ impl Live<'_> {
         let ran = match name.as_str() {
             "read_file" if read_again => Ok(READ_AGAIN.to_string()),
             "ask_user" => self.ask_user(&args, &who),
+            "discord_mod" if keep_order.is_some() => Ok(keep_order.as_ref().expect("keep order").run(&args).replace("{{USER}}", &who)),
             "ask_together" => self.ask_together(&env, &args)?,
             "show_plan" => Ok(self.show_plan_tool(&env, &args)?),
             "show_made" => {

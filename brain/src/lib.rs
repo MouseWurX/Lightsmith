@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod app;
 pub mod mesh;
+pub mod bots;
 pub mod mesh_pair;
 pub mod mesh_jobs;
 pub mod mesh_lend;
@@ -172,10 +173,12 @@ pub mod people;
 pub mod runner;
 pub mod no_data_out;
 pub mod wave;
+pub mod email_send;
 pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod wake_task;
 pub mod wifi_tune;
 pub mod window_routes;
 pub mod status;
@@ -406,6 +409,8 @@ pub struct Brain {
     pub cards: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<mesh_card::Cards>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
+    /// The Telegram and Discord bots (bots/), shared by every twin.
+    pub bots: std::sync::Arc<bots::Bots>,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
     /// Lab tools reach only the Lab routes of these groups (agent/lab_tools.rs).
     pub groups: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -418,13 +423,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), mail: agent::mail_read::real_connect(), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), bots: Default::default(), door: Default::default(), mesh: Default::default(), cards: Default::default(), net_links: Default::default(), pairing: Default::default(), lenders: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -564,11 +569,15 @@ impl Brain {
         if on("harness") {
             harness_routes::start(self);
         }
+        if on("rooms-live") {
+            bots::start(self);
+        }
     }
 
     /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
     pub fn stop(&self) {
         self.loops.stop();
+        bots::stop(self);
         if self.groups.lock().unwrap().iter().any(|g| g == "harness") {
             harness_routes::end(self);
         }
@@ -578,7 +587,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -713,6 +722,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
     // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
     Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
+    Route { group: "hands", method: "POST", path: "/api/hands/pwned", handle: hands_routes::post_pwned },
     Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
     Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
     // The Hands page's other clicks (hands_routes.rs, from hands-routes.js): settings (the folders ticked for chat),
@@ -1081,9 +1091,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "shell", method: "POST", path: "/api/coding-agents", handle: shell::coding_agents::route },
     Route { group: "shell", method: "POST", path: "/api/coding-agents/*", handle: shell::coding_agents::route },
     // The rooms (rooms.rs), cut-over: the Telegram bridge and the coding agents are Node's memory, made at start.
-    Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: rooms::get_telegram },
+    Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: bots::routes::get_telegram },
+    Route { group: "rooms-live", method: "POST", path: "/api/telegram", handle: bots::routes::post_telegram },
+    Route { group: "rooms-live", method: "GET", path: "/api/discord", handle: bots::routes::get_discord },
+    Route { group: "rooms-live", method: "POST", path: "/api/discord", handle: bots::routes::post_discord },
+    Route { group: "rooms-live", method: "GET", path: "/api/rooms/discord", handle: bots::routes::get_room },
+    Route { group: "rooms-live", method: "POST", path: "/api/rooms/discord", handle: bots::routes::post_room },
     Route { group: "rooms-live", method: "GET", path: "/api/coding-agents", handle: rooms::get_coding_agents },
     Route { group: "rooms", method: "GET", path: "/api/email-account", handle: rooms::get_email_account },
+    Route { group: "rooms", method: "POST", path: "/api/email-account", handle: rooms::post_email_account },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
