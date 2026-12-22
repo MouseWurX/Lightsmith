@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod app;
 pub mod mesh;
+pub mod mesh_pair;
 pub mod brains;
 pub mod catalog;
 pub mod catalog_pages;
@@ -194,6 +195,8 @@ pub struct Call {
     pub hook_key: String,
     /// The x-file-name header: the name of a file sent as the body (Bring in chats), "" when none.
     pub file_name: String,
+    /// The caller's address (req.socket.remoteAddress), "" when not known. Mesh pairing checks it.
+    pub peer: String,
 }
 
 impl Call {
@@ -318,6 +321,8 @@ pub struct Brain {
     pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
     /// bob-core's door for phones and paired devices (phone.rs Door), once bob-core has set it.
     pub door: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<dyn phone::Door>>>,
+    /// Mesh pairing's cards and the pairings this computer started (mesh_pair.rs), shared by every twin.
+    pub pairing: std::sync::Arc<mesh_pair::Pairing>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
@@ -332,13 +337,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), pairing: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default(), pairing: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -455,7 +460,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone(), pairing: self.pairing.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -1029,7 +1034,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
     Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
     Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
-    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh::get_pair },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh_pair::get_pair },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/pair", handle: mesh_pair::post_pair },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/find", handle: mesh_pair::get_find },
+    Route { group: "mesh", method: "POST", path: "/api/bob-net/answer", handle: mesh_pair::post_answer },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/tailnet", handle: mesh_pair::get_tailnet },
+    Route { group: "mesh", method: "GET", path: "/api/pair/hello", handle: mesh_pair::get_hello },
+    Route { group: "mesh", method: "POST", path: "/api/pair/ask", handle: mesh_pair::post_ask },
+    Route { group: "mesh", method: "POST", path: "/api/pair/status", handle: mesh_pair::post_status },
+    Route { group: "mesh", method: "POST", path: "/api/pair/finish", handle: mesh_pair::post_finish },
     Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh::get_lend_powers },
     // Slice 9: chat and memory writes (chat_memory/, its own module).
     Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },

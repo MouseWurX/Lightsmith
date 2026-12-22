@@ -68,6 +68,9 @@ rquickjs = { version = "0.15", features = ["loader"] }
 # IVs, which must come from the operating system as Node's crypto.randomBytes does. Already in the workspace's lock file
 # (ring uses it); no other features.
 getrandom = "0.2"
+# Mesh pairing's one-time keys (X25519) and HKDF (mesh_pair.rs), as Bob's sealed pairing makes them. Already built
+# for rustls above, so nothing new is downloaded.
+ring = "0.17"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

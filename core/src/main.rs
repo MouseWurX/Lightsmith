@@ -281,7 +281,7 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     return Ok(routes::events(&ctx, &req, local));
                 }
                 if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                    return Ok(routes::rust_answer(&ctx, r, req, local).await);
+                    return Ok(routes::rust_answer(&ctx, r, req, local, door.as_ref().map(|(_, p)| *p)).await);
                 }
                 match (&link, local) {
                     (Some(l), true) => Ok(l.forward(req).await),

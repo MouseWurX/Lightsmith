@@ -740,6 +740,98 @@ fn view_reply(cfg: &Value, raw: &Value, bx: &LockedBox, home: &dyn Fn() -> Vec<H
 }
 
 /// GET /api/share-brains: Bob-Net's settings (never a passcode), each device's last hello and the introductions made.
+/// The settings with `share` as config.json holds it (for Mesh pairing).
+pub(crate) fn cfg_with_saved_share(b: &Brain) -> Value {
+    with_saved_share(b, &raw_config(b))
+}
+
+/// A share change as Settings makes it (cleanSharePatch, then saveShare), without the page's view: pairing's addBob.
+pub(crate) fn save_share_patch(b: &Brain, patch: &Value) -> Result<Value, String> {
+    let raw = raw_config(b);
+    let cfg = with_saved_share(b, &raw);
+    let cur = get(&raw, "share").cloned().unwrap_or(Value::Null);
+    let home = || home_ips(b);
+    let share = clean_share_patch(&cfg, &cur, patch, &home)?;
+    let out = with_share(&raw, &share, lock_secrets(&cfg), &b.locked_box())?;
+    write_config(&b.home.config_file, &out).map_err(|e| format!("config.json couldn't be saved ({e})."))?;
+    Ok(share)
+}
+
+/// Pairing's group(): a paired device's home-network address saved beside its entry, so it works without Tailscale.
+pub(crate) fn save_bob_home(b: &Brain, address: &str, home: &str) -> Result<(), String> {
+    let raw = raw_config(b);
+    let mut share = get(&raw, "share").cloned().unwrap_or(Value::Null);
+    let Some(e) = share.pointer_mut("/borrow/bobs").and_then(Value::as_array_mut).and_then(|l| l.iter_mut().find(|x| string(get(x, "address")) == address)) else {
+        return Err("not on the list".into());
+    };
+    e["home"] = json!(home);
+    let cfg = with_saved_share(b, &raw);
+    let out = with_share(&raw, &share, lock_secrets(&cfg), &b.locked_box())?;
+    write_config(&b.home.config_file, &out).map_err(|e| e.to_string())
+}
+
+/// scut-seal.js KEYS_FILE and MAX_KEYS: the link keys for sealed packets, one per paired device.
+pub const LINK_KEYS: &str = "bob-net-link-keys.json";
+const MAX_LINK_KEYS: usize = 64;
+
+/// scut-seal.js keyName: whose key it is, the other device's address without the port.
+pub fn link_key_name(address: &str) -> String {
+    let a = address.strip_prefix("::ffff:").unwrap_or(address);
+    let a = match a.rsplit_once(':') {
+        Some((h, p)) if !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()) => h,
+        _ => a,
+    };
+    js::slice(&a.to_lowercase(), 120)
+}
+
+fn link_key_ok(k: &str) -> bool {
+    k.len() == 64 && k.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+/// scut-seal.js readAll: every link key kept, opened.
+pub fn link_keys(data_dir: &Path, bx: &LockedBox) -> Map<String, Value> {
+    let raw = js::read_json(&data_dir.join(LINK_KEYS)).filter(Value::is_object).unwrap_or_else(|| json!({}));
+    let open = secret_box::open_copy(&raw, bx, true);
+    open.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, v)| !k.is_empty() && link_key_ok(&string(Some(v)))).collect()
+}
+
+/// scut-seal.js keyId: a link key's public name (the first 8 bytes of its SHA-256, in hex).
+pub fn link_key_id(key: &str) -> String {
+    if !link_key_ok(key) {
+        return String::new();
+    }
+    crate::hash::sha256_hex(&crate::crypto::hex_decode(key))[..16].to_string()
+}
+
+/// scut-seal.js saveLinkKey: the pair's key kept under the other device's address; one it replaces stays under its
+/// own id until 64 keys push the oldest out. Sealed with the locked box while Locked secrets is on.
+pub fn save_link_key(b: &Brain, address: &str, key: &str) -> bool {
+    let name = link_key_name(address);
+    if name.is_empty() || !link_key_ok(key) {
+        return false;
+    }
+    let bx = b.locked_box();
+    let data = &b.home.data_dir;
+    let mut all = link_keys(data, &bx);
+    if let Some(was) = all.shift_remove(&name).map(|v| string(Some(&v))) {
+        if link_key_ok(&was) && was != key {
+            all.insert(format!("{name}#{}", link_key_id(&was)), json!(was));
+        }
+    }
+    all.insert(name, json!(key));
+    while all.len() > MAX_LINK_KEYS {
+        let Some(first) = all.keys().next().cloned() else { break };
+        all.shift_remove(&first);
+    }
+    let mut out = Value::Object(all);
+    if lock_secrets(&b.cfg()) {
+        if !bx.ready() || !secret_box::seal_all(&mut out, &bx, 0) {
+            return false;
+        }
+    }
+    crate::saving::save_json(&data.join(LINK_KEYS), &out, 1).is_ok()
+}
+
 pub fn get_share(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here("Sharing brains can only be changed on this replicant matrix itself.");
@@ -848,14 +940,6 @@ pub fn get_carry_out(b: &Brain, c: &Call) -> Reply {
         })
         .collect();
     Reply::ok(json!({ "bobs": bobs, "carryIn": is_true(get(&cfg, "carryIn")) }))
-}
-
-/// GET /api/bob-net/pair: the pairings this computer started. None yet: pairing talks to the other device.
-pub fn get_pair(_: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_here("Pairing can only be done on this replicant matrix itself.");
-    }
-    Reply::ok(json!({ "pairing": {} }))
 }
 
 /// GET /api/lend/powers: what the model this computer's GPU helps run has switched on over there. Nothing while no

@@ -148,7 +148,8 @@ impl Drop for SseBody {
 /// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
 /// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
 /// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool) -> Response<Body> {
+/// `peer`: the caller's address when it came through the door (Mesh pairing checks it), None from this computer.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool, peer: Option<std::net::IpAddr>) -> Response<Body> {
     if local && !host_ok(ctx, &req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
@@ -175,6 +176,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
     call.local = local;
+    call.peer = peer.map(|p| p.to_string()).unwrap_or_default();
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.file_name = req.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
