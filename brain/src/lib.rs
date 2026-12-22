@@ -11,6 +11,7 @@ pub mod agent;
 pub mod app;
 pub mod mesh;
 pub mod mesh_pair;
+pub mod mesh_seal;
 pub mod brains;
 pub mod catalog;
 pub mod catalog_pages;
@@ -195,8 +196,11 @@ pub struct Call {
     pub hook_key: String,
     /// The x-file-name header: the name of a file sent as the body (Bring in chats), "" when none.
     pub file_name: String,
-    /// The caller's address (req.socket.remoteAddress), "" when not known. Mesh pairing checks it.
-    pub peer: String,
+    /// The caller's own address, without the port (Node's req.socket.remoteAddress; an IPv4 one never as ::ffff:...).
+    /// "" for a call made inside this program.
+    pub from: String,
+    /// The address of this computer the call came in on, without the port (Node's req.socket.localAddress).
+    pub at: String,
 }
 
 impl Call {
@@ -231,6 +235,37 @@ pub struct Raw {
     pub headers: Vec<(String, String)>,
 }
 
+/// Takes one piece of a streamed answer; false once the caller has gone, and the writer should stop.
+pub type Write<'a> = &'a mut dyn FnMut(Vec<u8>) -> bool;
+type Writer = Box<dyn FnOnce(Write) + Send>;
+
+/// An answer written piece by piece (Server-Sent Events, lines of JSON) for as long as its writer runs. The front door
+/// (bob-core) runs the writer once, on a thread of its own; the answer ends when it returns.
+#[derive(Clone)]
+pub struct Stream(std::sync::Arc<std::sync::Mutex<Option<Writer>>>);
+
+impl Stream {
+    /// Runs the writer here, until it returns. Nothing the second time.
+    pub fn run(&self, write: Write) {
+        let w = self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(w) = w {
+            w(write);
+        }
+    }
+}
+
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Stream")
+    }
+}
+
+impl PartialEq for Stream {
+    fn eq(&self, o: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
 /// An answer: Node's send(res, status, body) with JSON, or, when `raw` is set, the bytes it holds instead of `body`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
@@ -238,12 +273,14 @@ pub struct Reply {
     pub body: Value,
     /// Set for an answer that isn't JSON; `body` is then null and unused.
     pub raw: Option<Box<Raw>>,
+    /// Set for an answer sent as it is made: `raw` then holds its type and headers, and no bytes.
+    pub stream: Option<Stream>,
 }
 
 impl Reply {
     /// A JSON answer with any status.
     pub fn json(status: u16, body: Value) -> Self {
-        Reply { status, body, raw: None }
+        Reply { status, body, raw: None, stream: None }
     }
     pub fn ok(body: Value) -> Self {
         Reply::json(200, body)
@@ -254,12 +291,25 @@ impl Reply {
     /// Node's send(res, status, bytes, type): the bytes as they are, with send()'s own two headers.
     pub fn bytes(status: u16, content_type: &str, bytes: Vec<u8>) -> Self {
         let headers = vec![("cache-control".into(), "no-store".into()), ("x-content-type-options".into(), "nosniff".into())];
-        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })) }
+        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })), stream: None }
     }
     /// An answer written with its own writeHead: exactly these headers besides Content-Type.
     pub fn bytes_with_head(status: u16, content_type: &str, bytes: Vec<u8>, headers: &[(&str, &str)]) -> Self {
         let headers = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })) }
+        Reply { status, body: Value::Null, raw: Some(Box::new(Raw { bytes, content_type: content_type.into(), headers })), stream: None }
+    }
+    /// A 200 sent piece by piece ("text/event-stream" for events, "application/x-ndjson" for lines of JSON), never
+    /// stored on the way.
+    pub fn stream(content_type: &str, write: impl FnOnce(Write) + Send + 'static) -> Self {
+        Reply::stream_with_head(200, content_type, &[("cache-control", "no-store"), ("connection", "keep-alive")], write)
+    }
+    /// An answer sent piece by piece, with exactly these headers besides Content-Type (give Content-Length when the
+    /// size is known). `write` runs on a thread of its own; each piece waits while the caller is slow to take the ones
+    /// before it, and gives false once the caller has gone.
+    pub fn stream_with_head(status: u16, content_type: &str, headers: &[(&str, &str)], write: impl FnOnce(Write) + Send + 'static) -> Self {
+        let mut r = Reply::bytes_with_head(status, content_type, Vec::new(), headers);
+        r.stream = Some(Stream(std::sync::Arc::new(std::sync::Mutex::new(Some(Box::new(write))))));
+        r
     }
     /// The same answer with one more header, or one of send()'s own replaced (Node's `extra`, laid over them).
     pub fn header(mut self, name: &str, value: &str) -> Self {
@@ -484,6 +534,13 @@ impl Brain {
 }
 
 pub type Handler = fn(&Brain, &Call) -> Reply;
+
+/// Whether a path's handler may wait on another device, a program starting or an answer from this same computer. The
+/// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
+/// one at a time.
+pub fn may_wait(path: &str) -> bool {
+    ["/api/lend/", "/api/guest/", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+}
 
 /// One row of the brain's route table.
 pub struct Route {

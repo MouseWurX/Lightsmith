@@ -342,6 +342,16 @@ pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value
     crate::saving::save_json(&data_dir.join("keys.json"), &out, 1).map_err(|e| KeyNotSaved::Io(e.to_string()))
 }
 
+/// secret-box.js writeSecretJson(cfg, file, value, 1, { all: true }): `v` written with every text in it locked. A box
+/// that can't be opened refuses while a text would be left plain. `lock_on`: Locked secrets (on by default).
+pub fn write_all_locked(file: &Path, lock_on: bool, b: &LockedBox, v: &Value) -> Result<(), String> {
+    let mut out = v.clone();
+    if lock_on && !(b.ready() && seal_all(&mut out, b, 0)) && any_plain(&out, 0) {
+        return Err(format!("Locked secrets can't be opened ({}).", keeper_label(&b.how)));
+    }
+    crate::saving::save_json(file, &out, 1).map_err(|e| e.to_string())
+}
+
 /// secret-box.js openCopy: a copy with every secret opened (`all`: every string, as for an app's environment).
 pub fn open_copy(v: &Value, b: &LockedBox, all: bool) -> Value {
     fn walk(v: &mut Value, b: &LockedBox, all: bool, depth: usize) {

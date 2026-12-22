@@ -770,68 +770,6 @@ pub(crate) fn save_bob_home(b: &Brain, address: &str, home: &str) -> Result<(), 
     write_config(&b.home.config_file, &out).map_err(|e| e.to_string())
 }
 
-/// scut-seal.js KEYS_FILE and MAX_KEYS: the link keys for sealed packets, one per paired device.
-pub const LINK_KEYS: &str = "bob-net-link-keys.json";
-const MAX_LINK_KEYS: usize = 64;
-
-/// scut-seal.js keyName: whose key it is, the other device's address without the port.
-pub fn link_key_name(address: &str) -> String {
-    let a = address.strip_prefix("::ffff:").unwrap_or(address);
-    let a = match a.rsplit_once(':') {
-        Some((h, p)) if !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()) => h,
-        _ => a,
-    };
-    js::slice(&a.to_lowercase(), 120)
-}
-
-fn link_key_ok(k: &str) -> bool {
-    k.len() == 64 && k.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-}
-
-/// scut-seal.js readAll: every link key kept, opened.
-pub fn link_keys(data_dir: &Path, bx: &LockedBox) -> Map<String, Value> {
-    let raw = js::read_json(&data_dir.join(LINK_KEYS)).filter(Value::is_object).unwrap_or_else(|| json!({}));
-    let open = secret_box::open_copy(&raw, bx, true);
-    open.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, v)| !k.is_empty() && link_key_ok(&string(Some(v)))).collect()
-}
-
-/// scut-seal.js keyId: a link key's public name (the first 8 bytes of its SHA-256, in hex).
-pub fn link_key_id(key: &str) -> String {
-    if !link_key_ok(key) {
-        return String::new();
-    }
-    crate::hash::sha256_hex(&crate::crypto::hex_decode(key))[..16].to_string()
-}
-
-/// scut-seal.js saveLinkKey: the pair's key kept under the other device's address; one it replaces stays under its
-/// own id until 64 keys push the oldest out. Sealed with the locked box while Locked secrets is on.
-pub fn save_link_key(b: &Brain, address: &str, key: &str) -> bool {
-    let name = link_key_name(address);
-    if name.is_empty() || !link_key_ok(key) {
-        return false;
-    }
-    let bx = b.locked_box();
-    let data = &b.home.data_dir;
-    let mut all = link_keys(data, &bx);
-    if let Some(was) = all.shift_remove(&name).map(|v| string(Some(&v))) {
-        if link_key_ok(&was) && was != key {
-            all.insert(format!("{name}#{}", link_key_id(&was)), json!(was));
-        }
-    }
-    all.insert(name, json!(key));
-    while all.len() > MAX_LINK_KEYS {
-        let Some(first) = all.keys().next().cloned() else { break };
-        all.shift_remove(&first);
-    }
-    let mut out = Value::Object(all);
-    if lock_secrets(&b.cfg()) {
-        if !bx.ready() || !secret_box::seal_all(&mut out, &bx, 0) {
-            return false;
-        }
-    }
-    crate::saving::save_json(&data.join(LINK_KEYS), &out, 1).is_ok()
-}
-
 pub fn get_share(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here("Sharing brains can only be changed on this replicant matrix itself.");

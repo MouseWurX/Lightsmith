@@ -84,22 +84,10 @@ pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> R
     }
     let brain = ctx.brain.as_ref().expect("events_route checked");
     let (first, rx) = brain.desk().events();
-    let pipe = std::sync::Arc::new(std::sync::Mutex::new(Pipe::default()));
+    let pipe = std::sync::Arc::<Line>::default();
     let writer = pipe.clone();
     std::thread::spawn(move || {
-        let mut write = |frame: String| {
-            let mut p = writer.lock().unwrap();
-            if p.gone {
-                return false;
-            }
-            if !frame.is_empty() {
-                p.frames.push_back(Bytes::from(frame));
-                if let Some(w) = p.waker.take() {
-                    w.wake();
-                }
-            }
-            true
-        };
+        let mut write = |frame: String| push(&writer, frame.into_bytes());
         lightsmith_brain::agent::live::pump_events(first, rx, std::time::Duration::from_secs(20), &mut write);
     });
     Response::builder()
@@ -111,25 +99,78 @@ pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -> R
         .expect("fixed headers")
 }
 
+/// How much a streamed answer holds for a slow caller before its writer waits.
+const PIPE_FULL: usize = 4 << 20;
+
+/// One piece handed to a streamed answer, waiting while the caller is slow to take what is queued; false once the
+/// caller has gone.
+fn push(line: &Line, piece: Vec<u8>) -> bool {
+    let mut p = line.pipe.lock().unwrap();
+    while !p.gone && p.waiting > PIPE_FULL {
+        p = line.room.wait(p).unwrap();
+    }
+    if p.gone {
+        return false;
+    }
+    if !piece.is_empty() {
+        p.waiting += piece.len();
+        p.frames.push_back(Bytes::from(piece));
+        if let Some(w) = p.waker.take() {
+            w.wake();
+        }
+    }
+    true
+}
+
+/// Marks a streamed answer finished however its writer ends (a panic too), so the caller never waits on a dead one.
+struct Ends(std::sync::Arc<Line>);
+
+impl Drop for Ends {
+    fn drop(&mut self) {
+        let mut p = self.0.pipe.lock().unwrap_or_else(|e| e.into_inner());
+        p.ended = true;
+        if let Some(w) = p.waker.take() {
+            w.wake();
+        }
+    }
+}
+
+/// The queue between a streamed answer's writer and its connection.
+#[derive(Default)]
+struct Line {
+    pipe: std::sync::Mutex<Pipe>,
+    /// The connection took a piece, or went.
+    room: std::sync::Condvar,
+}
+
 /// The frames waiting to go out on one events connection.
 #[derive(Default)]
 struct Pipe {
     frames: std::collections::VecDeque<Bytes>,
+    /// Their size together.
+    waiting: usize,
     waker: Option<std::task::Waker>,
     /// The window went (hyper dropped the body).
     gone: bool,
+    /// The writer finished (a streamed answer; the events never do).
+    ended: bool,
 }
 
-/// An events body that never ends by itself.
-struct SseBody(std::sync::Arc<std::sync::Mutex<Pipe>>);
+/// A body sent as it is made: it ends when its writer does, and the events never do.
+struct SseBody(std::sync::Arc<Line>);
 
 impl hyper::body::Body for SseBody {
     type Data = Bytes;
     type Error = std::convert::Infallible;
     fn poll_frame(self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Result<hyper::body::Frame<Bytes>, Self::Error>>> {
-        let mut p = self.0.lock().unwrap();
+        let mut p = self.0.pipe.lock().unwrap();
         match p.frames.pop_front() {
-            Some(b) => std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(b)))),
+            Some(b) => {
+                p.waiting -= b.len();
+                self.0.room.notify_all();
+                std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(b))))
+            }
+            None if p.ended => std::task::Poll::Ready(None),
             None => {
                 p.waker = Some(cx.waker().clone());
                 std::task::Poll::Pending
@@ -140,7 +181,8 @@ impl hyper::body::Body for SseBody {
 
 impl Drop for SseBody {
     fn drop(&mut self) {
-        self.0.lock().unwrap().gone = true;
+        self.0.pipe.lock().unwrap().gone = true;
+        self.0.room.notify_all();
     }
 }
 
@@ -148,8 +190,8 @@ impl Drop for SseBody {
 /// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
 /// `local`: from this computer (its Host checked here); a request through the door (door.rs checked its Host, address
 /// and passcode cookie) is not local, so routes that change this computer's settings refuse it.
-/// `peer`: the caller's address when it came through the door (Mesh pairing checks it), None from this computer.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool, peer: Option<std::net::IpAddr>) -> Response<Body> {
+/// `ends`: the caller's address and the one of this computer it came in on.
+pub async fn rust_answer(ctx: &std::sync::Arc<Ctx>, r: &'static lightsmith_brain::Route, req: Request<hyper::body::Incoming>, local: bool, ends: (std::net::IpAddr, std::net::IpAddr)) -> Response<Body> {
     if local && !host_ok(ctx, &req) {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
     }
@@ -176,7 +218,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
     call.local = local;
-    call.peer = peer.map(|p| p.to_string()).unwrap_or_default();
+    (call.from, call.at) = (ends.0.to_canonical().to_string(), ends.1.to_canonical().to_string());
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.file_name = req.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
@@ -191,8 +233,12 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     }
     let brain = ctx.brain.as_ref().expect("rust_route checked");
     brain.activity(&call.method, &call.path);
-    let reply = (r.handle)(brain, &call);
-    answer(reply)
+    if lightsmith_brain::may_wait(&call.path) {
+        let c = ctx.clone();
+        let done = tokio::task::spawn_blocking(move || (r.handle)(c.brain.as_ref().expect("rust_route checked"), &call)).await;
+        return done.map(answer).unwrap_or_else(|_| json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "That stopped partway." })));
+    }
+    answer((r.handle)(brain, &call))
 }
 
 /// A handler's answer as it goes out: JSON with send()'s headers, or raw bytes with their own type and headers.
@@ -200,6 +246,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
 /// browser takes the same.
 pub fn answer(reply: lightsmith_brain::Reply) -> Response<Body> {
     let code = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let stream = reply.stream;
     let Some(raw) = reply.raw.map(|r| *r) else { return json(code, &reply.body) };
     let mut b = Response::builder().status(code).header(header::CONTENT_TYPE, raw.content_type.as_str());
     for (k, v) in &raw.headers {
@@ -208,7 +255,16 @@ pub fn answer(reply: lightsmith_brain::Reply) -> Response<Body> {
             _ => return json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })),
         }
     }
-    b.body(Full::new(Bytes::from(raw.bytes)).map_err(|never| match never {}).boxed()).unwrap_or_else(|_| json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })))
+    let body = match stream {
+        Some(st) => {
+            let pipe = std::sync::Arc::<Line>::default();
+            let ends = Ends(pipe.clone());
+            std::thread::spawn(move || st.run(&mut |piece| push(&ends.0, piece)));
+            SseBody(pipe).map_err(|never| match never {}).boxed()
+        }
+        None => Full::new(Bytes::from(raw.bytes)).map_err(|never| match never {}).boxed(),
+    };
+    b.body(body).unwrap_or_else(|_| json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })))
 }
 
 /// guard.js OK_TYPES: /^(application\/json|application\/octet-stream|audio\/[\w.+-]+|image\/[\w.+-]+)(\s*;.*)?$/i, on a
@@ -301,6 +357,46 @@ mod tests {
         assert_eq!(r.headers().get("content-disposition").unwrap(), "attachment; filename=\"x.csv\"");
         let r = answer(lightsmith_brain::Reply::err(404, "not found"));
         assert_eq!(r.headers().get("content-type").unwrap(), "application/json");
+    }
+
+    #[test]
+    fn a_streamed_answer_goes_out_in_pieces_and_ends_with_its_writer() {
+        let run = |r| tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(async { answer(r).into_body().collect().await }).unwrap().to_bytes();
+        let r = lightsmith_brain::Reply::stream("text/event-stream", |write| {
+            assert!(write(b"data: 1\n\n".to_vec()));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            assert!(write(b"data: 2\n\n".to_vec()));
+        });
+        assert_eq!(answer(r.clone()).headers().get("content-type").unwrap(), "text/event-stream");
+        let r = lightsmith_brain::Reply::stream("application/x-ndjson", |write| {
+            write(b"{}\n".to_vec());
+            write(b"[]\n".to_vec());
+        });
+        assert_eq!(&run(r)[..], b"{}\n[]\n");
+        // Other statuses and headers go out as given; a slow caller holds the writer back.
+        let sent = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n = sent.clone();
+        let r = answer(lightsmith_brain::Reply::stream_with_head(206, "application/octet-stream", &[("content-length", "20971520")], move |write| {
+            for _ in 0..20 {
+                write(vec![7; 1 << 20]);
+                n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        }));
+        assert_eq!((r.status(), r.headers().get("content-length").unwrap().to_str().unwrap()), (StatusCode::PARTIAL_CONTENT, "20971520"));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(sent.load(std::sync::atomic::Ordering::SeqCst) <= 6, "only a few MB wait for a slow caller");
+        let all = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(r.into_body().collect()).unwrap().to_bytes();
+        assert_eq!(all.len(), 20 << 20);
+        // The caller went: the writer is told, and stops.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let r = lightsmith_brain::Reply::stream("text/event-stream", move |write| {
+            while write(b": ping\n\n".to_vec()) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let _ = tx.send(());
+        });
+        drop(answer(r));
+        rx.recv_timeout(std::time::Duration::from_secs(10)).expect("the writer stopped");
     }
 
     #[test]

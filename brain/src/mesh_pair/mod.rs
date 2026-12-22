@@ -570,7 +570,7 @@ impl Pairing {
         a.handed = true;
         let cfg = h.cfg();
         let mine = if a.home { Self::home_mine(h, &cfg, &a.ip) } else { h.tailscale_ips().first().cloned().unwrap_or_default() };
-        let link = hex(&crate::vault::random_bytes(32));
+        let link = crate::mesh_seal::new_link_key();
         let kept = h.save_link_key(&a.ip, &link);
         let mut secret = json!({ "passcode": h.passcode() });
         if kept {
@@ -1043,7 +1043,7 @@ impl Here for BrainHere {
         mesh::save_bob_home(&self.0, address, home).is_ok()
     }
     fn save_link_key(&self, address: &str, key: &str) -> bool {
-        mesh::save_link_key(&self.0, address, key)
+        crate::mesh_seal::save_link_key(&self.0, address, key)
     }
 }
 
@@ -1086,19 +1086,19 @@ pub fn get_hello(b: &Brain, _c: &Call) -> Reply {
 
 /// POST /api/pair/ask.
 pub fn post_ask(b: &Brain, c: &Call) -> Reply {
-    let (st, v) = b.pairing.ask(here(b).as_ref(), &body(c), &c.peer);
+    let (st, v) = b.pairing.ask(here(b).as_ref(), &body(c), &c.from);
     Reply { status: st, ..Reply::ok(v) }
 }
 
 /// POST /api/pair/status.
 pub fn post_status(b: &Brain, c: &Call) -> Reply {
     let bd = body(c);
-    Reply::ok(b.pairing.status(here(b).as_ref(), &js::string_or_empty(get(&bd, "id")), &c.peer, get(&bd, "pub")))
+    Reply::ok(b.pairing.status(here(b).as_ref(), &js::string_or_empty(get(&bd, "id")), &c.from, get(&bd, "pub")))
 }
 
 /// POST /api/pair/finish.
 pub fn post_finish(b: &Brain, c: &Call) -> Reply {
-    Reply::ok(b.pairing.finish(here(b).as_ref(), &body(c), &c.peer))
+    Reply::ok(b.pairing.finish(here(b).as_ref(), &body(c), &c.from))
 }
 
 /// GET /api/bob-net/find: Find devices, with the door's state for the page.
