@@ -37,6 +37,7 @@ its own switch said.
 | Brain cube (`LIGHTSMITH_CUBE`) | quick/src/cube.rs | Stays off: costs about 9% of a core while writing, unmeasured on home computers. |
 | Routines added from a plugin start paused | Node's routine import (Bob's) | Turns on with the Rust brain cut-over; Node is Bob's and is not changed here. Routines that send email or post outside stay paused. |
 | TACCO callouts, voice commands, recording, anti-idle wiggle, auto run | pages/plugins/src/views/copilot.rs | Callouts: turn on (plugin PR). Voice (microphone), recording (writes files) and the two that press game keys for you stay off. |
+| TACCO Dashboard screen | pages/plugins/src/views/copilot/dash.rs | Stays off: picking a device sends the game readings off this computer (to your own device only), and it is unproven in our lab, as we have yet to test it on a Legion Go. |
 | Quick view and Terminal Bob | quick/, term/ | Separate programs you start yourself; nothing to switch. |
 
 ## Settings (Bob's, 223 off by default)

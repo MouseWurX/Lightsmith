@@ -4,11 +4,22 @@ The Lab page (`lightsmith-page-lab`): one tool per sub-item, listed in `src/tool
 picks, badges): `src/kit.rs`. Lab changes merge when they work and a person can use them easily (AGENTS.md). This map covers the parts that
 have been mapped so far; add your part when you change it.
 
+## The page (`src/lib.rs`)
+
+| What | Where |
+|---|---|
+| The tool list, drawn in the window's rail while the Lab is in front (main menu tucked into a strip) | src/lib.rs `LabPage::side_menu`, `in_rail` |
+| The front tool; the tool list beside it only when the rail didn't draw it this frame (main menu showing) | src/lib.rs `LabPage::show` |
+
+Tests: tests/page.rs `leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile`; pictures at 1280
+and 1024 px with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test shots -- --ignored`.
+
 ## Make a brain (Model builder, `src/tools/build.rs`)
 
 | What | Where | Brain routes |
 |---|---|---|
 | Job cards, the five-step wizard, plan, estimate, Start, build jobs list, Compare | src/tools/build.rs `Build` | /api/lab/plan, /estimate, /start, /stop, /use, /compare, /save |
+| Job cards' layout: one to three columns by width, text wrapped, a shared height per row | src/tools/build.rs `Build::jobs`, `job_columns` | |
 | Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
 | Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
 | Train word table job card (runs on a rented card: stock file, full weights; or on this machine: student, teacher, count text, teacher engine options for Bob-Net; lessons or traces with the teacher data switch) and the held-out compare | src/tools/build/wordtable.rs `Table` | POST /api/lab/wordtable/plan, /api/lab/wordtable, /api/lab/wordtable/compare |
@@ -17,7 +28,7 @@ have been mapped so far; add your part when you change it.
 | Save result panel | src/tools/build/save.rs | /api/lab/save |
 | Cutting in steps, REAP, Q2_K and Q2_0 for odd shapes, bits by part, methods not here yet (`NOT_YET`), the hand-off of a cut recipe to the Forge | src/tools/build/squeeze.rs | (in the recipe) |
 
-Tests: tests/make.rs (wizard), tests/wordtable.rs (Train word table), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
+Tests: tests/make.rs (wizard; `job_cards_stay_inside_the_page_at_1280_and_1024_px`), tests/wordtable.rs (Train word table), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
 
 ## Forge (`src/tools/forge.rs`, `src/tools/forge/*.rs`)

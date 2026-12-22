@@ -56,6 +56,12 @@ fn opts() -> Opts {
     o
 }
 
+/// Width of the navigation rail, and of the rail while a page's own menu (the Lab's tools) is in it: the main menu
+/// tucked into a strip of `STRIP`, then the page's menu.
+const RAIL: f32 = 208.0;
+const STRIP: f32 = 72.0;
+const RAIL_WITH_MENU: f32 = 308.0;
+
 struct App {
     pages: Vec<Box<dyn Page>>,
     front: usize,
@@ -82,6 +88,9 @@ struct App {
     events_tx: Sender<Value>,
     ctx: egui::Context,
     find: Find,
+    /// The tucked-away main menu was clicked: the rail shows the main pages even though the page in front has its own
+    /// menu. Cleared when a page is picked.
+    main_menu: bool,
     /// The brain asked for a restart: open again after closing.
     restart: bool,
     door: door::Door,
@@ -110,7 +119,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], reminders: vec![], mesh_files: Default::default(), busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false, door: door::Door::default() };
+            host, asks, questions: vec![], reminders: vec![], mesh_files: Default::default(), busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false, door: door::Door::default(), main_menu: false };
         if listen_now { app.listen(); }
         app
     }
@@ -268,6 +277,7 @@ impl App {
         }
         let Some(i) = self.pages.iter().position(|p| p.id() == item.page) else { return };
         self.front = i;
+        self.main_menu = false;
         if !item.key.is_empty() { self.pages[i].open_found(&item.key, &mut self.cx); }
     }
 
@@ -320,9 +330,13 @@ impl App {
         // Footer group (Plugins, Settings) and the brain's status pinned to the bottom, the main pages from the top.
         let foot: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Footer).collect();
         let main: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Main).collect();
-        Panel::bottom("rail-foot").resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
+        // A page with its own menu (the Lab) shows that menu here instead of the main pages. The main menu slides
+        // back to a strip at the left edge with the start of each name showing; a click anywhere on it brings the
+        // main menu back. The page in front stays as it is either way.
+        let own = self.pages[self.front].has_side_menu() && !self.main_menu;
+        Panel::bottom(if own { "rail-foot-menu" } else { "rail-foot" }).resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
-            for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            if !own { for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); } }
             if let Some(name) = self.door.entry() {
                 let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ICON + 2.0 * SPACE[1]), Sense::click());
                 if r.hovered() { ui.painter().rect_filled(rect, CornerRadius::same(RADIUS_CONTROL), t.surface2.gamma_multiply(0.6)); }
@@ -337,11 +351,48 @@ impl App {
             if let Some(why) = &self.trouble { ui.label(RichText::new(why).size(CAPTION).color(t.muted)); }
             if let Some(b) = &self.busy { ui.label(RichText::new(b).size(CAPTION).color(t.muted)); }
         });
+        let mut back = false;
+        if own {
+            Panel::left("rail-strip").resizable(false).exact_size(STRIP).frame(Frame::new()).show_inside(ui, |ui| {
+                let strip = ui.max_rect();
+                let r = ui.interact(strip, ui.id().with("strip"), Sense::click());
+                if r.hovered() { ui.painter().rect_filled(strip, CornerRadius::same(RADIUS_CONTROL), t.surface2.gamma_multiply(0.6)); }
+                let p = ui.painter_at(strip);
+                let row = ICON + 2.0 * SPACE[1];
+                // The main pages from the top and the footer pages from the bottom, where they sit in the full menu.
+                let foot_top = strip.bottom() - foot.len() as f32 * row;
+                let rows = main.iter().enumerate().map(|(n, &i)| (strip.top() + n as f32 * row, i))
+                    .chain(foot.iter().enumerate().map(|(n, &i)| (foot_top + n as f32 * row, i)));
+                for (top, i) in rows {
+                    let ic = egui::Rect::from_min_size(egui::pos2(strip.left() + SPACE[2], top + SPACE[1]), Vec2::splat(ICON));
+                    if let Some(img) = icon(ui.ctx(), self.pages[i].icon(), ICON, t.muted) { img.paint_at(ui, ic); }
+                    p.text(egui::pos2(ic.max.x + SPACE[2], top + row / 2.0), egui::Align2::LEFT_CENTER, self.pages[i].title(), egui::FontId::proportional(BODY), t.muted);
+                }
+                // The names fade out into the edge, so the strip reads as the menu tucked away, not cut off.
+                let fade = egui::Rect::from_min_max(egui::pos2(strip.right() - SPACE[4], strip.top()), strip.max);
+                let mut mesh = egui::Mesh::default();
+                let (clear, solid) = (t.surface.gamma_multiply(0.0), t.surface);
+                for (pos, c) in [(fade.left_top(), clear), (fade.right_top(), solid), (fade.right_bottom(), solid), (fade.left_bottom(), clear)] { mesh.colored_vertex(pos, c); }
+                mesh.add_triangle(0, 1, 2); mesh.add_triangle(0, 2, 3);
+                p.add(egui::Shape::mesh(mesh));
+                p.vline(strip.right() - 0.5, strip.y_range(), egui::Stroke::new(1.0_f32, t.border));
+                back = r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Main menu").clicked();
+            });
+        }
         CentralPanel::default().frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
-            for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            if own {
+                ui.add_space(SPACE[1]);
+                let front = self.front;
+                let r = ui.available_rect_before_wrap();
+                let r = egui::Rect::from_min_max(r.min + Vec2::new(SPACE[2], 0.0), r.max);
+                ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| self.pages[front].side_menu(ui, &mut self.cx));
+            } else {
+                for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            }
         });
-        if let Some(i) = pick { self.front = i; }
+        if back { self.main_menu = true; }
+        if let Some(i) = pick { self.front = i; self.main_menu = false; }
     }
 }
 
@@ -424,7 +475,9 @@ impl egui_software_backend::App for App {
         // that claims it, which is brought to the front.
         if let Some(i) = self.pages.iter().position(|p| p.full_window()) { self.front = i; }
         let full = self.pages[self.front].full_window();
-        if !full { Panel::left("rail").resizable(false).exact_size(208.0)
+        let own_menu = self.pages[self.front].has_side_menu() && !self.main_menu;
+        // Each layout has its own panel ids, so neither inherits the other's remembered size.
+        if !full { Panel::left(if own_menu { "rail-menu" } else { "rail" }).resizable(false).exact_size(if own_menu { RAIL_WITH_MENU } else { RAIL })
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
         let id = self.pages[self.front].id();
@@ -451,7 +504,7 @@ impl egui_software_backend::App for App {
         }
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
-            if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
+            if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; self.main_menu = false; }
         }
     }
 }
@@ -528,6 +581,13 @@ mod tests {
         assert_eq!(lightsmith_ui::find::rank(&items, "settings", 1)[0].kind, "Page");
     }
     #[test]
+    fn the_window_icon_decodes_to_a_square_picture() {
+        let i = window_icon().expect("app icon");
+        assert_eq!((i.width, i.height), (256, 256));
+        assert_eq!(i.rgba.len(), 256 * 256 * 4);
+    }
+
+    #[test]
     fn every_page_has_a_unique_id_and_a_known_icon() {
         let ps = pages();
         let mut ids: Vec<_> = ps.iter().map(|p| p.id()).collect();
@@ -539,12 +599,26 @@ mod tests {
     }
 }
 
+/// The app icon for the window's title bar and the taskbar. The same picture sits in the exe (build.rs) and the
+/// installer; all of them come from app/assets/lightsmith.svg.
+fn window_icon() -> Option<std::sync::Arc<egui::IconData>> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(include_bytes!("../assets/lightsmith-256.png").as_slice()));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
+    let mut r = dec.read_info().ok()?;
+    let mut buf = vec![0; r.output_buffer_size()?];
+    let info = r.next_frame(&mut buf).ok()?;
+    buf.truncate(info.buffer_size());
+    (info.color_type == png::ColorType::Rgba && info.bit_depth == png::BitDepth::Eight)
+        .then(|| std::sync::Arc::new(egui::IconData { rgba: buf, width: info.width, height: info.height }))
+}
+
 fn main() {
     let o = opts();
     let cfg = SoftwareBackendAppConfiguration::new()
         .inner_size(Some(egui::vec2(1180.0, 780.0)))
         .min_inner_size(Some(egui::vec2(720.0, 480.0)))
-        .title(Some("Lightsmith".to_string()));
+        .title(Some("Lightsmith".to_string()))
+        .icon(window_icon());
     if let Err(e) = egui_software_backend::run_app_with_software_backend(cfg, move |ctx| App::new(&ctx, &o)) {
         eprintln!("Lightsmith couldn't open a window: {:?}", e);
         std::process::exit(1);

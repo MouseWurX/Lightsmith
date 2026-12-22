@@ -84,3 +84,29 @@ fn no_models_offers_settings_models() {
     assert!(h.page.lab()["brains"].as_array().unwrap().is_empty());
     h.frame();
 }
+
+/// Leaving the Lab and coming back loses nothing: the same tool is open, and job updates that arrived while another
+/// page was in front are already in the Lab's view. The window keeps every page; it only stops drawing it.
+#[test]
+fn leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile() {
+    use lightsmith_shell::Page;
+    let mut h = Harness::new();
+    h.open("build");
+    h.frame_rail();
+    // Another page is in front: nothing draws the Lab, but brain events still reach it.
+    let mut v = lab_view();
+    v["runs"][0]["state"] = json!("running");
+    h.brain.on("GET", "/api/lab", v);
+    h.page.on_event(&json!({ "type": "lab-run", "id": "r1" }), &mut h.cx);
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while h.page.in_flight() > 0 && std::time::Instant::now() < end {
+        while let Ok(r) = h.rx.try_recv() { h.page.on_reply(r, &mut h.cx); }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(h.page.lab()["runs"][0]["state"], "running", "job updates arrive while the Lab is hidden");
+    // Back to the Lab, drawn in the rail again and then inline (main menu showing): still Model builder.
+    h.frame_rail();
+    assert_eq!(h.page.front(), "build");
+    h.frame();
+    assert_eq!(h.page.front(), "build");
+}

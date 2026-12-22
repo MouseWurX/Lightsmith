@@ -30,6 +30,8 @@ pub struct LabPage {
     lab_loading: bool,
     pending_reload: bool,
     pending_hand: Option<(&'static str, Value)>,
+    /// The window drew the tool list in its rail this frame (`side_menu`), so `show` leaves it out.
+    in_rail: bool,
 }
 
 impl Default for LabPage { fn default() -> Self { Self::new() } }
@@ -38,7 +40,7 @@ impl LabPage {
     pub fn new() -> Self { Self::with_tools(tools::all()) }
 
     pub fn with_tools(tools: Vec<Box<dyn Tool>>) -> Self {
-        LabPage { tools, front: 0, loaded: HashSet::new(), pending: HashSet::new(), lab: Value::Null, lab_error: String::new(), lab_loading: false, pending_reload: false, pending_hand: None }
+        LabPage { tools, front: 0, loaded: HashSet::new(), pending: HashSet::new(), lab: Value::Null, lab_error: String::new(), lab_loading: false, pending_reload: false, pending_hand: None, in_rail: false }
     }
 
     /// The tools in list order (for tests and the window's search).
@@ -133,6 +135,16 @@ impl Page for LabPage {
 
     fn start(&mut self, cx: &mut Ctx) { self.read_lab(cx); }
 
+    fn has_side_menu(&self) -> bool { true }
+
+    /// The tool list, in the window's rail in place of the main pages, so the tools get the full page width.
+    fn side_menu(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
+        self.in_rail = true;
+        let mut pick = None;
+        ScrollArea::vertical().id_salt("lab-list-rail").auto_shrink([false, false]).show(ui, |ui| { ui.spacing_mut().item_spacing.y = 2.0; pick = self.list(ui); });
+        if let Some(i) = pick { self.front = i; self.ensure_loaded(cx); }
+    }
+
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // Lab jobs report through the brain's event stream; any lab event may change the runs list.
         let kind = ev.get("type").and_then(Value::as_str).unwrap_or("");
@@ -166,13 +178,16 @@ impl Page for LabPage {
         self.ensure_loaded(cx);
         let t = widgets::theme(ui);
         let mut pick = None;
+        // The tool list sits in the window's rail (side_menu) when the window has room for it there; otherwise here.
+        let inline = !std::mem::take(&mut self.in_rail);
         ui.horizontal_top(|ui| {
-            // The sub-item list.
-            ui.allocate_ui_with_layout(egui::vec2(188.0, ui.available_height()), egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.set_width(188.0);
-                ScrollArea::vertical().id_salt("lab-list").show(ui, |ui| { ui.spacing_mut().item_spacing.y = 2.0; pick = self.list(ui); });
-            });
-            ui.add_space(SPACE[3]);
+            if inline {
+                ui.allocate_ui_with_layout(egui::vec2(188.0, ui.available_height()), egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.set_width(188.0);
+                    ScrollArea::vertical().id_salt("lab-list").show(ui, |ui| { ui.spacing_mut().item_spacing.y = 2.0; pick = self.list(ui); });
+                });
+                ui.add_space(SPACE[3]);
+            }
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(widgets::strong(self.tools[self.front].title(), TITLE).color(t.text));
