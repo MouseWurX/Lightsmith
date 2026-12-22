@@ -75,6 +75,8 @@ pub struct Run<'a> {
     pub voice: Option<Sender<super::callouts::Callout>>,
     /// The ship's speed now, for setting the speed limiter (None when not seated in a ship).
     pub speed: Option<std::sync::Arc<std::sync::Mutex<Option<f64>>>>,
+    /// The second-screen dashboard's board, kept up to date here so it moves while TACCO's page isn't drawn.
+    pub board: Option<std::sync::Arc<super::dash::Board>>,
     pub stop: &'a AtomicBool,
     pub tx: &'a Sender<Msg>,
     pub wake: &'a dyn Fn(),
@@ -85,7 +87,20 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
     let start = Instant::now();
     let mut retry = FIRST_RETRY;
     let mut recorder = Recorder::new(r.record_to.clone());
-    let link = |l: Link| { let ok = r.tx.send(Msg::Live(l)).is_ok(); (r.wake)(); ok };
+    let link = |l: Link| {
+        if let Some(b) = &r.board {
+            let (st, text) = match &l {
+                Link::Waiting(w) => ("warn", w.clone()),
+                Link::Connecting(_) => ("busy", "Connecting to the game".to_string()),
+                Link::Connected(_) => ("ok", "Reading the game".to_string()),
+                Link::Lost(w) => ("bad", w.clone()),
+            };
+            b.link(st, &text);
+        }
+        let ok = r.tx.send(Msg::Live(l)).is_ok();
+        (r.wake)();
+        ok
+    };
     loop {
         if r.stop.load(Ordering::Relaxed) {
             break;
@@ -129,6 +144,7 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
             }
             let now = engine.step(t, &state, r.speak.load(Ordering::Relaxed));
             if let Some(v) = &r.voice { for c in &now { let _ = v.send(c.clone()); } }
+            if let Some(b) = &r.board { b.update(t, &state, &now); }
             said.extend(now);
             recorder.take(t, &state);
             if !said.is_empty() || last_update.elapsed() >= UPDATE_EVERY {
@@ -241,7 +257,7 @@ mod tests {
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
         let stopper = std::thread::scope(|s| {
-            let h = s.spawn(|| run(Run { source: Source::Address(addr), passphrase: None, names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, speed: None, stop: &stop, tx: &tx, wake: &|| {} },
+            let h = s.spawn(|| run(Run { source: Source::Address(addr), passphrase: None, names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, speed: None, board: None, stop: &stop, tx: &tx, wake: &|| {} },
                 Callouts::new(rules, Settings { quiet_ms: 0, dedup_ms: 5_000 })));
             // The fake game closes after its frames; stop once it has been lost.
             let mut said = Vec::new();

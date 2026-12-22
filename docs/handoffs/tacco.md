@@ -212,6 +212,26 @@ Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on t
 - Next: GPS from the game files (owner's pick, Dec 21), using the knowledge thread's install probe
   (project files tacco/sc-install/probe-5.0.json). The owner checks TACCO and Game Macros in the app.
 
+## Second-screen dashboard (Dec 22, 2026)
+
+Owner's ask (Dec 21): TACCO shown on a second device such as the Legion Go, picked from the meshed devices when the
+gaming computer has no second monitor. Ideas from Spooner Systems (all rights reserved: ideas only, no code, design
+or data).
+
+- Code: `pages/plugins/src/views/copilot/dash.rs` (code map: pages/plugins/MAP.md). The live loop updates a `Board`
+  (`live::Run.board`), so the page moves while TACCO's page isn't drawn.
+- One setting, "Dashboard screen" (settings key `dashboard_screen`): Off (default), This computer's second monitor
+  (Edge `--app` window placed on the non-primary monitor, Windows only), each Tailscale device (from
+  `tailscale status --json`), or Any device on my home network.
+- Safety: listens on port 7841 (next nine if busy); refuses anything but loopback, the picked device's Tailscale
+  address, or (home choice) private and Tailscale addresses. Other computers type a 6-digit code once (5 wrong codes
+  pause pairing for a minute) and keep a random token cookie. Buttons send only the `command::ACTIONS` list through
+  `TriggerGameAction`, only on a tap; a reading never sends one.
+- Tested: 5 unit tests (access rules, board JSON, server routes and allowed actions, pairing pause, Tailscale parse);
+  Windows cross-compile. Not yet checked in the app, on a second monitor or on a Legion Go.
+- Next: owner tries it on the Legion Go; then plain HTTPS or a Mesh route if wanted (today plain HTTP, encrypted only
+  over Tailscale).
+
 ## Possible follow-ups
 
 - Events (downed), per-face shields once a ship with several faces is recorded, more ship names in page data.
