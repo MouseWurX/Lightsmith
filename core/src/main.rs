@@ -218,6 +218,7 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         let c = ctx.clone();
         w.at_end(move || {
             if let Some(b) = &c.brain {
+                b.stop_rentals();
                 b.stop_engines();
                 b.stop();
             }

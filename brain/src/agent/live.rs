@@ -464,6 +464,34 @@ struct Job {
     extra: Map<String, Value>,
 }
 
+/// A job's part in rented GPUs and services (brain-run-on.js job.rent, rentOk, rentAgain, ctx.rentOffered).
+#[derive(Debug, Clone, Default)]
+struct Rent {
+    /// Asked for with the chat page's switch or a pressed card, and approved on its own card.
+    want: bool,
+    ok: bool,
+    /// Runs again after its card was answered.
+    again: bool,
+    /// Another person's job never rents.
+    guest: bool,
+    /// The rental that waits for its card, and the one the replies come from now.
+    slot: Option<Value>,
+    on: Option<Value>,
+    offered: bool,
+    said: bool,
+    /// It couldn't answer, so the rest ran here.
+    fell: bool,
+    /// The chat's size at the start of this run.
+    tokens: usize,
+}
+
+impl Rent {
+    fn of(j: &Job) -> Rent {
+        let yes = |k: &str| j.extra.get(k) == Some(&Value::Bool(true));
+        Rent { want: yes("rent"), ok: yes("rentOk"), again: yes("rentAgain"), guest: j.extra.contains_key("guest"), ..Rent::default() }
+    }
+}
+
 /// The fields `Job::saved` writes; the rest of a loaded job's fields are kept in `extra`.
 const JOB_FIELDS: &[&str] = &["id", "sessionId", "text", "refs", "state", "at", "kind", "effort", "home", "startedAt", "steps", "doneAt", "error", "pausedFrom", "pausedAt", "resumeAt", "carryOn", "before", "cutStep", "pickUp", "resumed", "handoff", "again", "after"];
 
@@ -478,6 +506,7 @@ impl Job {
         let status = match self.state.as_str() {
             "waiting" => "queued",
             "working" if out.is_some() => "delegated",
+            "working" if ["rent", "rentOk"].iter().all(|k| self.extra.get(*k) == Some(&json!(true))) && self.extra.get("ranHere") != Some(&json!(true)) => "rented",
             "working" => "in progress",
             "done" => "completed",
             s => s,
@@ -862,6 +891,10 @@ struct Inner {
     no_mid_system: Mutex<std::collections::HashSet<String>>,
     /// brain.waking: a load for POST /api/wake is under way, so another doesn't start beside it.
     waking: std::sync::atomic::AtomicBool,
+    /// Rented GPUs and services (rental_run.rs): the Hire it cards, the machines running, the approval.
+    rentals: crate::rental_run::Rentals,
+    /// The keys the rented services use (rooms.rs rent_key); a desk without them uses the web tools' keys.
+    rent_keys: Mutex<Option<super::web::KeyFn>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -877,7 +910,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -989,6 +1022,78 @@ impl Desk {
     /// The keys for the backup search services.
     pub fn set_web_keys(&self, key: super::web::KeyFn) {
         *self.inner.web_keys.lock().unwrap() = Some(key);
+    }
+
+    /// The keys the rented services use.
+    pub fn set_rent_keys(&self, key: super::web::KeyFn) {
+        *self.inner.rent_keys.lock().unwrap() = Some(key);
+    }
+
+    /// Rented GPUs and services (rental_run.rs).
+    pub fn rentals(&self) -> &crate::rental_run::Rentals {
+        &self.inner.rentals
+    }
+
+    /// The settings as they are now, for a rental.
+    pub(crate) fn rent_cfg(&self) -> Value {
+        (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null)
+    }
+
+    pub(crate) fn rent_key(&self, name: &str) -> String {
+        if name.is_empty() {
+            return String::new();
+        }
+        let key = self.inner.rent_keys.lock().unwrap().clone();
+        let key = key.or_else(|| self.inner.web_keys.lock().unwrap().clone());
+        key.map(|k| js::trim(&k(name)).to_string()).unwrap_or_default()
+    }
+
+    pub(crate) fn rent_fetch(&self) -> Option<Arc<dyn crate::outside::Fetch>> {
+        self.inner.web.lock().unwrap().as_ref().map(|w| w.0.clone())
+    }
+
+    pub(crate) fn rent_log(&self, text: &str) {
+        self.log("rent", text);
+    }
+
+    pub(crate) fn month_spent(&self) -> f64 {
+        match (self.inner.setup.env)() {
+            Ok(Env { cfg, machine: Some(m), .. }) => crate::rent::month_spent_at(&m, &cfg, self.now()),
+            _ => 0.0,
+        }
+    }
+
+    /// A rental in the settings, by its id.
+    pub(crate) fn rental(&self, id: &str) -> Option<Value> {
+        crate::rent::rentals_of_pub(&self.rent_cfg())?["list"].as_array()?.iter().find(|r| r["id"] == id).cloned()
+    }
+
+    /// brain-setup-offers.js answerRent: the Hire it card was pressed (the window's or the phone's). Yes: the job runs
+    /// again on the rented model. Not now: it runs again here. A card with no job left counts for the next messages.
+    pub fn answer_rent(&self, id: &str, yes: bool) -> Value {
+        use crate::rental_run::Answered;
+        match self.inner.rentals.answer(self, id, yes) {
+            Answered::Old(why) => json!({ "ok": false, "why": why }),
+            Answered::No { job } => {
+                let on = self.rent_again(&job, false, "[Bob note, not from the user: the user pressed Not now on the rented brain card. Do what they asked here, on this computer, with the brains you have.]");
+                if on { json!({ "ok": true, "done": "none", "carryOn": true }) } else { json!({ "ok": true, "done": "none" }) }
+            }
+            Answered::Hired { job, name } => {
+                let on = self.rent_again(&job, true, &format!("[Bob note, not from the user: the user hired the rented brain ({name}) for this. Do what they asked.]"));
+                json!({ "ok": true, "done": "hired", "name": name, "carryOn": on })
+            }
+        }
+    }
+
+    fn rent_again(&self, id: &str, hired: bool, note: &str) -> bool {
+        {
+            let mut st = self.inner.st.lock().unwrap();
+            let Some(j) = st.queue.iter_mut().find(|j| j.id == id) else { return false };
+            for (k, v) in [("rent", hired), ("rentOk", hired), ("rentAgain", true), ("ranHere", false)] {
+                j.extra.insert(k.into(), json!(v));
+            }
+        }
+        self.carry_on_now(id, note)
     }
 
     /// The Lab the Lab tools reach (the brain's own Lab routes in the app; a fake in tests).
@@ -1156,6 +1261,11 @@ impl Desk {
         desk.set_outside(b.outside.clone());
         let (cache, data, machine, outside) = (b.box_cache.clone(), b.home.data_dir.clone(), b.machine.clone(), b.outside.clone());
         desk.set_box(Arc::new(move || cache.get(&data, &machine, outside.as_ref())));
+        let (home, machine, cache, outside) = (b.home.clone(), b.machine.clone(), b.box_cache.clone(), b.outside.clone());
+        desk.set_rent_keys(Arc::new(move |name: &str| {
+            let cfg = crate::config::load(&home, &machine);
+            crate::rooms::rent_key(&cfg, &machine, &cache.get(&home.data_dir, &machine, outside.as_ref()), name)
+        }));
         desk
     }
 
@@ -1169,10 +1279,8 @@ impl Desk {
         if js::trim(&text).is_empty() {
             return Reply::err(400, "empty");
         }
-        for k in ["rent", "redo"] {
-            if body.get(k).is_some_and(|v| js::truthy(Some(v)) && v != &json!([])) {
-                return Reply::err(501, &format!("not ported yet: {k} on a chat message"));
-            }
+        if body.get("redo").is_some_and(|v| js::truthy(Some(v)) && v != &json!([])) {
+            return Reply::err(501, "not ported yet: redo on a chat message");
         }
         let session = body.get("sessionId").map(text_of).unwrap_or_else(|| "main".into());
         self.touch();
@@ -1216,6 +1324,11 @@ impl Desk {
         .map(Value::from)
         .collect();
         let job = Job { id: id.clone(), session, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
+        // The chat page's Rented GPU switch: this message runs on the rental in its slot, after its card.
+        let mut job = job;
+        if body.get("rent") == Some(&Value::Bool(true)) {
+            job.extra.insert("rent".into(), json!(true));
+        }
         let mut st = self.inner.st.lock().unwrap();
         st.queue.push(job);
         self.save_queue(&mut st);
@@ -2008,7 +2121,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), job_refs: job.refs.len(), rent: Rent::of(job) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             live.env = Some(env.clone());
@@ -2161,6 +2274,14 @@ impl Desk {
                 j.cut_step = None;
                 j.pick_up = false;
             }
+            // The rented model couldn't take it: the job isn't approved any more, and Tasks says it ran here.
+            if live.rent.fell {
+                j.extra.insert("ranHere".into(), json!(true));
+                j.extra.insert("rentOk".into(), json!(false));
+            }
+            if j.again.is_none() {
+                j.extra.shift_remove("rentAgain");
+            }
             j.done_at = Some((s.now)());
             let after = if state == "done" { "completed" } else { state };
             for step in j.steps.iter_mut().filter(|x| x["state"] == "in progress") {
@@ -2204,6 +2325,8 @@ impl Desk {
         if let (Some((id, why)), Some(env)) = (switch, live.env.as_ref()) {
             self.auto_switch(env, &id, &why);
         }
+        // A hired machine stops once no job uses it.
+        self.inner.rentals.job_done(self, &job.id);
         self.touch();
     }
 
@@ -2961,6 +3084,8 @@ struct Live<'a> {
     switched_to: Option<String>,
     /// How many pictures came with the job (ctx.job.refs), for pick_session's Art check.
     job_refs: usize,
+    /// Rented GPUs and services (rental_run.rs): what this job asked for and where it runs now.
+    rent: Rent,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -3915,6 +4040,37 @@ impl Driver for Live<'_> {
         self.carry_on.clone()
     }
 
+    fn rent_waits(&mut self) -> bool {
+        self.rent_ready()
+    }
+    fn rent_card(&mut self) {
+        let Some(r) = self.rent.slot.clone() else { return };
+        let (_, blocked) = self.offer_rent(&r, 0.0, "You asked for the rented model.").unwrap_or_default();
+        let name = js::string_or_empty(r.get("name"));
+        self.emit(json!({ "type": "announce", "text": if blocked.is_empty() { format!("Press Hire it on the card to run this on {name}.") } else { format!("{name} can't be hired yet: {blocked}") } }));
+    }
+    fn run_again(&self) -> bool {
+        self.rent.again
+    }
+    fn rent_ctx(&self) -> Option<u64> {
+        self.rent.on.as_ref().and_then(crate::rental_run::Rentals::ctx_of)
+    }
+    fn rent_big(&mut self, tokens: usize, memory: usize) {
+        self.rent.tokens = tokens;
+        if self.rent.want || self.rent.guest || self.rent.offered || tokens * 10 <= memory * 9 {
+            return;
+        }
+        let Some(env) = self.env.clone() else { return };
+        let Ok(Some(r)) = crate::rent::current_rental(&env.cfg) else { return };
+        // A card that can't be pressed yet would only be in the way of a job that carries on here.
+        if self.desk.rentals().can_start(self.desk, &r, crate::rental_run::estimate(&r, tokens as f64, 3000.0, 10.0)).is_err() {
+            return;
+        }
+        let k = |n: usize| js::num_text(js::round(n as f64 / 1000.0));
+        self.offer_rent(&r, tokens as f64, &format!("This chat and its files come to about {}K tokens, and the model here holds {}K.", k(tokens), k(memory)));
+        self.emit(json!({ "type": "announce", "text": "This chat is close to the memory of the model here. The job goes on; the card below hires a larger one for it." }));
+    }
+
     fn trimmed(&mut self, from: usize) {
         self.cut = from;
     }
@@ -4056,8 +4212,18 @@ impl Driver for Live<'_> {
         }
         let model = body["model"].as_str().unwrap_or("").to_string();
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
+        // The rented model (rental_run.rs): the job's own replies go there; copies, reviews and picture looks stay here.
+        let rented = if review || self.looking.is_some() { None } else { self.rent.on.clone() };
+        let (model, rent_at) = match &rented {
+            None => (model, None),
+            Some(r) => match self.rent_remote(r) {
+                Ok((m, remote)) => (m, Some(remote)),
+                Err(_) if self.stopped() => return unsupported("Stopped."),
+                Err(why) => return Ok(self.rent_back(r, &why)),
+            },
+        };
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
-        let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
+        let cloud = if rent_at.is_some() { rent_at } else if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
         if !review {
             self.model = model.clone();
         }
@@ -4115,7 +4281,9 @@ impl Driver for Live<'_> {
                 (self.emit)(json!({ "type": "announce", "text": note }));
             }
         }
-        if !review {
+        if let Some(r) = &rented {
+            self.desk.set_state("thinking", &format!("{} (rented) is thinking", js::string_or_empty(r.get("name"))), None, None);
+        } else if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
         } else {
             // brain-loading.js ensureModel ends a load on "thinking"; then wearHat says the copy is on it.
@@ -4269,6 +4437,25 @@ impl Driver for Live<'_> {
                 }
             }
         }
+        if let Some(r) = &rented {
+            // Item 205: it falls back once. The half answer is taken back and the rest of the job runs here.
+            let why = match &got {
+                Err(Fail::Stopped) => None,
+                Err(Fail::Lost(w) | Fail::Server(w)) => Some(w.clone()),
+                Ok(g) if !g.done && g.finish.is_empty() => Some("it stopped in the middle of its reply".to_string()),
+                Ok(_) => None,
+            };
+            if let Some(why) = why {
+                if shown.get() > 0 {
+                    emit(json!({ "type": "token-undo", "chars": shown.get() }));
+                }
+                return Ok(self.rent_back(r, &why));
+            }
+            if let (Ok(g), false) = (&got, crate::serverless::is_serverless(&model)) {
+                let out = g.content.len() + g.reasoning.len() + g.calls.iter().map(|c| c.1.len() + c.2.len()).sum::<usize>();
+                self.desk.rentals().used(self.desk, r, g.usage.as_ref(), (body["messages"].to_string().len(), out), &self.job, &|ev| (self.emit)(ev));
+            }
+        }
         let got = match got {
             Ok(g) => g,
             // A cloud brain's failure is something the person can act on (a key, the service's limits): said as it is.
@@ -4316,8 +4503,11 @@ impl Driver for Live<'_> {
         }
         // The request's speed, from what the engine already sent and the two clocks above: costs nothing extra.
         let seen_ms = first_seen.get().map(|f| f.duration_since(asked_at).as_secs_f64() * 1000.0);
-        self.speeds.push(super::speed::Request::read(&model, got.timings.as_ref(), ended.duration_since(asked_at).as_secs_f64() * 1000.0, seen_ms));
-        if let Some(t) = &got.timings {
+        // The reply's speed is this computer's: a rented model's requests aren't in it.
+        if rented.is_none() {
+            self.speeds.push(super::speed::Request::read(&model, got.timings.as_ref(), ended.duration_since(asked_at).as_secs_f64() * 1000.0, seen_ms));
+        }
+        if let Some(t) = got.timings.as_ref().filter(|_| rented.is_none()) {
             let n = |k: &str| t.get(k).and_then(Value::as_u64).unwrap_or(0);
             let used = n("prompt_n") + n("cache_n") + n("predicted_n");
             if used > 0 {
@@ -4544,6 +4734,79 @@ impl Driver for Live<'_> {
 }
 
 impl Live<'_> {
+    /// brain-run-on.js, the start of a job for the rented model: whether it still waits for its Hire it card. An
+    /// approved one runs there from the first reply; with nothing in the slot it runs here and says so.
+    fn rent_ready(&mut self) -> bool {
+        if !self.rent.want || self.rent.guest {
+            return false;
+        }
+        let Some(env) = self.env.clone() else { return false };
+        let Ok(Some(r)) = crate::rent::current_rental(&env.cfg) else {
+            self.emit(json!({ "type": "announce", "text": "No rental is picked (Settings, Rented GPUs), so this runs here." }));
+            return false;
+        };
+        if self.rent.ok || self.desk.rentals().approved(self.desk, &r) {
+            self.rent.on = Some(r);
+            return false;
+        }
+        self.rent.slot = Some(r);
+        true
+    }
+
+    /// brain-setup-offers.js offerRent: the Hire it card, once a turn. (its estimate, why it can't be hired yet)
+    fn offer_rent(&mut self, r: &Value, tokens: f64, why: &str) -> Option<(String, String)> {
+        if std::mem::replace(&mut self.rent.offered, true) {
+            return None;
+        }
+        let (ev, est, blocked) = self.desk.rentals().offer(self.desk, r, &self.job, tokens, why);
+        self.emit(ev);
+        Some((est, blocked))
+    }
+
+    /// tools.js hire_brain: shows the card; nothing is spent until it is pressed.
+    fn hire_brain(&mut self, env: &Env, args: &Value) -> String {
+        let Ok(Some(r)) = crate::rent::current_rental(&env.cfg) else { return "There is no rented brain in its slot (Settings, Rented GPUs). Say so in one line and carry on here.".into() };
+        if self.rent.on.is_some() {
+            return "This job is running on the rented brain already. Carry on.".into();
+        }
+        let why = js::slice(&js::string_or_empty(args.get("why")), 200);
+        match self.offer_rent(&r, self.rent.tokens as f64, &why) {
+            None => "The card is already on screen. Say so in one line and stop there.".into(),
+            Some((_, blocked)) if !blocked.is_empty() => format!("The rented brain can't be hired yet: {blocked} Say that in one line and carry on here."),
+            Some((est, _)) => format!("A card with a \"Hire it\" button is now under this chat ({est}). Tell {} in one line why this job needs the rented brain and that one press runs it there; stop after that and don't do the job here.", super::who(&env.cfg)),
+        }
+    }
+
+    /// Where the rented model answers, started if it has to be, and the name its replies go under.
+    #[allow(clippy::type_complexity)]
+    fn rent_remote(&mut self, r: &Value) -> Result<(String, (super::remote::Remote, Arc<dyn crate::outside::Fetch>)), String> {
+        let desk = self.desk;
+        let fetch = desk.rent_fetch().ok_or("this copy of the app has no connection to the internet set up")?;
+        if !std::mem::replace(&mut self.rent.said, true) {
+            let service = crate::rent::service_of(r.get("service")).map(|s| s["name"].clone()).unwrap_or(Value::Null);
+            self.emit(json!({ "type": "rent", "action": "thinking", "rental": r["name"], "service": service }));
+        }
+        if r["service"] == "runpod-serverless" {
+            desk.rentals().can_start(desk, r, 0.0)?;
+            // Lightsmith's own endpoints, with Lamplight on them (serverless.rs): woken, asked and counted as in chat.
+            let model = format!("{}{}", crate::serverless::PREFIX, js::string_or_empty(r.get("id")));
+            let at = self.cloud_remote(&model, false).map_err(|e| e.to_string())?;
+            return Ok((model, at));
+        }
+        let remote = desk.rentals().remote(desk, r, &self.job, self.stop, &|ev| (self.emit)(ev))?;
+        Ok((js::string_or_empty(r.get("model")), (remote, fetch)))
+    }
+
+    /// The rented model couldn't answer: said in the chat, and the rest of the job runs here.
+    fn rent_back(&mut self, r: &Value, why: &str) -> Value {
+        let name = js::string_or_empty(r.get("name"));
+        self.desk.rent_log(&format!("{name} couldn't take it ({}); the rest of the job runs here", js::slice(why, 200)));
+        self.emit(json!({ "type": "rent", "action": "back", "rental": name, "why": js::slice(why, 400) }));
+        self.rent.on = None;
+        self.rent.fell = true;
+        json!({ "rentBack": true })
+    }
+
     /// Where a cloud brain answers and the way to the web to reach it, or why it can't be used (said plainly). The
     /// first request of a turn on a cloud brain says where the chat is going (cloud_brains.rs where_line).
     fn cloud_remote(&mut self, model: &str, review: bool) -> Built<(super::remote::Remote, Arc<dyn crate::outside::Fetch>)> {
@@ -5047,6 +5310,7 @@ impl Live<'_> {
                 super::receipts::run(&env, &args, (self.now)() as f64, &bx)?
             }
             "ask_cloud" => self.ask_cloud(&env, &args),
+            "hire_brain" => Ok(self.hire_brain(&env, &args)),
             "run_command" => self.held_run(|stop| super::hands_run::run(&env, &args, &|ev| self.emit(ev), stop))?,
             "file_hands" => {
                 let fx = fx.as_ref().map_err(|e| e.clone())?;

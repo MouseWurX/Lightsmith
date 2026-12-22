@@ -45,6 +45,7 @@ pub mod phone;
 pub mod refs;
 pub mod routines;
 pub mod rent;
+pub mod rental_run;
 pub mod routine_run;
 pub mod rooms;
 pub mod safety;
@@ -376,6 +377,8 @@ impl Brain {
             agent::auto_session::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
             reminders::start_timer(self);
+            // server.js: rented machines left running from before are looked for, five seconds after start.
+            rental_run::start_timer(&desk);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
@@ -414,6 +417,13 @@ impl Brain {
         self.engine.main.stop();
         if let Some(d) = self.agent.get() {
             d.link().stop();
+        }
+    }
+
+    /// The app is closing: every rented machine it started is stopped, so none goes on billing.
+    pub fn stop_rentals(&self) {
+        if let Some(d) = self.agent.get() {
+            d.rentals().stop_running(d, "Lightsmith was closed");
         }
     }
 

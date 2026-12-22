@@ -1111,6 +1111,11 @@ Writes that stay Node's, and what each would take:
 - Turning a service on in /api/rent/settings shows its privacy card first (428, settings_write::privacy_stop), before
   the "only on this computer" check.
 - The parity test's file mask also hides a new 8-hex id in "current" (a new rental put in the slot).
+- Jobs on what is hired (rental_run.rs, agent/live.rs, tests/rentals.rs with stand-in services; Node and Rust can't be
+  compared through a real service). Different on purpose: machines are named `lightsmith-rental-...`, so neither app
+  stops the other's; each machine gets a random key of its own (Bob starts them open to anyone with the address);
+  machines are stopped when the app closes; `hire_brain` lets the model say its one line instead of ending the turn
+  with the tool's text as the answer; a list at a plain http address is read for the price; the words.
 - Untested here: Check the price and Find it against a real service's model list, and Node's plain-http model lists
   (Rust answers 501 for an address that isn't https); unproven in our lab, as we have yet to test.
 

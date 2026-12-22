@@ -12,7 +12,7 @@ pages own those.
 | Components: button, switch, badge, setting row, connector row, heading, search, wizard card | `widgets.rs` |
 | Settings screen (sections, search, rows), first-run setup, component gallery | `screens.rs` (`Settings`, `Setup`, `Gallery`); catalog in `../settings-catalog.json` |
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
-| Back up or restore, Health page, Pair a phone, Serverless cloud GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Serverless`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
+| Back up or restore, Health page, Pair a phone, Serverless cloud GPUs, Rented GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Serverless`, `Rented`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |
 | Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog; live file results from instant file search under the fixed results (`wants_files`, `set_files`; the window asks `GET /api/core/find-files` in `app/src/main.rs`) | `find.rs` (`Item`, `rank`, `Find`) |
 | Help (F1): reads `../help.md`, settings reference made from the catalog, search, the Help screen | `help.rs` (`parse`, `settings_reference`, `all_topics`, `matching`, `Help`); topics in `../help.md` |

@@ -54,6 +54,8 @@ pub struct Streamed {
     pub done: bool,
     /// The last chunk's timings.
     pub timings: Option<Value>,
+    /// The last chunk's token counts (`usage`), when the request asked for them.
+    pub usage: Option<Value>,
     /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
     pub logprobs: Vec<Value>,
     /// The model's reasoning, kept apart from the answer (`delta.reasoning_content`, or `delta.reasoning` from some
@@ -225,6 +227,9 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
     }
     if let Some(t) = ev.get("timings") {
         out.timings = Some(t.clone());
+    }
+    if let Some(u) = ev.get("usage").filter(|u| u.is_object()) {
+        out.usage = Some(u.clone());
     }
     if let Some(f) = ev.pointer("/choices/0/finish_reason").and_then(Value::as_str).filter(|f| !f.is_empty()) {
         out.finish = f.to_string();

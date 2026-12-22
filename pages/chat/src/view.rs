@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Rent, OpenFile(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -60,6 +60,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::OpenFile(f) => { if let Err(e) = open::that_detached(&f) { p.note = Some((format!("Couldn't open {}: {}", f, e), true)); } }
             Act::UndoReceipt(id) => p.undo_receipt(&id, cx),
             Act::StopAfter => p.stop_after(cx),
+            Act::Rent => p.toggle_rent(cx),
             Act::Size(n) => p.set_size(n, cx),
             Act::Dictate => p.dictate(cx),
             Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
@@ -451,6 +452,7 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
     let id = st.id().to_string();
     let ev = st.ev.clone();
     let answered = st.answer.clone();
+    if st.is_offer() { offer_card(ui, st, acts); return; }
     // An answered card shrinks to one line, so a long job doesn't fill the chat with spent cards.
     if let (Some(a), true) = (&answered, ev.get("howto").and_then(|x| x.as_bool()) == Some(true)) {
         line(ui, if a.starts_with("Not") { "close" } else { "check" }, a, t.muted);
@@ -572,6 +574,31 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
         });
 }
 
+/// An offer (Hire it, Set it up, Switch it on...): what it does and costs, one button to take it and one to leave it.
+fn offer_card(ui: &mut Ui, st: &CardState, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    if let Some(a) = &st.answer { line(ui, if a.starts_with("Not") { "close" } else { "check" }, a, t.muted); return; }
+    let Some(o) = model::offer_of(&st.ev) else { return };
+    let id = st.id().to_string();
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.accent)).corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
+        ui.horizontal(|ui| {
+            if let Some(img) = icon(ui.ctx(), "help", ICON_SMALL, t.accent) { ui.add(img); }
+            ui.label(strong(o.lead, SMALL).color(t.muted));
+        });
+        ui.add(egui::Label::new(RichText::new(&o.text).size(BODY).color(t.text)).wrap());
+        for l in &o.lines { ui.add(egui::Label::new(RichText::new(l).size(SMALL).color(t.muted)).wrap()); }
+        for l in &o.warn { line(ui, "warning", l, t.warning); }
+        if !o.blocked.is_empty() { line(ui, "warning", &o.blocked, t.danger); }
+        ui.add_space(SPACE[0]);
+        ui.horizontal(|ui| {
+            if ui.add_enabled_ui(o.blocked.is_empty(), |ui| button(ui, Btn::Primary, None, &o.yes)).inner.clicked() { acts.push(Act::Answer(id.clone(), "yes".into())); }
+            if button(ui, Btn::Ghost, None, "Not now").clicked() { acts.push(Act::Answer(id.clone(), "no".into())); }
+        });
+    });
+}
+
 /// File rows to tick: what, from, to; blocked rows greyed with their reason.
 fn ticks(ui: &mut Ui, plan: &serde_json::Value, rows: &mut [model::Tick]) {
     let t = theme(ui);
@@ -637,6 +664,11 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             ui.horizontal(|ui| {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
+                if !p.conv.rented.is_empty() {
+                    let (label, tip) = if p.conv.rent_on { ("Rented GPU: On", format!("Your messages run on {}. The chat and any files you attach go to that service, and it costs money. Press to run on this computer again.", p.conv.rented)) }
+                        else { ("Rented GPU: Off", format!("Press to run your messages on {}. It costs money and sends the chat to that service; a card asks you first.", p.conv.rented)) };
+                    if button(ui, if p.conv.rent_on { Btn::Secondary } else { Btn::Ghost }, None, label).on_hover_text(tip).clicked() { acts.push(Act::Rent); }
+                }
                 if p.can_speak() {
                     let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
                     if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }

@@ -403,6 +403,22 @@ pub trait Driver {
     fn switch_to(&self) -> Option<(String, String)> {
         None
     }
+    /// The job is to run on the rented model (rental_run.rs) but its Hire it card hasn't been pressed: the turn puts
+    /// the message in the chat, shows the card (`rent_card`) and ends.
+    fn rent_waits(&mut self) -> bool {
+        false
+    }
+    fn rent_card(&mut self) {}
+    /// The job runs again after its Hire it card was answered, with `carry_on` as its note (job.rentAgain).
+    fn run_again(&self) -> bool {
+        false
+    }
+    /// The chat memory of the rented model the replies come from now, when they do.
+    fn rent_ctx(&self) -> Option<u64> {
+        None
+    }
+    /// A chat of `tokens` that hardly fits `memory` here: the Hire it card is offered while the job carries on.
+    fn rent_big(&mut self, _tokens: usize, _memory: usize) {}
     /// The chat memory a request to `model` sends as max_tokens (llamacpp.js post: engine.currentCtx when the engine
     /// holds that brain). `asked` is the memory this step loads it with, if any: a brain already held keeps the memory
     /// it was loaded with when the step asks for none. A driver with no engine of its own sends what was asked.
@@ -512,6 +528,8 @@ pub struct Turn<'a> {
     held: bool,
     /// Quick answers on CPU: a message with a link goes to the main brain instead (brain-run-on.js, 1.5.69).
     link_main: Option<String>,
+    /// The turn only shows the Hire it card and ends (rental_run.rs).
+    rent_waits: bool,
 }
 
 /// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
@@ -815,8 +833,16 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
         driver.event(json!({ "type": "announce", "text": BORROW_HERE }));
     }
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false, link_main: None };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0, pics: Vec::new(), pic_note: String::new(), wants_edit: false, phased: false, moot_gates: Vec::new(), held: false, link_main: None, rent_waits: false };
     let base = t.msgs.len();
+    // brain-run-on.js: a message for the rented model waits for its Hire it card, and nothing else runs.
+    if t.driver.rent_waits() {
+        t.rent_waits = true;
+        let done = t.run_on("", Phase::None, false, None).map(|_| ());
+        *msgs = std::mem::take(&mut t.msgs);
+        *sent = std::mem::take(&mut t.sent);
+        return done;
+    }
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
     if !solo && t.effort.careful() {
@@ -1011,11 +1037,15 @@ impl Turn<'_> {
         // brain-run-on.js: a later part of a job runs "again" (a hidden note only) while the chat's last message is
         // still its ask. When another message came after it, the part starts as a first run does: the ask goes into
         // the chat again, with its notes.
-        let again = (self.ran || switched.is_some()) && last_is_ask;
+        // The same after a Hire it card was answered: the hidden note says what was pressed.
+        let pressed = if self.ran || !last_is_ask || !self.driver.run_again() { None } else { self.driver.carry_on() };
+        let again = (self.ran || switched.is_some() || pressed.is_some()) && last_is_ask;
         self.ran = true;
         self.driver.new_run();
         if let Some(id) = &switched {
             let n = super::auto_session::switched_note(id);
+            self.msgs.push(hidden(&if note.is_empty() { n } else { format!("{n}\n\n{note}") }));
+        } else if let Some(n) = pressed {
             self.msgs.push(hidden(&if note.is_empty() { n } else { format!("{n}\n\n{note}") }));
         } else if again {
             self.msgs.push(hidden(note));
@@ -1063,6 +1093,10 @@ impl Turn<'_> {
             if let Some(note) = crate::skills::forced_note(&self.env.cfg, &self.env.home, &self.text) {
                 self.msgs.push(hidden(&note));
             }
+        }
+        if self.rent_waits {
+            self.driver.rent_card();
+            return Ok(false);
         }
         let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
         if turn_no % 20 == 7 {
@@ -1289,7 +1323,12 @@ impl Turn<'_> {
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None, &self.clock.today_if(super::recall::expiry_on(&env.cfg))?), Some(&groups), None)?;
             // Bob stopped with "more than this brain can hold" once a chat outgrew the memory; Lightsmith leaves the
             // oldest exchanges out instead, in one chunk (fit_memory).
-            let memory = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
+            // On a rented model the chat has that model's memory.
+            let own = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
+            if step == 0 {
+                self.driver.rent_big(chats::tokens(&self.msgs[self.view_from..]), own);
+            }
+            let memory = self.driver.rent_ctx().map_or(own, |c| c as usize);
             let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
             self.fit_memory(turn_start, memory, fixed)?;
             let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
@@ -1333,6 +1372,10 @@ impl Turn<'_> {
             let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg), lc: self.env.cfg.get("llamacpp"), presets: self.env.cfg.get("qwenPresets") }, false);
             self.driver.quiet(false);
             let mut reply = reply?;
+            // The rented model couldn't answer: the step is asked again here, fitted to this computer's memory.
+            if reply.get("rentBack").is_some() {
+                continue;
+            }
             // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
             // checking starts (this step doesn't count against the job's steps).
             if ctx.quiet {
