@@ -251,7 +251,7 @@ Send a file, a folder or a model straight from one of your Mesh devices to anoth
 Turn on Mesh access and Send files and models in Settings, Mesh, on both devices. Then open Files between devices there, choose the device, and choose a file, a folder or a model.
 
 - **Accepting**: a card appears on the other device with the name, the size and the room left on its drive. Nothing is copied until someone presses Accept. An offer waits 10 minutes.
-- **Where it goes**: files and folders go in From my other devices, in the home folder. A model joins the other models, with its card and picture reader. Nothing is overwritten: a second copy gets a name of its own.
+- **Where it goes**: files and folders go in From other devices, in the home folder. A model joins the other models, with its card and picture reader. Nothing is overwritten: a second copy gets a name of its own.
 - **Stopping and resuming**: Stop keeps the part already copied, and Resume continues from there, also after a lost connection or a restart. The sending device keeps an offer for 3 days.
 - **Checking**: every copy is compared with the original before it gets its final name. One that differs is thrown away.
 - **Speed**: on Wi-Fi a copy stays under the Mesh speed limit, 400 Mbit/s unless you change it. A network cable has no limit. Copies wait while either device is in Gaming mode.

@@ -41,9 +41,9 @@ pub const MAX_FILES: usize = 8;
 pub const MAX_FOLDER_FILES: usize = 2000;
 pub const MAX_BYTES: u64 = 2_000_000_000_000;
 /// Where files and folders land, in the home folder.
-pub const FOLDER: &str = "From my other devices";
+pub const FOLDER: &str = "From other devices";
 /// Where models that aren't in the catalogue land, in the models folder.
-pub const OWN_DIR: &str = "from-my-devices";
+pub const OWN_DIR: &str = "from-other-devices";
 /// Pulls in a row that bring nothing new before the copy pauses itself.
 const RETRIES: u32 = 12;
 

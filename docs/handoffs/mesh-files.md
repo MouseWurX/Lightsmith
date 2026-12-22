@@ -26,7 +26,7 @@ Paths, fields, event names and the two saved lists are Bob's, so Lightsmith and 
 
 Different from Bob on purpose: a finished file in a stopped folder isn't copied again; a model split in parts goes with
 all of them; a full or failing drive says so instead of "lost the line"; the sending window hears when a copy ends
-(`net-file-out`); a folder typed into the path field is sent as a folder; files land in "From my other devices".
+(`net-file-out`); a folder typed into the path field is sent as a folder; files land in "From other devices".
 
 ## Where it stands
 
@@ -36,6 +36,7 @@ Tested in the cloud:
   room, Gaming, stop from both sides, folder, model with card and picture reader, split model, who may call what).
 - Two real bob-core programs over HTTP with sign-in: 700 MB, stopped, resumed, and the copy identical.
 - Lightsmith to Bob 4ac3ae6 and Bob to Lightsmith: a file, a folder and a .gguf each way, all identical.
+- The full verify command on Linux: one Help wording test failed, was fixed, and what the fix touches passed again.
 - Pictures: `lightsmith-shot` writes `panel-mesh-files.png` and `mesh-file-cards.png`.
 
 SHA-256 (`hash.rs`) is now ring's, which uses the processor's own instructions; every other user of it gains too.

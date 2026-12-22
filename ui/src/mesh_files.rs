@@ -219,8 +219,8 @@ fn offer_lines(ask: &Value) -> Vec<String> {
     }];
     out.push(match ask["kind"].as_str() {
         Some("brain") => "It is added to your models, with its card and picture reader if it has them.".into(),
-        Some("folder") => "It goes in a folder of its own in From my other devices, in your home folder.".into(),
-        _ => "It goes in From my other devices, in your home folder.".into(),
+        Some("folder") => "It goes in a folder of its own in From other devices, in your home folder.".into(),
+        _ => "It goes in From other devices, in your home folder.".into(),
     });
     let room = num(ask, "room");
     let left = if room >= 10e9 { format!(" The drive keeps {} free after it.", size(room)) } else { String::new() };
