@@ -1,4 +1,4 @@
-// Bob's quick view (Dec 1 2026, off by default; app/light/README.md): his chat and his ask box drawn by this small
+// Bob's quick view (Dec 1 2026, off by default; README.md): his chat and his ask box drawn by this small
 // Rust program (egui, drawn by the processor), with no web engine and no graphics driver, so talking to Bob costs tens of MB instead of a browser's hundreds. It
 // talks to his brain over the same local API as his page, so chats, cards and settings are the very same ones.
 // Anything bigger (Settings, the Lab, games, cards with lists) opens in full Bob ("Full Bob" button).

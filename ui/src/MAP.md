@@ -6,7 +6,7 @@ pages own those.
 | What | Where |
 |---|---|
 | Fonts, theme install, theme lookup | `lib.rs` (`fonts`, `install`, `set_theme`, `theme_of`) |
-| Colours, type sizes, spacing, radii | `tokens.rs` (`Theme`, `TYPE`, `SPACE`, `RADIUS_*`) |
+| Colours, type sizes (13 pt body), spacing, radii, icon and control sizes | `tokens.rs` (`Theme`, `TYPE`, `SPACE`, `RADIUS_*`, `ICON*`, `CONTROL`) |
 | Themes: built-in list, Bob theme ids, custom themes (`style.custom`), contrast checks | `themes.rs` (`BUILT_IN`, `resolve`, `choices`, `Theme::from_colors`, `contrast_problems`, `new_id`) |
 | Line icons (from `line-icons.js`) | `icons.rs` |
 | Components: button, switch, badge, setting row, connector row, heading, search, wizard card | `widgets.rs` |
@@ -14,5 +14,5 @@ pages own those.
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
 | Back up or restore, Health page, Pair a phone, Serverless cloud GPUs, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Serverless`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |
-| Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog | `find.rs` (`Item`, `rank`, `Find`) |
+| Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog; live file results from instant file search under the fixed results (`wants_files`, `set_files`; the window asks `GET /api/core/find-files` in `app/src/main.rs`) | `find.rs` (`Item`, `rank`, `Find`) |
 | Help (F1): reads `../help.md`, settings reference made from the catalog, search, the Help screen | `help.rs` (`parse`, `settings_reference`, `all_topics`, `matching`, `Help`); topics in `../help.md` |

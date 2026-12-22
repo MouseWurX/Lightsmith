@@ -1,0 +1,1091 @@
+{
+  "GET /api/bob-net/carry-out": {
+    "status": 200,
+    "body": {
+      "bobs": [
+        {
+          "name": "Den",
+          "address": "100.64.0.2:7777"
+        },
+        {
+          "name": "Short",
+          "address": "100.64.0.5:7777"
+        }
+      ],
+      "carryIn": true
+    }
+  },
+  "GET /api/bob-net/carry-out?after=writes": {
+    "status": 200,
+    "body": {
+      "bobs": [
+        {
+          "name": "Officeb",
+          "address": "100.64.0.3:7777"
+        },
+        {
+          "name": "Short",
+          "address": "100.64.0.5:7777"
+        }
+      ],
+      "carryIn": true
+    }
+  },
+  "GET /api/bob-net/pair": {
+    "status": 200,
+    "body": {
+      "pairing": {}
+    }
+  },
+  "GET /api/lend/powers": {
+    "status": 200,
+    "body": {
+      "powers": null,
+      "to": ""
+    }
+  },
+  "GET /api/share-brains": {
+    "status": 200,
+    "body": {
+      "lend": false,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": false,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "gaming",
+        "bobs": [
+          {
+            "name": "Den",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    }
+  },
+  "GET /api/share-brains/link-log": {
+    "status": 200,
+    "body": {
+      "text": "old one\nold two\n[link] new one\n[scut] new two",
+      "live": false
+    }
+  },
+  "GET /api/share-brains/link-log?lines=-3": {
+    "status": 200,
+    "body": {
+      "text": "[scut] new two",
+      "live": false
+    }
+  },
+  "GET /api/share-brains/link-log?lines=1": {
+    "status": 200,
+    "body": {
+      "text": "[scut] new two",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=2": {
+    "status": 200,
+    "body": {
+      "text": "[link] new one\n[scut] new two",
+      "live": false
+    }
+  },
+  "GET /api/share-brains?after=writes": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": true,
+        "jobs": true,
+        "checks": true,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    }
+  },
+  "POST /api/share-brains {\"addBob\":{\"address\":\"100.64.0.9\",\"passcode\":\"abc\"}}": {
+    "status": 400,
+    "body": {
+      "error": "Type that Bob's passcode (at least 6 characters)."
+    },
+    "files": {}
+  },
+  "POST /api/share-brains {\"addBob\":{\"address\":\"8.8.4.4\",\"passcode\":\"abcdefg\"}}": {
+    "status": 400,
+    "body": {
+      "error": "That isn't an address I can use. It looks like 192.168.x.y:7777 (on this home network), 100.x.y.z:7777 or name.something.ts.net:7777."
+    },
+    "files": {}
+  },
+  "POST /api/share-brains {\"addBob\":{\"name\":\" Office<b> \",\"address\":\"http://100.64.0.3/\",\"passcode\":\" abcdefg \"}}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Den",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutMbpsChosen\": true,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Den\",\n          \"address\": \"100.64.0.2:7777\",\n          \"passcode\": \"denpass1\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        },\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        }\n      ]\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 4 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"addBob\":{\"name\":\"Den again\",\"address\":\"100.64.0.2\"}}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Den again",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den again",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutMbpsChosen\": true,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        },\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Den again\",\n          \"address\": \"100.64.0.2:7777\",\n          \"passcode\": \"denpass1\"\n        }\n      ]\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 4 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"jobPick\":{\"rules\":[\"fastest\",\"closest\",\"fastest\"],\"maxQueue\":\"3\",\"first\":{\"web\":\"100.64.0.3:7777\",\"video\":\"100.64.0.77:7777\"}}}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Den again",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "fastest",
+            "closest"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 3,
+          "first": {
+            "web": "100.64.0.3:7777"
+          }
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den again",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutMbpsChosen\": true,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Den again\",\n          \"address\": \"100.64.0.2:7777\",\n          \"passcode\": \"denpass1\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ],\n      \"pick\": {\n        \"rules\": [\n          \"fastest\",\n          \"closest\"\n        ],\n        \"homeOnly\": false,\n        \"computersOnly\": false,\n        \"maxQueue\": 3,\n        \"first\": {\n          \"web\": \"100.64.0.3:7777\"\n        }\n      }\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 4 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"jobPick\":{\"rules\":[\"leastBusy\"],\"maxQueue\":0,\"first\":{}}}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": true,
+        "jobs": true,
+        "checks": true,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 400,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": true,\n      \"jobs\": true,\n      \"checks\": true,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ]\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow busy, pass along off, 3 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"lend\":true,\"when\":\"busy\",\"scutMbps\":\"300\",\"linkDebug\":true}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Den",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Den\",\n          \"address\": \"100.64.0.2:7777\",\n          \"passcode\": \"denpass1\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ]\n    },\n    \"scutMbpsChosen\": true\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 3 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"mode\":\"more\",\"scutMbps\":\"auto\",\"borrow\":true,\"sendJobs\":true,\"askChecks\":true}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": true,
+        "jobs": true,
+        "checks": true,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "fastest",
+            "closest"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 3,
+          "first": {
+            "web": "100.64.0.3:7777"
+          }
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 400,\n    \"scutMbpsChosen\": false,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": true,\n      \"jobs\": true,\n      \"checks\": true,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ],\n      \"pick\": {\n        \"rules\": [\n          \"fastest\",\n          \"closest\"\n        ],\n        \"homeOnly\": false,\n        \"computersOnly\": false,\n        \"maxQueue\": 3,\n        \"first\": {\n          \"web\": \"100.64.0.3:7777\"\n        }\n      }\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | borrow | Borrow a brain switched on (Settings, mode, scutMbps, borrow, sendJobs, askChecks)\n- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow busy, pass along off, 3 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"mode\":\"most\"}": {
+    "status": 400,
+    "body": {
+      "error": "Pick More Bobs or Bigger Bobs."
+    },
+    "files": {}
+  },
+  "POST /api/share-brains {\"order\":[\"100.64.0.3\",\"100.64.0.2\"]}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Den again",
+            "address": "100.64.0.2:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.2:7777",
+          "name": "Den again",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutMbpsChosen\": true,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Den again\",\n          \"address\": \"100.64.0.2:7777\",\n          \"passcode\": \"denpass1\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ]\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 4 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"removeBob\":\"100.64.0.2\"}": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": 300,
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": true,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "busy",
+        "bobs": [
+          {
+            "name": "Officeb",
+            "address": "100.64.0.3:7777",
+            "passcodeSet": true
+          },
+          {
+            "name": "Short",
+            "address": "100.64.0.5:7777",
+            "passcodeSet": false
+          },
+          {
+            "name": "Gone",
+            "address": "8.8.8.8:7777",
+            "passcodeSet": true
+          }
+        ],
+        "pick": {
+          "rules": [
+            "fastest",
+            "closest"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 3,
+          "first": {
+            "web": "100.64.0.3:7777"
+          }
+        }
+      },
+      "lenders": [
+        {
+          "address": "100.64.0.3:7777",
+          "name": "Officeb",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        },
+        {
+          "address": "100.64.0.5:7777",
+          "name": "Short",
+          "ok": null,
+          "why": "",
+          "brain": "",
+          "device": "",
+          "ctx": 0,
+          "speed": 0,
+          "jobs": [],
+          "jobsBusy": "",
+          "ms": 0,
+          "lendCard": false,
+          "scut": false
+        }
+      ],
+      "introductions": []
+    },
+    "files": {
+      "config.json": "{\n  \"host\": \"127.0.0.1\",\n  \"port\": 7777,\n  \"engine\": \"llamacpp\",\n  \"llamacpp\": {\n    \"port\": 8091,\n    \"ctx\": 32768,\n    \"args\": [],\n    \"modelArgs\": {},\n    \"models\": {}\n  },\n  \"models\": {\n    \"bob\": \"\",\n    \"tinker\": \"\",\n    \"ledger\": \"\",\n    \"scout\": \"\",\n    \"painter\": \"\",\n    \"reviewer\": \"\"\n  },\n  \"readRoots\": [],\n  \"readOnlyRoots\": [],\n  \"projects\": {},\n  \"remote\": {\n    \"enabled\": false,\n    \"passcode\": \"doorpass1\",\n    \"hosts\": [],\n    \"bindAddress\": \"0.0.0.0\"\n  },\n  \"lockSecrets\": false,\n  \"share\": {\n    \"lend\": true,\n    \"takeJobs\": false,\n    \"passAlong\": false,\n    \"lendCard\": false,\n    \"lendFreesOwn\": false,\n    \"lendChecks\": false,\n    \"cardsEverywhere\": false,\n    \"homeNet\": true,\n    \"scut\": false,\n    \"scutMbps\": 300,\n    \"scutMbpsChosen\": true,\n    \"scutSeal\": true,\n    \"linkDebug\": true,\n    \"spread\": \"off\",\n    \"borrow\": {\n      \"on\": false,\n      \"jobs\": false,\n      \"checks\": false,\n      \"when\": \"busy\",\n      \"bobs\": [\n        {\n          \"name\": \"Officeb\",\n          \"address\": \"100.64.0.3:7777\",\n          \"passcode\": \"abcdefg\"\n        },\n        {\n          \"name\": \"Short\",\n          \"address\": \"100.64.0.5:7777\",\n          \"passcode\": \"abc\"\n        },\n        {\n          \"name\": \"Gone\",\n          \"address\": \"8.8.8.8:7777\",\n          \"passcode\": \"gonepass1\"\n        }\n      ],\n      \"pick\": {\n        \"rules\": [\n          \"fastest\",\n          \"closest\"\n        ],\n        \"homeOnly\": false,\n        \"computersOnly\": false,\n        \"maxQueue\": 3,\n        \"first\": {\n          \"web\": \"100.64.0.3:7777\"\n        }\n      }\n    }\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | share brains: lend card off, spread off, lend on, borrow off, pass along off, 3 Bob(s)\n"
+    }
+  },
+  "POST /api/share-brains {\"scutMbps\":7}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a speed cap for SCUT."
+    },
+    "files": {}
+  },
+  "POST /api/share-brains {\"spread\":\"sideways\"}": {
+    "status": 400,
+    "body": {
+      "error": "Pick when to spread a brain."
+    },
+    "files": {}
+  }
+}

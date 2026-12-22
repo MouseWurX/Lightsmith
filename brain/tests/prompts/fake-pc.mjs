@@ -74,3 +74,27 @@ if (process.env.LS_FAKE_WEB) {
     return new Response(nullBody ? null : (page.body ?? ''), { status, headers: page.headers || {} });
   };
 }
+
+// LibreOffice, for a case that uses the Office Hand (`office: true` in cases.json, LS_OFFICE_LOG): the real helper runs
+// (office-uno.py through LibreOffice's Python), and each job is logged in order: the job Bob sent on standard input,
+// what the helper printed, and the file it made (base64), so a replay can answer the same without LibreOffice.
+if (process.env.LS_OFFICE_LOG) {
+  const realSpawn = cp.spawn;
+  cp.spawn = function (file, args, ...rest) {
+    const child = realSpawn.call(this, file, args, ...rest);
+    if (!Array.isArray(args) || !String(args[0] || '').endsWith('office-uno.py')) return child;
+    let input = '', out = '';
+    const end = child.stdin.end.bind(child.stdin);
+    child.stdin.end = (d, ...more) => { input += d ?? ''; return end(d, ...more); };
+    child.stdout.on('data', (d) => { out += d; });
+    child.on('close', () => {
+      let job = null;
+      try { job = JSON.parse(input); } catch {}
+      const made = [];
+      for (const f of [job?.out].filter(Boolean)) { try { made.push({ path: f, base64: fs.readFileSync(f).toString('base64') }); } catch {} }
+      fs.appendFileSync(process.env.LS_OFFICE_LOG, `${JSON.stringify({ job, out, made })}\n`);
+    });
+    return child;
+  };
+  syncBuiltinESMExports();
+}

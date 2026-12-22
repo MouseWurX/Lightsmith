@@ -5,12 +5,16 @@
 // This is a "cut-over" part (PORT.md): while Node runs it owns the engine, so nothing here starts one on its own.
 // The status routes read what this engine holds, which is nothing until the cut-over.
 
+pub mod apu_fit;
 pub mod args;
+pub mod ears;
 pub mod extras;
 pub mod gguf;
+pub mod hot;
 pub mod js;
 pub mod memory_ladder;
 pub mod server;
+pub mod step_fit;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -61,7 +65,7 @@ impl Engines {
     /// test runs on, so file names (llama-server or llama-server.exe) follow the same computer as the rest.
     pub fn on(platform: String) -> Self {
         let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
-        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
+        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, version: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
         Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates }
     }
 }
@@ -85,16 +89,21 @@ impl Engines {
         self.main.start(cfg, model, o)
     }
 
-    /// Loads a brain on the second server beside the main one, always on the processor (llamacpp.js chat with
-    /// beside: true passes cpu: true). Node may put the second server on the card when it fits (besidePlace); that is
-    /// not ported, so here it always runs on the processor.
+    /// Loads a brain on the second server beside the main one (llamacpp.js chat with beside: true passes cpu: true).
+    /// It goes on the graphics card when the card isn't busy and has room for it (besidePlace), else the processor.
     pub fn start_beside(&self, cfg: &serde_json::Value, model: &str, ctx: Option<u64>) -> Result<f64, String> {
         if self.live {
             let exe = args::exe_path(cfg, &self.platform);
             let mut s = Setup::new(here(&exe, &self.platform, self.templates.clone()), std::env::vars().collect());
             s.restart_delay = std::time::Duration::from_millis(1500);
+            s.read_card = server::read_card_now;
             self.beside.set_setup(s);
         }
+        let mut s = self.beside.setup();
+        let (place, line) = server::beside_place(cfg, model, ctx, (s.read_card)());
+        crate::logbook::log(cfg, "engine", &line);
+        s.card = Some(place);
+        self.beside.set_setup(s);
         self.beside.start(cfg, model, &Opts { ctx, cpu: true, embed: false })
     }
 
@@ -149,6 +158,7 @@ pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Fac
         platform: platform.into(),
         caps: args::kv_caps(exe, help.as_deref(), platform),
         help,
+        version: version_text(exe),
         container_limit: None,
         on_battery: false,
         template_dir,
@@ -156,13 +166,19 @@ pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Fac
 }
 
 /// The engine's --help, asked once with a 5 second limit; None when it isn't a llama-server or doesn't answer.
-pub fn help_text(exe: &std::path::Path) -> Option<String> {
+pub fn help_text(exe: &std::path::Path) -> Option<String> { ask_engine(exe, "--help") }
+
+/// The engine's --version, asked the same way (Lamplight's copies after Bob's Dec 13 folder cleanup carry no marker
+/// file, so this is how the launcher learns the build).
+pub fn version_text(exe: &std::path::Path) -> Option<String> { ask_engine(exe, "--version") }
+
+fn ask_engine(exe: &std::path::Path, flag: &str) -> Option<String> {
     let named = exe.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("llama-server"));
     if !named || !exe.exists() {
         return None;
     }
     use std::io::Read;
-    let mut c = std::process::Command::new(exe).arg("--help").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().ok()?;
+    let mut c = std::process::Command::new(exe).arg(flag).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().ok()?;
     // Both pipes are read while it runs, so a long help text can't fill a pipe and stall it.
     let read = |p: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {

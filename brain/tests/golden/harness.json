@@ -1,0 +1,809 @@
+{
+  "GET /api/crash": {
+    "status": 200,
+    "body": {
+      "reports": [
+        {
+          "id": "crash-2026-01-01T00-00-00-000Z",
+          "summary": "Bob didn't close properly last time (that run started 2025-12-31T20:00:00.000Z).",
+          "seen": false
+        }
+      ],
+      "streak": 0,
+      "safeStart": null,
+      "canPutBack": false,
+      "all": [
+        {
+          "id": "crash-2026-01-02T03-04-05-678Z",
+          "summary": "The engine stopped by itself while running Qwen (code 3).",
+          "seen": true
+        },
+        {
+          "id": "crash-2026-01-01T00-00-00-000Z",
+          "summary": "Bob didn't close properly last time (that run started 2025-12-31T20:00:00.000Z).",
+          "seen": false
+        }
+      ]
+    }
+  },
+  "GET /api/crash/report?id=../settings": {
+    "status": 404,
+    "body": {
+      "error": "That report is gone."
+    }
+  },
+  "GET /api/crash/report?id=crash-2026-01-01T00-00-00-000Z": {
+    "status": 200,
+    "body": {
+      "text": "Bob crash report, 2026-01-01T00:00:00.000Z\nBob didn't close properly last time (that run started 2025-12-31T20:00:00.000Z).\n\nNo chat words are in this report.\n"
+    }
+  },
+  "GET /api/crash?n=2": {
+    "status": 200,
+    "body": {
+      "reports": [],
+      "streak": 0,
+      "safeStart": null,
+      "canPutBack": false,
+      "all": [
+        {
+          "id": "crash-2026-01-02T03-04-05-678Z",
+          "summary": "The engine stopped by itself while running Qwen (code 3).",
+          "seen": true
+        },
+        {
+          "id": "crash-2026-01-01T00-00-00-000Z",
+          "summary": "Bob didn't close properly last time (that run started 2025-12-31T20:00:00.000Z).",
+          "seen": true
+        }
+      ]
+    }
+  },
+  "GET /api/harness": {
+    "status": 200,
+    "body": {
+      "crashCatcher": true,
+      "safeStart": false,
+      "settingsUndo": false,
+      "weeklyReport": false,
+      "quietHours": {
+        "on": true,
+        "from": "00:00",
+        "to": "00:00"
+      },
+      "globalAsk": {
+        "on": true,
+        "key": "Alt+Shift+B"
+      },
+      "chatPlaces": true,
+      "contextNoReload": false,
+      "quickFollowUps": false,
+      "tryFromHere": false,
+      "pinMessages": false,
+      "guestChat": false,
+      "fadeChat": {
+        "on": true,
+        "minutes": 30,
+        "mode": "delete"
+      },
+      "amnesiaOffer": false,
+      "amnesiaMade": "keep",
+      "amnesiaAutoOff": 0,
+      "askKeys": [
+        {
+          "key": "CommandOrControl+Shift+Space",
+          "label": "Ctrl+Shift+Space"
+        },
+        {
+          "key": "CommandOrControl+Space",
+          "label": "Ctrl+Space"
+        },
+        {
+          "key": "CommandOrControl+Alt+B",
+          "label": "Ctrl+Alt+B"
+        },
+        {
+          "key": "Alt+Shift+B",
+          "label": "Alt+Shift+B"
+        }
+      ],
+      "fadePicks": [
+        {
+          "minutes": 5,
+          "label": "5 min"
+        },
+        {
+          "minutes": 30,
+          "label": "30 min"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        },
+        {
+          "minutes": 10080,
+          "label": "1 week"
+        },
+        {
+          "minutes": 43200,
+          "label": "30 days"
+        }
+      ],
+      "amnesiaAuto": [
+        {
+          "minutes": 0,
+          "label": "Never"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 240,
+          "label": "4 hours"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        }
+      ],
+      "undo": {
+        "on": false,
+        "list": [
+          {
+            "id": "k3x9m2pq",
+            "at": 1767225600000,
+            "changes": [
+              {
+                "key": "tray",
+                "label": "Minimise to tray",
+                "was": "off",
+                "now": "on"
+              }
+            ]
+          }
+        ]
+      },
+      "places": {
+        "count": 1,
+        "bytes": 10
+      },
+      "quiet": {
+        "on": true,
+        "from": "00:00",
+        "to": "00:00",
+        "quiet": true
+      },
+      "crashes": 2
+    }
+  },
+  "GET /api/harness?n=2": {
+    "status": 200,
+    "body": {
+      "crashCatcher": true,
+      "safeStart": false,
+      "settingsUndo": false,
+      "weeklyReport": false,
+      "quietHours": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00"
+      },
+      "globalAsk": {
+        "on": false,
+        "key": "Alt+Shift+B"
+      },
+      "chatPlaces": false,
+      "contextNoReload": false,
+      "quickFollowUps": false,
+      "tryFromHere": false,
+      "pinMessages": true,
+      "guestChat": true,
+      "fadeChat": {
+        "on": false,
+        "minutes": 30,
+        "mode": "delete"
+      },
+      "amnesiaOffer": false,
+      "amnesiaMade": "delete",
+      "amnesiaAutoOff": 0,
+      "askKeys": [
+        {
+          "key": "CommandOrControl+Shift+Space",
+          "label": "Ctrl+Shift+Space"
+        },
+        {
+          "key": "CommandOrControl+Space",
+          "label": "Ctrl+Space"
+        },
+        {
+          "key": "CommandOrControl+Alt+B",
+          "label": "Ctrl+Alt+B"
+        },
+        {
+          "key": "Alt+Shift+B",
+          "label": "Alt+Shift+B"
+        }
+      ],
+      "fadePicks": [
+        {
+          "minutes": 5,
+          "label": "5 min"
+        },
+        {
+          "minutes": 30,
+          "label": "30 min"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        },
+        {
+          "minutes": 10080,
+          "label": "1 week"
+        },
+        {
+          "minutes": 43200,
+          "label": "30 days"
+        }
+      ],
+      "amnesiaAuto": [
+        {
+          "minutes": 0,
+          "label": "Never"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 240,
+          "label": "4 hours"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        }
+      ],
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 0,
+        "bytes": 0
+      },
+      "quiet": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00",
+        "quiet": false
+      },
+      "crashes": 0
+    }
+  },
+  "GET /api/quiet": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "from": "00:00",
+      "to": "00:00",
+      "quiet": true
+    }
+  },
+  "POST /api/crash {\"remove\":\"crash-2026-01-01T00-00-00-000Z\"}": {
+    "status": 200,
+    "body": {
+      "reports": [],
+      "streak": 0,
+      "safeStart": null,
+      "canPutBack": false,
+      "all": [
+        {
+          "id": "crash-2026-01-02T03-04-05-678Z",
+          "summary": "The engine stopped by itself while running Qwen (code 3).",
+          "seen": true
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/crash-reports/crash-2026-01-01T00-00-00-000Z.txt": null
+    }
+  },
+  "POST /api/crash {\"safeStart\":\"go\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "count": 3,
+      "keys": [
+        "quietHours",
+        "globalAsk",
+        "fadeChat"
+      ]
+    },
+    "files": {
+      "home/inn/bob/before-safe-start.json": "{\n  \"at\": \"<NOW>\",\n  \"before\": {\n    \"quietHours\": {\n      \"on\": true,\n      \"from\": \"00:00\",\n      \"to\": \"00:00\"\n    },\n    \"globalAsk\": {\n      \"on\": true,\n      \"key\": \"Alt+Shift+B\"\n    },\n    \"fadeChat\": {\n      \"on\": true,\n      \"minutes\": 30,\n      \"mode\": \"delete\"\n    }\n  }\n}",
+      "home/inn/bob/settings.json": "{\n  \"crashCatcher\": true,\n  \"quietHours\": {\n    \"on\": false,\n    \"from\": \"00:00\",\n    \"to\": \"00:00\"\n  },\n  \"fadeChat\": {\n    \"on\": false,\n    \"minutes\": 30,\n    \"mode\": \"delete\"\n  },\n  \"globalAsk\": {\n    \"on\": false,\n    \"key\": \"Alt+Shift+B\"\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | safe start: 3 opt-in switches off (your click)\n"
+    }
+  },
+  "POST /api/crash {\"safeStart\":\"maybe\"}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing to do."
+    },
+    "files": {}
+  },
+  "POST /api/crash {\"seen\":[\"crash-2026-01-02T03-04-05-678Z\",\"nope\"]}": {
+    "status": 200,
+    "body": {
+      "reports": [],
+      "streak": 0,
+      "safeStart": null,
+      "canPutBack": false
+    },
+    "files": {}
+  },
+  "POST /api/guest {\"end\":\"guest-abc\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/guest {\"start\":true,\"again\":1}": {
+    "status": 200,
+    "body": {},
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | chats | a guest chat started (nothing from it is saved)\n"
+    }
+  },
+  "POST /api/guest {\"start\":true}": {
+    "status": 409,
+    "body": {
+      "error": "Guest chats are off. Switch them on in Settings, How Bob works, 💬 Chat extras."
+    },
+    "files": {}
+  },
+  "POST /api/harness {\"patch\":{\"chatPlaces\":false}}": {
+    "status": 200,
+    "body": {
+      "crashCatcher": true,
+      "safeStart": false,
+      "settingsUndo": false,
+      "weeklyReport": false,
+      "quietHours": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00"
+      },
+      "globalAsk": {
+        "on": false,
+        "key": "Alt+Shift+B"
+      },
+      "chatPlaces": false,
+      "contextNoReload": false,
+      "quickFollowUps": false,
+      "tryFromHere": false,
+      "pinMessages": true,
+      "guestChat": false,
+      "fadeChat": {
+        "on": false,
+        "minutes": 30,
+        "mode": "delete"
+      },
+      "amnesiaOffer": false,
+      "amnesiaMade": "delete",
+      "amnesiaAutoOff": 0,
+      "askKeys": [
+        {
+          "key": "CommandOrControl+Shift+Space",
+          "label": "Ctrl+Shift+Space"
+        },
+        {
+          "key": "CommandOrControl+Space",
+          "label": "Ctrl+Space"
+        },
+        {
+          "key": "CommandOrControl+Alt+B",
+          "label": "Ctrl+Alt+B"
+        },
+        {
+          "key": "Alt+Shift+B",
+          "label": "Alt+Shift+B"
+        }
+      ],
+      "fadePicks": [
+        {
+          "minutes": 5,
+          "label": "5 min"
+        },
+        {
+          "minutes": 30,
+          "label": "30 min"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        },
+        {
+          "minutes": 10080,
+          "label": "1 week"
+        },
+        {
+          "minutes": 43200,
+          "label": "30 days"
+        }
+      ],
+      "amnesiaAuto": [
+        {
+          "minutes": 0,
+          "label": "Never"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 240,
+          "label": "4 hours"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        }
+      ],
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 0,
+        "bytes": 0
+      },
+      "quiet": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00",
+        "quiet": false
+      },
+      "crashes": 0
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"crashCatcher\": true,\n  \"quietHours\": {\n    \"on\": false,\n    \"from\": \"00:00\",\n    \"to\": \"00:00\"\n  },\n  \"fadeChat\": {\n    \"on\": false,\n    \"minutes\": 30,\n    \"mode\": \"delete\"\n  },\n  \"globalAsk\": {\n    \"on\": false,\n    \"key\": \"Alt+Shift+B\"\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"pinMessages\": true,\n  \"amnesiaMade\": \"delete\",\n  \"chatPlaces\": false\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | chatPlaces: changed (your click)\n",
+      "home/inn/bob/chat-places/place-0123456789ab-qwen-32768.bin": null,
+      "home/inn/bob/chat-places/tmp-place-0123456789ab-qwen-32768.bin": null
+    }
+  },
+  "POST /api/harness {\"patch\":{\"guestChat\":true}}": {
+    "status": 200,
+    "body": {
+      "crashCatcher": true,
+      "safeStart": false,
+      "settingsUndo": false,
+      "weeklyReport": false,
+      "quietHours": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00"
+      },
+      "globalAsk": {
+        "on": false,
+        "key": "Alt+Shift+B"
+      },
+      "chatPlaces": false,
+      "contextNoReload": false,
+      "quickFollowUps": false,
+      "tryFromHere": false,
+      "pinMessages": true,
+      "guestChat": true,
+      "fadeChat": {
+        "on": false,
+        "minutes": 30,
+        "mode": "delete"
+      },
+      "amnesiaOffer": false,
+      "amnesiaMade": "delete",
+      "amnesiaAutoOff": 0,
+      "askKeys": [
+        {
+          "key": "CommandOrControl+Shift+Space",
+          "label": "Ctrl+Shift+Space"
+        },
+        {
+          "key": "CommandOrControl+Space",
+          "label": "Ctrl+Space"
+        },
+        {
+          "key": "CommandOrControl+Alt+B",
+          "label": "Ctrl+Alt+B"
+        },
+        {
+          "key": "Alt+Shift+B",
+          "label": "Alt+Shift+B"
+        }
+      ],
+      "fadePicks": [
+        {
+          "minutes": 5,
+          "label": "5 min"
+        },
+        {
+          "minutes": 30,
+          "label": "30 min"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        },
+        {
+          "minutes": 10080,
+          "label": "1 week"
+        },
+        {
+          "minutes": 43200,
+          "label": "30 days"
+        }
+      ],
+      "amnesiaAuto": [
+        {
+          "minutes": 0,
+          "label": "Never"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 240,
+          "label": "4 hours"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        }
+      ],
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 0,
+        "bytes": 0
+      },
+      "quiet": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00",
+        "quiet": false
+      },
+      "crashes": 0
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"crashCatcher\": true,\n  \"quietHours\": {\n    \"on\": false,\n    \"from\": \"00:00\",\n    \"to\": \"00:00\"\n  },\n  \"fadeChat\": {\n    \"on\": false,\n    \"minutes\": 30,\n    \"mode\": \"delete\"\n  },\n  \"globalAsk\": {\n    \"on\": false,\n    \"key\": \"Alt+Shift+B\"\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"pinMessages\": true,\n  \"amnesiaMade\": \"delete\",\n  \"chatPlaces\": false,\n  \"guestChat\": true\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | guestChat: changed (your click)\n"
+    }
+  },
+  "POST /api/harness {\"patch\":{\"pinMessages\":true,\"amnesiaMade\":\"delete\",\"notAKey\":1}}": {
+    "status": 200,
+    "body": {
+      "crashCatcher": true,
+      "safeStart": false,
+      "settingsUndo": false,
+      "weeklyReport": false,
+      "quietHours": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00"
+      },
+      "globalAsk": {
+        "on": false,
+        "key": "Alt+Shift+B"
+      },
+      "chatPlaces": true,
+      "contextNoReload": false,
+      "quickFollowUps": false,
+      "tryFromHere": false,
+      "pinMessages": true,
+      "guestChat": false,
+      "fadeChat": {
+        "on": false,
+        "minutes": 30,
+        "mode": "delete"
+      },
+      "amnesiaOffer": false,
+      "amnesiaMade": "delete",
+      "amnesiaAutoOff": 0,
+      "askKeys": [
+        {
+          "key": "CommandOrControl+Shift+Space",
+          "label": "Ctrl+Shift+Space"
+        },
+        {
+          "key": "CommandOrControl+Space",
+          "label": "Ctrl+Space"
+        },
+        {
+          "key": "CommandOrControl+Alt+B",
+          "label": "Ctrl+Alt+B"
+        },
+        {
+          "key": "Alt+Shift+B",
+          "label": "Alt+Shift+B"
+        }
+      ],
+      "fadePicks": [
+        {
+          "minutes": 5,
+          "label": "5 min"
+        },
+        {
+          "minutes": 30,
+          "label": "30 min"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        },
+        {
+          "minutes": 10080,
+          "label": "1 week"
+        },
+        {
+          "minutes": 43200,
+          "label": "30 days"
+        }
+      ],
+      "amnesiaAuto": [
+        {
+          "minutes": 0,
+          "label": "Never"
+        },
+        {
+          "minutes": 60,
+          "label": "1 hour"
+        },
+        {
+          "minutes": 240,
+          "label": "4 hours"
+        },
+        {
+          "minutes": 1440,
+          "label": "1 day"
+        }
+      ],
+      "undo": {
+        "on": false,
+        "list": [
+          {
+            "id": "k3x9m2pq",
+            "at": 1767225600000,
+            "changes": [
+              {
+                "key": "tray",
+                "label": "Minimise to tray",
+                "was": "off",
+                "now": "on"
+              }
+            ]
+          }
+        ]
+      },
+      "places": {
+        "count": 1,
+        "bytes": 10
+      },
+      "quiet": {
+        "on": false,
+        "from": "00:00",
+        "to": "00:00",
+        "quiet": false
+      },
+      "crashes": 1
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"crashCatcher\": true,\n  \"quietHours\": {\n    \"on\": false,\n    \"from\": \"00:00\",\n    \"to\": \"00:00\"\n  },\n  \"fadeChat\": {\n    \"on\": false,\n    \"minutes\": 30,\n    \"mode\": \"delete\"\n  },\n  \"globalAsk\": {\n    \"on\": false,\n    \"key\": \"Alt+Shift+B\"\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"pinMessages\": true,\n  \"amnesiaMade\": \"delete\"\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | pinMessages, amnesiaMade: changed (your click)\n"
+    }
+  },
+  "POST /api/harness {\"patch\":{}}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing to change."
+    },
+    "files": {}
+  },
+  "POST /api/harness/clear {\"what\":\"crashes\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 1,
+        "bytes": 10
+      },
+      "crashes": 0
+    },
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | cleared: crashes\n",
+      "home/inn/bob/crash-reports/crash-2026-01-02T03-04-05-678Z.txt": null,
+      "home/inn/bob/crash-reports/seen.json": null
+    }
+  },
+  "POST /api/harness/clear {\"what\":\"everything\"}": {
+    "status": 400,
+    "body": {
+      "error": "Clear what?"
+    },
+    "files": {}
+  },
+  "POST /api/harness/clear {\"what\":\"undo\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 1,
+        "bytes": 10
+      },
+      "crashes": 1
+    },
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | cleared: undo\n",
+      "home/inn/bob/settings-undo.json": null
+    }
+  },
+  "POST /api/harness/clear {\"what\":\"weekly\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "undo": {
+        "on": false,
+        "list": []
+      },
+      "places": {
+        "count": 1,
+        "bytes": 10
+      },
+      "crashes": 1
+    },
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | cleared: weekly\n",
+      "home/inn/bob/weekly.json": null
+    }
+  },
+  "POST /api/harness/show {}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  }
+}

@@ -22,12 +22,19 @@ and 1024 px with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test s
 | Job cards' layout: one to three columns by width, text wrapped, a shared height per row | src/tools/build.rs `Build::jobs`, `job_columns` | |
 | Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
 | Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
+| Train word table job card (runs on a rented card: stock file, full weights; or on this machine: student, teacher, count text, teacher engine options for Bob-Net; lessons or traces with the teacher data switch) and the held-out compare | src/tools/build/wordtable.rs `Table` | POST /api/lab/wordtable/plan, /api/lab/wordtable, /api/lab/wordtable/compare |
 | WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
-| Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
+| Forms drawn from a Models recipe spec: recipe state, settings (number, share, choice, switch, path), plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
 | Save result panel | src/tools/build/save.rs | /api/lab/save |
+| Cutting in steps, REAP, Q2_K and Q2_0 for odd shapes, bits by part, methods not here yet (`NOT_YET`), the hand-off of a cut recipe to the Forge | src/tools/build/squeeze.rs | (in the recipe) |
 
-Tests: tests/make.rs (wizard; `job_cards_stay_inside_the_page_at_1280_and_1024_px`), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
+Tests: tests/make.rs (wizard; `job_cards_stay_inside_the_page_at_1280_and_1024_px`), tests/wordtable.rs (Train word table), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Forge (`src/tools/forge.rs`, `src/tools/forge/*.rs`)
+
+The form that writes a Forge plan (`form.rs`, including `score` and each model's `from`) and `receive` for a cut
+recipe from the Model builder. Tests: tests/forge.rs. Handoff: [cut-and-squeeze.md](../../docs/handoffs/cut-and-squeeze.md).
 
 ## Steps and pipelines (`src/tools/steps.rs`)
 
@@ -36,8 +43,10 @@ Tests: tests/make.rs (wizard; `job_cards_stay_inside_the_page_at_1280_and_1024_p
 | Step cards, run forms, pipelines | src/tools/steps.rs `Steps` | /api/lab/steps, /step/{check,run,stop}, /pipelines, /pipeline/{save,go,skip} |
 | Runs and Compare, with lineage rows (Method, Parent model, Lesson sets, Made from, Cost) | src/tools/steps.rs `compare_runs` | /api/lab/runs, /api/lab/lineage |
 | Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
+| Model provenance (what the model's file says, safety check, Hugging Face ancestry, Lab runs) and Compare's "Came from" row | src/tools/steps/provenance.rs; src/tools/steps.rs `Steps::provenance`, `look_up` | /api/lab/lineage (`models`), POST /api/lab/provenance/lookup |
 
-Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger` and
+`steps_show_model_provenance_and_look_it_up`); picture: `SHOTS=dir cargo test --release -p lightsmith-page-lab --test lineage_shot -- --ignored`.
 
 ## Measure (quality checks)
 
@@ -81,3 +90,9 @@ with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ig
 | Set pick, pass/fail/not-scored counts, checks and their rule state, never-train switch, hand review queue (Right, Wrong, Clear) | src/tools/filter.rs `Filter` | POST /api/lab/filter, /api/lab/filter/mark, /api/lab/filter/never-train |
 
 Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.md).
+
+## Sort into knowledge (`src/tools/sort.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Pick a facts pack or a folder of loose facts, the sorted pack's name and the brain; Start, Pause, Resume, Stop; the last things filed and where; the report | src/tools/sort.rs `Sort` | GET /api/lab/sort, POST /api/lab/sort, /api/lab/sort/control (brain/src/lightwell_sort.rs) |

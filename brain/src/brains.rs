@@ -171,13 +171,17 @@ struct Provider {
     page: &'static str,
     model: &'static str,
     models: &'static [&'static str],
+    /// The service's fixed address (a settings file can't redirect the text), and whether it speaks Anthropic's
+    /// Messages API (the rest speak OpenAI's chat completions).
+    base: &'static str,
+    anthropic: bool,
 }
 
 const PROVIDERS: &[Provider] = &[
-    Provider { id: "anthropic", name: "Claude (Anthropic)", key: "ANTHROPIC_API_KEY", page: "https://console.anthropic.com/settings/keys", model: "claude-sonnet-5-5", models: &["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
-    Provider { id: "openai", name: "OpenAI", key: "OPENAI_API_KEY", page: "https://platform.openai.com/api-keys", model: "", models: &[] },
-    Provider { id: "gemini", name: "Gemini (Google)", key: "GEMINI_API_KEY", page: "https://aistudio.google.com/apikey", model: "", models: &[] },
-    Provider { id: "openrouter", name: "OpenRouter (many models)", key: "OPENROUTER_API_KEY", page: "https://openrouter.ai/keys", model: "", models: &[] },
+    Provider { id: "anthropic", name: "Claude (Anthropic)", key: "ANTHROPIC_API_KEY", page: "https://console.anthropic.com/settings/keys", model: "claude-sonnet-5-5", models: &["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], base: "https://api.anthropic.com/v1", anthropic: true },
+    Provider { id: "openai", name: "OpenAI", key: "OPENAI_API_KEY", page: "https://platform.openai.com/api-keys", model: "", models: &[], base: "https://api.openai.com/v1", anthropic: false },
+    Provider { id: "gemini", name: "Gemini (Google)", key: "GEMINI_API_KEY", page: "https://aistudio.google.com/apikey", model: "", models: &[], base: "https://generativelanguage.googleapis.com/v1beta/openai", anthropic: false },
+    Provider { id: "openrouter", name: "OpenRouter (many models)", key: "OPENROUTER_API_KEY", page: "https://openrouter.ai/keys", model: "", models: &[], base: "https://openrouter.ai/api/v1", anthropic: false },
 ];
 
 fn key_name_ok(k: &str) -> bool {
@@ -205,6 +209,57 @@ pub fn key_found(cfg: &Value, m: &Machine, k: &str) -> bool {
         return false;
     }
     saved_key(cfg, k)
+}
+
+/// One cloud helper the assistant may hand a job to (cloud.js cloudHelpers): switched on, with a model and a key here.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Helper {
+    pub id: String,
+    pub name: String,
+    pub base: String,
+    pub anthropic: bool,
+    /// The name of the environment key that holds the service's key (never the key itself).
+    pub key: String,
+    pub model: String,
+    pub max_tokens: Value,
+}
+
+/// cloud.js cloudHelpers: the built-in services switched on (Settings, Cloud helpers) with a model picked and a key
+/// found, then the older config.json "cloud" entries. `has_key` says whether a key by that name is here
+/// ([`key_found`]); nothing here reads a key's value.
+pub fn cloud_helpers(cfg: &Value, has_key: &dyn Fn(&str) -> bool) -> Vec<Helper> {
+    let on = cfg.get("cloudHelpers").filter(|v| truthy(Some(v))).cloned().unwrap_or(json!({}));
+    let mut out = Vec::new();
+    for p in PROVIDERS {
+        let s = get(&on, p.id).cloned().unwrap_or(json!({}));
+        let model = get(&s, "model").filter(|v| truthy(Some(v))).and_then(Value::as_str).unwrap_or(p.model).to_string();
+        if get(&s, "enabled") == Some(&json!(true)) && !model.is_empty() && has_key(p.key) {
+            let max_tokens = get(&s, "maxTokens").filter(|v| truthy(Some(v))).cloned().unwrap_or(json!(4000));
+            out.push(Helper { id: p.id.into(), name: p.name.into(), base: p.base.into(), anthropic: p.anthropic, key: p.key.into(), model, max_tokens });
+        }
+    }
+    for c in cfg.get("cloud").and_then(Value::as_array).into_iter().flatten() {
+        let text = |k: &str| c.get(k).map(|v| match v {
+            Value::String(s) => s.clone(),
+            Value::Null => String::new(),
+            other => other.to_string(),
+        });
+        let key = text("apiKeyEnv").unwrap_or_default();
+        let name = text("name").unwrap_or_else(|| "undefined".into());
+        if truthy(c.get("enabled")) && truthy(c.get("apiKeyEnv")) && has_key(&key) && !out.iter().any(|o| o.name == name) {
+            // { id: c.name, type: 'openai', maxTokens: 4000, ...c }: the entry's own fields win.
+            out.push(Helper {
+                id: text("id").unwrap_or_else(|| name.clone()),
+                anthropic: c.get("type").and_then(Value::as_str) == Some("anthropic"),
+                base: text("baseUrl").unwrap_or_default(),
+                key,
+                model: text("model").unwrap_or_default(),
+                max_tokens: c.get("maxTokens").cloned().unwrap_or(json!(4000)),
+                name,
+            });
+        }
+    }
+    out
 }
 
 /// GET /api/cloud.

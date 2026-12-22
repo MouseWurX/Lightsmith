@@ -9,9 +9,13 @@
 
 pub mod agent;
 pub mod app;
+pub mod mesh;
 pub mod brains;
 pub mod catalog;
+pub mod catalog_pages;
+pub mod code_copy;
 pub mod chat_export;
+pub mod chat_memory;
 pub mod chat_writes;
 pub mod chats;
 pub mod cloud_brains;
@@ -19,6 +23,7 @@ pub mod core_config;
 pub mod crypto;
 pub mod history;
 pub mod config;
+pub mod computer_routes;
 pub mod days;
 pub mod everyday;
 pub mod file_index;
@@ -28,17 +33,25 @@ pub mod forge_ways;
 pub mod forge_run;
 pub mod games;
 pub mod hands;
+pub mod hands_routes;
+pub mod media_tags;
 pub mod hash;
 pub mod hk_brain;
 pub mod housekeeping;
 pub mod helpers;
+pub mod harness_routes;
+pub mod health;
+pub mod phone;
 pub mod refs;
 pub mod routines;
 pub mod rent;
 pub mod routine_run;
 pub mod rooms;
 pub mod safety;
+pub mod safety_routes;
+pub mod vault;
 pub mod home;
+pub mod home_find;
 pub mod host;
 pub mod js;
 pub mod knowledge;
@@ -48,7 +61,11 @@ pub mod library_get;
 pub mod lab_bench_import;
 pub mod lab_harbor;
 pub mod library_embed;
+pub mod facts_fidelity;
 pub mod library_facts;
+pub mod lightwell;
+pub mod lightwell_sort;
+pub mod passage_quality;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -56,6 +73,9 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_cut;
+pub mod lab_console;
+pub mod lab_console_relay;
+pub mod lab_console_rent;
 pub mod lab_gguf;
 pub mod lab_guard;
 pub mod lab_hf;
@@ -63,6 +83,9 @@ pub mod lab_learn;
 pub mod lab_library;
 pub mod lab_library_add;
 pub mod lab_play;
+pub mod lab_plus;
+pub mod lab_watch;
+pub mod lab_best;
 pub mod lab_context;
 pub mod lab_diffusion;
 pub mod lab_full;
@@ -79,6 +102,8 @@ pub mod lab_pages;
 pub mod lab_plans;
 pub mod lab_quality;
 pub mod lab_quiz;
+pub mod lab_reap;
+pub mod lab_squeeze;
 pub mod lab_packs;
 pub mod lab_peek;
 pub mod lab_steps;
@@ -87,24 +112,34 @@ pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
+pub mod lab_provenance;
 pub mod lab_dials;
 pub mod lab_dials_run;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
+pub mod lab_table;
 pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
+pub mod lab_write;
+pub mod lab_build;
+pub mod lab_teach;
 pub mod lab_view;
 pub mod memory;
+pub mod own_models;
 pub mod models;
+pub mod more_tools;
 pub mod model_safety;
 pub mod painter;
 pub mod recycle;
 pub mod outside;
+pub mod shell;
 pub mod place;
 pub mod releases;
+pub mod reminders;
 pub mod saving;
+pub mod schedules;
 pub mod secret_box;
 pub mod settings;
 pub mod settings_undo;
@@ -114,6 +149,7 @@ pub mod shop;
 pub mod speed;
 pub mod voice;
 pub mod voice_run;
+pub mod voice_talk;
 pub mod painter_run;
 pub mod runner;
 pub mod no_data_out;
@@ -122,6 +158,7 @@ pub mod engine;
 pub mod engine_install;
 pub mod workshop;
 pub mod zip;
+pub mod window_routes;
 pub mod status;
 pub mod zone;
 pub mod storybook;
@@ -151,6 +188,12 @@ pub struct Call {
     pub raw: Vec<u8>,
     /// The request's Content-Type as sent ("" when it had none).
     pub content_type: String,
+    /// The Origin header ("" when it had none): a web page sent it. Programs on this computer send none.
+    pub origin: String,
+    /// The X-Bob-Hook header: the key Claude Code's own hooks send (shell/coding_agents.rs).
+    pub hook_key: String,
+    /// The x-file-name header: the name of a file sent as the body (Bring in chats), "" when none.
+    pub file_name: String,
 }
 
 impl Call {
@@ -273,6 +316,8 @@ pub struct Brain {
     pub routines: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<routine_run::Runner>>>,
     /// The engine keeper (group "engine-keeper"), made on first use.
     pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
+    /// bob-core's door for phones and paired devices (phone.rs Door), once bob-core has set it.
+    pub door: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<dyn phone::Door>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
     /// The route groups bob-core runs here (--rust), as start_groups was given them, shared by every twin. The chat's
@@ -287,18 +332,24 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default(), groups: Default::default(), door: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
     pub fn locked_box(&self) -> std::sync::Arc<secret_box::LockedBox> {
         self.box_cache.get(&self.home.data_dir, &self.machine, self.outside.as_ref())
+    }
+
+    /// Saves a key locked in keys.json (secret_box.rs `save_key`): passwords, private links and service keys from any
+    /// settings page go through here. An empty value removes it. Read back with `secret_box::saved_key`.
+    pub fn save_key(&self, name: &str, value: &str) -> Result<(), String> {
+        secret_box::save_key_cfg(&self.cfg(), &self.home.data_dir, &self.locked_box(), name, value)
     }
 
     /// The chat desk for this home (group "agent"), made on first use. Its jobs run on the brain's own threads.
@@ -318,14 +369,28 @@ impl Brain {
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
+            desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
+            agent::auto_session::start_timer(self);
+            // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
+            reminders::start_timer(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();
             let _ = std::thread::Builder::new().name("fade-sweep".into()).spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chat_writes::sweep_all(&twin, js::now_ms());
+            });
+            // server.js startSchedules: the Schedules Hand's clock, a second after start (catch-ups) and once a minute.
+            let (twin, d2) = (self.twin(), desk.clone());
+            let _ = std::thread::Builder::new().name("schedules".into()).spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                loop {
+                    agent::schedules_hand::tick(&d2, &twin.cfg(), &twin.machine, js::now_ms());
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                }
             });
             desk
         })
@@ -373,18 +438,24 @@ impl Brain {
         if on("engine-keeper") {
             engine_keeper::start(self);
         }
+        if on("harness") {
+            harness_routes::start(self);
+        }
     }
 
     /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
     pub fn stop(&self) {
         self.loops.stop();
+        if self.groups.lock().unwrap().iter().any(|g| g == "harness") {
+            harness_routes::end(self);
+        }
         if let Some(r) = self.routines.get() {
             r.engines.beside.stop();
         }
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), door: self.door.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -442,6 +513,12 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts", handle: library_facts::post_facts },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/lightwell", handle: lightwell::get_status },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts/stop", handle: library_facts::post_stop },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },
+    Route { group: "knowledge", method: "GET", path: "/api/lab/sort", handle: lightwell_sort::get_sort },
+    Route { group: "knowledge", method: "POST", path: "/api/lab/sort", handle: lightwell_sort::post_sort },
+    Route { group: "knowledge", method: "POST", path: "/api/lab/sort/control", handle: lightwell_sort::post_control },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
@@ -476,6 +553,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "voice-run", method: "POST", path: "/api/speak", handle: voice_run::post_speak },
     Route { group: "voice-run", method: "POST", path: "/api/talk/say", handle: voice_run::post_talk_say },
     Route { group: "voice-run", method: "POST", path: "/api/voice/sample", handle: voice_run::post_voice_sample },
+    // Voice writes (voice_talk.rs): Talk with Bob's switches and xAI key, and forgetting the samples made here.
+    Route { group: "voice-writes", method: "POST", path: "/api/talk", handle: voice_talk::post_talk },
+    Route { group: "voice-writes", method: "POST", path: "/api/voice/samples/clear", handle: voice_talk::post_samples_clear },
     // The Lab's reads (lab.rs). "lab" reads files only (can switch on now); "lab-live" also says whether Node's engine
     // has a brain loaded (cut-over: Rust gives Node's answer with none loaded).
     Route { group: "lab", method: "GET", path: "/api/lab/recipes", handle: lab::get_recipes },
@@ -484,6 +564,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
     // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
     Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
+    // Model provenance: one Hugging Face look-up of public model cards when the person asks (lab_provenance.rs).
+    Route { group: "lab", method: "POST", path: "/api/lab/provenance/lookup", handle: lab_provenance::post_lookup },
     Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
@@ -494,6 +576,19 @@ pub const ROUTES: &[Route] = &[
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    Route { group: "hands", method: "POST", path: "/api/hands/hold", handle: agent::live::post_hands_hold },
+    // The Tools page's clicks on tool packs and on the tools the Maker made (hands-routes.js).
+    Route { group: "hands", method: "POST", path: "/api/hands/packs", handle: hands::post_packs },
+    Route { group: "hands", method: "POST", path: "/api/hands/mytools", handle: hands::post_mytools },
+    Route { group: "hands", method: "POST", path: "/api/hands/sandbox", handle: hands::post_sandbox },
+    // The Hands page's other clicks (hands_routes.rs, from hands-routes.js): settings (the folders ticked for chat),
+    // Stop on a running command, Undo of a file job, recipes and connected apps.
+    Route { group: "hands", method: "POST", path: "/api/hands/settings", handle: hands_routes::post_settings },
+    Route { group: "hands", method: "POST", path: "/api/hands/stop", handle: hands_routes::post_stop },
+    Route { group: "hands", method: "POST", path: "/api/hands/undo", handle: hands_routes::post_undo },
+    Route { group: "hands", method: "POST", path: "/api/hands/recipes", handle: hands_routes::post_recipes },
+    Route { group: "hands", method: "POST", path: "/api/hands/run-recipe", handle: hands_routes::post_run_recipe },
+    Route { group: "hands", method: "POST", path: "/api/hands/mcp", handle: hands_routes::post_mcp },
     // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
@@ -544,10 +639,26 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/heal", handle: lab_heal::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/wicktrim", handle: lab_wicktrim::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable", handle: lab_table::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable/compare", handle: lab_table::compare_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/survey", handle: lab_survey::build_survey },
+    // The lesson writer and Teach it from my mistakes (lab_write.rs): a teacher brain on the Lab's own server.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/write", handle: lab_write::write_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/mistakes", handle: lab_write::mistakes_route },
+    // The lesson builder (lab_build.rs): lessons from the person's own files, the whole set or the twelve samples.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build", handle: lab_build::build_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/sample", handle: lab_build::sample_route },
+    // Teach it (lab_teach.rs): the plan, teaching here with the Trainer pack, the rented Forge plan, Use in Bob, and
+    // getting or removing the Trainer pack.
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/plan", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/start", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/rented", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/use", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/trainer", handle: lab_teach::teach_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/teach/trainer/remove", handle: lab_teach::teach_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/queue", handle: lab_queue::queue_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
     // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
@@ -560,14 +671,39 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
+    // The Forge console (lab_console.rs, its relay lab_console_relay.rs, its rentals lab_console_rent.rs), cut-over with
+    // the Lab's jobs: the record, the model loaded here, the relay, the running command and the Chat are held by the
+    // Lab in memory, as Node holds them. Reading is open to any device (paths hidden); everything else is this
+    // computer only. Nothing here rents: Open rental writes a plan and hands back the purchase card.
+    Route { group: "lab-jobs", method: "GET", path: "/api/lab/console", handle: lab_console::get_view },
+    Route { group: "lab-jobs", method: "GET", path: "/api/lab/console/choices", handle: lab_console::get_choices },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/allow", handle: lab_console::post_allow },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/send", handle: lab_console::post_send },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/stop", handle: lab_console::post_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/setup", handle: lab_console::post_setup },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/newchat", handle: lab_console::post_newchat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/answer", handle: lab_console::post_answer },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/tojob", handle: lab_console::post_tojob },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/load", handle: lab_console::post_load },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/plan", handle: lab_console::post_rental_plan },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/end", handle: lab_console::post_rental_end },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rentals", handle: lab_console::post_rentals },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/takeover", handle: lab_console::post_takeover },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/rental/endpod", handle: lab_console::post_endpod },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/usebob", handle: lab_console::post_usebob },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/decide", handle: lab_console::post_decide },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/hold", handle: lab_console::post_hold },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/clear", handle: lab_console::post_clear },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/console/button", handle: lab_console::post_button },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
-    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
-    // stopping a run and looking up Hugging Face stay Node's.
+    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
     // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
     Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
+    // The Forge tab's Hugging Face look-up (lab_hf.rs): a repo's public card, read only.
+    Route { group: "forge", method: "POST", path: "/api/lab/forge/hf", handle: lab_hf::forge_hf },
     // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
@@ -601,6 +737,13 @@ pub const ROUTES: &[Route] = &[
     // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/lessons/*", handle: lab_learn::lessons_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/watch/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/plan", handle: lab_best::best_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/start", handle: lab_best::best_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/use", handle: lab_best::best_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/parts", handle: lab_best::best_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/match", handle: lab_senses::senses_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/check", handle: lab_senses::senses_route },
@@ -630,6 +773,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/heal/plan", handle: lab_heal::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/wicktrim/plan", handle: lab_wicktrim::plan_route },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/wordtable/plan", handle: lab_table::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
     // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek
@@ -658,6 +802,9 @@ pub const ROUTES: &[Route] = &[
     // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
     // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
     Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/answer", handle: helpers::post_howtos_answer },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/edit", handle: helpers::post_howtos_edit },
+    Route { group: "helpers", method: "POST", path: "/api/howtos/delete", handle: helpers::post_howtos_delete },
     Route { group: "helpers", method: "GET", path: "/api/own-kit", handle: helpers::get_own_kit },
     Route { group: "helpers", method: "GET", path: "/api/adventure/journey/trophies", handle: helpers::get_trophies },
     // Saved prompts and honesty scores (helpers.rs), cut-over: canPick is Bob's own window's file picker (Electron, in
@@ -667,9 +814,15 @@ pub const ROUTES: &[Route] = &[
     // The reference shelf (refs.rs): files only (can switch on now). Node also writes a size it had to read from a
     // picture into refs.json while answering; Rust reads it again each time, so the answer is the same.
     Route { group: "refs", method: "GET", path: "/api/refs", handle: refs::get_refs },
+    // A picture onto the shelf (a chat attachment, kind "chat"), and the shelf's pictures themselves (refs-routes.js).
+    Route { group: "refs", method: "POST", path: "/api/refs", handle: refs::post_refs },
+    Route { group: "refs", method: "GET", path: "/refs/*", handle: refs::get_ref_file },
     // The safety pages (safety.rs): files only (can switch on now). Rust answers only while the passcode lock is off,
     // so the lock reads give Node's answer for a lock that is off. Node's GET /api/quarantine also writes a new
     // reviewer's name to the clan roll; Rust works out the same name and writes nothing.
+    Route { group: "safety", method: "GET", path: "/api/phone-access", handle: phone::get_phone },
+    Route { group: "safety", method: "POST", path: "/api/phone-access", handle: phone::post_phone },
+    Route { group: "safety", method: "POST", path: "/api/phone-access/firewall", handle: phone::post_firewall },
     Route { group: "safety", method: "GET", path: "/api/lock/state", handle: safety::get_lock_state },
     Route { group: "safety", method: "GET", path: "/api/lock", handle: safety::get_lock },
     Route { group: "safety", method: "GET", path: "/api/quarantine", handle: safety::get_quarantine },
@@ -680,6 +833,17 @@ pub const ROUTES: &[Route] = &[
     Route { group: "safety-live", method: "GET", path: "/api/trace-log", handle: safety::get_trace_log },
     // The end of the live log file as plain text: reads the file (can switch on now).
     Route { group: "safety", method: "GET", path: "/api/trace-log/text", handle: safety::get_trace_log_text },
+    // The safety pages' writes (safety_routes.rs), cut-over: Node holds the lock's key and windows, the locked box and
+    // the settings in memory. Quarantine on and off, release; the passcode lock and Lock my chats and memory; Locked
+    // secrets' keys; Private web.
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/settings", handle: safety_routes::post_quarantine_settings },
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/release", handle: safety_routes::post_quarantine_release },
+    Route { group: "safety-writes", method: "POST", path: "/api/quarantine/*", handle: safety_routes::quarantine_other },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock", handle: safety_routes::post_lock },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/now", handle: safety_routes::post_lock_now },
+    Route { group: "safety-writes", method: "GET", path: "/api/secrets", handle: safety_routes::get_secrets },
+    Route { group: "safety-writes", method: "POST", path: "/api/secrets", handle: safety_routes::post_secrets },
+    Route { group: "safety-writes", method: "POST", path: "/api/private-web", handle: safety_routes::post_private_web },
     // Bob's memory file for Settings (memory.rs). Cut-over: a scrambled memory file opens in Node once the passcode was
     // typed (the key is Node's memory); Rust answers it as Node does while locked.
     Route { group: "memory", method: "GET", path: "/api/memory/text", handle: memory::get_memory_text },
@@ -712,6 +876,31 @@ pub const ROUTES: &[Route] = &[
     Route { group: "everyday", method: "GET", path: "/api/checkins", handle: everyday::get_checkins },
     Route { group: "everyday", method: "GET", path: "/api/weekly", handle: everyday::get_weekly },
     Route { group: "everyday-live", method: "GET", path: "/api/everyday/focus", handle: everyday::get_focus },
+    // Slice 10: harness and this-computer writes (harness_routes.rs, computer_routes.rs). Cut-over groups.
+    Route { group: "harness", method: "GET", path: "/api/harness", handle: harness_routes::get_harness },
+    Route { group: "harness", method: "POST", path: "/api/harness", handle: harness_routes::post_harness },
+    Route { group: "harness", method: "POST", path: "/api/harness/show", handle: harness_routes::post_show },
+    Route { group: "harness", method: "POST", path: "/api/harness/clear", handle: harness_routes::post_clear },
+    Route { group: "harness", method: "GET", path: "/api/crash", handle: harness_routes::get_crash },
+    Route { group: "harness", method: "GET", path: "/api/crash/report", handle: harness_routes::get_report },
+    Route { group: "harness", method: "POST", path: "/api/crash", handle: harness_routes::post_crash },
+    Route { group: "harness", method: "GET", path: "/api/quiet", handle: harness_routes::get_quiet },
+    Route { group: "harness", method: "GET", path: "/api/health", handle: health::get_health },
+    Route { group: "harness", method: "POST", path: "/api/health", handle: health::post_health },
+    Route { group: "harness", method: "POST", path: "/api/guest", handle: harness_routes::post_guest },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/spending", handle: computer_routes::post_spending },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/seen", handle: computer_routes::post_seen },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/focus", handle: computer_routes::post_focus },
+    Route { group: "everyday-writes", method: "POST", path: "/api/everyday/profiles", handle: computer_routes::post_profiles },
+    Route { group: "everyday-writes", method: "POST", path: "/api/users/switch", handle: computer_routes::post_switch },
+    Route { group: "everyday-writes", method: "POST", path: "/api/checkins", handle: computer_routes::post_checkins },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: computer_routes::post_backup },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: computer_routes::post_backup_restart },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: computer_routes::post_backup_other },
     // Files Bob mentions and makes (files.rs): files only (can switch on now). The routes that send a file's own bytes
     // wait for raw bodies in Call and Reply.
     Route { group: "files", method: "POST", path: "/api/file/info", handle: files::post_file_info },
@@ -731,6 +920,32 @@ pub const ROUTES: &[Route] = &[
     Route { group: "app", method: "GET", path: "/api/update/status", handle: app::get_update_status },
     Route { group: "app", method: "GET", path: "/api/backup", handle: app::get_backup },
     Route { group: "app-live", method: "POST", path: "/api/activity", handle: app::post_activity },
+    // The app shell (shell/): the window, opening things, saving as, the help bundle, updates and removal. Group
+    // "shell": the window's line is attached by the program that runs the brain for Lightsmith's window (bob-core at
+    // the switch-over); until then each route answers as Node does without Bob's own window.
+    Route { group: "shell", method: "POST", path: "/api/window-front", handle: shell::window::post_window_front },
+    Route { group: "shell", method: "POST", path: "/api/window-bar", handle: shell::window::post_window_bar },
+    Route { group: "shell", method: "POST", path: "/api/watchdog/restart", handle: shell::window::post_watchdog_restart },
+    Route { group: "shell", method: "POST", path: "/api/quit", handle: shell::window::post_quit },
+    Route { group: "shell", method: "POST", path: "/api/wake", handle: shell::window::post_wake },
+    Route { group: "shell", method: "POST", path: "/api/open", handle: shell::open::post_open },
+    Route { group: "shell", method: "POST", path: "/api/open-at", handle: shell::open::post_open_at },
+    Route { group: "shell", method: "POST", path: "/api/clipboard", handle: shell::open::post_clipboard },
+    Route { group: "shell", method: "GET", path: "/api/file/doc", handle: shell::open::get_file_doc },
+    Route { group: "shell", method: "GET", path: "/api/file/pdf", handle: shell::open::get_file_pdf },
+    Route { group: "shell", method: "POST", path: "/api/save-as", handle: shell::save::post_save_as },
+    Route { group: "shell", method: "POST", path: "/api/diagram/save", handle: shell::save::post_diagram_save },
+    Route { group: "shell", method: "GET", path: "/api/help-bundle", handle: shell::help_bundle::get_help_bundle },
+    Route { group: "shell", method: "POST", path: "/api/help-bundle", handle: shell::help_bundle::post_help_bundle },
+    Route { group: "shell", method: "GET", path: "/api/update/check", handle: shell::update::get_update_check },
+    Route { group: "shell", method: "POST", path: "/api/update/start", handle: shell::update::post_update_start },
+    Route { group: "shell", method: "POST", path: "/api/update/restart", handle: shell::update::post_update_restart },
+    Route { group: "shell", method: "GET", path: "/api/uninstall", handle: shell::update::get_uninstall },
+    Route { group: "shell", method: "POST", path: "/api/uninstall", handle: shell::update::post_uninstall },
+    // Coding agents (shell/coding_agents.rs): adding, asking, stopping and passing work, Claude Code's hooks and one
+    // agent asking another. The list itself (GET) is rooms.rs's, which shows the running list once there is one.
+    Route { group: "shell", method: "POST", path: "/api/coding-agents", handle: shell::coding_agents::route },
+    Route { group: "shell", method: "POST", path: "/api/coding-agents/*", handle: shell::coding_agents::route },
     // The rooms (rooms.rs), cut-over: the Telegram bridge and the coding agents are Node's memory, made at start.
     Route { group: "rooms-live", method: "GET", path: "/api/telegram", handle: rooms::get_telegram },
     Route { group: "rooms-live", method: "GET", path: "/api/coding-agents", handle: rooms::get_coding_agents },
@@ -740,6 +955,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
+    Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
+    Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
+    // The Schedules Hand's list in Settings (hands-schedules.js schedulesRoute): the person's click is the OK.
+    // Stop everything on the Hands page: every Hand's job, app, helper and browser stops; Hands go off in Settings.
+    Route { group: "agent", method: "POST", path: "/api/hands/stop-all", handle: agent::live::post_hands_stop_all },
+    Route { group: "agent", method: "GET", path: "/api/hands/schedules", handle: agent::schedules_hand::get_route },
+    Route { group: "agent", method: "POST", path: "/api/hands/schedules", handle: agent::schedules_hand::post_route },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
     Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
     Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },
@@ -775,6 +997,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "tidy", method: "POST", path: "/api/hk/run", handle: hk_brain::post_run },
     // Settings changes (cut-over: Node keeps its settings in memory).
     Route { group: "settings-writes", method: "POST", path: "/api/settings", handle: settings_write::post },
+    // Work on repositories: Make the code copy (git clone into inn/own-code; code_copy.rs).
+    Route { group: "settings-writes", method: "POST", path: "/api/self-work/copy", handle: code_copy::post },
     // The model shop's changes and the assistant presets (cut-over: Node holds its download list and settings in memory).
     Route { group: "model-writes", method: "POST", path: "/api/models/download", handle: model_writes::download },
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
@@ -790,7 +1014,52 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
     Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-find", handle: catalog_pages::find },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-added/look", handle: catalog_pages::added },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog-added/add", handle: catalog_pages::added },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/pick", handle: own_models::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/inspect", handle: own_models::inspect_route },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models", handle: own_models::add },
+    Route { group: "model-writes", method: "POST", path: "/api/own-models/remove", handle: own_models::remove },
     Route { group: "settings-writes", method: "POST", path: "/api/settings-undo", handle: settings_undo::post },
+    // Mesh (Bob's Bob-Net) settings and the reads that need no other device (mesh.rs), cut-over: each device's last hello, the
+    // introductions, pairings under way and a lent card are Node's memory; Rust answers as a Node that just started.
+    // The routes that talk to other devices stay Node's.
+    Route { group: "mesh", method: "GET", path: "/api/share-brains", handle: mesh::get_share },
+    Route { group: "mesh", method: "POST", path: "/api/share-brains", handle: mesh::post_share },
+    Route { group: "mesh", method: "GET", path: "/api/share-brains/link-log", handle: mesh::get_link_log },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/carry-out", handle: mesh::get_carry_out },
+    Route { group: "mesh", method: "GET", path: "/api/bob-net/pair", handle: mesh::get_pair },
+    Route { group: "mesh", method: "GET", path: "/api/lend/powers", handle: mesh::get_lend_powers },
+    // Slice 9: chat and memory writes (chat_memory/, its own module).
+    Route { group: "kit-writes", method: "POST", path: "/api/prompts", handle: chat_memory::kit::post_prompts },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs", handle: chat_memory::kit::post_ref },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/upright", handle: chat_memory::kit::post_ref_upright },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/update", handle: chat_memory::kit::post_ref_change },
+    Route { group: "kit-writes", method: "POST", path: "/api/refs/delete", handle: chat_memory::kit::post_ref_change },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/delete", handle: chat_memory::kit::post_own_kit },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/restore", handle: chat_memory::kit::post_own_kit },
+    Route { group: "kit-writes", method: "POST", path: "/api/own-kit/purge", handle: chat_memory::kit::post_own_kit },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/text", handle: chat_memory::memory::post_text },
+    Route { group: "memory-writes", method: "GET", path: "/api/memory/sources", handle: chat_memory::memory::get_sources },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/forget", handle: chat_memory::memory::post_forget },
+    Route { group: "memory-writes", method: "POST", path: "/api/memory/recall", handle: chat_memory::memory::post_recall },
+    Route { group: "memory-writes", method: "POST", path: "/api/digest/now", handle: chat_memory::memory::post_digest_now },
+    Route { group: "chat-writes", method: "GET", path: "/api/fade", handle: chat_memory::chats::get_fade },
+    Route { group: "chat-writes", method: "GET", path: "/api/amnesia", handle: chat_memory::chats::get_amnesia },
+    Route { group: "chat-writes", method: "POST", path: "/api/amnesia", handle: chat_memory::chats::post_amnesia },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/try", handle: chat_memory::chats::post_try },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/save-test", handle: chat_memory::chats::post_save_test },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/share", handle: chat_memory::chats::post_share },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/look", handle: chat_memory::chats::post_look },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/bring-in", handle: chat_memory::chats::post_bring_in },
+    // Window leftovers (window_routes.rs, more_tools.rs): the theme for the cube and Quick view, the model downloads
+    // list, the computer's folder picker, and Settings' More tools.
+    Route { group: "settings", method: "GET", path: "/api/look", handle: window_routes::get_look },
+    Route { group: "models", method: "GET", path: "/api/downloads", handle: window_routes::get_downloads },
+    Route { group: "settings-writes", method: "POST", path: "/api/pick-folder", handle: window_routes::post_pick_folder },
+    Route { group: "settings", method: "GET", path: "/api/more-tools", handle: more_tools::get },
+    Route { group: "settings-writes", method: "POST", path: "/api/more-tools", handle: more_tools::post },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

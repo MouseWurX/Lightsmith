@@ -204,6 +204,8 @@ fn voice_programs_and_requests_match_node() {
     let mut check = |kind: &str, name: &str, want: &Value, mut got: Value| {
         scrub(&mut got, &root, &app_str);
         compared += 1;
+        // Bob's messages in Lightsmith's plain words (voice.rs BOB_WORDS).
+        let want = &lightsmith_brain::voice::reworded_value(want);
         if let Some(d) = diff(want, &got, "") {
             failures.push(format!("{kind} {name}: {d}"));
         }

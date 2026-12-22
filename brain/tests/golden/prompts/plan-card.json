@@ -1,0 +1,3007 @@
+{
+  "case": "plan-card",
+  "settings": {
+    "userName": "Sam",
+    "models": {
+      "bob": "qwen3.6:27b"
+    },
+    "planFirst": true
+  },
+  "files": {
+    "Documents/a.txt": "one\n",
+    "Documents/b.txt": "two\n",
+    "Documents/c.txt": "three\n"
+  },
+  "turns": [
+    {
+      "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+      "effort": "low",
+      "approve": true,
+      "final": "Done: all three files end with a full stop.",
+      "events": [
+        {
+          "type": "start",
+          "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "31d180fa",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "show_plan",
+          "summary": "showed his plan (3 steps)",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval",
+          "id": "d2599891-5674-4cec-b6b2-d5cd8b2a6b98",
+          "text": "Bob's plan: Add a full stop to three files",
+          "allowAll": false,
+          "hand": true,
+          "together": [
+            {
+              "n": 1,
+              "name": "write_file",
+              "text": "Overwrite <HOME>/home/Documents/a.txt (5 bytes): 1 line out, 1 in, from line 1",
+              "diff": "@@ line 1\n- one\n+ one.",
+              "say": "Fix a.txt"
+            },
+            {
+              "n": 2,
+              "name": "write_file",
+              "text": "Overwrite <HOME>/home/Documents/b.txt (5 bytes): 1 line out, 1 in, from line 1",
+              "diff": "@@ line 1\n- two\n+ two.",
+              "say": "Fix b.txt"
+            }
+          ],
+          "planCard": {
+            "goal": "Add a full stop to three files",
+            "time": "a minute",
+            "steps": [
+              {
+                "n": 1,
+                "text": "Fix a.txt",
+                "ok": true
+              },
+              {
+                "n": 2,
+                "text": "Fix b.txt",
+                "ok": true
+              },
+              {
+                "n": 3,
+                "text": "Fix c.txt",
+                "ok": false
+              }
+            ],
+            "fromSystem": false
+          },
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval-result",
+          "id": "d2599891-5674-4cec-b6b2-d5cd8b2a6b98",
+          "allowed": true,
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "write_file",
+          "summary": "write ~/Documents/a.txt",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "allowed-earlier",
+          "text": "Overwrite <HOME>/home/Documents/a.txt (5 bytes): 1 line out, 1 in, from line 1",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "made",
+          "items": [
+            {
+              "type": "file",
+              "kind": "document",
+              "name": "a.txt",
+              "path": "<HOME>/home/Documents/a.txt",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fa.txt",
+              "bytes": 5,
+              "canOpen": true,
+              "at": 1773480361532,
+              "tool": "write_file"
+            }
+          ],
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "31d180fa",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "write_file",
+          "summary": "write ~/Documents/b.txt",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "allowed-earlier",
+          "text": "Overwrite <HOME>/home/Documents/b.txt (5 bytes): 1 line out, 1 in, from line 1",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "made",
+          "items": [
+            {
+              "type": "file",
+              "kind": "document",
+              "name": "b.txt",
+              "path": "<HOME>/home/Documents/b.txt",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fb.txt",
+              "bytes": 5,
+              "canOpen": true,
+              "at": 1773480361550,
+              "tool": "write_file"
+            }
+          ],
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "31d180fa",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "write_file",
+          "summary": "write ~/Documents/c.txt",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval",
+          "id": "7e5b4d96-1e65-4fbf-a111-9c24f0ff8577",
+          "text": "Overwrite <HOME>/home/Documents/c.txt (7 bytes): 1 line out, 1 in, from line 1 (This wasn't on the list you saw.)",
+          "diff": "@@ line 1\n- three\n+ three.",
+          "allowAll": true,
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "approval-result",
+          "id": "7e5b4d96-1e65-4fbf-a111-9c24f0ff8577",
+          "allowed": true,
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "made",
+          "items": [
+            {
+              "type": "file",
+              "kind": "document",
+              "name": "c.txt",
+              "path": "<HOME>/home/Documents/c.txt",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fc.txt",
+              "bytes": 7,
+              "canOpen": true,
+              "at": 1773480361581,
+              "tool": "write_file"
+            }
+          ],
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "31d180fa",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Done: ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "all ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "three ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "files ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "end ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "with ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "full ",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "stop.",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "8cb26f60",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Done: all three files end with a full stop.",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "show_plan",
+              "what": "showed his plan (3 steps)",
+              "ok": true,
+              "ms": 12,
+              "chars": 192,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/a.txt",
+              "ok": true,
+              "ms": 8,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/b.txt",
+              "ok": true,
+              "ms": 6,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/c.txt",
+              "ok": true,
+              "ms": 6,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "8cb26f60",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360750,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "Bob's plan: Add a full stop to three files",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "Overwrite <HOME>/home/Documents/c.txt (7 bytes): 1 line out, 1 in, from line 1 (This wasn't on the list you saw.)",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360750,
+              "startedAt": 1773480360757,
+              "doneAt": 1773480361694,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+          "at": 1773480360762,
+          "id": "31d180fa"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_p",
+              "function": {
+                "name": "show_plan",
+                "arguments": {
+                  "goal": "Add a full stop to three files",
+                  "time": "a minute",
+                  "steps": [
+                    {
+                      "say": "Fix a.txt",
+                      "tool": "write_file",
+                      "args": {
+                        "path": "~/Documents/a.txt",
+                        "content": "one.\n"
+                      }
+                    },
+                    {
+                      "say": "Fix b.txt",
+                      "tool": "write_file",
+                      "args": {
+                        "path": "~/Documents/b.txt",
+                        "content": "two.\n"
+                      }
+                    },
+                    {
+                      "say": "Fix c.txt"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "6e713fde",
+          "at": 1773480361689
+        },
+        {
+          "role": "tool",
+          "tool_name": "show_plan",
+          "content": "Sam said go ahead. Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card.",
+          "tool_call_id": "call_p",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "function": {
+                "name": "write_file",
+                "arguments": {
+                  "path": "~/Documents/a.txt",
+                  "content": "one.\n"
+                }
+              }
+            },
+            {
+              "id": "call_b",
+              "function": {
+                "name": "write_file",
+                "arguments": {
+                  "path": "~/Documents/b.txt",
+                  "content": "two.\n"
+                }
+              }
+            },
+            {
+              "id": "call_c",
+              "function": {
+                "name": "write_file",
+                "arguments": {
+                  "path": "~/Documents/c.txt",
+                  "content": "three.\n"
+                }
+              }
+            }
+          ],
+          "id": "2c0c6697",
+          "at": 1773480361689
+        },
+        {
+          "role": "tool",
+          "tool_name": "write_file",
+          "content": "Saved <HOME>/home/Documents/a.txt.",
+          "tool_call_id": "call_a",
+          "ok": true
+        },
+        {
+          "role": "tool",
+          "tool_name": "write_file",
+          "content": "Saved <HOME>/home/Documents/b.txt.",
+          "tool_call_id": "call_b",
+          "ok": true
+        },
+        {
+          "role": "tool",
+          "tool_name": "write_file",
+          "content": "Saved <HOME>/home/Documents/c.txt.",
+          "tool_call_id": "call_c",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "Done: all three files end with a full stop.",
+          "id": "8cb26f60",
+          "at": 1773480361626,
+          "media": [
+            {
+              "type": "file",
+              "kind": "document",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fa.txt",
+              "name": "a.txt",
+              "path": "<HOME>/home/Documents/a.txt"
+            },
+            {
+              "type": "file",
+              "kind": "document",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fb.txt",
+              "name": "b.txt",
+              "path": "<HOME>/home/Documents/b.txt"
+            },
+            {
+              "type": "file",
+              "kind": "document",
+              "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fc.txt",
+              "name": "c.txt",
+              "path": "<HOME>/home/Documents/c.txt"
+            }
+          ],
+          "steps": [
+            {
+              "tool": "show_plan",
+              "what": "showed his plan (3 steps)",
+              "ok": true,
+              "ms": 12,
+              "chars": 192,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/a.txt",
+              "ok": true,
+              "ms": 8,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/b.txt",
+              "ok": true,
+              "ms": 6,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            },
+            {
+              "tool": "write_file",
+              "what": "write ~/Documents/c.txt",
+              "ok": true,
+              "ms": 6,
+              "chars": 50,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ],
+      "changes": [
+        {
+          "name": "81ef76f4d61c776125cb.json",
+          "sessionId": "main",
+          "askId": "31d180fa",
+          "jobId": "480dc9ba-71ec-4710-902b-8b6a556b9d8b",
+          "bytes": 627,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "write_file",
+              "blob": true,
+              "after": "73806c555a8d801f4be8aec5e4e059de2f6a0ef39fe2b30872d5a91ce1ecf33c"
+            },
+            {
+              "file": "<HOME>/home/Documents/a.txt",
+              "existed": true,
+              "tool": "write_file",
+              "blob": true,
+              "after": "72a69e2e97ac3c2d0710453b75a13f8523554395314a39cc82291a34911610fc"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": false,
+              "tool": "write_file",
+              "blob": false,
+              "after": "2a52880303431fa11c40074799fe76c575247b7454b8c193893a22f078ef4110"
+            },
+            {
+              "file": "<HOME>/home/Documents/b.txt",
+              "existed": true,
+              "tool": "write_file",
+              "blob": true,
+              "after": "9da89263d11f0ff85bd24aa07130e6c269a49d5cd4cb5161e3932525525b5bfe"
+            },
+            {
+              "file": "<HOME>/home/Documents/c.txt",
+              "existed": true,
+              "tool": "write_file",
+              "blob": true,
+              "after": "2fcb4f0939f491ab8e57c72758f90688be1186c6a09a0943d939920d99a08cb5"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "replies": [
+    {
+      "tool_calls": [
+        {
+          "id": "call_p",
+          "name": "show_plan",
+          "arguments": {
+            "goal": "Add a full stop to three files",
+            "time": "a minute",
+            "steps": [
+              {
+                "say": "Fix a.txt",
+                "tool": "write_file",
+                "args": {
+                  "path": "~/Documents/a.txt",
+                  "content": "one.\n"
+                }
+              },
+              {
+                "say": "Fix b.txt",
+                "tool": "write_file",
+                "args": {
+                  "path": "~/Documents/b.txt",
+                  "content": "two.\n"
+                }
+              },
+              {
+                "say": "Fix c.txt"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "call_a",
+          "name": "write_file",
+          "arguments": {
+            "path": "~/Documents/a.txt",
+            "content": "one.\n"
+          }
+        },
+        {
+          "id": "call_b",
+          "name": "write_file",
+          "arguments": {
+            "path": "~/Documents/b.txt",
+            "content": "two.\n"
+          }
+        },
+        {
+          "id": "call_c",
+          "name": "write_file",
+          "arguments": {
+            "path": "~/Documents/c.txt",
+            "content": "three.\n"
+          }
+        }
+      ]
+    },
+    {
+      "content": "Done: all three files end with a full stop."
+    }
+  ],
+  "chats": [
+    [],
+    [
+      {
+        "role": "user",
+        "content": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents."
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_p",
+            "function": {
+              "name": "show_plan",
+              "arguments": {
+                "goal": "Add a full stop to three files",
+                "time": "a minute",
+                "steps": [
+                  {
+                    "say": "Fix a.txt",
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/a.txt",
+                      "content": "one.\n"
+                    }
+                  },
+                  {
+                    "say": "Fix b.txt",
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/b.txt",
+                      "content": "two.\n"
+                    }
+                  },
+                  {
+                    "say": "Fix c.txt"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "show_plan",
+        "content": "Sam said go ahead. Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card.",
+        "tool_call_id": "call_p"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_a",
+            "function": {
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "one.\n"
+              }
+            }
+          },
+          {
+            "id": "call_b",
+            "function": {
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/b.txt",
+                "content": "two.\n"
+              }
+            }
+          },
+          {
+            "id": "call_c",
+            "function": {
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/c.txt",
+                "content": "three.\n"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "write_file",
+        "content": "Saved <HOME>/home/Documents/a.txt.",
+        "tool_call_id": "call_a"
+      },
+      {
+        "role": "tool",
+        "tool_name": "write_file",
+        "content": "Saved <HOME>/home/Documents/b.txt.",
+        "tool_call_id": "call_b"
+      },
+      {
+        "role": "tool",
+        "tool_name": "write_file",
+        "content": "Saved <HOME>/home/Documents/c.txt.",
+        "tool_call_id": "call_c"
+      },
+      {
+        "role": "assistant",
+        "content": "Done: all three files end with a full stop."
+      }
+    ]
+  ],
+  "requests": [
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "save_spreadsheet",
+              "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short file name, like monthly-bills."
+                  },
+                  "csv": {
+                    "type": "string",
+                    "description": "CSV text with a header row first."
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_look",
+              "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "description": "status, changes or history",
+                    "enum": [
+                      "status",
+                      "changes",
+                      "history"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead."
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "One file, for changes or history."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_plan",
+              "description": "Before a big job, show Sam your plan on one card and wait. Give every step in plain words; for a step that needs an OK, add the exact tool and args, so its OK is on the card too.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "goal": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "Roughly how long it will take, like \"about 5 minutes\". Leave out if you don't know."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        },
+                        "tool": {
+                          "type": "string",
+                          "description": "Only for a step that needs an OK: the tool you will call."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "Only with tool: the exact arguments you will call it with."
+                        }
+                      },
+                      "required": [
+                        "say"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_p",
+                "type": "function",
+                "function": {
+                  "name": "show_plan",
+                  "arguments": "{\"goal\":\"Add a full stop to three files\",\"time\":\"a minute\",\"steps\":[{\"say\":\"Fix a.txt\",\"tool\":\"write_file\",\"args\":{\"path\":\"~/Documents/a.txt\",\"content\":\"one.\\n\"}},{\"say\":\"Fix b.txt\",\"tool\":\"write_file\",\"args\":{\"path\":\"~/Documents/b.txt\",\"content\":\"two.\\n\"}},{\"say\":\"Fix c.txt\"}]}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_p",
+            "content": "Sam said go ahead. Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "save_spreadsheet",
+              "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short file name, like monthly-bills."
+                  },
+                  "csv": {
+                    "type": "string",
+                    "description": "CSV text with a header row first."
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_look",
+              "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "description": "status, changes or history",
+                    "enum": [
+                      "status",
+                      "changes",
+                      "history"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead."
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "One file, for changes or history."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_plan",
+              "description": "Before a big job, show Sam your plan on one card and wait. Give every step in plain words; for a step that needs an OK, add the exact tool and args, so its OK is on the card too.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "goal": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "Roughly how long it will take, like \"about 5 minutes\". Leave out if you don't know."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        },
+                        "tool": {
+                          "type": "string",
+                          "description": "Only for a step that needs an OK: the tool you will call."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "Only with tool: the exact arguments you will call it with."
+                        }
+                      },
+                      "required": [
+                        "say"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_p",
+                "type": "function",
+                "function": {
+                  "name": "show_plan",
+                  "arguments": "{\"goal\":\"Add a full stop to three files\",\"time\":\"a minute\",\"steps\":[{\"say\":\"Fix a.txt\",\"tool\":\"write_file\",\"args\":{\"path\":\"~/Documents/a.txt\",\"content\":\"one.\\n\"}},{\"say\":\"Fix b.txt\",\"tool\":\"write_file\",\"args\":{\"path\":\"~/Documents/b.txt\",\"content\":\"two.\\n\"}},{\"say\":\"Fix c.txt\"}]}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_p",
+            "content": "Sam said go ahead. Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\":\"~/Documents/a.txt\",\"content\":\"one.\\n\"}"
+                }
+              },
+              {
+                "id": "call_b",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\":\"~/Documents/b.txt\",\"content\":\"two.\\n\"}"
+                }
+              },
+              {
+                "id": "call_c",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\":\"~/Documents/c.txt\",\"content\":\"three.\\n\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "Saved <HOME>/home/Documents/a.txt."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": "Saved <HOME>/home/Documents/b.txt."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_c",
+            "content": "Saved <HOME>/home/Documents/c.txt."
+          },
+          {
+            "role": "system",
+            "content": "Where we are (written by the app, step 3). Sam asked: \"Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.\"\nDone so far: show_plan ok: Sam said go ahead. Do the steps in order, one tool call each, with the… / write_file ok: Saved <HOME>/home/Documents/a.txt. / write_file ok: Saved <HOME>/home/Documents/b.txt. / write_file ok: Saved <HOME>/home/Documents/c.txt.\nKeep going on what is still missing, or answer if you have it all."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "save_spreadsheet",
+              "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short file name, like monthly-bills."
+                  },
+                  "csv": {
+                    "type": "string",
+                    "description": "CSV text with a header row first."
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_look",
+              "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "description": "status, changes or history",
+                    "enum": [
+                      "status",
+                      "changes",
+                      "history"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead."
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "One file, for changes or history."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_plan",
+              "description": "Before a big job, show Sam your plan on one card and wait. Give every step in plain words; for a step that needs an OK, add the exact tool and args, so its OK is on the card too.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "goal": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "Roughly how long it will take, like \"about 5 minutes\". Leave out if you don't know."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        },
+                        "tool": {
+                          "type": "string",
+                          "description": "Only for a step that needs an OK: the tool you will call."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "Only with tool: the exact arguments you will call it with."
+                        }
+                      },
+                      "required": [
+                        "say"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    }
+  ],
+  "homeLen": 22
+}

@@ -89,7 +89,7 @@ pub fn clean_recipe(r: &Value) -> Value {
     let empty = json!({});
     let s = js::or(get(r, "smaller"), &empty);
     let sc = get(s, "cut");
-    let how = sc.and_then(|c| get(c, "how")).and_then(Value::as_str).filter(|h| matches!(*h, "file" | "cover")).unwrap_or("busiest");
+    let how = sc.and_then(|c| get(c, "how")).and_then(Value::as_str).filter(|h| matches!(*h, "file" | "cover" | "reap")).unwrap_or("busiest");
     let cut = match sc {
         Some(c @ (Value::Object(_) | Value::Array(_))) => {
             let mut o = Map::new();
@@ -100,6 +100,11 @@ pub fn clean_recipe(r: &Value) -> Value {
             o.insert("file".into(), get(c, "file").filter(|f| f.is_string()).cloned().unwrap_or(json!("")));
             if get(c, "fold") == Some(&json!(true)) {
                 o.insert("fold".into(), json!(true));
+            }
+            // Lightsmith: cutting in steps (lab_plans.rs checks the numbers against the model).
+            let steps: Vec<Value> = get(c, "steps").and_then(Value::as_array).into_iter().flatten().map(|x| js::number(Some(x))).filter(|n| n.is_finite() && *n >= 1.0).take(8).map(|n| js::num(n.trunc().min(1024.0))).collect();
+            if !steps.is_empty() {
+                o.insert("steps".into(), Value::Array(steps));
             }
             if how == "cover" {
                 let cover = js::number(get(c, "cover"));
@@ -119,11 +124,14 @@ pub fn clean_recipe(r: &Value) -> Value {
         n.clamp(20.0, 2000.0)
     };
     let types: Vec<Value> = view_table()["runningTypes"].as_array().cloned().unwrap_or_default();
-    let files = unique(js::concat_list(get(s, "files")).into_iter().filter(|t| types.contains(t)).collect());
+    // Q2_K is Lightsmith's own addition to the running types (with Q2_0 for odd shapes).
+    let files = unique(js::concat_list(get(s, "files")).into_iter().filter(|t| types.contains(t) || t == "Q2_K").collect());
     let has_cut = !cut.is_null();
     let tries = has_cut && get(s, "try") == Some(&json!(true));
+    let fit = js::number(get(s, "fit"));
+    let odd_q2 = get(s, "oddQ2") == Some(&json!(true));
     let template = get(r, "template").filter(|t| lab_table()["templates"].as_array().is_some_and(|l| l.iter().any(|x| Some(&x["template"]) == Some(*t)))).cloned().unwrap_or(json!(""));
-    json!({
+    let mut out = json!({
         "template": template,
         "name": js::slice(js::trim(&js::string_or_empty(get(r, "name")).replace(['\r', '\n'], " ")), 60),
         "from": js::slice(&js::string_or_empty(get(r, "from")), 120),
@@ -143,7 +151,15 @@ pub fn clean_recipe(r: &Value) -> Value {
             "tryStop": tries && get(s, "tryStop") != Some(&json!(false)),
         },
         "test": { "compare": get(r, "test").and_then(|t| get(t, "compare")) != Some(&json!(false)) },
-    })
+    });
+    // Lightsmith's squeeze options go only when set, so other recipes keep Bob's exact shape.
+    if fit.is_finite() && fit > 0.0 {
+        out["smaller"]["fit"] = js::num(fit.min(4000.0));
+    }
+    if odd_q2 {
+        out["smaller"]["oddQ2"] = json!(true);
+    }
+    out
 }
 
 /// POST /api/lab/recipe: lab.js saveRecipe. A saved recipe holds choices, not paths (the lesson file and the keep
@@ -159,23 +175,32 @@ pub fn recipe(b: &Brain, c: &Call) -> Reply {
         Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "smaller")),
         Some(v) => v.clone(),
     };
-    let mut r = clean_recipe(&r);
+    match save_recipe(&b.cfg(), &r) {
+        Ok(list) => Reply::ok(json!({ "recipes": list })),
+        Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// lab.js saveRecipe: the recipe cleaned, its files blanked, saved over one of the same name (the newest 50 kept).
+/// Gives the whole list as it was before the trim, as Node does.
+pub(crate) fn save_recipe(cfg: &Value, r: &Value) -> Result<Vec<Value>, String> {
+    let mut r = clean_recipe(r);
     if r["name"] == "" {
-        return Reply::err(400, "Give the recipe a name.");
+        return Err("Give the recipe a name.".into());
     }
     r["lessons"]["file"] = json!("");
     if let Some(cut) = r["smaller"]["cut"].as_object_mut() {
         cut.insert("file".into(), json!(""));
     }
-    let file = lab_dir(&b.cfg()).join("recipes.json");
+    let file = lab_dir(cfg).join("recipes.json");
     let mut list = match js::read_json_strict(&file) {
         None => vec![],
         Some(Value::Array(a)) => a,
-        Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "filter")),
-        Some(_) => return Reply::err(400, "readJson(...).filter is not a function"),
+        Some(Value::Null) => return Err(cannot_read(&Value::Null, "filter")),
+        Some(_) => return Err("readJson(...).filter is not a function".into()),
     };
     if let Some(bad) = list.iter().find(|x| x.is_null()) {
-        return Reply::err(400, &cannot_read(bad, "name"));
+        return Err(cannot_read(bad, "name"));
     }
     list.retain(|x| get(x, "name") != Some(&r["name"]));
     if let Value::Object(o) = &mut r {
@@ -183,10 +208,8 @@ pub fn recipe(b: &Brain, c: &Call) -> Reply {
     }
     list.push(r);
     let kept: Vec<Value> = list[list.len().saturating_sub(50)..].to_vec();
-    if let Err(e) = write_json(&file, &Value::Array(kept)) {
-        return io(e);
-    }
-    Reply::ok(json!({ "recipes": list }))
+    write_json(&file, &Value::Array(kept)).map_err(|e| e.to_string())?;
+    Ok(list)
 }
 
 // ---------------------------------------------------------------- Save (lab-challenge-jobs.js saveResult)
@@ -554,7 +577,7 @@ fn js_pattern_ok(a: &str) -> Option<bool> {
 }
 
 /// lab-mypacks.js cleanMyPack on the text the page sends: Ok((pack, problems)) or Err(a 501 reason).
-fn clean_my_pack(raw: &str) -> Result<(Option<Value>, Vec<String>), String> {
+pub(crate) fn clean_my_pack(raw: &str) -> Result<(Option<Value>, Vec<String>), String> {
     if js::len16(raw) > MY_MAX_FILE {
         return Ok((None, vec!["That file is too big for a challenge pack (2 MB at most).".into()]));
     }

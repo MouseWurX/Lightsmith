@@ -349,7 +349,10 @@ pub fn speak_body(text: &str) -> Value { json!({ "text": speak_text(text) }) }
 // ---------- The reasoning panel (one per turn) ----------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowKind { Step, Draft, Note, Fix, Wait }
+pub enum RowKind { Step, Draft, Note, Fix, Wait, Thought }
+
+/// How much of one stretch of reasoning a row keeps: the newest part, so a long think stays light (Bob keeps 20,000).
+pub const THOUGHT_KEEP: usize = 20_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -377,6 +380,8 @@ pub struct Think {
     pub trace: Vec<Value>,
     /// The panel is open (the person pressed its head).
     pub open: bool,
+    /// A think-start came: the next reasoning starts a row of its own (a new reply, or the review model).
+    pub new_thought: bool,
 }
 
 /// Lines for the panel head while a reply is written: precise, no jokes. Plain mode uses the first only.
@@ -400,6 +405,24 @@ impl Think {
         match self.rows.last_mut() { Some(r) if r.kind == RowKind::Draft => r.text.push_str(&clean(t)), _ => self.row(RowKind::Draft, t) }
     }
 
+    /// The model's reasoning as it streams: one growing row per stretch, kept apart from the answer and from the
+    /// steps (it is not a step).
+    fn thought(&mut self, t: &str) {
+        if t.is_empty() { return; }
+        match self.rows.last_mut() {
+            Some(r) if r.kind == RowKind::Thought && !self.new_thought => r.text.push_str(t),
+            _ => self.rows.push(Row { kind: RowKind::Thought, text: t.to_string(), answered: None }),
+        }
+        self.new_thought = false;
+        if let Some(r) = self.rows.last_mut() {
+            let n = r.text.chars().count();
+            if n > THOUGHT_KEEP { r.text = r.text.chars().skip(n - THOUGHT_KEEP).collect(); }
+        }
+    }
+
+    /// Reasoning is the last thing that came in (the head says Thinking).
+    pub fn thinking(&self) -> bool { !self.done && self.rows.last().is_some_and(|r| r.kind == RowKind::Thought) }
+
     fn undo(&mut self, n: Option<usize>) {
         let cut = |s: &mut String| { match n { Some(n) => { let keep = s.chars().count().saturating_sub(n); *s = s.chars().take(keep).collect(); } None => s.clear() } };
         cut(&mut self.all);
@@ -422,7 +445,7 @@ impl Think {
         if !self.done {
             if self.needs > 0 { return "Waiting for your approval".into(); }
             let ms = self.started.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
-            let line = if plain { WORK_LINES[0] } else { WORK_LINES[(ms / WORK_LINE_MS) as usize % WORK_LINES.len()] };
+            let line = if self.thinking() { "Thinking" } else if plain { WORK_LINES[0] } else { WORK_LINES[(ms / WORK_LINE_MS) as usize % WORK_LINES.len()] };
             return match self.started { Some(t) => format!("{} · {}", line, took_text(now.saturating_duration_since(t))), None => line.into() };
         }
         let n = self.steps();
@@ -483,6 +506,8 @@ pub struct CardState {
     pub text: String,
     /// What was answered, once it was: "Allowed", "Denied: not now", "Red".
     pub answer: Option<String>,
+    /// When it came, to keep cards in order after a reload.
+    pub at: Instant,
 }
 
 fn ticks_of(rows: Option<&Value>) -> Vec<Tick> {
@@ -506,7 +531,7 @@ impl CardState {
             _ => vec![],
         };
         let step_rows = if kind == CardKind::Steps { ev["together"].as_array().into_iter().flatten().map(|it| ticks_of(it.get("plan"))).collect() } else { vec![] };
-        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None }
+        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None, at: Instant::now() }
     }
 
     pub fn id(&self) -> &str { s(&self.ev, "id") }
@@ -537,6 +562,11 @@ impl CardState {
         let reason = self.text.trim();
         if let Some(choice) = how.strip_prefix("pick:") {
             return (json!({ "id": id, "allow": true, "note": choice }), format!("You chose: {}", choice));
+        }
+        // A how-to card: Save keeps the steps under the name typed (or the one offered); Not now drops them.
+        if self.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) {
+            return if how == "no" { (json!({ "id": id, "allow": false }), "Not saved".into()) }
+                else { (json!({ "id": id, "allow": true, "note": reason }), format!("Saved as a how-to: {}", if reason.is_empty() { s(&self.ev, "name") } else { reason })) };
         }
         match (how, self.kind) {
             ("no", _) => {
@@ -602,7 +632,111 @@ pub struct Conversation {
     pub fill: Option<Fill>,
     /// The last reply's speed in this chat.
     pub speed: Option<Speed>,
+    /// Jobs, the job receipt: what a job changed, ran and read, under its answer (by message index).
+    pub receipts: HashMap<usize, Vec<ReceiptItem>>,
+    /// A receipt line's Undo once pressed: its undo id to what the brain said.
+    pub undone: HashMap<String, String>,
+    /// Jobs, the time limit: the running job's clock (started and ends, ms since 1970).
+    pub clock: Option<(u64, u64)>,
     seen_cards: HashSet<String>,
+}
+
+/// One line of a job receipt: a file changed (with its Undo id, when it can be put back), a command run or a page read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReceiptItem { pub kind: String, pub what: String, pub text: String, pub undo: String }
+
+/// The receipt a saved answer carries (`receipt: [{ kind, what, path | text | url, undo }]`).
+pub fn parse_receipt(v: &Value) -> Vec<ReceiptItem> {
+    v.as_array().into_iter().flatten().filter_map(|i| {
+        let kind = s(i, "kind");
+        let text = match kind { "file" => s(i, "path"), "command" => s(i, "text"), "page" => s(i, "url"), _ => return None };
+        Some(ReceiptItem { kind: kind.into(), what: clean(s(i, "what")), text: clean(text), undo: s(i, "undo").into() })
+    }).collect()
+}
+
+/// The receipt's heading: "2 files changed, 1 command run, 1 page read".
+pub fn receipt_summary(items: &[ReceiptItem]) -> String {
+    let n = |k: &str| items.iter().filter(|i| i.kind == k).count();
+    let part = |c: usize, one: &str, many: &str, done: &str| (c > 0).then(|| format!("{} {} {}", c, if c == 1 { one } else { many }, done));
+    [part(n("file"), "file", "files", "changed"), part(n("command"), "command", "commands", "run"), part(n("page"), "page", "pages", "read")]
+        .into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// The time bar's words (job-helps.js clockText).
+pub fn clock_text(ends: u64, now: u64) -> String {
+    let left = ends.saturating_sub(now);
+    let m = left.div_ceil(60_000);
+    if left == 0 { "Time is up for this job".into() } else if m <= 1 { "Under a minute left for this job".into() } else { format!("{} minutes left for this job", m) }
+}
+
+/// file:line in a reply (job-helps.js FILE_LINE): a full Windows or Unix path to a file with an extension, then a
+/// line number. Returns (start byte, end byte, file, line).
+pub fn file_lines(text: &str) -> Vec<(usize, usize, String, u64)> {
+    let mut out = vec![];
+    let b = text.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let win = i + 2 < b.len() && b[i].is_ascii_alphabetic() && b[i + 1] == b':' && b[i + 2] == b'\\';
+        let unix = b[i] == b'/';
+        let prev_ok = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b"_/.:\\-".contains(&b[i - 1]));
+        if !(win || unix) || !prev_ok { i += 1; continue; }
+        // The path runs to the first character a path here can't hold.
+        let mut j = i;
+        while j < b.len() && !(b[j].is_ascii_whitespace() || b"*?\"<>|`()[]".contains(&b[j])) { j += 1; }
+        let span = &text[i..j];
+        // The last ":<digits>" that follows a name with an extension.
+        let mut found = None;
+        for (k, _) in span.match_indices(':').filter(|(k, _)| !(win && *k == 1)) {
+            let digits: String = span[k + 1..].chars().take_while(|c| c.is_ascii_digit()).collect();
+            if digits.is_empty() || digits.len() > 7 { continue; }
+            let file = &span[..k];
+            let name = file.rsplit(['/', '\\']).next().unwrap_or("");
+            let ext_ok = name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && (1..=8).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()));
+            let dirs_ok = if win { file.matches('\\').count() >= 1 } else { file.matches('/').count() >= 2 && !file.contains("//") };
+            if ext_ok && dirs_ok { found = Some((k, digits)); break; }
+        }
+        match found {
+            Some((k, digits)) => {
+                let mut end = i + k + 1 + digits.len();
+                // A ":column" after the line is part of the link.
+                if text[end..].starts_with(':') { let col = text[end + 1..].chars().take_while(|c| c.is_ascii_digit()).count(); if (1..=5).contains(&col) { end += 1 + col; } }
+                out.push((i, end, span[..k].to_string(), digits.parse().unwrap_or(0)));
+                i = end;
+            }
+            None => i = j.max(i + 1),
+        }
+    }
+    out
+}
+
+/// A reply with each file:line outside code made a markdown link to `editor_url` (Jobs, Clickable file:line links).
+pub fn link_file_lines(text: &str, editor: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut fenced = false;
+    for (n, l) in text.split('\n').enumerate() {
+        if n > 0 { out.push('\n'); }
+        if l.trim_start().starts_with("```") { fenced = !fenced; out.push_str(l); continue; }
+        if fenced || l.contains('`') || l.contains("](") { out.push_str(l); continue; }
+        let mut at = 0;
+        for (a, b, file, line) in file_lines(l) {
+            out.push_str(&l[at..a]);
+            let url = editor_url(editor, &file, line);
+            let url = if url == file { format!("file:///{}", file.replace('\\', "/").trim_start_matches('/')) } else { url };
+            out.push_str(&format!("[{}](<{}>)", &l[a..b], url));
+            at = b;
+        }
+        out.push_str(&l[at..]);
+    }
+    out
+}
+
+/// The address a file:line link opens: the editor's own (vscode://file/...:42), or the file itself for "system".
+pub fn editor_url(editor: &str, file: &str, line: u64) -> String {
+    if !["vscode", "cursor", "vscodium"].contains(&editor) { return file.to_string(); }
+    let f = file.replace('\\', "/");
+    let f = f.trim_start_matches('/');
+    let esc: String = f.chars().map(|c| match c { ' ' => "%20".into(), '#' => "%23".into(), '?' => "%3F".into(), '%' => "%25".into(), c => c.to_string() }).collect();
+    format!("{}://file/{}{}", editor, if file.starts_with('/') { format!("/{}", esc) } else { esc }, if line > 0 { format!(":{}", line) } else { String::new() })
 }
 
 /// A saved message's id, whether it was edited, and its earlier versions (oldest first).
@@ -641,7 +775,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, speed: None, seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, speed: None, receipts: HashMap::new(), undone: HashMap::new(), clock: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -699,6 +833,7 @@ impl Conversation {
         self.thinks.clear();
         self.pics.clear();
         self.meta.clear();
+        self.receipts.clear();
         self.fill = None;
         self.speed = None;
         self.reload = false;
@@ -745,9 +880,17 @@ impl Conversation {
             }
             self.push(Kind::Bob, if text.trim().is_empty() { "(Created a file.)" } else { text }, &turn);
             self.keep_meta(m);
+            if let Some(r) = m.get("receipt").map(parse_receipt).filter(|r| !r.is_empty()) { self.receipts.insert(self.chat.msgs.len() - 1, r); }
             if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
         }
         close(&mut self.thinks, &turn, asked, end);
+        // A how-to card (save these steps?) isn't in the chat's history: it stays at the end after a reload, so the
+        // card that came as the job ended can still be answered.
+        let mut keep: Vec<&CardState> = self.cards.values().filter(|c| c.ev.get("howto").and_then(|x| x.as_bool()) == Some(true) && (s(&c.ev, "sessionId").is_empty() || s(&c.ev, "sessionId") == self.chat.session)).collect();
+        keep.sort_by_key(|c| c.at);
+        for c in keep {
+            self.chat.msgs.push(Msg { kind: Kind::Card, text: s(&c.ev, "text").into(), turn: turn.clone(), card: Some(bob_talk::chat::Card { id: c.id().into(), choices: vec![], simple: true, answer: c.answer.clone() }) });
+        }
         // Later events carry new turn ids: none of these old ones are current.
         self.chat.turn.clear();
         self.chat.busy = false;
@@ -773,6 +916,20 @@ impl Conversation {
         let t = s(ev, "type");
         match t {
             "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            // A reminder that came due (or a routine's tap on the shoulder): a line in the open chat, as Bob adds it.
+            // The window also brings it to the front (app/src/main.rs).
+            "reminder" => {
+                let (title, under) = lightsmith_shell::reminder_words(ev);
+                let line = if under.is_empty() { title } else { format!("{title} ({under})") };
+                self.push(Kind::Note, &line, "");
+                return true;
+            }
+            // Jobs, the time limit: the bar along the bottom while the job runs.
+            "job-clock" if self.mine(ev) => {
+                let at = |k: &str| ev.get(k).and_then(|x| x.as_u64());
+                self.clock = if ev.get("done").and_then(|x| x.as_bool()) == Some(true) { None } else { at("startedAt").zip(at("endsAt")) };
+                return true;
+            }
             "approval" => {
                 let id = s(ev, "id").to_string();
                 // A page that connects is handed the cards still waiting; one already shown isn't added twice.
@@ -784,7 +941,9 @@ impl Conversation {
                     return true;
                 }
                 if !id.is_empty() { self.cards.insert(id.clone(), CardState::new(ev)); }
-                if let Some(th) = self.live_think(ev) {
+                // A how-to card (save these steps?) doesn't hold the job up, so the panel doesn't wait on it.
+                let howto = ev.get("howto").and_then(|x| x.as_bool()) == Some(true);
+                if let Some(th) = self.live_think(ev).filter(|_| !howto) {
                     th.needs += 1; th.needed = true;
                     let text = if s(ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(ev, "text") };
                     th.row(RowKind::Wait, &format!("Waiting for your approval: {}", text));
@@ -863,11 +1022,12 @@ impl Conversation {
         }
         // A finished turn is saved with its message ids (Edit, Try again, Delete need them): load it again.
         if t == "done" && self.mine(ev) {
+            self.clock = None;
             self.reload = true;
             // A card still open when its job ends (Stop, an error, the brain moving on) can't be answered any more:
             // close it so it doesn't stay lit and waiting in the chat.
             let turn = s(ev, "turnId");
-            for c in self.cards.values_mut().filter(|c| c.answer.is_none()) {
+            for c in self.cards.values_mut().filter(|c| c.answer.is_none() && c.ev.get("howto").and_then(|x| x.as_bool()) != Some(true)) {
                 let ct = s(&c.ev, "turnId");
                 if turn.is_empty() || ct.is_empty() || ct == turn { c.answer = Some(CLOSED.into()); }
             }
@@ -877,6 +1037,10 @@ impl Conversation {
         let summary = if s(ev, "summary").is_empty() { s(ev, "name").to_string() } else { s(ev, "summary").to_string() };
         let hidden_tool = s(ev, "summary").starts_with("hat:") || s(ev, "name") == "edit_my_message";
         let turn_ok = { let tid = s(ev, "turnId"); tid.is_empty() || self.chat.turn.is_empty() || tid == self.chat.turn };
+        // Reasoning lives only in the panel; with "Show reasoning" off it is not shown at all.
+        if matches!(t, "think" | "think-start") {
+            return turn_ok && self.live_think(ev).map(|th| { if t == "think" { th.thought(&text) } else { th.new_thought = true } }).is_some();
+        }
         if turn_ok {
             if let Some(th) = self.live_think(ev) {
                 match t {
@@ -1074,6 +1238,51 @@ mod tests {
     }
 
     #[test]
+    fn the_models_reasoning_grows_in_the_panel_and_is_never_the_answer_or_a_step() {
+        let mut c = Conversation::new("main", true);
+        c.said("why?", 0);
+        let e = |x: Value| ev(x);
+        turn(&mut c, vec![
+            e(json!({ "type": "start", "sessionId": "main", "turnId": "t1" })),
+            e(json!({ "type": "think-start", "sessionId": "main", "turnId": "t1", "who": "main", "model": "qwen4" })),
+            e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "The user asks " })),
+        ]);
+        assert!(c.thinks["t1"].head(Instant::now(), false).starts_with("Thinking · "), "{}", c.thinks["t1"].head(Instant::now(), false));
+        assert!(c.on_event(&e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "why." }))), "a piece of reasoning redraws the page");
+        turn(&mut c, vec![
+            e(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "Because." })),
+            // The review model reasons too: a row of its own.
+            e(json!({ "type": "think-start", "sessionId": "main", "turnId": "t1", "who": "reviewer" })),
+            e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "Looks right." })),
+            // Another chat's reasoning stays there.
+            e(json!({ "type": "think", "sessionId": "other", "turnId": "t9", "text": "elsewhere" })),
+            e(json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "Because." })),
+            e(json!({ "type": "done", "sessionId": "main", "turnId": "t1" })),
+        ]);
+        let th = &c.thinks["t1"];
+        assert_eq!(th.rows.iter().map(|r| (r.kind, r.text.as_str())).collect::<Vec<_>>(),
+                   vec![(RowKind::Thought, "The user asks why."), (RowKind::Draft, "Because."), (RowKind::Thought, "Looks right.")]);
+        assert_eq!(th.answer(), Some("Because."));
+        assert_eq!(th.steps(), 0, "reasoning is not a step");
+        assert!(th.head(Instant::now(), false).starts_with("Reasoned for "), "{}", th.head(Instant::now(), false));
+        assert_eq!(c.chat.msgs.iter().filter(|m| m.text.contains("Looks right") || m.text.contains("elsewhere")).count(), 0, "reasoning never lands in the chat");
+    }
+
+    #[test]
+    fn a_long_think_keeps_its_newest_part_and_reasoning_off_shows_none() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" }))]);
+        for _ in 0..3 { c.on_event(&ev(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "a".repeat(THOUGHT_KEEP / 2) + "b" }))); }
+        let r = &c.thinks["t1"].rows[0];
+        assert_eq!(r.text.chars().count(), THOUGHT_KEEP);
+        assert!(r.text.ends_with('b'));
+        let mut off = Conversation::new("main", false);
+        turn(&mut off, vec![ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" }))]);
+        assert!(!off.on_event(&ev(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "hidden" }))));
+        assert!(off.chat.msgs.iter().all(|m| !m.text.contains("hidden")));
+    }
+
+    #[test]
     fn with_reasoning_off_the_reply_streams_in_the_chat() {
         let mut c = Conversation::new("main", false);
         c.said("hi", 0);
@@ -1137,6 +1346,25 @@ mod tests {
         assert_eq!(c.cards["a1"].answer.as_deref(), Some("Allowed"));
         c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
         assert!(c.thinks["t"].head(Instant::now(), false).ends_with("waited for you"));
+    }
+
+    #[test]
+    fn a_how_to_card_stays_after_the_job_ends_and_answers_with_its_name() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": "h1", "howto": true, "text": "Save these steps?", "steps": ["Reading the file"], "name": "Tidy notes", "button": "Save how-to" })),
+        ]);
+        assert_eq!(c.thinks["t"].needs, 0, "a how-to card doesn't hold the job up");
+        c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
+        assert_eq!(c.cards["h1"].answer, None, "still open after the job");
+        c.load_history(&json!([{ "role": "user", "content": "tidy" }, { "role": "assistant", "content": "Done." }]));
+        assert!(c.chat.msgs.iter().any(|m| m.card.as_ref().is_some_and(|k| k.id == "h1")), "kept through the reload");
+        let card = c.cards.get_mut("h1").unwrap();
+        assert_eq!(card.answer_body("yes"), (json!({ "id": "h1", "allow": true, "note": "" }), "Saved as a how-to: Tidy notes".into()));
+        card.text = "Notes".into();
+        assert_eq!(card.answer_body("yes").0["note"], json!("Notes"));
+        assert_eq!(card.answer_body("no"), (json!({ "id": "h1", "allow": false }), "Not saved".into()));
     }
 
     #[test]
@@ -1282,5 +1510,36 @@ mod tests {
         t.done = true; t.took = Some(Duration::from_secs(45));
         assert_eq!(t.head(start, false), "Reasoned for 45s");
         assert_eq!(took_text(Duration::from_secs(3780)), "1h 3m");
+    }
+
+    #[test]
+    fn job_receipt_clock_and_file_links() {
+        let mut c = Conversation::new("main", true);
+        c.load_history(&json!([
+            { "role": "user", "content": "Add the dates to my notes" },
+            { "role": "assistant", "content": "Added them.", "receipt": [
+                { "kind": "page", "what": "Read", "url": "https://a.example/f" },
+                { "kind": "file", "what": "Wrote", "path": "/home/me/notes.md", "undo": "abc123def456" },
+                { "kind": "file", "what": "Created", "path": "/home/me/f.md" },
+                { "kind": "other" } ] }
+        ]));
+        let r = &c.receipts[&1];
+        assert_eq!(r.len(), 3);
+        assert_eq!(r[1], ReceiptItem { kind: "file".into(), what: "Wrote".into(), text: "/home/me/notes.md".into(), undo: "abc123def456".into() });
+        assert_eq!(receipt_summary(r), "2 files changed, 1 page read");
+        // The time bar comes and goes with this chat's job.
+        assert!(c.on_event(&json!({ "type": "job-clock", "sessionId": "main", "startedAt": 1000, "endsAt": 601_000 })));
+        assert_eq!(c.clock, Some((1000, 601_000)));
+        c.on_event(&json!({ "type": "job-clock", "sessionId": "other", "done": true }));
+        assert!(c.clock.is_some());
+        c.on_event(&json!({ "type": "job-clock", "sessionId": "main", "done": true }));
+        assert_eq!(c.clock, None);
+        assert_eq!((clock_text(601_000, 1000), clock_text(601_000, 560_000), clock_text(601_000, 700_000)), ("10 minutes left for this job".into(), "Under a minute left for this job".into(), "Time is up for this job".into()));
+        // file:line links, outside code only.
+        assert_eq!(file_lines("see /home/me/app/src/main.js:42 and C:\\work\\app\\main.py:7:3."), vec![(4, 31, "/home/me/app/src/main.js".into(), 42), (36, 59, "C:\\work\\app\\main.py".into(), 7)]);
+        assert!(file_lines("at 10:30 in notes.md:4 or /etc:2 or https://x.example/a.js:3").is_empty());
+        assert_eq!(link_file_lines("Look at /home/me/app/main.rs:12 now", "vscode"), "Look at [/home/me/app/main.rs:12](<vscode://file//home/me/app/main.rs:12>) now");
+        assert_eq!(link_file_lines("```\n/home/me/app/main.rs:12\n```", "vscode"), "```\n/home/me/app/main.rs:12\n```");
+        assert_eq!(link_file_lines("C:\\a\\b.py:3", "system"), "[C:\\a\\b.py:3](<file:///C:/a/b.py>)");
     }
 }

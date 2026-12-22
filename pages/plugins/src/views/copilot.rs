@@ -1,8 +1,9 @@
 //! TACCO, the Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
 //!
 //! The game (Windows) runs a local telemetry server once a line in its user.cfg turns it on. Reading it changes
-//! nothing in the game; only Voice commands, Wiggle, Auto-run and your macros press keys or send game actions, and
-//! each is off until you turn it on.
+//! nothing in the game; only Voice commands press keys (speed limiter, target cycling) or send game actions, and they
+//! are off until you turn them on. Macros, wiggle and auto-run live in the Game Macros plugin (`gamemacros.rs`), which
+//! never reads the game.
 //! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines.
 //! - `live`: finding the game's server in Game.log, reading its gRPC stream, and recording sessions for replay.
 //! - `callouts`: layer 1, rules with cooldowns, hysteresis, a quiet start and de-duplication, on the CPU.
@@ -10,7 +11,10 @@
 //! - `user_cfg`: adding and undoing the telemetry lines in the game's user.cfg.
 //! - `voice`: callouts and replies spoken through the brain's voice.
 //! - `listen`, `command`: push-to-talk, speech-to-text, and the words that make a command.
-//! - `macros`, `keys`: keypresses (macros, wiggle, auto-run, the speed limiter) and key names.
+//! - `macros`, `keys`: keypresses (the speed limiter and target cycling here; macros, wiggle and auto-run for Game
+//!   Macros) and key names.
+//! - `mining`: what a mining scan's RS number means (ore and rock count), typed or said.
+//! - `strings`, `zipread`: the StarStrings customizer, built on the game's own text from Data.p4k.
 //!
 //! Everything is off by default. Tests use recorded or made-up frames, never the real game.
 //!
@@ -36,11 +40,14 @@ pub mod keys;
 pub mod listen;
 pub mod live;
 pub mod macros;
+pub mod mining;
 pub mod screen;
 pub mod speak;
+pub mod strings;
 pub mod target;
 pub mod user_cfg;
 pub mod voice;
+pub mod zipread;
 
 use callouts::{Callout, Callouts, Rule, Settings};
 use feed::{Feed, Replay, Telemetry};
@@ -96,6 +103,11 @@ pub struct CopilotView {
     link: Option<live::Link>,
     /// The game's install folder (holding LIVE, PTU, ...).
     game_dir: String,
+    /// The telemetry passphrase you pasted from the game's Options (game 5.0 and later). Empty: the one TACCO wrote
+    /// into user.cfg is used.
+    passphrase: String,
+    /// Shown while the passphrase field shows the text instead of dots.
+    passphrase_shown: bool,
     /// Record live sessions for replay. Off by default.
     record: bool,
     /// This plugin's own data folder, kept across updates: <home>/plugin-data/<id>. None in tests.
@@ -119,8 +131,9 @@ pub struct CopilotView {
     cycle_friendly: String,
     cycle_attacker: String,
     /// Your macros, one per line.
-    macros_text: String,
-    macro_errors: Vec<String>,
+    /// Macros typed into TACCO before they moved to Game Macros, kept in settings.json so Game Macros can take them
+    /// over; not used here.
+    old_macros: String,
     /// The ship's speed now, written by the reading thread.
     speed_now: Arc<std::sync::Mutex<Option<f64>>>,
     commands_note: Option<(Status, String)>,
@@ -129,7 +142,20 @@ pub struct CopilotView {
     /// Another computer for speech, as typed; empty for this one.
     speech_host: String,
     speech_note: Option<String>,
+    /// RS numbers per ore: the plugin's, with newer ones from StarStrings laid over them.
+    mining: mining::Table,
+    rs_text: String,
+    rs_answer: Option<String>,
+    /// The StarStrings customizer: the channel it builds for and the areas picked.
+    strings_channel: String,
+    picks: strings::Picks,
+    strings_job: Option<Receiver<Result<StringsDone, String>>>,
+    strings_busy: &'static str,
+    strings_note: Option<(Status, String)>,
 }
+
+/// What a StarStrings job came back with.
+enum StringsDone { Installed(strings::Report), Restored(String) }
 
 /// The push-to-talk key unless you pick another: the side button most mice have, which the game leaves unbound.
 pub const DEFAULT_PTT: &str = "mouse5";
@@ -156,6 +182,8 @@ impl CopilotView {
             names: live::decode::Names::from_data(&spec.data),
             link: None,
             game_dir: live::discover::DEFAULT_GAME_DIR.to_string(),
+            passphrase: String::new(),
+            passphrase_shown: false,
             record: false,
             data_dir: data_dir(&spec),
             speaker: None,
@@ -169,15 +197,29 @@ impl CopilotView {
             cycle_hostile: "5".to_string(),
             cycle_friendly: "6".to_string(),
             cycle_attacker: "4".to_string(),
-            macros_text: String::new(),
-            macro_errors: Vec::new(),
+            old_macros: String::new(),
             speed_now: Arc::new(std::sync::Mutex::new(None)),
             commands_note: None,
             speech_at: None,
             speech_host: String::new(),
             speech_note: None,
+            mining: mining::Table::from_data(&spec.data),
+            rs_text: String::new(),
+            rs_answer: None,
+            strings_channel: "LIVE".to_string(),
+            picks: strings::Picks::default(),
+            strings_job: None,
+            strings_busy: "",
+            strings_note: None,
             spec,
         }
+    }
+
+    /// Answers an RS number as if typed in the mining card (also used for pictures of the page).
+    pub fn ask_rs(&mut self, text: &str) {
+        self.rs_text = text.to_string();
+        let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+        self.rs_answer = digits.parse::<u32>().ok().filter(|n| *n > 0).map(|n| self.mining.say(n));
     }
 
     fn settings_file(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("settings.json")) }
@@ -198,8 +240,11 @@ impl CopilotView {
         if let Some(k) = text("cycle_hostile").filter(|k| keys::parse(k).is_some()) { self.cycle_hostile = k; }
         if let Some(k) = text("cycle_friendly").filter(|k| keys::parse(k).is_some()) { self.cycle_friendly = k; }
         if let Some(k) = text("cycle_attacker").filter(|k| keys::parse(k).is_some()) { self.cycle_attacker = k; }
-        if let Some(m) = text("macros") { self.macros_text = m; }
+        if let Some(m) = text("macros") { self.old_macros = m; }
+        if let Some(p) = text("telemetry_passphrase") { self.passphrase = p; }
         if let Some(h) = text("speech_on") { self.speech_host = h; }
+        if let Some(c) = text("strings_channel").filter(|c| live::discover::CHANNELS.contains(&c.as_str())) { self.strings_channel = c; }
+        if let Some(off) = v.get("strings_off") { self.picks = strings::Picks::from_json(off); }
     }
 
     fn save_settings(&self) {
@@ -207,7 +252,9 @@ impl CopilotView {
         let v = serde_json::json!({
             "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
             "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(),
-            "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
+            "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.old_macros, "speech_on": self.speech_host.trim(),
+            "telemetry_passphrase": self.passphrase.trim(),
+            "strings_channel": self.strings_channel, "strings_off": self.picks.to_json(),
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
@@ -217,7 +264,30 @@ impl CopilotView {
 
     fn game_path(&self) -> PathBuf { PathBuf::from(self.game_dir.trim().trim_matches('"')) }
 
+    /// The passphrase you pasted, if any.
+    fn pasted_passphrase(&self) -> Option<String> { Some(self.passphrase.trim().to_string()).filter(|p| !p.is_empty()) }
+
+    /// user.cfg files that TACCO turned telemetry on in before game 5.0 have no passphrase: add one, so the game and
+    /// TACCO agree on it after the next game start. Nothing else in the file changes.
+    fn add_missing_passphrase(&mut self) {
+        if !cfg!(windows) || self.pasted_passphrase().is_some() { return; }
+        let mut added = false;
+        for f in user_cfg::channel_files(&self.game_path()) {
+            if std::fs::read_to_string(&f).is_ok_and(|t| user_cfg::needs_passphrase(&t)) {
+                match user_cfg::turn_on_with(&f, self.commands_on) {
+                    Ok(c) => added |= c,
+                    Err(e) => { self.cfg_note = Some((Status::Bad, format!("{}: {e}", f.display()))); return; }
+                }
+            }
+        }
+        if added {
+            self.cfg_note = Some((Status::Warn, "Star Citizen 5.0 asks for a telemetry passphrase: TACCO added one to user.cfg. Restart the game once to use it.".into()));
+        }
+    }
+
     fn start_live(&mut self, cx: &Ctx) {
+        self.add_missing_passphrase();
+        let passphrase = self.pasted_passphrase();
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let engine = Callouts::new(self.rules.clone(), self.settings);
@@ -226,7 +296,7 @@ impl CopilotView {
         let voice = self.voice_line();
         let speed = self.speed_now.clone();
         std::thread::spawn(move || {
-            live::run(live::Run { source, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
+            live::run(live::Run { source, passphrase, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
         });
         self.run = Some(Run { stop, rx, live: true });
         self.link = Some(live::Link::Connecting(String::new()));
@@ -349,6 +419,18 @@ impl CopilotView {
                         self.save_settings();
                     }
                 });
+                ui.add_space(SPACE[1]);
+                ui.label(RichText::new("Passphrase").size(SMALL).color(widgets::theme(ui).muted));
+                ui.add_enabled_ui(!live, |ui| {
+                    ui.horizontal(|ui| {
+                        let field = egui::TextEdit::singleline(&mut self.passphrase).password(!self.passphrase_shown)
+                            .hint_text("Made for you in user.cfg").desired_width(ui.available_width() - 80.0);
+                        if ui.add(field).lost_focus() { self.save_settings(); }
+                        let word = if self.passphrase_shown { "Hide" } else { "Show" };
+                        if button(ui, Kind::Secondary, None, word).clicked() { self.passphrase_shown = !self.passphrase_shown; }
+                    });
+                });
+                muted(ui, "Star Citizen 5.0 and later ask for it. Left empty, TACCO reads the one the game set (Options, Comms, FOIP, VR & Head Tracking, Game Telemetry Passphrase; keep Local Services Access on Local) from its profile while the game runs, then user.cfg. Paste one here only if that fails. It stays on this computer.");
             });
             let can_record = self.data_dir.is_some();
             if setting_row(ui, "Record sessions",
@@ -363,7 +445,7 @@ impl CopilotView {
         let ready = cfg!(windows);
         card(ui, |ui| {
             setting_row(ui, "Turn on telemetry in the game's user.cfg",
-                "Adds the telemetry line to user.cfg in each channel folder of the game (LIVE, PTU and so on), keeping a backup; Undo takes it out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
+                "Adds the telemetry lines to user.cfg in each channel folder of the game (LIVE, PTU and so on), with a passphrase made for TACCO unless you set your own, keeping a backup; Undo takes them out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
                 |ui| ui.add_enabled_ui(ready, |ui| {
                     if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_all(&self.game_path(), false)); }
                     if button(ui, Kind::Primary, None, "Turn on").clicked() { self.save_settings(); self.cfg_note = Some(cfg_all(&self.game_path(), true)); }
@@ -412,26 +494,17 @@ impl CopilotView {
         if let Some(h) = &self.hands { h.send(macros::Job::Binds(self.binds())); }
     }
 
-    fn reparse_macros(&mut self) {
-        let (m, errors) = macros::parse_macros(&self.macros_text);
-        self.macro_errors = errors;
-        if let Some(l) = &self.listener {
-            if let Ok(mut s) = l.setup.lock() { s.macros = m; }
-        }
-    }
-
     fn start_listening(&mut self, cx: &Ctx) {
         let (Some(hands), Some(key)) = (&self.hands, keys::parse(&self.ptt)) else { return };
-        let (m, _) = macros::parse_macros(&self.macros_text);
         let say = self.say_fn();
         self.listener = Some(listen::Listener::start(
             keys::System,
             listen::SystemEars::new(self.speech_at.clone().unwrap_or_else(|| voice::Where::new(cx.brain.base.clone()))),
-            listen::SystemGame { game_dir: self.game_path() },
+            listen::SystemGame { game_dir: self.game_path(), passphrase: self.pasted_passphrase() },
             hands.sender(),
             move |t| say(t),
             cx.waker(),
-            listen::Setup { key, macros: m },
+            listen::Setup { key, macros: Vec::new(), mining: self.mining.clone(), scope: command::Scope::Tacco },
         ));
     }
 
@@ -459,7 +532,7 @@ impl CopilotView {
         let ready = cfg!(windows);
         card(ui, |ui| {
             let changed = setting_row(ui, "Voice commands",
-                "Hold the push-to-talk key, say a command, let go. Modes (\"mining mode\", \"nav mode\"), \"engage quantum\", \"gear up\", \"lights on\", \"set speed 150\", \"limiter quarter\", \"auto run on\", \"wiggle on\", \"stop\", and your own macros. Uses the speech-to-text set up in Settings, Voice.",
+                "Hold the push-to-talk key, say a command, let go. Modes (\"mining mode\", \"nav mode\"), \"engage quantum\", \"gear up\", \"lights on\", \"set speed 150\", \"limiter quarter\", \"next hostile\", \"stop\". Macros, wiggle and auto-run are in the Game Macros plugin. Uses the speech-to-text set up in Settings, Voice.",
                 |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut self.commands_on).changed()).inner);
             if changed {
                 self.save_settings();
@@ -520,37 +593,111 @@ impl CopilotView {
         });
     }
 
-    fn macros_card(&mut self, ui: &mut Ui) {
-        let ready = cfg!(windows);
-        let st = self.hands.as_ref().map(macros::Hands::state).unwrap_or_default();
+    /// The newest RS numbers StarStrings brought, laid over the plugin's own.
+    fn load_mining(&mut self) {
+        let saved = self.strings_paths().and_then(|p| std::fs::read_to_string(p.mining()).ok()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+        if let Some(v) = saved {
+            self.mining = mining::Table::from_data(&self.spec.data).overlay(&mining::Table::from_data(&serde_json::json!({ "mining": v })));
+        }
+        if let Some(l) = &self.listener {
+            if let Ok(mut s) = l.setup.lock() { s.mining = self.mining.clone(); }
+        }
+    }
+
+    fn mining_card(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
-            let mut wiggle = st.wiggle;
-            if setting_row(ui, "Wiggle",
-                "Taps strafe left then right about once a minute, so the game doesn't log you out while you are away. Off by default. Say \"wiggle on\" or \"wiggle off\".",
-                |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut wiggle).changed()).inner) {
-                if let Some(h) = &self.hands { h.send(macros::Job::Wiggle(wiggle)); }
+            let build = if self.mining.build.is_empty() { String::new() } else { format!(" Numbers from game build {}.", self.mining.build) };
+            setting_row(ui, "Mining scan numbers",
+                &format!("Type the RS number a scan ping shows, or say \"RS\" and the number with Voice commands, and TACCO names the ore and how many rocks: 6340 is two Quantainium rocks. A ping is one ore's number times its rocks.{build}"),
+                |ui| {
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.rs_text).hint_text("6340").desired_width(120.0));
+                    if r.changed() { let t = self.rs_text.clone(); self.ask_rs(&t); }
+                });
+            pad(ui, |ui| {
+                match &self.rs_answer {
+                    Some(a) => { ui.label(RichText::new(a).size(BODY).color(widgets::theme(ui).text)); }
+                    None if self.mining.ores.is_empty() => muted(ui, "No ore numbers in this plugin version."),
+                    None => {}
+                }
+            });
+        });
+    }
+
+    fn strings_paths(&self) -> Option<strings::Paths> {
+        self.data_dir.as_ref().map(|d| strings::Paths::new(&self.game_path(), &self.strings_channel, d))
+    }
+
+    /// Builds and installs (or restores) on its own thread: the download and the game's archive take a few seconds.
+    fn start_strings(&mut self, cx: &Ctx, install: bool) {
+        let Some(paths) = self.strings_paths() else { return };
+        let (tx, rx) = channel();
+        let (channel_name, picks, wake) = (self.strings_channel.clone(), self.picks.clone(), cx.waker());
+        std::thread::spawn(move || {
+            let r = if install { strings::install(&paths, &channel_name, &picks, &crate::store::Net).map(StringsDone::Installed) } else { strings::restore(&paths).map(StringsDone::Restored) };
+            let _ = tx.send(r);
+            wake();
+        });
+        self.strings_job = Some(rx);
+        self.strings_busy = if install { "Building the game text" } else { "Restoring the game's own text" };
+    }
+
+    fn drain_strings(&mut self) {
+        let Some(rx) = &self.strings_job else { return };
+        let done = match rx.try_recv() {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("The job stopped without a word.".into()),
+        };
+        self.strings_job = None;
+        self.strings_note = Some(match done {
+            Ok(StringsDone::Installed(r)) => {
+                if r.mining.is_some() { self.load_mining(); }
+                (if r.warn { Status::Warn } else { Status::Ok }, r.summary)
             }
-            let mut running = st.auto_run.is_some();
-            if setting_row(ui, "Auto-run",
-                "Holds forward and sprint to cross long distances; pressing back yourself stops it. Off by default. Say \"auto run on\", \"auto walk on\" (no sprint) or \"stop\".",
-                |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut running).changed()).inner) {
-                if let Some(h) = &self.hands { h.send(macros::Job::AutoRun(running.then_some(true))); }
+            Ok(StringsDone::Restored(s)) => (Status::Ok, s),
+            Err(e) => (Status::Bad, e),
+        });
+    }
+
+    fn strings_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let ready = cfg!(windows) && self.data_dir.is_some();
+        let busy = self.strings_job.is_some();
+        let installed = self.strings_paths().and_then(|p| p.installed());
+        card(ui, |ui| {
+            setting_row(ui, "StarStrings game text",
+                "MrKraken's community text for Star Citizen: blueprint pools and reputation on contracts, component and missile tags, RS values on ores, and more. TACCO downloads the latest release, lays the parts you pick over your game build's own text so nothing goes blank after a patch, and builds it again by itself when the game updates. Restore puts the game's own text back.",
+                |ui| ui.add_enabled_ui(ready && !busy, |ui| {
+                    if installed.is_some() && button(ui, Kind::Secondary, None, "Restore").clicked() { self.start_strings(cx, false); }
+                    if button(ui, Kind::Primary, None, if installed.is_some() { "Build again" } else { "Install" }).clicked() { self.save_settings(); self.start_strings(cx, true); }
+                }));
+            let mut changed = false;
+            for (i, (_, name, what)) in strings::AREAS.iter().enumerate() {
+                let mut on = self.picks.on(i);
+                if setting_row(ui, name, what, |ui| ui.add_enabled_ui(!busy, |ui| switch(ui, &mut on).changed()).inner) {
+                    self.picks.0[i] = on;
+                    changed = true;
+                }
             }
+            if changed { self.save_settings(); }
             pad(ui, |ui| {
                 let t = widgets::theme(ui);
-                if let Some(b) = &st.busy { badge(ui, Status::Busy, b); }
-                if let Some(p) = &st.problem { badge(ui, Status::Warn, "A key press failed"); muted(ui, p); }
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Game channel").size(SMALL).color(t.muted));
+                    let before = self.strings_channel.clone();
+                    ui.add_enabled_ui(!busy, |ui| {
+                        egui::ComboBox::from_id_salt("sc-strings-channel").selected_text(self.strings_channel.clone()).width(140.0).show_ui(ui, |ui| {
+                            for c in live::discover::CHANNELS { ui.selectable_value(&mut self.strings_channel, c.to_string(), *c); }
+                        });
+                    });
+                    if self.strings_channel != before { self.save_settings(); self.strings_note = None; }
+                });
+                if !cfg!(windows) { muted(ui, "Not available on this system: the game is on Windows."); }
+                if busy { badge(ui, Status::Busy, self.strings_busy); }
+                else if let Some((s, n)) = &self.strings_note { badge(ui, *s, if *s == Status::Bad { "Couldn't" } else if *s == Status::Warn { "Installed, see below" } else { "Done" }); muted(ui, n); }
+                else if let Some(i) = &installed { badge(ui, Status::Ok, &format!("Installed for game build {}", i.game.label())); if changed { muted(ui, "Press Build again to use your new picks."); } }
+                else { badge(ui, Status::Off, "Not installed"); }
                 ui.add_space(SPACE[1]);
-                ui.label(strong("Macros", SUBTITLE).color(t.text));
-                muted(ui, "One per line, \"phrase: steps\". Steps: press KEY, hold KEY MS, down KEY, up KEY, wait MS. Saying the phrase runs it. Example: open up: press f, wait 300, hold w 2000");
-                if ui.add(egui::TextEdit::multiline(&mut self.macros_text).desired_rows(4).desired_width(f32::INFINITY).hint_text("open up: press f, wait 300, hold w 2000")).lost_focus() {
-                    self.reparse_macros();
-                    self.save_settings();
-                }
-                if !self.macro_errors.is_empty() {
-                    badge(ui, Status::Warn, &format!("{} lines skipped", self.macro_errors.len()));
-                    for e in self.macro_errors.iter().take(5) { muted(ui, e); }
-                }
+                muted(ui, "StarStrings is by MrKraken (github.com/MrKraken/StarStrings), downloaded from its releases each time, not part of this plugin. It is a community project, not endorsed by Cloud Imperium, who own the game's text.");
             });
         });
     }
@@ -724,17 +871,22 @@ impl Page for CopilotView {
         let say = self.say_fn();
         self.hands = Some(macros::Hands::start(keys::System, move || speed.lock().ok().and_then(|s| *s), say, cx.waker(), macros::Limiter::default()));
         self.apply_binds();
-        self.reparse_macros();
+        self.load_mining();
         if self.commands_on { self.start_listening(cx); }
+        // The game updated since TACCO built its text: build again for the new build, by itself.
+        if let Some(paths) = self.strings_paths() {
+            if strings::needs_rebuild(&paths) { self.start_strings(cx, true); }
+        }
     }
     fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         self.drain();
+        self.drain_strings();
         egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
             let t = widgets::theme(ui);
             ui.add_space(SPACE[3]);
             ui.label(strong(self.spec.title, TITLE).color(t.text));
             ui.add_space(SPACE[0]);
-            ui.label(RichText::new("Callouts from Star Citizen's telemetry, worked out on your computer with no model. It presses keys or sends game actions only for Voice commands, Wiggle, Auto-run and your macros, which are off until you turn them on.").size(BODY).color(t.muted));
+            ui.label(RichText::new("Callouts from Star Citizen's telemetry, worked out on your computer with no model. It presses keys or sends game actions only for Voice commands, which are off until you turn them on. Macros, wiggle and auto-run are in the Game Macros plugin, which never reads the game.").size(BODY).color(t.muted));
             ui.add_space(SPACE[3]);
             self.live_card(ui, cx);
             ui.add_space(SPACE[2]);
@@ -742,7 +894,9 @@ impl Page for CopilotView {
             ui.add_space(SPACE[2]);
             self.commands_card(ui, cx);
             ui.add_space(SPACE[2]);
-            self.macros_card(ui);
+            self.mining_card(ui);
+            ui.add_space(SPACE[2]);
+            self.strings_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.replay_card(ui, cx);
             ui.add_space(SPACE[2]);
@@ -752,7 +906,7 @@ impl Page for CopilotView {
             ui.add_space(SPACE[2]);
             self.user_cfg_card(ui);
             ui.add_space(SPACE[3]);
-            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0). The telemetry layout follows the sc-telemetry project's notes. Star Citizen's telemetry is not a documented API and may change with any patch.").size(CAPTION).color(t.muted));
+            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0). The telemetry layout follows Cloud Imperium's Star Citizen SDK for game 5.0 (facts only, none of its code), and may change with any patch. TACCO is an independent fan tool, neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.").size(CAPTION).color(t.muted));
             ui.add_space(SPACE[3]);
         });
     }
@@ -833,7 +987,7 @@ fn read_recording(path: &Path) -> Result<String, String> {
 }
 
 /// This plugin's data folder, which an update leaves alone: <home>/plugin-data/<plugin id>, beside <home>/plugins.
-fn data_dir(spec: &PageSpec) -> Option<PathBuf> {
+pub(crate) fn data_dir(spec: &PageSpec) -> Option<PathBuf> {
     if spec.dir.as_os_str().is_empty() { return None; }
     let home = spec.dir.parent()?.parent()?;
     Some(home.join("plugin-data").join(&spec.plugin))
@@ -873,7 +1027,7 @@ fn none() -> String { "\u{2014}".to_string() }
 fn pct(v: Option<f64>) -> String { v.map(|v| format!("{v:.0} %")).unwrap_or_else(none) }
 fn onoff(v: Option<bool>, yes: &str, no: &str) -> String { v.map(|b| if b { yes } else { no }.to_string()).unwrap_or_else(none) }
 
-fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
+pub(crate) fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     let t = widgets::theme(ui);
     Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
         .inner_margin(Margin::same(SPACE[1] as i8)).show(ui, |ui| {
@@ -882,14 +1036,14 @@ fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
         });
 }
 
-fn pad(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
+pub(crate) fn pad(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     Frame::new().inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[1] as i8)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         body(ui);
     });
 }
 
-fn muted(ui: &mut Ui, text: &str) {
+pub(crate) fn muted(ui: &mut Ui, text: &str) {
     let t = widgets::theme(ui);
     ui.label(RichText::new(text).size(SMALL).color(t.muted));
 }

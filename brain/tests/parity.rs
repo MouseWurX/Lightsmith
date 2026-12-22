@@ -506,6 +506,44 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
     o
 }
 
+/// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
+fn lightsmith_model_ids() -> Vec<String> {
+    let c: Value = serde_json::from_str(include_str!("../data/catalog.json")).expect("catalog.json is valid");
+    c["models"].as_array().into_iter().flatten().filter(|m| m["lightsmith"] == json!(true)).filter_map(|m| m["id"].as_str().map(String::from)).collect()
+}
+
+/// Leaves Lightsmith's own catalogue entries out of a Rust answer, wherever a list carries them by id, so the rest is
+/// compared with Bob's answer as before.
+fn drop_lightsmith_models(v: &mut Value) {
+    let ids = lightsmith_model_ids();
+    fn walk(v: &mut Value, ids: &[String]) {
+        match v {
+            Value::Array(a) => {
+                a.retain(|x| !x.get("id").and_then(Value::as_str).is_some_and(|id| ids.iter().any(|i| i == id)));
+                a.iter_mut().for_each(|x| walk(x, ids));
+            }
+            Value::Object(o) => o.values_mut().for_each(|x| walk(x, ids)),
+            _ => {}
+        }
+    }
+    walk(v, &ids);
+}
+
+/// Lightsmith turns Edit his own messages and Quick brain sees the job on when the settings leave them unset
+/// (agent/quick.rs, docs/default-on.md); Bob shipped them off. Where neither the home's config.json nor its saved
+/// settings (inn/bob/settings.json) name one, Rust's answer reads as Bob's default here; a value set is compared as it is.
+fn bob_defaults(v: &mut Value, root: &Path) {
+    let read = |p: PathBuf| -> Value { std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or(Value::Null) };
+    let (cfg, saved) = (read(root.join("config.json")), read(root.join("home/inn/bob/settings.json")));
+    for k in ["editOwn", "quickSeesJob"] {
+        if cfg.get(k).is_none() && saved.get(k).is_none() {
+            if let Some(x) = v.get_mut("body").and_then(|b| b.get_mut(k)).filter(|x| **x == Value::Bool(true)) {
+                *x = Value::Bool(false);
+            }
+        }
+    }
+}
+
 fn rust_got(r: Reply) -> Got {
     let content_type = r.content_type().to_string();
     let bytes = r.body_bytes();
@@ -549,6 +587,22 @@ fn clean(mut v: Value, root: &Path, path_only: &str, ignore: &Value) -> Value {
         }
     }
     v
+}
+
+/// Bob's answer with Lightsmith's own defaults where the home never set the switch: Learn how-tos is on unless switched
+/// off (agent/howtos.rs on), where Bob's is off unless switched on.
+fn lightsmith_defaults(cfg_file: &Path, path: &str, want: &mut Value) {
+    let cfg: Value = std::fs::read_to_string(cfg_file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or(Value::Null);
+    if cfg.get("howtos").is_some() {
+        return;
+    }
+    for (p, ptr) in [("/api/settings", "/body/howtos"), ("/api/howtos", "/body/on"), ("/api/own-kit", "/body/howtosOn")] {
+        if path == p {
+            if let Some(v) = want.pointer_mut(ptr).filter(|v| **v == Value::Bool(false)) {
+                *v = Value::Bool(true);
+            }
+        }
+    }
 }
 
 fn first_difference(a: &Value, b: &Value, at: &str) -> Option<String> {
@@ -975,10 +1029,20 @@ fn rust_answers_as_node_does() {
             compared += 1;
             let path_only = path.split('?').next().unwrap();
             let mut got = answer_value(rust_got(r), &t.0, path_only, ignore, masks, w);
+            drop_lightsmith_models(&mut got);
+            if path_only == "/api/settings" {
+                bob_defaults(&mut got, &t.0);
+            }
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
-            if let Some(d) = first_difference(want, &got, "") {
+            // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
+            // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
+            let mut want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            lightsmith_defaults(&cfg, path_only, &mut want_m);
+            // Voice messages in Lightsmith's plain words (voice.rs BOB_WORDS).
+            let want_m = lightsmith_brain::voice::reworded_value(&want_m);
+            if let Some(d) = first_difference(&want_m, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }
         }

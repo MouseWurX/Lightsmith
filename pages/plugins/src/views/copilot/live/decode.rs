@@ -11,6 +11,9 @@
 //!   space). Flight instruments: speed 1, altitude 6, radar altitude 7 (meters above the ground), vertical speed 8,
 //!   heading 10. Units of vertical speed are inferred as meters per second, and its sign (negative going down) is our
 //!   assumption until a recording shows it.
+//! - Since game 5.0 the schema is published by Cloud Imperium (Star Citizen SDK, types.proto, package
+//!   sc.game.telemetry.v1); every field number used here was checked against it on 2026-12-20 and is unchanged.
+//!   5.0 adds the armistice zone to the player's location (ActorState 2, location 6, armistice_zone 3), read here.
 //! - Hydrogen reads 0 until the engines have power, and quantum fuel reads 0 outside navigation mode, so those two
 //!   are reported only when they mean something (otherwise every take-off would say "Quantum fuel low").
 use super::pb::{self, Val};
@@ -237,6 +240,14 @@ fn actor(b: &[u8], t: &mut Telemetry) {
                     }
                 }
             }
+            (2, Val::Bytes(st)) => {
+                // ActorState { location = 6 { armistice_zone = 3 } }: present location, missing flag = outside.
+                for (n, v) in pb::fields(st) {
+                    if let (6, Val::Bytes(loc)) = (n, v) {
+                        t.armistice = Some(pb::fields(loc).any(|(n, v)| n == 3 && v.as_bool() == Some(true)));
+                    }
+                }
+            }
             (3, Val::Bytes(env)) => {
                 t.temperature = Some(0.0);
                 for (n, v) in pb::fields(env) {
@@ -339,5 +350,20 @@ pub mod tests {
         m.truncate(m.len() / 2);
         assert!(frame(&m, &names()).is_err());
         assert!(frame(&[], &names()).is_ok());
+    }
+
+    #[test]
+    fn armistice_comes_from_the_players_location_since_5_0() {
+        let with = |inside: Option<bool>| {
+            let mut m = Vec::new();
+            w::msg(&mut m, 6, |a| w::msg(a, 2, |st| {
+                w::uint(st, 1, 1);
+                if let Some(i) = inside { w::msg(st, 6, |loc| { w::msg(loc, 1, |h| w::bytes(h, 1, b"Stanton")); if i { w::uint(loc, 3, 1); } }); }
+            }));
+            frame(&m, &names()).unwrap().armistice
+        };
+        assert_eq!(with(Some(true)), Some(true));
+        assert_eq!(with(Some(false)), Some(false), "a location without the flag is outside");
+        assert_eq!(with(None), None, "no location, no reading (Game.log still answers)");
     }
 }

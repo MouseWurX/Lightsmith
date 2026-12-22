@@ -4,6 +4,9 @@
 //! each led by 5 bytes (a compressed flag and a big-endian length), and the outcome in `grpc-status` trailers. We send
 //! one empty request message and read messages until the game stops or we are told to stop.
 //!
+//! Since game 5.0 every call carries the telemetry passphrase in an `authorization: Bearer <passphrase>` header (Cloud
+//! Imperium's Star Citizen SDK, docs/telemetry-service.md). Without it the game answers UNAUTHENTICATED.
+//!
 //! Connecting has a time limit; the stream itself has none (a quiet game is not a lost game). Stopping is checked
 //! between reads, a few times a second.
 use bytes::Bytes;
@@ -15,6 +18,29 @@ const CONNECT: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(250);
 /// Largest message taken; a real one is well under 4 KB.
 const MAX_MESSAGE: usize = 1024 * 1024;
+
+/// A gRPC request to the game at `addr` for `path`, with the passphrase when there is one.
+pub fn request(addr: &str, path: &str, pass: Option<&str>) -> Result<http::Request<()>, String> {
+    let mut b = http::Request::builder().method("POST").uri(format!("http://{addr}{path}"))
+        .header("content-type", "application/grpc").header("te", "trailers").header("user-agent", "lightsmith-tacco");
+    if let Some(p) = pass.map(str::trim).filter(|p| !p.is_empty()) {
+        let v = http::HeaderValue::from_str(&format!("Bearer {p}")).map_err(|_| "the telemetry passphrase has characters the game can't take".to_string())?;
+        b = b.header("authorization", v);
+    }
+    b.body(()).map_err(|e| e.to_string())
+}
+
+/// What a gRPC status the game answered with means, for the page. Shared with game actions.
+pub fn status_words(code: &str, msg: &str) -> String {
+    match code {
+        "16" => "the game refused the telemetry passphrase. If you set one in the game (Options, Comms, FOIP, VR & Head Tracking, Game Telemetry Passphrase), paste it into Passphrase on this page".into(),
+        "8" => "the game turned away too many wrong passphrases and is waiting a moment".into(),
+        "14" => "the game has no telemetry passphrase yet; restart the game once with telemetry on".into(),
+        "12" => "this game version doesn't offer the telemetry stream".into(),
+        c if msg.is_empty() => format!("the game ended the stream (gRPC status {c})"),
+        c => format!("the game ended the stream (gRPC status {c}: {msg})"),
+    }
+}
 
 /// Splits a gRPC body into its messages, however the bytes arrive.
 #[derive(Default)]
@@ -53,9 +79,9 @@ pub enum End {
     Closed,
 }
 
-/// Reads the stream at `addr` ("127.0.0.1:2942"). `connected` is called once the game answers; `on_message` gets
+/// Reads the stream at `addr` ("127.0.0.1:2942"), sending `pass` when there is one. `connected` is called once the game answers; `on_message` gets
 /// each message and returns false to stop.
-pub fn stream(addr: &str, stop: &AtomicBool, connected: &mut dyn FnMut(), on_message: &mut dyn FnMut(&[u8]) -> bool) -> Result<End, String> {
+pub fn stream(addr: &str, pass: Option<&str>, stop: &AtomicBool, connected: &mut dyn FnMut(), on_message: &mut dyn FnMut(&[u8]) -> bool) -> Result<End, String> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_io().enable_time().build()
         .map_err(|e| format!("couldn't start the reader ({e})"))?;
     rt.block_on(async {
@@ -69,16 +95,14 @@ pub fn stream(addr: &str, stop: &AtomicBool, connected: &mut dyn FnMut(), on_mes
             .map_err(|_| "the game didn't finish connecting".to_string())?
             .map_err(|e| format!("couldn't connect to the game ({e})"))?;
         let driver = tokio::spawn(async move { let _ = conn.await; });
-        let r = read(addr, client, stop, connected, on_message).await;
+        let r = read(addr, pass, client, stop, connected, on_message).await;
         driver.abort();
         r
     })
 }
 
-async fn read(addr: &str, client: h2::client::SendRequest<Bytes>, stop: &AtomicBool, connected: &mut dyn FnMut(), on_message: &mut dyn FnMut(&[u8]) -> bool) -> Result<End, String> {
-    let req = http::Request::builder().method("POST").uri(format!("http://{addr}{PATH}"))
-        .header("content-type", "application/grpc").header("te", "trailers").header("user-agent", "lightsmith-tacco")
-        .body(()).map_err(|e| e.to_string())?;
+async fn read(addr: &str, pass: Option<&str>, client: h2::client::SendRequest<Bytes>, stop: &AtomicBool, connected: &mut dyn FnMut(), on_message: &mut dyn FnMut(&[u8]) -> bool) -> Result<End, String> {
+    let req = request(addr, PATH, pass)?;
     let mut client = client.ready().await.map_err(|e| format!("the game refused the stream ({e})"))?;
     let (resp, mut send) = client.send_request(req, false).map_err(|e| format!("the game refused the stream ({e})"))?;
     send.send_data(Bytes::from_static(&[0, 0, 0, 0, 0]), true).map_err(|e| format!("the game refused the stream ({e})"))?;
@@ -125,13 +149,7 @@ fn grpc_error(h: &http::HeaderMap) -> Option<String> {
         return None;
     }
     let msg = h.get("grpc-message").and_then(|m| m.to_str().ok()).unwrap_or("");
-    Some(if code == "12" {
-        "this game version doesn't offer the telemetry stream".to_string()
-    } else if msg.is_empty() {
-        format!("the game ended the stream (gRPC status {code})")
-    } else {
-        format!("the game ended the stream (gRPC status {code}: {msg})")
-    })
+    Some(status_words(&code, msg))
 }
 
 #[cfg(test)]
@@ -181,6 +199,7 @@ pub mod tests {
                 let (req, mut respond) = conn.accept().await?.ok()?;
                 let path = req.uri().path().to_string();
                 let ctype = req.headers().get("content-type").map(|v| v.to_str().unwrap().to_string());
+                let auth = req.headers().get("authorization").map(|v| format!(" {}", v.to_str().unwrap())).unwrap_or_default();
                 tokio::spawn(async move { while conn.accept().await.is_some() {} });
                 let resp = http::Response::builder().status(200).header("content-type", "application/grpc").body(()).unwrap();
                 let mut send = respond.send_response(resp, false).unwrap();
@@ -194,7 +213,7 @@ pub mod tests {
                 t.insert("grpc-status", status.parse().unwrap());
                 send.send_trailers(t).unwrap();
                 tokio::time::sleep(Duration::from_millis(100)).await;
-                Some(format!("{path} {}", ctype.unwrap_or_default()))
+                Some(format!("{path} {}{auth}", ctype.unwrap_or_default()))
             })
         });
         (addr, h)
@@ -204,7 +223,7 @@ pub mod tests {
     fn the_stream_is_read_from_a_fake_game_and_ends_cleanly() {
         let (addr, game) = fake_game(vec![b"first".to_vec(), b"second".to_vec()], "0");
         let (mut got, mut hello) = (Vec::new(), false);
-        let end = stream(&addr, &AtomicBool::new(false), &mut || hello = true, &mut |m| { got.push(m.to_vec()); true }).unwrap();
+        let end = stream(&addr, None, &AtomicBool::new(false), &mut || hello = true, &mut |m| { got.push(m.to_vec()); true }).unwrap();
         assert_eq!(end, End::Closed);
         assert!(hello);
         assert_eq!(got, vec![b"first".to_vec(), b"second".to_vec()]);
@@ -214,11 +233,24 @@ pub mod tests {
     #[test]
     fn a_game_without_the_service_is_named_and_a_closed_port_fails_fast() {
         let (addr, game) = fake_game(vec![], "12");
-        let err = stream(&addr, &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap_err();
+        let err = stream(&addr, None, &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap_err();
         assert!(err.contains("doesn't offer the telemetry stream"), "{err}");
         game.join().unwrap();
         let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
-        let err = stream(&free, &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap_err();
+        let err = stream(&free, None, &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap_err();
         assert!(err.contains("isn't listening"), "{err}");
+    }
+
+    #[test]
+    fn the_passphrase_goes_with_the_call_and_a_wrong_one_is_named() {
+        let (addr, game) = fake_game(vec![b"x".to_vec()], "0");
+        stream(&addr, Some(" Secret42 "), &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap();
+        assert_eq!(game.join().unwrap().as_deref(), Some(format!("{PATH} application/grpc Bearer Secret42").as_str()));
+        let (addr, game) = fake_game(vec![], "16");
+        let err = stream(&addr, Some("wrong"), &AtomicBool::new(false), &mut || {}, &mut |_| true).unwrap_err();
+        assert!(err.contains("refused the telemetry passphrase") && err.contains("paste it into Passphrase"), "{err}");
+        game.join().unwrap();
+        assert!(request("127.0.0.1:1", PATH, Some("bad\nline")).is_err());
+        assert!(request("127.0.0.1:1", PATH, Some("  ")).unwrap().headers().get("authorization").is_none());
     }
 }

@@ -568,7 +568,10 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
-    load_full(home, m).0
+    let cfg = load_full(home, m).0;
+    // Lock my chats and memory: a chat or the memory file first saved while the lock is on is saved locked.
+    crate::vault::note(&cfg);
+    cfg
 }
 
 /// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
@@ -1316,7 +1319,7 @@ fn id_folder_file(cfg: &Map<String, Value>, entry: &Value, f: &Value) -> Option<
 
 // ---------------------------------------------------------------- clean: the keys settings.json may set
 
-fn setting_keys() -> &'static Vec<String> {
+pub fn setting_keys() -> &'static Vec<String> {
     static K: OnceLock<Vec<String>> = OnceLock::new();
     K.get_or_init(|| {
         let mut k = str_list(&tables()["settingKeys"]);
@@ -1327,7 +1330,37 @@ fn setting_keys() -> &'static Vec<String> {
 }
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH];
+/// "extraWriteRoots" is Bob PR 489's, newer than the tables.
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes"];
+
+/// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
+/// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
+/// Bob PR 489 defaultJobTimeoutMinutes: a whole number of minutes from 1 to 480, or None.
+pub fn job_timeout_minutes(v: Option<&Value>) -> Option<i64> {
+    let n = number(v);
+    (n.is_finite() && (1.0..=480.0).contains(&n)).then(|| js::round(n) as i64)
+}
+
+pub fn clean_extra_write_roots(v: Option<&Value>) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    for r in js::concat_list(v.filter(|x| truthy(Some(x)))).iter().take(30) {
+        let Some(s) = r.as_str() else { continue };
+        let s: String = s.chars().filter(|c| (*c as u32) >= 0x20).collect();
+        let s = s.trim();
+        let b = s.as_bytes();
+        let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'/' || b[2] == b'\\');
+        if s.is_empty() || s.encode_utf16().count() >= 260 || !(js::is_abs(s) || drive) {
+            continue;
+        }
+        let p = js::resolve(Path::new(s));
+        let p = if p.exists() { js::real(&p) } else { p };
+        let p = pv(&p);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    Value::Array(out)
+}
 pub fn extra_switches() -> Vec<String> {
     str_list(&tables()["extraSwitches"])
 }
@@ -1377,6 +1410,18 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         p.insert("sdcpp".into(), Value::Object(s));
         out.insert("painter".into(), Value::Object(p));
     }
+    set!("extraWriteRoots", clean_extra_write_roots);
+    // Bob PR 489: the job time limit's minutes, 1 to 480; anything else is dropped.
+    if has(&out, "defaultJobTimeoutMinutes") {
+        match job_timeout_minutes(out.get("defaultJobTimeoutMinutes")) {
+            Some(m) => {
+                out.insert("defaultJobTimeoutMinutes".into(), num(m as f64));
+            }
+            None => {
+                out.shift_remove("defaultJobTimeoutMinutes");
+            }
+        }
+    }
     set!("brainMode", |v: Option<&Value>| sv(if js::str_in(v, &["always"]).is_some() { "always" } else { "wake" }));
     set!("ollamaKeepAlive", |v: Option<&Value>| {
         let s = string(v);
@@ -1418,7 +1463,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("lockSecrets", not_off);
     set!("webSearch", on);
     set!(crate::cloud_brains::SWITCH, on);
-    set!(crate::knowledge::SWITCH, on);
+    set!(crate::knowledge::SWITCH, not_off);
     // The knowledge library's ticked-off packs (library.rs): only {"<pack id>": false} is kept.
     set!("knowledgePacks", |v: Option<&Value>| {
         let mut o = Map::new();
@@ -2414,7 +2459,7 @@ fn hands_abs(p: &str) -> bool {
     js::len16(p) < 400 && !p.contains('\0') && ((b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/')) || p.starts_with('/'))
 }
 /// clean-path.js cleanPath.
-fn clean_path(v: &Value) -> Value {
+pub(crate) fn clean_path(v: &Value) -> Value {
     let Some(s) = v.as_str() else { return v.clone() };
     let invisible = |c: char| matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}' | '\u{AD}');
     let t: String = s.chars().filter(|c| !invisible(*c)).map(|c| if c == '\u{a0}' { ' ' } else { c }).collect();
@@ -2583,7 +2628,7 @@ pub(crate) fn clean_private_web(x: Option<&Value>) -> Value {
     json!({ "on": is_true(get(&o, "on")), "route": route, "otherSources": not_false(get(&o, "otherSources")), "humanCheck": is_true(get(&o, "humanCheck")) })
 }
 /// private-web.js ROUTE_RX.
-fn route_ok(r: &str) -> bool {
+pub(crate) fn route_ok(r: &str) -> bool {
     let Some((scheme, rest)) = r.split_once("://") else { return false };
     if !["socks5h", "socks5", "socks4", "http", "https"].contains(&scheme.to_lowercase().as_str()) {
         return false;
@@ -2772,6 +2817,14 @@ fn added_url_ok(u: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn extra_write_roots_are_full_paths_only() {
+        let d = std::env::temp_dir();
+        let v = serde_json::json!([d.display().to_string(), "relative/x", 5, "", d.join("..").join(d.file_name().unwrap()).display().to_string()]);
+        let got = super::clean_extra_write_roots(Some(&v));
+        assert_eq!(got.as_array().unwrap().len(), 1, "{got}");
+    }
+
     #[test]
     fn a_mac_counts_free_inactive_speculative_and_purgeable_pages() {
         let t = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               10.\nPages active:                            999.\nPages inactive:                             20.\nPages speculative:                           3.\nPages purgeable:                             1.\n";

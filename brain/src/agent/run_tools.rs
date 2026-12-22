@@ -44,6 +44,11 @@ pub fn mark_outside(name: &str, text: &str) -> String {
     format!("{OUTSIDE_START}\n{text}\n{OUTSIDE_END}")
 }
 
+/// The tool's own text again, without the outside marks (what job-helps.js receiptAfter reads).
+pub fn unmark(text: &str) -> &str {
+    text.strip_prefix(OUTSIDE_START).and_then(|t| t.strip_prefix('\n')).and_then(|t| t.strip_suffix(OUTSIDE_END)).and_then(|t| t.strip_suffix('\n')).unwrap_or(text)
+}
+
 fn arg<'a>(args: &'a Value, k: &str) -> Option<&'a Value> {
     args.get(k).filter(|v| !v.is_null())
 }
@@ -64,6 +69,17 @@ fn tpl(v: Option<&Value>) -> String {
 /// Each tool's summary (the 🔧 line in the chat and its step in "How I got here").
 pub fn summary(name: &str, args: &Value) -> Built<String> {
     Ok(match name {
+        // notes.js: note, notes and unnote are Quick notes on the board.
+        "notice_board" if matches!(arg(args, "action").and_then(Value::as_str), Some("note" | "notes" | "unnote")) => {
+            let given = match args.get("content") { Some(Value::Null) | None => args.get("text"), c => c };
+            let text = if js::truthy(given) { tpl(given) } else { String::new() };
+            match arg(args, "action").and_then(Value::as_str) {
+                Some("note") => format!("{}: {}", if js::truthy(args.get("noticed")) { "noticed and noted" } else { "note" }, js::slice(&text, 80)),
+                Some("unnote") => format!("take away note {}", tpl(args.get("number"))),
+                _ if js::truthy(args.get("content")) => format!("find notes: {text}"),
+                _ => "list notes".into(),
+            }
+        }
         "notice_board" => format!("notice board: {}", tpl(arg(args, "action"))),
         "remember" => {
             let action = arg(args, "action").and_then(Value::as_str);
@@ -95,18 +111,80 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("reminder: {}{time}{every}", tpl(arg(args, "action")))
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
+        "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
+        "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
+        "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
+        "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
         "edit_file" => format!("edit {}", tpl(args.get("path"))),
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
+        "edit_my_message" => super::quick::edit_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
+        // hands.js: `run: ${cmd} ${[].concat(args || []).join(' ')}`.slice(0, 120)
+        "run_command" => {
+            let list: Vec<String> = match args.get("args") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(v) if !js::truthy(Some(v)) => Vec::new(),
+                Some(Value::Array(a)) => a.iter().map(|x| if x.is_null() { String::new() } else { tpl(Some(x)) }).collect(),
+                Some(v) => vec![tpl(Some(v))],
+            };
+            js::slice(&format!("run: {} {}", tpl(args.get("cmd")), list.join(" ")), 120)
+        }
+        // hands.js: `files: ${action} ${[].concat(paths || []).length} item(s)` and `undo files${id ? ' ' + id : ''}`.
+        "convert_file" | "office_read" | "office_make" | "office_edit" => super::office_hand::summary(name, args).unwrap_or_default(),
+        "sort_files" => format!("sort and rename in {}", if js::truthy(args.get("folder")) { js::string(args.get("folder")) } else { "?".to_string() }),
+        "file_hands" => format!("files: {} {} item(s)", tpl(args.get("action")), js::concat_list(args.get("paths")).len()),
+        "undo_files" => format!("undo files{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
+        "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // selftools.js: the Maker's tools.
+        "make_tool" => format!("making a tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "use_my_tool" => format!("using his own tool: {}", js::slice(&js::string_or_empty(args.get("name")), 40)),
+        "my_tools" => format!("his own tools: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
+        // toolpacks.js: the packs' tools.
+        "pack_tools" => if js::truthy(args.get("pack")) { format!("Looking at the {} pack", tpl(args.get("pack"))) } else { "Listing tool packs".into() },
+        "use_pack_tool" => js::slice(&format!("{}: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("tool")) { tpl(args.get("tool")) } else { "?".into() }), 100),
+        "pack_job" => js::slice(&format!("{} job: {}", if js::truthy(args.get("pack")) { tpl(args.get("pack")) } else { "pack".into() }, if js::truthy(args.get("job")) { tpl(args.get("job")) } else { "?".into() }), 100),
+        // hands-routines.js: `routines: ${action}${id ? ` ${id}` : ''}`.
+        "routines" => format!("routines: {}{}", tpl(args.get("action")), if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
         "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
+        "pick_session" => format!("session: {}", tpl(args.get("session"))),
+        "show_plan" => format!("showed his plan ({} steps)", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        "workshop_list" => "workshop: list".into(),
+        "workshop_run" => format!("workshop: {}", tpl(args.get("workflow"))),
+        // discord-mod.js: `Discord keep order: ${actionOf(action)}${id ? ` ${id}` : ''}`.
+        "discord_mod" => {
+            let a = js::string_or_empty(args.get("action")).trim().to_lowercase();
+            let a = if a.is_empty() { "status".to_string() } else { a };
+            let act = match a.as_str() {
+                "approve" | "yes" | "ok" | "accept" | "remove" => "allow",
+                "decline" | "no" | "reject" | "fine" | "keep" => "deny",
+                "list" | "show" | "check" => "status",
+                "lock" | "slow mode" | "slowmode" => "lockdown",
+                "unlockdown" => "unlock",
+                x => x,
+            };
+            format!("Discord keep order: {act}{}", if js::truthy(args.get("id")) { format!(" {}", tpl(args.get("id"))) } else { String::new() })
+        }
+        // model3d.js: `3D model: ${String(title || picture || 'model').slice(0, 60)}`.
+        "make_3d_model" => format!("3D model: {}", js::slice(&["title", "picture"].iter().find(|k| js::truthy(args.get(**k))).map(|k| tpl(args.get(*k))).unwrap_or_else(|| "model".into()), 60)),
+        // parts3d.js: `3D part: ${String(title || 'part').slice(0, 60)}`.
+        "make_3d_part" => format!("3D part: {}", js::slice(&if js::truthy(args.get("title")) { tpl(args.get("title")) } else { "part".into() }, 60)),
+        // receipts.js: `add receipt: ${String(shop || '').slice(0, 40)} ${total || ''}`, else `spending sheet: ${action}`.
+        "spending_sheet" => match args.get("action").and_then(Value::as_str) {
+            Some("add") => format!("add receipt: {} {}", js::slice(&if js::truthy(args.get("shop")) { tpl(args.get("shop")) } else { String::new() }, 40), if js::truthy(args.get("total")) { tpl(args.get("total")) } else { String::new() }),
+            _ => format!("spending sheet: {}", tpl(args.get("action"))),
+        },
         "calculate" => super::calc::summary(args),
+        "read_calendar" => super::calendar::summary(args),
+        "read_email" => super::mail_read::summary(args),
+        "manage_email" => super::mail_manage::summary(args),
         "compare_files" => super::compare::summary(args),
+        "find_in_documents" => super::my_docs::summary(args),
         "query_data" => super::data::query_summary(args),
         "make_chart" => super::data::chart_summary(args),
         "use_tools" => super::tools::use_tools_summary(args.get("group")),
@@ -122,7 +200,19 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             };
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
+        "schedule_job" => format!("schedule: {}", tpl(args.get("name"))),
+        "list_schedules" => "list schedules".into(),
+        "change_schedule" => format!("schedule {}: {}", tpl(args.get("id")), tpl(args.get("action"))),
+        "mcp_tools" | "mcp_use" => super::mcp_hand::summary(name, args),
+        n if super::security_hand::TOOLS.contains(&n) => super::security_hand::summary(n, args),
+        "open_app" | "app_look" | "app_act" => super::apps_hand::summary(name, args),
+        "browser_open" | "browser_read" | "browser_act" => super::browser_hand::summary(name, args),
         n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
+        // howtos.js (Bob: "Looking at his how-tos").
+        "save_howto" => "Writing down the steps as a how-to".to_string(),
+        "my_howtos" => "Looking at the saved how-tos".to_string(),
+        n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
+        "save_as" => super::save_as::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -137,11 +227,20 @@ pub struct Ctx<'a> {
     pub web: Option<&'a super::web::Web>,
     /// ctx.emit: the chat's events (make_chart's diagram). None where nobody reads them, as in a routine.
     pub emit: Option<&'a dyn Fn(Value)>,
+    /// brain.notesProject: the project or topic the chat is on, for an Auto note's #tag ("" for none).
+    pub notes_project: String,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
 /// that isn't ported yet is Unsupported.
 pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
+    match run_one(c, name, args) {
+        Err(super::Unsupported(s)) if s.starts_with(super::THROWN) => Ok(Err(s[super::THROWN.len_utf8()..].to_string())),
+        r => r,
+    }
+}
+
+fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
         "list_folder" => list_folder(c, args),
@@ -150,22 +249,34 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
+        // discord-mod.js modTool: Keep order acts through the Discord bot, which Lightsmith doesn't run yet, so with no
+        // bot it answers as Bob does when his bot isn't there, and says why when the switches are on.
+        "discord_mod" => Ok(Ok(if c.env.cfg.pointer("/discord/enabled") == Some(&Value::Bool(true)) && c.env.cfg.pointer("/discord/mod/enabled") == Some(&Value::Bool(true)) {
+            "Keep order is on, but Lightsmith doesn't connect to Discord yet, so there is nothing to show or answer.".to_string()
+        } else {
+            "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string()
+        })),
+        "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         // Lightsmith's own: installed plugins' facts, your Topics and older chat (knowledge.rs), offered only when switched on.
         "lookup" => {
+            // Plugin facts always; the library, Topics and older chat only with the switch on (lookup_tool).
+            let all = crate::knowledge::tool_on(&c.env.cfg);
             let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
-            let past = crate::knowledge::past_shelf(&c.env.home.data_dir);
+            let past = if all { crate::knowledge::past_shelf(&c.env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
             let q = js::string_or_empty(args.get("query"));
-            let lib = crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5);
+            let lib = if all { crate::lightwell::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
             Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
         }
         // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.
         "use_skill" => Ok(crate::skills::tool_answer(&c.env.home, &js::string_or_empty(args.get("name")))),
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
+        "find_in_documents" => super::my_docs::run(c.env, args),
         "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
         "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now, c.emit),
         "web_search" | "fetch_page" => match c.web {
@@ -252,18 +363,38 @@ pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
     t == r || t.starts_with(&if r.ends_with(sep) { r.clone() } else { format!("{r}{sep}") })
 }
 
-pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
-    if super::is_true(&env.cfg, "/hands/enabled") {
-        return unsupported("the Hands' folders as readable folders");
-    }
-    Ok(env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect())
+/// tools.js readableRoots: the read folders, and (1.5.239) the folders ticked for Hands while the Files or Sort Hand
+/// is on.
+/// Bob PR 489 (config.js extraWriteRoots): the folders settings.json adds as "extraWriteRoots", read and written like the
+/// read folders (config.rs `clean` keeps full paths only, at most 30, each resolved to its real path).
+pub(crate) fn extra_write_roots(env: &Env) -> Vec<PathBuf> {
+    env.cfg.get("extraWriteRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()
 }
 
-/// tools.js isSensitive with the secrets limit on (its default).
-pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
-    if env.cfg.pointer("/hands/limits/secrets") == Some(&Value::Bool(false)) {
-        return unsupported("the secrets hard limit switched off");
+pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
+    let os = match env.os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    };
+    let mut all: Vec<String> = env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    if crate::hands::hand_on(&env.cfg, "files", os) || crate::hands::hand_on(&env.cfg, "sort", os) {
+        all.extend(crate::hands::settings(&env.cfg)["folders"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string));
     }
+    // Bob PR 489: the extra write folders are readable too (Bob's pyRoots; his own work folders aren't in Lightsmith).
+    all.extend(extra_write_roots(env).iter().map(|p| crate::js::ps(p)));
+    let mut out: Vec<PathBuf> = Vec::new();
+    for a in all {
+        let p = PathBuf::from(a);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    Ok(out)
+}
+
+/// tools.js isSensitive: the app's own settings and key files always, other secret files while the secrets limit is on.
+pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
     let data = PathBuf::from(cfg_str(env, "dataDir"));
     if is_inside(&env.home.config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
         return Ok(true);
@@ -272,6 +403,11 @@ pub(crate) fn is_sensitive(env: &Env, file: &Path) -> Built<bool> {
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
         return Ok(true);
+    }
+    // The secrets hard limit switched off ("Keep secret files private" off): the app's own files above stay off-limits,
+    // everything else is readable.
+    if !crate::hands::limit_on(&env.cfg, "secrets") {
+        return Ok(false);
     }
     const NAMES: &[&str] = &["local.properties", "keystore.properties", "google-services.json", "credentials.json", ".npmrc", ".git-credentials"];
     let secret_name = NAMES.contains(&low.as_str()) || low == ".env" || low.starts_with(".env.") || ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"].iter().any(|k| low.starts_with(k));
@@ -300,15 +436,6 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
 
 fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "line").is_some_and(|l| js::number(Some(l)) > 0.0) {
-        return unsupported("read_file around a line (code-map.js linesAround)");
-    }
-    if arg(args, "find").is_some_and(|f| js::truthy(Some(f))) || js::number(arg(args, "part")) > 1.0 {
-        return unsupported("read_file with find or a later part");
-    }
-    if super::is_true(&env.cfg, "/docTools") {
-        return unsupported("reading documents as text (Read and search documents)");
-    }
     let p = args.get("path").and_then(Value::as_str);
     let roots = readable_roots(env)?;
     let bare = p.is_some_and(|p| !js::trim(p).is_empty() && !p.contains(['/', '\\']) && !js::trim(p).starts_with('~'));
@@ -333,30 +460,63 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     let meta = match std::fs::metadata(&file) {
         Ok(m) => m,
-        Err(_) => return unsupported("read_file on a path that isn't there (Node's error names the system's code)"),
+        Err(e) => return Ok(Err(sys_err(&e, "stat", &file))),
     };
+    // "Read and search documents" (my-docs.js): Word, Excel, PowerPoint, OpenDocument, e-books, RTF and PDF as text.
+    if super::is_true(&env.cfg, "/docTools") && super::doc_text::is_doc(&file.display().to_string()) {
+        if meta.len() > super::doc_text::MAX_DOC_BYTES {
+            return Ok(Err(format!("That file is {} MB. I read documents up to {} MB.", js::round(meta.len() as f64 / 1048576.0), super::doc_text::MAX_DOC_BYTES / 1048576)));
+        }
+        let words = match super::doc_text::doc_text(&file) {
+            Ok(w) => w,
+            Err(e) => return Ok(Err(e.message)),
+        };
+        let words = if words.is_empty() { "(That document has no words in it.)".to_string() } else { words };
+        return Ok(Ok(super::web::piece_of(&words, arg(args, "part"), arg(args, "find"), MAX_READ, "read_file again with the same path and")));
+    }
     if meta.len() > MAX_READ_BYTES {
         return Ok(Err(format!("That file is {} MB, too big to read as text. I read files up to 20 MB.", (meta.len() as f64 / 1048576.0).round())));
     }
     let buf = match std::fs::read(&file) {
         Ok(b) => b,
-        Err(_) => return unsupported("read_file on a file that can't be read"),
+        Err(e) => return Ok(Err(sys_err(&e, "open", &file))),
     };
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    const DOCS: &[&str] = &["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub", "rtf", "doc", "xls", "ppt"];
-    if buf[..buf.len().min(4096)].contains(&0) || DOCS.contains(&ext.as_str()) {
-        return unsupported("read_file on a document or binary file");
+    let ext = crate::recycle::parse_name(&file).1.trim_start_matches('.').to_lowercase();
+    // doc-text.js DOC_EXT and OLD_EXT.
+    const DOC_EXT: &[&str] = &["docx", "docm", "dotx", "xlsx", "xlsm", "pptx", "ppsx", "odt", "ods", "odp", "epub", "rtf", "pdf"];
+    const OLD_EXT: &[&str] = &["doc", "xls", "ppt"];
+    let is_doc = DOC_EXT.contains(&ext.as_str());
+    let old = OLD_EXT.contains(&ext.as_str());
+    if buf[..buf.len().min(4096)].contains(&0) || (is_doc && ext != "rtf") || old {
+        return Ok(Ok(if is_doc {
+            let who = env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the user");
+            format!("(That's a document, not plain text. To read it, {who} can turn on \"Read and search documents\" in Settings, How Bob works, or the Office documents Hand; say so in one line.)")
+        } else if old {
+            "(That's an old Office file, which needs the Office documents Hand (office_read) to read.)".to_string()
+        } else {
+            "(That looks like a binary file, so I can't read it as text.)".to_string()
+        }));
     }
     let text = String::from_utf8_lossy(&buf).to_string();
-    Ok(Ok(piece_of(&text)?))
+    // Nov 11: straight to an error's file:line (code-map.js linesAround).
+    if js::number(arg(args, "line")) > 0.0 {
+        return Ok(Ok(lines_around(&text, js::number(arg(args, "line")))));
+    }
+    Ok(Ok(super::web::piece_of(&text, arg(args, "part"), arg(args, "find"), MAX_READ, "read_file again with the same path and")))
 }
 
-/// tools.js pieceOf for part 1 with no word to find.
-fn piece_of(text: &str) -> Built<String> {
-    if js::len16(text) <= MAX_READ {
-        return Ok(text.to_string());
-    }
-    unsupported("a file long enough to come in parts")
+/// code-map.js linesAround: 30 lines either side of a line, numbered, the line itself marked >.
+pub(crate) fn lines_around(text: &str, line: f64) -> String {
+    let t = text.replace("\r\n", "\n");
+    let all: Vec<&str> = t.split('\n').collect();
+    let asked = line.floor();
+    let asked = if asked.is_nan() || asked == 0.0 { 1.0 } else { asked };
+    let n = (asked.max(1.0) as usize).min(all.len());
+    let from = n.saturating_sub(30).max(1);
+    let to = all.len().min(n + 30);
+    let w = to.to_string().len();
+    let body = (from..=to).map(|i| format!("{i:>w$}{} {}", if i == n { '>' } else { '|' }, all[i - 1])).collect::<Vec<_>>().join("\n");
+    format!("(Lines {from} to {to} of {}; line {n} is marked >. For more, call read_file with another line.)\n{body}", all.len())
 }
 
 /// tools.js LIST_MAX.
@@ -408,6 +568,17 @@ pub(crate) fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
     Some((primary, tertiary))
 }
 
+/// The order fs.readdirSync gives a folder's names in, which list_folder's newest and biggest keep for ties: libuv
+/// sorts them byte by byte (strcmp) on Linux and Mac; Windows gives NTFS's own order, names compared in capitals.
+pub(crate) fn folder_order(a: &str, b: &str) -> std::cmp::Ordering {
+    if cfg!(windows) {
+        let up = |s: &str| s.chars().flat_map(char::to_uppercase).collect::<String>();
+        up(a).cmp(&up(b)).then_with(|| a.cmp(b))
+    } else {
+        a.as_bytes().cmp(b.as_bytes())
+    }
+}
+
 struct Row {
     name: String,
     folder: bool,
@@ -415,36 +586,51 @@ struct Row {
     at: i64,
 }
 
-/// tools.js listRows with the default order (by name).
-fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
-    let mut keyed = Vec::new();
-    for r in rows {
-        let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
-        keyed.push((k, r));
+/// tools.js listRows: folders by name; files by name, newest first or biggest first. By name (or no sort) the folders
+/// come first, otherwise the files. Ties keep the order the rows came in (JavaScript's sort is stable), which is the
+/// folder's own order (`folder_order`).
+fn list_rows(env: &Env, rows: Vec<Row>, sort: Option<&Value>, max: usize) -> Built<String> {
+    let by_name = |rows: Vec<Row>| -> Built<Vec<Row>> {
+        let mut keyed = Vec::new();
+        for r in rows {
+            let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
+            keyed.push((k, r));
+        }
+        keyed.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(keyed.into_iter().map(|(_, r)| r).collect())
+    };
+    let s = sort.and_then(Value::as_str);
+    let (folders, mut files): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| r.folder);
+    let folders = by_name(folders)?;
+    match s {
+        Some("newest") => files.sort_by(|a, b| b.at.cmp(&a.at)),
+        Some("biggest") => files.sort_by(|a, b| b.size.cmp(&a.size)),
+        _ => files = by_name(files)?,
     }
-    keyed.sort_by(|a, b| a.0.cmp(&b.0));
-    let (folders, files): (Vec<_>, Vec<_>) = keyed.into_iter().map(|(_, r)| r).partition(|r| r.folder);
-    let all: Vec<Row> = folders.into_iter().chain(files).collect();
+    // sort === 'name' || !sort
+    let folders_first = s == Some("name") || !js::truthy(sort);
+    let all: Vec<Row> = if folders_first { folders.into_iter().chain(files).collect() } else { files.into_iter().chain(folders).collect() };
     let shown: Vec<String> = all
         .iter()
         .take(max)
-        .map(|r| {
+        .map(|r| -> Built<String> {
             if r.folder {
-                format!("[folder] {}", r.name)
+                Ok(format!("[folder] {}", r.name))
             } else {
                 let size = if r.size >= 1_000_000 { format!("{:.1} MB", r.size as f64 / 1e6) } else { format!("{} KB", (r.size as f64 / 1024.0).round()) };
-                let day = if r.at != 0 { format!(", {}", ymd(r.at)) } else { String::new() };
-                format!("{} ({size}{day})", r.name)
+                // The file's day in Bob's time zone (listRows day: today({ timeZone })).
+                let day = if r.at != 0 { format!(", {}", env.day(r.at)?) } else { String::new() };
+                Ok(format!("{} ({size}{day})", r.name))
             }
         })
-        .collect();
+        .collect::<Built<_>>()?;
     if shown.is_empty() {
         return Ok("(empty folder)".into());
     }
     Ok(if all.len() > max { format!("{}\n(and {} more not shown: ask with only or sort to narrow it)", shown.join("\n"), all.len() - max) } else { shown.join("\n") })
 }
 
-/// tools.js today for a time in milliseconds: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
+/// tools.js today for a time in milliseconds already moved to local time (Env::day does that): YYYY-MM-DD.
 pub fn ymd(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let z = days + 719_468;
@@ -461,9 +647,6 @@ pub fn ymd(ms: i64) -> String {
 
 fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "sort").and_then(Value::as_str).is_some_and(|s| s == "newest" || s == "biggest") {
-        return unsupported("list_folder sorted by newest or biggest (ties keep the folder's own order)");
-    }
     let dir = match args.get("path").and_then(Value::as_str).ok_or_else(|| "A full file path is needed.".to_string()).and_then(|p| resolve_user_path(env, p)) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -477,9 +660,14 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         return Ok(Err(SECRET_MSG.into()));
     }
     let want = arg(args, "only").map(|o| tpl(Some(o))).and_then(|o| file_pattern(&o));
-    let Ok(read) = std::fs::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
+    let read = match std::fs::read_dir(&dir) {
+        Ok(r) => r,
+        Err(e) => return Ok(Err(sys_err(&e, "scandir", &dir))),
+    };
     let mut rows = Vec::new();
-    for e in read.flatten() {
+    let mut ents: Vec<std::fs::DirEntry> = read.flatten().collect();
+    ents.sort_by(|a, b| folder_order(&a.file_name().to_string_lossy(), &b.file_name().to_string_lossy()));
+    for e in ents {
         let name = e.file_name().to_string_lossy().to_string();
         let folder = e.file_type().is_ok_and(|t| t.is_dir());
         if is_sensitive(env, &dir.join(&name))? {
@@ -494,7 +682,7 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
         rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
     }
-    Ok(Ok(list_rows(rows, LIST_MAX)?))
+    Ok(Ok(list_rows(c.env, rows, arg(args, "sort"), LIST_MAX)?))
 }
 
 /// The notice board's item words (tools.js itemOf).
@@ -608,12 +796,11 @@ pub fn shape_board(old_text: &str, content: &str, day: &str) -> String {
 fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let file = PathBuf::from(cfg_str(c.env, "noticeBoard"));
     let action = arg(args, "action").and_then(Value::as_str).unwrap_or("");
+    // notes.js withNotes: with Quick notes on, note, notes and unnote are the quick notes.
     if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
-        return unsupported("quick notes on the notice board (notes.js withNotes)");
+        return super::notes::run(c, args);
     }
-    if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
-        return unsupported("a locked notice board (Lock my chats and memory)");
-    }
+    // Lock my chats and memory leaves the notice board plain (Node reads it through vault.js and saves it with saveFile).
     let content = arg(args, "content").map(|v| if v.is_null() { String::new() } else { tpl(Some(v)) }).unwrap_or_default();
     let read = |f: &Path| String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()).to_string();
     match action {
@@ -759,27 +946,54 @@ fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
 }
 
 /// saving.js saveFile: whole or not at all (a temp file, then a rename).
+/// A file system error as Node words it ("ENOENT: no such file or directory, stat '/a/b.txt'"), which is what the
+/// tool hands back after "Error: ". The model reads the code; errorHint adds the next step.
+pub fn sys_err(e: &std::io::Error, call: &str, path: &Path) -> String {
+    use std::io::ErrorKind as K;
+    let (code, words) = match e.kind() {
+        K::NotFound => ("ENOENT", "no such file or directory"),
+        K::PermissionDenied => ("EACCES", "permission denied"),
+        K::AlreadyExists => ("EEXIST", "file already exists"),
+        K::IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        K::NotADirectory => ("ENOTDIR", "not a directory"),
+        K::ResourceBusy => ("EBUSY", "resource busy or locked"),
+        _ => ("EIO", "i/o error"),
+    };
+    format!("{code}: {words}, {call} '{}'", path.display())
+}
+
 pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     if let Some(d) = file.parent() {
         let _ = std::fs::create_dir_all(d);
     }
     let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
     super::turn_changes::before_change(file);
-    if std::fs::write(&tmp, text).is_err() || std::fs::rename(&tmp, file).is_err() {
+    if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file)) {
         let _ = std::fs::remove_file(&tmp);
-        return unsupported("a file that can't be written (Node's error names the system's code)");
+        return super::thrown(sys_err(&e, "open", file));
     }
     super::turn_changes::after_change(file);
     Ok(())
 }
 
+/// vault.js writeText for the memory file: locked while Lock my chats and memory is on. Err(words) when the app is
+/// locked (no key held), as Node's VaultLocked reaches the brain.
+fn vault_save(env: &Env, file: &Path, text: &str) -> Built<Result<(), String>> {
+    match crate::vault::write_text(&env.cfg, file, text) {
+        Ok(()) => Ok(Ok(())),
+        Err(crate::vault::WriteErr::Locked) => Ok(Err(crate::vault::LOCKED.into())),
+        Err(crate::vault::WriteErr::Io(_)) => unsupported("a file that can't be written (Node's error names the system's code)"),
+    }
+}
+
 fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
     let action = arg(args, "action").and_then(Value::as_str);
+    let forget_on = super::self_help::tool_on(&env.cfg, "forgetMemory");
     if matches!(action, Some("forget" | "remove" | "delete")) {
-        return unsupported("remember with action forget");
+        return forget(c, args, forget_on);
     }
-    for (on, what) in [("/memoryRecall", "memory banks (Relevant memories only)"), ("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
+    for (on, what) in [("/memorySources", "where each memory came from")] {
         if super::truthy(env.cfg.pointer(on)) {
             return unsupported(what);
         }
@@ -788,12 +1002,20 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if fact.is_empty() {
         return Ok(Err("Nothing to remember.".into()));
     }
-    if super::is_true(&env.cfg, "/lock/encrypt") && super::is_true(&env.cfg, "/lock/enabled") {
-        return unsupported("a locked memory file (Lock my chats and memory)");
+    // Nov 16 read: "forget budget" became remember with the budget line as both fact and replaces, which only saves it
+    // again.
+    if forget_on {
+        if let Some(r) = arg(args, "replaces").filter(|r| js::truthy(Some(r))) {
+            if js::trim(&jsre::replace(r"^\s*-\s*", "", &tpl(Some(r)), "")).to_lowercase() == js::trim(&fact).to_lowercase() {
+                return Ok(Err("fact and replaces are the same line, so that would only save it again; nothing was removed. To forget a memory line, call remember with action forget.".into()));
+            }
+        }
     }
     let file = PathBuf::from(cfg_str(env, "memoryFile"));
     let clean = js::trim(&js::squash_space(&fact)).to_string();
-    let mut before = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+    // vault.js readText (Lock my chats and memory): a locked file with no key held reads as nothing here, as Node's
+    // try/catch has it; the write below then says the app is locked.
+    let mut before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
     // Item 16: an earlier line this corrects goes (word for word only); others that may disagree are named.
     let mut dropped = false;
     let replaces = arg(args, "replaces").filter(|r| js::truthy(Some(r))).map(|r| tpl(Some(r)));
@@ -804,11 +1026,19 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             dropped = true;
             lines.remove(at);
             before = lines.join("\n");
-            save(&file, &before)?;
+            if let Err(e) = vault_save(env, &file, &before)? {
+                return Ok(Err(e));
+            }
         }
     }
     let clash = if dropped { Vec::new() } else { clashes(&clean, &before) };
-    let line = format!("- {clean} ({})\n", c.today);
+    let recall = super::recall::recall_on(&env.cfg);
+    let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| tpl(Some(p))).unwrap_or_default();
+    let dated = format!("{clean} ({})", c.today);
+    // Expiring memories (memory-more.js untilTag): "remember this for the week" keeps the line until a day.
+    let keep = arg(args, "keep").filter(|k| js::truthy(Some(k))).map(|k| tpl(Some(k))).unwrap_or_default();
+    let until = super::recall::until_tag(&env.cfg, &keep, &c.today);
+    let line = format!("- {}{until}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");
@@ -816,25 +1046,103 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         js::trim(&jsre::replace(r"\s*\(\d{4}-\d{2}-\d{2}\)\s*$", "", &l, "")) == clean
     });
     if !already {
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
+        // vault.js appendText: added to a plain file, or the whole file locked again with Lock my chats and memory on.
+        // Undo of the turn puts the old end back (item 238).
+        match crate::vault::append_text(&env.cfg, &file, &line) {
+            Ok(()) => {}
+            Err(crate::vault::WriteErr::Locked) => return Ok(Err(crate::vault::LOCKED.into())),
+            Err(crate::vault::WriteErr::Io(_)) => return unsupported("a memory file that can't be written"),
         }
-        let mut text = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
-        text.push_str(&line);
-        // vault.js: Undo of the turn puts the old end back (item 238).
-        super::turn_changes::before_change(&file);
-        if std::fs::write(&file, text).is_err() {
-            return unsupported("a memory file that can't be written");
-        }
-        super::turn_changes::after_change(&file);
     }
+    let till = jsre::first(r"\d{4}-\d{2}-\d{2}", "", &until).and_then(|m| m.first().cloned().flatten()).map(|(_, d)| format!(" I'll stop reading it after {d}.")).unwrap_or_default();
     let gone = if dropped { " The earlier line it corrects is gone." } else { "" };
     let note = if clash.is_empty() {
         String::new()
     } else {
         format!(" This may disagree with what I remembered before: {}. Ask {} which is right. If the new one is, call remember again with the same fact and replaces set to the old line, word for word. If both are true, leave them.", clash.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join("; "), super::who(&env.cfg))
     };
-    Ok(Ok(format!("Remembered.{gone}{note}")))
+    let done = if recall && !project.is_empty() { format!("Remembered, in the {} memory bank.", js::trim(&project.replace(['[', ']'], ""))) } else { "Remembered.".into() };
+    Ok(Ok(format!("{done}{till}{gone}{note}")))
+}
+
+/// tool-gaps.js memoryMatches: the memory lines the words point at. Word for word first, then the phrase inside a
+/// line, then every meaningful word inside a line. Each with its place among the file's lines.
+fn memory_matches(text: &str, said: &str) -> Vec<(usize, String)> {
+    const STOP: &[&str] = &["the", "a", "an", "about", "my", "your", "that", "this", "memory", "memories", "entry", "line", "note", "fact", "topic", "remembered", "remember", "forget", "delete", "remove", "please", "of", "on", "for", "to", "i", "me", "it", "what", "you", "thing", "stuff", "called", "named"];
+    let squash = |t: &str| {
+        let t = jsre::replace("[‘’]", "g", &t.to_lowercase(), "'");
+        let t = jsre::replace(r"[^\p{L}\p{N}' ]+", "gu", &t, " ");
+        js::trim(&jsre::replace(r"\s+", "g", &t, " ")).to_string()
+    };
+    let len = |t: &str| t.encode_utf16().count();
+    let fact_text = super::recall::fact_text;
+    let lines: Vec<&str> = text.split('\n').collect();
+    let want = jsre::replace(r"^\s*[-*]\s*", "", said, "");
+    let want = js::trim(&jsre::replace("^[\"'“]|[\"'”]$", "g", &want, "")).to_string();
+    let items: Vec<(usize, String, String)> = lines.iter().enumerate().map(|(at, raw)| (at, raw.to_string(), fact_text(raw))).filter(|(_, raw, fact)| jsre::test(r"^\s*[-*]\s", "", raw) && len(fact) > 1).collect();
+    if want.is_empty() {
+        return Vec::new();
+    }
+    let pick = |f: &dyn Fn(&(usize, String, String)) -> bool| items.iter().filter(|i| f(i)).map(|(at, raw, _)| (*at, raw.clone())).collect::<Vec<_>>();
+    let exact = pick(&|(_, raw, fact)| squash(fact) == squash(&fact_text(&want)) || js::trim(raw) == want);
+    if !exact.is_empty() {
+        return exact;
+    }
+    let phrase = squash(&fact_text(&want));
+    let inside = if len(&phrase) >= 3 { pick(&|(_, _, fact)| squash(fact).contains(&phrase)) } else { Vec::new() };
+    if !inside.is_empty() {
+        return inside;
+    }
+    let ws: Vec<String> = squash(&want).split(' ').filter(|w| len(w) > 1 && !STOP.contains(w)).map(str::to_string).collect();
+    if ws.is_empty() {
+        return Vec::new();
+    }
+    pick(&|(_, _, fact)| {
+        let f = format!(" {} ", squash(fact));
+        ws.iter().all(|w| f.contains(&format!(" {w} ")) || f.contains(&format!(" {w}s ")) || (len(w) >= 5 && f.contains(w.as_str())))
+    })
+}
+
+/// tools.js remember with action forget (More tools, "Let Bob forget one memory"): one memory line out, kept in
+/// forgotten-memories.md in the data folder with the day, so it can be put back by hand. Nothing removed always says
+/// so, in words a reply can't read as "done".
+fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
+    let env = c.env;
+    if !on {
+        return Ok(Err("Forget a memory is off. It can be turned on in Settings, Tools, Forget a memory. Nothing was removed; say so.".into()));
+    }
+    let Some(said) = arg(args, "fact").filter(|f| js::truthy(Some(f))).map(|f| tpl(Some(f))) else {
+        return Ok(Err("Which memory? Give the line, or the words the user used for it.".into()));
+    };
+    let file = PathBuf::from(cfg_str(env, "memoryFile"));
+    let who = super::who(&env.cfg);
+    crate::saving::one_writer(&file, || {
+        // vault.js readText in Node's try/catch: a locked file with no key held is nothing to match.
+        let before = crate::vault::read_text(&env.cfg, &file).ok().flatten().unwrap_or_default();
+        let before = before.replace("\r\n", "\n");
+        let matches = memory_matches(&before, &said);
+        let fact_text = super::recall::fact_text;
+        if matches.len() == 1 {
+            let (at, gone) = &matches[0];
+            let mut lines: Vec<&str> = before.split('\n').collect();
+            lines.remove(*at);
+            if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
+                return Ok(Err(e));
+            }
+            let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
+            if let Some(d) = kept.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let line = format!("{} [forgotten: {}]\n", js::trim(gone), c.today);
+            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&kept).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+            return Ok(Ok(format!("Forgot this memory line: \"{}\". It's out of my memory now (a copy is kept in forgotten-memories.md in my own folder, in case {who} wants it back).", fact_text(gone))));
+        }
+        if matches.is_empty() {
+            return Ok(Err(format!("Nothing in memory matches \"{}\", so nothing was removed. Tell the user that plainly; don't say it's gone. (A chat topic is forget_topic.)", js::slice(&said, 80))));
+        }
+        let shown: Vec<String> = matches.iter().take(6).map(|(_, raw)| format!("\"{}\"", fact_text(raw))).collect();
+        Ok(Ok(format!("Nothing removed yet: {} memory lines match \"{said}\": {}. Ask {who} which one, then call remember with action forget and that line word for word.", matches.len(), shown.join("; "))))
+    })
 }
 
 /// memory-clash.js keyWords: a line's words of three letters or more, less the dates, tags and common words.
@@ -911,24 +1219,6 @@ fn reminder_time(time: &str, date: &str) -> String {
     }
 }
 
-/// zonedToEpoch for UTC (another zone is refused before a turn starts): the wall-clock time in milliseconds.
-fn utc_epoch(local: &str) -> Option<i64> {
-    let m = jsre::first(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})", "", local)?;
-    let n = |i: usize| m[i].clone().map(|x| x.1).unwrap_or_default().parse::<i64>().unwrap_or(0);
-    let (y, mo, d, h, mi) = (n(1), n(2), n(3), n(4), n(5));
-    // Date.UTC rolls a month or day out of range over; the days from civil handle a month from 1 to 12.
-    if !(1..=12).contains(&mo) {
-        return None;
-    }
-    let (y2, m2) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
-    let era = y2.div_euclid(400);
-    let yoe = y2 - era * 400;
-    let doy = (153 * m2 + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + h) * 60 + mi) * 60_000)
-}
-
 /// Math.random().toString(36).slice(2, 8): six letters and digits.
 fn reminder_id() -> String {
     let b = super::live::random_bytes(6);
@@ -937,17 +1227,13 @@ fn reminder_id() -> String {
 
 fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if super::is_true(&env.cfg, "/moreTools/repeatReminders") {
-        return unsupported("repeating reminders (Let reminders repeat)");
-    }
-    let file = PathBuf::from(cfg_str(env, "dataDir")).join("reminders.json");
+    // More tools, "Let reminders repeat": an `every` field, read as saved (cfg.moreTools?.repeatReminders === true).
+    let rep_on = env.cfg.pointer("/moreTools/repeatReminders") == Some(&Value::Bool(true));
+    let file = crate::reminders::file(&PathBuf::from(cfg_str(env, "dataDir")));
     let load = || -> Built<Vec<Value>> {
-        match std::fs::read(&file) {
-            Err(_) => Ok(Vec::new()),
-            Ok(b) => match serde_json::from_str::<Value>(String::from_utf8_lossy(&b).trim_start_matches('\u{feff}')) {
-                Ok(Value::Array(a)) => Ok(a),
-                _ => unsupported("a reminders file that won't read (saving.js sets it aside)"),
-            },
+        match crate::reminders::load(&file) {
+            Some(a) => Ok(a),
+            None => unsupported("a reminders file that won't read (saving.js sets it aside)"),
         }
     };
     let store = |list: &[Value]| save(&file, &super::file_tools::json_spaced(&Value::Array(list.to_vec()), 2));
@@ -965,28 +1251,53 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             if time.is_empty() {
                 return Ok(Err("No time given. A to-do with no set time goes on the notice board (notice_board, action add). For a reminder, give time as local YYYY-MM-DDTHH:mm.".into()));
             }
-            let Some(at) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
+            if crate::reminders::utc_epoch(&time).is_none() {
+                return Ok(Err("Time must look like 2026-11-01T15:30".into()));
+            }
+            // zonedToEpoch in Bob's time zone. Its offset can only fail with no computer (a recording outside UTC).
+            let zoned = |local: &str| -> Built<i64> {
+                let wall = crate::reminders::utc_epoch(local).unwrap_or(0);
+                let guess = wall - env.zone_offset(wall)? * 60_000;
+                Ok(wall - env.zone_offset(guess)? * 60_000)
+            };
+            let at = zoned(&time)?;
             if at < c.now - 60_000 {
                 return Ok(Err("That time has already passed.".into()));
             }
-            if arg(args, "every").is_some_and(|e| js::truthy(Some(e))) {
-                return Ok(Err("Repeating reminders are off. They're in Settings, How Bob works, 🧰 More tools: \"Let reminders repeat\". Set a one-off one, and say so.".into()));
+            let every = arg(args, "every").filter(|e| js::truthy(Some(e)));
+            let rep = every.and_then(Value::as_str).filter(|e| rep_on && crate::reminders::REPEATS.contains(e)).map(str::to_string);
+            if every.is_some() && rep.is_none() && !rep_on {
+                return Ok(Err("Repeating reminders are off. They can be turned on in Settings, Tools, Repeating reminders. Set a one-off one, and say so.".into()));
             }
             let urgent = matches!(args.get("urgent"), Some(Value::Bool(true))) || args.get("urgent").and_then(Value::as_str) == Some("true");
             let mut r = json!({ "id": reminder_id(), "at": at, "local": time, "text": js::slice(&text, 300) });
+            if let Some(e) = &rep {
+                r["every"] = json!(e);
+            }
             if urgent {
                 r["urgent"] = json!(true);
             }
-            let mut list = load()?;
-            list.push(r.clone());
-            store(&list)?;
-            Ok(Ok(format!("Reminder {} set for {}{}: {}", r["id"].as_str().unwrap_or(""), time, if urgent { " (urgent)" } else { "" }, r["text"].as_str().unwrap_or(""))))
+            // A weekday or weekend reminder starts on the first such day from the time asked.
+            if let Some(e) = &rep {
+                let first = crate::reminders::first_repeat(&time, e).unwrap_or_else(|| time.clone());
+                r["at"] = json!(zoned(&first)?);
+                r["local"] = json!(first);
+            }
+            // Item 231: read, change and save as one step, so a reminder added by another program isn't lost.
+            crate::saving::one_writer(&file, || -> Built<()> {
+                let mut list = load()?;
+                list.push(r.clone());
+                store(&list)
+            })?;
+            Ok(Ok(format!("Reminder {} set for {}{}{}: {}", r["id"].as_str().unwrap_or(""), r["local"].as_str().unwrap_or(""), rep.as_ref().map(|e| format!(", then every {e}")).unwrap_or_default(), if urgent { " (urgent)" } else { "" }, r["text"].as_str().unwrap_or(""))))
         }
         Some("cancel") => {
             let plain = |x: &str| js::trim(&jsre::replace(r"[\s -⁯]+", "g", &x.to_lowercase(), " ")).to_string();
             let id = s("id");
-            let mut list = load()?;
             let str_of = |r: &Value, k: &str| r.get(k).map(|v| tpl(Some(v))).unwrap_or_default();
+            // Item 231: the pick and the save are one step (another program may be changing the list).
+            let gone = crate::saving::one_writer(&file, || -> Built<Option<Value>> {
+            let mut list = load()?;
             let mut at = list.iter().position(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()) && args.get("id").is_some_and(Value::is_string));
             if at.is_none() && plain(&id).chars().count() >= 4 {
                 let said = plain(&id);
@@ -1003,9 +1314,12 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
                     at = Some(hits[0]);
                 }
             }
-            let Some(i) = at else { return Ok(Err("No reminder with that id or those words. Call reminders with action list to see the ids.".into())) };
+            let Some(i) = at else { return Ok(None) };
             let gone = list.remove(i);
             store(&list)?;
+            Ok(Some(gone))
+            })?;
+            let Some(gone) = gone else { return Ok(Err("No reminder with that id or those words. Call reminders with action list to see the ids.".into())) };
             Ok(Ok(format!("Cancelled reminder {} ({}): {}", str_of(&gone, "id"), str_of(&gone, "local"), str_of(&gone, "text"))))
         }
         _ => {

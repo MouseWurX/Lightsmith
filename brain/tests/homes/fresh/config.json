@@ -61,5 +61,7 @@
       "apiKeyEnv": "EXAMPLE_API_KEY",
       "roughCostPerJob": "a few cents"
     }
-  ]
+  ],
+  "editOwn": false,
+  "quickSeesJob": false
 }

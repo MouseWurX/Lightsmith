@@ -452,7 +452,7 @@ fn fix_entry_calls(calls: &mut [Value], tools: &[Value], bounced_by: &mut HashMa
         let sch = |_: &str| schema(&tool);
         let one = std::slice::from_mut(call);
         // Every name here is one of the tools given, so this can't refuse.
-        let _ = fix_calls(one, &sch, bounced_by);
+        let _ = fix_calls(one, &sch, &[], bounced_by);
         let call = &one[0];
         if call.get("bounce").is_some() {
             bounced += 1;

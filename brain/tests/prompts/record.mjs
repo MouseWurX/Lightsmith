@@ -13,6 +13,7 @@
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+// A seeded file given as { "hex": "..." } is written as those bytes (a Word file, a PDF, a SQLite database).
 // <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
@@ -23,6 +24,12 @@
 // for an event of type waitFor when given, and keeps the files named in look as they are afterwards (looked). With
 // offer, the body's id is the last Set it up card's; with follow, the last job runs again and its "done" is waited for.
 //
+// A case with pictures: files seeded from base64 (pictures on the reference shelf, inn/references); a turn with refs
+// attaches those shelf pictures to its message (POST /api/chat refs); vision: the brains that have a picture reader.
+//
+// A case with noFfmpeg: Bob's PATH leaves out every folder holding FFmpeg, so Save as offers to set it up, as it does
+// on a computer without it (the Rust replay never has FFmpeg).
+//
 // A case with web: the pages a fake web answers with (fake-pc.mjs), so the web tools never reach the internet; every
 // request Bob sent there is kept, in order, as webAsked ([method, address, headers]).
 //
@@ -31,6 +38,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -55,49 +63,99 @@ function scrub(v, root) {
 
 // A model in an Ollama-style models folder (as Bob's test/run-llamacpp-test.js makes them): Bob's engine finds the file
 // there and starts the fake server on it.
-function addModel(models, name, hex) {
+// eyes: the model also has a picture reader (a projector layer, as Ollama keeps a vision model's mmproj).
+function addModel(models, name, hex, eyes = false) {
   const [n, tag] = name.split(':');
   const dir = path.join(models, 'manifests', 'registry.ollama.ai', 'library', n);
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(path.join(models, 'blobs'), { recursive: true });
   fs.writeFileSync(path.join(models, 'blobs', `sha256-${hex}`), 'GGUF');
-  fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers: [{ mediaType: 'application/vnd.ollama.image.model', digest: `sha256:${hex}` }] }));
+  const layers = [{ mediaType: 'application/vnd.ollama.image.model', digest: `sha256:${hex}` }];
+  if (eyes) { fs.writeFileSync(path.join(models, 'blobs', `sha256-${hex}ee`), 'GGUF'); layers.push({ mediaType: 'application/vnd.ollama.image.projector', digest: `sha256:${hex}ee` }); }
+  fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers }));
+}
+
+// A stand-in ACE-Step API (acestep-api): /release_task starts task "song-1", /query_result says it is done with one
+// file, and that file is a tiny WAV. The same answers as tests/live.rs's fake_ace.
+const TINY_WAV = Buffer.from('RIFF\x24\x00\x00\x00WAVEfmt ', 'latin1'); // a WAV's first 16 bytes is all a test needs
+function fakeAce() {
+  return new Promise((ok) => {
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => { body += d; });
+      req.on('end', () => {
+        const json = (v) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
+        if (req.method === 'POST' && req.url === '/release_task') return json({ data: { task_id: 'song-1', status: 'queued' }, code: 200, error: null });
+        if (req.method === 'POST' && req.url === '/query_result') return json({ data: [{ task_id: 'song-1', status: 1, result: JSON.stringify([{ file: '/v1/audio?path=song-1.wav' }]) }], code: 200, error: null });
+        if (req.method === 'GET' && req.url.startsWith('/v1/audio')) { res.writeHead(200, { 'content-type': 'audio/wav' }); return res.end(TINY_WAV); }
+        res.writeHead(404); res.end();
+      });
+    });
+    server.listen(0, '127.0.0.1', () => ok({ server, url: `http://127.0.0.1:${server.address().port}` }));
+  });
 }
 
 async function recordCase(name, c) {
+  let ace = null;
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ls-prompts-')));
   try {
     const models = path.join(tmp, 'models');
-    const brains = [...new Set(Object.values(c.settings?.models || {}).filter(Boolean))];
-    brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
+    // Settings may name <HOME> (the temp folder), <NODE> (this Node) and <FAKE> (this folder, for the stand-in
+    // painter and sound programs: fake-sd.mjs, fake-sfx.mjs), so a case can run a "program" on any system.
+    const esc = (p) => JSON.stringify(p).slice(1, -1);
+    // <ACE>: a stand-in ACE-Step music server on this computer (fakeAce below), for a case that makes a song.
+    const aceAt = JSON.stringify(c.settings || {}).includes('<ACE>') ? await fakeAce() : null;
+    if (aceAt) ace = aceAt.server;
+    const settings = JSON.parse(JSON.stringify(c.settings || {}).split('<ACE>').join(aceAt?.url || '').split('<HOME>').join(esc(tmp)).split('<NODE>').join(esc(process.execPath)).split('<FAKE>').join(esc(here)));
+    // The session brains (Quick, Gaming, ...) get files too, so a case can run on one.
+    const brains = [...new Set([...Object.values(settings.models || {}), ...Object.values(settings.sessionBrains || {})].filter((m) => typeof m === 'string' && m))];
+    brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`, (c.vision || []).includes(m)));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
-    const cfg = { ...example, ...(c.settings || {}) };
-    cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
+    const cfg = { ...example, ...settings };
+    cfg.llamacpp = { ...example.llamacpp, ...(settings.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
     fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
     const home = path.join(tmp, 'home');
     fs.mkdirSync(path.join(home, 'inn', 'bob'), { recursive: true });
     for (const [rel, body] of Object.entries(c.files || {})) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
-      fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
+      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path). { base64 } or { hex }
+      // alone is a binary file (a picture, a document, a database), written as its bytes.
+      const one = body && typeof body === 'object' && Object.keys(body).length === 1;
+      const bin = one && typeof body.base64 === 'string';
+      if (one && typeof body.hex === 'string') fs.writeFileSync(f, Buffer.from(body.hex, 'hex'));
+      else fs.writeFileSync(f, bin ? Buffer.from(body.base64, 'base64') : (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
-      const at = new Date(Date.parse(c.clock || cases.clock));
+      // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
+      // fileTimes: a day of its own for one file (list_folder sorted by newest).
+      const at = new Date(Date.parse(c.fileTimes?.[rel] || c.filesAt || c.clock || cases.clock));
+      fs.utimesSync(f, at, at);
+    }
+    // pictures: files seeded from base64 (a picture on the reference shelf), dated as the other seeded files.
+    for (const [rel, b64] of Object.entries(c.pictures || {})) {
+      const f = path.join(home, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, Buffer.from(b64, 'base64'));
+      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');
     const webLog = path.join(tmp, 'web.jsonl');
+    const officeLog = path.join(tmp, 'office.jsonl');
     const clock = path.join(tmp, 'clock');
     fs.writeFileSync(clock, String(Date.parse(c.clock || cases.clock)));
     const port = await freePort();
     const bob = spawn(process.execPath, ['--import', path.join(here, 'fake-pc.mjs'), path.join(app, 'src', 'server.js')], {
       env: {
-        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
+        PATH: c.noFfmpeg ? String(process.env.PATH || '').split(path.delimiter).filter((d) => !['ffmpeg', 'ffmpeg.exe'].some((x) => fs.existsSync(path.join(d, x)))).join(path.delimiter) : process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
         LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
         ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {}),
-        ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {})
+        ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {}),
+        ...(c.office ? { LS_OFFICE_LOG: officeLog } : {}),
+        // keys: stand-in service keys (never real ones) for a case that switches on a cloud helper.
+        ...(c.keys || {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
     });
@@ -181,7 +239,7 @@ async function recordCase(name, c) {
           else if (t.queue) reply = await act({ queue: t.queue }, lastId);
           id = lastId;
         } else {
-          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort'].includes(k))) });
+          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort', 'refs'].includes(k))) });
           const body = await r.json();
           id = body.turnId;
           // A message the app acted on itself (stop and wait words): no job, no turn. Its answer is kept.
@@ -246,15 +304,19 @@ async function recordCase(name, c) {
       if (JSON.stringify(body) !== raw) throw new Error(`${name}: request ${i + 1} doesn't write back to the same bytes`);
       return { turn: firstRequest.filter((n) => n <= i).length - 1, body };
     });
-    // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden), so ids and
+    // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden) and the pictures
+    // a message attached (refs: shelf ids, the same every run), so ids and
     // times, which change every run, stay out of the golden file.
-    const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
+    const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step', 'refs'].includes(k)));
     // homeLen: the temp folder's length, so a replay can use a home of the same length (a step's size counts its text).
     const webAsked = c.web && fs.existsSync(webLog) ? fs.readFileSync(webLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
-    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests, ...(webAsked ? { webAsked } : {}) }, tmp), homeLen: tmp.length };
+    // officeRan: each LibreOffice job in order (fake-pc.mjs), so a replay answers the same without LibreOffice.
+    const officeRan = c.office && fs.existsSync(officeLog) ? fs.readFileSync(officeLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
+    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests, ...(webAsked ? { webAsked } : {}), ...(officeRan ? { officeRan } : {}) }, tmp), homeLen: tmp.length };
     fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
     console.log(`${name}: ${requests.length} request(s)`);
   } finally {
+    ace?.close();
     await sleep(100);
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
   }

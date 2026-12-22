@@ -53,7 +53,6 @@ fn main() {
     // The settings forms, over the section they open from, with sample values.
     let forms: serde_json::Value = serde_json::from_str(include_str!("../../../pages/settings/forms.json")).unwrap();
     let samples = [
-        ("personality", "personalization", json!({ "wit": 3, "puns": 1, "length": 1 }), json!({})),
         ("presetList", "personalization", json!([{ "name": "Writing coach", "instructions": "Keep answers short and suggest one fix per weak sentence.", "brain": "", "effort": "medium", "temperature": 0.7, "tools": "none" }]), json!({ "brains": ["qwen3-14b"], "groups": [] })),
         ("housekeeping", "data", json!({ "enabled": true, "wakeBrain": false, "chats": { "n": 3, "unit": "months", "mode": "ask" }, "pictures": { "n": 6, "unit": "months", "mode": "ask" }, "extraFolders": [] }), json!({})),
         ("share.borrow.bobs", "devices", json!(null), json!({})),

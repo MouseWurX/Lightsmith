@@ -1,6 +1,6 @@
 # Handoff: instant file search
 
-Branch `claude/project-thread-gq8r94`, pull request #54. The owner asked whether Everything-style file search would
+Branch `claude/project-thread-gq8r94`: pull request #54 (merged 8 Dec 2026), then the Ctrl+K and Files page pull request. The owner asked whether Everything-style file search would
 help, then said to build it in as a tool models can use when they run in Lightsmith, and to make it fuzzy. On 7 Dec
 2026 the owner picked "Built-in index plus model tool" (Path 2, Tier A below, with find_files); Ctrl+K and the Files
 page follow in a second PR. The rest of this file is the scope that pick was made from.
@@ -15,15 +15,26 @@ page follow in a second PR. The rest of this file is the scope that pick was mad
 - **Not yet checked in the app.** Needs a person on Windows: switch the setting on, wait for the first index, ask the
   assistant to find a file by a misspelled name. Also unmeasured: how long the first walk of a real home folder takes,
   and the index's memory on a real disk.
+- 8 Dec 2026: **on by default** (owner's rule of 8 Dec: features are on once they work, and tests run with them on).
+  `file_index::is_on` reads an unset `fileSearch` as on; the settings row defaults to on. The Node prompt parity test
+  (`brain/tests/prompts.rs`, `without_find_files`) checks find_files sits right after list_folder, then takes it out.
+- 8 Dec 2026: **Ctrl+K and Files page results built** (second PR). Ctrl+K asks the route 150 ms after typing stops and
+  shows 4 to 6 files under the pages and settings; Enter opens a file or folder. Files, "This computer" tab: search box,
+  index status line, up to 100 matches, Open (viewing files and folders only; programs and scripts get Show in folder),
+  Show in folder, Copy path. Tests: `ui/src/find.rs` unit tests and `pages/files/tests/fake_brain.rs`
+  `this_computer_finds_files_by_name_as_you_type` (a fake brain; writes screenshots with `LIGHTSMITH_SHOT_DIR`).
+  **Not yet checked in the app.**
+- **Needs the front door on.** The route is answered by bob-core (the Rust brain's front door). While the app runs
+  Node's brain alone (`app/src/host.rs`, front door off), Ctrl+K shows no files and the Files tab says the index isn't
+  answering. The parity thread's default-on change turns the front door on; nothing here works around that.
 - The tool reaches models only where the Rust chat loop runs (the `agent` group, a cut-over group). While Node runs
   chats, the route works but Node's model has no find_files (Bob is never changed).
 
 ## Next steps
 
 1. A person checks it in the running app (above).
-2. Second PR: Ctrl+K file results and a search box on the Files page, both on `GET /api/core/find-files`. Find anything
-   needs a live source (its list is fixed when it opens today, `ui/src/find.rs`, `app/src/main.rs find_items`).
-   Update the Help topic when they land.
+2. Done (second PR): Ctrl+K file results and the Files page "This computer" tab. A person checks both in the app once
+   the front door is on.
 3. Point the "look first" nudge (`agent/guards.rs look_first`) at find_files when it is on (left alone for now: its
    words are Bob's and parity-tested).
 4. Later, only if wanted: Everything as an extra backend on Windows (Path 1), and the whole-drive NTFS reader (Tier B).
@@ -33,7 +44,8 @@ page follow in a second PR. The rest of this file is the scope that pick was mad
 [brain/src/file_index/MAP.md](../../brain/src/file_index/MAP.md) (every file and where it plugs in),
 [brain/src/MAP.md](../../brain/src/MAP.md) (section "Instant file search"),
 [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (tools, step 2), [pages/settings/MAP.md](../../pages/settings/MAP.md)
-(routes.json), [ui/src/MAP.md](../../ui/src/MAP.md) (help.md, settings catalog).
+(routes.json), [ui/src/MAP.md](../../ui/src/MAP.md) (help.md, settings catalog, `find.rs` file results),
+[pages/files/MAP.md](../../pages/files/MAP.md) ("This computer" tab, `find_tick`, `open_found_path`).
 
 ## What failed or was left out
 

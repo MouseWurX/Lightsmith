@@ -4,8 +4,8 @@
 // this job only, one use per step, and only for that exact tool with those exact details; each step still runs its
 // own check when Bob gets to it. A step that wasn't on the card, or changed since, gets its own card.
 
-use super::file_tools::{self, Need};
-use super::{unsupported, Built, Env};
+use super::file_tools::Need;
+use super::Built;
 use crate::js;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -67,19 +67,73 @@ pub struct Item {
     pub key: String,
     pub name: String,
     pub need: Need,
+    /// What a Hand's card adds (together.js plain: command, cwd, plan, button).
+    pub extra: Value,
     pub say: String,
+    /// A step whose check can't pass yet (it depends on an earlier step): why, and the step from its own details.
+    pub later: Option<String>,
+    pub details: String,
+    /// The plan rows ticked for it on the card (keepAnswers rows), None when it was allowed whole.
+    pub rows: Option<Vec<String>>,
 }
 
 impl Item {
     /// What the card shows for it (the key stays off the card).
     pub fn card(&self) -> Value {
-        let mut o = json!({ "n": self.n, "name": self.name, "text": self.need.text });
+        let mut o = json!({ "n": self.n, "name": self.name });
+        if let Some(l) = &self.later {
+            o["later"] = json!(l);
+            o["text"] = json!(self.need.text);
+            o["details"] = json!(self.details);
+            return o;
+        }
+        o["text"] = json!(self.need.text);
         if let Some(d) = &self.need.diff {
             o["diff"] = json!(d);
+        }
+        for k in ["command", "cwd", "plan", "button"] {
+            if let Some(v) = self.extra.get(k).filter(|v| !v.is_null()) {
+                o[k] = v.clone();
+            }
         }
         o["say"] = json!(self.say);
         o
     }
+
+    fn plan(&self) -> Option<&Vec<Value>> {
+        self.extra.get("plan").and_then(Value::as_array)
+    }
+}
+
+/// A step's check as gather and the real call read it: what the card says, and what a Hand's card adds.
+pub type Checked = Result<Option<(Need, Value)>, String>;
+
+/// together.js rowSig over the rows that can go.
+fn row_sigs(plan: Option<&Value>) -> String {
+    let mut v: Vec<String> = plan
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|r| !js::truthy(r.get("blocked")))
+        .map(|r| format!("{}|{}|{}", js::string(r.get("op")), js::string(r.get("from")).to_lowercase(), js::string(r.get("to")).to_lowercase()))
+        .collect();
+    v.sort();
+    v.join("\n")
+}
+
+/// together.js sameNeed: the step still does what the card showed.
+fn same_need(now: &Need, now_extra: &Value, it: &Item) -> bool {
+    let s = |v: &Value, k: &str| v.get(k).map(|x| js::string(Some(x))).unwrap_or_default();
+    if s(now_extra, "command") != s(&it.extra, "command") || s(now_extra, "cwd").to_lowercase() != s(&it.extra, "cwd").to_lowercase() {
+        return false;
+    }
+    if now.diff.as_deref().unwrap_or("") != it.need.diff.as_deref().unwrap_or("") {
+        return false;
+    }
+    if now_extra.get("plan").is_some_and(Value::is_array) || it.plan().is_some() {
+        return row_sigs(now_extra.get("plan")) == row_sigs(it.extra.get("plan"));
+    }
+    true
 }
 
 /// What this job has been allowed or refused on a combined card, one use per step (ctx.preOk, ctx.preNo), and the
@@ -95,7 +149,8 @@ pub struct Answers {
 
 /// takeEarlier's answer for a step at its real call.
 pub enum Earlier {
-    Ok,
+    /// Allowed on the card, with the plan rows ticked (None: all of them).
+    Ok(Option<Vec<String>>),
     No,
     Changed,
 }
@@ -106,7 +161,7 @@ impl Answers {
     }
 
     /// together.js takeEarlier.
-    pub fn take(&mut self, name: &str, args: &Value, need: &Need) -> Option<Earlier> {
+    pub fn take(&mut self, name: &str, args: &Value, need: &Need, extra: &Value) -> Option<Earlier> {
         let key = step_key(name, args);
         if let Some(no) = self.no.get_mut(&key).filter(|l| !l.is_empty()) {
             no.remove(0);
@@ -114,22 +169,36 @@ impl Answers {
         }
         let list = self.ok.get_mut(&key).filter(|l| !l.is_empty())?;
         let it = list.remove(0);
-        if it.need.diff.as_deref().unwrap_or("") != need.diff.as_deref().unwrap_or("") {
+        if it.later.is_some() {
+            return Some(Earlier::Ok(None));
+        }
+        if !same_need(need, extra, &it) {
             return Some(Earlier::Changed);
         }
-        Some(Earlier::Ok)
+        Some(Earlier::Ok(if extra.get("plan").is_some_and(Value::is_array) { it.rows.clone() } else { None }))
     }
 
-    /// together.js keepAnswers for a card answered Allow (every step) or Deny (none). Returns how many were allowed.
-    /// keepAnswers: each step allowed (whole card allowed, or ticked in `picks` by its number, which may come as
-    /// text) or not. The numbers allowed. Plan rows on a step aren't ported, so a ticked step is allowed whole.
+    /// together.js keepAnswers: each step allowed (whole card allowed, or ticked in `picks` by its number, which may
+    /// come as text, with the plan rows ticked for it) or not. A Hand step with a plan and no rows ticked is a no.
+    /// The numbers allowed.
     pub fn keep(&mut self, items: &[Item], allow: bool, picks: Option<&[Value]>) -> Vec<usize> {
         self.asked = true;
         let mut ok_ns = Vec::new();
         for it in items {
-            let ok = allow && picks.is_none_or(|p| p.iter().any(|x| js::number(x.get("n")) == it.n as f64));
+            let pick = if !allow {
+                None
+            } else {
+                match picks {
+                    None => Some(None),
+                    Some(p) => p.iter().find(|x| js::number(x.get("n")) == it.n as f64).map(Some),
+                }
+            };
+            let rows: Option<Vec<String>> = pick.flatten().and_then(|p| p.get("rows")).and_then(Value::as_array).map(|a| a.iter().map(|r| js::string(Some(r))).collect());
+            let ok = pick.is_some() && !(it.plan().is_some() && rows.as_ref().is_some_and(Vec::is_empty));
             let bag = if ok { &mut self.ok } else { &mut self.no };
-            bag.entry(it.key.clone()).or_default().push(it.clone());
+            let mut kept = it.clone();
+            kept.rows = rows;
+            bag.entry(it.key.clone()).or_default().push(kept);
             if ok {
                 ok_ns.push(it.n);
             }
@@ -138,27 +207,102 @@ impl Answers {
     }
 }
 
-/// together.js gather: the steps that need an OK, each with its card details. A step whose check can't run yet is
-/// refused by name (its "later" form isn't ported).
-pub fn gather(env: &Env, steps: &[(String, Value, String)], answers: &Answers, usable: &dyn Fn(&str) -> bool) -> Built<Vec<Item>> {
+/// together.js SHOW: what a step that can't be checked yet shows from its own details.
+const SHOW: &[(&str, &str)] = &[
+    ("app", "App"), ("tool", "Tool"), ("inputs", "Inputs"), ("cmd", "Program"), ("args", "With"), ("cwd", "In"), ("path", "File"), ("paths", "Files"), ("to", "To"), ("name", "Name"),
+    ("window", "Window"), ("action", "Action"), ("text", "Text"), ("keys", "Keys"), ("provider", "Helper"), ("task", "Job"), ("find", "Replace"), ("replace", "With"), ("content", "Content"),
+];
+
+/// together.js kindOf: an app control's kind in words.
+fn kind_of(args: &Value) -> &'static str {
+    let t: String = js::string(args.get("type")).chars().filter(char::is_ascii_alphabetic).collect();
+    match t.as_str() {
+        "Button" => "Button",
+        "MenuItem" => "Menu item",
+        "TabItem" => "Tab",
+        "CheckBox" => "Check box",
+        "ListItem" => "List item",
+        "Edit" => "Field",
+        "Hyperlink" => "Link",
+        _ => "",
+    }
+}
+
+/// together.js details.
+pub fn details(args: &Value) -> String {
+    let mut out = Vec::new();
+    for (k, plain) in SHOW {
+        let label = if *k == "name" && !kind_of(args).is_empty() { kind_of(args) } else { plain };
+        let v = match args.get(*k) {
+            None | Some(Value::Null) => continue,
+            Some(Value::String(s)) if s.is_empty() => continue,
+            Some(Value::Array(a)) => a.iter().map(|x| js::string(Some(x))).collect::<Vec<_>>().join(" "),
+            Some(o @ Value::Object(_)) => serde_json::to_string(o).unwrap_or_default(),
+            Some(x) => js::string(Some(x)),
+        };
+        let v = if js::len16(&v) > 300 { format!("{}\u{2026}", js::slice(&v, 300)) } else { v };
+        out.push(format!("{label}: {v}"));
+    }
+    out.join("\n")
+}
+
+fn cap(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// together.js describe: a step that can't be checked yet, said in words (capital first).
+pub fn describe(name: &str, args: &Value, say: &str) -> String {
+    let a = |k: &str| args.get(k).filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v)));
+    if name == "app_act" {
+        let kind = kind_of(args).to_lowercase();
+        let what = a("name").map(|n| format!("the {n}{}", if kind.is_empty() { String::new() } else { format!(" {kind}") })).unwrap_or_default();
+        let w = a("window").map(|w| format!(" in {w}")).unwrap_or_default();
+        let action = js::string(args.get("action"));
+        if action == "click" && !what.is_empty() {
+            return format!("Click {what}{w}");
+        }
+        if action == "type" {
+            return format!("Type text{}{w}", if what.is_empty() { String::new() } else { format!(" into {what}") });
+        }
+        if action == "keys" {
+            return format!("Press {}{w}", a("keys").unwrap_or_else(|| "keys".into()));
+        }
+    }
+    if name == "open_app" {
+        if let Some(n) = a("name") {
+            return format!("Open {n}");
+        }
+    }
+    let said = if say.is_empty() { super::run_tools::summary(name, args).unwrap_or_else(|_| name.to_string()) } else { say.to_string() };
+    cap(&said)
+}
+
+/// together.js gather: the steps that need an OK, each with its card details. `check` is the step's own check (the
+/// tool's, or its Hand's); a step whose check can't pass yet is shown from its own details as a later step.
+pub fn gather(steps: &[(String, Value, String)], answers: &Answers, usable: &dyn Fn(&str) -> bool, check: &mut dyn FnMut(&str, &Value) -> Built<Checked>, group_of: &dyn Fn(&str, &Value) -> Option<String>) -> Built<Vec<Item>> {
     let mut items: Vec<Item> = Vec::new();
     for (name, args, say) in steps {
-        if !file_tools::has_check(name) || !usable(name) {
+        if !usable(name) {
             continue;
         }
         let key = step_key(name, args);
         if answers.ok.get(&key).is_some_and(|l| !l.is_empty()) {
             continue;
         }
-        if file_tools::approval_group(name).is_some_and(|g| answers.all.iter().any(|a| a == g)) {
+        if group_of(name, args).is_some_and(|g| answers.all.iter().any(|a| *a == g)) {
             continue;
         }
-        let need = match file_tools::check(env, name, args)? {
-            Ok(Some(n)) => n,
+        let say = js::slice(js::trim(say), 200);
+        let n = items.len() + 1;
+        match check(name, args)? {
+            Ok(Some((need, extra))) => items.push(Item { n, key, name: name.clone(), need, extra, say, later: None, details: String::new(), rows: None }),
             Ok(None) => continue,
-            Err(_) => return unsupported("a step on a combined card whose check can't pass yet (together.js shows it as a later step)"),
-        };
-        items.push(Item { n: items.len() + 1, key, name: name.clone(), need, say: js::slice(js::trim(say), 200) });
+            Err(e) => {
+                let text = describe(name, args, &say);
+                items.push(Item { n, key, name: name.clone(), need: Need { text, diff: None }, extra: Value::Null, say, later: Some(js::slice(&e, 300)), details: details(args), rows: None });
+            }
+        }
     }
     Ok(items)
 }

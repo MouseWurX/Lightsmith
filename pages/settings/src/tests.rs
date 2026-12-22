@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 401, "no setting is dropped (the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7)");
+    assert_eq!(w.keys.len(), 394, "no setting is dropped by mistake (the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -40,6 +40,55 @@ fn a_change_is_saved_then_read_back() {
     w.on_get("/api/settings", json!({ "planFirst": true }));
     assert_eq!(w.screen.values["planFirst"], json!(true));
     assert_eq!(w.screen.notes["planFirst"].0, Status::Warn);
+}
+
+#[test]
+fn a_switch_works_on_the_first_try_while_older_reads_are_still_answering() {
+    // Bob's Dec 6 real-app check: options did not turn on at the first click. Here: a read sent before the save landed
+    // (the page's first reads, or another switch's read-back) answered with the old value, flipped the switch back
+    // and said "Not saved".
+    let mut w = wiring();
+    let first = w.get_sent(); // the page's first read, still on its way
+    w.screen.set("planFirst", json!(true));
+    w.screen.set("chatRedo", json!(false));
+    assert_eq!(w.drain().len(), 2);
+    w.on_get_at("/api/settings", first, json!({ "planFirst": false, "chatRedo": true }));
+    assert_eq!((w.screen.values["planFirst"].clone(), w.screen.values["chatRedo"].clone()), (json!(true), json!(false)), "a save under way keeps what you set");
+    assert_eq!(w.screen.notes["planFirst"].0, Status::Busy);
+    // planFirst's save lands; its read-back goes out. chatRedo's save is still under way.
+    w.on_saved("planFirst", json!(true), Ok((200, json!({ "planFirst": true }))));
+    let back = w.get_sent();
+    // A read sent before planFirst landed answers late: still not the one that counts.
+    w.on_get_at("/api/settings", first, json!({ "planFirst": false, "chatRedo": true }));
+    assert_eq!(w.screen.values["planFirst"], json!(true));
+    w.on_get_at("/api/settings", back, json!({ "planFirst": true, "chatRedo": true }));
+    assert_eq!(w.screen.notes["planFirst"], (Status::Ok, "Saved.".into()));
+    assert_eq!(w.screen.values["chatRedo"], json!(false), "chatRedo's save hasn't landed: its switch stays where you put it");
+    w.on_saved("chatRedo", json!(false), Ok((200, json!({}))));
+    let back2 = w.get_sent();
+    w.on_get_at("/api/settings", back2, json!({ "planFirst": true, "chatRedo": false }));
+    assert_eq!(w.screen.notes["chatRedo"], (Status::Ok, "Saved.".into()));
+    assert!(w.hold.is_empty());
+    // A refusal still shows: the read after the save puts the brain's value back.
+    w.screen.set("planFirst", json!(false));
+    w.drain();
+    w.on_saved("planFirst", json!(false), Ok((200, json!({}))));
+    let back3 = w.get_sent();
+    w.on_get_at("/api/settings", back3, json!({ "planFirst": true }));
+    assert_eq!((w.screen.values["planFirst"].clone(), w.screen.notes["planFirst"].0), (json!(true), Status::Warn));
+}
+
+#[test]
+fn a_switch_waiting_on_its_privacy_card_stays_on_until_answered() {
+    let mut w = wiring();
+    w.screen.set("webSearch", json!(true));
+    w.drain();
+    w.on_saved("webSearch", json!(true), Ok((428, json!({ "privacy": [{ "id": "web-search" }] }))));
+    w.on_get("/api/settings", json!({ "webSearch": false }));
+    assert_eq!(w.screen.values["webSearch"], json!(true), "another read doesn't turn it off under the card");
+    w.privacy_done(false);
+    w.on_get_at("/api/settings", w.sent + 1, json!({ "webSearch": false }));
+    assert_eq!(w.screen.values["webSearch"], json!(false), "Cancel reads the real value back");
 }
 
 #[test]
@@ -221,25 +270,24 @@ fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
 #[test]
 fn a_form_reads_fresh_edits_and_saves_through_the_route() {
     let mut w = wiring();
-    let calls = w.action("personality");
+    let calls = w.action("houseStyle");
     assert!(calls.contains(&Call::Get { route: "/api/settings".into() }));
     assert!(w.editor.is_none());
-    w.on_get("/api/settings", json!({ "personality": { "wit": 4 } }));
+    w.on_get("/api/settings", json!({ "houseStyle": { "music": { "style": "jazz" }, "images": { "style": "ink" } } }));
     let f = w.form.as_mut().unwrap();
-    assert_eq!(f.value["wit"], json!(4));
-    assert_eq!(f.value["puns"], json!(2), "a dial the brain left out shows its default");
+    assert_eq!(f.value["music"]["style"], json!("jazz"));
     assert!(f.note.is_none(), "loading is over");
-    f.value["puns"] = json!(0);
+    f.value["music"]["style"] = json!("chiptune");
     f.outcome = Some(true);
     let calls = w.form_drain();
-    assert!(matches!(&calls[0], Call::Post { tag, route, body } if tag == "form:personality" && route == "/api/settings" && body["personality"]["puns"] == json!(0) && body["personality"]["wit"] == json!(4)));
+    assert!(matches!(&calls[0], Call::Post { tag, route, body } if tag == "form:houseStyle" && route == "/api/settings" && body["houseStyle"]["music"]["style"] == json!("chiptune") && body["houseStyle"]["images"]["style"] == json!("ink")));
     // Refused: the form stays open and says why.
-    w.on_form("personality", Ok((400, json!({ "error": "That did not work" }))));
+    w.on_form("houseStyle", Ok((400, json!({ "error": "That did not work" }))));
     assert!(w.form.as_ref().unwrap().note.as_ref().unwrap().1.contains("That did not work"));
     // Kept: the form closes and the row says so.
-    let again = w.on_form("personality", Ok((200, json!({}))));
+    let again = w.on_form("houseStyle", Ok((200, json!({}))));
     assert!(w.form.is_none());
-    assert_eq!(w.screen.notes["personality"].1, "Saved.");
+    assert_eq!(w.screen.notes["houseStyle"].1, "Saved.");
     assert_eq!(again, vec![Call::Get { route: "/api/settings".into() }]);
 }
 
@@ -318,6 +366,18 @@ fn backup_health_and_phone_open_their_own_panels() {
     w.panel_drain();
     assert!(w.panel.is_none() && w.go_to == Some("lab"));
     w.go_to = None;
+    // A fix that names a Settings section shows it; one that names a Settings action runs it.
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:section:devices");
+    w.panel_drain();
+    assert!(w.panel.is_none() && w.screen.section == "devices");
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:action.backup");
+    w.panel_drain();
+    assert!(matches!(w.panel, Some(Panel::Backup(_))));
+    w.panel = None;
     assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
 }
 

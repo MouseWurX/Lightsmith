@@ -8,9 +8,10 @@
 // A fact file is JSON lines, one fact per line:
 //
 //   {"id": "ship-aegis-gladius", "topic": "ships", "title": "Aegis Gladius",
-//    "text": "Light fighter by Aegis Dynamics. Crew 1. ...", "patch": "4.3", "source": "https://...", "licence": "..."}
+//    "text": "Light fighter by Aegis Dynamics. Crew 1. ...", "patch": "4.3", "source": "https://...", "date": "2026-12-20",
+//    "licence": "..."}
 //
-// id, title and text are required; topic, patch, source and licence are kept and shown when present. A bad line is
+// id, title and text are required; topic, patch, source, date (the day the numbers were read) and licence are kept and shown when present. A bad line is
 // skipped and counted, so one typo hides only itself. Search is BM25 over title (counted twice), topic and text,
 // with no extra model, so it costs no memory or graphics card time.
 //
@@ -51,13 +52,15 @@ pub struct Fact {
     pub text: String,
     pub patch: String,
     pub source: String,
+    /// The day the fact's numbers were read (YYYY-MM-DD), when the file says.
+    pub date: String,
     pub licence: String,
 }
 
 impl Fact {
     pub fn to_json(&self, score: f64) -> Value {
         json!({ "plugin": self.plugin, "id": self.id, "topic": self.topic, "title": self.title, "text": self.text,
-                "patch": self.patch, "source": self.source, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
+                "patch": self.patch, "source": self.source, "date": self.date, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
     }
 }
 
@@ -130,6 +133,7 @@ pub fn parse_fact(plugin: &str, line: &str) -> Result<Fact, String> {
         text,
         patch: text_of(&v, "patch"),
         source: text_of(&v, "source"),
+        date: text_of(&v, "date"),
         licence: text_of(&v, "licence"),
     })
 }
@@ -331,7 +335,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
                     continue;
                 }
                 let when = t.get("lastSeen").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
-                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, licence: String::new() });
+                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, date: String::new(), licence: String::new() });
             }
             continue;
         }
@@ -347,7 +351,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
             }
             let when = m.get("at").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
             let who = if role == "user" { "The user" } else { "The assistant" };
-            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), licence: String::new() });
+            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() });
         }
     }
     let mut s = Shelf::from_facts(facts);
@@ -360,15 +364,19 @@ pub fn plugins_dir(home: &crate::home::Home) -> PathBuf {
     home.agent_dir.join("plugins")
 }
 
-/// Whether the model's lookup tool is switched on (settings.json "knowledgeLookup": true). Off by default.
+/// Whether the model's lookup tool is switched on. On by default since 8 Dec 2026 (the Star Citizen quiz: 12 of 100
+/// alone, 100 of 100 with lookup, see docs/decisions.md); settings.json "knowledgeLookup": false turns it off. The tool
+/// is still only offered when there is something to search.
 pub fn tool_on(cfg: &Value) -> bool {
-    cfg.get(SWITCH) == Some(&Value::Bool(true))
+    cfg.get(SWITCH) != Some(&Value::Bool(false))
 }
 
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
 /// short numbered lines; or a plain "nothing found".
 pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit], query: &str) -> String {
-    let facts = shelf.lookup(query, None, 5);
+    // A plugin fact Lightwell already serves as table lines (pack "plugin-<id>", same thing) is not given twice.
+    let served: std::collections::HashSet<(String, String)> = library.iter().filter(|h| crate::lightwell::is_fact(h)).map(|h| (h.pack.clone(), crate::lightwell::key_of(&h.fact.title))).collect();
+    let facts: Vec<_> = shelf.lookup(query, None, 5).into_iter().filter(|(f, _)| !served.contains(&(format!("plugin-{}", f.plugin), crate::lightwell::key_of(&crate::lightwell::plugin_thing(&f.title).0)))).collect();
     let mine = past.lookup(query, None, 3);
     if facts.is_empty() && mine.is_empty() && library.is_empty() {
         return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
@@ -377,14 +385,28 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     if !facts.is_empty() {
         out.push_str("From installed knowledge:\n");
         for (i, (f, _)) in facts.iter().enumerate() {
-            let patch = if f.patch.is_empty() { String::new() } else { format!(" (true as of patch {})", f.patch) };
+            let patch = match (f.patch.is_empty(), f.date.is_empty()) {
+                (true, _) => String::new(),
+                (false, true) => format!(" (true as of patch {})", f.patch),
+                (false, false) => format!(" (true as of patch {}, read {})", f.patch, f.date),
+            };
             let source = if f.source.is_empty() { String::new() } else { format!(" Source: {}", f.source) };
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
         }
     }
-    if !library.is_empty() {
+    // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
+    let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    if !lines.is_empty() {
+        out.push_str("From Lightwell (facts, best first):\n");
+        for (i, h) in lines.iter().enumerate() {
+            let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
+            let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
+            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+        }
+    }
+    if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
-        for (i, h) in library.iter().enumerate() {
+        for (i, h) in passages.iter().enumerate() {
             let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
@@ -409,7 +431,7 @@ pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let plugins: Vec<Value> = s.plugins.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
     // The knowledge library's pieces come back apart ("library"), each with its pack and kind; a plugin filter
     // keeps the answer to that plugin's facts only.
-    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::library_embed::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
+    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::lightwell::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
     crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "problems": s.problems }))
 }
 
@@ -418,7 +440,7 @@ mod tests {
     use super::*;
 
     fn fact(id: &str, title: &str, text: &str) -> Fact {
-        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), licence: String::new() }
+        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), date: String::new(), licence: String::new() }
     }
 
     fn shelf_of() -> Shelf {
@@ -475,10 +497,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tool_is_off_unless_switched_on() {
-        assert!(!tool_on(&json!({})));
-        assert!(!tool_on(&json!({ "knowledgeLookup": "yes" })));
+    fn the_tool_is_on_unless_switched_off() {
+        assert!(tool_on(&json!({})));
         assert!(tool_on(&json!({ "knowledgeLookup": true })));
+        assert!(!tool_on(&json!({ "knowledgeLookup": false })));
     }
 
     #[test]
@@ -510,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn the_model_gets_the_tool_only_when_on_and_facts_are_installed() {
+    fn plugin_facts_need_no_switch_and_the_switch_adds_the_past() {
         use crate::agent::{run_tools, tools, Can, Env, Os};
         let dir = std::env::temp_dir().join(format!("lightsmith-knowledge-tool-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -522,12 +544,19 @@ mod tests {
         std::fs::create_dir_all(sc.join("knowledge")).unwrap();
         std::fs::write(sc.join("plugin.json"), json!({ "id": "star-citizen", "name": "TACCO for Star Citizen", "version": "1.0.0", "permissions": [], "pages": [], "knowledge": ["knowledge/facts.jsonl"] }).to_string()).unwrap();
         std::fs::write(sc.join("knowledge/facts.jsonl"), r#"{"id":"c2","title":"Crusader C2 Hercules","text":"Heavy cargo ship. Cargo 696 SCU.","patch":"4.3"}"#).unwrap();
-        assert!(tools::lookup_tool(&env(json!({}))).is_none(), "installed, but off");
+        let plain = tools::lookup_tool(&env(json!({ "knowledgeLookup": false }))).expect("a plugin's own facts need no switch");
+        let words = plain["function"]["description"].as_str().unwrap();
+        assert!(words.contains("TACCO for Star Citizen") && !words.contains("earlier chats"), "{words}");
+        let e0 = env(json!({ "knowledgeLookup": false }));
+        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new() };
+        assert!(run_tools::run(&c0, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap().contains("696 SCU"));
+        assert!(tools::lookup_tool(&env(json!({}))).unwrap()["function"]["description"].as_str().unwrap().contains("earlier chats"), "the switch is on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
+        assert!(t["function"]["description"].as_str().unwrap().contains("earlier chats"));
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));
         let e = env(on);
-        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None };
+        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new() };
         let a = run_tools::run(&c, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap();
         assert!(a.contains("696 SCU") && a.contains("patch 4.3"), "{a}");
         assert_eq!(run_tools::summary("lookup", &json!({ "query": "C2 cargo" })).unwrap(), "look up: C2 cargo");

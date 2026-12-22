@@ -1,14 +1,11 @@
-// The brain's host: finds a running brain, or starts Bob's brain program (Node, src/server.js through
-// light/start-core.mjs) and answers what it asks of its window program on stdin and stdout, the way Bob Light's
-// window program did (Bob's app/light/shell). Lines from the brain that start with "\u{1}bob " are ours, one JSON
-// object each; everything else is the brain's own log and passes through.
-//
-// Node: BOB_NODE, else node beside this program, else Bob.exe (or Bob) in Node mode (ELECTRON_RUN_AS_NODE=1, so
-// nothing new is installed), else node on the PATH.
+// The brain's host: finds a running brain, or starts the brain program (bob-core --window, the Rust brain; no Node)
+// and answers what it asks of its window on stdin and stdout, the way Bob Light's window program did (Bob's
+// app/light/shell). Lines from the brain that start with "\u{1}bob " are ours, one JSON object each; everything else
+// is the brain's own log and passes through.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -34,6 +31,8 @@ pub enum Ask {
     /// Bring the window to the front.
     Show,
     Quit,
+    /// Close and open again (the Restart button after a freeze, POST /api/watchdog/restart).
+    Restart,
     /// The brain cannot go on; show the text, then close.
     Problem(String),
     /// The brain stopped by itself.
@@ -43,12 +42,10 @@ pub enum Ask {
 pub struct Host {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
-    /// bob-core, when the window started it in front of the brain (front_door_on).
-    core: Mutex<Option<Child>>,
 }
 
 impl Host {
-    pub fn attached() -> Arc<Self> { Arc::new(Host { stdin: Mutex::new(None), child: Mutex::new(None), core: Mutex::new(None) }) }
+    pub fn attached() -> Arc<Self> { Arc::new(Host { stdin: Mutex::new(None), child: Mutex::new(None) }) }
 
     /// Answers a question the brain asked (by its id).
     pub fn answer(&self, id: &Value, value: Value) { self.send(json!({ "id": id, "value": value })); }
@@ -64,13 +61,10 @@ impl Host {
 
     /// Stops the brain we started (never one that was already running).
     pub fn stop(&self) {
-        if let Some(mut c) = self.core.lock().unwrap().take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
-        *self.stdin.lock().unwrap() = None; // the starter quits when its stdin ends
+        *self.stdin.lock().unwrap() = None; // the brain stops when its stdin ends
         if let Some(mut c) = self.child.lock().unwrap().take() {
-            for _ in 0..30 { if matches!(c.try_wait(), Ok(Some(_))) { return; } std::thread::sleep(Duration::from_millis(100)); }
+            // Up to 10 seconds: the Rust brain stops its engines first (each is given 5 to stop).
+            for _ in 0..100 { if matches!(c.try_wait(), Ok(Some(_))) { return; } std::thread::sleep(Duration::from_millis(100)); }
             let _ = c.kill();
         }
     }
@@ -78,114 +72,6 @@ impl Host {
 
 /// True when something answers on the brain's port.
 pub fn brain_up(port: u16) -> bool { TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(400)).is_ok() }
-
-/// Bob's files: BOB_APP_ROOT, else the folder holding src/server.js at or above `exe_dir`: brain/ in the Lightsmith
-/// kit, resources/app beside an unpacked Bob, or app/ in a Bob checkout.
-pub fn app_root(exe_dir: &Path, env_root: Option<PathBuf>, is_file: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
-    if let Some(r) = env_root { return Some(r); }
-    let mut d = Some(exe_dir.to_path_buf());
-    while let Some(dir) = d {
-        for c in [dir.join("brain"), dir.clone(), dir.join("resources").join("app"), dir.join("app")] {
-            if is_file(&c.join("src").join("server.js")) { return Some(c); }
-        }
-        d = dir.parent().map(|p| p.to_path_buf());
-    }
-    None
-}
-
-/// The program that runs the brain and whether it needs Node mode.
-pub fn node_for(exe_dir: &Path, root: &Path, env_node: Option<PathBuf>, windows: bool, is_file: &dyn Fn(&Path) -> bool) -> (PathBuf, bool) {
-    if let Some(n) = env_node { return (n, false); }
-    let node = if windows { "node.exe" } else { "node" };
-    for c in [exe_dir.join("node").join(node), exe_dir.join("node").join("bin").join(node), exe_dir.join(node)] {
-        if is_file(&c) { return (c, false); }
-    }
-    // Bob's own program, beside us or two folders above its files (resources/app -> the install folder).
-    let bob = if windows { "Bob.exe" } else { "bob" };
-    let mut near = vec![exe_dir.join(bob)];
-    if let Some(install) = root.parent().and_then(|p| p.parent()) { near.push(install.join(bob)); }
-    for c in near { if is_file(&c) { return (c, true); } }
-    (PathBuf::from(node), false)
-}
-
-/// The front door (bob-core, with the Rust brain's routes) in front of Node: LIGHTSMITH_CORE=1. Off by default.
-/// Node then listens on a port of its own (BOB_PORT), bob-core takes Bob's usual port, and the window talks to bob-core.
-/// While it is on, phones and other computers with remote access reach Node on that inner port, not the usual one.
-pub fn front_door_on(v: Option<&str>) -> bool { v == Some("1") }
-
-/// What to do with a line from the brain while the front door is on.
-#[derive(Debug, PartialEq)]
-pub enum Front {
-    /// Not ours to change: hand it to `handle`.
-    Pass,
-    /// The brain names its usual port before it listens: the window waits for bob-core instead.
-    Hold,
-    /// The brain is listening (on its inner port); start bob-core on this, the usual, port.
-    StartCore(u16),
-}
-
-pub fn front(m: &Value) -> Front {
-    let port = m.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok());
-    match (m.get("do").and_then(Value::as_str), port) {
-        (Some("starting"), Some(_)) => Front::Hold,
-        (Some("ready"), Some(p)) => Front::StartCore(p),
-        _ => Front::Pass,
-    }
-}
-
-/// bob-core's command line: the usual port in front, the brain's own port behind, Bob's home for the Rust routes.
-pub fn core_args(public: u16, inner: u16, home: Option<&str>) -> Vec<String> {
-    let mut a = vec!["--listen".to_string(), public.to_string(), "--brain".into(), inner.to_string(), "--brain-own-port".into()];
-    if let Some(h) = home.filter(|h| !h.is_empty()) {
-        a.extend(["--home".into(), h.to_string()]);
-    }
-    a
-}
-
-fn free_port() -> Option<u16> { std::net::TcpListener::bind(("127.0.0.1", 0)).ok()?.local_addr().ok().map(|a| a.port()) }
-
-/// Bob's home as the brain reports it (GET /api/settings, "home"): one plain request, a connect limit only.
-fn brain_home(port: u16) -> Option<String> {
-    use std::io::Read;
-    let mut s = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(2)).ok()?;
-    write!(s, "GET /api/settings HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
-    let mut raw = Vec::new();
-    s.read_to_end(&mut raw).ok()?;
-    let text = String::from_utf8_lossy(&raw);
-    let body = text.split_once("\r\n\r\n")?.1;
-    let start = body.find('{')?;
-    let v: Value = serde_json::from_str(&body[start..body.rfind('}')? + 1]).ok()?;
-    v.get("home").and_then(Value::as_str).map(String::from)
-}
-
-/// Starts bob-core on `public` in front of the brain on `inner` and says which port the window should use: `public`
-/// once bob-core listens, else `inner` (the brain itself, so the window still works).
-fn start_core(host: &Host, exe_dir: &Path, public: u16, inner: u16) -> u16 {
-    for _ in 0..600 {
-        if brain_up(inner) { break; }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    let core = exe_dir.join(format!("bob-core{}", std::env::consts::EXE_SUFFIX));
-    let home = brain_home(inner);
-    let mut cmd = Command::new(&core);
-    cmd.args(core_args(public, inner, home.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
-    no_data_out::apply(&mut cmd);
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
-    let Ok(mut child) = cmd.spawn() else {
-        eprintln!("Lightsmith: couldn't start {}; using the brain directly on port {inner}", core.display());
-        return inner;
-    };
-    let mut line = String::new();
-    let ok = child.stdout.take().map(|o| BufReader::new(o).read_line(&mut line).is_ok() && line.contains("listening")).unwrap_or(false);
-    if !ok {
-        let _ = child.kill();
-        eprintln!("Lightsmith: bob-core didn't start ({}); using the brain directly on port {inner}", line.trim());
-        return inner;
-    }
-    *host.core.lock().unwrap() = Some(child);
-    public
-}
 
 /// Reads one line from the brain: our message, or None for its own log line.
 pub fn parse(line: &str) -> Option<Value> { line.strip_prefix(TAG).and_then(|j| serde_json::from_str(j).ok()) }
@@ -204,7 +90,8 @@ pub fn handle(host: &Host, m: &Value, opener: &dyn Fn(&str, &str)) -> Option<Ask
         "busy" => Some(Ask::Busy(strip_tags(&s("html")))),
         "busy-done" => Some(Ask::BusyDone),
         "show" => Some(Ask::Show),
-        "quit" | "restart" => Some(Ask::Quit),
+        "quit" => Some(Ask::Quit),
+        "restart" => Some(Ask::Restart),
         "problem" => Some(Ask::Problem(s("text"))),
         "open" => { opener("open", &s("path")); None }
         "reveal" => { opener("reveal", &s("path")); None }
@@ -231,29 +118,25 @@ fn strip_tags(html: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Starts Bob's brain and forwards what it asks to `tx`. `wake` asks the window to draw.
-pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send + 'static, opener: impl Fn(&str, &str) + Send + 'static) -> Result<(), String> {
+/// bob-core's command line when it is the whole brain: it finds the home, asks what it must ask through us, and takes
+/// config.json's port (core/src/starter.rs).
+pub fn rust_args() -> Vec<String> { vec!["--window".into()] }
+
+/// Starts the brain (bob-core --window) and forwards what it asks to `tx`. `wake` asks the window to draw.
+pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Send + 'static, opener: impl Fn(&str, &str) + Send + 'static) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
-    let is_file = |p: &Path| p.is_file();
-    let root = app_root(&exe_dir, std::env::var_os("BOB_APP_ROOT").map(PathBuf::from), &is_file)
-        .ok_or("Lightsmith can't find the brain program. Put Lightsmith beside Bob, or set BOB_APP_ROOT.")?;
-    let starter = [exe_dir.join("light").join("start-core.mjs"), root.join("light").join("start-core.mjs")].into_iter().find(|f| f.is_file())
-        .ok_or("Lightsmith can't find light/start-core.mjs in Bob's files.")?;
-    let (node, node_mode) = node_for(&exe_dir, &root, std::env::var_os("BOB_NODE").map(PathBuf::from), cfg!(windows), &is_file);
-    let mut cmd = Command::new(&node);
-    cmd.arg(starter).current_dir(&root)
-        .env("BOB_APP_ROOT", &root).env("BOB_APP_DIR", &exe_dir).env("BOB_LIGHT", "1")
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
-    if node_mode { cmd.env("ELECTRON_RUN_AS_NODE", "1"); }
-    // Bob's brain passes its environment to what it starts (npm, MCP servers, coding agents), so the switches reach them too.
+    let core = exe_dir.join(format!("bob-core{}", std::env::consts::EXE_SUFFIX));
+    if !core.is_file() {
+        return Err(format!("Lightsmith can't find its brain program ({}). Reinstall Lightsmith.", core.display()));
+    }
+    let mut cmd = Command::new(&core);
+    cmd.args(rust_args()).env("BOB_APP_DIR", &exe_dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    // The brain passes its environment to what it starts (Lamplight, tools, MCP servers), so the switches reach them too.
     no_data_out::apply(&mut cmd);
-    // The front door: the brain gets a port of its own and bob-core takes the usual one (front_door_on).
-    let inner = if front_door_on(std::env::var("LIGHTSMITH_CORE").ok().as_deref()) { free_port() } else { None };
-    if let Some(p) = inner { cmd.env("BOB_PORT", p.to_string()); }
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
-    let mut child = cmd.spawn().map_err(|e| format!("Lightsmith couldn't start the brain program ({}): {}", node.display(), e))?;
+    let mut child = cmd.spawn().map_err(|e| format!("Lightsmith couldn't start its brain program ({}): {}", core.display(), e))?;
     let out = child.stdout.take().ok_or("no output from the brain program")?;
     *host.stdin.lock().unwrap() = child.stdin.take();
     *host.child.lock().unwrap() = Some(child);
@@ -262,21 +145,9 @@ pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send +
         let mut log = std::io::stdout();
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             match parse(&line) {
-                Some(m) => {
-                    if let Some(inner) = inner {
-                        match front(&m) {
-                            Front::Hold => continue,
-                            Front::StartCore(public) => {
-                                let (h, tx, exe_dir) = (h.clone(), tx.clone(), exe_dir.clone());
-                                let wake = wake.clone();
-                                std::thread::spawn(move || { let p = start_core(&h, &exe_dir, public, inner); let _ = tx.send(Ask::Port(p)); wake(); });
-                                continue;
-                            }
-                            Front::Pass => {}
-                        }
-                    }
-                    if let Some(a) = handle(&h, &m, &opener) { let _ = tx.send(a); wake(); }
-                }
+                // "starting" comes before it listens; the window waits for "ready".
+                Some(m) if m.get("do").and_then(Value::as_str) == Some("starting") => {}
+                Some(m) => { if let Some(a) = handle(&h, &m, &opener) { let _ = tx.send(a); wake(); } }
                 None => { let _ = writeln!(log, "{}", line); }
             }
         }
@@ -292,44 +163,8 @@ mod tests {
     use std::cell::RefCell;
 
     #[test]
-    fn finds_bobs_files_beside_bob_exe() {
-        let kit = ["/k/brain/src/server.js"];
-        assert_eq!(app_root(Path::new("/k"), None, &|p: &Path| kit.iter().any(|f| Path::new(f) == p)), Some(PathBuf::from("/k/brain")));
-        let files = ["/i/resources/app/src/server.js"];
-        let is = |p: &Path| files.iter().any(|f| Path::new(f) == p);
-        assert_eq!(app_root(Path::new("/i"), None, &is), Some(PathBuf::from("/i/resources/app")));
-        assert_eq!(app_root(Path::new("/elsewhere"), None, &is), None);
-        assert_eq!(app_root(Path::new("/x"), Some("/r".into()), &is), Some(PathBuf::from("/r")));
-    }
-
-    #[test]
-    fn prefers_node_then_bob_in_node_mode() {
-        let files = ["/i/Bob.exe"];
-        let is = |p: &Path| files.iter().any(|f| Path::new(f) == p);
-        assert_eq!(node_for(Path::new("/k"), Path::new("/i/resources/app"), None, true, &is), (PathBuf::from("/i/Bob.exe"), true));
-        let files2 = ["/k/node/node.exe", "/i/Bob.exe"];
-        let is2 = |p: &Path| files2.iter().any(|f| Path::new(f) == p);
-        assert_eq!(node_for(Path::new("/k"), Path::new("/i/resources/app"), None, true, &is2), (PathBuf::from("/k/node/node.exe"), false));
-        assert_eq!(node_for(Path::new("/k"), Path::new("/r"), None, false, &|_| false), (PathBuf::from("node"), false));
-    }
-
-    #[test]
-    fn the_front_door_is_off_unless_asked_for() {
-        assert!(!front_door_on(None));
-        assert!(!front_door_on(Some("true")));
-        assert!(front_door_on(Some("1")));
-    }
-
-    #[test]
-    fn with_the_front_door_the_window_waits_for_bob_core_on_the_usual_port() {
-        // Start order: the brain says its usual port before listening (held), then that it is ready (bob-core starts
-        // there, in front of the brain's own port); every other line goes on as before.
-        assert_eq!(front(&json!({"do":"starting","port":7777})), Front::Hold);
-        assert_eq!(front(&json!({"do":"ready","port":7777})), Front::StartCore(7777));
-        assert_eq!(front(&json!({"do":"message","port":7777})), Front::Pass);
-        assert_eq!(front(&json!({"do":"ready"})), Front::Pass);
-        assert_eq!(core_args(7777, 50123, Some("/h")), ["--listen", "7777", "--brain", "50123", "--brain-own-port", "--home", "/h"]);
-        assert_eq!(core_args(7777, 50123, Some("")), ["--listen", "7777", "--brain", "50123", "--brain-own-port"]);
+    fn the_window_starts_the_rust_brain_alone() {
+        assert_eq!(rust_args(), vec!["--window".to_string()]);
     }
 
     #[test]

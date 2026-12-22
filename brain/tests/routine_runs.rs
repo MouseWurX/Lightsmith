@@ -417,7 +417,7 @@ fn the_minute_look_starts_routines() {
         let f = fake.clone();
         let mut r = Runner::new(&h.brain, Box::new(move |_r, _v| f.clone() as Arc<dyn RunDeps>));
         let c = clock.clone();
-        r.clock = Box::new(move || c.load(Ordering::SeqCst) as f64);
+        r.clock = Arc::new(move || c.load(Ordering::SeqCst) as f64);
         let r = Arc::new(r);
         assert!(h.brain.routines.set(r.clone()).is_ok());
         r
@@ -665,8 +665,8 @@ fn compare_files_through_the_tool_runner() {
     assert!(book.contains("compare: a.txt with b.txt"), "{book}");
 }
 
-/// query_data and make_chart through Bob's tool runner: a look at a CSV, a SELECT checked and then not run (SQL is not
-/// ported), a chart from a table saved in the painter folder, and the routine's own fields (path, which the tools
+/// query_data and make_chart through Bob's tool runner: a look at a CSV, a SELECT that would change it refused, one
+/// that reads run on the CSV's table, a chart from a table saved in the painter folder, and the routine's own fields (path, which the tools
 /// don't read, so they answer as Node does, without an error).
 #[test]
 fn data_and_charts_through_the_tool_runner() {
@@ -683,7 +683,7 @@ fn data_and_charts_through_the_tool_runner() {
     let (text, _) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "ask", "sql": "delete from data" }));
     assert_eq!(text, "Error: Only SELECT queries: this tool only reads.");
     let (text, _) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "ask", "sql": "select * from data" }));
-    assert_eq!(text, "Error: not ported yet: SQL on a data file (node:sqlite)");
+    assert_eq!(text, "2 rows:\nmonth | total_sales\n--- | ---\nJan | 1200\nFeb | 900");
     let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "path": p, "sql": "select 1" }));
     assert_eq!((text.as_str(), ok), ("Give the full path to the file.", true));
     let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "table": "a,b\nx,1\ny,2", "title": "Two" }));

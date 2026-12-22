@@ -222,7 +222,7 @@ pub fn about(pack_dir: &Path) -> Value {
 // ---------------------------------------------------------------- in the app
 
 /// The embedding server, started only through the engine launcher (never spawned here).
-fn engines() -> &'static crate::engine::Engines {
+pub(crate) fn engines() -> &'static crate::engine::Engines {
     static E: OnceLock<crate::engine::Engines> = OnceLock::new();
     E.get_or_init(|| crate::engine::Engines::on(crate::engine::platform()))
 }
@@ -293,7 +293,7 @@ pub fn build_pack(lib: &Path, id: &str, e: &dyn Embedder, today: &str) -> Result
 }
 
 /// POST /api/knowledge/packs/meaning {id}: builds a pack's meaning index in the background with the model in Search
-/// by meaning. Local callers only. Also what an npc queue job calls (curl to this route), so long builds can wait
+/// by meaning. Local callers only. Also what a job queue job calls (curl to this route), so long builds can wait
 /// their turn there.
 pub fn post_meaning(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !c.local {
@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn hit(pack: &str, id: &str) -> Hit {
-        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
+        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
     }
 
     #[test]

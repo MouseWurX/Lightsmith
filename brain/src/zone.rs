@@ -38,6 +38,25 @@ pub fn use_system_zones() {
     let _ = SYSTEM.set(zone_dir());
 }
 
+/// The zone's offset (milliseconds) from the system's zone folder, once the app said to use it; None in tests and
+/// where the zone can't be read.
+pub fn system_offset_ms(zone: &str, utc_ms: i64) -> Option<i64> {
+    offset_ms(zone, utc_ms, SYSTEM.get().and_then(|d| d.as_deref()))
+}
+
+/// Whether a zone name is one this system knows (Intl's check of a timeZone): UTC names always, others by their
+/// file in the zone folder. None where there is no zone folder to ask (tests, Windows).
+pub fn known(zone: &str) -> Option<bool> {
+    if zone.is_empty() {
+        return Some(false);
+    }
+    if is_utc(zone) {
+        return Some(true);
+    }
+    let dir = SYSTEM.get().and_then(|d| d.as_deref())?;
+    Some(offset_ms(zone, 0, Some(dir)).is_some())
+}
+
 /// Local milliseconds (UTC plus the zone's offset; UTC when the zone can't be read).
 pub fn local_ms(zone: &str, utc_ms: i64) -> i64 {
     utc_ms + offset_ms(zone, utc_ms, SYSTEM.get().and_then(|d| d.as_deref())).unwrap_or(0)

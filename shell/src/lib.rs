@@ -105,6 +105,9 @@ pub trait Page {
     fn removable(&self) -> bool { false }
     /// Called once, after the window opens, with the brain reachable or not.
     fn start(&mut self, _cx: &mut Ctx) {}
+    /// The page came to the front again (not the first time). A page that shows settings kept on another page reads
+    /// them here, so a change made in Settings applies without a restart.
+    fn on_front(&mut self, _cx: &mut Ctx) {}
     /// Every event from the brain's `/api/events` stream, whether or not this page is in front.
     fn on_event(&mut self, _ev: &Value, _cx: &mut Ctx) {}
     /// The answer to a call this page started with `Ctx::spawn`.
@@ -117,4 +120,43 @@ pub trait Page {
     /// Draws that menu into the rail. Called before `show` in the same frame, only when `has_side_menu` is true and
     /// the main menu is not showing; a page draws the menu inside its own content when this was not called.
     fn side_menu(&mut self, _ui: &mut egui::Ui, _cx: &mut Ctx) {}
+}
+
+/// A `reminder` event from the brain (a reminder came due, a routine's tap on the shoulder, a watched page that
+/// changed) as words: a title and the line under it (its time, and how it repeats).
+pub fn reminder_words(ev: &Value) -> (String, String) {
+    let s = |k: &str| ev.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let title = if ev.get("watch").is_some_and(|w| !w.is_null() && w != &Value::Bool(false)) { "Page watch" } else { "Reminder" };
+    let mut under = Vec::new();
+    let local = s("local");
+    if !local.is_empty() { under.push(local.replacen('T', " ", 1)); }
+    let every = s("every");
+    if !every.is_empty() { under.push(format!("repeats every {every}")); }
+    (format!("{title}: {}", s("text")), under.join(", "))
+}
+
+/// Whether a reminder event should come to the front (a pop-up over the window): always, except during quiet hours,
+/// when only urgent ones do. In quiet hours the rest only go in the chat.
+pub fn reminder_pops_up(ev: &Value) -> bool {
+    let on = |k: &str| ev.get(k).and_then(|v| v.as_bool()) == Some(true);
+    !on("quiet") || on("urgent")
+}
+
+#[cfg(test)]
+mod reminder_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_reminder_reads_plainly() {
+        let ev = json!({ "type": "reminder", "text": "Stretch", "local": "2026-03-16T18:00", "every": "weekday", "quiet": false });
+        assert_eq!(reminder_words(&ev), ("Reminder: Stretch".to_string(), "2026-03-16 18:00, repeats every weekday".to_string()));
+        assert!(reminder_pops_up(&ev));
+        let routine = json!({ "type": "reminder", "text": "Backups done", "routine": true });
+        assert_eq!(reminder_words(&routine), ("Reminder: Backups done".to_string(), String::new()));
+        assert_eq!(reminder_words(&json!({ "type": "reminder", "text": "Price fell", "watch": "shop" })).0, "Page watch: Price fell");
+        // Quiet hours: only urgent ones pop up.
+        assert!(!reminder_pops_up(&json!({ "quiet": true })));
+        assert!(reminder_pops_up(&json!({ "quiet": true, "urgent": true })));
+    }
 }

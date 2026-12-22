@@ -109,8 +109,14 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));
-    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "howtos", "editOwn", "quickNotes", "quickSeesJob"] {
+    // Learn how-tos: on unless switched off (agent/howtos.rs; Bob's is off unless switched on).
+    put("howtos", not_off("howtos"));
+    for k in ["mootBeside", "netReview", "webSearch", "naughtyList", "quantPicker", "quickNotes"] {
         put(k, on(k));
+    }
+    // On by default in Lightsmith (agent/quick.rs): Edit his own messages and Quick brain sees the job.
+    for k in ["editOwn", "quickSeesJob"] {
+        put(k, not_off(k));
     }
     for k in config::extra_switches() {
         put(&k, on(&k));
@@ -1162,8 +1168,28 @@ fn gather_brains(cfg: &Value) -> Vec<(Pick, &'static str)> {
     out
 }
 
+/// self-work.js pickBigBrain and pickedMissing for a work_on_repo job: the brain it runs on (id, name), and the
+/// picked brain's name when that one isn't downloaded yet.
+pub fn repo_job_brain(cfg: &Value) -> (Option<(String, String)>, Option<String>) {
+    let brains = gather_brains(cfg);
+    let want = at(cfg, &["selfWork", "model"]).filter(|w| truthy(Some(w))).map(|w| string(Some(w)));
+    let here: Vec<&(Pick, &str)> = brains.iter().filter(|(p, _)| p.here).collect();
+    let pick = want
+        .as_ref()
+        .and_then(|w| here.iter().find(|(p, _)| &p.id == w).copied())
+        .or_else(|| here.iter().find(|(_, g)| *g == "big").copied())
+        .or_else(|| here.iter().find(|(p, _)| p.jobs.iter().any(|j| j == "Coding")).copied())
+        .or_else(|| {
+            let mut h = here.clone();
+            h.sort_by(|(a, _), (c, _)| c.size.partial_cmp(&a.size).unwrap_or(std::cmp::Ordering::Equal));
+            h.first().copied()
+        });
+    let missing = want.as_ref().and_then(|w| brains.iter().find(|(p, _)| &p.id == w && !p.here)).map(|(p, _)| p.name.clone());
+    (pick.map(|(p, _)| (p.id.clone(), p.name.clone())), missing)
+}
+
 /// server.js selfWorkNow with self-work.js selfWorkView.
-fn self_work_view(cfg: &Value) -> Value {
+pub(crate) fn self_work_view(cfg: &Value) -> Value {
     let brains = gather_brains(cfg);
     let want = at(cfg, &["selfWork", "model"]).filter(|w| truthy(Some(w))).map(|w| string(Some(w)));
     let here: Vec<&(Pick, &str)> = brains.iter().filter(|(p, _)| p.here).collect();

@@ -500,12 +500,13 @@ pub fn get_today(b: &Brain, c: &Call) -> Reply {
     }
 }
 
-/// GET /api/everyday/focus: the focus timer. Cut-over: a running timer is Node's memory; Rust gives none running.
-pub fn get_focus(_b: &Brain, c: &Call) -> Reply {
+/// GET /api/everyday/focus: the focus timer (started by POST, computer_routes.rs). Cut-over: while Node runs, its
+/// timer is Node's memory.
+pub fn get_focus(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here();
     }
-    Reply::ok(json!({ "on": false }))
+    Reply::ok(crate::computer_routes::focus_view(&b.cfg(), js::now_ms()))
 }
 
 /// GET /api/everyday/profiles: Profiles.view. Rust answers only while no people are set up (Brain::may_answer), so the
@@ -535,7 +536,7 @@ pub fn get_profiles(b: &Brain, c: &Call) -> Reply {
 
 /// receipts.js loadSheet: the rows of the spending sheet, opened with Bob's locked box. A missing sheet is empty; one
 /// the box can't open is Node's 500 (never read as empty). Err is the answer to give.
-fn load_sheet(b: &Brain, cfg: &Value) -> Result<Vec<Value>, Reply> {
+pub(crate) fn load_sheet(b: &Brain, cfg: &Value) -> Result<Vec<Value>, Reply> {
     let file = data(cfg).join("spending.json");
     if !file.exists() {
         return Ok(vec![]);

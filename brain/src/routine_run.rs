@@ -681,6 +681,12 @@ pub enum Started {
     Going(Receiver<Value>),
 }
 
+enum Begun {
+    No,
+    Queued(usize),
+    Go(Value, (Arc<Halt>, Arc<Mutex<Option<Value>>>)),
+}
+
 pub struct Runner {
     pub brain: Brain,
     pub loops: Arc<Loops>,
@@ -689,12 +695,12 @@ pub struct Runner {
     /// The second server beside the main engine, for the small brain (llamacpp.js besideServer).
     pub engines: crate::engine::Engines,
     /// Date.now for the runner's own times (the minute look, OKs, carrying on); tests pass a fixed clock.
-    pub clock: Box<dyn Fn() -> f64 + Send + Sync>,
+    pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
 }
 
 /// The real steps (hands-routines.js runDeps).
 pub fn real_deps() -> MakeDeps {
-    Box::new(|runner: &Runner, r: &Value| Arc::new(RealDeps { brain: runner.brain.twin(), r: r.clone(), runner_engines: runner_engine_ref(runner) }) as Arc<dyn RunDeps>)
+    Box::new(|runner: &Runner, r: &Value| Arc::new(RealDeps { brain: runner.brain.twin(), r: r.clone(), runner_engines: runner_engine_ref(runner), clock: runner.clock.clone() }) as Arc<dyn RunDeps>)
 }
 
 fn runner_engine_ref(runner: &Runner) -> Arc<dyn Fn() -> Option<Arc<Runner>> + Send + Sync> {
@@ -704,7 +710,7 @@ fn runner_engine_ref(runner: &Runner) -> Arc<dyn Fn() -> Option<Arc<Runner>> + S
 
 impl Runner {
     pub fn new(b: &Brain, make: MakeDeps) -> Runner {
-        Runner { brain: b.twin(), loops: b.loops.clone(), st: Mutex::new(RunSt::default()), make, engines: crate::engine::Engines::on(b.machine.platform.clone()), clock: Box::new(|| js::now_ms().floor()) }
+        Runner { brain: b.twin(), loops: b.loops.clone(), st: Mutex::new(RunSt::default()), make, engines: crate::engine::Engines::on(b.machine.platform.clone()), clock: Arc::new(|| js::now_ms().floor()) }
     }
     fn now(&self) -> f64 {
         (self.clock)()
@@ -766,6 +772,34 @@ impl Runner {
     /// start: a run now, or queued behind the one going. `manual` is Run now (works while switched off, still needs
     /// the OK); `dry` is Test. Ok(None) when it doesn't start (switched off, or the queue is full).
     pub fn start(self: &Arc<Self>, id: &str, trigger: Map<String, Value>, manual: bool, dry: bool) -> Result<Option<Started>, String> {
+        let (r, going) = match self.begin(id, &trigger, manual, dry)? {
+            Begun::No => return Ok(None),
+            Begun::Queued(n) => return Ok(Some(Started::Queued(n))),
+            Begun::Go(r, going) => (r, going),
+        };
+        let (tx, rx) = mpsc::channel();
+        let me = self.clone();
+        self.loops.spawn("routine-run", move || {
+            if let Some(run) = me.go_entered(&r, &trigger, dry, None, going) {
+                let _ = tx.send(run);
+            }
+        });
+        Ok(Some(Started::Going(rx)))
+    }
+
+    /// start, with the run on this thread (hands-routines.js: the chat's tool awaits the run inside the turn, so what
+    /// the run saves is one of the turn's changes). Ok(Err(n)) when it waits behind a run going, with n waiting;
+    /// Ok(Ok(None)) when it didn't start or the brain stopped under it.
+    pub fn start_here(self: &Arc<Self>, id: &str, trigger: Map<String, Value>, manual: bool) -> Result<Result<Option<Value>, usize>, String> {
+        Ok(match self.begin(id, &trigger, manual, false)? {
+            Begun::No => Ok(None),
+            Begun::Queued(n) => Err(n),
+            Begun::Go(r, going) => Ok(self.go_entered(&r, &trigger, false, None, going)),
+        })
+    }
+
+    /// start's checks: why it can't run, the queue behind a run going, or the run entered as going.
+    fn begin(&self, id: &str, trigger: &Map<String, Value>, manual: bool, dry: bool) -> Result<Begun, String> {
         let (_, store) = self.store();
         let v = routines::get_view(&store, id).map_err(|e| e.1)?.ok_or("No such routine.")?;
         if !dry {
@@ -774,7 +808,7 @@ impl Runner {
                 return Err(no);
             }
             if !manual && v["on"] != true {
-                return Ok(None);
+                return Ok(Begun::No);
             }
         } else if v["problems"].as_array().is_some_and(|p| !p.is_empty()) {
             return Err("Fix the problems first (the red marks).".into());
@@ -785,24 +819,14 @@ impl Runner {
             if q.len() >= MAX_QUEUE {
                 drop(st);
                 self.log(&format!("\"{}\": {MAX_QUEUE} runs already waiting, so this one was dropped", s(&v, "name")));
-                return Ok(None);
+                return Ok(Begun::No);
             }
-            q.push(trigger);
-            return Ok(Some(Started::Queued(q.len())));
+            q.push(trigger.clone());
+            return Ok(Begun::Queued(q.len()));
         }
         let r = store.get(id).ok_or("No such routine.")?;
         let going = self.enter(&mut st, id);
-        drop(st);
-        let (tx, rx) = mpsc::channel();
-        let me = self.clone();
-        let rid = id.to_string();
-        self.loops.spawn("routine-run", move || {
-            if let Some(run) = me.go_entered(&r, &trigger, dry, None, going) {
-                let _ = tx.send(run);
-            }
-            let _ = rid;
-        });
-        Ok(Some(Started::Going(rx)))
+        Ok(Begun::Go(r, going))
     }
 
     fn enter(&self, st: &mut RunSt, id: &str) -> (Arc<Halt>, Arc<Mutex<Option<Value>>>) {
@@ -1173,17 +1197,22 @@ fn env_of(b: &Brain, cfg: &Value) -> Env {
 /// callTool: one tool step through Bob's tool runner. The routine's OK covers the step's card (routineOk), but its
 /// check still runs, so the hard limits and the folders hold. (text, ok).
 pub fn call_tool(b: &Brain, name: &str, args: &Value) -> (String, bool) {
+    call_tool_at(b, name, args, js::now_ms() as i64)
+}
+
+/// call_tool on a given clock (milliseconds since 1970): the day and time the step's tool sees.
+pub fn call_tool_at(b: &Brain, name: &str, args: &Value, now: i64) -> (String, bool) {
     if tool_def(Some(&json!(name))).is_none() {
         return (format!("Error: {name} can't be used in a routine."), false);
     }
     let cfg = b.cfg();
-    let text = run_tool(b, &cfg, name, args);
+    let text = run_tool(b, &cfg, name, args, now);
     let ok = !text.starts_with("Error:");
     (text, ok)
 }
 
 /// brain-tool-runs.js runTool and runToolNow, for a routine step (no chat, no cards, no job).
-fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
+fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value, now: i64) -> String {
     let log = |kind: &str, t: &str| crate::logbook::log(cfg, kind, t);
     let env = env_of(b, cfg);
     // runToolNow's first check, before any card or log line: a tool switched off answers at once.
@@ -1214,13 +1243,12 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
             Err(u) => return format!("Error: {u}"),
         }
     }
-    let now = js::now_ms() as i64;
     let before = if name == "edit_file" { file_tools::file_before(args) } else { None };
     // hands-routines.js callTool: no job and no answer, so the blocked sites go under "no-job" and there is no cap on
     // free-page searches; its signal is never aborted.
     let mut web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
     web.key = crate::agent::web::brain_keys(b);
-    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None };
+    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None, notes_project: String::new() };
     let mut text = match run_tools::run(&ctx, name, args) {
         Ok(Ok(t)) => t,
         Ok(Err(m)) => format!("Error: {m}"),
@@ -1293,7 +1321,7 @@ pub fn ask_brain(b: &Brain, engines: &crate::engine::Engines, question: &str, in
         sys = format!("{sys}\n\n{skill}");
     }
     let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("QUESTION: {}\n\nTEXT:\n{}", js::slice(question, 2000), js::slice(input, 24000)) })];
-    let got = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false }).map_err(|e| e.to_string()).and_then(|body| {
+    let got = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false, one_slot: request::one_slot(&cfg), lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|e| e.to_string()).and_then(|body| {
         let stop = halt.any_flag();
         match stream::chat(talk.port, &body.to_string(), &Wait::default(), &stop, &mut |_| {}) {
             Ok(r) => Ok(r.content),
@@ -1348,11 +1376,16 @@ struct RealDeps {
     brain: Brain,
     r: Value,
     runner_engines: Arc<dyn Fn() -> Option<Arc<Runner>> + Send + Sync>,
+    /// The runner's clock (the real one in the app; the recording's in tests).
+    clock: Arc<dyn Fn() -> f64 + Send + Sync>,
 }
 
 impl RunDeps for RealDeps {
     fn call_tool(&self, name: &str, args: &Value) -> (String, bool) {
-        call_tool(&self.brain, name, args)
+        call_tool_at(&self.brain, name, args, (self.clock)() as i64)
+    }
+    fn now(&self) -> f64 {
+        (self.clock)()
     }
     fn ask_brain(&self, q: &str, input: &str, yes_no: bool, halt: &Halt) -> Result<String, String> {
         let runner = (self.runner_engines)().ok_or("The routines runner isn't running.")?;
@@ -1363,13 +1396,13 @@ impl RunDeps for RealDeps {
     }
     fn made(&self, p: &str) -> Result<(), String> {
         let cfg = self.brain.cfg();
-        match file_tools::made_add(&env_of(&self.brain, &cfg), p, "routine", "", js::now_ms() as i64) {
+        match file_tools::made_add(&env_of(&self.brain, &cfg), p, "routine", "", (self.clock)() as i64) {
             Ok(Some(_)) => Ok(()),
             _ => Err(format!("{p} can't go in Made by Bob (it isn't there, or it's in one of Bob's own folders).")),
         }
     }
     fn notice(&self, text: &str) -> Result<(), String> {
-        let (t, ok) = call_tool(&self.brain, "notice_board", &json!({ "action": "add", "content": text }));
+        let (t, ok) = call_tool_at(&self.brain, "notice_board", &json!({ "action": "add", "content": text }), (self.clock)() as i64);
         if ok {
             Ok(())
         } else {

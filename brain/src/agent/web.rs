@@ -527,6 +527,10 @@ impl Url {
         Url::parse(&format!("{authority}{dir}{t}"))
     }
 
+    /// A name or password in the address (url.username || url.password).
+    pub fn has_userinfo(&self) -> bool {
+        !self.userinfo.is_empty()
+    }
     pub fn protocol(&self) -> String {
         format!("{}:", self.scheme)
     }

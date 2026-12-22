@@ -1,4 +1,4 @@
-// Terminal Bob (Dec 2 2026, off by default; app/light/README.md): Bob in a terminal, like the coding tools that
+// Terminal Bob (Dec 2 2026, off by default; README.md): Bob in a terminal, like the coding tools that
 // live there. It talks to his brain over the same local API as his page and quick view (bob-talk), so the chats,
 // tools, Effort levels, sessions and cards are the very same ones. No emoji of its own.
 //

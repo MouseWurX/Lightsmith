@@ -137,6 +137,7 @@ fn rust_side(c: &Value, templates: &Path, parent: &Env) -> Value {
         platform: "linux".into(),
         caps: Caps { q3: b("has"), q2: b("q2"), tiers: b("tiers"), sink: b("sink") },
         help: None,
+        version: None,
         container_limit: None,
         on_battery: false,
         template_dir: templates.to_path_buf(),
@@ -146,6 +147,7 @@ fn rust_side(c: &Value, templates: &Path, parent: &Env) -> Value {
     let mem = Memory {
         recent_prompts: f["recentPrompts"].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default(),
         profile: p.is_object().then(|| Profile { fit_target_mib: n("fitTargetMiB"), ub_cap: n("ubCap"), cpu_moe: p["cpuMoe"].as_i64(), wddm_budget: p["wddmBudget"] == true, keep_bob: p["keepBob"] == true, cap: n("cap"), fill_spare_mib: n("fillSpareMiB") }),
+        apu_fit: lightsmith_brain::engine::apu_fit::from_json(&f["apuFit"]),
         ..Default::default()
     };
     let exe = lightsmith_brain::engine::args::exe_path(cfg, "linux");

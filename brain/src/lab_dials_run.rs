@@ -525,7 +525,7 @@ fn run_jobs(b: &Brain, cx: &Ctx, file: &Path, bar: bool, lookup: bool, mask: Opt
         let lib = crate::library::dir(&b.home);
         let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
         let none = crate::knowledge::Shelf::default();
-        let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
+        let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::lightwell::search(&lib, &cfg, q, 5), q);
         let mut i = 0usize;
         let mut last = std::time::Instant::now();
         crate::lab_packs::run_my_pack_with(&asker, &pack, lookup.then_some(&look as &dyn Fn(&str) -> String), &mut |d, t| cx.progress(at.0 + at.1 * d as f64 / t.max(1) as f64), &mut |v| {

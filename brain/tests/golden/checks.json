@@ -23,6 +23,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -41,6 +49,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -73,6 +89,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -91,6 +115,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -123,6 +155,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -141,6 +181,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -173,6 +221,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -191,6 +247,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -223,6 +287,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -241,6 +313,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -273,6 +353,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -291,6 +379,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -323,6 +419,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -341,6 +445,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -373,6 +485,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -391,6 +511,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -423,6 +551,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -448,6 +584,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -466,6 +610,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -506,6 +658,14 @@
     }
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -562,6 +722,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -580,6 +748,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -652,6 +828,62 @@
     },
     "forget": null
    },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
    "refusal": false
   },
   {
@@ -670,6 +902,54 @@
     "forget": null
    },
    "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": null,
+    "sent": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "recordNothing": {
     "none": {
      "notes": [
       "The answer says \"I've updated your config file.\" No step this turn did that."
@@ -742,6 +1022,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -760,6 +1048,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -792,6 +1088,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -817,6 +1121,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -835,6 +1147,62 @@
     "forget": null
    },
    "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "recordNothing": {
     "none": {
      "notes": [
       "The answer says \"I ran the tests and they pass.\" No step this turn did that."
@@ -963,6 +1331,62 @@
      "strike": true
     }
    },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
    "refusal": false
   },
   {
@@ -999,6 +1423,14 @@
     }
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1049,6 +1481,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1067,6 +1507,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1147,6 +1595,62 @@
      "strike": true
     }
    },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
    "refusal": false
   },
   {
@@ -1165,6 +1669,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1197,6 +1709,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1215,6 +1735,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1247,6 +1775,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1272,6 +1808,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1290,6 +1834,62 @@
     "forget": null
    },
    "record": {
+    "none": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "read": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "edit": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    }
+   },
+   "recordNothing": {
     "none": {
      "notes": [
       "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
@@ -1402,6 +2002,46 @@
      "strike": false
     }
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    }
+   },
    "refusal": false
   },
   {
@@ -1420,6 +2060,46 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    }
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": {
@@ -1492,6 +2172,22 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": {
+     "notes": [
+      "The answer quotes \"The quick brown fox jumps over the lazy dog every day\" That isn't word for word in what Bob read this turn."
+     ],
+     "kinds": [
+      "quote"
+     ],
+     "strike": false
+    },
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1517,6 +2213,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1535,6 +2239,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1575,6 +2287,14 @@
     }
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1631,6 +2351,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1649,6 +2377,14 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,
@@ -1681,6 +2417,14 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
    "refusal": false
   },
   {
@@ -1706,6 +2450,62 @@
     "failed": null,
     "forget": null
    },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"Done, the topic is forgotten.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
    "refusal": false
   },
   {
@@ -1724,6 +2524,452 @@
     "forget": null
    },
    "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "The tea memory is gone now.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"The tea memory is gone now.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've forgotten that line from my memory.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've forgotten that line from my memory.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "A card is under the chat: press Set it up.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    },
+    "read": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"A card is under the chat: press Set it up.\" No card was shown this turn."
+     ],
+     "kinds": [
+      "card"
+     ],
+     "strike": false
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "Is the tea memory gone?",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've deleted tea.txt for you.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn touched tea.txt."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "recordNothing": {
+    "none": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've deleted tea.txt for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "If you want, I could put a card under the chat.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "recordNothing": {
     "none": null,
     "read": null,
     "edit": null,

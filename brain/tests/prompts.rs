@@ -21,14 +21,73 @@ use std::process::Command;
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
+/// Cases Lightsmith runs differently on purpose (docs/handoffs/max-effort-workflows.md; unhobble rule 12): Bob 4ac3ae6
+/// stopped reviewing a High or Max job on one brain after a fixed count (SOLO_ROUNDS 2); Lightsmith reviews until the
+/// review says it looks right, the model judges another round wouldn't help, or it's stuck (done_loop.rs, Bob #501).
+/// Each keeps Bob's recording: its first requests (the count given) must match Node's, and Rust must go on past where
+/// Node stopped. The loop's own tests are `high_effort_reviews_until_it_looks_right` and the ones after it. A count of
+/// 0 skips the case here.
+const NOT_BOB: &[(&str, usize, &str)] = &[
+    ("solo-high-improve", 3, "Bob stopped after one review and one improvement; Lightsmith reviews again"),
+    ("solo-max-rounds", 4, "Bob went ahead after two plan checks; Lightsmith asks the model whether another round would help"),
+    // 0: not replayed at all (Bob's recording has no result for the call it dropped); its own test checks it.
+    ("seven-calls", 0, "Bob dropped the 7th call in a reply (handoffs issue 38); Lightsmith runs every call (unhobble rule 1; tests/live.rs every_call_in_a_reply_runs)"),
+];
+
 /// Cases this replay can't rebuild, because their requests hold what the tools really did on the computer, which the
 /// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
 /// as Bob's was) and compares every request byte for byte there.
 const LIVE_ONLY: &[(&str, &str)] = &[
+    ("quick-sees-job", "the messages about the job come in while it runs (the desk answers them and passes the note along)"),
+    ("make-image", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-save", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-video", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-music", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-shelf", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-image-attached", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("save-as-named", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("save-as-tool", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
+    ("make-sound", "the painter and sound workshop are found on the computer (capabilities.js), and their programs run there"),
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-recipe", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-print", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("calendar-file", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
+    ("calendar-odd", "the calendars name their files by whole path, so they sit in the home's settings.json, which the live desk reads"),
+    ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
+    ("pick-session", "a session switch ends the turn, saves the new session and runs the job again: the live desk's work (brain-turns.js)"),
+    ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
+    ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
+    ("solo-max-card", "Max's checked plan goes on the plan card through the live driver (solo-effort.js card), which the scripted replay doesn't have"),
+    ("solo-max-card-change", "Max's checked plan goes on the plan card through the live driver (solo-effort.js card), which the scripted replay doesn't have"),
+    ("solo-max-card-no", "Max's checked plan goes on the plan card through the live driver (solo-effort.js card), which the scripted replay doesn't have"),
+    ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
+    ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
+    ("security-hand", "the Security Hand reads and cleans files in folders on the computer, and its card's rows carry their paths"),
+    ("browser-hand", "the Browser Hand's answer is Lightsmith's own (the computer's browser, none on the recording's computer), so the live replay runs the tool"),
+    ("mcp-hand", "the connected apps are read from the data folder's mcp-servers.json, and the tools talk to the case's own app (a Node script the live replay starts)"),
+    ("apps-hand", "Node saves a refused check's result (open_app's) without its tool_call_id, so the scripted replay has no result for that call; the live replay runs the Apps Hand's own check"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("offer-setup-on", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("sort-music", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("together-hands-some", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("hand-off-promise", "the Switch it on card and the line under the reply come from the live driver (offer_hand)"),
+    ("moot-fix-round", "the handoff names the file the turn wrote at the real home folder"),
+    ("remember-forget", "the memory file as the remember tool left it (a forgotten line goes)"),
+    ("memory-expiry", "the memory file as the remember tool left it (a line kept until a day)"),
+    ("memory-where", "the memory lines that fit are read by the live desk at each message, and a tool on a project's file sets the project"),
+    ("pins-recall", "pinned messages are read by the live desk at each message (brain-chats.js recall)"),
+    ("quick-notes-auto", "Auto notes are read by the live desk at each message (brain-chats.js recall)"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
     ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
@@ -42,6 +101,9 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("repo-work", "Bob leaves {{USER}} unfilled in a repository job's texts (self-work.js selfWorkParts); Lightsmith fills in the name"),
+    ("packs-hand", "the packs' line in the Hands prompt reads the packs' folder and approvals in the live desk's home"),
+    ("maker-hand", "make_tool asks a reviewer brain from inside the tool, and runs the new tool in the sandbox on the computer"),
 ];
 
 fn read(p: &Path) -> Value {
@@ -80,7 +142,9 @@ fn recordings() -> PathBuf {
 /// A home like the recorder's: config.example.json with the case's settings, and the case's files.
 fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    if let (Some(c), Some(s)) = (cfg.as_object_mut(), case.get("settings").and_then(Value::as_object)) {
+    // <HOME> in the settings is the temp folder, as record.mjs writes it.
+    let settings = case.get("settings").map(|s| serde_json::from_str::<Value>(&s.to_string().replace("<HOME>", serde_json::to_string(&root.display().to_string()).unwrap().trim_matches('"'))).unwrap());
+    if let (Some(c), Some(s)) = (cfg.as_object_mut(), settings.as_ref().and_then(Value::as_object)) {
         for (k, v) in s {
             c.insert(k.clone(), v.clone());
         }
@@ -90,11 +154,24 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        let text = match body {
-            Value::String(s) => s.clone(),
-            v => serde_json::to_string_pretty(v).unwrap(),
+        if let Some(hex) = hex_file(body) {
+            std::fs::write(f, hex).unwrap();
+            continue;
+        }
+        // { base64 } alone is a binary file (a picture), as record.mjs writes it.
+        let bin = body.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("base64")).and_then(Value::as_str);
+        let bytes = match (bin, body) {
+            (Some(b), _) => lightsmith_brain::crypto::base64_decode(b),
+            (None, Value::String(s)) => s.clone().into_bytes(),
+            (None, v) => serde_json::to_string_pretty(v).unwrap().into_bytes(),
         };
-        std::fs::write(f, text).unwrap();
+        std::fs::write(f, bytes).unwrap();
+    }
+    // Pictures seeded from base64 (pictures on the reference shelf).
+    for (rel, b64) in case.get("pictures").and_then(Value::as_object).into_iter().flatten() {
+        let f = home.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, from_base64(b64.as_str().unwrap_or(""))).unwrap();
     }
     let file = root.join("config.json");
     std::fs::write(&file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
@@ -102,11 +179,39 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     (cfg, h)
 }
 
+/// Standard base64 back to bytes (a seeded picture).
+fn from_base64(s: &str) -> Vec<u8> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let bits: Vec<u8> = s.bytes().filter_map(val).collect();
+    let mut out = Vec::new();
+    for c in bits.chunks(4) {
+        let n = c.iter().enumerate().fold(0u32, |a, (i, v)| a | (*v as u32) << (18 - 6 * i));
+        out.push((n >> 16) as u8);
+        if c.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if c.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    out
+}
+
 /// Where two request bodies first differ, for the failure message.
 fn first_difference(want: &Value, got: &Value) -> String {
     for key in ["model", "tools", "stream", "max_tokens", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty", "chat_template_kwargs"] {
         if want.get(key) != got.get(key) {
-            return format!("{key}: want {}, got {}", want.get(key).map(|v| v.to_string()).unwrap_or("-".into()).chars().take(300).collect::<String>(), got.get(key).map(|v| v.to_string()).unwrap_or("-".into()).chars().take(300).collect::<String>());
+            // Where the two first part, as for the messages below (a tools list is long).
+            let (a, b) = (want.get(key).map(|v| v.to_string()).unwrap_or("-".into()), got.get(key).map(|v| v.to_string()).unwrap_or("-".into()));
+            let from = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count().saturating_sub(80);
+            return format!("{key}: want …{}, got …{}", a.chars().skip(from).take(300).collect::<String>(), b.chars().skip(from).take(300).collect::<String>());
         }
     }
     let (w, g) = (want["messages"].as_array().cloned().unwrap_or_default(), got["messages"].as_array().cloned().unwrap_or_default());
@@ -134,14 +239,42 @@ struct Replay<'a, 's> {
     stopped: bool,
     /// The chat's tool groups kept from its last messages, through the case's turns.
     sticky: &'a mut flow::Sticky,
+    /// Quick follow-ups in long chats: every group the chat was offered (brain.steadyGroups).
+    steady: &'a mut Vec<String>,
+    /// The pictures attached to the turn's message (ids on the shelf), the shelf's folder, and the brains that see.
+    refs: Vec<Value>,
+    inn: PathBuf,
+    vision: Vec<String>,
 }
 
 impl Driver for Replay<'_, '_> {
+    fn pics(&self) -> Vec<Value> {
+        lightsmith_brain::agent::pictures::pics_of(&self.inn, &self.refs)
+    }
+    fn pic_base64(&self, r: &Value) -> Option<String> {
+        lightsmith_brain::refs::base64_of(&self.inn, r)
+    }
+    fn seen(&mut self, id: &str, text: &str) {
+        lightsmith_brain::refs::set_seen(&self.inn, id, text);
+    }
+    fn sees(&self, model: &str) -> bool {
+        self.vision.iter().any(|m| m == model)
+    }
     fn sticky(&self) -> Vec<String> {
         self.sticky.groups()
     }
-    fn keep_groups(&mut self, used: &[String]) {
-        self.sticky.keep(used);
+    fn keep_groups(&mut self, used: &[String], turns: u32) {
+        self.sticky.keep(used, turns);
+    }
+    fn steady(&self) -> Vec<String> {
+        self.steady.clone()
+    }
+    fn keep_steady(&mut self, loaded: &[String]) {
+        for g in loaded {
+            if !self.steady.contains(g) {
+                self.steady.push(g.clone());
+            }
+        }
     }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
@@ -168,13 +301,16 @@ impl Driver for Replay<'_, '_> {
 /// Keys of a body that follow from the thinking switch: the switch itself and the sampling preset it picks.
 const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
 
-/// Deliberate differences from Node, each with its reason. Only one so far:
+/// Deliberate differences from Node, each with its reason (the second is plain_prefix below):
 ///
 /// Max with "Effort on one brain" on: Node's soloThink thinks on every request of the job (each step and the answer).
 /// The owner's rule (Dec 1) is thinking on plan and review steps only, at every Effort, so Lightsmith's Max steps and
 /// answer don't think. Such a request must equal Node's in everything but the thinking switch and the sampling preset
 /// that goes with it, and must say `enable_thinking: false`.
 fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
+    if let Some(r) = plain_prefix(case, want, got) {
+        return Some(r);
+    }
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     let node_thinks = want.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
     let ours_off = got.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
@@ -191,6 +327,56 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
     Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
 }
 
+/// The second deliberate difference: with the loop helpers off ("Better tool calling" off: toolHelp false or loopHelpOff
+/// true) Node's plainLoop puts the turn time in the system prompt, before the chat, so the prefix changes every turn and
+/// the server's cache is lost. Lightsmith keeps its steady system prompt (no time in it) and the turn note just before the
+/// latest message, as with the helpers on. Everything else must equal Node's: the same chat in the same order, the same
+/// tools and settings.
+fn plain_prefix(case: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
+    let s = &case["settings"];
+    let plain = s.get("toolHelp") == Some(&Value::Bool(false)) || s.get("loopHelpOff") == Some(&Value::Bool(true));
+    if !plain {
+        return None;
+    }
+    let (Some(w), Some(g)) = (want["messages"].as_array(), got["messages"].as_array()) else { return Some(Err("no messages".into())) };
+    let head = g.first().and_then(|m| m["content"].as_str()).unwrap_or("");
+    if !head.contains(lightsmith_brain::agent::words::NOW_IN_NOTE) {
+        return Some(Err("with the loop helpers off the system prompt still carries the turn time".into()));
+    }
+    // Ours without its turn note (the system line just before the latest user message), Node's without its timed head.
+    let mut g_rest: Vec<Value> = g[1..].to_vec();
+    if let Some(at) = g_rest.iter().rposition(|m| m["role"] == "user") {
+        if at > 0 && g_rest[at - 1]["role"] == "system" && g_rest[at - 1]["content"].as_str().is_some_and(|c| c.starts_with("Current date and time for")) {
+            g_rest.remove(at - 1);
+        }
+    }
+    if w[1..] != g_rest[..] {
+        return Some(Err(format!("with the loop helpers off the chat differs from Node's: {}", first_difference(&Value::Array(w[1..].to_vec()), &Value::Array(g_rest)))));
+    }
+    let rest = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        o.remove("messages");
+        serde_json::to_string(&o).unwrap()
+    };
+    Some(if rest(want) == rest(got) { Ok(()) } else { Err(format!("with the loop helpers off the request differs from Node's beyond the prompt's order: {}", first_difference(want, got))) })
+}
+
+/// Lightsmith's own find_files (Instant file search, on by default) is offered right after list_folder; Node has no such
+/// tool. It is checked to sit there, then taken out, so the rest of the request is compared with Node's byte for byte.
+fn without_find_files(g: &Value) -> Result<Value, String> {
+    let Some(tools) = g.get("tools").and_then(Value::as_array) else { return Ok(g.clone()) };
+    let name = |t: &Value| t["function"]["name"].as_str().unwrap_or("").to_string();
+    let Some(at) = tools.iter().position(|t| name(t) == "find_files") else { return Ok(g.clone()) };
+    if let Some(lf) = tools.iter().position(|t| name(t) == "list_folder") {
+        if lf + 1 != at {
+            return Err(format!("find_files is tool {at}, not right after list_folder ({lf})"));
+        }
+    }
+    let mut out = g.clone();
+    out["tools"].as_array_mut().unwrap().remove(at);
+    Ok(out)
+}
+
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
     replay_case_as(file, default_clock, false)
@@ -201,10 +387,42 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
 fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
     let mut case = read(file);
     if qwen4 {
-        case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
+        // Only a Qwen recording is run again as Qwen 4: other families' tool sets differ (tools.rs tool_set).
+        let model = case["settings"]["models"]["bob"].as_str().unwrap_or("").to_string();
+        if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
+            return Ok((0, 0));
+        }
+        // A long coder's recording (Qwen3.6 35B: its long chat memory, retries that think it through) is about that
+        // brain, so it isn't run again under another one.
+        if regex::Regex::new(r"(?i)qwen3\.6[-_ ]?35b").unwrap().is_match(&model) {
+            return Ok((0, 0));
+        }
+        // With the loop helpers off Lightsmith's prompt order differs from Bob's on purpose (plain_prefix); that is
+        // checked on the recorded brain.
+        let s = &case["settings"];
+        if s.get("toolHelp") == Some(&Value::Bool(false)) || s.get("loopHelpOff") == Some(&Value::Bool(true)) {
+            return Ok((0, 0));
+        }
+        // Every brain slot runs Qwen 4 (a Review slot brain too), so each step is checked for its effort.
+        if let Some(m) = case["settings"]["models"].as_object_mut() {
+            for (k, v) in m.iter_mut() {
+                // The eyes brain stays as recorded: its request is compared byte for byte.
+                if k != "eyes" && v.as_str().is_some_and(|s| !s.is_empty()) {
+                    *v = Value::from("qwen4-35b-a3b");
+                }
+            }
+        }
+        // A brain that sees pictures is the same brain under its new name.
+        if let Some(v) = case.get_mut("vision").and_then(Value::as_array_mut) {
+            for m in v.iter_mut() {
+                if m.as_str() == Some(model.as_str()) {
+                    *m = Value::from("qwen4-35b-a3b");
+                }
+            }
+        }
     }
     let name = case["case"].as_str().unwrap_or("?").to_string();
-    if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
+    if LIVE_ONLY.iter().any(|(c, _)| *c == name) || NOT_BOB.iter().any(|(c, n, _)| *c == name && *n == 0) {
         return Ok((0, 0));
     }
     let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}{}", std::process::id(), if qwen4 { "-qwen4" } else { "" }));
@@ -217,13 +435,19 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         home_dir: "<HOME>/home".into(),
         ram_total: 32 << 30,
         ram_free: 20 << 30,
-        can: Can::default(),
+        // The workshop is usable when it is switched on (setup.rs capabilities), as on the recording's computer.
+        can: Can { workshop: case.pointer("/settings/workshop/enabled") == Some(&Value::Bool(true)), ..Can::default() },
         max_ctx: None,
         meaning_groups: Vec::new(),
         recalled: String::new(),
-        machine: None,
+        // A case with stand-in service keys (cloud helpers) has a computer whose environment holds them.
+        machine: case.get("keys").and_then(Value::as_object).map(|k| {
+            let mut m = lightsmith_brain::Machine::test();
+            m.env.extend(k.iter().map(|(n, v)| (n.clone(), v.as_str().unwrap_or("").to_string())));
+            m
+        }),
     };
-    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into(), offset: None };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();
     let chats = case["chats"].as_array().cloned().unwrap_or_default();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
@@ -231,22 +455,43 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
     let mut matched = 0;
     let mut deliberate_count = 0;
     let mut sticky = flow::Sticky::default();
+    let mut steady = Vec::new();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
-            let history = chats[i].as_array().cloned().unwrap_or_default();
-            script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Bob's chats, in Lightsmith's wording (agent/house.rs), as the requests are compared.
+            let lw = |v: Option<&Value>| lightsmith_brain::agent::house::value_as_lightsmith(v.unwrap_or(&Value::Null)).as_array().cloned().unwrap_or_default();
+            let history = lw(chats.get(i));
+            script.results = lw(chats.get(i + 1));
+            // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
+            let carried: Vec<Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").collect();
+            script.results.extend(lw(Some(&Value::Array(carried))));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
-            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, steady: &mut steady, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());
             match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
                 Ok(()) => {}
                 Err(e) if replay.stopped && e.to_string().ends_with("Stopped.") => {}
                 Err(e) => return Err(format!("{name} turn {i}: {e}")),
             }
-            let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
+            let mut want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
+            if let Some((_, n, _)) = NOT_BOB.iter().find(|(c, _, _)| *c == name) {
+                if sent.len() <= *n {
+                    return Err(format!("{name} turn {i}: Lightsmith should go on past Node's first {n} requests, but sent {}", sent.len()));
+                }
+                want.truncate(*n);
+            }
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
-                let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                let Some(g) = sent.get(k) else { if std::env::var("LS_DEBUG").is_ok() { for x in &sent { eprintln!("SENT {} tools {}: {}", x["model"], x["tools"].as_array().map_or(0, Vec::len), x["messages"].as_array().unwrap().iter().skip(1).map(|m| format!("{}: {}", m["role"], m["content"].to_string().chars().take(160).collect::<String>())).collect::<Vec<_>>().join("\n   ")); } } return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                // The eyes brain's request (another brain, not the chat brain) is compared as it is.
+                if qwen4 && g["model"] != "qwen4-35b-a3b" {
+                    if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
+                        return Err(format!("{name} turn {i}, request {k}: {}", first_difference(w, g)));
+                    }
+                    matched += 1;
+                    continue;
+                }
                 if qwen4 {
                     qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     matched += 1;
@@ -258,11 +503,15 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
                     continue;
                 }
                 if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
+                    if std::env::var("LS_DEBUG").is_ok() {
+                        let names = |v: &Value| v["tools"].as_array().map(|a| a.iter().map(|t| t["function"]["name"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>()).unwrap_or_default();
+                        eprintln!("TOOLS want {:?}\n      got  {:?}", names(w), names(g));
+                    }
                     return Err(format!("{name} turn {i}, request {k}: {}", first_difference(w, g)));
                 }
                 matched += 1;
             }
-            if sent.len() != want.len() {
+            if sent.len() != want.len() && !NOT_BOB.iter().any(|(c, _, _)| *c == name) {
                 return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len()));
             }
         }
@@ -291,9 +540,10 @@ fn requests_match_node_byte_for_byte() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
-    if dir.starts_with(std::env::temp_dir()) {
-        let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
+    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking, the steady prompt with the loop helpers off); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
+    // A live recording is thrown away; the golden files never are, even in a checkout under the temp folder.
+    if dir.starts_with(std::env::temp_dir()) && dir != Path::new(HERE).join("tests/golden/prompts") {
+        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
@@ -383,7 +633,7 @@ fn unported_settings_and_groups_are_refused() {
     let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
     let run = |e: &Env, text: &str| {
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(e, Vec::new(), text, "low", &mut script, &mut clock).map(|(sent, _)| sent.len()).map_err(|e| e.to_string())
     };
     assert_eq!(run(&env(cfg.clone()), "Hello Bob"), Ok(1));
@@ -391,12 +641,53 @@ fn unported_settings_and_groups_are_refused() {
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
     assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
+    // Read what you were given is ported too.
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
-    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
+    assert_eq!(run(&env(read_first), "Hello Bob"), Ok(1));
+    // The Run, Files and Office Hands and working without asking are ported; another Hand is refused by name.
+    let mut run_hand = cfg.clone();
+    run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
+    assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
+    // The Office Hand is ported too; its line needs the computer's details (the Hands folders), which this test has not.
+    let mut office_hand = run_hand.clone();
+    office_hand["hands"]["office"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(office_hand.clone()), "Hello Bob"), Ok(1));
+    assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
+    let mut sort_hand = run_hand.clone();
+    sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Ok(1));
+    let mut free = run_hand;
+    free["hands"]["free"] = Value::Bool(true);
+    assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
+    // The job slots run (the Coding slot set by the first-run setup no longer stops every turn), and so does Seeing
+    // pictures.
+    let mut slots = cfg.clone();
+    slots["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "tinker": "qwen3-coder:30b", "reviewer": "qwen3.6:35b", "ledger": "a", "scout": "b", "painter": "c", "housekeeping": "d" });
+    assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
+    slots["models"]["eyes"] = Value::from("gemma4:e4b");
+    assert_eq!(run(&env(slots), "Hello Bob"), Ok(1));
+    // Slice 3 (turn setup): every brain slot runs, a brain file's own length is fitted, and the loop helpers and
+    // thinking on every step can be switched off.
+    let mut others = cfg.clone();
+    others["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "image": "flux", "small": "gemma4:e4b", "embed": "e", "speech": "k", "phone": "p" });
+    others["toolHelp"] = Value::Bool(false);
+    others["stepThinking"] = Value::Bool(false);
+    others["loopHelpOn"] = serde_json::json!(["think"]);
+    let mut fitted = env(others);
+    fitted.max_ctx = Some(16384);
+    assert_eq!(run(&fitted, "Hello Bob"), Ok(1));
+    assert_eq!(flow::fit_ctx(&fitted, Some(32768)), Some(16384));
+    assert_eq!(flow::fit_ctx(&fitted, Some(8192)), Some(8192));
+    assert_eq!(flow::fit_ctx(&fitted, None), None);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b"), 262144);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b-q3"), 131072);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({ "sessionCtx": { "normal": 65536 } }), "qwen3.6-35b-a3b"), 65536);
+    assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6:27b"), 32768);
+    // Tool groups matched by meaning (meaning.rs) are added to the turn's groups, no longer refused.
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
-    assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
+    assert_eq!(run(&meaning, "Hello Bob"), Ok(1));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -415,7 +706,7 @@ fn a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk() {
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_board", "name": "notice_board", "arguments": { "action": "read" } }] }), serde_json::json!({ "content": "Still the bike." })];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_board", "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike" })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What is on my board?", "low", &mut script, &mut clock).expect("the turn runs");
     assert_eq!(sent.len(), 2);
     let first = |b: &Value| b["messages"][1]["content"].as_str().unwrap_or("").chars().take(12).collect::<String>();
@@ -444,13 +735,13 @@ fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
     ];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": a }), serde_json::json!({ "role": "tool", "tool_call_id": "call_b", "content": b })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, Vec::new(), "Check my board.", "low", &mut script, &mut clock).expect("the turn runs");
     let last = sent.last().expect("sent").to_string();
     assert!(last.contains("set aside to fit the chat memory"), "the older result is set aside");
     assert!(!last.contains("alpha alpha"));
     assert!(last.contains("bravo bravo"), "the latest result stays");
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_a", "name": "notice_board", "arguments": { "action": "read" } }] })];
     let mut script = Script { replies: &replies, next: 0, results: vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": "huge ".repeat(30000) })] };
     let err = flow::replay(&env, Vec::new(), "Read my board.", "low", &mut script, &mut clock).map(|_| ()).unwrap_err().to_string();
@@ -468,7 +759,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let run = |cfg: Value| {
         let env = Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         let (sent, _) = flow::replay(&env, Vec::new(), "Hello Bob", "low", &mut script, &mut clock).expect("the turn runs");
         sent[0]["max_tokens"].clone()
     };
@@ -479,7 +770,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// A small memory where the system prompt and tools take most of it (8K, found on the desktop Dec 7): a trim keeps the
 /// recent exchanges that fit in what is left, never the whole history, and the request still fits.
 #[test]
 fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
@@ -491,7 +782,7 @@ fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
     let words = "word ".repeat(60); // about 100 tokens a message
     let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
     let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
     let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
     let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
@@ -519,7 +810,7 @@ fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_
     let answer = skills::tool_answer(&home, "physics").unwrap();
     let run = |cfg: &Value, text: &str, effort: &str, replies: &[Value], results: Vec<Value>| {
         let mut script = Script { replies, next: 0, results };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(&env(cfg.clone()), Vec::new(), text, effort, &mut script, &mut clock).expect("the turn runs").0
     };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_skill", "name": "use_skill", "arguments": { "name": "physics" } }] }), serde_json::json!({ "content": "About 9.8 m/s^2." })];
@@ -556,5 +847,124 @@ fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_
     assert_eq!(sent.len(), 2, "the draft, then the review");
     let job = sent[1]["messages"][1]["content"].as_str().unwrap();
     assert!(job.contains("## The job\n") && job.ends_with(&skills::job_note(&on, &home, "reviewer")), "{job}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A seeded file given as { "hex": "..." }: its bytes (record.mjs writes them as they are).
+fn hex_file(body: &Value) -> Option<Vec<u8>> {
+    let o = body.as_object().filter(|o| o.len() == 1)?;
+    let h = o.get("hex")?.as_str()?;
+    Some((0..h.len() / 2).map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap()).collect())
+}
+
+/// Effort on one brain (High): a fresh home with the given replies; the requests and the job's chat.
+fn solo_high(replies: &[Value], tag: &str) -> (Vec<Value>, Vec<Value>) {
+    let root = std::env::temp_dir().join(format!("ls-prompts-done-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "soloEffort": true, "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let mut script = Script { replies, next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let out = flow::replay(&env, Vec::new(), "What is a good name for a cat?", "high", &mut script, &mut clock).expect("the turn runs");
+    let _ = std::fs::remove_dir_all(&root);
+    out
+}
+
+fn minutes(msgs: &[Value]) -> String {
+    msgs.iter().rev().find(|m| m["moot"] == "minutes").and_then(|m| m["content"].as_str()).unwrap_or("").to_string()
+}
+
+const CAT: &str = "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour.";
+
+/// No count of reviews (Bob #501): High keeps reviewing and improving until the review says it looks right.
+#[test]
+fn high_effort_reviews_until_it_looks_right() {
+    let replies = [
+        serde_json::json!({ "content": CAT }),
+        serde_json::json!({ "content": "Improve it: give more names." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper and Miso are good too.") }),
+        serde_json::json!({ "content": "Improve it: say why Pepper suits a cat." }),
+        serde_json::json!({ "content": "Another round: yes\nThe reason is missing." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper suits a lively cat, and Miso a small one.") }),
+        serde_json::json!({ "content": "Looks right. Every name has a reason." }),
+    ];
+    let (sent, msgs) = solo_high(&replies, "ok");
+    assert_eq!(sent.len(), 7, "three reviews, one judgement and two improvements after the job");
+    let m = minutes(&msgs);
+    assert!(m.contains("review 3: looks right"), "{m}");
+    assert!(m.ends_with("Result: checked, nothing open."), "{m}");
+}
+
+/// From the second review on, the model judges whether another round would help; a plain "no" settles it, said so.
+#[test]
+fn high_effort_settles_when_the_model_judges_another_round_wont_help() {
+    let replies = [
+        serde_json::json!({ "content": CAT }),
+        serde_json::json!({ "content": "Improve it: give more names." }),
+        serde_json::json!({ "content": format!("{CAT} Pepper and Miso are good too.") }),
+        serde_json::json!({ "content": "Improve it: a comma could go after Pepper." }),
+        serde_json::json!({ "content": "Another round: no. Only a matter of taste is left." }),
+    ];
+    let (sent, msgs) = solo_high(&replies, "settled");
+    assert_eq!(sent.len(), 5);
+    assert!(msgs.iter().any(|m| m["moot"] == "check" && m["content"].as_str().is_some_and(|c| c.starts_with("**Stopped here: I judged another round wouldn't improve it.** Only a matter of taste is left."))));
+    assert!(minutes(&msgs).contains("Result: improved until another round wouldn't help; the small points left are above."));
+}
+
+/// A round that comes back exactly as an earlier one gets one change of tactic; a repeat right after it stops the loop
+/// plainly (stuck), and the turn still ends with an answer and its minutes.
+#[test]
+fn high_effort_stops_plainly_when_stuck() {
+    // The script runs out after the job: every later reply is "All done.", so the rounds repeat.
+    let (sent, msgs) = solo_high(&[serde_json::json!({ "content": CAT })], "stuck");
+    let said = |p: &str| sent.iter().any(|b| b.to_string().contains(p));
+    assert!(said("Your last round changed nothing"), "a different approach is asked for first");
+    assert!(msgs.iter().any(|m| m["moot"] == "check" && m["content"].as_str().is_some_and(|c| c.starts_with("**Stopped: stuck.**"))));
+    assert!(minutes(&msgs).contains("Result: stuck, not finished (the open points are above)."));
+    assert!(sent.len() < 20, "{} requests", sent.len());
+}
+
+/// A helper's steps have no count (Bob PR 513), so a helper asking for the same call three times with nothing changed
+/// in between gets the first result back the second time and stops the third time, saying so.
+#[test]
+fn a_helper_asking_the_same_thing_three_times_stops_plainly() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-hat-repeat-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "gemma4:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let read = |id: &str| serde_json::json!({ "tool_calls": [{ "id": id, "name": "read_file", "arguments": { "path": "/home/sam/app.js" } }] });
+    let replies = [
+        serde_json::json!({ "tool_calls": [{ "id": "call_h", "name": "ask_specialist", "arguments": { "hat": "tinker", "task": "Find the bug in /home/sam/app.js." } }] }),
+        read("call_1"),
+        read("call_2"),
+        read("call_3"),
+        serde_json::json!({ "content": "Never asked for." }),
+    ];
+    let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_1", "content": "function add(a, b) { return a - b; }" })];
+    let mut script = Script { replies: &replies, next: 0, results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let (sent, _) = flow::replay(&env, Vec::new(), "Why is add() wrong in /home/sam/app.js?", "low", &mut script, &mut clock).expect("the turn runs");
+    assert_eq!(sent.len(), 4, "the helper stops after its third identical call");
+    assert!(sent[3].to_string().contains("(Not done again: that exact call already ran this turn. Its result: function add(a, b)"), "the second call gets the first result back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Borrow a brain set to Always: no other computer can lend yet, so the reply is worked out here (Node does the same
+/// when no lender answers) instead of the turn being refused.
+#[test]
+fn a_reply_that_would_be_borrowed_is_answered_here() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-borrow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "share": { "borrow": { "on": true, "bobs": [{ "address": "a" }], "when": "always" } } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let replies = [serde_json::json!({ "content": "Hello." })];
+    let mut script = Script { replies: &replies, next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let (sent, msgs) = flow::replay(&env, Vec::new(), "Hi", "low", &mut script, &mut clock).expect("the turn runs here");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(msgs.last().unwrap()["content"], "Hello.");
     let _ = std::fs::remove_dir_all(&root);
 }

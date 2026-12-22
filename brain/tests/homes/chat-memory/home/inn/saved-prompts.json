@@ -1,0 +1,20 @@
+{
+  "about": "Bob's saved prompts. Type / in the message box to use them. Blanks look like {file}.",
+  "prompts": [
+    {
+      "id": "p1",
+      "name": "Sum it up",
+      "text": "Sum up {file} in five short points."
+    },
+    {
+      "id": "p2",
+      "name": "Explain",
+      "text": "Explain {topic}."
+    },
+    {
+      "id": "p3",
+      "name": "Plan",
+      "text": "Plan my {day}."
+    }
+  ]
+}

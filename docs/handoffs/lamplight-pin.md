@@ -19,8 +19,8 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 
 ## Next
 
-1. Done: speed A/B on npc with Lamplight 49 (docs/handoffs/mtp.md, PR 43).
-2. The owner checks Qwen 4 in the real app on npc after the engine update (the Qwen 4 reasoning thread does this).
+1. Done: speed A/B on the desktop with Lamplight 49 (docs/handoffs/mtp.md, PR 43).
+2. The owner checks Qwen 4 in the real app on the desktop after the engine update (the Qwen 4 reasoning thread does this).
 3. Merge PR 43 with this (both touch `mtp_engine_ready`; this one's release-number gate wins).
 
 ## Code map locations
@@ -40,3 +40,16 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - Not changed: RunPod worker image (`ui/src/panels.rs` WORKER_IMAGE, cloud/runpod-worker) stays on 49.
 - Needs a person: install on a real machine through Settings, Engines, and load a model.
 
+
+## Lamplight 51 (Dec 17)
+
+- Pin moved to `lamplight-51b12359` (pre-release). Checksums: win-x64 `9d23fe2f...c013`, linux-x64 `1c9276ce...4ac1`,
+  from the release's asset digests. Test: `releases.rs` `lamplight_51_is_the_pinned_engine`.
+- 51 is 50 plus patch 0328: GUPPI's fit counts the MTP draft context and the card's real free memory, then replans
+  with the overage plus 512 MiB. This is the engine fix for the 628-712 MiB spill seen on npc with Qwen3.8 27B at 32K.
+- On Vulkan builds the launcher sets `LLAMA_GUPPI_MARGIN_MIB=2048` (`engine/args.rs` `vulkan_build`,
+  `VULKAN_MARGIN_*`), unless already set. Lamplight 52 (its PR 132) sets this itself; drop the key then.
+  `LLAMA_GUPPI_KV_FLOOR=f16` is not the fix and is not set.
+- Not changed: RunPod worker image stays on 50 until a 51 worker image is published.
+- Needs a person: install on npc through Settings, Engines, load Qwen3.8 27B at 32K, and check the load log shows no
+  "spilled ... into shared memory" line.

@@ -62,6 +62,8 @@ const RAIL_WITH_MENU: f32 = 308.0;
 struct App {
     pages: Vec<Box<dyn Page>>,
     front: usize,
+    /// The page drawn last frame, by id: a page that comes to the front again is told (`Page::on_front`).
+    shown: Option<&'static str>,
     cx: Ctx,
     replies: Receiver<Reply>,
     events: Receiver<Value>,
@@ -73,6 +75,8 @@ struct App {
     asks: Receiver<Ask>,
     /// Questions from the brain waiting for a button, oldest first.
     questions: Vec<Ask>,
+    /// Reminders that came due, waiting to be dismissed, oldest first (the `reminder` event).
+    reminders: Vec<Value>,
     busy: Option<String>,
     /// Why the brain isn't there, when we know.
     trouble: Option<String>,
@@ -82,6 +86,8 @@ struct App {
     /// The tucked-away main menu was clicked: the rail shows the main pages even though the page in front has its own
     /// menu. Cleared when a page is picked.
     main_menu: bool,
+    /// The brain asked for a restart: open again after closing.
+    restart: bool,
 }
 
 impl App {
@@ -105,8 +111,8 @@ impl App {
                 Err(e) => trouble = Some(e),
             }
         }
-        let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), main_menu: false };
+        let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
+            host, asks, questions: vec![], reminders: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false, main_menu: false };
         if listen_now { app.listen(); }
         app
     }
@@ -132,6 +138,7 @@ impl App {
                 Ask::BusyDone => self.busy = None,
                 Ask::Show => self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
                 Ask::Quit => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Ask::Restart => { self.restart = true; self.ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 Ask::Stopped => { self.online = false; self.trouble = Some("The brain program stopped.".into()); }
             }
         }
@@ -171,6 +178,25 @@ impl App {
         if done { self.questions.remove(0); }
     }
 
+    // Reminders that came due, one at a time, in a modal over the window, after any question from the brain.
+    fn reminder(&mut self, ui: &mut egui::Ui) {
+        if !self.questions.is_empty() { return; }
+        let Some(ev) = self.reminders.first() else { return };
+        let (title, under) = lightsmith_shell::reminder_words(ev);
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let mut done = false;
+        egui::Modal::new(egui::Id::new("reminder")).show(ui.ctx(), |ui| {
+            ui.set_max_width(440.0);
+            lightsmith_ui::widgets::heading(ui, &title);
+            if !under.is_empty() { ui.label(RichText::new(&under).size(CAPTION).color(t.muted)); }
+            ui.add_space(SPACE[3]);
+            let more = self.reminders.len() - 1;
+            if more > 0 { ui.label(RichText::new(format!("{more} more after this one")).size(CAPTION).color(t.muted)); ui.add_space(SPACE[2]); }
+            if lightsmith_ui::widgets::button(ui, lightsmith_ui::widgets::Kind::Primary, None, "Dismiss").clicked() { done = true; }
+        });
+        if done { self.reminders.remove(0); }
+    }
+
     fn pump(&mut self) {
         self.take_asks();
         while let Ok(ev) = self.events.try_recv() {
@@ -178,12 +204,26 @@ impl App {
                 // The pages hear these too (to read again after a gap).
                 Some("quick-lost") => self.online = false,
                 Some("quick-connected") => { self.online = true; self.trouble = None; }
+                // A reminder that came due comes to the front, wherever you are in the app (quiet hours: urgent only;
+                // the chat shows every one).
+                Some("reminder") => {
+                    self.online = true;
+                    if lightsmith_shell::reminder_pops_up(&ev) {
+                        self.reminders.push(ev.clone());
+                        self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    }
+                }
                 _ => self.online = true,
             }
             self.cube.on_event(&ev);
             for p in self.pages.iter_mut() { p.on_event(&ev, &mut self.cx); }
         }
         while let Ok(r) = self.replies.try_recv() {
+            // Find anything's file results (Instant file search), for the query in the tag.
+            if r.page == "find" {
+                if let Ok(v) = &r.result { self.find.set_files(&r.tag, v); }
+                continue;
+            }
             if r.page == "app" {
                 // Animation off in the brain's look settings keeps the cube still.
                 if let Ok(v) = &r.result { self.still = v.get("still").and_then(|s| s.as_bool()).unwrap_or(false); }
@@ -198,6 +238,11 @@ impl App {
 
     /// Brings a page to the front and, for something inside it, hands the page its key.
     fn open_item(&mut self, item: &Item) {
+        // A file or folder from Instant file search opens on this computer; the page in front stays.
+        if lightsmith_ui::find::is_file(item) {
+            if let Err(e) = lightsmith_page_files::open_found_here(&item.key, item.kind == lightsmith_ui::find::FOLDER) { self.cx.status = Some(e); }
+            return;
+        }
         let Some(i) = self.pages.iter().position(|p| p.id() == item.page) else { return };
         self.front = i;
         self.main_menu = false;
@@ -331,7 +376,15 @@ impl App {
 }
 
 impl egui_software_backend::App for App {
-    fn on_exit(&mut self, _ctx: &egui::Context) { self.host.stop(); }
+    fn on_exit(&mut self, _ctx: &egui::Context) {
+        self.host.stop();
+        // Open again once the brain has stopped, with the same arguments (the Restart button after a freeze).
+        if self.restart {
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn();
+            }
+        }
+    }
 
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
         if !self.started {
@@ -352,10 +405,24 @@ impl egui_software_backend::App for App {
         if !full { Panel::left(if own_menu { "rail-menu" } else { "rail" }).resizable(false).exact_size(if own_menu { RAIL_WITH_MENU } else { RAIL })
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
+        let id = self.pages[self.front].id();
+        if self.shown != Some(id) {
+            if self.shown.is_some() { let front = self.front; self.pages[front].on_front(&mut self.cx); }
+            self.shown = Some(id);
+        }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
+        self.reminder(ui);
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }
+        // While Find anything is open: ask the file index once typing pauses.
+        if let Some(q) = self.find.wants_files(std::time::Instant::now()) {
+            self.find.asked = q.clone();
+            let path = format!("/api/core/find-files?limit={}&q={}", lightsmith_ui::find::FILES_MAX, lightsmith_page_files::pics::enc(&q));
+            self.cx.spawn("find", q, move |b| b.get(&path));
+        } else if self.find.pending() {
+            ui.ctx().request_repaint_after(lightsmith_ui::find::PAUSE);
+        }
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; self.main_menu = false; }

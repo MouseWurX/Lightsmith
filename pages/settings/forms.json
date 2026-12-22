@@ -2,24 +2,6 @@
   "version": 1,
   "forms": {
     "style.custom": {"title": "Custom themes", "intro": "Your own color themes. Each appears in the Theme list once saved. Colors you leave as they are come from the Dark theme.", "fields": [{"kind": "list", "path": "", "noun": "theme", "title": "name", "untitled": "New theme", "max": 24, "empty": "No custom themes yet.", "new": {"name": "My theme", "colors": {"bg": "#111316", "panel": "#181b1f", "card": "#20242a", "line": "#2e333a", "text": "#e8eaed", "muted": "#9aa1ab", "accent": "#e0a84e", "onAccent": "#1a1408", "good": "#4cb782", "warn": "#e0a84e", "bad": "#e5605b"}}, "item": [{"kind": "text", "path": "name", "label": "Name", "max": 30, "required": true}, {"kind": "color", "path": "colors.bg", "label": "Background", "default": "#111316"}, {"kind": "color", "path": "colors.panel", "label": "Panels", "default": "#181b1f"}, {"kind": "color", "path": "colors.card", "label": "Raised areas", "default": "#20242a"}, {"kind": "color", "path": "colors.line", "label": "Borders", "default": "#2e333a"}, {"kind": "color", "path": "colors.text", "label": "Text", "default": "#e8eaed"}, {"kind": "color", "path": "colors.muted", "label": "Secondary text", "default": "#9aa1ab"}, {"kind": "color", "path": "colors.accent", "label": "Accent", "default": "#e0a84e"}, {"kind": "color", "path": "colors.onAccent", "label": "Text on accent", "default": "#1a1408"}, {"kind": "color", "path": "colors.good", "label": "Success", "default": "#4cb782"}, {"kind": "color", "path": "colors.warn", "label": "Warning", "default": "#e0a84e"}, {"kind": "color", "path": "colors.bad", "label": "Danger", "default": "#e5605b"}, {"kind": "contrast", "path": "colors"}]}], "save": {"newIds": {"path": "", "from": "name"}}},
-    "personality": {
-      "title": "Personality",
-      "intro": "Each slider adjusts one aspect of the assistant's tone. The middle position is the default and adds nothing to its instructions. Honesty, safety and asking before acting are not affected.",
-      "defaults": { "wit": 2, "puns": 2, "tangents": 2, "mood": 2, "nerd": 2, "length": 2, "formality": 2, "musing": 2, "tinker": 2, "curiosity": 2, "drive": 2 },
-      "fields": [
-        { "kind": "slider", "path": "wit", "label": "Dry humour", "left": "None", "right": "Very dry", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "puns", "label": "Wordplay", "left": "None", "right": "Frequent", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "tangents", "label": "Side notes", "left": "Stays on topic", "right": "Wanders", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "mood", "label": "Outlook", "left": "Pessimistic", "right": "Optimistic", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "nerd", "label": "Pop-culture references", "left": "None", "right": "Frequent", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "length", "label": "Reply length", "left": "Brief", "right": "Conversational", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "formality", "label": "Formality", "left": "Formal", "right": "Casual", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "musing", "label": "Remarks about being software", "left": "Never", "right": "Often", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "tinker", "label": "Suggests tools to build", "left": "Rarely", "right": "Often", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "curiosity", "label": "Curiosity", "left": "Task only", "right": "Very curious", "min": 0, "max": 4, "default": 2 },
-        { "kind": "slider", "path": "drive", "label": "Initiative", "left": "Waits to be asked", "right": "Proposes next steps", "min": 0, "max": 4, "default": 2 }
-      ]
-    },
     "houseStyle": {
       "title": "House style",
       "intro": "Defaults used when a request does not specify them. Leave a field empty and the assistant chooses, then tells you what it chose.",
@@ -151,7 +133,7 @@
       ]
     },
     "share.borrow.bobs": {
-      "title": "Linked devices",
+      "title": "Mesh devices",
       "intro": "Other computers running Lightsmith that this one can send work to.",
       "items": { "heading": "Linked", "empty": "No linked devices yet.", "title": "name", "detail": "address", "addHeading": "Link a device",
                  "remove": { "body": { "removeBob": "{address}" } } },

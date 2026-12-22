@@ -471,16 +471,16 @@ pub mod tests {
         fn held(&self, k: Key) -> bool { k == Binds::default().back && *self.back.lock().unwrap() }
     }
 
-    fn wait_for(f: impl Fn() -> bool) { wait_for_ms(f, 10_000) }
-
-    fn wait_for_ms(f: impl Fn() -> bool, ms: u64) {
-        let until = Instant::now() + Duration::from_millis(ms);
-        while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
+    fn wait_for(f: impl Fn() -> bool) {
+        wait_for_secs(10, f)
     }
 
-    /// Cycling every target really waits: each press is held TAP_MS and settles SETTLE_MS, through both lists. That
-    /// alone is about 7.5 s, so the usual 10 s ran out on slow test machines (macOS CI). Budget it plus 10 s.
-    fn cycle_budget_ms() -> u64 { 2 * u64::from(target::MAX_PRESSES) * (TAP_MS + SETTLE_MS) + 10_000 }
+    /// For jobs that really take seconds: a full target cycle is 2 kinds x MAX_PRESSES x (TAP_MS + SETTLE_MS) of real
+    /// time, about 7 s, which a busy CI machine stretched past 10 s (Mac runner, 8 Dec 2026).
+    fn wait_for_secs(secs: u64, f: impl Fn() -> bool) {
+        let until = Instant::now() + Duration::from_secs(secs);
+        while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
+    }
 
     #[test]
     fn macros_read_from_lines() {
@@ -612,7 +612,7 @@ pub mod tests {
         let screen = FakeScreen { log: fake.log.clone(), ships: vec![("ARGO MOLE", Kind::Hostile), ("AEGS GLADIUS", Kind::Hostile), ("ANVL C8 PISCES", Kind::Friendly), ("DRAKE CUTLASS BLACK", Kind::Friendly)] };
         let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
         h.send(Job::Target("cutlass".into()));
-        wait_for_ms(|| !said.lock().unwrap().is_empty(), cycle_budget_ms());
+        wait_for(|| !said.lock().unwrap().is_empty());
         assert_eq!(said.lock().unwrap()[0], "Target cutlass, one hundred forty meters", "the cutlass already on screen didn't stop it; the small distance was read up close");
         let b = Binds::default();
         let log = fake.log.lock().unwrap().clone();
@@ -628,7 +628,7 @@ pub mod tests {
         let screen = FakeScreen { log: fake.log.clone(), ships: vec![] };
         let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
         h.send(Job::Target("aurora".into()));
-        wait_for_ms(|| !said.lock().unwrap().is_empty(), cycle_budget_ms());
+        wait_for_secs(60, || !said.lock().unwrap().is_empty());
         assert_eq!(said.lock().unwrap()[0], "No aurora on the scope");
     }
 }
