@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
+pub use bob_talk::lock;
 pub use bob_talk::net::Bob as Brain;
 
 /// Where a page sits in the navigation rail.

@@ -356,7 +356,9 @@ version = "0.1.0"
 dependencies = [
  "bob-talk",
  "ctrlc",
+ "libc",
  "serde_json",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

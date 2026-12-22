@@ -53,6 +53,10 @@ pub fn rent_key(cfg: &Value, m: &Machine, bx: &LockedBox, name: &str) -> String 
         return saved(cfg, bx, name);
     }
     let mode = if !rent.is_empty() { rent } else if keys == "env" { "env" } else { "" };
+    let data = Path::new(cfg.get("dataDir").and_then(Value::as_str).unwrap_or(""));
+    if crate::people::current(data).is_some() && !crate::people::OWNER_KEYS.contains(&name) {
+        return saved(cfg, bx, name); // a person's own keys only (secret-box.js keyValue)
+    }
     let env = m.env(name).filter(|v| !v.is_empty()).map(str::to_string);
     match mode {
         "off" => return String::new(),
@@ -345,7 +349,7 @@ pub fn hooks_connected(file: &Path) -> bool {
 /// CodingAgents.view with hooks, as Node's list is right after start: coding-agents.json read and cleaned, nothing
 /// running and no Claude Code session from outside Bob.
 pub fn agents_view(cfg: &Value, m: &Machine) -> Value {
-    let file = Path::new(&js::string_or_empty(get(cfg, "dataDir"))).join("coding-agents.json");
+    let file = crate::people::own_dir_of(cfg).join("coding-agents.json");
     let j = std::fs::read(&file).ok().and_then(|t| {
         let t = String::from_utf8_lossy(&t).into_owned();
         serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(&t)).ok()
@@ -470,8 +474,17 @@ pub fn smtp_for(imap_host: &str) -> (String, f64) {
     (re.replace(&h, "smtp.").into_owned(), 465.0)
 }
 
-/// GET /api/email-account: email-account.js accountView for the owner (Rust never answers while people's profiles are
-/// set up). The app password is never shown, only whether one is saved: secret-box.js keyValue, the environment Bob
+/// The server, port and address mail is sent from with these settings.
+pub(crate) fn sending(cfg: &Value) -> (String, u16, String) {
+    let mt = get(cfg, "moreTools").filter(|v| v.is_object()).cloned().unwrap_or(json!({}));
+    let (host, port) = smtp_for(&host_of(mt.get("emailHost")));
+    let own = host_of(mt.get("emailSendHost"));
+    let host = if own.is_empty() { host } else { own };
+    (host, port_of(mt.get("emailSendPort"), port) as u16, clip(mt.get("emailUser"), 160))
+}
+
+/// GET /api/email-account: email-account.js accountView, for whoever is in (people.rs lays their account over
+/// moreTools.email*, and forUser names them). The app password is never shown, only whether one is saved: secret-box.js keyValue, the environment Bob
 /// started with, then the locked box.
 pub fn get_email_account(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
@@ -484,10 +497,7 @@ pub fn get_email_account(b: &Brain, _c: &Call) -> Reply {
     let (auto_host, auto_port) = smtp_for(&host);
     let send_host_out = if send_host.is_empty() { auto_host } else { send_host.clone() };
     let send_port_out = if send_port == 0.0 { auto_port } else { send_port };
-    let password = match b.machine.env("BOB_EMAIL_PASSWORD").filter(|v| !v.is_empty()) {
-        Some(v) => v.to_string(),
-        None => crate::secret_box::saved_key(Path::new(&js::string_or_empty(get(&cfg, "dataDir"))), &b.locked_box(), "BOB_EMAIL_PASSWORD"),
-    };
+    let password = crate::lab_hf::key_value(b, &cfg, "BOB_EMAIL_PASSWORD");
     let can_send = !user.is_empty() && !send_host_out.is_empty() && !password.is_empty();
     Reply::ok(json!({
         "host": host,
@@ -500,7 +510,7 @@ pub fn get_email_account(b: &Brain, _c: &Call) -> Reply {
         "passwordSaved": !password.is_empty(),
         "readOn": get(&cfg, "moreTools").and_then(|m| m.get("email")) == Some(&Value::Bool(true)),
         "canSend": can_send,
-        "forUser": ""
+        "forUser": if js::truthy(get(&cfg, "profileNow")) { crate::people::view(&cfg)["currentName"].clone() } else { json!("") }
     }))
 }
 
@@ -510,9 +520,6 @@ pub fn get_email_account(b: &Brain, _c: &Call) -> Reply {
 pub fn post_email_account(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Your email account can only be changed on this computer itself.");
-    }
-    if js::truthy(b.cfg().get("profileNow")) {
-        return Reply::err(501, "The email account of someone else's profile can't be changed here yet.");
     }
     let r = save_email_account(b, &c.body.clone().filter(Value::is_object).unwrap_or_else(|| json!({})), &crate::agent::mail_read::real_connect(), &crate::email_send::Real);
     let view = |head: Value, code: u16| {
@@ -532,10 +539,21 @@ pub fn post_email_account(b: &Brain, c: &Call) -> Reply {
 fn save_email_account(b: &Brain, bd: &Value, read: &crate::agent::mail_read::Connect, send: &dyn crate::email_send::Ways) -> Result<Option<String>, String> {
     use crate::more_tools::{clean_more_tools, more_tools, EMAIL_KEY};
     let log = |t: &str| crate::logbook::log(&b.cfg(), "settings", &format!("Email account: {t}"));
-    let mut all = more_tools(&b.cfg());
+    let cfg = b.cfg();
+    // The account of whoever is in: the owner's is in the settings, anyone else's in their own folder (people.rs).
+    let person = js::truthy(cfg.get("profileNow"));
+    if person {
+        let p = bd["password"].as_str().map(js::trim).filter(|p| !p.is_empty());
+        let forget = bd["forgetPassword"] == true;
+        if p.is_some() || forget || ["host", "port", "user", "folder", "sendHost", "sendPort"].iter().any(|k| bd.get(*k).is_some()) {
+            crate::people::save_account(b, &cfg, bd, p, forget)?;
+            log("saved for the person who is signed in");
+        }
+    }
+    let mut all = more_tools(&cfg);
     let mut any = false;
     for (k, f) in [("host", "emailHost"), ("port", "emailPort"), ("user", "emailUser"), ("folder", "emailFolder"), ("sendHost", "emailSendHost"), ("sendPort", "emailSendPort")] {
-        if let Some(v) = bd.get(k) {
+        if let Some(v) = bd.get(k).filter(|_| !person) {
             all[f] = v.clone();
             any = true;
         }
@@ -544,11 +562,11 @@ fn save_email_account(b: &Brain, bd: &Value, read: &crate::agent::mail_read::Con
         crate::config::Settings::open(&b.home, &b.machine).save(&json!({ "moreTools": clean_more_tools(Some(&all)) })).map_err(|e| format!("Couldn't save that ({e})."))?;
         log("details saved");
     }
-    if let Some(p) = bd["password"].as_str().map(js::trim).filter(|p| !p.is_empty()) {
+    if let Some(p) = bd["password"].as_str().map(js::trim).filter(|p| !p.is_empty() && !person) {
         b.save_key(EMAIL_KEY, p)?;
         log("app password saved (locked)");
     }
-    if bd["forgetPassword"] == true {
+    if bd["forgetPassword"] == true && !person {
         b.save_key(EMAIL_KEY, "")?;
         log("app password removed");
     }
@@ -567,7 +585,7 @@ fn save_email_account(b: &Brain, bd: &Value, read: &crate::agent::mail_read::Con
         }));
     }
     if bd["testRead"] == true {
-        let mail = crate::agent::mail_read::Mail { cfg: b.cfg(), password: std::sync::Arc::new(move || keys(EMAIL_KEY)), connect: read.clone(), now: js::now_ms() as i64, data_dir: b.home.data_dir.clone() };
+        let mail = crate::agent::mail_read::Mail { cfg: b.cfg(), password: std::sync::Arc::new(move || keys(EMAIL_KEY)), connect: read.clone(), now: js::now_ms() as i64, data_dir: crate::people::own_dir(&b.home.data_dir) };
         return Ok(Some(match crate::agent::mail_read::list_mail(&mail, 1.0, "", "", 1.0, false) {
             Ok((n, _)) => format!("Reading works. {n} message{} today.", if n == 1 { "" } else { "s" }),
             Err(e) => format!("Reading didn't work: {e}"),

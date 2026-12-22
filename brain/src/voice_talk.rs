@@ -168,7 +168,7 @@ fn cpus() -> usize {
 
 /// secret-box.js keyValue(XAI_API_KEY): the environment's key, else the one saved in Settings, opened; trimmed.
 fn xai_key(b: &Brain) -> String {
-    let env = b.machine.env(voice::XAI_KEY).unwrap_or("").to_string();
+    let env = secret_box::env_key(&b.home.data_dir, &b.machine, voice::XAI_KEY).unwrap_or_default();
     let k = if env.is_empty() { secret_box::saved_key(&b.home.data_dir, &b.locked_box(), voice::XAI_KEY) } else { env };
     js::trim(&k).to_string()
 }

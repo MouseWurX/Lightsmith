@@ -1,6 +1,9 @@
 {
   "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason. 'masks' lists, per path, regular expressions replaced by <MASKED> in a raw answer's text and Content-Disposition (each with its reason after the list), for downloads that say when they were made.",
   "ignore": {
+    "/api/everyday/profiles": {"/error": "Lightsmith's own words (no Bob, no emoji); the status is still compared"},
+    "/api/backup/restart": {"/error": "Lightsmith's own words (no Bob, no emoji); the status is still compared"},
+    "/api/backup": {"/parts/4/label": "Made tools here; Bob says Tools Bob made", "/parts/5/label": "List of made things here; Bob says List of things Bob made", "/error": "Lightsmith's own words (no Bob, no emoji); the status is still compared", "/parts/0/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/1/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/2/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/3/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/4/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/5/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's"},
     "/api/settings": {
       "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
       "/reviewServer": "Bob main (Dec 17, review-server.js), newer than the Bob these answers were recorded with",

@@ -20,6 +20,8 @@ use lightsmith_ui::mesh_files::MeshFiles;
 use lightsmith_ui::connect_panels as connect;
 use lightsmith_ui::mesh_status::MeshStatus;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Devices, Rented, Heads, Request, Serverless};
+use lightsmith_ui::lock_reset::PasscodeReset;
+use lightsmith_ui::people::{Lock, People};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
 use lightsmith_ui::tokens::Theme;
@@ -71,6 +73,7 @@ pub enum Call {
 /// The settings that open a panel of their own rather than a form.
 pub enum Panel {
     Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented), Heads(Heads), MeshFiles(MeshFiles),
+    People(People), Lock(Lock), Reset(PasscodeReset),
     Telegram(connect::Telegram), Discord(connect::Discord), Email(connect::Email), Calendars(connect::Calendars), WebServices(connect::WebServices), PasswordCheck(connect::PasswordCheck),
 }
 
@@ -79,7 +82,7 @@ macro_rules! each {
     ($me:expr, $p:ident => $own:expr, $c:ident => $desk:expr) => {
         match $me {
             Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own,
-            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::Heads($p) => $own, Panel::MeshFiles($p) => $own,
+            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::Heads($p) => $own, Panel::MeshFiles($p) => $own, Panel::People($p) => $own, Panel::Lock($p) => $own, Panel::Reset($p) => $own,
             Panel::Telegram($c) => $desk, Panel::Discord($c) => $desk, Panel::Email($c) => $desk, Panel::Calendars($c) => $desk, Panel::WebServices($c) => $desk, Panel::PasswordCheck($c) => $desk,
         }
     };
@@ -99,6 +102,8 @@ impl Panel {
             "rentals" => Panel::Rented(Rented::open()),
             "action.chatHeads" => Panel::Heads(Heads::open()),
             "action.meshFiles" => Panel::MeshFiles(MeshFiles::open()),
+            "action.people" => Panel::People(People::open()),
+            "action.passcodeReset" => Panel::Reset(PasscodeReset::open()),
             "action.telegram" => Panel::Telegram(connect::Telegram::open()),
             "action.discord" => Panel::Discord(connect::Discord::open()),
             "action.emailAccount" => Panel::Email(connect::Email::open()),
@@ -350,11 +355,13 @@ impl Wiring {
             }
         }
         let out = p.out().into_iter().map(Call::Panel).collect();
-        let (closed, connects) = (p.closed(), p.connects());
+        let (closed, connects, lock) = (p.closed(), p.connects(), matches!(p, Panel::Lock(_)));
         let mut out: Vec<Call> = out;
         if closed || self.go_to.is_some() { self.panel = None; }
         // What an account or bot panel changed shows on the rows behind it.
         if closed && connects { out.extend(self.start()); }
+        // The passcode lock's switch shows what the brain kept, whether the passcode went in or the panel was closed.
+        if closed && lock { out.push(Call::Get { route: "/api/lock".into() }); }
         out
     }
 
@@ -396,7 +403,11 @@ impl Wiring {
     /// Turns the screen's edits and button presses into calls.
     pub fn drain(&mut self) -> Vec<Call> {
         let mut out = Vec::new();
-        for (k, v) in std::mem::take(&mut self.screen.changes) { if let Some(c) = self.save(&k, v, "") { out.push(c); } }
+        for (k, v) in std::mem::take(&mut self.screen.changes) {
+            // The passcode lock needs its passcode typed first, on or off.
+            if k == "lock.enabled" { self.panel = Some(Panel::Lock(Lock::open(v == json!(true)))); continue; }
+            if let Some(c) = self.save(&k, v, "") { out.push(c); }
+        }
         for k in std::mem::take(&mut self.screen.actions) { out.extend(self.action(&k)); }
         out
     }
@@ -491,12 +502,22 @@ impl Wiring {
     pub fn on_action(&mut self, key: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
         let note = match &result {
             Err(e) => (Status::Bad, e.clone()),
-            Ok((st, body)) => match client::refusal(*st, body) { Some(w) => (Status::Bad, w), None => (Status::Ok, "Done.".into()) },
+            Ok((st, body)) => match client::refusal(*st, body) { Some(w) => (Status::Bad, w), None => (Status::Ok, done(body)) },
         };
         self.screen.notes.insert(key.into(), note);
         let r = self.route(key);
         if self.answers.contains_key(&r.get) { vec![Call::Get { route: r.get }] } else { vec![] }
     }
+}
+
+/// What an action that worked says. Check now tells what it found.
+fn done(body: &Value) -> String {
+    let Some(ran) = body.get("ran").filter(|r| r.is_object()) else { return "Done.".into() };
+    if ran["busy"] == json!(true) { return "A check-in is already running.".into(); }
+    let titles: Vec<&str> = ran["needs"].as_array().into_iter().flatten().filter_map(|n| n["title"].as_str()).collect();
+    let mut s = if titles.is_empty() { "Checked. Nothing needs your attention.".to_string() } else { format!("Needs your attention: {}.", titles.join("; ")) };
+    if let Some(n) = ran["ownNote"].as_str().filter(|n| !n.is_empty()) { s.push_str(&format!(" {n}")); }
+    s
 }
 
 /// The first-run setup and what it needs from the brain.

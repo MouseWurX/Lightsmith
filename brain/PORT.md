@@ -17,7 +17,8 @@ and everything else still goes to Node. Off by default. Node leaves when every g
   keep the prompt prefix byte-identical to Node's so the server's cache works.
 - Thinking per step goes by Bob's Effort table of 14 Dec 2026 (src/agent/MAP.md, "The steps of a turn"). No thinking
   budgets.
-- Rust answers only while the home has no passcode lock and no people's profiles (`Brain::may_answer`).
+- With a Node brain behind bob-core, Rust answers only while the home has no passcode lock and no people's profiles
+  (`Brain::may_answer`). With none, the lock and the people are Rust's own: people.rs `door`, in front of every route.
 - Handlers never read the real computer in tests: homes live under `tests/homes/`, environment keys are passed in.
 - Raw bodies: `Call` carries the request's own bytes (`raw`) and Content-Type, `Reply::bytes` an answer that isn't
   JSON (its bytes, type and headers: send()'s cache-control and nosniff, or a writeHead of its own with
@@ -437,7 +438,7 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Jobs and the agent | /api/stop-after, /api/jobs/undo, /api/prompts, /api/checkins with runNow (the settings are ported, slice 10) | the desk's Stop after, undoing a finished job's files, the / menu's saved prompts, check-ins |
 | Memory and documents | /api/memory/forget, /api/memory/recall, /api/memory/text, /api/digest/now, /api/howtos/answer, /api/howtos/edit, /api/howtos/delete, /api/own-kit/delete, /api/own-kit/restore, /api/own-kit/purge, /api/refs, /api/refs/update, /api/refs/delete, /api/refs/upright | memory files and their vectors, the weekly digest, how-tos and Bob's own kit (with their shelf), attached files |
 | Harness switches | none: ported in group "harness" (harness_routes.rs, slice 10) | |
-| Settings and this computer | /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse (501 in Rust), /api/users/switch to another person (501), /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/home, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
+| Settings and this computer | /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/users/switch to another person (501), /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/home, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | Brains and engines | /api/models/download of an engine set up by its own installer or after its download, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* (catalog-find, catalog-added and own-models are ported in group "model-writes": catalog_pages.rs, own_models.rs) | those engines' installers, Hugging Face search, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
@@ -1832,3 +1833,14 @@ The harness now waits for that walk's model-scan.json before the first call, whi
 in our lab, as we have yet to test it over many runs.
 It came back once more since (the brains home's GET /api/models: Node gave no "llm" under one picture model's
 "located", which the recording has) and did not repeat in the next four runs.
+
+### People, backups and check-ins (Dec 22)
+
+Ported from profiles.js, user-email.js, backup.js, backup-apply.js and checkins.js: Switch user (chats, memory, keys and
+the email account follow the person), removing a person whose email password an earlier version kept in the owner's
+keys.json, making, reading and restoring a backup zip, the automatic backup, and check-ins on schedule and now. No 501
+is left in these groups. The zip, its list and its locked keys are Bob's formats: a backup made by Bob 4ac3ae6 restored
+in Lightsmith and one made by Lightsmith restored in Bob 4ac3ae6 (run by hand Dec 22). Meant differences: the file is
+named "Lightsmith backup ..." and only those are ever pruned, and the card's words are Lightsmith's (cases.json ignores
+them). Also ported: secret-box.js openBox's first time (`secret_box::make_box`), so a home that never ran Bob can save
+keys. "Forgot it?" (/unlock/*, /api/lock/reset, /api/spares, /api/lock/spare/*) is lock_reset.rs. Handoff: docs/handoffs/people-backups-checkins.md.

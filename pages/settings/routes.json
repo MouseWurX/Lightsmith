@@ -1579,6 +1579,23 @@
    },
    "note": "Partial updates: {enabled, wakeBrain, embedModel, addFolder, removeFolder, <kind>:{n, unit, mode}}."
   },
+  "action.checkinNow": {
+   "action": {
+    "post": "/api/checkins",
+    "body": {
+     "runNow": true
+    }
+   },
+   "note": "Answers the check-ins view plus ran: { needs, own, ownNote }."
+  },
+  "action.people": {
+   "skip": "opens the People panel (ui/src/people.rs)",
+   "note": "GET and POST /api/everyday/profiles; the switch is profilesOn in /api/settings."
+  },
+  "action.passcodeReset": {
+   "skip": "opens the Passcode reset panel (ui/src/lock_reset.rs)",
+   "note": "GET and POST /api/lock/reset and /api/spares."
+  },
   "action.backup": {
    "action": {
     "post": "/api/backup/save",

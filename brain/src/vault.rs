@@ -36,13 +36,22 @@ fn keys() -> &'static Mutex<HashMap<PathBuf, [u8; 32]>> {
     K.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// The folder this home's key belongs to: the data folder, or the folder of the person who is in (people.rs), whose
+/// key is their own.
 fn data_dir(cfg: &Value) -> PathBuf {
-    PathBuf::from(cfg.get("dataDir").and_then(Value::as_str).unwrap_or(""))
+    crate::people::own_dir_of(cfg)
 }
 
-/// vault.js vaultOn: Lock my chats and memory switched on with the passcode lock. A person's own profile
-/// (cfg.profileNow) is Node's memory; Lightsmith answers only without profiles, so the owner's lock counts.
+/// vault.js vaultOn: while a person is in, whether they have a passcode of their own; else the owner's lock.
 pub fn vault_on(cfg: &Value) -> bool {
+    if crate::js::truthy(cfg.get("profileNow")) {
+        return cfg.get("profileKeyed") == Some(&Value::Bool(true));
+    }
+    owner_vault_on(cfg)
+}
+
+/// Lock my chats and memory switched on with the passcode lock, whoever is in.
+pub fn owner_vault_on(cfg: &Value) -> bool {
     cfg.pointer("/lock/encrypt") == Some(&Value::Bool(true)) && cfg.pointer("/lock/enabled") == Some(&Value::Bool(true))
 }
 
@@ -85,6 +94,64 @@ pub fn set_key(cfg: &Value, key: Option<[u8; 32]>) {
 /// The key held for this home (lock-reset.js currentKey: a copy).
 pub fn key(cfg: &Value) -> Option<[u8; 32]> {
     keys().lock().unwrap().get(&data_dir(cfg)).copied()
+}
+
+// ---- a person's own folder (people.rs) ----
+
+/// Holds a person's key for their folder, or notes that their files are plain (None).
+pub fn hold(dir: &Path, key: Option<[u8; 32]>) {
+    let (mut k, mut o) = (keys().lock().unwrap(), on_homes().lock().unwrap());
+    match key {
+        Some(key) => {
+            k.insert(dir.to_path_buf(), key);
+            o.insert(dir.to_path_buf());
+        }
+        None => {
+            k.remove(dir);
+            o.remove(dir);
+        }
+    }
+}
+
+/// The key of this folder leaves memory. Whether its files are kept scrambled stays known, so nothing is written
+/// plain there meanwhile.
+pub fn forget_key(dir: &Path) {
+    keys().lock().unwrap().remove(dir);
+}
+
+/// Nothing about this folder is kept any more (its person left, or was removed).
+pub fn drop_home(dir: &Path) {
+    hold(dir, None);
+}
+
+/// A file of this folder, opened with the folder's own key. None when it isn't there or can't be opened.
+pub fn read_home(dir: &Path, file: &Path) -> Option<String> {
+    let key = keys().lock().unwrap().get(dir).copied();
+    unseal_with(&std::fs::read(file).ok()?, key.as_ref()).ok()
+}
+
+/// A file of this folder saved whole, scrambled with the folder's own key when `locked`.
+pub fn write_home(dir: &Path, locked: bool, file: &Path, text: &str) -> Result<(), WriteErr> {
+    let key = keys().lock().unwrap().get(dir).copied();
+    let bytes = match (locked, key) {
+        (false, _) => text.as_bytes().to_vec(),
+        (true, Some(k)) => seal_with(text, &k),
+        (true, None) => return Err(WriteErr::Locked),
+    };
+    save_bytes(file, &bytes).map_err(WriteErr::Io)
+}
+
+/// What saving::save_file writes for a file in a chats folder whose home is kept scrambled: every file there is one of
+/// vault.js vaultFiles (a chat, its older part, its summary, its pins). None for any other file.
+pub(crate) fn chats_bytes(file: &Path, text: &str) -> Option<Result<Vec<u8>, Locked>> {
+    let dir = file.parent()?;
+    if !dir.ends_with("sessions") || file.extension().is_none_or(|x| x != "json") {
+        return None;
+    }
+    if !on_homes().lock().unwrap().contains(dir.parent()?) && !std::fs::read(file).is_ok_and(|b| is_sealed(&b)) {
+        return None;
+    }
+    Some(bytes_keeping(file, text))
 }
 
 /// Random bytes from the operating system (crypto.randomBytes).

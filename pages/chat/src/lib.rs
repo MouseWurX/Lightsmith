@@ -390,7 +390,7 @@ impl ChatPage {
     }
 }
 
-fn agent() -> ureq::Agent { ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into() }
+fn agent() -> ureq::Agent { lightsmith_shell::lock::agent(Some(Duration::from_secs(5))) }
 
 /// POST /api/speak: the WAV, or the brain's reason there is none (no voice set up).
 fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
@@ -419,7 +419,7 @@ pub fn enc(s: &str) -> String {
 
 /// POST /api/refs?kind=chat&name=: the image's bytes, with Lightsmith's header. A time limit on connecting only.
 pub fn upload(b: &Brain, name: &str, bytes: &[u8]) -> Result<Value, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+    let agent: ureq::Agent = lightsmith_shell::lock::agent(Some(Duration::from_secs(5)));
     let mut r = agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
         .header("x-bob", "1")
         .header("content-type", "application/octet-stream")

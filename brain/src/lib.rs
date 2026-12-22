@@ -82,6 +82,7 @@ pub mod library_facts;
 pub mod lightwell;
 pub mod lightwell_sort;
 pub mod passage_quality;
+pub mod lock_reset;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -175,7 +176,10 @@ pub mod speed;
 pub mod voice;
 pub mod voice_run;
 pub mod voice_talk;
+pub mod backup;
+pub mod checkins;
 pub mod painter_run;
+pub mod people;
 pub mod runner;
 pub mod no_data_out;
 pub mod wave;
@@ -339,6 +343,10 @@ impl Reply {
     }
     /// The same answer with one more header, or one of send()'s own replaced (Node's `extra`, laid over them).
     pub fn header(mut self, name: &str, value: &str) -> Self {
+        // A JSON answer with a header of its own goes out as its bytes; `body` stays for whoever reads it here.
+        if self.raw.is_none() {
+            self.raw = Reply::bytes(self.status, "application/json", self.body.to_string().into_bytes()).raw;
+        }
         if let Some(r) = self.raw.as_mut() {
             let name = name.to_ascii_lowercase();
             match r.headers.iter_mut().find(|(k, _)| *k == name) {
@@ -511,6 +519,10 @@ impl Brain {
                     std::thread::sleep(std::time::Duration::from_secs(60));
                 }
             });
+            // checkins.js startCheckins: after 5 seconds, then once a minute.
+            checkins::start_timer(self);
+            // backup.js BackupKeeper: the automatic backup, two minutes after start, then once an hour.
+            backup::start_timer(self);
             desk
         })
     }
@@ -561,6 +573,7 @@ impl Brain {
     /// shop's start ("model-writes").
     pub fn start_groups(&self, groups: &[String]) {
         *self.groups.lock().unwrap() = groups.to_vec();
+        people::at_start(self);
         let on = |g: &str| groups.iter().any(|x| x == g);
         if on("routines-run") {
             routine_run::start(self);
@@ -602,10 +615,14 @@ impl Brain {
         config::load(&self.home, &self.machine)
     }
 
-    /// Whether Rust may answer now. While a passcode lock or people's profiles are set up, Node's door (its lock
-    /// page, 401s, and each person's own chats) decides, so every request goes to Node. Read fresh each time, since
-    /// Node may change either. settings.json wins over config.json, as mergeSettings does.
+    /// Whether Rust may answer now. With no Node behind bob-core the lock and the people are this brain's own
+    /// (people.rs `door`), so it always may. With one, while a passcode lock or people's profiles are set up, Node's
+    /// door (its lock page, 401s, and each person's own chats) decides, so every request goes to Node. Read fresh each
+    /// time, since Node may change either. settings.json wins over config.json, as mergeSettings does.
     pub fn may_answer(&self) -> bool {
+        if people::owns_the_door(self) {
+            return true;
+        }
         let cfg = self.cfg();
         let pick = |k: &str| cfg.get(k).cloned().unwrap_or_default();
         let lock = pick("lock");
@@ -621,7 +638,7 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
 /// one at a time.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files"].iter().any(|p| path.starts_with(p))
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files", "/api/spares", "/api/lock/", "/api/email-account"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.
@@ -996,6 +1013,14 @@ pub const ROUTES: &[Route] = &[
     Route { group: "safety-writes", method: "POST", path: "/api/quarantine/*", handle: safety_routes::quarantine_other },
     Route { group: "safety-writes", method: "POST", path: "/api/lock", handle: safety_routes::post_lock },
     Route { group: "safety-writes", method: "POST", path: "/api/lock/now", handle: safety_routes::post_lock_now },
+    // Ways back in after a forgotten passcode (lock_reset.rs). The spare/ ones are for the owner's other devices.
+    Route { group: "safety", method: "GET", path: "/api/lock/reset", handle: lock_reset::get_reset },
+    Route { group: "safety", method: "GET", path: "/api/spares", handle: lock_reset::get_spares },
+    Route { group: "safety", method: "GET", path: "/api/lock/spare/asking", handle: lock_reset::get_spare_asking },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/reset", handle: lock_reset::post_reset },
+    Route { group: "safety-writes", method: "POST", path: "/api/spares", handle: lock_reset::post_spares },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/pickup", handle: lock_reset::post_spare_pickup },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/give", handle: lock_reset::post_spare_give },
     Route { group: "safety-writes", method: "GET", path: "/api/secrets", handle: safety_routes::get_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/secrets", handle: safety_routes::post_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/private-web", handle: safety_routes::post_private_web },
@@ -1049,13 +1074,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "everyday-writes", method: "POST", path: "/api/everyday/profiles", handle: computer_routes::post_profiles },
     Route { group: "everyday-writes", method: "POST", path: "/api/users/switch", handle: computer_routes::post_switch },
     Route { group: "everyday-writes", method: "POST", path: "/api/checkins", handle: computer_routes::post_checkins },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: computer_routes::post_backup },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: computer_routes::post_backup_restart },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: computer_routes::post_backup_other },
-    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: computer_routes::post_backup_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup", handle: backup::post_backup },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restart", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/browse", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/save", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/pick", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/now", handle: backup::post_other },
+    Route { group: "backup-writes", method: "POST", path: "/api/backup/restore", handle: backup::post_other },
     // Files Bob mentions and makes (files.rs): files only (can switch on now). The routes that send a file's own bytes
     // wait for raw bodies in Call and Reply.
     Route { group: "files", method: "POST", path: "/api/file/info", handle: files::post_file_info },
@@ -1073,7 +1098,7 @@ pub const ROUTES: &[Route] = &[
     // The app's own reads (app.rs): the update's last state is a file (can switch on now); the window's activity is
     // Node's memory (cut-over: Rust answers and keeps nothing).
     Route { group: "app", method: "GET", path: "/api/update/status", handle: app::get_update_status },
-    Route { group: "app", method: "GET", path: "/api/backup", handle: app::get_backup },
+    Route { group: "app", method: "GET", path: "/api/backup", handle: backup::get_backup },
     Route { group: "app-live", method: "POST", path: "/api/activity", handle: app::post_activity },
     // The app shell (shell/): the window, opening things, saving as, the help bundle, updates and removal. Group
     // "shell": the window's line is attached by the program that runs the brain for Lightsmith's window (bob-core at

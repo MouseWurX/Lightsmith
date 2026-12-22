@@ -289,6 +289,8 @@ impl Link for EngineLink {
 #[derive(Clone, Default)]
 pub struct Bus {
     subs: Arc<Mutex<Vec<Sender<Value>>>>,
+    /// The open windows' listeners, kept apart so they can be ended when someone else signs in.
+    windows: Arc<Mutex<Vec<Sender<Value>>>>,
     /// OK cards not answered yet (brain.js waitingCards): a window that opens later gets them (1.5.206).
     cards: Arc<Mutex<Vec<Value>>>,
     /// Jobs done here for other Mesh devices: each hears its own job's events.
@@ -308,11 +310,21 @@ impl Bus {
             _ => {}
         }
         self.subs.lock().unwrap().retain(|s| s.send(ev.clone()).is_ok());
+        self.windows.lock().unwrap().retain(|s| s.send(ev.clone()).is_ok());
         self.guests.watch(&ev);
+    }
+    /// A window's events: they end when `end_windows` is called.
+    fn subscribe_window(&self) -> Receiver<Value> {
+        let (tx, rx) = mpsc::channel();
+        self.windows.lock().unwrap().push(tx);
+        rx
+    }
+    fn end_windows(&self) {
+        self.windows.lock().unwrap().clear();
     }
     /// How many windows are listening.
     pub fn listeners(&self) -> usize {
-        self.subs.lock().unwrap().len()
+        self.subs.lock().unwrap().len() + self.windows.lock().unwrap().len()
     }
 }
 
@@ -716,7 +728,8 @@ impl Job {
             kind: s("kind"),
             title: hs("title"),
             folder: hs("folder"),
-            who: hs("profile"),
+            // Earlier versions kept the owner's name here; only a person's id counts.
+            who: Some(hs("profile")).filter(|w| crate::people::is_person_id(w)).unwrap_or_default(),
             steps: j.get("steps").and_then(Value::as_array).cloned().unwrap_or_default(),
             paused_from: j.get("pausedFrom").and_then(Value::as_str).map(str::to_string),
             paused_at: n("pausedAt"),
@@ -1347,7 +1360,7 @@ impl Desk {
 
     /// GET /api/events (server.js): Bob's state first, then the OK cards still waiting (marked replay), then the events.
     pub fn events(&self) -> (Vec<Value>, Receiver<Value>) {
-        let rx = self.inner.bus.subscribe();
+        let rx = self.inner.bus.subscribe_window();
         let mut first = vec![{
             let mut ev = json!({ "type": "status" });
             for (k, v) in self.inner.status.lock().unwrap().as_object().cloned().unwrap_or_default() {
@@ -1473,7 +1486,7 @@ impl Desk {
         .take(4)
         .map(Value::from)
         .collect();
-        let job = Job { id: id.clone(), session, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
+        let job = Job { id: id.clone(), session, kind: guess_kind(&text, !refs.is_empty()).into(), refs, text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: js::string_or_empty(cfg.get("profileNow")), ..Job::default() };
         // The chat page's Rented GPU switch: this message runs on the rental in its slot, after its card.
         let mut job = job;
         if body.get("rent") == Some(&Value::Bool(true)) {
@@ -1867,8 +1880,7 @@ impl Desk {
 
     /// brain-queue.js jobsView. The settings are read only when a job waits (the Gaming wait tag).
     fn rows(&self, st: &State) -> Vec<Value> {
-        let cfg = if st.queue.iter().any(Job::waiting) { (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null) } else { Value::Null };
-        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(|j| j.view(&cfg)).collect();
+        let mut jobs = self.job_views(st);
         jobs.extend(self.beside().map(|b| b.view()).unwrap_or_default());
         jobs
     }
@@ -2196,7 +2208,7 @@ impl Desk {
                 let mut gave_up = false;
                 let mut pick = None;
                 for (i, j) in st.queue.iter_mut().enumerate() {
-                    if !j.waiting() || j.drop_after || j.held_away(now) {
+                    if !j.waiting() || j.drop_after || j.held_away(now) || !self.is_theirs(j) {
                         continue;
                     }
                     // 1.5.38: waits for the download it needs.
@@ -2341,7 +2353,63 @@ impl Desk {
 
     fn file_of(&self, session: &str) -> PathBuf {
         let clean: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-        self.inner.setup.sessions.join(format!("{clean}.json"))
+        self.sessions_now().join(format!("{clean}.json"))
+    }
+
+    /// The chats of whoever is in (people.rs): the owner's, or a person's own. queue.json stays beside the owner's.
+    fn sessions_now(&self) -> PathBuf {
+        match self.data_dir() {
+            Some(d) if crate::people::current(d).is_some() => crate::people::sessions_dir(d),
+            _ => self.inner.setup.sessions.clone(),
+        }
+    }
+
+    fn data_dir(&self) -> Option<&Path> {
+        self.inner.setup.sessions.parent()
+    }
+
+    /// job-home.js homeOpen: the person who sent this job is in now. A job from before jobs kept that belongs to
+    /// whoever is in.
+    fn is_theirs(&self, j: &Job) -> bool {
+        j.no_home || self.data_dir().is_none_or(|d| crate::people::now_id(d) == j.who)
+    }
+
+    /// The jobs as Tasks shows them: only those of whoever is in.
+    fn job_views(&self, st: &State) -> Vec<Value> {
+        let cfg = if st.queue.iter().any(Job::waiting) { (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null) } else { Value::Null };
+        st.queue.iter().filter(|j| !j.drop_after && self.is_theirs(j)).map(|j| j.view(&cfg)).collect()
+    }
+
+    /// The jobs of whoever is in, as Tasks shows them, without the rows beside them (checkins.rs reads them).
+    pub fn tasks(&self) -> Vec<Value> {
+        self.job_views(&self.inner.st.lock().unwrap())
+    }
+
+    /// How many OK cards wait for an answer.
+    pub fn cards_waiting(&self) -> usize {
+        self.inner.bus.cards.lock().unwrap().len()
+    }
+
+    /// Someone else is in now (people.rs): what the desk kept about the chats of the one before is dropped, every
+    /// window's events end (each opens them again), and jobs that waited for this person may start.
+    pub fn person_changed(&self) {
+        self.inner.sticky.lock().unwrap().clear();
+        self.inner.steady.lock().unwrap().clear();
+        self.inner.mem_project.lock().unwrap().clear();
+        self.inner.today_ok.lock().unwrap().clear();
+        self.inner.offers.lock().unwrap().clear();
+        self.inner.bus.cards.lock().unwrap().clear();
+        self.inner.notes_project.lock().unwrap().clear();
+        if let Some(d) = self.data_dir() {
+            super::meaning::forget_person(d);
+        }
+        self.end_windows();
+        self.kick();
+    }
+
+    /// Every window's events stream ends (server.js: for (const c of clients) c.end()).
+    pub fn end_windows(&self) {
+        self.inner.bus.end_windows();
     }
 
     /// brain-turns.js startTurn and run, for one job.
@@ -2745,7 +2813,7 @@ impl Desk {
             chats::stamp(msgs, (self.inner.setup.now)(), new_msg_id);
             return self.keep_guest_chat(session, msgs);
         }
-        chats::save_turn(file, &self.inner.setup.sessions, session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
+        chats::save_turn(file, &self.sessions_now(), session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
     }
 }
 

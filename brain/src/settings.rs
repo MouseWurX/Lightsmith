@@ -277,7 +277,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("tourSeen", s(get(cfg, "tourSeen").and_then(Value::as_str).unwrap_or("")));
     put("trayDot", on("trayDot"));
     put("focusNow", json!({ "on": false }));
-    put("profiles", profiles_view(cfg));
+    put("profiles", crate::people::view(cfg));
     for k in ["memorySources", "memoryExpiry", "memoryWhere", "docFresh", "docPlaces"] {
         put(k, on(k));
     }
@@ -456,10 +456,7 @@ fn workshop_view(cfg: &Value) -> Value {
 /// server.js memoryBanksView with recall.js banks: the general bank and one per project, with their line counts.
 fn memory_banks_view(cfg: &Value) -> Value {
     let file = dir_of(cfg, "memoryFile");
-    let text = match std::fs::read(&file) {
-        Ok(bytes) if !bytes.starts_with(b"BOBVAULT1\n") => String::from_utf8_lossy(&bytes).into_owned(),
-        _ => String::new(),
-    };
+    let text = crate::vault::read_text(cfg, &file).ok().flatten().unwrap_or_default();
     let mut banks: Vec<(String, u64)> = vec![(String::new(), 0)];
     if let Some(p) = get(cfg, "projects").and_then(Value::as_object) {
         for k in p.keys() {
@@ -1258,39 +1255,6 @@ fn lock_view(cfg: &Value) -> Value {
         "idleMinutes": if idle.is_finite() && idle > 0.0 { num(idle.min(1440.0)) } else { json!(0) },
         "encrypt": is_true(lock.and_then(|l| get(l, "encrypt"))) && enabled,
         "open": false,
-        "minLength": 4
-    })
-}
-
-/// profiles.js Profiles.view, with the owner in.
-fn profiles_view(cfg: &Value) -> Value {
-    let lock = get(cfg, "lock");
-    let lock_on = is_true(lock.and_then(|l| get(l, "enabled"))) && truthy(lock.and_then(|l| get(l, "wrapped")));
-    let list: Vec<Value> = at(cfg, &["profiles", "list"])
-        .and_then(Value::as_array)
-        .map(|l| {
-            l.iter()
-                .filter(|p| {
-                    let id = js::string_or_empty(get(p, "id"));
-                    truthy(Some(p)) && id.len() == 12 && id.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) && get(p, "name").and_then(Value::as_str).is_some_and(|n| !n.is_empty())
-                })
-                .map(|p| json!({ "id": p["id"], "name": p["name"], "passcode": truthy(get(p, "wrapped")) && truthy(get(p, "salt")) }))
-                .collect()
-        })
-        .unwrap_or_default();
-    let owner = js::slice(&js::string_or_empty(Some(or(get(cfg, "userName"), &s("")))), 30);
-    json!({
-        "on": is_true(get(cfg, "profilesOn")),
-        "ownerName": if owner.is_empty() { "Owner".to_string() } else { owner },
-        "lockOn": lock_on,
-        "ownerLocked": lock_on && is_true(lock.and_then(|l| get(l, "encrypt"))),
-        "list": list,
-        "current": "main",
-        "currentPasscode": false,
-        "currentCodeAsked": false,
-        "currentName": "",
-        "guest": false,
-        "max": 8,
         "minLength": 4
     })
 }

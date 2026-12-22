@@ -3,8 +3,7 @@
 // privateWebView) and /api/trace-log (trace-log-routes.js traceLogView). The fixed lists come from Bob's source through
 // brain/tools/rest-tables.mjs.
 //
-// Rust answers only while no passcode lock is on (Brain::may_answer), so the lock reads give Node's answer for a lock
-// that is off.
+// A window that is locked out never reaches these: people.rs `door` answers it first.
 
 use crate::js::{self, get, is_true};
 use crate::{Brain, Call, Reply};
@@ -35,20 +34,14 @@ fn idle_minutes(cfg: &Value) -> Value {
     }
 }
 
-/// vault.js vaultOn. cfg.profileNow (a person's profile open) is Node's memory, and Rust answers only without
-/// profiles, so it is the owner's lock that counts.
-fn vault_on(cfg: &Value) -> bool {
-    is_true(js::at(cfg, &["lock", "encrypt"])) && is_true(js::at(cfg, &["lock", "enabled"]))
-}
-
-/// GET /api/lock/state. Node answers it before its door; with the lock on, Rust never answers (Node's lock page does).
+/// GET /api/lock/state, from a window that is in. people.rs `door` answers one that is locked out.
 pub fn get_lock_state(b: &Brain, c: &Call) -> Reply {
     let cfg = b.cfg();
     Reply::ok(json!({ "enabled": c.local && lock_on(&cfg), "locked": false }))
 }
 
-/// GET /api/lock: lockView(cfg, winLock). open (the vault key held after the passcode is typed) and here (how many
-/// windows hold a token) are Node's memory; with the lock off they are false and 0.
+/// GET /api/lock: lockView(cfg, winLock). open: the vault key is held (the passcode was typed); here: how many windows
+/// are in.
 pub fn get_lock(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here("The passcode lock can only be changed on this replicant matrix itself.");
@@ -58,10 +51,10 @@ pub fn get_lock(b: &Brain, c: &Call) -> Reply {
         "enabled": lock_on(&cfg),
         "passcodeSet": js::truthy(js::at(&cfg, &["lock", "wrapped"])),
         "idleMinutes": idle_minutes(&cfg),
-        "encrypt": vault_on(&cfg),
-        "open": false,
+        "encrypt": crate::vault::vault_on(&cfg),
+        "open": crate::vault::has_key(&cfg),
         "minLength": tables()["lockMinLen"],
-        "here": 0,
+        "here": crate::safety_routes::with_door(b, |d| d.windows()),
     }))
 }
 

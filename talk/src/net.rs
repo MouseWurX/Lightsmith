@@ -17,7 +17,7 @@ impl Bob {
     // A time limit on connecting only, never on the whole request: a slow answer from a healthy brain is not a lost
     // one (a whole-request limit made healthy servers look lost). The event stream has none at all.
     fn agent(connect: Option<Duration>) -> ureq::Agent {
-        ureq::Agent::config_builder().timeout_connect(connect).http_status_as_error(false).build().into()
+        crate::lock::agent(connect)
     }
 
     // Every POST carries Bob's own header and JSON, as his page's do (the brain refuses others).
@@ -49,6 +49,7 @@ impl Bob {
     pub fn listen_at(self, path: &str, tx: Sender<Value>, wake: impl Fn() + Send + 'static) {
         let path = path.to_string();
         std::thread::spawn(move || loop {
+            let (began, mut ended) = (std::time::Instant::now(), false);
             let res = Self::agent(None).get(&format!("{}{}", self.base, path)).call();
             match res {
                 Ok(mut r) if r.status().is_success() => {
@@ -64,8 +65,15 @@ impl Bob {
                             wake();
                         }
                     }
+                    ended = true;
                 }
                 _ => {}
+            }
+            // The brain ends the stream when someone else signs in or the passcode lock closes: ask again at once. Only
+            // a brain that then doesn't answer is lost.
+            if ended && began.elapsed() > Duration::from_secs(1) {
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
             }
             if tx.send(serde_json::json!({ "type": "quick-lost" })).is_err() { return; }
             wake();

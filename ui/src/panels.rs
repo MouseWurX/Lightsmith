@@ -19,6 +19,7 @@ pub(crate) fn post(what: &str, route: &str, body: Value) -> Request { Request { 
 pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
     match r {
         Err(e) => Some(e.clone()),
+        Ok((200, b)) if b.get("cancelled") == Some(&json!(true)) => None,
         Ok((st, b)) if *st >= 400 || b.get("ok") == Some(&json!(false)) => {
             let problems: Vec<&str> = b["problems"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             Some(b["error"].as_str().or(b["why"].as_str()).map(str::to_string).or_else(|| (!problems.is_empty()).then(|| problems.join(" "))).unwrap_or_else(|| format!("the brain answered {}", st)))
@@ -188,6 +189,7 @@ impl Backup {
                 None => {
                     let keys = body["keys"].as_u64().unwrap_or(0);
                     self.save_note = (Status::Ok, format!("Saved {} ({} files{}).", file_name(&st(&body, "file")), st(&body, "files"), if keys > 0 { format!(", {} keys locked", keys) } else { String::new() }));
+                    if body["lockedChats"] == json!(true) { self.save_note = (Status::Warn, format!("{} Encrypted chats and memory stay encrypted in it: they open only on this computer, with your passcode. To move them, turn off Encrypt chats and memory first, then back up.", self.save_note.1)); }
                     self.pass.clear(); self.pass2.clear();
                 }
             },
@@ -993,6 +995,8 @@ mod tests {
         let mut b = Backup::open();
         b.out.clear();
         b.answer("view", Ok((200, json!({ "parts": [] }))));
+        b.answer("pick", Ok((200, json!({ "ok": false, "cancelled": true }))));
+        assert!(b.pick.is_none() && b.restore_note.1.is_empty(), "cancelling the picker isn't an error");
         b.answer("pick", Ok((200, json!({ "file": "/x/b.zip", "parts": ["chats", "notes"], "counts": { "chats": 4, "notes": 1 }, "keys": true }))));
         b.rparts.retain(|p| p == "chats");
         b.rkeys = true;

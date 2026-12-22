@@ -1248,6 +1248,14 @@ impl Conversation {
                 self.push(Kind::Note, &line, "");
                 return true;
             }
+            // A check-in that found something: what needs you, in the open chat.
+            "checkin" => {
+                let items: Vec<String> = ev.get("items").and_then(|i| i.as_array()).into_iter().flatten()
+                    .map(|i| if s(i, "detail").is_empty() { s(i, "title").to_string() } else { format!("{}: {}", s(i, "title"), s(i, "detail")) }).collect();
+                if items.is_empty() { return false; }
+                self.push(Kind::Note, &format!("Check-in: {} need{} your attention. {}", if items.len() == 1 { "1 item".into() } else { format!("{} items", items.len()) }, if items.len() == 1 { "s" } else { "" }, items.join(" ")), "");
+                return true;
+            }
             // Jobs, the time limit: the bar along the bottom while the job runs.
             "job-clock" if self.mine(ev) => {
                 let at = |k: &str| ev.get(k).and_then(|x| x.as_u64());

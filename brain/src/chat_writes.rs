@@ -355,7 +355,7 @@ pub fn redo(b: &Brain, c: &Call) -> Reply {
 // ---- POST /api/chat/clear and fading (fade-chat.js) ----------------------------------------------------------------
 
 fn cleared_file(b: &Brain) -> PathBuf {
-    b.home.data_dir.join("sessions-cleared.json")
+    crate::people::own_dir(&b.home.data_dir).join("sessions-cleared.json")
 }
 
 fn read_cleared(b: &Brain) -> Map<String, Value> {
@@ -513,7 +513,7 @@ pub fn sweep_chat(b: &Brain, cfg: &Value, id: &str, at_now: f64) -> usize {
 pub fn sweep_all(b: &Brain, at_now: f64) -> usize {
     let cfg = b.cfg();
     let (on, _, delete) = fade_of(&cfg);
-    if !on || !delete || !b.may_answer() {
+    if !on || !delete || crate::js::truthy(cfg.get("profileNow")) || !b.may_answer() {
         return 0;
     }
     let mut n = 0;
@@ -537,7 +537,7 @@ fn write_pins(b: &Brain, id: &str, list: &[Value]) {
         let _ = std::fs::remove_file(f);
         return;
     }
-    write_through_tmp(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
+    let _ = crate::saving::save_file(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
 }
 
 pub fn pins(b: &Brain, c: &Call) -> Reply {
@@ -592,7 +592,7 @@ pub fn pins(b: &Brain, c: &Call) -> Reply {
 // ---- Topics (topics.js) and POST /api/pin (housekeeping.js) --------------------------------------------------------
 
 fn topics_file(b: &Brain) -> PathBuf {
-    b.home.data_dir.join("topics.json")
+    crate::people::own_dir(&b.home.data_dir).join("topics.json")
 }
 
 /// topics.js load: { topics, cursors } (anything else in the file is not kept when it is saved again).

@@ -6,7 +6,7 @@
 //! secret_box.rs). Settings reads it through GET /api/everyday/spending (everyday.rs). A computer with no locked box
 //! can't save a line: Lightsmith never makes a box (secret_box.rs open_box), so the tool says the sheet wasn't saved.
 
-use super::{unsupported, Built, Env};
+use super::{Built, Env};
 use crate::js;
 use crate::secret_box::LockedBox;
 use serde_json::{json, Map, Value};
@@ -22,7 +22,34 @@ const NOT_OPEN: &str = "The encrypted store isn't open, so the sheet wasn't save
 const WRONG_KEY: &str = "The spending sheet is locked with a key this Bob doesn't have.";
 
 fn sheet_file(env: &Env) -> PathBuf {
-    PathBuf::from(js::string_or_empty(env.cfg.get("dataDir"))).join("spending.json")
+    crate::people::own_dir_of(&env.cfg).join("spending.json")
+}
+
+/// The sheet of the person who is in (people.rs): { format, rows } in their own folder, locked with their own key when
+/// they have a passcode. None while the owner is in, whose sheet is sealed with the locked box.
+pub(crate) fn person_rows(cfg: &Value) -> Option<Result<Vec<Value>, String>> {
+    if !js::truthy(cfg.get("profileDir")) {
+        return None;
+    }
+    let file = crate::people::own_dir_of(cfg).join("spending.json");
+    Some(match crate::vault::read_text(cfg, &file) {
+        Err(e) => Err(e.to_string()),
+        Ok(None) => Ok(vec![]),
+        Ok(Some(t)) => match serde_json::from_str::<Value>(&t).map(|v| v.get("rows").cloned()) {
+            Ok(Some(Value::Array(a))) => Ok(a),
+            Ok(None) => Ok(vec![]),
+            _ => Err("The spending sheet can't be read (its lines aren't a list).".into()),
+        },
+    })
+}
+
+/// Saves that sheet, the newest MAX_ROWS lines. None while the owner is in.
+pub(crate) fn save_person_rows(cfg: &Value, rows: &[Value]) -> Option<Result<(), String>> {
+    if !js::truthy(cfg.get("profileDir")) {
+        return None;
+    }
+    let v = json!({ "format": 1, "rows": rows.iter().take(MAX_ROWS).collect::<Vec<_>>() });
+    Some(crate::vault::write_text(cfg, &crate::people::own_dir_of(cfg).join("spending.json"), &v.to_string()).map_err(|e| e.to_string()))
 }
 
 /// receipts.js clip: control characters as spaces, runs of space as one, trimmed, at most n characters.
@@ -72,6 +99,9 @@ pub fn clean_row(r: &Value, now: f64, new_id: impl FnOnce() -> String) -> Option
 /// receipts.js loadSheet: the lines, newest date first. A missing sheet is empty; one that can't be opened is an error
 /// (never read as empty, so it is never written over).
 pub fn load(env: &Env, bx: &LockedBox) -> Result<Vec<Value>, String> {
+    if let Some(r) = person_rows(&env.cfg) {
+        return r;
+    }
     let file = sheet_file(env);
     if !file.exists() {
         return Ok(vec![]);
@@ -93,6 +123,9 @@ pub fn load(env: &Env, bx: &LockedBox) -> Result<Vec<Value>, String> {
 
 /// receipts.js saveSheet: sealed with the locked box, written to a side file and moved into place.
 pub fn save(env: &Env, bx: &LockedBox, rows: &[Value]) -> Result<(), String> {
+    if let Some(r) = save_person_rows(&env.cfg, rows) {
+        return r;
+    }
     if !bx.ready() {
         return Err(NOT_OPEN.into());
     }
@@ -148,9 +181,6 @@ fn money(v: Option<&Value>) -> String {
 pub fn run(env: &Env, args: &Value, now: f64, bx: &LockedBox) -> Built<Result<String, String>> {
     if env.cfg.get("receipts") != Some(&Value::Bool(true)) {
         return Ok(Ok(OFF.into()));
-    }
-    if js::truthy(env.cfg.get("profileDir")) {
-        return unsupported("the spending sheet of a profile");
     }
     let action = js::string_or_empty(args.get("action"));
     if action == "add" {

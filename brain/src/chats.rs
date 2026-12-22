@@ -26,7 +26,7 @@ pub const LOCKED: &str = "Bob is locked: type the passcode to open your chats an
 pub struct Locked;
 
 pub fn session_dir(b: &Brain) -> PathBuf {
-    b.home.data_dir.join("sessions")
+    crate::people::sessions_dir(&b.home.data_dir)
 }
 
 /// chats.js safeId: letters, digits and dashes, at most 80.
@@ -62,12 +62,13 @@ pub fn read_vault_json(p: &Path) -> Result<Option<Value>, Locked> {
 
 /// JSON.parse(fs.readFileSync(f, 'utf8')): no byte-order mark dropped (a file starting with one doesn't parse).
 pub fn read_plain_json(p: &Path) -> Option<Value> {
-    serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()
+    serde_json::from_str(&read_vault_text(p).ok()??).ok()
 }
 
 /// The same with a leading byte-order mark dropped first (the files Node reads with .replace(/^﻿/, '')).
 pub fn read_json_bom(p: &Path) -> Option<Value> {
-    crate::home::read_json(p)
+    let t = read_vault_text(p).ok()??;
+    serde_json::from_str(t.strip_prefix('\u{feff}').unwrap_or(&t)).ok()
 }
 
 pub(crate) fn list_of(v: Option<Value>) -> Vec<Value> {
@@ -243,12 +244,12 @@ pub fn chats(b: &Brain) -> Result<Vec<Value>, Locked> {
 
 /// Housekeeper.summaries(): chats tidied away, newest first (inn/bob/chat-summaries.json).
 pub fn summaries(b: &Brain) -> Vec<Value> {
-    list_of(read_plain_json(&b.home.data_dir.join("chat-summaries.json")))
+    list_of(read_plain_json(&crate::people::own_dir(&b.home.data_dir).join("chat-summaries.json")))
 }
 
 /// Topics.load().topics (inn/bob/topics.json).
 fn load_topics(b: &Brain) -> Vec<Value> {
-    let d = read_plain_json(&b.home.data_dir.join("topics.json"));
+    let d = read_plain_json(&crate::people::own_dir(&b.home.data_dir).join("topics.json"));
     list_of(d.and_then(|d| get(&d, "topics").cloned()))
 }
 
@@ -430,9 +431,12 @@ pub fn search(b: &Brain, q: &str) -> Result<Vec<Value>, Reply> {
             }));
         }
     }
+    // The owner's pictures and notes are theirs: a person who is in finds their own chats and memory only.
+    let cfg = b.cfg();
+    let theirs = js::truthy(cfg.get("profileNow"));
     // Bob's own pictures folder (inn/painter). A file that won't stat ends the walk, as Node's one try does.
     let own = b.home.inn_dir.join("painter");
-    if let Ok(rd) = std::fs::read_dir(&own) {
+    if let Some(rd) = (!theirs).then(|| std::fs::read_dir(&own).ok()).flatten() {
         let mut names: Vec<String> = rd.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
         names.sort();
         for f in names {
@@ -449,7 +453,8 @@ pub fn search(b: &Brain, q: &str) -> Result<Vec<Value>, Reply> {
         ("board", inn.join("notice-board.md"), "Notice board"),
         ("quick", inn.join("quick-notes.md"), "Quick notes"),
     ];
-    for (kind, f, label) in notes {
+    let mine = [("memory", PathBuf::from(js::string_or_empty(cfg.get("memoryFile"))), "Bob's memory")];
+    for (kind, f, label) in if theirs { mine.to_vec() } else { notes.to_vec() } {
         let Ok(Some(text)) = read_vault_text(&f) else { continue };
         for line in text.split('\n') {
             if !js::trim(line).is_empty() && !(kind == "quick" && !line.starts_with("- ")) && hits(line, &ts) {

@@ -112,6 +112,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".
 - [routines-n8n.md](docs/handoffs/routines-n8n.md): n8n import, every routine step and start, Ollama steps and Watch web pages in the Rust brain.
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
+- [people-backups-checkins.md](docs/handoffs/people-backups-checkins.md): Switch user, the lock screen, backups and check-ins in the Rust brain.
 - [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
 
 ## Where things live
@@ -183,7 +184,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 
 | Path | What it is |
 |---|---|
-| `brain/src/lib.rs`, `app.rs` | The `Brain`, the route dispatch, `may_answer`. |
+| `brain/src/lib.rs`, `app.rs` | The `Brain`, the route dispatch, `may_answer` (always, with no Node behind). |
 | `brain/src/home.rs`, `config.rs`, `settings*.rs` | Bob's home folder in place; config and settings, read and written. |
 | `brain/src/agent/` | The agent loop, tools, Effort workflows, the live queue (`live.rs`); see its MAP.md. |
 | `brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
@@ -219,6 +220,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
+| `brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `core/src/routes.rs` (`lock_door`, `unlock`), `talk/src/lock.rs`, `ui/src/people.rs`, `ui/src/lock_reset.rs`, `app/src/door.rs`, `quick/src/main.rs`, `term/src/main.rs`, `term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

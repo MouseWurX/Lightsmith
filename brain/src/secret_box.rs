@@ -15,8 +15,7 @@
 //
 // The passcode lock's key (lock.js, vault.js) is here too: the data key that "Lock my chats and memory" scrambles
 // chats and memory with is kept in config.json wrapped by scrypt(passcode). `unwrap_key` opens it from a typed
-// passcode and `unseal` opens a scrambled file with it. Rust doesn't answer while the passcode lock is on
-// (`Brain::may_answer`), so nothing calls them yet; they are ready for the lock's routes at the cut-over.
+// passcode and `unseal` opens a scrambled file with it (safety_routes.rs, people.rs).
 
 use crate::crypto::{base64_decode, gcm_open, gcm_seal, hex_decode, scrypt};
 use crate::outside::Outside;
@@ -230,7 +229,7 @@ fn keepers_for(m: &Machine) -> &'static [&'static str] {
     }
 }
 
-/// secret-box.js openBox for a Bob whose box exists (Lightsmith never makes one): the key from the keeper that
+/// secret-box.js openBox for a home whose box exists: the key from the keeper that
 /// secret-box.json names, or a stuck box when that keeper isn't here or hands nothing back.
 pub fn open_box(data_dir: &Path, m: &Machine, out: &dyn Outside) -> LockedBox {
     let saved = std::fs::read(data_dir.join("secret-box.json")).ok().and_then(|b| {
@@ -267,6 +266,13 @@ impl BoxCache {
         *g = Some((now, b.clone()));
         b
     }
+
+    /// An open box for a test, without this computer's key keeper.
+    #[cfg(test)]
+    pub fn put(&self, data_dir: &Path, b: LockedBox) {
+        let now = std::fs::read(data_dir.join("secret-box.json")).unwrap_or_default();
+        *self.0.lock().unwrap() = Some((now, std::sync::Arc::new(b)));
+    }
 }
 
 // ---------------------------------------------------------------- keys saved in Settings (keys.json)
@@ -276,13 +282,27 @@ pub fn key_name_ok(k: &str) -> bool {
     (3..=64).contains(&k.len()) && k.starts_with(|c: char| c.is_ascii_uppercase()) && k.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
 }
 
-/// secret-box.js loadKeys: keys.json as an object (a byte-order mark dropped), or empty.
+/// secret-box.js loadKeys: keys.json as an object (a byte-order mark dropped), or empty. While a person other than the
+/// owner is in (people.rs), it is their own keys.json.
 pub fn load_keys(data_dir: &Path) -> Map<String, Value> {
+    match crate::people::current(data_dir) {
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    }
+}
+
+/// The owner's keys, whoever is in.
+fn owner_keys(data_dir: &Path) -> Map<String, Value> {
     let t = std::fs::read(data_dir.join("keys.json")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     match serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(&t)) {
         Ok(Value::Object(o)) => o,
         _ => Map::new(),
     }
+}
+
+/// secret-box.js forUser: the person whose key store holds this name now, or None for the owner's.
+fn holder(data_dir: &Path, name: &str) -> Option<crate::people::Who> {
+    crate::people::current(data_dir).filter(|_| !crate::people::OWNER_KEYS.contains(&name))
 }
 
 /// secret-box.js keyNames: the names saved, sorted.
@@ -292,12 +312,44 @@ pub fn key_names(data_dir: &Path) -> Vec<String> {
     v
 }
 
-/// secret-box.js savedKey: a key saved in Settings, opened ("" when it isn't there or the box can't open it).
+/// secret-box.js savedKey: a key saved in Settings, opened ("" when it isn't there or the box can't open it). While a
+/// person is in, only their own; BOB_EMAIL_PASSWORD is then the app password of their own account.
 pub fn saved_key(data_dir: &Path, b: &LockedBox, name: &str) -> String {
-    match load_keys(data_dir).get(name) {
+    let keys = match holder(data_dir, name) {
+        Some(w) if name == "BOB_EMAIL_PASSWORD" => return crate::people::email_password_of(&w, b),
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    };
+    match keys.get(name) {
         Some(Value::String(v)) => b.open(v),
         _ => String::new(),
     }
+}
+
+/// The owner's key by this name, whoever is signed in: from the environment, then the ones saved in Settings.
+pub(crate) fn owner_key(data_dir: &Path, m: &Machine, b: &LockedBox, name: &str) -> String {
+    if let Some(v) = m.env(name).filter(|v| !v.is_empty()) {
+        return v.to_string();
+    }
+    owner_keys(data_dir).get(name).and_then(Value::as_str).map(|v| b.open(v)).unwrap_or_default()
+}
+
+/// Whether a key is saved under this name, without opening it (a locked one counts).
+pub fn has_key(data_dir: &Path, name: &str) -> bool {
+    let keys = match holder(data_dir, name) {
+        Some(w) => crate::people::person_keys(&w),
+        None => owner_keys(data_dir),
+    };
+    keys.get(name).and_then(Value::as_str).is_some_and(|s| !js::trim(s).is_empty())
+}
+
+/// secret-box.js keyValue's first half: the key in the computer's environment, which is the owner's. While a person is
+/// in it counts for nothing, except for the names that stay the owner's.
+pub fn env_key(data_dir: &Path, m: &Machine, name: &str) -> Option<String> {
+    if holder(data_dir, name).is_some() {
+        return None;
+    }
+    m.env(name).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 /// The words Node gives a keeper (secret-box.js KEEPERS' labels), for "can't open his locked secrets (...)".
@@ -331,8 +383,7 @@ pub enum KeyNotSaved {
     BadName,
     /// Locked secrets are on and the box is there but can't be opened (BoxStuck): Node's words.
     Stuck(String),
-    /// Locked secrets are on and this home has no box yet. Node makes one here; making a box (a new key handed to the
-    /// computer's key keeper) is not ported yet.
+    /// Locked secrets are on and this home has no box: no key keeper took one (`make_box`).
     NoBox,
     /// The file couldn't be written.
     Io(String),
@@ -396,7 +447,13 @@ pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value
     if !key_name_ok(name) {
         return Err(KeyNotSaved::BadName);
     }
-    let mut all = load_keys(data_dir);
+    if let Some(w) = crate::people::current(data_dir) {
+        if crate::people::OWNER_KEYS.contains(&name) {
+            return Err(KeyNotSaved::Io("Only the owner can change that one.".into()));
+        }
+        return crate::people::save_person_key(&w, b, name, value).map_err(KeyNotSaved::Io);
+    }
+    let mut all = owner_keys(data_dir);
     let v = crate::js::trim(value);
     if v.is_empty() {
         all.shift_remove(name);

@@ -10,6 +10,8 @@ pub mod form;
 pub mod mesh_status;
 pub mod mesh_files;
 pub mod panels;
+pub mod lock_reset;
+pub mod people;
 pub mod screens;
 pub mod themes;
 pub mod widgets;

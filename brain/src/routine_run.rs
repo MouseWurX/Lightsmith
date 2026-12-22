@@ -1441,24 +1441,31 @@ pub fn ask_brain(b: &Brain, engines: &crate::engine::Engines, question: &str, in
     if !skill.is_empty() {
         sys = format!("{sys}\n\n{skill}");
     }
-    let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("QUESTION: {}\n\nTEXT:\n{}", js::slice(question, 2000), js::slice(input, 24000)) })];
-    let let_go = crate::status::brain_mode(&cfg) != "always" && cfg.get("session").and_then(Value::as_str) != Some("light");
+    let user = format!("QUESTION: {}\n\nTEXT:\n{}", js::slice(question, 2000), js::slice(input, 24000));
+    small_chat(b, engines, &cfg, &model, &sys, &user, halt)
+}
+
+/// One question to a small brain on the processor, beside the main one (routines' "Ask the brain" and Check-ins' own
+/// lines): started when it isn't up, and let go after unless it was or "Free memory" is off. No tools, thinking off.
+pub fn small_chat(b: &Brain, engines: &crate::engine::Engines, cfg: &Value, model: &str, sys: &str, user: &str, halt: &Halt) -> Result<String, String> {
+    let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": user })];
+    let let_go = crate::status::brain_mode(cfg) != "always" && cfg.get("session").and_then(Value::as_str) != Some("light");
     if cfg.get("engine").and_then(Value::as_str) == Some("ollama") {
-        return ask_ollama(&cfg, &model, &messages, let_go, halt).map(|c| no_thinking(&c));
+        return ask_ollama(cfg, model, &messages, let_go, halt).map(|c| no_thinking(&c));
     }
     // bob-core --agent-engine: an engine already running answers, and nothing is loaded or let go.
     let talk = match b.agent_engine {
         Some(port) => Talk { port, ctx: None, loaded_now: false },
         None => {
             let o = crate::engine::Opts { ctx: None, cpu: true, embed: false };
-            let was = engines.beside.is_loaded(&model, &o);
+            let was = engines.beside.is_loaded(model, &o);
             if !was {
-                engines.start_beside(&cfg, &model, None)?;
+                engines.start_beside(cfg, model, None)?;
             }
             Talk { port: engines.beside.report().port, ctx: engines.beside.current().and_then(|c| c.1), loaded_now: !was }
         }
     };
-    let got = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false, one_slot: request::one_slot(&cfg), lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|e| e.to_string()).and_then(|body| {
+    let got = request::body(&Ask { model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false, one_slot: request::one_slot(cfg), lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|e| e.to_string()).and_then(|body| {
         let stop = halt.any_flag();
         match stream::chat(talk.port, &body.to_string(), &Wait::default(), &stop, &mut |_| {}) {
             Ok(r) => Ok(r.content),

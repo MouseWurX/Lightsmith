@@ -164,15 +164,12 @@ pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str) -> 
     }
     if n > 0 {
         // vault.js appendText: the end of the file, the change logged.
-        let old = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).into_owned()).ok();
         let lead = if !text.is_empty() && !text.ends_with('\n') { "\n" } else { "" };
         let piece = format!("{lead}{add}");
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
+        if crate::vault::append_text(cfg, &file, &piece).is_err() {
+            return 0; // locked, and no key held
         }
-        let _ = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut h| std::io::Write::write_all(&mut h, piece.as_bytes()));
-        let before = old.unwrap_or_default();
-        hk::log_memory_change(cfg, &before, &format!("{before}{piece}"), "housekeeping", at);
+        hk::log_memory_change(cfg, &text, &format!("{text}{piece}"), "housekeeping", at);
     }
     n
 }

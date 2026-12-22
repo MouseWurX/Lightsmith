@@ -114,16 +114,16 @@ pub fn log_memory_change(cfg: &Value, before: &str, after: &str, who: &str, at: 
         let _ = std::fs::create_dir_all(d);
     }
     let line = format!("{}\n", crate::saving::compact(&entry));
-    let _ = std::fs::OpenOptions::new().create(true).append(true).open(&f).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+    let _ = crate::vault::append_text(cfg, &f, &line);
     if std::fs::metadata(&f).is_ok_and(|m| m.len() > 1024 * 1024) {
-        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        let Ok(Some(text)) = crate::vault::read_text(cfg, &f) else { return };
         let all: Vec<&str> = text.split('\n').filter(|l| !l.is_empty()).collect();
         let keep = &all[all.len().saturating_sub(500)..];
-        let _ = crate::saving::save_file(&f, &format!("{}\n", keep.join("\n")));
+        let _ = crate::vault::write_text(cfg, &f, &format!("{}\n", keep.join("\n")));
     }
 }
 
-/// vault.js readText for the memory file (a plain file: Rust answers only while the lock is off).
+/// vault.js readText for the memory file.
 fn read_memory(cfg: &Value) -> Option<String> {
     let f = cfg_path(cfg, "memoryFile");
     chats::read_vault_text(&f).unwrap_or_default()
@@ -132,8 +132,12 @@ fn read_memory(cfg: &Value) -> Option<String> {
 /// vault.js writeText for the memory file: saved whole, the change logged.
 fn write_memory(cfg: &Value, text: &str, who: &str) {
     let f = cfg_path(cfg, "memoryFile");
-    let before = std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let _ = crate::saving::save_file(&f, text);
+    // A locked file no key opens is left as it is.
+    let Ok(before) = crate::vault::read_text(cfg, &f) else { return };
+    let before = before.unwrap_or_default();
+    if crate::vault::write_text(cfg, &f, text).is_err() {
+        return;
+    }
     log_memory_change(cfg, &before, text, who, now());
 }
 
@@ -305,7 +309,7 @@ fn redact(b: &Brain, cfg: &Value, session: &str, ids: &[Value], name: &str) -> R
     let old = chats::read_older(b, session).map_err(|_| LOCKED.to_string())?;
     let (mut cur, cur_changed, n1) = redact_part(cur, ids, name, true);
     let (old, old_changed, n2) = redact_part(old, ids, name, false);
-    let sessions = cfg_path(cfg, "dataDir").join("sessions");
+    let sessions = crate::people::sessions_dir_of(cfg);
     let id = chats::safe_id(session);
     if cur_changed {
         recycle::backup_to_bin(b, cfg, &sessions.join(format!("{id}.json")), "before forgetting");
@@ -887,7 +891,7 @@ fn leave_summary(b: &Brain, cfg: &Value, id: &str) -> Result<String, String> {
     let text = if summary.is_empty() { "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)".to_string() } else { summary.clone() };
     list.insert(0, json!({ "id": id, "title": title, "summary": text, "from": at(all.first()), "to": at(all.last()), "removed": js::num(js::now_ms().floor()) }));
     list.truncate(2000);
-    let _ = crate::saving::save_json(&b.home.data_dir.join("chat-summaries.json"), &Value::Array(list), 0);
+    let _ = crate::saving::save_json(&crate::people::own_dir(&b.home.data_dir).join("chat-summaries.json"), &Value::Array(list), 0);
     Ok(summary)
 }
 

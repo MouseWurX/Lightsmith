@@ -214,11 +214,8 @@ fn reader_here(cfg: &Value) -> String {
 
 /// Whether a key is saved: the environment's, or one kept in Settings (keys.json; a locked one counts, unopened).
 fn key_saved(cfg: &Value, m: &crate::Machine, k: &str) -> bool {
-    if m.env(k).is_some_and(|v| !v.is_empty()) {
-        return true;
-    }
-    let f = Path::new(&js::string_or_empty(cfg.get("dataDir"))).join("keys.json");
-    js::read_json(&f).is_some_and(|j| j.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+    let data = PathBuf::from(js::string_or_empty(cfg.get("dataDir")));
+    crate::secret_box::env_key(&data, m, k).is_some() || crate::secret_box::has_key(&data, k)
 }
 
 /// moreToolsView: what the panel shows, with `extra` (note, why, test, error) laid over it.

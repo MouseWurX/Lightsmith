@@ -1105,6 +1105,18 @@ impl Discord {
         );
     }
 
+    /// The bot is connected, its direct messages are on and it knows whose they are.
+    pub fn dm_ready(&self) -> bool {
+        let s = self.settings();
+        self.running() && s.dm && s.owner.is_some()
+    }
+
+    /// One message to the owner's direct messages, sent before this returns.
+    pub fn dm_now(&self, text: &str) -> Result<(), String> {
+        let ch = self.dm_channel().filter(|_| self.dm_ready()).ok_or("your Discord direct messages couldn't be opened")?;
+        self.post_json(&format!("/channels/{ch}/messages"), json!({ "content": js::slice(text, MAX_TEXT), "allowed_mentions": { "parse": [] } })).map(|_| ())
+    }
+
     /// The answer to a button press: 4 = a note only the presser sees, 7 = the message changed.
     pub fn press_reply(&self, it: &Value, kind: u8, data: Value) {
         let _ = self.post_json(&format!("/interactions/{}/{}/callback", str_of(&it["id"]), str_of(&it["token"])), json!({ "type": kind, "data": data }));

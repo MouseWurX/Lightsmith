@@ -516,6 +516,17 @@
       "was": "Scheduled check-ins"
     },
     {
+      "key": "action.checkinNow",
+      "section": "agent",
+      "advanced": false,
+      "label": "Check in now",
+      "description": "Runs a check-in now and shows what needs your attention.",
+      "type": "action",
+      "default": null,
+      "was": "Check now",
+      "action": "Check now"
+    },
+    {
       "key": "checkins.how",
       "section": "agent",
       "advanced": true,
@@ -4870,6 +4881,16 @@
       "parent": "lock.enabled"
     },
     {
+      "key": "action.people",
+      "section": "data",
+      "advanced": false,
+      "label": "People",
+      "description": "Lets several people share this computer, each with their own chats, memory, email account and keys.",
+      "type": "action",
+      "default": null,
+      "was": "Users"
+    },
+    {
       "key": "lock.idleMinutes",
       "section": "data",
       "advanced": true,
@@ -4881,11 +4902,21 @@
       "was": "Lock after"
     },
     {
+      "key": "action.passcodeReset",
+      "section": "data",
+      "advanced": false,
+      "label": "Passcode reset",
+      "description": "Lets another of your devices keep a spare key, so a forgotten passcode loses nothing.",
+      "type": "action",
+      "default": null,
+      "was": "Forgot the passcode?"
+    },
+    {
       "key": "lock.reset.email",
       "section": "data",
       "advanced": true,
       "label": "Passcode reset by email",
-      "description": "Sends a reset code to your email address.",
+      "description": "Sends a one-time reset code to your email address. It can't open encrypted chats and memory.",
       "type": "switch",
       "default": false,
       "store": "config.json",
@@ -4896,7 +4927,7 @@
       "section": "data",
       "advanced": true,
       "label": "Passcode reset by Discord",
-      "description": "Sends a reset code to your Discord account.",
+      "description": "Sends a one-time reset code to your Discord messages. It can't open encrypted chats and memory.",
       "type": "switch",
       "default": false,
       "store": "config.json",
