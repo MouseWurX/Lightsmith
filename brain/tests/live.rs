@@ -599,7 +599,7 @@ impl Ids {
 
 /// Cases where Lightsmith's own wording of a tool's result (agent/house.rs) changes the step's size ("chars"): the
 /// words themselves are compared in the requests, so the size is left out here.
-const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand"];
+const RESULT_WORDED: &[&str] = &["remember-forget-off", "quick-notes-auto", "maker-hand", "code-tools", "small-tools"];
 
 thread_local! {
     static SIZE_FREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -875,6 +875,10 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
                 if f["file"].as_str().is_some_and(|n| n.ends_with("/routines/state.json")) && f["after"].is_string() {
                     f["after"] = json!("set");
                 }
+                // The reply forget_topic leaves in a chat gets a random id.
+                if f["tool"] == "forget_topic" && f["file"].as_str().is_some_and(|n| n.contains("/sessions/")) && f["after"].is_string() {
+                    f["after"] = json!("set");
+                }
                 let name = f["file"].as_str().unwrap_or("");
                 // hands-runs.json holds a random run id and the clock, tool-packs.json the clock (lastUsed), mcp-servers.json the time an app's tools were
                 // read (Date.now, not the frozen clock): kept as "set" like the queue.
@@ -942,6 +946,8 @@ const LIGHTSMITH_FIXES: &[(&str, &str, &str)] = &[
     // Repository jobs have no task or step caps (the do-not-port rules, 21 Dec 2026; repo_work.rs).
     ("repo-work", " At most 12 tasks; one is fine for a small job.", " One task is fine for a small job."),
     ("repo-work", " You have about 40 steps for it.", ""),
+    // call_api says which app is asking.
+    ("call-api", r#"["user-agent","Bob"]"#, r#"["user-agent","Lightsmith"]"#),
 ];
 
 /// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
@@ -1255,6 +1261,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let c3 = clock.clone();
     runner.clock = Arc::new(move || c3.load(Ordering::SeqCst) as f64);
     let _ = brain.routines.set(Arc::new(runner));
+    desk.set_door(Arc::new(lightsmith_brain::agent::brain_door::Own(brain.twin())));
     desk.set_routines(Arc::new(lightsmith_brain::agent::routines_hand::BrainRoutines(brain.twin())));
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
@@ -1650,7 +1657,7 @@ fn live_turns_match_node() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet; {} done differently on purpose", ran - REFUSED.len() - NOT_BOB.len(), files.len(), REFUSED.len(), NOT_BOB.len());
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet; {} done differently on purpose", (ran as usize).saturating_sub(REFUSED.len() + NOT_BOB.len()), files.len(), REFUSED.len(), NOT_BOB.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
 

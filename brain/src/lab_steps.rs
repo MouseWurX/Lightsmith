@@ -356,7 +356,9 @@ pub(crate) fn step_plan(cfg: &Value, m: &Machine, id: &str, form: Option<&Value>
             p.kind = "checks";
             p.notes.push("Only the taught questions go out. The fair tests (packs with \"new\" in their name) are never put in a reward pass.".into());
         }
-        _ => return Err(Reply::err(501, &format!("The step form {id} isn't ported to Lightsmith yet."))),
+        // The table holds only the two forms above (lab-steps.js STEP_FORMS); a name JavaScript objects answer to by
+        // themselves is no step.
+        _ => return Err(Reply::err(404, "There's no such step.")),
     }
     // checkStart: each input must still be there (neither step trains, so the never-train check doesn't apply).
     for (kind, path) in &p.inputs {
@@ -593,9 +595,6 @@ pub(crate) fn protocol_plan(cfg: &Value, m: &Machine, tool: &str, form: Option<&
     let review = if dir.is_empty() { None } else { Some(Path::new(&dir).join("reviews").join("lessons-v4.json")).filter(|p| js::exists(p)) };
     let mut p = ProtoPlan { problems: vec![], notes: vec![], args: vec![], out: None, set: None, targets: None, dir: dir.clone(), script: String::new() };
     let script = lab_table()["protocolTools"].get(tool).map(|v| js::string(Some(v)));
-    if script.is_none() && proto_name(tool) {
-        return Err(Reply::err(501, &format!("A protocol step named {tool} isn't ported to Lightsmith yet.")));
-    }
     if dir.is_empty() {
         p.problems.push("Bob can't find the Forge's tools: the model-lab folder of Bob's source.".into());
     } else if let Some(sc) = &script {

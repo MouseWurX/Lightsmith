@@ -1333,7 +1333,40 @@ pub fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "reviewServer"];
+
+/// review-server.js cleanReviewServer: { url, model, name } for a reviewer on another computer, or null. A bare
+/// address gets http:// and /v1; any other scheme is refused.
+pub fn clean_review_server(v: Option<&Value>) -> Value {
+    let Some(x) = v.filter(|x| x.is_object()) else { return Value::Null };
+    let mut url = js::string_or_empty(x.get("url")).trim().trim_end_matches('/').to_string();
+    if url.is_empty() {
+        return Value::Null;
+    }
+    let lower = url.to_ascii_lowercase();
+    let schemed = lower.find("://").is_some_and(|i| i > 0 && lower[..i].chars().all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) && lower.starts_with(|c: char| c.is_ascii_alphabetic()));
+    if schemed && !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return Value::Null;
+    }
+    if !schemed {
+        url = format!("http://{url}");
+    }
+    let after = &url[url.find("://").unwrap() + 3..];
+    let (host, path) = after.split_at(after.find('/').unwrap_or(after.len()));
+    if host.is_empty() || host.chars().any(|c| c.is_whitespace() || "?#".contains(c)) || path.chars().any(|c| c.is_whitespace() || "?#".contains(c)) {
+        return Value::Null;
+    }
+    let tail = url.rsplit('/').next().unwrap_or("");
+    if !(tail.len() > 1 && tail.starts_with('v') && tail[1..].bytes().all(|b| b.is_ascii_digit()) && path.len() > 1) {
+        url.push_str("/v1");
+    }
+    let tidy = |v: Option<&Value>, n: usize| {
+        let t: String = js::string_or_empty(v).chars().filter(|c| (*c as u32) > 0x1f && !"<>{}\"`\\".contains(*c)).collect();
+        js::slice(&t.split_whitespace().collect::<Vec<_>>().join(" "), n)
+    };
+    let name = tidy(x.get("name"), 40);
+    json!({ "url": url, "model": tidy(x.get("model"), 120), "name": if name.is_empty() { "my review computer".to_string() } else { name } })
+}
 
 /// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
 /// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
@@ -1413,6 +1446,8 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         out.insert("painter".into(), Value::Object(p));
     }
     set!("extraWriteRoots", clean_extra_write_roots);
+    // Bob Dec 17 (review-server.js): a reviewer on another computer, or null.
+    set!("reviewServer", clean_review_server);
     // Bob PR 489: the job time limit's minutes, 1 to 480; anything else is dropped.
     if has(&out, "defaultJobTimeoutMinutes") {
         match job_timeout_minutes(out.get("defaultJobTimeoutMinutes")) {
@@ -2819,6 +2854,16 @@ fn added_url_ok(u: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_reviewer_address_is_tidied_as_bob_does() {
+        assert_eq!(clean_review_server(Some(&json!({ "url": "laptop:8091", "model": "inkling", "name": "" }))), json!({ "url": "http://laptop:8091/v1", "model": "inkling", "name": "my review computer" }));
+        assert_eq!(clean_review_server(Some(&json!({ "url": "http://pc/v2/", "name": "The <b>PC</b>" })))["url"], "http://pc/v2");
+        assert_eq!(clean_review_server(Some(&json!({ "url": "http://pc/v2/", "name": "The <b>PC</b>" })))["name"], "The bPC/b");
+        assert_eq!(clean_review_server(Some(&json!({ "url": "ftp://pc" }))), Value::Null);
+        assert_eq!(clean_review_server(Some(&json!({ "url": "  " }))), Value::Null);
+        assert_eq!(clean_review_server(Some(&json!("http://pc"))), Value::Null);
+    }
+
     #[test]
     fn extra_write_roots_are_full_paths_only() {
         let d = std::env::temp_dir();

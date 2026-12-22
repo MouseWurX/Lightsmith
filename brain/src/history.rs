@@ -21,6 +21,10 @@ const FADE_DEFAULT_MINUTES: f64 = 60.0;
 /// Brain.session(id) as read from disk: the recent part of the chat. Missing, unreadable or locked is empty, as in Node
 /// (Node also keeps a locked chat out of its memory; Lightsmith keeps nothing in memory).
 fn session(b: &Brain, id: &str) -> Vec<Value> {
+    // A guest chat is only in the chat desk's memory.
+    if chats::is_guest_id(id) {
+        return b.agent.get().map(|d| d.guest_chat(id)).unwrap_or_default();
+    }
     // brainChats.sessionFile: the id's letters, digits and dashes (no 80 cut, unlike chats.js safeId).
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     match chats::read_vault_json(&session_dir(b).join(format!("{clean}.json"))) {

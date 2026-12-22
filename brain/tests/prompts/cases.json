@@ -11653,6 +11653,617 @@
           "content": "Looks right."
         }
       ]
+    },
+    "code-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "projects": {
+          "Garden App": "<HOME>/home/garden"
+        },
+        "readRoots": [
+          "<HOME>/home/garden",
+          "<HOME>/home/Documents"
+        ],
+        "moreTools": {
+          "defaultsV": 1,
+          "spellCheck": true
+        }
+      },
+      "files": {
+        "garden/package.json": "{ \"name\": \"garden\" }\n",
+        "garden/src/app.js": "// Draws the garden plan.\nexport function drawPlan(beds) { return beds.length; }\nexport class Bed {}\n",
+        "garden/src/water.py": "\"\"\"Works out when to water.\"\"\"\ndef next_time(day):\n    return day + 2\n",
+        "garden/README.md": "# Garden\n\nA plan of the beds.\n",
+        "Documents/letter.md": "I could of gone to the the shop.\nThis is a apple.\n"
+      },
+      "turns": [
+        {
+          "text": "See what changed in git in my garden app, then check the spelling of letter.md in my Documents.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "git_look",
+              "arguments": {
+                "project": "Garden App",
+                "what": "status"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "git_look",
+              "arguments": {
+                "project": "Garden App",
+                "what": "everything"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "check_spelling",
+              "arguments": {
+                "file": "<HOME>/home/Documents/letter.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "There is no git here; the letter has three slips."
+        }
+      ]
+    },
+    "forget-topic": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/sessions/old.json": [
+          {
+            "role": "user",
+            "content": "What colour for the fence?",
+            "id": "c1u00000",
+            "at": 1773476760000
+          },
+          {
+            "role": "assistant",
+            "content": "Green suits it.",
+            "id": "c1a00000",
+            "at": 1773476761000
+          },
+          {
+            "role": "user",
+            "content": "And the boiler?",
+            "id": "c2u00000",
+            "at": 1773476762000
+          },
+          {
+            "role": "assistant",
+            "content": "Book it in March.",
+            "id": "c2a00000",
+            "at": 1773476763000
+          }
+        ],
+        "inn/bob/topics.json": {
+          "topics": [
+            {
+              "id": "t1",
+              "name": "Fence paint",
+              "project": "Garden App",
+              "summary": "Picked a colour.",
+              "note": "Green.",
+              "pinned": false,
+              "lastSeen": 5,
+              "spans": [
+                {
+                  "session": "old",
+                  "msgIds": [
+                    "c1u00000",
+                    "c1a00000"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "t2",
+              "name": "Boiler",
+              "project": "",
+              "summary": "Service due.",
+              "pinned": true,
+              "lastSeen": 4,
+              "spans": [
+                {
+                  "session": "old",
+                  "msgIds": [
+                    "c2u00000",
+                    "c2a00000"
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursors": {}
+        }
+      },
+      "turns": [
+        {
+          "text": "Forget that old talk of ours, please.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "forget_topic",
+              "arguments": {
+                "topic": "the moon landing"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "forget_topic",
+              "arguments": {
+                "topic": "boiler",
+                "mode": "all"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "forget_topic",
+              "arguments": {
+                "topic": "fence paint"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done."
+        }
+      ]
+    },
+    "forget-topic-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/sessions/old.json": [
+          {
+            "role": "user",
+            "content": "What colour for the fence?",
+            "id": "c1u00000",
+            "at": 1773476760000
+          },
+          {
+            "role": "assistant",
+            "content": "Green suits it.",
+            "id": "c1a00000",
+            "at": 1773476761000
+          },
+          {
+            "role": "user",
+            "content": "And the boiler?",
+            "id": "c2u00000",
+            "at": 1773476762000
+          },
+          {
+            "role": "assistant",
+            "content": "Book it in March.",
+            "id": "c2a00000",
+            "at": 1773476763000
+          }
+        ],
+        "inn/bob/topics.json": {
+          "topics": [
+            {
+              "id": "t1",
+              "name": "Fence paint",
+              "project": "Garden App",
+              "summary": "Picked a colour.",
+              "note": "Green.",
+              "pinned": false,
+              "lastSeen": 5,
+              "spans": [
+                {
+                  "session": "old",
+                  "msgIds": [
+                    "c1u00000",
+                    "c1a00000"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "t2",
+              "name": "Boiler",
+              "project": "",
+              "summary": "Service due.",
+              "pinned": true,
+              "lastSeen": 4,
+              "spans": [
+                {
+                  "session": "old",
+                  "msgIds": [
+                    "c2u00000",
+                    "c2a00000"
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursors": {}
+        }
+      },
+      "turns": [
+        {
+          "text": "Forget that old talk of ours, please.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "forget_topic",
+              "arguments": {
+                "topic": "fence paint"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fine, it stays."
+        }
+      ]
+    },
+    "call-api": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "webApi": true,
+          "apis": [
+            {
+              "id": "w1",
+              "name": "Weather",
+              "base": "https://api.lights.example/v1",
+              "header": "X-Key",
+              "prefix": ""
+            }
+          ]
+        }
+      },
+      "keys": {
+        "BOB_API_W1": "test-stand-in-not-a-key"
+      },
+      "web": {
+        "https://api.lights.example/v1/now?city=Oslo": {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8"
+          },
+          "body": "{\"temp\":4,\"key\":\"test-stand-in-not-a-key\"}"
+        },
+        "https://api.lights.example/v1/notes": {
+          "status": 302,
+          "headers": {
+            "location": "https://elsewhere.example/"
+          },
+          "body": ""
+        }
+      },
+      "turns": [
+        {
+          "text": "Ask the weather service for Oslo, then post a note there.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "call_api",
+              "arguments": {
+                "service": "weather",
+                "path": "/now",
+                "query": {
+                  "city": "Oslo"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "call_api",
+              "arguments": {
+                "service": "Weather",
+                "method": "POST",
+                "path": "notes",
+                "body": {
+                  "text": "hi"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "call_api",
+              "arguments": {
+                "service": "Weather",
+                "path": "https://evil.example/x"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "call_api",
+              "arguments": {
+                "service": "Bank"
+              }
+            }
+          ]
+        },
+        {
+          "content": "4 degrees in Oslo."
+        }
+      ]
+    },
+    "call-api-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "webApi": true,
+          "apis": [
+            {
+              "id": "w1",
+              "name": "Weather",
+              "base": "https://api.lights.example/v1",
+              "header": "X-Key",
+              "prefix": ""
+            }
+          ]
+        },
+        "hands": {
+          "enabled": true,
+          "free": true
+        }
+      },
+      "keys": {
+        "BOB_API_W1": "test-stand-in-not-a-key"
+      },
+      "web": {},
+      "turns": [
+        {
+          "text": "Post a note to the weather service.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "call_api",
+              "arguments": {
+                "service": "Weather",
+                "method": "POST",
+                "path": "notes",
+                "body": {
+                  "text": "hi"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fine, not sent."
+        }
+      ]
+    },
+    "small-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "quickNotes": true
+      },
+      "files": {
+        "inn/references/ab12cd34.png": {
+          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        },
+        "inn/references/refs.json": [
+          {
+            "id": "ab12cd34",
+            "name": "Captain Mira",
+            "kind": "character",
+            "notes": "red coat",
+            "file": "ab12cd34.png",
+            "added": "2026-03-14"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Keep Captain Mira on the shelf, and jot down that the ferry leaves at 9.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "save_reference",
+              "arguments": {
+                "picture": "ghost.png",
+                "name": "Ghost",
+                "kind": "character"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "name": "save_reference",
+              "arguments": {
+                "picture": "captain",
+                "name": "Captain Mira",
+                "kind": "character",
+                "notes": "red coat"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "take_note",
+              "arguments": {
+                "action": "add",
+                "text": "the ferry leaves at 9 #trip"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "take_note",
+              "arguments": {
+                "action": "find",
+                "text": "ferry"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "pass_note",
+              "arguments": {
+                "note": "keep it short"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "tool_record",
+              "arguments": {
+                "tool": "print"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Noted: the ferry leaves at 9."
+        }
+      ]
+    },
+    "code-map": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "projects": {
+          "Garden App": "<HOME>/home/garden"
+        },
+        "readRoots": [
+          "<HOME>/home/garden",
+          "<HOME>/home/Documents"
+        ],
+        "moreTools": {
+          "defaultsV": 1,
+          "spellCheck": true
+        }
+      },
+      "files": {
+        "garden/package.json": "{ \"name\": \"garden\" }\n",
+        "garden/src/app.js": "// Draws the garden plan.\nexport function drawPlan(beds) { return beds.length; }\nexport class Bed {}\n",
+        "garden/src/water.py": "\"\"\"Works out when to water.\"\"\"\ndef next_time(day):\n    return day + 2\n",
+        "garden/README.md": "# Garden\n\nA plan of the beds.\n"
+      },
+      "turns": [
+        {
+          "text": "Map the code of my garden app.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "code_map",
+              "arguments": {
+                "project": "Garden App"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The plan is drawn in src/app.js; src/water.py works out when to water."
+        }
+      ]
     }
   }
 }

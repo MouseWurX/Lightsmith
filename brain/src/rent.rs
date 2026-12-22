@@ -1,11 +1,8 @@
-//! Rented brains: Settings' Online services page and the Rented brain slot (rental-routes.js, with rental.js's
-//! settings, money, ledger and model-list parts). Nothing here starts, asks or stops a hired machine: that is the
-//! agent's turn on a rented brain (rental.js Rentals.chat, Machines), still Node's. What Node holds in memory (the
-//! machines running, the leftovers found at start, the Hire it cards and approval, the ledger read once) is empty here,
-//! as in a Node that has hired nothing since it started, so every route is cut-over.
+//! Rented GPUs: the settings, money, spending list and model lists behind Settings, Rented GPUs and the rental slot
+//! (rental-routes.js, with those parts of rental.js). Starting, asking and stopping what is hired is rental_run.rs.
 //!
-//! A web call (the service's model list, for Find it and Check the price) goes through `Outside` with the key in a
-//! header only, and only when a key is found for that service; tests use a fake `Outside` and never a real service.
+//! A web call (the service's model list, for Find and Check the price) goes through `Outside`, or `Fetch` for a plain
+//! http address, with the key in a header only; tests use fakes and never a real service.
 
 use crate::config::Settings;
 use crate::js::{self, get, truthy};
@@ -18,12 +15,12 @@ fn table() -> &'static Value {
     &crate::forge::tables()["rent"]
 }
 
-fn services() -> &'static [Value] {
+pub(crate) fn services() -> &'static [Value] {
     table()["services"].as_array().map(Vec::as_slice).unwrap_or(&[])
 }
 
 /// serviceOf(id): a strict match on a service's id, so only text finds one.
-fn service_of(id: Option<&Value>) -> Option<&'static Value> {
+pub(crate) fn service_of(id: Option<&Value>) -> Option<&'static Value> {
     let id = id?.as_str()?;
     services().iter().find(|s| s["id"] == id)
 }
@@ -80,7 +77,7 @@ fn card_counts() -> Vec<f64> {
 }
 
 /// cardsOf(rental).
-fn cards_of(r: &Value) -> f64 {
+pub(crate) fn cards_of(r: &Value) -> f64 {
     let n = js::number(get(r, "cards"));
     if card_counts().contains(&n) {
         n
@@ -90,7 +87,7 @@ fn cards_of(r: &Value) -> f64 {
 }
 
 /// cardsText(rental).
-fn cards_text(r: &Value) -> String {
+pub(crate) fn cards_text(r: &Value) -> String {
     let n = cards_of(r);
     let name = card_name(&card_id(r)).filter(|s| !s.is_empty()).unwrap_or_else(|| "card".into());
     if n > 1.0 {
@@ -325,7 +322,7 @@ fn rentals_of(cfg: &Value) -> Result<Value, Odd> {
 }
 
 /// keyEnvFor(rental): the variable that holds its key.
-fn key_env_for(r: &Value) -> Value {
+pub(crate) fn key_env_for(r: &Value) -> Value {
     let Some(s) = service_of(get(r, "service")) else { return json!("") };
     if s["id"] == "other" {
         let k = get(r, "keyEnv");
@@ -376,7 +373,7 @@ fn num_or_null(v: Option<&Value>) -> bool {
 }
 
 /// priceLine(rental).
-fn price_line(r: &Value) -> String {
+pub(crate) fn price_line(r: &Value) -> String {
     let Some(s) = service_of(get(r, "service")) else { return String::new() };
     let kind = s_str(s, "kind");
     let n = |k: &str| {
@@ -394,15 +391,33 @@ fn price_line(r: &Value) -> String {
         return format!("about {} per 100K words read, {} per 100K written", money_f(n("inPerM") / 10.0), money_f(n("outPerM") / 10.0));
     }
     let cards = cards_of(r);
-    let ph = match get(r, "perHour") {
-        Some(v) if !v.is_null() => js::number(Some(v)),
-        _ => card_per_hour(&card_id(r)).unwrap_or(2.0) * cards,
-    };
+    let ph = per_hour(r);
     let more = if cards > 1.0 { format!(" for {} cards", js::num_text(cards)) } else { String::new() };
     format!("about {} an hour{more}{}", money_f(ph), if kind == "machine" { " plus the minutes it takes to start" } else { ", only while it works" })
 }
 
-// ---------- for serverless.rs (Lightsmith's own) ----------
+// ---------- for serverless.rs and rental_run.rs ----------
+
+/// The rental's card row (CARDS), with the names each service knows the card by.
+pub(crate) fn card_row(r: &Value) -> Option<&'static Value> {
+    match card_of(&card_id(r))? {
+        Card::Real(c) => Some(c),
+        Card::Proto(_) => None,
+    }
+}
+
+/// What a rental costs an hour: its own price, else the list price times its cards.
+pub(crate) fn per_hour(r: &Value) -> f64 {
+    match get(r, "perHour") {
+        Some(v) if !v.is_null() => js::number(Some(v)),
+        _ => card_per_hour(&card_id(r)).unwrap_or(2.0) * cards_of(r),
+    }
+}
+
+/// This month's spending in the ledger, by the clock given.
+pub(crate) fn month_spent_at(m: &crate::Machine, cfg: &Value, now: i64) -> f64 {
+    month_spent(m, &ledger(cfg), now).unwrap_or(0.0)
+}
 
 /// The cleaned rentals, or None when they can't be read.
 pub(crate) fn rentals_of_pub(cfg: &Value) -> Option<Value> {
@@ -430,7 +445,7 @@ pub(crate) fn add_made(b: &Brain, raw: &Value) -> Result<String, String> {
 
 /// This month's spending from the ledger (0 when a row can't be read).
 pub(crate) fn month_spent_pub(b: &Brain, cfg: &Value) -> f64 {
-    month_spent(b, &ledger(cfg), js::now_ms() as i64).unwrap_or(0.0)
+    month_spent(&b.machine, &ledger(cfg), js::now_ms() as i64).unwrap_or(0.0)
 }
 
 pub(crate) fn card_name_pub(id: &str) -> String {
@@ -459,9 +474,9 @@ fn ledger(cfg: &Value) -> Vec<Value> {
 }
 
 /// Ledger.monthSpent: what the rows since the start of this month on the computer's own clock add up to.
-fn month_spent(b: &Brain, rows: &[Value], now: i64) -> Result<f64, Odd> {
-    let l = crate::days::local(&b.machine, now);
-    let from = crate::days::from_local(&b.machine, l.y, l.mo, 1, 0, 0) as f64;
+fn month_spent(m: &crate::Machine, rows: &[Value], now: i64) -> Result<f64, Odd> {
+    let l = crate::days::local(m, now);
+    let from = crate::days::from_local(m, l.y, l.mo, 1, 0, 0) as f64;
     let mut n = 0.0;
     for r in rows {
         if r.is_null() {
@@ -487,7 +502,7 @@ fn view_of(b: &Brain, cfg: &Value) -> Result<Value, Odd> {
     let st = rentals_of(cfg)?;
     let keys = Keys { b, cfg };
     let rows = ledger(cfg);
-    let spent = month_spent(b, &rows, js::now_ms() as i64)?;
+    let spent = month_spent(&b.machine, &rows, js::now_ms() as i64)?;
     let services: Vec<Value> = services()
         .iter()
         .map(|s| {
@@ -502,6 +517,9 @@ fn view_of(b: &Brain, cfg: &Value) -> Result<Value, Odd> {
             })
         })
         .collect();
+    // What the chat desk holds in memory: nothing until the first message, or the first look at what is running.
+    let held = b.agent.get().map(|d| (d.rentals().running(d.now()), d.rentals().leftover(), d.rentals().ok_until()));
+    let (running, leftover, ok_until) = held.unwrap_or((vec![], vec![], Value::Null));
     let rentals: Vec<Value> = st["list"]
         .as_array()
         .unwrap()
@@ -516,7 +534,7 @@ fn view_of(b: &Brain, cfg: &Value) -> Result<Value, Odd> {
             o.insert("price".into(), json!(price_line(r)));
             o.insert("ready".into(), ready(&st, r, &keys));
             o.insert("keyEnvName".into(), key_env_for(r));
-            o.insert("running".into(), json!(false));
+            o.insert("running".into(), json!(running.iter().any(|x| Some(&x["rental"]) == get(r, "id"))));
             Value::Object(o)
         })
         .collect();
@@ -545,8 +563,8 @@ fn view_of(b: &Brain, cfg: &Value) -> Result<Value, Odd> {
         .collect();
     Ok(json!({
         "caps": st["caps"], "current": st["current"], "spent": js::num(js::round(spent * 100.0) / 100.0), "spentText": money_f(spent),
-        "services": services, "rentals": rentals, "running": [], "leftover": [], "cards": cards, "cardCounts": table()["cardCounts"],
-        "recent": recent, "okUntil": null,
+        "services": services, "rentals": rentals, "running": running, "leftover": leftover, "cards": cards, "cardCounts": table()["cardCounts"],
+        "recent": recent, "okUntil": ok_until,
     }))
 }
 
@@ -592,7 +610,7 @@ fn machine_model_problem(service: &Value, model: &str) -> String {
 }
 
 /// modelSpec(model).kind === 'gguf': [hf:]owner/repo/<file>.gguf.
-fn is_gguf_spec(m: &str) -> bool {
+pub(crate) fn is_gguf_spec(m: &str) -> bool {
     let shape = |s: &str| {
         let mut it = s.splitn(3, '/');
         let (a, b, f) = (it.next().unwrap_or(""), it.next().unwrap_or(""), it.next().unwrap_or(""));
@@ -657,13 +675,29 @@ enum Ask {
     Odd(Odd),
 }
 
-/// GETs a service's model list with the key in a header, and reads it as JSON (res.json()).
-fn model_list(out: &dyn Outside, sname: &str, url: &str, key: &str) -> Result<Value, Ask> {
-    if !url.starts_with("https://") {
-        return Err(Ask::Odd(Odd::NotPorted("asking a model list at a plain http address".into())));
+/// The ways to a service's model list: https as before, plain http through `Fetch`.
+struct Web<'a> {
+    out: &'a dyn Outside,
+    fetch: &'a dyn crate::outside::Fetch,
+}
+
+impl<'a> Web<'a> {
+    fn of(b: &'a Brain) -> Web<'a> {
+        Web { out: b.outside.as_ref(), fetch: b.fetch.as_ref() }
     }
+}
+
+/// GETs a service's model list with the key in a header, and reads it as JSON (res.json()).
+fn model_list(web: &Web, sname: &str, url: &str, key: &str) -> Result<Value, Ask> {
     let headers = if key.is_empty() { vec![] } else { vec![("authorization".to_string(), format!("Bearer {key}"))] };
-    let r = out.get(url, &headers).map_err(Ask::Said)?;
+    // A server on the user's own network answers at a plain http address, which only `Fetch` asks; the key goes on
+    // curl's standard input there too.
+    let r = if url.starts_with("https://") {
+        web.out.get(url, &headers)
+    } else {
+        crate::rental_run::ask(web.fetch, "GET", url, &headers, &[], std::time::Duration::from_secs(15)).map(|(status, body)| crate::outside::WebReply { status, body })
+    }
+    .map_err(Ask::Said)?;
     if !(200..300).contains(&r.status) {
         return Err(Ask::Said(format!("{sname} answered {} when asked for its model list", r.status)));
     }
@@ -688,13 +722,13 @@ fn list_of(j: &Value, method: &str) -> Result<Vec<Value>, String> {
 }
 
 /// rental.js findModel.
-fn find_model(out: &dyn Outside, s: &Value, hf: &str, name: &str, address: &str, key: &str) -> Result<Option<Value>, Ask> {
+fn find_model(web: &Web, s: &Value, hf: &str, name: &str, address: &str, key: &str) -> Result<Option<Value>, Ask> {
     let base = if address.is_empty() { s_str(s, "baseUrl") } else { address.to_string() };
     let url = format!("{}/models", base.strip_suffix('/').unwrap_or(&base));
     if !url.starts_with("https://") {
         return Ok(None);
     }
-    let j = model_list(out, &s_str(s, "name"), &url, key)?;
+    let j = model_list(web, &s_str(s, "name"), &url, key)?;
     let list = list_of(&j, "(list || []).map").map_err(Ask::Said)?;
     match_model(&list, hf, name).map_err(Ask::Said)
 }
@@ -707,7 +741,7 @@ struct Price {
 }
 
 /// rental.js readPrice.
-fn read_price(out: &dyn Outside, r: &Value, key: &str) -> Result<Option<Price>, Ask> {
+fn read_price(web: &Web, r: &Value, key: &str) -> Result<Option<Price>, Ask> {
     let Some(s) = service_of(get(r, "service")) else { return Ok(None) };
     if s["kind"] != "answer" {
         return Ok(None);
@@ -727,7 +761,7 @@ fn read_price(out: &dyn Outside, r: &Value, key: &str) -> Result<Option<Price>, 
     let base = if truthy(get(r, "address")) { js::string(get(r, "address")) } else { s_str(s, "baseUrl") };
     let url = format!("{}/models", base.strip_suffix('/').unwrap_or(&base));
     let sname = s_str(s, "name");
-    let j = model_list(out, &sname, &url, key)?;
+    let j = model_list(web, &sname, &url, key)?;
     let list = list_of(&j, "list.find").map_err(Ask::Said)?;
     let mut hit = None;
     for x in &list {
@@ -811,10 +845,10 @@ fn start(b: &Brain, c: &Call) -> Result<(Value, Value, Value), Reply> {
     Ok((body(c), st, cfg))
 }
 
-/// POST /api/rent/answer: the Hire it card. Rust holds no cards (they are made in an agent turn on Node), so every
-/// card is one Node would no longer know either right after a start.
-pub fn post_answer(_b: &Brain, _c: &Call) -> Reply {
-    Reply::ok(json!({ "ok": false, "why": "That card is too old now. Ask me again." }))
+/// POST /api/rent/answer: the Hire it card, answered once (Desk::answer_rent).
+pub fn post_answer(b: &Brain, c: &Call) -> Reply {
+    let bd = body(c);
+    Reply::ok(b.desk().answer_rent(&js::string_or_empty(get(&bd, "id")), get(&bd, "yes") == Some(&json!(true))))
 }
 
 /// privacy-services.js turningOn for /api/rent/settings: the kinds of rented brain this change switches on.
@@ -921,7 +955,7 @@ pub fn post_add(b: &Brain, c: &Call) -> Reply {
     if s["kind"] == "answer" {
         let key = Keys { b, cfg: &cfg }.key(&key_env_for(&r));
         if !key.is_empty() {
-            match read_price(b.outside.as_ref(), &r, &key) {
+            match read_price(&Web::of(b), &r, &key) {
                 Ok(Some(p)) => put_price(&mut r, &p),
                 Ok(None) => {}
                 Err(Ask::Said(e)) => price_note = scrub(&e, &key),
@@ -978,7 +1012,7 @@ pub fn post_find(b: &Brain, c: &Call) -> Reply {
     let hf = js::slice(&js::string_or_empty(get(&bd, "hf")), 200);
     let name = js::slice(&js::string_or_empty(get(&bd, "name")), 100);
     let address = if other { js::string_or_empty(get(&bd, "address")) } else { String::new() };
-    match find_model(b.outside.as_ref(), s, &hf, &name, &address, &key) {
+    match find_model(&Web::of(b), s, &hf, &name, &address, &key) {
         Ok(Some(m)) => Reply::ok(json!({ "model": m })),
         Ok(None) => {
             let page = s.get("modelsPage").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or("its website");
@@ -1002,7 +1036,7 @@ pub fn post_price(b: &Brain, c: &Call) -> Reply {
         let name = service_of(get(&r, "service")).map(|s| s_str(s, "name")).unwrap_or_default();
         return Reply::err(400, &format!("No key for {name} yet."));
     }
-    let p = match read_price(b.outside.as_ref(), &r, &key) {
+    let p = match read_price(&Web::of(b), &r, &key) {
         Ok(p) => p,
         Err(Ask::Said(e)) => return Reply::err(400, &scrub(&e, &key)),
         Err(Ask::Odd(o)) => return o.reply(),
@@ -1049,7 +1083,7 @@ pub fn post_edit(b: &Brain, c: &Call) -> Reply {
     answer_view(b)
 }
 
-/// POST /api/rent/remove: a rental taken off the list (nothing of it runs in Rust, so nothing is stopped).
+/// POST /api/rent/remove: a rental taken off the list; its machine, if one runs, is stopped first.
 pub fn post_remove(b: &Brain, c: &Call) -> Reply {
     let (bd, mut st, cfg) = match start(b, c) {
         Ok(x) => x,
@@ -1057,6 +1091,9 @@ pub fn post_remove(b: &Brain, c: &Call) -> Reply {
     };
     let id = get(&bd, "id");
     let Some(r) = st["list"].as_array().unwrap().iter().find(|x| same_id(&x["id"], id)).cloned() else { return Reply::err(404, "No such rental.") };
+    if let Some(d) = b.agent.get() {
+        d.rentals().stop_rental(d, &js::string(id), "the rental was removed");
+    }
     st["list"].as_array_mut().unwrap().retain(|x| !same_id(&x["id"], id));
     let was_slot = same_id(&st["current"], id);
     if was_slot {
@@ -1072,24 +1109,37 @@ pub fn post_remove(b: &Brain, c: &Call) -> Reply {
     answer_view(b)
 }
 
-/// POST /api/rent/stop: Stop everything. Rust runs no machine and found no leftovers, so nothing is stopped.
+/// POST /api/rent/stop: Stop everything: the machines running now and the ones left from before.
 pub fn post_stop(b: &Brain, c: &Call) -> Reply {
-    if let Err(r) = start(b, c) {
-        return r;
-    }
-    view_with(b, json!({ "stopped": 0, "failed": 0 }))
+    let bd = match start(b, c) {
+        Ok(x) => x.0,
+        Err(r) => return r,
+    };
+    let why = Some(js::slice(&js::string_or_empty(get(&bd, "why")), 200)).filter(|w| !w.is_empty()).unwrap_or_else(|| "you pressed Stop".into());
+    let (stopped, failed) = b.agent.get().map_or((0, 0), |d| d.rentals().stop_all(d, &why));
+    view_with(b, json!({ "stopped": stopped, "failed": failed }))
 }
 
-/// POST /api/rent/stop-leftover: no leftover machine is on Rust's list.
+/// POST /api/rent/stop-leftover: one machine left running, by its id. 502 when the service didn't stop it.
 pub fn post_stop_leftover(b: &Brain, c: &Call) -> Reply {
-    if let Err(r) = start(b, c) {
-        return r;
+    let bd = match start(b, c) {
+        Ok(x) => x.0,
+        Err(r) => return r,
+    };
+    match b.agent.get().and_then(|d| d.rentals().stop_left(d, &js::string_or_empty(get(&bd, "id")))) {
+        None => Reply::err(404, "That machine isn't on the list any more."),
+        Some(ok) => {
+            let mut r = view_with(b, json!({ "stopped": ok }));
+            if !ok {
+                r.status = 502;
+            }
+            r
+        }
     }
-    Reply::err(404, "That machine isn't on the list any more.")
 }
 
-/// POST /api/rent/check: look again for machines left running. With a machine service switched on and its key here,
-/// Node asks that service; Rust doesn't, and answers 501.
+/// POST /api/rent/check: look again for machines left running. Asks each machine service that is
+/// switched on and has its key here.
 pub fn post_check(b: &Brain, c: &Call) -> Reply {
     let (_bd, st, cfg) = match start(b, c) {
         Ok(x) => x,
@@ -1098,15 +1148,19 @@ pub fn post_check(b: &Brain, c: &Call) -> Reply {
     let keys = Keys { b, cfg: &cfg };
     let asks = services().iter().any(|s| s["kind"] == "machine" && st["enabled"].get(s_str(s, "id").as_str()) == Some(&json!(true)) && !keys.key(&s["keyEnv"]).is_empty());
     if asks {
-        return Odd::NotPorted("looking for rented machines left running (it asks the service)".into()).reply();
+        let d = b.desk();
+        d.rentals().find_left(d);
     }
     answer_view(b)
 }
 
-/// POST /api/rent/forget: the chat page's rented-brain switch went off (Rust holds no approval to forget).
+/// POST /api/rent/forget: the chat page's Rented GPU switch went off, so the next hire asks again.
 pub fn post_forget(b: &Brain, c: &Call) -> Reply {
     if let Err(r) = start(b, c) {
         return r;
+    }
+    if let Some(d) = b.agent.get() {
+        d.rentals().forget();
     }
     Reply::ok(json!({ "ok": true }))
 }
@@ -1138,6 +1192,33 @@ mod tests {
             }
             Ok(WebReply { status: self.status, body: self.body.clone() })
         }
+    }
+
+    /// A plain http address goes this way, with the same answers.
+    impl crate::outside::Fetch for Fake {
+        fn open(&self, _m: &str, _u: &str, _h: &[(String, String)], _c: &std::sync::Arc<crate::outside::Cut>) -> Result<crate::outside::Opened, String> {
+            Err("not used".into())
+        }
+        fn send_web(&self, _m: &str, url: &str, headers: &[(String, String)], _b: &[u8], _c: &std::sync::Arc<crate::outside::Cut>) -> Result<crate::outside::Opened, String> {
+            let r = self.get(url, headers)?;
+            Ok(crate::outside::Opened { status: r.status, headers: vec![], body: Box::new(std::io::Cursor::new(r.body.into_bytes())) })
+        }
+    }
+
+    impl Fake {
+        fn web(&self) -> Web<'_> {
+            Web { out: self, fetch: self }
+        }
+    }
+
+    #[test]
+    fn a_model_list_at_a_plain_http_address_is_read() {
+        let f = fake(200, json!({ "data": [{ "id": "my-model", "pricing": { "input": 0.5, "output": 1.5 } }] }));
+        let p = read_price(&f.web(), &json!({ "service": "other", "address": "http://192.168.1.20:8000/v1", "model": "my-model" }), "").ok().flatten().unwrap();
+        assert_eq!((p.in_per_m, p.out_per_m), (Some(0.5), Some(1.5)));
+        let asked = f.asked.lock().unwrap();
+        assert_eq!(asked[0].0, "http://192.168.1.20:8000/v1/models");
+        assert!(asked[0].1.is_empty(), "no key, no header");
     }
 
     fn fake(status: u16, body: Value) -> Fake {
@@ -1196,35 +1277,35 @@ mod tests {
         assert_eq!(match_model(&[json!(null)], "", "abcd"), Err("Cannot read properties of null (reading 'id')".into()));
         let s = service_of(Some(&json!("openrouter"))).unwrap();
         let f = fake(200, json!({ "data": list }));
-        assert_eq!(find_model(&f, s, "Qwen/Qwen3-235B-A22B", "", "", KEY).ok().flatten(), Some(json!("qwen/qwen3-235b-a22b")));
+        assert_eq!(find_model(&f.web(), s, "Qwen/Qwen3-235B-A22B", "", "", KEY).ok().flatten(), Some(json!("qwen/qwen3-235b-a22b")));
         let asked = f.asked.lock().unwrap();
         assert_eq!(asked[0].0, "https://openrouter.ai/api/v1/models");
         assert_eq!(asked[0].1, vec![("authorization".to_string(), format!("Bearer {KEY}"))]);
         let none = fake(200, json!({}));
-        assert!(matches!(find_model(&none, s, "", "", "http://127.0.0.1:9", KEY), Ok(None)));
+        assert!(matches!(find_model(&none.web(), s, "", "", "http://127.0.0.1:9", KEY), Ok(None)));
         assert!(none.asked.lock().unwrap().is_empty(), "a plain address is never asked");
         let bad = fake(401, json!({}));
-        assert!(matches!(find_model(&bad, s, "a", "", "", KEY), Err(Ask::Said(e)) if e == "OpenRouter answered 401 when asked for its model list"));
+        assert!(matches!(find_model(&bad.web(), s, "a", "", "", KEY), Err(Ask::Said(e)) if e == "OpenRouter answered 401 when asked for its model list"));
         let odd = fake(200, json!({ "data": { "x": 1 } }));
-        assert!(matches!(find_model(&odd, s, "a", "", "", KEY), Err(Ask::Said(e)) if e == "(list || []).map is not a function"));
+        assert!(matches!(find_model(&odd.web(), s, "a", "", "", KEY), Err(Ask::Said(e)) if e == "(list || []).map is not a function"));
     }
 
     #[test]
     fn the_price_is_read_from_the_service() {
         let r = json!({ "id": "abcdef", "service": "openrouter", "model": "x/y" });
         let f = fake(200, json!({ "data": [{ "id": "x/y", "pricing": { "prompt": "0.000003", "completion": "0.000015" }, "context_length": 131072 }] }));
-        let p = read_price(&f, &r, KEY).ok().flatten().unwrap();
+        let p = read_price(&f.web(), &r, KEY).ok().flatten().unwrap();
         assert_eq!((p.in_per_m, p.out_per_m, p.context), (Some(0.000003 * 1e6), Some(0.000015 * 1e6), json!(131072)));
         let t = fake(200, json!([{ "id": "x/y", "pricing": { "input": 0.88, "output": "abc" } }]));
-        let p = read_price(&t, &r, KEY).ok().flatten().unwrap();
+        let p = read_price(&t.web(), &r, KEY).ok().flatten().unwrap();
         assert_eq!((p.in_per_m, p.out_per_m, p.context), (Some(0.88), None, json!(null)));
         let gone = fake(200, json!({ "data": [] }));
-        assert!(matches!(read_price(&gone, &r, KEY), Err(Ask::Said(e)) if e == "OpenRouter has no model called \"x/y\". Check the name on its model list."));
+        assert!(matches!(read_price(&gone.web(), &r, KEY), Err(Ask::Said(e)) if e == "OpenRouter has no model called \"x/y\". Check the name on its model list."));
         let down = fake(0, json!({}));
-        assert!(matches!(read_price(&down, &r, KEY), Err(Ask::Said(e)) if e == "fetch failed"));
+        assert!(matches!(read_price(&down.web(), &r, KEY), Err(Ask::Said(e)) if e == "fetch failed"));
         // Google's list price is Bob's own; nothing is asked.
         let g = fake(500, json!({}));
-        let p = read_price(&g, &json!({ "service": "gemini", "model": "gemini-4-neon" }), KEY).ok().flatten().unwrap();
+        let p = read_price(&g.web(), &json!({ "service": "gemini", "model": "gemini-4-neon" }), KEY).ok().flatten().unwrap();
         assert_eq!((p.in_per_m, p.out_per_m, p.context), (Some(3.0), Some(15.0), json!(1048576)));
         assert!(g.asked.lock().unwrap().is_empty());
     }

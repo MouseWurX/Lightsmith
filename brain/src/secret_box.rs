@@ -7,9 +7,9 @@
 //   file      ~/.config/bob/secret-box-<id>.key, a key file only this account can read
 // The box's id is the first 16 hex digits of SHA-256 of the data folder's full path.
 //
-// With no Node behind bob-core, a home with no secret-box.json gets its box here (`make_if_none`), the way Node makes
-// one at its first start, so its keys and passcodes can be saved locked. A box that is there is only ever opened: a
-// second key would lock out everything saved with the first. With Node behind, the box is Node's to make.
+// A home without secret-box.json has no box: every sealed value reads as empty. `make_box` makes one when Lightsmith
+// starts on its own (no Node beside it, which makes its own). It never replaces a secret-box.json that is there, even
+// one it can't read, since the key it names may be the only thing that opens the saved passwords.
 // Under a test (BOB_TEST=1) Node keeps its box key in memory only, so nothing sealed on disk opens: Rust does the same.
 // The key keepers are asked through `Outside`, so tests pass a fake; nothing here prints or logs a key or a secret.
 //
@@ -131,13 +131,89 @@ fn unwrap_with(how: &str, kept: &Value, id: &str, m: &Machine, out: &dyn Outside
             check_key(hex_decode(out.run("secret-tool", &args, KEEPER_TIMEOUT)?.trim()))
         }
         "file" => {
-            let f = m.home_dir.join(".config").join("bob").join(format!("secret-box-{id}.key"));
-            let t = std::fs::read(f).ok()?;
+            let t = std::fs::read(key_file(m, id)).ok()?;
             let t = String::from_utf8_lossy(&t).replace("\r\n", "").replace('\n', "");
             check_key(hex_decode(js::trim(&t)))
         }
         _ => None,
     }
+}
+
+/// One key keeper's wrap: hands it the key and gives what secret-box.json keeps, once the keeper gives the same key
+/// back. A key the keeper already holds for this home (secret-box.json was lost) is kept and used again, so what it
+/// locked still opens.
+fn wrap_with(how: &str, key: &[u8; 32], id: &str, m: &Machine, out: &dyn Outside) -> Option<Value> {
+    let here = Value::String(how.into());
+    if how != "dpapi" && unwrap_with(how, &here, id, m, out).is_some() {
+        return Some(here);
+    }
+    let hex = crate::hash::hex(key);
+    let kept = match how {
+        "dpapi" => {
+            let script = "Add-Type -AssemblyName System.Security; $e=[Text.Encoding]::UTF8.GetBytes('bob secret box'); $b=[Convert]::FromBase64String([Console]::In.ReadLine()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($b,$e,'CurrentUser'))";
+            let args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script].map(String::from);
+            let got = out.run_input("powershell.exe", &args, format!("{}\n", crate::storybook::base64(key)).as_bytes(), KEEPER_TIMEOUT)?;
+            let got = got.trim();
+            let whole = got.len() >= 40 && got.bytes().all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c));
+            whole.then(|| Value::from(got))?
+        }
+        "keychain" => {
+            // `security -i` reads the command from its input, so the key never shows in the list of running programs.
+            out.run_input("/usr/bin/security", &["-i".into()], format!("add-generic-password -U -s \"{SERVICE}\" -a \"{id}\" -l \"{SERVICE}\" -w \"{hex}\"\n").as_bytes(), KEEPER_TIMEOUT)?;
+            here
+        }
+        "libsecret" => {
+            let args = ["store", &format!("--label={SERVICE}"), "service", "bob-secret-box", "account", id].map(String::from);
+            out.run_input("secret-tool", &args, hex.as_bytes(), KEEPER_TIMEOUT)?;
+            here
+        }
+        "file" => {
+            use std::io::Write;
+            let f = key_file(m, id);
+            std::fs::create_dir_all(f.parent()?).ok()?;
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+                o.mode(0o600);
+                if f.exists() {
+                    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).ok()?;
+                }
+            }
+            o.open(&f).ok()?.write_all(format!("{hex}\n").as_bytes()).ok()?;
+            here
+        }
+        _ => return None,
+    };
+    (unwrap_with(how, &kept, id, m, out).as_ref() == Some(key)).then_some(kept)
+}
+
+fn key_file(m: &Machine, id: &str) -> PathBuf {
+    m.home_dir.join(".config").join("bob").join(format!("secret-box-{id}.key"))
+}
+
+/// openBox's other half: makes the box of a home that has none, with the first of this computer's key keepers that
+/// takes the key. Some(which keeper) when one was made; Err when no keeper would. Never under a test.
+pub fn make_box(data_dir: &Path, m: &Machine, out: &dyn Outside, key: [u8; 32]) -> Result<Option<&'static str>, String> {
+    let file = data_dir.join("secret-box.json");
+    if file.exists() || keepers_for(m) == ["test"] {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
+    crate::saving::one_writer(&file, || {
+        if file.exists() {
+            return Ok(None); // another program made it meanwhile
+        }
+        let id = box_id(data_dir);
+        for how in keepers_for(m) {
+            let Some(kept) = wrap_with(how, &key, &id, m, out) else { continue };
+            let made = crate::js::iso_time(js::now_ms() as f64);
+            crate::saving::save_json(&file, &serde_json::json!({ "v": 1, "how": how, "kept": kept, "made": made }), 1).map_err(|e| e.to_string())?;
+            return Ok(Some(*how));
+        }
+        Err("no key keeper on this computer took the key".into())
+    })
 }
 
 /// secret-box.js keepersFor: the keepers this computer has, by how they're named in secret-box.json.
@@ -170,71 +246,6 @@ pub fn open_box(data_dir: &Path, m: &Machine, out: &dyn Outside) -> LockedBox {
         Some(key) => LockedBox { key: Some(key), how, stuck: false },
         None => LockedBox::closed(&how, true),
     }
-}
-
-/// Hands the box key to one keeper and gives what secret-box.json keeps for it. None when the keeper isn't here. The key
-/// must come back the same, so nothing is ever locked with a key that can't be had again.
-fn wrap_with(how: &str, key: &[u8; 32], id: &str, m: &Machine, out: &dyn Outside) -> Option<Value> {
-    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
-    let kept = match how {
-        "dpapi" => {
-            let head = "Add-Type -AssemblyName System.Security; $e=[Text.Encoding]::UTF8.GetBytes('bob secret box'); $b=[Convert]::FromBase64String([Console]::In.ReadLine());";
-            let script = format!("{head} [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($b,$e,'CurrentUser'))");
-            let args: Vec<String> = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script].iter().map(|s| s.to_string()).collect();
-            let got = out.run_input("powershell.exe", &args, format!("{}\n", crate::refs::base64(key)).as_bytes(), KEEPER_TIMEOUT)?;
-            got.trim().to_string()
-        }
-        // `security -i` reads the command from its input, so the key never shows in the list of running programs.
-        "keychain" => {
-            out.run_input("/usr/bin/security", &["-i".into()], format!("add-generic-password -U -s \"{SERVICE}\" -a \"{id}\" -l \"{SERVICE}\" -w \"{hex}\"\n").as_bytes(), KEEPER_TIMEOUT)?;
-            how.to_string()
-        }
-        "libsecret" => {
-            let args: Vec<String> = ["store", &format!("--label={SERVICE}"), "service", "bob-secret-box", "account", id].iter().map(|s| s.to_string()).collect();
-            out.run_input("secret-tool", &args, hex.as_bytes(), KEEPER_TIMEOUT)?;
-            how.to_string()
-        }
-        "file" => {
-            let f = m.home_dir.join(".config").join("bob").join(format!("secret-box-{id}.key"));
-            std::fs::create_dir_all(f.parent()?).ok()?;
-            private_file(&f, &format!("{hex}\n")).ok()?;
-            how.to_string()
-        }
-        _ => return None,
-    };
-    let kept = Value::String(kept);
-    (unwrap_with(how, &kept, id, m, out).as_ref() == Some(key)).then_some(kept)
-}
-
-/// Writes a file only this account can read, from its first byte.
-fn private_file(f: &Path, text: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    let mut o = std::fs::OpenOptions::new();
-    o.create(true).write(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let mut h = o.open(f)?;
-    #[cfg(unix)]
-    h.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    h.write_all(text.as_bytes())?;
-    h.sync_all()
-}
-
-/// secret-box.js openBox, the first time: a new key, handed to the best key keeper this computer has, and named in
-/// secret-box.json. Nothing happens when that file is there in any shape. Whether a box was made.
-pub fn make_if_none(data_dir: &Path, m: &Machine, out: &dyn Outside, now: f64) -> bool {
-    let file = data_dir.join("secret-box.json");
-    if file.exists() || std::fs::create_dir_all(data_dir).is_err() {
-        return false;
-    }
-    let Ok(key) = <[u8; 32]>::try_from(crate::vault::random_bytes(32)) else { return false };
-    let id = box_id(data_dir);
-    keepers_for(m).iter().any(|how| {
-        let Some(kept) = wrap_with(how, &key, &id, m, out) else { return false };
-        let v = serde_json::json!({ "v": 1, "how": how, "kept": kept, "made": js::iso_time(now) });
-        let part = data_dir.join("secret-box.json.part");
-        private_file(&part, &crate::saving::spaced(&v, 1)).and_then(|_| std::fs::rename(&part, &file)).is_ok()
-    })
 }
 
 /// The box as `Brain` keeps it: opened once, and again only when secret-box.json changes (Node opens it at start and
@@ -364,7 +375,7 @@ pub enum KeyNotSaved {
     BadName,
     /// Locked secrets are on and the box is there but can't be opened (BoxStuck): Node's words.
     Stuck(String),
-    /// Locked secrets are on and this home has no box: no key keeper took one (`make_if_none`).
+    /// Locked secrets are on and this home has no box: no key keeper took one (`make_box`).
     NoBox,
     /// The file couldn't be written.
     Io(String),
@@ -455,6 +466,16 @@ pub fn save_key(data_dir: &Path, lock_on: bool, b: &LockedBox, name: &str, value
         }
     }
     crate::saving::save_json(&data_dir.join("keys.json"), &out, 1).map_err(|e| KeyNotSaved::Io(e.to_string()))
+}
+
+/// secret-box.js writeSecretJson(cfg, file, value, 1, { all: true }): `v` written with every text in it locked. A box
+/// that can't be opened refuses while a text would be left plain. `lock_on`: Locked secrets (on by default).
+pub fn write_all_locked(file: &Path, lock_on: bool, b: &LockedBox, v: &Value) -> Result<(), String> {
+    let mut out = v.clone();
+    if lock_on && !(b.ready() && seal_all(&mut out, b, 0)) && any_plain(&out, 0) {
+        return Err(format!("Locked secrets can't be opened ({}).", keeper_label(&b.how)));
+    }
+    crate::saving::save_json(file, &out, 1).map_err(|e| e.to_string())
 }
 
 /// secret-box.js openCopy: a copy with every secret opened (`all`: every string, as for an app's environment).
@@ -565,42 +586,6 @@ mod tests {
     }
 
     #[test]
-    fn a_home_with_no_box_gets_one_and_a_box_there_is_left_alone() {
-        struct Nobody;
-        impl Outside for Nobody {
-            fn run(&self, _: &str, _: &[String], _: Duration) -> Option<String> {
-                None
-            }
-            fn get(&self, _: &str, _: &[(String, String)]) -> Result<crate::outside::WebReply, String> {
-                Err("offline".into())
-            }
-        }
-        let dir = std::env::temp_dir().join(format!("ls-new-box-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut m = Machine::test();
-        assert!(!make_if_none(&dir.join("inn/bob"), &m, &Nobody, 0.0), "under a test the computer's keepers are left alone");
-        m.env.remove("BOB_TEST");
-        m.home_dir = dir.join("user");
-        let data = dir.join("inn/bob");
-        // No key keeper answers here, so the key goes in a file only this account can read.
-        assert!(make_if_none(&data, &m, &Nobody, 1_772_445_600_000.0));
-        let said = std::fs::read_to_string(data.join("secret-box.json")).unwrap();
-        assert!(said.contains("\"how\": \"file\"") && !said.contains(std::fs::read_to_string(m.home_dir.join(format!(".config/bob/secret-box-{}.key", box_id(&data)))).unwrap().trim()), "{said}");
-        let b = open_box(&data, &m, &Nobody);
-        assert!(b.ready());
-        assert_eq!(b.open(&b.seal("a passcode").unwrap()), "a passcode");
-        assert!(!make_if_none(&data, &m, &Nobody, 0.0), "never a second key");
-        assert_eq!(std::fs::read_to_string(data.join("secret-box.json")).unwrap(), said);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let f = m.home_dir.join(format!(".config/bob/secret-box-{}.key", box_id(&data)));
-            assert_eq!(std::fs::metadata(f).unwrap().permissions().mode() & 0o777, 0o600);
-        }
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn a_value_sealed_by_node_opens_with_its_key_only() {
         // Sealed with Node 22's AES-256-GCM as secret-box.js Box.seal does (opened by Box.open), made-up key [7; 32].
         let sealed = "bobsecret1:AAECAwQFBgcICQoL/LqDArcm03o0gDjxjzJ4KXXgjRUwfKlpA92O+Yw=";
@@ -655,6 +640,72 @@ mod tests {
         assert_eq!(asked[0].0, "powershell.exe");
         assert_eq!(asked[0].2, b"AAAA\n");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A computer's key keepers, made up: what is stored comes back, as each program gives it.
+    struct Store {
+        works: bool,
+        kept: std::sync::Mutex<String>,
+        lines: std::sync::Mutex<Vec<String>>,
+    }
+    impl Outside for Store {
+        fn run(&self, file: &str, args: &[String], _: Duration) -> Option<String> {
+            self.lines.lock().unwrap().push(format!("{file} {}", args.join(" ")));
+            Some(format!("{}\n", self.kept.lock().unwrap())).filter(|t| self.works && t.len() > 1)
+        }
+        fn run_input(&self, file: &str, args: &[String], input: &[u8], _: Duration) -> Option<String> {
+            self.lines.lock().unwrap().push(format!("{file} {}", args.join(" ")));
+            if !self.works {
+                return None;
+            }
+            let t = String::from_utf8_lossy(input).trim().to_string();
+            if file == "powershell.exe" {
+                // Stands in for ProtectedData: the text turned round, both ways.
+                return Some(t.chars().rev().collect::<String>() + "\r\n");
+            }
+            *self.kept.lock().unwrap() = t.rsplit(" -w ").next().unwrap().trim_matches('"').to_string();
+            Some(String::new())
+        }
+        fn get(&self, _: &str, _: &[(String, String)]) -> Result<crate::outside::WebReply, String> {
+            Err("no web in tests".into())
+        }
+    }
+
+    #[test]
+    fn a_new_home_gets_a_box_from_this_computers_own_keeper() {
+        for (platform, works, how) in [("linux", true, "libsecret"), ("darwin", true, "keychain"), ("win32", true, "dpapi"), ("linux", false, "file"), ("win32", false, "file")] {
+            let dir = temp(&format!("make-{platform}-{works}"));
+            let mut m = Machine::test();
+            m.platform = platform.into();
+            m.home_dir = dir.join("user");
+            let data = dir.join("data");
+            let s = Store { works, kept: Default::default(), lines: Default::default() };
+            assert_eq!(make_box(&data, &m, &s, KEY), Ok(None), "never under a test");
+            m.env.remove("BOB_TEST");
+            assert_eq!(make_box(&data, &m, &s, KEY), Ok(Some(how)), "{platform}");
+            let b = open_box(&data, &m, &s);
+            assert!(b.ready() && b.how == how, "{platform}");
+            // The key is never in secret-box.json, nor in a program's arguments.
+            let hex = "07".repeat(32);
+            let text = std::fs::read_to_string(data.join("secret-box.json")).unwrap() + &s.lines.lock().unwrap().join("\n");
+            assert!(!text.contains(&hex) && !text.contains(&crate::storybook::base64(&KEY)), "{platform}: {text}");
+            #[cfg(unix)]
+            if how == "file" {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(std::fs::metadata(file_keeper_path(&m, &data)).unwrap().permissions().mode() & 0o777, 0o600);
+            }
+            // One that is there stays, even one that can't be read.
+            assert_eq!(make_box(&data, &m, &s, [9; 32]), Ok(None));
+            std::fs::write(data.join("secret-box.json"), "{cut off").unwrap();
+            assert_eq!(make_box(&data, &m, &s, [9; 32]), Ok(None));
+            // Lost, but the keeper still has the key: the same key again.
+            std::fs::remove_file(data.join("secret-box.json")).unwrap();
+            if how != "dpapi" {
+                assert_eq!(make_box(&data, &m, &s, [9; 32]), Ok(Some(how)));
+                assert!(open_box(&data, &m, &s).key == Some(KEY), "{platform}");
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

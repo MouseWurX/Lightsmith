@@ -39,7 +39,7 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 /// page-text.js MAX_DOC_DOWNLOAD: a PDF or document link is read whole up to this.
 pub const MAX_DOC_DOWNLOAD: usize = 20 * 1024 * 1024;
 pub const MAX_PAGE: usize = 15000;
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lightsmith/0.1";
+pub(crate) const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lightsmith/0.1";
 /// web-search.js FREE_PER_ANSWER and GAP_MS.
 pub const FREE_PER_ANSWER: u32 = 6;
 const GAP_MS: [f64; 2] = [5000.0, 10000.0];

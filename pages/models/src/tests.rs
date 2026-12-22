@@ -199,3 +199,33 @@ fn cloud_rows_say_where_the_chat_goes_and_whether_it_can_run_privately() {
     assert!(c.brains[1].in_use);
     assert_eq!(cloud_use_call("cloud:qwen/qwen4-max"), ("/api/cloud-brains/use", json!({ "id": "cloud:qwen/qwen4-max" })));
 }
+
+#[test]
+fn programs_read_and_send_the_engine_calls() {
+    let c = Catalog::read(&answer("GET /api/models"));
+    let p = |id: &str| c.programs.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} listed")).clone();
+    assert!(!p("llamacpp").missing.is_empty() && !p("llamacpp").own, "came with the app: nothing to remove");
+    assert_eq!((p("brainengine").name.as_str(), p("brainengine").previous.as_str(), p("brainengine").own), ("Lamplight", "brain-engine-29b12300", true));
+    assert!(p("sdcpp").held.contains("replaced by an earlier version"));
+    // Every program the brain lists has the page's own plain words.
+    for p in &c.programs {
+        assert!(!p.what.is_empty(), "{} has no words", p.id);
+        assert!(!p.what.contains("Bob") && p.what.is_ascii(), "{}: {}", p.id, p.what);
+    }
+    assert_eq!(program_call("install", "piper"), Some(("/api/models/download", json!({ "ids": ["engine:piper"] }))));
+    assert_eq!(program_call("update", "llamacpp").unwrap().1, json!({ "ids": ["engine:llamacpp@newest"] }));
+    assert_eq!(program_call("finish", "llamacpp").unwrap().1, json!({ "ids": ["engine:llamacpp@missing"] }));
+    assert_eq!(program_call("back", "llamacpp"), Some(("/api/engines/back", json!({ "id": "llamacpp" }))));
+    assert_eq!(program_call("uninstall", "piper").unwrap().0, "/api/engines/remove");
+    assert_eq!(program_call("explode", "piper"), None);
+    // An update in progress is this program's download, whichever version it fetches.
+    let c = Catalog::read(&json!({ "downloads": [{ "id": "engine:llamacpp@newest", "state": "downloading" }] }));
+    assert!(c.program_download("llamacpp").is_some() && c.program_download("piper").is_none());
+}
+
+#[test]
+fn a_model_that_is_not_out_yet_says_why_and_the_drive_search_shows_its_result() {
+    let c = Catalog::read(&json!({ "models": [{ "id": "m", "name": "M", "notYet": "It is still being tested.", "status": { "state": "missing", "canDownload": true } }], "drivesText": "2 models found." }));
+    assert_eq!(c.models[0].not_yet, "It is still being tested.");
+    assert_eq!(c.drives, "2 models found.");
+}

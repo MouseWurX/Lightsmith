@@ -607,7 +607,7 @@ fn slug(t: &str) -> String {
 }
 
 /// saveDiagram: the chart's text in the painter folder, as a .mmd file. (file, name)
-fn save_diagram(env: &Env, title: &str, source: &str, today: &str) -> Result<(PathBuf, String), String> {
+pub(crate) fn save_diagram(env: &Env, title: &str, source: &str, today: &str) -> Result<(PathBuf, String), String> {
     let dir = PathBuf::from(env.cfg.get("painterDir").and_then(Value::as_str).unwrap_or(""));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let hex: String = super::live::random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();

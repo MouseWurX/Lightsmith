@@ -6,9 +6,13 @@
     "/api/backup": {"/parts/4/label": "Made tools here; Bob says Tools Bob made", "/parts/5/label": "List of made things here; Bob says List of things Bob made", "/error": "Lightsmith's own words (no Bob, no emoji); the status is still compared", "/parts/0/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/1/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/2/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/3/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/4/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's", "/parts/5/what": "the words on the backup card: Lightsmith's own (backup.rs PARTS), not Bob's"},
     "/api/settings": {
       "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
+      "/reviewServer": "Bob main (Dec 17, review-server.js), newer than the Bob these answers were recorded with",
       "/knowledgeLookup": "Lightsmith's own switch (knowledge.rs, library.rs); Bob has no lookup",
       "/knowledgeEmbedModel": "Lightsmith's own setting (library_embed.rs); Bob has no knowledge library",
       "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
+    },
+    "/api/bob-net/pair": {
+      "/cards": "the pairing asks waiting here, for the Pair a computer panel (mesh_pair); Bob's page hears them as events only"
     },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"

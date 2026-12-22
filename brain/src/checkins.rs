@@ -219,7 +219,7 @@ fn facts(b: &Brain, cfg: &Value, since: f64, never: bool, found: &[Value], now: 
 }
 
 /// Your own lines, answered by the small brain: one { line, needs: true | false | "unsure", why } each, or why not.
-fn own(b: &Brain, cfg: &Value, facts: &str, stop: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<Vec<Value>, String> {
+fn own(b: &Brain, cfg: &Value, facts: &str) -> Result<Vec<Value>, String> {
     let s = settings(cfg);
     let lines: Vec<String> = s["own"].as_array().into_iter().flatten().map(|l| js::string(Some(l))).collect();
     let model = js::string_or_empty(crate::status::session_brains(cfg).get("small"));
@@ -234,7 +234,7 @@ fn own(b: &Brain, cfg: &Value, facts: &str, stop: &std::sync::Arc<std::sync::ato
          Answer as JSON only: {{\"checks\":[{{\"n\":1,\"needs\":true,\"why\":\"one short sentence\"}}]}}\n\nCHECKS:\n{list}\n\nFACTS:\n{facts}"
     );
     let runner = b.routines();
-    let said = crate::routine_run::small_chat(b, &runner.engines, cfg, &model, "You are a careful checker. Answer with JSON only, no other text.", &prompt, stop).map_err(|e| format!("Your own checks couldn't be read this time ({}).", short(&e, 100)))?;
+    let said = crate::routine_run::small_chat(b, &runner.engines, cfg, &model, "You are a careful checker. Answer with JSON only, no other text.", &prompt, &crate::loops::Halt::new(b.loops.clone())).map_err(|e| format!("Your own checks couldn't be read this time ({}).", short(&e, 100)))?;
     Ok(judge(&lines, &said))
 }
 
@@ -291,7 +291,7 @@ pub fn run(b: &Brain, how: Run, now: f64) -> Value {
     if settings(&cfg)["own"].as_array().is_some_and(|o| !o.is_empty()) {
         let playing = gaming(&cfg);
         if !playing && (how.force || idle(b)) {
-            match own(b, &cfg, &facts(b, &cfg, since, last_at == 0.0, &found, now), &b.loops.quit_flag()) {
+            match own(b, &cfg, &facts(b, &cfg, since, last_at == 0.0, &found, now)) {
                 Ok(r) => mine = r,
                 Err(why) => note = why,
             }

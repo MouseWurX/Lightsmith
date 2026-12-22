@@ -110,6 +110,25 @@ fn main() {
     ph.note = Default::default();
     set.section = "devices".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
+    let mut dv = panels::Devices::open();
+    dv.answer("find", Ok((200, json!({ "tailscale": true, "home": true, "here": true, "offline": ["Laptop"], "bobs": [
+        { "bob": true, "pair": 2, "name": "Office PC", "address": "192.168.1.20:7777", "via": "home", "paired": true },
+        { "bob": true, "pair": 2, "name": "Den", "address": "100.64.0.2:7777", "via": "tailscale", "pairing": { "state": "waiting", "code": "4821" } },
+        { "bob": false, "why": "door", "name": "Studio", "address": "100.64.0.9:7777", "via": "tailscale" } ] }))));
+    dv.answer("pair", Ok((200, json!({ "pairing": { "100.64.0.2:7777": { "state": "waiting", "code": "4821" } }, "cards": [{ "id": "a1", "name": "Workshop", "address": "192.168.1.31:7777", "number": "7306" }] }))));
+    dv.out.clear();
+    dv.asking = true;
+    shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); dv.show(c.ctx()); }).save_png(out.join("panel-devices.png")).unwrap();
+    let mut ms = lightsmith_ui::mesh_status::MeshStatus::open();
+    ms.answer("check", Ok((200, json!({ "wifiWas": true, "lenders": [
+        { "name": "Handheld", "address": "100.64.0.2:7777", "ok": true, "brain": "Qwen 4 35B", "ctx": 32768, "speed": 41, "ms": 6, "jobs": ["pictures", "web", "think"], "jobsBusy": "", "lendCard": true, "scut": true },
+        { "name": "Laptop", "address": "100.64.0.3:7777", "ok": false, "why": "not reachable", "jobs": [] }] }))));
+    ms.answer("lent", Ok((200, json!({ "to": "Handheld", "powers": { "hands": true, "autonomy": false, "screen": false } }))));
+    ms.answer("links", Ok((200, json!({ "text": "This computer has a network port (in use, 1 Gbit/s), Wi-Fi (in use, 143 Mbit/s). It has no USB4 port, so a USB-C to USB-C cable can't carry the Mesh here, even from a port that does video or charging.\nHandheld: a network cable, 0.6 ms a trip; also Wi-Fi, 12 ms a trip. The quickest is used: a network cable.\nThat is as fast as it gets." }))));
+    ms.answer("wifi", Ok((200, json!({ "ok": true, "text": "This computer's Wi-Fi is on 5 GHz, channel 44, signal -58 dBm, 866 Mbit/s. Your router offers no other band under this name.", "wifiWas": true }))));
+    ms.answer("log", Ok((200, json!({ "text": "" }))));
+    set.section = "devices".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 1240.0), scale, |c| { set.show(c); ms.show(c.ctx()); }).save_png(out.join("panel-mesh-status.png")).unwrap();
     let mut sv = panels::Serverless::open();
     sv.answer("view", Ok((200, json!({ "on": true, "keyFound": true, "caps": { "month": 50 }, "spentText": "$3.42", "storageText": "$7.77 a month for storage",
         "endpoints": [{ "id": "a1b2c3d4", "name": "Flash-Next", "model": "Qwen3.8-Flash-Next-Q4_K_M", "endpointId": "abc123xyz", "cardName": "141 GB card", "price": "about $6.99 an hour while it works, plus $7.77 a month for storage", "inSlot": true }] }))));
@@ -119,6 +138,13 @@ fn main() {
     sv.draft = panels::EndpointDraft { name: "Flash-Next".into(), image: "ghcr.io/owner/lightsmith-lamplight-worker:1".into(), model: "Qwen3.8-Flash-Next".into(), card: "141".into(), per_hour: "6.99".into(), storage: "7.77".into(), volume: "vol_example".into(), model_path: "/runpod-volume/flash-next-q4.gguf".into(), ..Default::default() };
     set.section = "models".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); sv.show(c.ctx()); }).save_png(out.join("panel-serverless.png")).unwrap();
+    let mut rg = panels::Rented::open();
+    rg.answer("view", Ok((200, json!({ "caps": { "month": 20, "job": 3, "minutes": 60 }, "current": "r1", "spentText": "$1.12",
+        "cards": [{ "id": "48", "name": "48 GB card", "perHour": 1.2 }], "recent": [], "leftover": [{ "id": "pod7", "serviceName": "RunPod", "perHour": 0.7 }],
+        "running": [{ "rental": "r1", "minutes": 4, "usd": "$0.08", "starting": false }],
+        "services": [{ "id": "openrouter", "name": "OpenRouter", "kind": "answer", "keyEnv": "OPENROUTER_API_KEY", "keyFound": false }, { "id": "runpod", "name": "RunPod (a machine by the minute)", "kind": "machine", "keyEnv": "RUNPOD_API_KEY", "keyFound": true, "enabled": true }],
+        "rentals": [{ "id": "r1", "service": "runpod", "serviceName": "RunPod (a machine by the minute)", "kind": "machine", "name": "Qwen 35B", "model": "owner/repo/model-Q8.gguf", "cardsText": "48 GB card", "price": "about $1.20 an hour plus the minutes it takes to start", "ready": { "ok": true } }] }))));
+    shot(&mut r, &ctx, Vec2::new(960.0, 1100.0), scale, |c| { set.show(c); rg.show(c.ctx()); }).save_png(out.join("panel-rented.png")).unwrap();
     // The knowledge library: two packs (one benchmark), sources with one downloading and one installed.
     let mut lib = panels::Library::open();
     lib.answer("packs", Ok((200, json!({ "lookup": true, "embedModel": "embed-small", "packs": [

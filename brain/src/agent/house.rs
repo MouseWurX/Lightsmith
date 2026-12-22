@@ -57,6 +57,13 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("end your reply with \"\u{1F4DD} Noted: ", "end your reply with \"Noted: "),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
+    // The 14 chat tools ported on 22 Dec 2026 (api_call.rs, spell.rs, passwords.rs, meeting.rs, picture_text.rs,
+    // sandbox_tool.rs, refs.rs): plain words, and where each switch is in Lightsmith.
+    ("Bob wants to POST to ", "Send a POST request to "),
+    ("(Settings, How Bob works, \u{1F9F0} More tools: Get the word list)", "(Settings, Tools, Spelling word list)"),
+    // The same, as the on-track note cuts it.
+    ("(Settings, How Bob works, \u{1F9F0} More tools: \u{2026}", "(Settings, Tools, Spelling word list), so\u{2026}"),
+    ("I can't find a picture called ghost.png.", "There's no picture called ghost.png."),
     // my_docs.rs: "this computer", never "replicant matrix".
     ("I may read on this replicant matrix (no Documents", "I may read on this computer (no Documents"),
     // data.rs check: the card before a database file is opened says what happens, not who.

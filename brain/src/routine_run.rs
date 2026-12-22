@@ -9,18 +9,19 @@
 // a routine, as `name in seen` finds it; a time routine's stamp is en-US toLocaleString on the computer's clock.
 //
 // Differences: a brain step has no time limit and its question none of its own (Lightsmith never puts a whole-request
-// timeout on a brain call; the reply streams, and /health is asked before the engine counts as lost). The tools Bob's
-// Rust tool runner has not ported (e-mail and the rest) fail their step with "not ported yet". fetch_page and
-// web_search go through the brain's Fetch (agent/web.rs).
-// E-mail and web page starts never fire (email-read.js and page-watch.js are not ported).
+// timeout on a brain call; the reply streams, and /health is asked before the engine counts as lost). A tool step's
+// fields are handed over under the tool's own names (`tool_args`): in Bob, Calculate, Query a data file, Compare two
+// files, Make a chart, Move, copy or tidy files and Search files got names the tools don't read, so they never worked.
+// The e-mail start needs Read email switched on (Bob reads the account either way). fetch_page, web_search and web page
+// starts go through the brain's Fetch, e-mail through the brain's `mail`.
 
 use crate::agent::request::{self, Ask, Think};
 use crate::agent::stream::{self, Fail, Wait};
-use crate::agent::{file_tools, run_tools, Can, Env, Os};
+use crate::agent::{calendar, file_tools, files_hand, hands_run, mail_read, office_hand, run_tools, self_help, web, Built, Can, Env, Os};
 use crate::js::{self, truthy};
 use crate::loops::{Halt, Loops};
 use crate::routines::{self, node_def, s, tables, tool_def, Store};
-use crate::{Brain, Call, Reply};
+use crate::{page_watch, Brain, Call, Reply};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -965,7 +966,7 @@ impl Runner {
     }
 
     /// fired: what started since the last look, one trigger value per run.
-    fn fired(&self, store: &Store, v: &Value, now: f64, _mail_due: bool) -> Result<Vec<Map<String, Value>>, String> {
+    fn fired(&self, store: &Store, v: &Value, now: f64, mail_due: bool) -> Result<Vec<Map<String, Value>>, String> {
         let id = s(v, "id");
         let st = store.state().get(&id).cloned().unwrap_or(Value::Null);
         let trig = v["nodes"].as_array().and_then(|l| l.iter().find(|x| routines::is_trigger(&s(x, "kind")))).cloned().ok_or("Cannot read properties of undefined (reading 'f')")?;
@@ -1010,7 +1011,56 @@ impl Runner {
                 let had = |name: &str| seen.get(name).is_some() || (seen.is_object() && PROTO.contains(&name));
                 Ok(list.iter().filter(|x| !had(&x.name)).take(MAX_QUEUE).map(|x| json!({ "path": x.path, "name": x.name }).as_object().cloned().unwrap()).collect())
             }
-            // E-mail (email-read.js) and web pages (page-watch.js) are not ported: these starts never fire here.
+            "trigger.mail" => {
+                if !mail_due {
+                    return Ok(vec![]);
+                }
+                let cfg = self.brain.cfg();
+                if !self_help::tool_on(&cfg, "email") {
+                    return Err(mail_read::OFF.into());
+                }
+                let mail = mail_of(&self.brain, &cfg, now as i64);
+                let (_, listed) = mail_read::list_mail(&mail, 2.0, "", &js::string_or_empty(f.get("from")), 20.0, false)?;
+                let last = st.get("lastUid").filter(|x| !x.is_null()).map(|x| js::number(Some(x)));
+                let top = listed.iter().map(|m| m.uid as f64).fold(last.unwrap_or(0.0), f64::max);
+                set(&[("lastUid", Some(js::num(top)))])?;
+                // The first look only notes what is already there.
+                let Some(last) = last else { return Ok(vec![]) };
+                let subject = js::string_or_empty(f.get("subject")).to_lowercase();
+                let mut fresh: Vec<_> = listed.into_iter().filter(|m| m.uid as f64 > last && m.subject.to_lowercase().contains(&subject)).collect();
+                fresh.sort_by_key(|m| m.uid);
+                let or = |a: String, b: String| if a.is_empty() { b } else { a };
+                Ok(fresh
+                    .into_iter()
+                    .take(MAX_QUEUE)
+                    .map(|m| {
+                        let (from, subject, text) = match mail_read::read_mail(&mail, m.uid as f64) {
+                            Ok(o) => (mail_read::header(&o.headers, "from").to_string(), mail_read::header(&o.headers, "subject").to_string(), js::slice(&o.text, 20_000)),
+                            Err(_) => Default::default(),
+                        };
+                        json!({ "id": m.uid.to_string(), "from": or(from, m.from), "subject": or(subject, m.subject), "text": text }).as_object().cloned().unwrap()
+                    })
+                    .collect())
+            }
+            "trigger.page" => {
+                let hours = Some(js::number(f.get("hours"))).filter(|h| *h != 0.0 && !h.is_nan()).unwrap_or(6.0).clamp(1.0, 24.0);
+                let mut w = st.get("page").filter(|p| p.is_object()).cloned().unwrap_or_else(|| json!({}));
+                if truthy(w.get("checked")) && now - js::number(w.get("checked")) < hours * 3_600_000.0 {
+                    return Ok(vec![]);
+                }
+                let url = js::string_or_empty(f.get("url"));
+                w["url"] = json!(url);
+                w["find"] = json!(js::string_or_empty(f.get("find")));
+                let r = page_watch::check(self.brain.fetch.as_ref(), &w, now, &|| self.loops.quitting());
+                if self.loops.quitting() {
+                    return Ok(vec![]);
+                }
+                set(&[("page", Some(r.watch))])?;
+                if !r.problem.is_empty() {
+                    self.log(&format!("\"{}\": couldn't check its page ({})", s(v, "name"), r.problem));
+                }
+                Ok(r.changed.into_iter().map(|(before, now)| json!({ "url": url, "before": before, "now": now }).as_object().cloned().unwrap()).collect())
+            }
             _ => Ok(vec![]),
         }
     }
@@ -1175,9 +1225,84 @@ pub fn is_quiet(m: &crate::Machine, cfg: &Value, now: i64) -> bool {
 
 // ---- The real steps (hands-routines.js) ---------------------------------------------------------------------------
 
-/// The tools the Rust tool runner can run (run_tools.rs, file_tools.rs).
-/// The routine tools the Rust runner has (brain/PORT.md lists the rest).
-const RUST_TOOLS: &[&str] = &["read_file", "list_folder", "search_files", "write_file", "notice_board", "reminders", "calculate", "compare_files", "query_data", "make_chart", "web_search", "fetch_page"];
+/// A tool step's fields as the tool itself names them. A field already under the tool's own name is left alone.
+fn tool_args(name: &str, args: &Value) -> Value {
+    let mut a = args.as_object().cloned().unwrap_or_default();
+    let mut named = |field: &str, own: &str, lines: bool| {
+        if let Some(v) = a.shift_remove(field) {
+            let v = if lines { json!(to_list(Some(&v))) } else { v };
+            a.entry(own.to_string()).or_insert(v);
+        }
+    };
+    match name {
+        "calculate" => named("expression", "sum", false),
+        "search_files" => named("query", "text", false),
+        "compare_files" => {
+            named("a", "first", false);
+            named("b", "second", false);
+        }
+        "make_chart" => named("path", "file", false),
+        "query_data" => {
+            named("path", "file", false);
+            if !a.contains_key("action") {
+                a.insert("action".into(), json!(if truthy(a.get("sql")) { "ask" } else { "look" }));
+            }
+        }
+        // Several files, one a line.
+        "file_hands" => named("from", "paths", true),
+        "convert_file" => named("path", "paths", true),
+        "run_recipe" if !a.contains_key("action") => {
+            a.insert("action".into(), json!("run"));
+        }
+        _ => {}
+    }
+    Value::Object(a)
+}
+
+/// What reading e-mail needs: the settings, the app password from the locked store, and the way to the server.
+fn mail_of(b: &Brain, cfg: &Value, now: i64) -> mail_read::Mail {
+    let key = web::brain_keys(b);
+    mail_read::Mail { cfg: cfg.clone(), password: Arc::new(move || key("BOB_EMAIL_PASSWORD")), connect: b.mail.clone(), now, data_dir: b.home.data_dir.clone() }
+}
+
+/// A Hand's step: its plan is checked as its card would show it (the hard limits and the folders hold), written in the
+/// logbook, then done whole. `made` gets the files it made.
+fn hand_step(b: &Brain, env: &Env, name: &str, args: &Value, now: i64, made: &mut Vec<String>) -> Built<Result<String, String>> {
+    let ok = |text: &str| crate::logbook::log(&env.cfg, "approval", &format!("routine step, OK'd on the routine's card: {text}"));
+    // Ends a program the step runs when the brain stops.
+    let stop = b.loops.quit_flag();
+    if name == "run_recipe" {
+        return match hands_run::recipe_check(env, args)? {
+            Ok(card) => {
+                if let Some((text, _)) = card {
+                    ok(&text);
+                }
+                hands_run::recipe_run(env, args, &|_| {}, &stop)
+            }
+            Err(e) => Ok(Err(e)),
+        };
+    }
+    if name == "file_hands" {
+        let fx = files_hand::Fx::new(env, now, Some(b.outside.as_ref()))?;
+        return Ok(match files_hand::check(&fx, args)? {
+            Ok((plan, text, _)) => {
+                ok(&text);
+                files_hand::run(&fx, &plan, None, &|_| {}, made)
+            }
+            Err(e) => Err(e),
+        });
+    }
+    let ox = office_hand::Ox::new(env, now, Arc::new(office_hand::Real), &stop)?;
+    if name == "office_read" {
+        return Ok(office_hand::run_read(&ox, args));
+    }
+    Ok(office_hand::check(&ox, name, args).and_then(|(plan, card)| {
+        if let Some((text, _)) = card {
+            ok(&text);
+        }
+        office_hand::run_convert(&ox, &plan, args, None, made)
+    }))
+}
 
 pub fn tap(b: &Brain, text: &str) {
     let cfg = b.cfg();
@@ -1206,7 +1331,7 @@ pub fn call_tool_at(b: &Brain, name: &str, args: &Value, now: i64) -> (String, b
         return (format!("Error: {name} can't be used in a routine."), false);
     }
     let cfg = b.cfg();
-    let text = run_tool(b, &cfg, name, args, now);
+    let text = run_tool(b, &cfg, name, &tool_args(name, args), now);
     let ok = !text.starts_with("Error:");
     (text, ok)
 }
@@ -1227,11 +1352,6 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value, now: i64) -> Strin
         }
         None => {}
     }
-    if !RUST_TOOLS.contains(&name) {
-        let t = format!("Error: not ported yet: running the {name} tool");
-        log("error", &format!("{name}: {}", js::slice(&t[7..], 400)));
-        return t;
-    }
     if file_tools::has_check(name) {
         match file_tools::check(&env, name, args) {
             Ok(Ok(Some(need))) => log("approval", &format!("routine step, OK'd on the routine's card: {}", need.text)),
@@ -1249,7 +1369,18 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value, now: i64) -> Strin
     let mut web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
     web.key = crate::agent::web::brain_keys(b);
     let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None, notes_project: String::new() };
-    let mut text = match run_tools::run(&ctx, name, args) {
+    let mut made = Vec::new();
+    let ran = match name {
+        "read_email" => Ok(mail_read::run(&mail_of(b, cfg, now), args, self_help::tool_on(cfg, "email"))),
+        "read_calendar" => {
+            let (off, key) = (|z: &str, ms: i64| calendar::zone_off(&env, z, ms), web::brain_keys(b));
+            let key = |k: &str| key(k);
+            calendar::run(&calendar::Cal { cfg, on: self_help::tool_on(cfg, "calendar"), now, zone: env.zone(), off: &off, key: &key, fetch: Some(b.fetch.as_ref()), cut: crate::outside::Cut::new() }, args)
+        }
+        "file_hands" | "convert_file" | "office_read" | "run_recipe" => hand_step(b, &env, name, args, now, &mut made),
+        _ => run_tools::run(&ctx, name, args),
+    };
+    let mut text = match ran {
         Ok(Ok(t)) => t,
         Ok(Err(m)) => format!("Error: {m}"),
         Err(u) => format!("Error: {u}"),
@@ -1269,7 +1400,12 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value, now: i64) -> Strin
     let ok = checked && !text.starts_with("Error:");
     if ok {
         log("tool", &run_tools::summary(name, args).unwrap_or_else(|_| name.to_string()));
-        for p in file_tools::made_paths(name, &text).into_iter().take(6) {
+        for p in file_tools::made_paths(name, &text) {
+            if !made.contains(&p) {
+                made.push(p);
+            }
+        }
+        for p in made.into_iter().take(6) {
             let _ = file_tools::made_add(&env, &p, name, "", now);
         }
     } else {
@@ -1306,14 +1442,16 @@ pub fn ask_brain(b: &Brain, engines: &crate::engine::Engines, question: &str, in
         sys = format!("{sys}\n\n{skill}");
     }
     let user = format!("QUESTION: {}\n\nTEXT:\n{}", js::slice(question, 2000), js::slice(input, 24000));
-    small_chat(b, engines, &cfg, &model, &sys, &user, &halt.any_flag())
+    small_chat(b, engines, &cfg, &model, &sys, &user, halt)
 }
 
 /// One question to a small brain on the processor, beside the main one (routines' "Ask the brain" and Check-ins' own
 /// lines): started when it isn't up, and let go after unless it was or "Free memory" is off. No tools, thinking off.
-pub fn small_chat(b: &Brain, engines: &crate::engine::Engines, cfg: &Value, model: &str, sys: &str, user: &str, stop: &Arc<std::sync::atomic::AtomicBool>) -> Result<String, String> {
+pub fn small_chat(b: &Brain, engines: &crate::engine::Engines, cfg: &Value, model: &str, sys: &str, user: &str, halt: &Halt) -> Result<String, String> {
+    let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": user })];
+    let let_go = crate::status::brain_mode(cfg) != "always" && cfg.get("session").and_then(Value::as_str) != Some("light");
     if cfg.get("engine").and_then(Value::as_str) == Some("ollama") {
-        return Err("not ported yet: a small brain with Ollama as the engine".into());
+        return ask_ollama(cfg, model, &messages, let_go, halt).map(|c| no_thinking(&c));
     }
     // bob-core --agent-engine: an engine already running answers, and nothing is loaded or let go.
     let talk = match b.agent_engine {
@@ -1327,21 +1465,76 @@ pub fn small_chat(b: &Brain, engines: &crate::engine::Engines, cfg: &Value, mode
             Talk { port: engines.beside.report().port, ctx: engines.beside.current().and_then(|c| c.1), loaded_now: !was }
         }
     };
-    let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": user })];
     let got = request::body(&Ask { model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false, one_slot: request::one_slot(cfg), lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|e| e.to_string()).and_then(|body| {
-        match stream::chat(talk.port, &body.to_string(), &Wait::default(), stop, &mut |_| {}) {
+        let stop = halt.any_flag();
+        match stream::chat(talk.port, &body.to_string(), &Wait::default(), &stop, &mut |_| {}) {
             Ok(r) => Ok(r.content),
             Err(Fail::Stopped) => Err("This operation was aborted".into()),
             Err(Fail::Lost(_)) => Err("fetch failed".into()),
             Err(Fail::Server(e)) => Err(e),
         }
     });
-    if talk.loaded_now && crate::status::brain_mode(cfg) != "always" && cfg.get("session").and_then(Value::as_str) != Some("light") {
+    if talk.loaded_now && let_go {
         engines.beside.stop();
     }
+    got.map(|c| no_thinking(&c))
+}
+
+fn no_thinking(answer: &str) -> String {
     static THINK: OnceLock<regex::Regex> = OnceLock::new();
     let think = THINK.get_or_init(|| regex::Regex::new(r"(?s)<think>.*?</think>").unwrap());
-    got.map(|c| js::trim(&think.replace_all(&c, "")).to_string())
+    js::trim(&think.replace_all(answer, "")).to_string()
+}
+
+/// The same question with Ollama as the engine (ollama.js chat): on the processor only, its reply read as it streams
+/// with no limit on the whole. The model is let go after, when it wasn't loaded before and `let_go` says so.
+fn ask_ollama(cfg: &Value, model: &str, messages: &[Value], let_go: bool, halt: &Halt) -> Result<String, String> {
+    let url = crate::models::ollama_url(cfg);
+    let look = |method: &str, path: &str, body: Option<Value>| crate::models::ollama_call(&url, method, path, body.as_ref(), Duration::from_secs(30));
+    let latest = format!("{model}:latest");
+    let loaded = || -> Vec<(String, bool)> {
+        let ps = look("GET", "/api/ps", None).unwrap_or_default();
+        let named = |m: &Value| js::string(m.get("name").filter(|n| truthy(Some(n))).or(m.get("model")));
+        ps["models"].as_array().into_iter().flatten().map(|m| (named(m), truthy(m.get("size_vram")))).filter(|(n, _)| n == model || *n == latest).collect()
+    };
+    let was = loaded().iter().any(|(_, on_card)| !on_card);
+    let keep = if crate::status::brain_mode(cfg) == "always" { json!(-1) } else { json!(crate::settings::keep_time(cfg)) };
+    let mut body = json!({ "model": model, "messages": messages, "stream": true, "keep_alive": keep, "options": { "num_gpu": 0 } });
+    // Thinking off, only said to a model that thinks; gpt-oss can't switch it off, so it gets its lowest level.
+    if model.contains("gpt-oss") {
+        body["think"] = json!("low");
+    } else if look("POST", "/api/show", Some(json!({ "model": model }))).is_some_and(|v| v["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "thinking"))) {
+        body["think"] = json!(false);
+    }
+    let stopped = || halt.aborted() || halt.quitting();
+    let got = page_watch::within(None, &stopped, |cut| {
+        let lost = |_| if stopped() { "This operation was aborted".to_string() } else { format!("Ollama didn't answer ({url}). Check that it is running.") };
+        let mut res = crate::shop::post_stream(&format!("{url}/api/chat"), &body.to_string(), cut).map_err(lost)?;
+        if !(200..300).contains(&res.status) {
+            let mut why = String::new();
+            let _ = std::io::Read::read_to_string(&mut res.body, &mut why);
+            return Err(format!("Ollama chat returned {}: {}", res.status, js::slice(&why, 300)));
+        }
+        let mut answer = String::new();
+        for line in std::io::BufRead::lines(std::io::BufReader::new(&mut res.body)) {
+            // An odd line is skipped rather than losing the whole reply.
+            let Ok(ev) = serde_json::from_str::<Value>(&line.map_err(|e| lost(e.to_string()))?) else { continue };
+            if truthy(ev.get("error")) {
+                return Err(format!("Ollama: {}", js::string(ev.get("error"))));
+            }
+            answer.push_str(ev.pointer("/message/content").and_then(Value::as_str).unwrap_or(""));
+            if ev["done"] == true {
+                return Ok(answer);
+            }
+        }
+        Err(lost(String::new()))
+    });
+    if !was && let_go {
+        for (name, _) in loaded() {
+            look("POST", "/api/generate", Some(json!({ "model": name, "prompt": "", "keep_alive": 0 })));
+        }
+    }
+    got
 }
 
 /// writeOut: "Save to a file", always in the routine's own folder (Documents/Bob/Routines/<name>), never elsewhere.
@@ -1633,5 +1826,55 @@ mod tests {
         assert!(is_quiet(&m, &cfg, 1_796_306_709_000 + 14 * 3_600_000));
         assert!(is_quiet(&m, &json!({ "quietHours": { "on": true, "from": "08:00", "to": "08:00" } }), 0));
         assert!(!is_quiet(&m, &json!({}), 0));
+    }
+
+    /// "New email": the first look notes the newest message; later looks start one run for each newer message that fits
+    /// the subject, oldest first, with its words; one that can't be opened still starts it, from the list's line.
+    #[test]
+    fn new_email_starts_a_routine() {
+        use crate::agent::mail_read::fake::{fetch, Server};
+        let root = std::env::temp_dir().join(format!("ls-routine-mail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+        std::fs::write(root.join("config.json"), "{}").unwrap();
+        let settings = |on: bool| std::fs::write(root.join("home/inn/bob/settings.json"), json!({ "hands": { "enabled": true, "routines": { "on": true } }, "moreTools": { "email": on, "emailHost": "imap.example.test", "emailUser": "me@example.test" } }).to_string()).unwrap();
+        settings(true);
+        let home = crate::Home::from_env(&|k| match k {
+            "BOB_CONFIG" => Some(root.join("config.json").to_string_lossy().into()),
+            "BOB_AGENT_DIR" => Some(root.join("home").to_string_lossy().into()),
+            _ => None,
+        })
+        .unwrap();
+        let mut m = crate::Machine::test();
+        m.env.insert("BOB_EMAIL_PASSWORD".into(), "app-pass".into());
+        let mut b = Brain::with_machine(home, m);
+        let server = Server::default();
+        b.mail = server.connect();
+        let runner = Runner::new(&b, real_deps());
+        let (_, store) = runner.store();
+        let v = json!({ "id": "r1", "name": "Bills", "nodes": [{ "id": "n1", "kind": "trigger.mail", "f": { "from": "", "subject": "BILL" } }] });
+        let head = |s: &str| format!("From: Ann <ann@friend.test>\r\nSubject: {s}\r\n\r\n");
+        let list = |uids: &[(u64, &str)]| {
+            server.on("UID SEARCH", &format!("* SEARCH {}\r\n", uids.iter().map(|u| u.0.to_string()).collect::<Vec<_>>().join(" ")), "OK");
+            server.on("UID FETCH", &uids.iter().map(|(u, s)| fetch(*u, "", "BODY[HEADER.FIELDS (FROM SUBJECT DATE)]", &head(s))).collect::<String>(), "OK");
+        };
+        let now = 1_796_306_700_000.0;
+        list(&[(4, "Old bill")]);
+        assert!(runner.fired(&store, &v, now, true).unwrap().is_empty(), "the first look only notes");
+        assert_eq!(store.state()["r1"]["lastUid"], 4);
+        assert!(runner.fired(&store, &v, now, false).unwrap().is_empty(), "not looked at before five minutes are up");
+        list(&[(4, "Old bill"), (6, "Second bill"), (5, "The Bill"), (7, "Hello")]);
+        server.on("UID FETCH 5 ", &fetch(5, "", "BODY[]", &format!("{}Pay by Friday.", head("The Bill"))), "OK");
+        server.on("UID FETCH 6 ", "", "NO gone");
+        let got = runner.fired(&store, &v, now, true).unwrap();
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!((got[0]["id"].clone(), got[0]["subject"].clone(), got[0]["text"].clone()), (json!("5"), json!("The Bill"), json!("Pay by Friday.")));
+        assert_eq!((got[1]["id"].clone(), got[1]["subject"].clone(), got[1]["text"].clone()), (json!("6"), json!("Second bill"), json!("")));
+        assert!(got[1]["from"].as_str().unwrap().contains("ann@friend.test"));
+        assert_eq!(store.state()["r1"]["lastUid"], 7);
+        assert!(server.sent().iter().all(|c| !c.starts_with("SELECT") && !c.contains("STORE")), "read-only");
+        settings(false);
+        assert_eq!(runner.fired(&store, &v, now, true).unwrap_err(), mail_read::OFF);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

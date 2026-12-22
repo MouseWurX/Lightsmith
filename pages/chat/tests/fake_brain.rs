@@ -308,5 +308,16 @@ fn pictures_of_the_page() {
         w.page.conv.clock = Some((now - 240_000, now + 360_000));
         w.page.soft_stop = true;
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
+        // The rented GPU switch and the Hire it card (a new window: a picture uses up the window's textures).
+        let fake = start();
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2);
+        w.page.open_chat("main", &mut w.cx);
+        w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+        w.page.conv.on_event(&serde_json::json!({ "type": "rent", "action": "slot", "rental": "Qwen 35B" }));
+        w.page.conv.rent_on = true;
+        w.page.conv.on_event(&serde_json::json!({ "type": "offer-rent", "id": "r1", "sessionId": "main", "rental": { "name": "Qwen 35B", "service": "Lambda (a machine by the minute)", "plain": true, "noTimer": true, "cardsText": "48 GB card" }, "est": "about $0.31", "price": "about $1.20 an hour plus the minutes it takes to start", "why": "a very long file", "startMinutes": 5, "blocked": "", "carryOn": true }));
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-rent-light.png" } else { "chat-rent-dark.png" }));
     }
 }
