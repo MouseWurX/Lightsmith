@@ -108,6 +108,11 @@ mod tests {
                 let mut got = Vec::new();
                 let mut buf = [0u8; 1024];
                 while !got.windows(4).any(|w| w == b"\r\n\r\n") { let n = s.read(&mut buf).unwrap(); got.extend_from_slice(&buf[..n]); }
+                // Read the body too: on Windows, closing a socket with unread bytes resets it before the answer arrives.
+                let head = String::from_utf8_lossy(&got).to_lowercase();
+                let end = head.find("\r\n\r\n").unwrap() + 4;
+                let len = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                while got.len() < end + len { let n = s.read(&mut buf).unwrap(); if n == 0 { break; } got.extend_from_slice(&buf[..n]); }
                 write!(s, "HTTP/1.1 {a}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}").unwrap();
                 String::from_utf8_lossy(&got).to_lowercase()
             }).collect()
