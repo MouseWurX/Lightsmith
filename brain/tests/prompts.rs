@@ -139,6 +139,20 @@ fn recordings() -> PathBuf {
     out
 }
 
+/// Bob's defaults for the More tools Lightsmith has on (self_help.rs ON_HERE), where a case doesn't say: off, and Text
+/// in images on for the two brains Bob turned it on for. The recordings were made with them.
+fn bob_more_tools(cfg: &mut Value) {
+    let sees = matches!(cfg.pointer("/models/bob").and_then(Value::as_str), Some("qwen3.8-27b" | "qwen3.8:27b"));
+    if !cfg["moreTools"].is_object() {
+        cfg["moreTools"] = serde_json::json!({});
+    }
+    for k in ["passwords", "spellCheck", "meetingNotes", "pictureText"] {
+        if cfg["moreTools"].get(k).is_none() {
+            cfg["moreTools"][k] = serde_json::json!(k == "pictureText" && sees);
+        }
+    }
+}
+
 /// A home like the recorder's: config.example.json with the case's settings, and the case's files.
 fn home_for(case: &Value, root: &Path) -> (Value, Home) {
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
@@ -149,6 +163,7 @@ fn home_for(case: &Value, root: &Path) -> (Value, Home) {
             c.insert(k.clone(), v.clone());
         }
     }
+    bob_more_tools(&mut cfg);
     let home = root.join("home");
     std::fs::create_dir_all(home.join("inn/bob")).unwrap();
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {

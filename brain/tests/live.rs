@@ -1106,6 +1106,20 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     result
 }
 
+/// Bob's defaults for the More tools Lightsmith has on (self_help.rs ON_HERE), where a case doesn't say: off, and Text
+/// in images on for the two brains Bob turned it on for. The recordings were made with them.
+fn bob_more_tools(cfg: &mut Value) {
+    let sees = matches!(cfg.pointer("/models/bob").and_then(Value::as_str), Some("qwen3.8-27b" | "qwen3.8:27b"));
+    if !cfg["moreTools"].is_object() {
+        cfg["moreTools"] = json!({});
+    }
+    for k in ["passwords", "spellCheck", "meetingNotes", "pictureText"] {
+        if cfg["moreTools"].get(k).is_none() {
+            cfg["moreTools"][k] = json!(k == "pictureText" && sees);
+        }
+    }
+}
+
 fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     let root_s = root.display().to_string();
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
@@ -1127,6 +1141,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
+    bob_more_tools(&mut cfg);
     let models = root.join("models");
     for (i, m) in cfg["models"].as_object().cloned().unwrap_or_default().values().filter_map(Value::as_str).filter(|s| !s.is_empty()).enumerate() {
         let (n, tag) = m.split_once(':').unwrap_or((m, "latest"));

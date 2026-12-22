@@ -3061,7 +3061,7 @@
       "label": "Password generator",
       "description": "Creates passwords, passphrases and PINs.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob make passwords"
     },
     {
@@ -3161,7 +3161,7 @@
       "label": "Spelling and grammar",
       "description": "Checks spelling and grammar.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob check spelling"
     },
     {
@@ -3182,7 +3182,7 @@
       "label": "Meeting notes",
       "description": "Turns recordings into transcripts and notes with speakers.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob turn recordings into notes"
     },
     {
@@ -3202,7 +3202,7 @@
       "label": "Text in images",
       "description": "Reads text and tables in images.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "Let Bob read text and tables in pictures"
     },
     {
