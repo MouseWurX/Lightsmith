@@ -243,7 +243,7 @@ pub fn size_from(settings: &Value) -> Option<u64> {
 
 // ---------- Effort ----------
 
-/// The four Effort levels. Higher Effort runs more workflow (planning, review), never more thinking.
+/// The four Effort levels. Higher Effort runs more workflow (planning, review).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effort { Low, Medium, High, Max }
 
@@ -1342,7 +1342,7 @@ mod tests {
         assert_eq!(Effort::High.label(), "High · Magnus");
         assert!(Effort::Max.tip(true).starts_with("In tuning"));
         assert!(!Effort::Medium.tip(false).contains("tuning"));
-        for e in Effort::ALL { for solo in [false, true] { assert!(!e.hint(solo).to_lowercase().contains("think"), "Effort is workflow, never more thinking"); } }
+        for e in Effort::ALL { for solo in [false, true] { assert!(!e.hint(solo).to_lowercase().contains("think"), "the hints say what each level does, not how long it thinks"); } }
     }
 
     #[test]

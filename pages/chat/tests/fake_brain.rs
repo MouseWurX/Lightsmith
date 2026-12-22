@@ -364,9 +364,18 @@ fn pictures_of_the_page() {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
         w.page.conv.clock = Some((now - 240_000, now + 360_000));
         w.page.soft_stop = true;
-        // The walk-through card, and what was decided alone.
+        // What was decided alone.
         w.page.conv.decisions.insert(1, lightsmith_page_chat::model::parse_decisions(&json!([{ "pick": "Kept the build in release mode", "others": "debug", "why": "it is what the project uses", "change": "one flag" }])));
-        w.page.conv.on_event(&walk_event());
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
+        // The walk-through card, in a window of its own (a picture draws its fonts and icons once per window).
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2);
+        w.page.open_chat("main", &mut w.cx);
+        w.until("the history", |p| p.conv.chat.msgs.len() >= 2 && !p.answers.choices.is_empty());
+        w.page.conv = lightsmith_page_chat::model::Conversation::new("main", true);
+        w.page.conv.on_event(&json!({ "type": "start", "sessionId": "main", "turnId": "t1" }));
+        w.page.conv.on_event(&walk_event());
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "walk-light.png" } else { "walk-dark.png" }));
     }
 }

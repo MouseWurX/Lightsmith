@@ -715,7 +715,14 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                 answers_picker(p, ui, acts);
                 if p.can_speak() {
                     let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
-                    if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    // The buttons on the right come first: with little room this is only its icon, and with none it waits.
+                    let right = if p.conv.busy() { if p.soft_stop { 250.0 } else { 90.0 } } else { 180.0 };
+                    let room = ui.available_width() - right;
+                    if room > 36.0 {
+                        let words = if room > 150.0 { label } else { "" };
+                        let kind = if p.read_replies && words.is_empty() { Btn::Secondary } else { Btn::Ghost };
+                        if button(ui, kind, Some("speaker"), words).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    }
                     if p.reading() && button(ui, Btn::Ghost, Some("close"), "Stop reading").clicked() { acts.push(Act::StopReading); }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

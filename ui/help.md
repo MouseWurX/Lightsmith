@@ -89,25 +89,36 @@ Type a question or describe a task and press Enter. The reply is written as it a
 - **Chat list**: your chats, pinned first, then the most recent. Search chats filters it by title.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
 - **Effort**: how much work the assistant does before it answers.
+- **Answers**: who answers in this chat. See Specialist for a chat.
 - **Attach images**: add images to your message.
 - **Dictate**: speak instead of typing.
 
 Find anything (Ctrl+K) also opens a chat by its title.
-See also: #effort, #reasoning, #approvals, #messages, #attach
+See also: #effort, #chat-specialist, #reasoning, #approvals, #walk-through, #messages, #attach
 
 ## Effort {#effort}
 words: low medium high max minimus medius magnus maximus workflow review planning slower faster
-Effort sets how much work the assistant does on your next messages. Higher Effort runs more steps, such as planning and review, not longer thinking. It starts at Low each time Lightsmith opens.
+Effort sets how much work the assistant does on your next messages. Higher Effort runs more steps, such as planning and review, and thinks longer on them. It starts at Low each time Lightsmith opens.
 
 - **Low**: answers directly with the default model. Nothing extra loads.
 - **Medium**: a larger model works on the request. No second check.
-- **High**: a larger model drafts the answer, then the review model checks it. Slower.
+- **High**: a larger model drafts the answer, then the review model checks it. Code is fixed and checked again until the review is satisfied. Slower.
 - **Max**: like High, and for code the review model also checks the research and the plan. Slowest.
 
-With Effort on one model turned on (Settings, Agent), the levels change how the default model works instead of which models run: Low answers without planning, Medium plans first, High also reviews and revises once, and Max checks the plan and reviews the whole.
+With Effort on one model turned on (Settings, Agent), the levels change how the default model works instead of which models run: Low answers without planning, Medium plans first, High also reviews and improves the work until the review is satisfied, and Max checks the plan and reviews the whole.
 
 High and Max are still being tuned. They work; Medium is recommended for now. In Gaming mode Effort stays on Low, to keep the GPU free.
 See also: #chat
+
+## Specialist for a chat {#chat-specialist}
+words: answers automatic specialist coding spreadsheets research images review hat who answers
+Answers, beside Effort, sets who answers in this chat.
+
+- **Automatic**: the assistant answers, and hands a job to a specialist when one fits.
+- **Coding, Spreadsheets, Research, Images & video or Review**: every message in this chat goes straight to that specialist, with its tools and instructions.
+
+Each chat keeps its own choice, and you can change it at any time. It applies from the next message.
+See also: #chat, #effort
 
 ## Reasoning and steps {#reasoning}
 words: show reasoning thinking steps drafts trace panel how it got there
@@ -127,11 +138,28 @@ Before the assistant does something outside its own folder, or uses a tool that 
 
 When a job needs several approvals, they arrive on one card, so you see the whole job first. Each step has its own tick box: Allow all, Allow ticked, or Deny all. Anything not on the card still asks on its own. Tools from packs made by someone else always ask.
 
+If you don't answer a card within 3 minutes, that is not a no. The step is left, the job carries on with the rest, and the task then waits in Activity: Continue asks you again.
+
+When the assistant has to choose something on its own, the choice is listed under the answer as Decided without asking, with the other options and how to change it.
+
 A card from a job in another chat shows above the conversation, with Open that chat.
 See also: #privacy
 
+## Walk-through card {#walk-through}
+words: walkthrough step by step sign in api key token password bios admin steps guide
+Some steps only you can do, such as signing in, getting a key from a website or changing a BIOS setting. Ask the assistant to walk you through it, and a card shows the steps one at a time.
+
+- **Open**: opens the page for that step.
+- **Run** or **Copy**: for a step with a command. Run needs Run programs and scripts turned on (Settings, Tools and permissions) and never runs as administrator.
+- **A box**: for a value the assistant needs. A key, token or password is saved locked on this computer; the assistant only learns that it was saved.
+- **Done**: goes to the next step. A step that can't be undone asks for a second press.
+- **Stop**: ends the card. The assistant hears which steps were done and carries on with what it can.
+
+The card waits up to an hour.
+See also: #approvals, #privacy
+
 ## Message actions {#messages}
-words: try again retry edit delete copy versions undo changes save as a test redo menu
+words: try again retry edit delete copy versions undo changes save as a test lesson redo menu
 Point at a message to show its menu.
 
 - **Copy**: the whole message.
@@ -141,6 +169,7 @@ Point at a message to show its menu.
 - **Delete**: your message goes with the reply to it; a reply goes alone. You are asked once first.
 - **Undo changes**: puts back the files, notes and memory that your message's turn changed.
 - **Save as a test**: on a reply, keeps the exchange as a test the Lab can run again.
+- **Save as a lesson**: on a good reply, adds your question, every step and the answer to the lesson set From my chats in the Lab, ready to teach a model. It stays on this computer. A question can be a test or a lesson, not both.
 
 Nothing replaced is lost: earlier versions stay under the message. Try again, Edit and Delete need Message actions on (Settings, Chat; on by default) and wait until the reply being written is finished.
 See also: #chat

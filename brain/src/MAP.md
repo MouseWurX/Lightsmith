@@ -265,7 +265,8 @@ Slice 9 of the Node-out plan. Handoff: [docs/handoffs/chat-memory-routes.md](../
 | File | What it holds |
 |---|---|
 | `chat_memory/mod.rs` | Shared helpers: the body, the logbook line, today's date in the user's time zone |
-| `chat_memory/chats.rs` | Try from here (POST /api/chat/try), Save as test (/api/chat/save-test, my-tests.jsonl), Share a chat (/api/chats/share, scrubbed Markdown), Look and Bring in other apps' chats (/api/chats/look, /bring-in: ChatGPT, Claude, Open WebUI, Bob, transcripts), GET /api/fade, Amnesia (GET+POST /api/amnesia) |
+| `chat_memory/chats.rs` | Try from here (POST /api/chat/try), Save as test (/api/chat/save-test, my-tests.jsonl; not a question that is already a lesson), Share a chat (/api/chats/share, scrubbed Markdown), Look and Bring in other apps' chats (/api/chats/look, /bring-in: ChatGPT, Claude, Open WebUI, Bob, transcripts), GET /api/fade, Amnesia (GET+POST /api/amnesia) |
+| `chat_memory/lessons.rs` | Save as a lesson (POST /api/chat/save-lesson): the question, every step and the answer, in the Lab's lesson set "From my chats"; not a question saved as a test |
 | `chat_memory/memory.rs` | Memory edits (POST /api/memory/text), where facts came from (GET /api/memory/sources), Forget a line (/forget), what recall would bring back (/recall), the weekly digest (/api/digest/now) |
 | `chat_memory/kit.rs` | Saved prompts (POST /api/prompts), the reference shelf (POST /api/refs, /upright, /update, /delete), own kit delete, restore and purge (/api/own-kit/*) |
 | `chat_memory/tests.rs` | Unit tests for what parity can't compare (new ids and times) |
