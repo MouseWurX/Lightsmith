@@ -2107,7 +2107,7 @@
       "home/inn/logbook.md": "- <NOW> | settings | changed: chatFiles, mathView, shortcuts, promptMenu, docView, parts3d, model3d\n"
     }
   },
-  "POST /api/settings {\"chatHeads\":{\"openai\":true,\"bogus\":true}}": {
+  "POST!chat-heads /api/settings {\"chatHeads\":{\"openai\":true,\"bogus\":true}}": {
     "status": 200,
     "body": {
       "chatHeads": {

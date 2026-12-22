@@ -101,6 +101,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [chat-heads.md](docs/handoffs/chat-heads.md): Claude, OpenAI and Gemini chat heads on your own key, key files, the GitHub token.
 - [lab-rentals.md](docs/handoffs/lab-rentals.md): Jobs on rented GPUs, offer cards in chat, the made tools' scorecard.
 - [lab-newer-tools.md](docs/handoffs/lab-newer-tools.md): Bob's Lab tools since Dec 6: experts from several models, more merge ways, Teach with parents, rented Lab jobs, Fit a big model.
 - [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
@@ -190,6 +191,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
 | `brain/src/bots/`, `email_send.rs`, `wake_task.rs` | The Telegram and Discord bots (off by default), the email account's test email, and the Windows task that runs schedules while the app is closed. |
 | `brain/src/rent.rs`, `rental_run.rs` | Rented GPUs: settings and limits; jobs, machines and stopping them (review area: spends money). |
+| `brain/src/chat_heads.rs`, `agent/anthropic.rs`, `agent/responses.rs` | Company chat heads: keys, limits, prices, requests (review area: spends money, sends chats out). |
 | `brain/src/safety.rs`, `safety_routes.rs`, `vault.rs`, `secret_box.rs`, `crypto.rs`, `agent/quarantine.rs` | Lock, Lock my chats and memory (the scrambled files), quarantine, sealed secrets. Handoff: [docs/handoffs/rust-safety.md](docs/handoffs/rust-safety.md). |
 | `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |
 | `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |

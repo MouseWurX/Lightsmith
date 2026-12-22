@@ -69,6 +69,6 @@ and stays your call; Reminders on your phone sends data out, so it stays off unt
 ## Open, waiting on a measured result
 
 - Bob's issue 38 asks to drop the "outline, draft, re-read" line and the tinker hat's numbered steps for frontier
-  "chat heads" (Claude, OpenAI, Gemini on your own key). Chat heads aren't ported to Rust yet. When the slice that
-  ports them lands, give heads the goal and what done looks like, with no per-step notes and no re-asks. For the
+  "chat heads" (Claude, OpenAI, Gemini on your own key). Done for heads (Dec 22): a head gets one plain run with its
+  effort set by the service's own dial, no hat steps, outline lines or re-asks (docs/handoffs/chat-heads.md). For the
   local Qwen these stay until an A/B on finished jobs says otherwise.

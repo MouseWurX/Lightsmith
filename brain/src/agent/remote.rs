@@ -39,6 +39,10 @@ pub enum Style {
     /// Any other server that speaks the OpenAI-style API (Together, Lambda, a hired machine's vLLM or llama.cpp, an
     /// address typed in): the thinking keys of the model's own family (rental.js chatOpenAI).
     Open,
+    /// Claude's own Messages API (anthropic.rs), for a chat head.
+    Anthropic,
+    /// OpenAI's Responses API (responses.rs), for a chat head.
+    Responses,
 }
 
 /// What a rented GPU or service (rental_run.rs) needs besides; the default for every other remote brain.
@@ -50,6 +54,8 @@ pub struct Extra {
     pub usage: bool,
     /// The longest reply asked for.
     pub max_tokens: Option<u64>,
+    /// How much to think, set for the whole turn (chat_heads.rs): "low", "medium" or "high". None: as the step asks.
+    pub effort: Option<&'static str>,
 }
 
 /// Where one remote brain answers.
@@ -110,7 +116,9 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
     b.insert("stream".into(), json!(true));
     // Sampling: MiniMax fixes its own; Gemini takes temperature and top_p only; the rest take presence_penalty too.
     let sampling: &[&str] = match r.style {
-        Style::MiniMax => &[],
+        Style::MiniMax | Style::Anthropic | Style::Responses => &[],
+        // A chat head: the service's own settings, not the ones picked for a brain on this computer.
+        _ if r.extra.effort.is_some() => &[],
         Style::Gemini | Style::Open => &["temperature", "top_p"],
         _ => &["temperature", "top_p", "presence_penalty"],
     };
@@ -120,7 +128,8 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
         }
     }
     match r.style {
-        Style::Lamplight => {}
+        // The last two have a request of their own (chat_told).
+        Style::Lamplight | Style::Anthropic | Style::Responses => {}
         Style::Open => open_think(&mut b, body, &r.model),
         Style::DeepSeek => {
             b.insert("thinking".into(), json!({ "type": if think.is_some() { "enabled" } else { "disabled" } }));
@@ -134,7 +143,19 @@ pub fn adapt(body: &Value, r: &Remote) -> Value {
         // Unproven in our lab, as we have yet to test: whether Gemini 4 takes "none"; "low" is the lowest every
         // Gemini thinking model takes.
         Style::Gemini => {
-            b.insert("reasoning_effort".into(), json!(think.unwrap_or("low")));
+            match r.extra.effort {
+                // rental.js googleThink: the thoughts are sent only when asked for, and the level then goes beside it.
+                Some(e) => {
+                    let mut t = json!({ "include_thoughts": true });
+                    if e != "medium" {
+                        t["thinking_level"] = json!(e);
+                    }
+                    b.insert("extra_body".into(), json!({ "google": { "thinking_config": t } }));
+                }
+                None => {
+                    b.insert("reasoning_effort".into(), json!(think.unwrap_or("low")));
+                }
+            }
             signed_calls(&mut b);
         }
         Style::MiniMax => {
@@ -178,8 +199,8 @@ fn open_think(b: &mut Map<String, Value>, body: &Value, model: &str) {
     }
 }
 
-/// Gemini refuses a tool call in the history without its thought signature. The calls kept in a chat carry none, so
-/// each gets the stand-in Google documents (rental.js chatOpenAI).
+/// Gemini refuses a tool call in the history without its thought signature. A call kept without one (made by another
+/// brain) gets the stand-in Google documents (rental.js chatOpenAI).
 fn signed_calls(b: &mut Map<String, Value>) {
     for m in b.get_mut("messages").and_then(Value::as_array_mut).into_iter().flatten() {
         for c in m.get_mut("tool_calls").and_then(Value::as_array_mut).into_iter().flatten() {
@@ -224,16 +245,72 @@ pub fn chat(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_c
 
 /// `chat`, and each piece of the service's reasoning handed to `on_reasoning` as it comes.
 pub fn chat_seen(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    chat_told(fetch, r, body, stop, on_content, on_reasoning, &mut Told::default())
+}
+
+/// What is known of a request even when its reply failed or was stopped, for its cost.
+#[derive(Debug, Default)]
+pub struct Told {
+    /// The service took the request and began to answer.
+    pub opened: bool,
+    /// The last token counts it gave.
+    pub usage: Option<Value>,
+}
+
+/// Gemini's thoughts, which come inside the answer (rental.js chatOpenAI): text marked `thought`, or between <thought>
+/// and </thought>, is moved to the reasoning. `inside` carries over an open <thought> to the next line.
+fn google_line(line: &str, inside: &mut bool) -> String {
+    let Some(mut ev) = line.strip_prefix("data:").and_then(|d| serde_json::from_str::<Value>(d.trim()).ok()) else { return line.to_string() };
+    let Some(d) = ev.pointer_mut("/choices/0/delta").and_then(Value::as_object_mut) else { return line.to_string() };
+    let Some(text) = d.get("content").and_then(Value::as_str).map(str::to_string) else { return line.to_string() };
+    let marked = d.get("extra_content").and_then(|x| x.pointer("/google/thought")) == Some(&Value::Bool(true));
+    let (mut said, mut thought) = (String::new(), String::new());
+    if marked {
+        thought = text.replace("<thought>", "").replace("</thought>", "");
+    } else {
+        let mut rest = text.as_str();
+        while !rest.is_empty() {
+            let mark = if *inside { "</thought>" } else { "<thought>" };
+            let (part, after) = rest.split_once(mark).map_or((rest, None), |(p, a)| (p, Some(a)));
+            if *inside {
+                thought.push_str(part);
+            } else {
+                said.push_str(&part.replace("</thought>", ""));
+            }
+            if after.is_some() {
+                *inside = !*inside;
+            }
+            rest = after.unwrap_or("");
+        }
+    }
+    d.insert("content".into(), json!(said));
+    if !thought.is_empty() {
+        d.insert("reasoning_content".into(), json!(thought));
+    }
+    format!("data: {ev}")
+}
+
+/// `chat_seen`, which also says what is known of the request when it fails (`told`).
+pub fn chat_told(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str), told: &mut Told) -> Result<Streamed, Fail> {
     if !(r.base.starts_with("https://") || r.extra.plain && r.base.starts_with("http://")) {
         return Err(Fail::Server(format!("{} has an address that isn't https, so nothing was sent", r.name)));
     }
     if r.key.trim().is_empty() && !r.extra.plain {
         return Err(Fail::Server(format!("no key for {} on this computer", r.name)));
     }
-    let sent = adapt(body, r);
-    let url = format!("{}/chat/completions", r.base.trim_end_matches('/'));
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Accept".to_string(), "text/event-stream".to_string())];
-    if !r.key.trim().is_empty() {
+    let (path, sent) = match r.style {
+        Style::Anthropic => {
+            let (path, more, sent) = super::anthropic::request(body, r);
+            headers.extend(more);
+            headers.push(("x-api-key".into(), r.key.trim().to_string()));
+            (path, sent)
+        }
+        Style::Responses => ("responses", super::responses::request(body, r)),
+        _ => ("chat/completions", adapt(body, r)),
+    };
+    let url = format!("{}/{path}", r.base.trim_end_matches('/'));
+    if !r.key.trim().is_empty() && r.style != Style::Anthropic {
         headers.push(("Authorization".to_string(), format!("Bearer {}", r.key.trim())));
     }
     let cut = Cut::new();
@@ -251,22 +328,32 @@ pub fn chat_seen(fetch: &dyn Fetch, r: &Remote, body: &Value, stop: &AtomicBool,
             }
         });
         let result = (|| {
-            let mut opened = fetch.send_web("POST", &url, &headers, sent.to_string().as_bytes(), &cut).map_err(|e| if stop.load(Ordering::SeqCst) { Fail::Stopped } else { Fail::Lost(format!("can't reach {} ({e})", r.name)) })?;
+            let mut opened = fetch.send_web("POST", &url, &headers, sent.to_string().as_bytes(), &cut).map_err(|e| if stop.load(Ordering::SeqCst) { Fail::Stopped } else { Fail::Lost(format!("can't reach {} ({})", r.name, scrub(&e, &r.key))) })?;
             if opened.status != 200 {
                 let mut text = String::new();
                 let _ = opened.body.read_to_string(&mut text);
                 return Err(Fail::Server(format!("{} returned {}: {}", r.name, opened.status, crate::js::slice(&scrub(&text, &r.key), 300))));
             }
+            told.opened = true;
             let mut out = Streamed::default();
             let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
+            let mut claude = super::anthropic::Reader::default();
+            let mut inside = false;
             let mut on_line = |line: &str| {
-                sse_line(line, &mut out, &mut calls, on_content, on_reasoning).map_err(|f| match f {
+                match r.style {
+                    Style::Anthropic => claude.line(line, &mut out, &mut calls, on_content, on_reasoning),
+                    Style::Responses => super::responses::line(line, &mut out, &mut calls, on_content, on_reasoning),
+                    Style::Gemini if r.extra.effort.is_some() => sse_line(&google_line(line, &mut inside), &mut out, &mut calls, on_content, on_reasoning),
+                    _ => sse_line(line, &mut out, &mut calls, on_content, on_reasoning),
+                }
+                .map_err(|f| match f {
                     Fail::Server(w) => Fail::Server(format!("{}: {}", r.name, scrub(w.strip_prefix("llama-server: ").unwrap_or(&w), &r.key))),
                     other => other,
                 })
             };
             let read = each_line(&mut *opened.body, stop, &mut on_line);
             drop(on_line);
+            told.usage = out.usage.clone();
             match read {
                 // Stopped for repeating itself (stream.rs repeating): kept as a reply cut at the length limit.
                 Err(Fail::Stopped) if out.looped => {}

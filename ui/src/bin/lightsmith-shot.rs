@@ -161,6 +161,10 @@ fn main() {
         "services": [{ "id": "openrouter", "name": "OpenRouter", "kind": "answer", "keyEnv": "OPENROUTER_API_KEY", "keyFound": false }, { "id": "runpod", "name": "RunPod (a machine by the minute)", "kind": "machine", "keyEnv": "RUNPOD_API_KEY", "keyFound": true, "enabled": true }],
         "rentals": [{ "id": "r1", "service": "runpod", "serviceName": "RunPod (a machine by the minute)", "kind": "machine", "name": "Qwen 35B", "model": "owner/repo/model-Q8.gguf", "cardsText": "48 GB card", "price": "about $1.20 an hour plus the minutes it takes to start", "ready": { "ok": true } }] }))));
     shot(&mut r, &ctx, Vec2::new(960.0, 1100.0), scale, |c| { set.show(c); rg.show(c.ctx()); }).save_png(out.join("panel-rented.png")).unwrap();
+    let mut hd = panels::Heads::open();
+    let co = |id: &str, name: &str, on: bool, page: &str, model: &str, spent: f64| json!({ "id": id, "name": name, "on": on, "keySaved": on, "keyPage": page, "keyFile": "", "model": model, "models": if model.is_empty() { json!([]) } else { json!([model]) }, "limit": 20, "spent": spent });
+    hd.answer("view", Ok((200, json!({ "github": false, "services": [co("claude", "Claude", true, "platform.claude.com", "claude-opus-5-6", 3.42), co("openai", "OpenAI", false, "platform.openai.com", "gpt-6.2-sol", 0.0), co("gemini", "Gemini", false, "aistudio.google.com", "", 0.0)] }))));
+    shot(&mut r, &ctx, Vec2::new(960.0, 1000.0), scale, |c| { set.show(c); hd.show(c.ctx()); }).save_png(out.join("panel-heads.png")).unwrap();
     // The knowledge library: two packs (one benchmark), sources with one downloading and one installed.
     let mut lib = panels::Library::open();
     lib.answer("packs", Ok((200, json!({ "lookup": true, "embedModel": "embed-small", "packs": [

@@ -74,6 +74,13 @@ fn start() -> Fake {
                         { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
                         { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
                     ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { Value::Array(hist.lock().unwrap().clone()) } else { json!([]) }),
+                    ("GET", "/api/chat-heads") => reply(&mut s, 200, &json!({
+                        "heads": [
+                            { "id": "claude", "name": "Claude", "service": "claude", "what": "Anthropic's model.", "model": "claude-opus-5-6", "session": "head-claude", "on": true, "ready": true, "busy": true },
+                            { "id": "openai", "name": "OpenAI", "service": "openai", "what": "OpenAI's model.", "model": "gpt-6.2-sol", "session": "head-openai", "on": true, "ready": false, "busy": false },
+                            { "id": "neon", "name": "Gemini Neon", "service": "gemini", "what": "", "model": "gemini-4-neon", "session": "head-neon", "on": false, "ready": false, "busy": false } ],
+                        "services": [{ "id": "claude", "spent": 1.5, "limit": 20 }],
+                        "mine": [{ "id": "chat-2", "title": "Fix the build", "busy": true }, { "id": "main", "title": "Everyday questions", "busy": false }] })),
                     ("GET", "/api/turn-changes") => reply(&mut s, 200, &json!({ "asks": if target.contains("session=main") { json!(["u-1"]) } else { json!([]) } })),
                     ("GET", "/api/events") => {
                         let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n");
@@ -320,4 +327,26 @@ fn pictures_of_the_page() {
         w.page.conv.on_event(&serde_json::json!({ "type": "offer-rent", "id": "r1", "sessionId": "main", "rental": { "name": "Qwen 35B", "service": "Lambda (a machine by the minute)", "plain": true, "noTimer": true, "cardsText": "48 GB card" }, "est": "about $0.31", "price": "about $1.20 an hour plus the minutes it takes to start", "why": "a very long file", "startMinutes": 5, "blocked": "", "carryOn": true }));
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-rent-light.png" } else { "chat-rent-dark.png" }));
     }
+}
+
+#[test]
+fn a_company_head_has_its_own_chat_above_the_list() {
+    let fake = start();
+    let mut w = Window::new(fake.port);
+    w.until("the heads", |p| p.heads.len() == 2);
+    assert_eq!(w.page.working, ["head-claude", "chat-2"]);
+    assert_eq!(w.page.heads[0].tip, "Anthropic's model. About $1.50 of $20 spent this month.");
+    assert_eq!(w.page.heads[1].detail, "Add its key in Settings, Chat heads");
+    w.page.open_chat("head-claude", &mut w.cx);
+    assert_eq!(w.page.head().unwrap().name, "Claude");
+    // The Rented GPU switch never applies there.
+    w.page.conv.rented = "Big one".into();
+    w.page.conv.rent_on = true;
+    assert!(!w.page.renting());
+    w.page.input = "Hello".into();
+    w.page.send(&mut w.cx);
+    w.until("the message", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, _)| p == "/api/chat"));
+    let sent = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/chat").unwrap().1.clone();
+    assert_eq!(sent, json!({ "sessionId": "head-claude", "text": "Hello", "effort": "low" }));
+    if let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") { w.picture(egui::vec2(1100.0, 640.0), &std::path::Path::new(&dir).join("chat-heads.png")); }
 }

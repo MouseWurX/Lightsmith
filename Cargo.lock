@@ -2228,6 +2228,7 @@ dependencies = [
  "egui",
  "egui_software_backend",
  "resvg",
+ "rfd 0.18.0",
  "serde_json",
  "sha1",
 ]

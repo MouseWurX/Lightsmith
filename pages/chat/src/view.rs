@@ -122,19 +122,27 @@ fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let current = p.conv.session().to_string();
     ScrollArea::vertical().id_salt("chat-list-scroll").auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        let list = model::filter_chats(&p.chats, &p.search);
-        // A new chat isn't saved until its first message: it shows at the top meanwhile.
-        if !p.chats.iter().any(|c| c.id == current) && p.search.trim().is_empty() {
-            row(ui, "New chat", if p.conv.chat.msgs.is_empty() { "Not saved yet" } else { "Saving" }, true, false);
+        // The company heads first, each with its own chat.
+        let q = p.search.trim().to_lowercase();
+        let heads: Vec<&model::HeadInfo> = p.heads.iter().filter(|h| h.name.to_lowercase().contains(&q)).collect();
+        for h in &heads {
+            if row(ui, &h.name, &h.detail, h.session == current, false, p.working.contains(&h.session)).on_hover_text(&h.tip).clicked() { acts.push(Act::Open(h.session.clone())); }
         }
-        if list.is_empty() && !p.search.trim().is_empty() { ui.label(RichText::new("No chats match.").size(SMALL).color(t.muted)); }
+        if !heads.is_empty() { ui.add_space(SPACE[0]); divider(ui); ui.add_space(SPACE[0]); }
+        let mut list = model::filter_chats(&p.chats, &p.search);
+        list.retain(|c| !p.heads.iter().any(|h| h.session == c.id));
+        // A new chat isn't saved until its first message: it shows at the top meanwhile.
+        if !p.chats.iter().any(|c| c.id == current) && p.head().is_none() && p.search.trim().is_empty() {
+            row(ui, "New chat", if p.conv.chat.msgs.is_empty() { "Not saved yet" } else { "Saving" }, true, false, false);
+        }
+        if list.is_empty() && heads.is_empty() && !p.search.trim().is_empty() { ui.label(RichText::new("No chats match.").size(SMALL).color(t.muted)); }
         for c in list {
-            if row(ui, &c.title, &model::ago(now, c.touched), c.id == current, c.pinned).clicked() { acts.push(Act::Open(c.id.clone())); }
+            if row(ui, &c.title, &model::ago(now, c.touched), c.id == current, c.pinned, p.working.contains(&c.id)).clicked() { acts.push(Act::Open(c.id.clone())); }
         }
     });
 }
 
-fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::Response {
+fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool, working: bool) -> egui::Response {
     let t = theme(ui);
     let fill = if on { t.surface2 } else { egui::Color32::TRANSPARENT };
     let r = Frame::new().fill(fill).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8))
@@ -143,7 +151,7 @@ fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::
             ui.add(egui::Label::new(RichText::new(title).size(BODY).color(t.text)).truncate().selectable(false));
             ui.horizontal(|ui| {
                 if pinned { ui.label(RichText::new("Pinned").size(CAPTION).color(t.accent)); }
-                ui.label(RichText::new(detail).size(CAPTION).color(t.muted));
+                if working { badge(ui, Status::Busy, "Working"); } else { ui.add(egui::Label::new(RichText::new(detail).size(CAPTION).color(t.muted)).truncate().selectable(false)); }
             });
         }).response.interact(Sense::click());
     if r.hovered() && !on { ui.painter().rect_stroke(r.rect, CornerRadius::same(RADIUS_CONTROL), Stroke::new(1.0_f32, t.border), egui::StrokeKind::Inside); }
@@ -153,6 +161,7 @@ fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::
 fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let t = theme(ui);
     let title = p.chats.iter().find(|c| c.id == p.conv.session()).map(|c| c.title.clone()).unwrap_or_else(|| "New chat".into());
+    let title = p.head().map(|h| h.name.clone()).unwrap_or(title);
     let (s, w) = if !p.connected { (Status::Warn, "Not connected".to_string()) }
         else if p.conv.busy() { (Status::Busy, "Working".to_string()) }
         else if p.status.is_empty() { (Status::Ok, "Ready".to_string()) } else { (Status::Ok, p.status.clone()) };
@@ -167,7 +176,7 @@ fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.allocate_ui(Vec2::new(bw, 24.0), |ui| { badge(ui, s, &w); });
             ui.add_space(SPACE[2]);
-            size_picker(p, ui, acts);
+            if p.head().is_none() { size_picker(p, ui, acts); }
             memory_meter(p, ui);
             speed_readout(p, ui);
         });
@@ -690,7 +699,7 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             let enter = r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
             if enter { if p.input.ends_with('\n') { p.input.pop(); } acts.push(Act::Send); r.request_focus(); }
             // On a line of its own: the row below is full.
-            if !p.conv.rented.is_empty() {
+            if p.head().is_none() && !p.conv.rented.is_empty() {
                 let (label, tip) = if p.conv.rent_on { ("Rented GPU: On", format!("Your messages run on {}. The chat and any files you attach go to that service, and it costs money. Press to run on this computer again.", p.conv.rented)) }
                     else { ("Rented GPU: Off", format!("Press to run your messages on {}. It costs money and sends the chat to that service; a card asks you first.", p.conv.rented)) };
                 if button(ui, if p.conv.rent_on { Btn::Secondary } else { Btn::Ghost }, None, label).on_hover_text(tip).clicked() { acts.push(Act::Rent); }

@@ -3,6 +3,7 @@
 //! effort.js) on the brain's local API:
 //!
 //! - GET /api/chats and /api/history?session= for the list and a chat's saved messages
+//! - GET /api/chat-heads for the company chat heads and which chats are working
 //! - POST /api/chat { sessionId, text, effort, refs } to ask; the reply streams on /api/events
 //! - POST /api/approve for cards, POST /api/stop to stop
 //! - POST /api/refs?kind=chat&name= (the image's bytes) for attachments
@@ -16,7 +17,7 @@ pub mod voice;
 
 use egui_commonmark::CommonMarkCache;
 use lightsmith_shell::{Brain, Ctx, Findable, Page, Reply, Slot};
-use model::{Attachment, ChatInfo, Conversation, Effort};
+use model::{Attachment, ChatInfo, Conversation, Effort, HeadInfo};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -27,6 +28,9 @@ const ID: &str = "chat";
 pub struct ChatPage {
     pub conv: Conversation,
     pub chats: Vec<ChatInfo>,
+    /// The company chat heads that are on, and the chats with a job running or waiting (/api/chat-heads).
+    pub heads: Vec<HeadInfo>,
+    pub working: Vec<String>,
     pub search: String,
     pub input: String,
     pub effort: Effort,
@@ -71,7 +75,7 @@ impl Default for ChatPage { fn default() -> Self { Self::new() } }
 impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
-            conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
+            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
             solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
@@ -83,7 +87,15 @@ impl ChatPage {
     /// The Effort that goes with the next message: Low while Gaming mode holds it there.
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
 
-    fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); }
+    fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
+
+    fn load_heads(&self, cx: &Ctx) {
+        let sid = self.conv.session().to_string();
+        cx.spawn(ID, "heads", move |b| b.get(&format!("/api/chat-heads?session={}", enc(&sid))));
+    }
+
+    /// The company head this chat belongs to, when it is on.
+    pub fn head(&self) -> Option<&HeadInfo> { self.heads.iter().find(|h| h.session == self.conv.session()) }
 
     fn load_history(&self, cx: &Ctx) {
         let sid = self.conv.session().to_string();
@@ -246,7 +258,7 @@ impl ChatPage {
     }
 
     /// Your messages run on the rental in the slot.
-    pub fn renting(&self) -> bool { self.conv.rent_on && !self.conv.rented.is_empty() }
+    pub fn renting(&self) -> bool { self.head().is_none() && self.conv.rent_on && !self.conv.rented.is_empty() }
 
     /// "Rented GPU" under the message box. Off also takes back the last Hire it, so the next hire asks again.
     pub fn toggle_rent(&mut self, cx: &mut Ctx) {
@@ -392,7 +404,7 @@ impl Page for ChatPage {
 
     /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
     /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
-    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); self.load_rented(cx); }
+    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); self.load_rented(cx); self.load_heads(cx); }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // Settings changed elsewhere (the brain says so): read them again.
@@ -406,6 +418,9 @@ impl Page for ChatPage {
                 self.load_chats(cx);
             }
             "quick-lost" => self.connected = false,
+            "chat-heads" | "start" => self.load_heads(cx),
+            // Another chat asked this head: its chat has two new messages.
+            "head-talk" => { self.load_chats(cx); if ev["sessionId"].as_str() == Some(self.conv.session()) && !self.conv.busy() { self.load_history(cx); } }
             "status" => self.status_from(ev),
             _ => {}
         }
@@ -433,6 +448,7 @@ impl Page for ChatPage {
                     Err(e) => { card.answer = None; self.say(e, true); }
                 }
             }
+            ("heads", Ok(v)) => (self.heads, self.working) = model::parse_heads(&v),
             ("size", Ok(_)) => self.say("Size saved. It applies from the next message.", false),
             ("chats", Ok(v)) => {
                 self.chats = model::parse_chats(&v);
@@ -502,7 +518,7 @@ impl Page for ChatPage {
                     Err(e) => self.say(e, true),
                 }
             }
-            ("settings" | "chats" | "status" | "rent-off", Err(_)) => {} // the rail already says the brain isn't connected
+            ("settings" | "chats" | "heads" | "status" | "rent-off", Err(_)) => {} // the rail already says the brain isn't connected
             (_, Err(e)) => self.say(e, true),
             _ => {}
         }

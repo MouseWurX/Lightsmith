@@ -228,6 +228,16 @@ Rented GPUs runs a large job on a model or a graphics card you rent, by the answ
 - **Left running**: if a machine could not be stopped, it is listed in Settings, Rented GPUs, with a Stop button. Amounts shown are estimates; the service's bill is the record.
 See also: #models, #privacy
 
+## Chat heads {#heads}
+words: claude anthropic openai gpt gemini google api key cloud chat head limit spending github token company
+Chat heads are Claude, OpenAI and Gemini on your own key. Each one that is on has its own chat above your chats. They cost money, and what the chat reads goes to that company. They are off until you add a key in Settings, Models, Chat heads.
+
+- **Key**: paste it, or choose a text file that holds it. The file is read again each time the app starts. Keys stay in the locked store on this computer.
+- **Monthly limit**: each company has its own, $20 until you change it. A request that could pass it is not sent. Amounts are counted from list prices; the company's bill is the record.
+- **Ask another head**: ask in any chat, such as "ask Claude to check this". The question and the answer are also kept in that head's chat.
+- **GitHub**: a token here lets the assistant call GitHub's API for you.
+See also: #rented, #privacy
+
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.

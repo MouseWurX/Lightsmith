@@ -1316,6 +1316,16 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "action.chatHeads",
+      "section": "models",
+      "advanced": false,
+      "label": "Chat heads",
+      "description": "Chat with Claude, OpenAI or Gemini on your own key, each with a monthly limit. Also holds the GitHub token. Costs money and sends those chats to that company.",
+      "type": "action",
+      "default": null,
+      "was": "Show Claude's cube under mine; Cloud keys"
+    },
+    {
       "key": "rentals",
       "section": "models",
       "advanced": true,
@@ -3599,36 +3609,6 @@
       "type": "action",
       "default": {},
       "was": "Voice for each Bob"
-    },
-    {
-      "key": "chatHeads.claude",
-      "section": "connectors",
-      "advanced": true,
-      "label": "Claude status icon",
-      "description": "Shows a Claude status icon under the avatar. Click it to open Claude.",
-      "type": "switch",
-      "default": false,
-      "was": "Show Claude's cube under mine"
-    },
-    {
-      "key": "chatHeads.openai",
-      "section": "connectors",
-      "advanced": true,
-      "label": "OpenAI status icon",
-      "description": "Shows a OpenAI status icon under the avatar. Click it to open OpenAI.",
-      "type": "switch",
-      "default": false,
-      "was": "Show OpenAI's cube under mine"
-    },
-    {
-      "key": "chatHeads.gemini",
-      "section": "connectors",
-      "advanced": true,
-      "label": "Gemini status icon",
-      "description": "Shows a Gemini status icon under the avatar. Click it to open Gemini.",
-      "type": "switch",
-      "default": false,
-      "was": "Show Gemini's cube under mine"
     },
     {
       "key": "chatHeads.qwen",
