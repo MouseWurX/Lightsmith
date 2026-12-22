@@ -770,7 +770,7 @@ fn engine_updates(cfg: &Value) -> Value {
 }
 
 /// brain-mode.js keepTime.
-fn keep_time(cfg: &Value) -> String {
+pub(crate) fn keep_time(cfg: &Value) -> String {
     let k = match get(cfg, "ollamaKeepAlive") {
         None | Some(Value::Null) => "5m".to_string(),
         v => string(v),

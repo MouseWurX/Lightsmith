@@ -577,30 +577,33 @@ fn the_small_brain_answers_a_brain_step() {
     assert_eq!(run["steps"][1]["tries"], 2);
 }
 
-/// The real tool runner in a routine: the notice board gets its item; calculate runs, but a routine sends the tool
-/// table's field (expression) where the tool reads sum, so the step fails as in Node, after its second try.
+/// The real tool runner in a routine: the notice board gets its item, and calculate gets its sum under the tool's own
+/// name (in Bob the step's field, expression, isn't one the tool reads, so it always failed). A sum that can't be
+/// worked out fails the step after its second try.
 #[test]
 fn tool_steps_use_bobs_tool_runner() {
     let h = home("tools", json!({}));
     let nodes = json!([
         { "id": "n1", "kind": "trigger.manual", "f": {} },
         { "id": "n2", "kind": "out.notice", "f": { "text": "Water the plants" } },
-        { "id": "n3", "kind": "tool", "f": { "tool": "calculate", "expression": "1+1" } }
+        { "id": "n3", "kind": "tool", "f": { "tool": "calculate", "expression": "1+1" } },
+        { "id": "n4", "kind": "tool", "f": { "tool": "calculate", "expression": "one and one" } }
     ]);
-    let id = routine(&h.brain, "Board", nodes, json!([wire("n1", "then", "n2"), wire("n2", "then", "n3")]));
+    let id = routine(&h.brain, "Board", nodes, json!([wire("n1", "then", "n2"), wire("n2", "then", "n3"), wire("n3", "then", "n4")]));
     let r = post(&h.brain, json!({ "runNow": id }));
     let run = ended_run(&h, &id, r.body["run"]["id"].as_str().unwrap());
     let board = read(h.root.join("home/inn/notice-board.md"));
     assert!(board.contains("Water the plants"), "{board}\n{run}");
-    assert_eq!((run["status"].clone(), run["failedAt"].clone(), run["error"].clone()), (json!("failed"), json!("n3"), json!("There was no sum to work out.")));
+    assert_eq!((run["status"].clone(), run["failedAt"].clone()), (json!("failed"), json!("n4")), "{run}");
+    assert!(run["steps"][2]["out"]["text"].as_str().unwrap().contains("= 2"), "{run}");
     assert_eq!(run["steps"].as_array().unwrap().last().unwrap()["tries"], 2, "{run}");
     let book = read(h.root.join("home").join("inn").join("logbook.md"));
-    assert!(book.contains("calculate: There was no sum to work out."), "{book}");
+    assert!(book.contains("| calculate: "), "{book}");
 }
 
 /// A tool step that can't be used right now answers as Node's runToolNow does: Web search off is the Set it up card's
 /// words (not an error, so the step goes on with them), a Hand that is off says so (also not an error), a More tools
-/// switch that is off is "can't be used", and a tool the Rust runner hasn't ported fails by name.
+/// switch that is off is "can't be used", and Read email with no account says so.
 #[test]
 fn tool_steps_that_cannot_run_now() {
     let h = home("unusable", json!({ "moreTools": { "compareFiles": false, "email": true } }));
@@ -621,15 +624,14 @@ fn tool_steps_that_cannot_run_now() {
     let run = step("Compare", "compare_files", json!({ "a": "/a.txt", "b": "/b.txt" }));
     assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("compare_files can't be used on this replicant matrix right now.")), "{run}");
     let run = step("Mail", "read_email", json!({ "days": "1" }));
-    assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("not ported yet: running the read_email tool")), "{run}");
+    assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("No email account is set up. Settings, Connectors, Email account: enter the mail server and your address.")), "{run}");
     let book = read(h.root.join("home").join("inn").join("logbook.md"));
     assert!(book.contains("offered to switch on web"), "{book}");
 }
 
 /// compare_files through Bob's tool runner (as the agent runs it too): the changes in Node's words, the same file, a
 /// file outside the readable folders, two documents by their words and a broken one (doc-text.js; the answers are
-/// Node's own for these files), and the routine's own fields (a and b, which the tool doesn't read, so it asks for both
-/// paths, as in Node).
+/// Node's own for these files), and the routine's own fields (a and b, which Bob's tool doesn't read).
 #[test]
 fn compare_files_through_the_tool_runner() {
     use lightsmith_brain::routine_run::call_tool;
@@ -660,14 +662,14 @@ fn compare_files_through_the_tool_runner() {
     assert!(ok, "{text}");
     assert_eq!(text, "1 line changed, 3 added, 3 taken out, in 2 places.\nKey: \"~\" a changed line, with [-old words-] {+new words+}; \"+\" added; \"-\" taken out; plain lines are around the change.\n\n@ first file line 6, second file line 6\n  Buy two brass lanterns for the north path.\n~ Move the spring walk to the first [-Saturday.-]{+Saturday1Weather permitting.+}\n+ .\n+ \n+ Table: Budget\n  Line\tCost\tNote\n\n@ first file line 12, second file line 15\n  Spaces: three of them.\n- \n- Notes:\n- Weather permitting.\n\nSay what changed in plain words, most important first. Don't paste this list back.");
     let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "a": p(&drop.join("a.txt")), "b": p(&drop.join("b.txt")) }));
-    assert_eq!((text, ok), ("Error: Give the full path to both files.".to_string(), false));
+    assert!(ok && text.starts_with("1 line changed, 0 added"), "{text}");
     let book = read(h.root.join("home").join("inn").join("logbook.md"));
     assert!(book.contains("compare: a.txt with b.txt"), "{book}");
 }
 
 /// query_data and make_chart through Bob's tool runner: a look at a CSV, a SELECT that would change it refused, one
-/// that reads run on the CSV's table, a chart from a table saved in the painter folder, and the routine's own fields (path, which the tools
-/// don't read, so they answer as Node does, without an error).
+/// that reads run on the CSV's table, a chart from a table saved in the painter folder, and the routine's own fields (path, which
+/// Bob's tools don't read; without a query the file is looked at).
 #[test]
 fn data_and_charts_through_the_tool_runner() {
     use lightsmith_brain::routine_run::call_tool;
@@ -684,8 +686,10 @@ fn data_and_charts_through_the_tool_runner() {
     assert_eq!(text, "Error: Only SELECT queries: this tool only reads.");
     let (text, _) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "ask", "sql": "select * from data" }));
     assert_eq!(text, "2 rows:\nmonth | total_sales\n--- | ---\nJan | 1200\nFeb | 900");
-    let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "path": p, "sql": "select 1" }));
-    assert_eq!((text.as_str(), ok), ("Give the full path to the file.", true));
+    let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "path": p, "sql": "select month from data" }));
+    assert_eq!((text.as_str(), ok), ("2 rows:\nmonth\n---\nJan\nFeb", true));
+    let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "path": p }));
+    assert!(ok && text.starts_with("CSV with 2 rows."), "{text}");
     let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "table": "a,b\nx,1\ny,2", "title": "Two" }));
     assert_eq!((text.as_str(), ok), ("Drew the bar chart \"Two\" from 2 rows. It shows in the chat with a Save as card (PNG, SVG or PDF). Say so in one line; don't list the numbers again unless asked.", true));
     let painted: Vec<PathBuf> = std::fs::read_dir(h.root.join("home").join("inn").join("painter")).unwrap().flatten().map(|e| e.path()).collect();
@@ -694,7 +698,7 @@ fn data_and_charts_through_the_tool_runner() {
     let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "file": p }));
     assert!(ok && text.starts_with("Drew the bar chart \"Chart\" from 2 rows."), "{text}");
     let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "path": p, "kind": "pie", "title": "T" }));
-    assert_eq!((text.as_str(), ok), ("Give a file or a table of numbers to draw.", true));
+    assert!(ok && text.starts_with("Drew the pie chart \"T\" from 2 rows."), "{text}");
 }
 
 /// The groups' background work starts only when asked, and ends with the brain; a run going when the brain stops is
@@ -767,4 +771,152 @@ fn web_steps_read_through_the_brains_fetch() {
     assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("I don't open addresses on the home network.")), "{run}");
     let asked = web.0.lock().unwrap().clone();
     assert_eq!(asked, ["https://lights.example/page", "https://html.duckduckgo.com/robots.txt", "https://html.duckduckgo.com/html/?q=harbour%20lamps"], "{asked:?}");
+}
+
+/// Move, copy or tidy files, Convert a file, Read an office file, Read the calendar, Search files and a saved command
+/// as routine steps: each through its own check, so the folders and the switches hold.
+#[test]
+fn the_hands_work_as_routine_steps() {
+    use lightsmith_brain::routine_run::call_tool;
+    let h = home("hands", json!({ "moreTools": { "calendar": true } }));
+    let drop = h.root.join("drop");
+    let p = |f: &str| drop.join(f).to_string_lossy().to_string();
+    let hands = json!({ "enabled": true, "folders": [drop], "files": { "on": true }, "office": { "on": true }, "run": { "on": true }, "routines": { "on": true } });
+    std::fs::write(h.root.join("config.json"), json!({ "routinesOut": h.root.join("out"), "readRoots": [drop] }).to_string()).unwrap();
+    let ics = drop.join("mine.ics");
+    std::fs::write(&ics, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20200101T090000Z\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Stand-up\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+    std::fs::write(h.root.join("home/inn/bob/settings.json"), json!({ "hands": hands, "moreTools": { "calendar": true, "calendars": [{ "id": "c1", "name": "Mine", "kind": "file", "file": ics }] } }).to_string()).unwrap();
+    std::fs::write(drop.join("a.txt"), "needle").unwrap();
+    std::fs::write(drop.join("b.txt"), "b").unwrap();
+    let (text, ok) = call_tool(&h.brain, "file_hands", &json!({ "action": "copy", "from": format!("{}\n{}", p("a.txt"), p("b.txt")), "to": p("kept") }));
+    assert!(ok && text.contains("2 done."), "{text}");
+    assert_eq!(read(drop.join("kept").join("a.txt")), "needle");
+    let (text, ok) = call_tool(&h.brain, "file_hands", &json!({ "action": "move", "from": p("a.txt"), "to": h.root.join("home").to_string_lossy() }));
+    assert!(!ok && drop.join("a.txt").is_file(), "outside the ticked folders: {text}");
+    let (text, ok) = call_tool(&h.brain, "search_files", &json!({ "query": "needle", "folder": drop.to_string_lossy() }));
+    assert!(ok && text.contains("a.txt"), "{text}");
+    let (text, ok) = call_tool(&h.brain, "read_calendar", &json!({ "days": 1 }));
+    assert!(ok && text.contains("Stand-up"), "{text}");
+    // No office program on the made-up computer: the steps say what is missing.
+    for (tool, args) in [("convert_file", json!({ "path": p("b.txt"), "to": "pdf" })), ("office_read", json!({ "path": p("b.docx") }))] {
+        let (text, ok) = call_tool(&h.brain, tool, &args);
+        assert!(!ok && !text.contains("not ported"), "{tool}: {text}");
+    }
+    let (text, ok) = call_tool(&h.brain, "run_recipe", &json!({ "name": "build" }));
+    assert!(!ok && text.contains("build"), "{text}");
+    let book = read(h.root.join("home").join("inn").join("logbook.md"));
+    assert!(book.contains("routine step, OK'd on the routine's card: "), "{book}");
+}
+
+/// A page whose words the test changes.
+struct OnePage(Mutex<&'static str>);
+impl lightsmith_brain::outside::Fetch for OnePage {
+    fn open(&self, _m: &str, _u: &str, _h: &[(String, String)], _c: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        Ok(lightsmith_brain::outside::Opened { status: 200, headers: vec![("content-type".into(), "text/html".into())], body: Box::new(std::io::Cursor::new(self.0.lock().unwrap().as_bytes().to_vec())) })
+    }
+}
+
+/// "Web page changes": the first look notes what the page says; later looks, no sooner than its hours, start the
+/// routine when the part it watches changed.
+#[test]
+fn a_page_change_starts_a_routine() {
+    let mut h = home("page", json!({}));
+    let page = Arc::new(OnePage(Mutex::new("<b>Price</b> $10")));
+    h.brain.fetch = page.clone();
+    let fake = Arc::new(Fake::default());
+    let clock = Arc::new(AtomicI64::new(1_796_306_700_000));
+    let (f, c) = (fake.clone(), clock.clone());
+    let mut r = Runner::new(&h.brain, Box::new(move |_r, _v| f.clone() as Arc<dyn RunDeps>));
+    r.clock = Arc::new(move || c.load(Ordering::SeqCst) as f64);
+    let runner = Arc::new(r);
+    assert!(h.brain.routines.set(runner.clone()).is_ok());
+    let nodes = json!([{ "id": "n1", "kind": "trigger.page", "f": { "url": "https://shop.example/", "find": "price", "hours": 2 } }, { "id": "n2", "kind": "out.tap", "f": { "text": "{{n1.before}} > {{n1.now}}" } }]);
+    routine(&h.brain, "Price", nodes, json!([wire("n1", "then", "n2")]));
+    assert_eq!(runner.tick(), 0);
+    *page.0.lock().unwrap() = "<b>Price</b> $8";
+    clock.fetch_add(3_600_000, Ordering::SeqCst);
+    assert_eq!(runner.tick(), 0, "looked at an hour ago");
+    clock.fetch_add(3_600_000, Ordering::SeqCst);
+    assert_eq!(runner.tick(), 1);
+    assert_eq!(fake.wait_outs(1), ["tap=Price $10 > Price $8"]);
+    clock.fetch_add(7_200_000, Ordering::SeqCst);
+    assert_eq!(runner.tick(), 0);
+}
+
+/// A fake Ollama on this computer: what is loaded, what the model can do, and a reply in two lines.
+fn ollama(asked: Arc<Mutex<Vec<(String, Value)>>>, reply: &'static str, stop: Arc<AtomicBool>) -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    l.set_nonblocking(true).unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let mut loaded = false;
+        while !stop.load(Ordering::SeqCst) {
+            let Ok((mut s, _)) = l.accept() else {
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            s.set_nonblocking(false).unwrap();
+            let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
+            let (path, body) = loop {
+                let n = s.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    break (String::new(), Value::Null);
+                }
+                raw.extend_from_slice(&buf[..n]);
+                let t = String::from_utf8_lossy(&raw).to_string();
+                let Some((head, body)) = t.split_once("\r\n\r\n") else { continue };
+                let len = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                if body.len() >= len {
+                    break (head.split(' ').nth(1).unwrap_or("").to_string(), serde_json::from_str(body).unwrap_or(Value::Null));
+                }
+            };
+            let out = match path.as_str() {
+                "/api/ps" if loaded => json!({ "models": [{ "name": "tiny:latest", "size_vram": 0 }] }).to_string(),
+                "/api/ps" => json!({ "models": [] }).to_string(),
+                "/api/show" => json!({ "capabilities": ["completion", "thinking"] }).to_string(),
+                "/api/chat" => {
+                    loaded = true;
+                    reply.to_string()
+                }
+                _ => {
+                    loaded = false;
+                    "{}".into()
+                }
+            };
+            asked.lock().unwrap().push((path, body));
+            let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}", out.len());
+        }
+    });
+    port
+}
+
+/// "Ask the model" with Ollama as the engine: on the processor, thinking off, the streamed reply put together, and the
+/// model let go after when it wasn't loaded before. Ollama's own error and an Ollama that isn't there are said.
+#[test]
+fn ollama_answers_a_brain_step() {
+    use lightsmith_brain::routine_run::ask_brain;
+    let h = home("ollama", json!({ "sessionBrains": { "small": "tiny" } }));
+    let stop = Arc::new(AtomicBool::new(false));
+    let engines = lightsmith_brain::engine::Engines::on("linux".to_string());
+    let ask = |port: u16| {
+        std::fs::write(h.root.join("config.json"), json!({ "engine": "ollama", "ollamaUrl": format!("http://127.0.0.1:{port}/") }).to_string()).unwrap();
+        ask_brain(&h.brain, &engines, "Is it late?", "The bill is late.", true, &Halt::new(h.brain.loops.clone()))
+    };
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let port = ollama(asked.clone(), "{\"message\":{\"content\":\"<think>x</think>Yes, \"}}\nodd\n{\"message\":{\"content\":\"late.\"},\"done\":true}\n", stop.clone());
+    assert_eq!(ask(port).unwrap(), "Yes, late.");
+    let sent = asked.lock().unwrap().clone();
+    assert_eq!(sent.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["/api/ps", "/api/show", "/api/chat", "/api/ps", "/api/generate"]);
+    let b = &sent[2].1;
+    assert_eq!((b["model"].clone(), b["think"].clone(), b["stream"].clone(), b["options"].clone()), (json!("tiny"), json!(false), json!(true), json!({ "num_gpu": 0 })));
+    assert_eq!(b["messages"][1]["content"], "QUESTION: Is it late?\n\nTEXT:\nThe bill is late.");
+    assert_eq!(sent[4].1, json!({ "model": "tiny:latest", "prompt": "", "keep_alive": 0 }));
+    let port = ollama(asked.clone(), "{\"error\":\"no such model\"}\n", stop.clone());
+    assert_eq!(ask(port).unwrap_err(), "Ollama: no such model");
+    // A reply cut off before its end isn't an answer.
+    let port = ollama(asked.clone(), "{\"message\":{\"content\":\"Yes\"}}\n", stop.clone());
+    assert!(ask(port).unwrap_err().starts_with("Ollama didn't answer"));
+    stop.store(true, Ordering::SeqCst);
+    let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    assert_eq!(ask(gone).unwrap_err(), format!("Ollama didn't answer (http://127.0.0.1:{gone}). Check that it is running."));
 }

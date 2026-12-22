@@ -23,9 +23,7 @@ Branch `claude/project-thread-xrv25a`. Updated 6 December 2026.
 ## Next steps
 
 1. Owner checks both pages in the app against Bob's brain in the kit (every route here is answered by it).
-2. The Rust brain answers only part of this today: GET /api/hands and GET/POST /api/routines are ported; the Hands
-   writes and schedules are not; Run now, Test and n8n import answer 501 there (brain/PORT.md). Porting
-   `public/n8n-import.js` into the Rust brain is brain work for the brain-port thread.
+2. The Rust brain now answers all of the Routines page, n8n import included: see [routines-n8n.md](routines-n8n.md).
 3. Error and status texts that come from the brain (for example MCP problems, routine trigger words) still carry
    Bob's wording ("replicant matrix", "Bob"). The window shows them as given; rewording belongs to the brain port.
 4. Automation plugins (email, office and so on) are planned on top of Routines as plugins with ready-made routines.

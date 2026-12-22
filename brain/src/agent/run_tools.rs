@@ -213,6 +213,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "my_howtos" => "Looking at the saved how-tos".to_string(),
         n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
         "save_as" => super::save_as::summary(args),
+        "watch_page" => crate::page_watch::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -282,6 +283,10 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "web_search" | "fetch_page" => match c.web {
             Some(w) => super::web::run(w, &c.env.cfg, name, args),
             None => unsupported(format!("running the {name} tool without a way to the web")),
+        },
+        "watch_page" => match c.web {
+            Some(w) => Ok(crate::page_watch::tool(w.fetch.as_ref(), &c.env.cfg, args, c.now as f64, &|| w.cut.is_cut())),
+            None => unsupported("running the watch_page tool without a way to the web"),
         },
         other => unsupported(format!("running the {other} tool")),
     }

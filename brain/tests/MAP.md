@@ -18,7 +18,8 @@ against fakes on this computer, never the internet or the real machine.
 | `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
 | `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. Quality dials: `quality_dials_fill_drift_jobs_sweep`, `quality_dials_cut_and_checks` (the drift text is put in place, never fetched). Write, build and teach: `a_lesson_set_written_by_a_teacher`, `lessons_from_my_mistakes`, `lessons_built_from_my_files`, `a_brain_taught_here`, `teach_plans_and_the_trainer_pack`, with the fake trainer (`python`, `llama-export-lora`) and a fake Hugging Face hub. |
 | `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
-| `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
+| `routines.rs` | Routines where parity can't compare (random ids, bringing one in). |
+| `n8n_import.rs`, `n8n/record.mjs` | The n8n import against Bob's answers on 107 made-up workflows (`golden/n8n-import.json`, made by the recorder), the cases where Lightsmith differs on purpose, and tangled or huge files. |
 | `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
