@@ -280,7 +280,7 @@ impl LockedBox {
 }
 
 /// Every text in `v` sealed (sealCopy with all: true); false when one couldn't be.
-pub(crate) fn seal_all(v: &mut Value, b: &LockedBox, depth: usize) -> bool {
+fn seal_all(v: &mut Value, b: &LockedBox, depth: usize) -> bool {
     if depth > 10 {
         return true;
     }

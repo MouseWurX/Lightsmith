@@ -323,6 +323,14 @@ pub fn is_default_pick(p: Option<&Value>) -> bool {
     c["rules"] == json!(["leastBusy"]) && c["homeOnly"] == json!(false) && c["computersOnly"] == json!(false) && c["maxQueue"] == json!(0) && c["first"].as_object().is_some_and(Map::is_empty)
 }
 
+/// share-card.js scutMbps: the speed cap on Wi-Fi in Mbit/s, SCUT_AUTO unless the person picked one.
+pub(crate) fn speed_cap(cfg: &Value) -> f64 {
+    match get(cfg, "share").filter(|s| scut_chosen(s)).map(|s| js::number(get(s, "scutMbps"))) {
+        Some(n) if SCUT_MBPS.contains(&n) => n,
+        _ => SCUT_AUTO,
+    }
+}
+
 /// share-card.js scutChosen: a speed cap picked by hand (not Auto).
 fn scut_chosen(s: &Value) -> bool {
     let n = js::number(get(s, "scutMbps"));
@@ -605,7 +613,7 @@ pub(crate) fn raw_config(b: &Brain) -> Value {
 /// Bob's settings with `share` as config.json holds it. Node keeps the share it last saved in memory; read from the
 /// file each time, the same share comes back (the settings view leaves out secrets and drops a speed cap that a newer
 /// default replaced, so it isn't used for share).
-fn with_saved_share(b: &Brain, raw: &Value) -> Value {
+pub(crate) fn with_saved_share(b: &Brain, raw: &Value) -> Value {
     let mut cfg = b.cfg();
     if let Value::Object(o) = &mut cfg {
         match get(raw, "share") {
@@ -721,7 +729,7 @@ fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
 }
 
 /// share-brains.js Lenders.bobs: the listed devices whose address this computer can use.
-fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
+pub(crate) fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
     let home_cache = std::cell::OnceCell::new();
     let cached = || home_cache.get_or_init(home).clone();
     list(js::at(cfg, &["share", "borrow", "bobs"])).into_iter().filter(|x| clean_bob_address(cfg, &js::string_or_empty(get(x, "address")), &cached).is_some()).collect()
