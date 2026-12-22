@@ -130,7 +130,7 @@ pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec
 /// model-family.js thinkKwargs, the part at the top of the request: Qwen 4 reads reasoning_effort there (inside
 /// chat_template_kwargs alone the engine answers HTTP 500).
 ///
-/// Every Qwen 4 request names its effort (owner, Dec 7 2026): one that names none thinks at Qwen 4's maximum. How much
+/// Every Qwen 4 request names its effort (owner, Dec 7 2026): one that names none thinks at its template's own level, high. How much
 /// each step thinks is the Effort table (flow.rs `effort_think`; owner, Dec 14 2026). Qwen 4's template knows off, low,
 /// high and xhigh only, so a caller's own setting, "on" and "medium" go as low. `body` refuses a Qwen 4 request without
 /// one (`qwen4_effort_problem`).
@@ -150,14 +150,14 @@ pub fn think_top(family: Option<&str>, think: Think) -> Option<&'static str> {
 pub const QWEN4_EFFORTS: [&str; 4] = ["off", "low", "high", "xhigh"];
 
 /// What is wrong with a request body's thinking for Qwen 4, if anything: a Qwen 4 request with no reasoning_effort
-/// (Qwen 4 then thinks at its maximum) or one its template doesn't know. Nothing for other brains.
+/// (Qwen 4 then thinks high) or one its template doesn't know. Nothing for other brains.
 pub fn qwen4_effort_problem(body: &Value) -> Option<String> {
     let model = body.get("model").and_then(Value::as_str).unwrap_or("");
     if family_of(model) != Some("qwen4") {
         return None;
     }
     match body.get("reasoning_effort").and_then(Value::as_str) {
-        None => Some(format!("a Qwen 4 request ({model}) with no reasoning_effort, which would think at its maximum")),
+        None => Some(format!("a Qwen 4 request ({model}) with no reasoning_effort, which would think high whatever the step")),
         Some(e) if !QWEN4_EFFORTS.contains(&e) => Some(format!("a Qwen 4 request ({model}) with reasoning_effort {e}; only off, low, high or xhigh are allowed")),
         Some(_) => None,
     }

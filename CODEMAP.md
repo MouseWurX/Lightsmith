@@ -87,7 +87,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
 - [plain-wording.md](docs/handoffs/plain-wording.md): plain wording (no Bob flavour in the prompt, minutes or window).
-- [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
+- [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): every Qwen 4 request names its reasoning effort.
 - [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
 - [run-lineage.md](docs/handoffs/run-lineage.md): Lab run comparison with lineage, and the lesson ledger.
 - [serverless-runpod.md](docs/handoffs/serverless-runpod.md): Big open models on RunPod serverless.

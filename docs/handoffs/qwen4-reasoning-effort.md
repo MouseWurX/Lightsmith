@@ -1,4 +1,4 @@
-# Handoff: Qwen 4 never thinks at its maximum
+# Handoff: every Qwen 4 request names its reasoning effort
 
 Ask A7 from the Models project (docs/handoffs/between-projects.md, PR 53), and the owner's rule of 7 December:
 planning may think, reviewing may think, doing doesn't, and Qwen 4 never runs at its maximum. Fixed in the Rust
@@ -6,7 +6,9 @@ brain only; Bob is a reference and is not changed.
 
 > **Changed on 22 Dec 2026:** how much each step thinks now follows Bob's Effort table of 14 Dec, which replaces the rule
 > above (see [newer-chat-features.md](newer-chat-features.md) and "The steps of a turn" in `brain/src/agent/MAP.md`).
-> Still true: every Qwen 4 request names an effort, and none goes out at the maximum.
+> Still true: every Qwen 4 request names an effort. No longer true: `xhigh`, the plan step at Max, is the highest level
+> Qwen 4's template has (xhigh, high, low, off), so that one step does run at its maximum. A request that names no effort
+> thinks high, not at the maximum as this page first said ([word-table.md](word-table.md), 17 Dec).
 
 ## Where it stands
 
