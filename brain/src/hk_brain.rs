@@ -967,11 +967,12 @@ pub fn post_compact(b: &Brain, c: &Call) -> Reply {
         b.desk().set_guest(&id, g.clone());
         let r = sum_up(b, &cfg, &g.older[g.upto.min(g.older.len())..], Some(&json!(g.summary)));
         let summed = if let Ok(Some((summary, _))) = r {
-            // The chat may have been left while it was summed up.
-            if !b.desk().guest(&id).msgs.is_empty() {
-                g.upto = g.older.len();
-                g.summary = summary;
-                b.desk().set_guest(&id, g);
+            // The chat may have been left, or gone on, while it was summed up: only the summary is put in.
+            let mut now = b.desk().guest(&id);
+            if !now.msgs.is_empty() {
+                now.upto = g.older.len();
+                now.summary = summary;
+                b.desk().set_guest(&id, now);
             }
             true
         } else {
