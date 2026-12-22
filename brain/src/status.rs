@@ -477,6 +477,17 @@ pub fn status(b: &Brain, _c: &Call) -> Reply {
     o.insert("cloud".into(), json!(cloud_on(b, &cfg)));
     o.insert("rented".into(), json!(rented(&cfg)));
     o.insert("version".into(), json!(VERSION));
+    // Another Mesh device using this computer's card, and the devices whose cards the running model uses.
+    if let Some(c) = b.cards.get() {
+        let v = c.lender.view();
+        if v["lending"] == true {
+            o.insert("lendingTo".into(), json!(v["to"].as_str().filter(|t| !t.is_empty()).unwrap_or("another device")));
+        }
+        let from = c.borrower.names();
+        if !from.is_empty() && b.agent.get().is_some_and(|d| d.link().spread_now()) {
+            o.insert("borrowingFrom".into(), json!(from));
+        }
+    }
     Reply::ok(Value::Object(o))
 }
 

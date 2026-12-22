@@ -84,7 +84,10 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `bots/` | The Telegram and Discord bots, both off by default (they send data out). `mod.rs`: `Bots`, `Host` (everything a bot needs from the app; tests pass a fake), pairing codes, `start`/`stop`. `telegram.rs`: long polling, commands, cards. `discord.rs`: the gateway, REST, requests, direct messages. `discord_mod.rs`: Keep order and the `discord_mod` tool. `room_gate.rs`: requests waiting for an answer. `socket.rs`: the WebSocket. `awake.rs`: keeps the computer awake while asked. `slur_hashes.rs`: hashed word lists. `routes.rs`: /api/telegram, /api/discord, /api/rooms/discord. Handoff: [docs/handoffs/telegram-discord-accounts.md](../../docs/handoffs/telegram-discord-accounts.md) |
 | `email_send.rs` | One test email from the account to itself (email-send.js): SMTP with TLS on 465 or STARTTLS on 587; `rooms.rs` `post_email_account` saves and tests the account |
 | `wake_task.rs` | Run schedules when closed: the Windows Task Scheduler task (`set`) and whether a schedule is due (`due`, read by `bob-core --wake`) |
-| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. testCalendar reads one now; the one-time downloads answer plainly that they aren't here yet |
+| `n8n_import.rs` | An n8n workflow turned into a routine and a report (n8n-import.js); `routines.rs` saves it, switched off |
+| `page_watch.rs` | Watch web pages (page-watch.js): the list in page-watches.json, one look at a page, the watch_page tool, the look every 5 minutes; the routine start "Web page changes" uses the same look |
+| `routine_run.rs` | Runs routines (routine-run.js): the once-a-minute look at what starts each one (time, folder, email, web page), each step, its tools with the step's fields under the names the tools read, "Ask the brain" on Lamplight or Ollama |
+| `more_tools.rs` | Settings' More tools (more-tools-routes.js, more-tools.js): GET and POST /api/more-tools; the switches, email account details, calendars, web services, page watches and what is ready here; the password, private calendar link and service keys go to the locked store through `Brain::save_key`. testCalendar reads one now |
 | `recycle.rs` `recycle_with` | Throwing things away without a Brain (the Files Hand): the computer and the way to PowerShell passed in |
 | `media_tags.rs` | Tags and names of music, video and photo files (media-tags.js): ID3, FLAC, Ogg and MP4 tags, the date a photo was taken, episode and film names; the chat's Sort and rename Hand (agent/sort_hand.rs) |
 | `data/win-offline.cs` | Bob's Windows sandbox program (an AppContainer with no network, the same file, credited in the commit), built with the C# compiler that comes with Windows the first time a command runs offline (agent/hands_run.rs) |
@@ -118,6 +121,7 @@ its privacy card and key. Nothing here creates or rents anything on RunPod.
 |---|---|
 | `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); a cached Hugging Face model (`hf_repo`, `model_reference`, `cached_dir`, `save_input`, `attach_model`, RunPod GraphQL `saveEndpoint`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
 | `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
+| `rental_run.rs` | Jobs on what is hired (rental.js Rentals.chat, Machines): `Rentals` (approval, the Hire it card, limits, one machine per rental, stopped 30 s after its last job, machines left running, Stop), `Service` (RunPod, Vast.ai and Lambda: start, look, stop, list; a lost create answer looked up by its unique name), `server_command` (the machine's own time limit and key), `prompt_line`. Every call goes through `Fetch::send_web`, the key on curl's standard input. Used by agent/live.rs (`rent_remote`, `offer_rent`, `answer_rent`). Handoff: [docs/handoffs/lab-rentals.md](../../docs/handoffs/lab-rentals.md) |
 
 Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
 [docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
@@ -201,6 +205,16 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downloads.rs`. Handoff:
 [docs/handoffs/models-engine-leftovers.md](../../docs/handoffs/models-engine-leftovers.md).
 
+## Downloads and setup
+
+| Where | What |
+|---|---|
+| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), and the first look after the first start (`first_look`) |
+| `models.rs` `start`, `rescan`, `freshen` | Start-up work of group "model-writes": waiting downloads carry on, the model folders are scanned, the first look at the drives, the daily model list check (`catalog.rs` `due`); GET /api/models scans again in the background when the scan is over ten minutes old |
+| `shop.rs` `describe`, `download` | Every refusal is a sentence (409), also for an entry with `notYet` |
+
+Handoff: [docs/handoffs/downloads-setup.md](../../docs/handoffs/downloads-setup.md).
+
 ## Home folder at start-up (`home_find.rs`)
 
 | File | What it holds |
@@ -247,7 +261,17 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 
 | File | What it holds |
 |---|---|
-| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. The routes that talk to other devices are still Node's |
+| `mesh_pair/` | Pairing (bob-net-pair.js): the sealed handshake (X25519, HKDF-SHA256, AES-256-GCM, the four-digit number), the door side /api/pair/hello, ask, status and finish, and Find devices, Pair, the Yes or No answer and the Tailscale list for this computer. `Here` is everything it reads or writes on this computer, `Knock` the network: tests pass fakes for both |
+| `mesh_lend.rs` | Lend and borrow a brain (share-brains.js): GET /api/lend/hello, POST /api/lend/chat (the Quick brain, streamed as events), `Lenders` (each device's last hello, pick, chat, strikes), `hello(b, address, force)` for the job and card parts, and `BrainBorrow`, the desk's way to ask other devices (agent/live.rs `Borrow`) |
+| `mesh.rs` | Settings, Devices: GET and POST /api/share-brains (the view never holds a passcode; a new passcode is locked before it is written), the link log, who a chat can be sent to, pairings and a lent card's powers (none while Node's memory isn't Rust's). Address rules (Tailscale, this home network), the task pick. Pairing and lending are in `mesh_pair/` and `mesh_lend.rs` |
+| `mesh_card.rs` | Share a graphics card (share-card.js): `Lender` (POST /api/lend/card: who may have this card, how much room, giving it back for a game), `Borrower` (asks the other devices for theirs before a model loads, keeps them, notices one taken back). `LendHost` and `BorrowHost` are what each side reads of the computer: tests pass fakes. GET /api/lend/powers |
+| `mesh_gate.rs`, `mesh_log.rs`, `card_use.rs` | The gate in front of the card server that lets only the asking device in; the link log's notes; how much of the graphics card is free |
+| `mesh_seal.rs` | The keys two paired devices share, for sealing the low-latency link |
+| `engine/card_server.rs` | Starts and stops Lamplight's card server (the only place that does) |
+| `mesh_jobs.rs` | Whole jobs between devices (share-jobs.js, job-pick.js): which jobs may go (`job_need`, `away_plan`), which device gets one (`rank`, `Senders`), taking a job in (POST /api/guest/jobs and its events, answers and files) and what a guest job may touch (`guest_cfg`, `may_use`, `hush`) |
+| `agent/live/away.rs` | The desk's side of a job sent to another device: sending it, following it, its cards and files, Stop, and a chat with one device |
+| `mesh_check.rs` | Check links: each path to each device, timed, and what would be faster |
+| `wifi_tune.rs` | The Wi-Fi band: Check, Calibrate (one elevated PowerShell, driven by step files) and Put it back. `Host` is what it needs of the computer |
 
 ## Voice (`voice.rs`, `voice_run.rs`, `voice_talk.rs`, `engine/ears.rs`; groups `voice`, `voice-run`, `voice-writes`)
 
@@ -257,6 +281,7 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `voice_run.rs` | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample: whisper-cli, Piper, the kept Kokoro or Chatterbox worker (`Workers`, which also holds the ears) |
 | `voice_talk.rs` | POST /api/talk (switches, xAI key, privacy card) and /api/voice/samples/clear; the web ways: Ollama's hearing, an address in config.json, Bob's own ears, Talk with Bob through xAI with Bob's own way taking over |
 | `engine/ears.rs` | Bob's own ears: a small Lamplight on the processor, started on the first recording, stopped when quiet or in Gaming mode |
+| `engine/reader.rs` | The picture text reader: a small Lamplight on the processor with GLM-OCR or PaddleOCR-VL, started on the first picture, stopped after 10 minutes unused or in Gaming mode (agent/picture_text.rs) |
 | `secret_box.rs` `save_key` | A key saved in Settings (keys.json), sealed with the locked box |
 
 Handoff: [docs/handoffs/voice-routes.md](../../docs/handoffs/voice-routes.md)

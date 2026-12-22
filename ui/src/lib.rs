@@ -7,6 +7,7 @@ pub mod help;
 pub mod icons;
 pub mod tokens;
 pub mod form;
+pub mod mesh_status;
 pub mod panels;
 pub mod screens;
 pub mod themes;

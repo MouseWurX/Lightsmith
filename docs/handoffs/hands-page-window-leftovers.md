@@ -54,7 +54,7 @@ Deliberate differences from Bob (parity `ignore` in brain/tests/cases.json says 
 
 - More tools parts that answer plainly that they aren't here yet:
   - the calendar Test button;
-  - Get Python, Get packages, Get the word list (the one-time downloads).
+  - Get Python and Get packages (the one-time downloads). The word list is ported (missing-chat-tools.md).
 - POST /api/hands/quick, /browser, /selftest, /pwned are still Node's; the window doesn't call them today.
 - Not yet checked in the app: save an email app password, a calendar link and a service key in More tools, then
   read mail and a calendar from chat. Press Browse in Settings, Projects on Windows, Mac and Linux, and tick a folder on the

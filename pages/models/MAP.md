@@ -5,10 +5,10 @@ The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the r
 
 | File | What it holds |
 |---|---|
-| `src/lib.rs` | `ModelsPage` (the `Page`): loading, the four tabs (`here_tab`, `catalog_tab`, `roles_tab`, `cloud_tab`), the add-a-file card, button handling (`run`), brain replies (`on_reply`) and the `downloads` event (`on_downloads`). Includes `brain/src/model_safety.rs` by path as `safety`. |
-| `src/state.rs` | No drawing. Reads the brain's answers into rows (`Catalog`, `Model`, `Download`, `Found`, `Role`, `Hardware`), the fit estimate (`fit`, `need_gb`), the page's own wording (`role_words`, `category_label`, `clean_label`, `SETS`) and every call a button makes (`download_call`, `download_action`, `role_call`, `use_call`, `set_call`, `add_call`, `remove_own_call`, `file_refused`). |
+| `src/lib.rs` | `ModelsPage` (the `Page`): loading, the five tabs (`here_tab`, `catalog_tab`, `roles_tab`, `programs_tab`, `cloud_tab`), the add-a-file card, button handling (`run`), brain replies (`on_reply`) and the `downloads` event (`on_downloads`). Includes `brain/src/model_safety.rs` by path as `safety`. |
+| `src/state.rs` | No drawing. Reads the brain's answers into rows (`Catalog`, `Model`, `Download`, `Found`, `Program`, `Role`, `Hardware`), the fit estimate (`fit`, `need_gb`), the page's own wording (`role_words`, `category_label`, `clean_label`, `SETS`) and every call a button makes (`download_call`, `download_action`, `program_call`, `role_call`, `use_call`, `set_call`, `add_call`, `remove_own_call`, `file_refused`). |
 | `src/tests.rs` | Page tests against `brain/tests/golden/brains.json` and small fakes. |
-| `src/bin/models-shot.rs` | Pictures of the three tabs with no window (`--features shot`). |
+| `src/bin/models-shot.rs` | Pictures of the tabs with no window (`--features shot`). |
 
 ## Brain routes it uses
 
@@ -20,6 +20,8 @@ The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the r
 | GET `/api/hardware` | This computer, for fit |
 | GET `/api/cloud-brains`, POST `/api/cloud-brains/use` | The Cloud tab (`cloud_tab`; `state::Cloud`, `cloud_use_call`) |
 | POST `/api/models/download`, `/pause`, `/resume`, `/cancel` | Downloads |
+| POST `/api/models/download` `engine:<id>` (`@newest`, `@missing`), `/api/engines/back`, `/api/engines/remove` | The Programs tab |
+| POST `/api/models/find-on-drives`, `/api/models/scan` | Find on my drives, Rescan folders |
 | POST `/api/models/role`, `/api/models/use` | Roles, Make default |
 | POST `/api/settings` `{sessionBrains}` | Role-set models |
 | POST `/api/own-models/inspect`, `/api/own-models`, `/api/own-models/remove` | Add or remove a model file |

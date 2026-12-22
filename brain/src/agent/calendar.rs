@@ -529,6 +529,19 @@ pub struct Cal<'a> {
     pub cut: std::sync::Arc<crate::outside::Cut>,
 }
 
+/// A zone's offset from UTC in milliseconds at a moment (`Cal::off`), for the app's own settings.
+pub(crate) fn zone_off(env: &super::Env, zone: &str, ms: i64) -> i64 {
+    let mine = || env.zone_offset(ms).unwrap_or(0) * 60_000;
+    if zone == env.zone() {
+        return mine();
+    }
+    if crate::days::utcish(zone) {
+        return 0;
+    }
+    // A zone this system can't read (Windows has no zone folder): the person's own zone stands in.
+    crate::zone::system_offset_ms(zone, ms).unwrap_or_else(mine)
+}
+
 /// calendar-read.js CACHE_MS: a link's calendar is kept in memory this long.
 const CACHE_MS: i64 = 10 * 60 * 1000;
 

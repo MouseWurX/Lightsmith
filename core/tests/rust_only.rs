@@ -52,7 +52,9 @@ fn core(root: &Path, args: &[&str]) -> Command {
         .env("LOCALAPPDATA", root.join("localappdata"))
         .env("XDG_CONFIG_HOME", root.join("xdg-config"))
         .env("XDG_DATA_HOME", root.join("xdg-data"))
-        .env("BOB_APP_DIR", root.join("app"));
+        .env("BOB_APP_DIR", root.join("app"))
+        // Never this computer's own key keeper.
+        .env("BOB_TEST", "1");
     c
 }
 

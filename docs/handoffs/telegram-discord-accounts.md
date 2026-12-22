@@ -12,7 +12,8 @@ and in the chats the bots carry Lightsmith's name and plain wording.
   the wake phrase, each waiting for an Accept or taken automatically, direct messages with the paired owner, and
   Keep order (flood, repeats, mentions, word and link lists, raid, welcome, self roles, reports, model review). A
   kick or a ban always waits for the owner. `discord_mod` in chats now works on the real queue.
-- **Jobs from outside are shut in** (`agent/guest.rs`): someone else's request gets only the job types you allow, no
+- **Jobs from outside are shut in** (`mesh_jobs.rs`, the one guest-job path, shared with jobs from
+  other Mesh devices): someone else's request gets only the job types you allow, no
   files, memory, Hands or settings, and keeps the 30-step limit (docs/no-hobbles.md).
 - **Email account**: POST /api/email-account saves the details, locks the app password, tests reading and sends a
   test email to the account itself only (`email_send.rs`). For well-known providers the server names are filled in.
@@ -33,7 +34,8 @@ that messages pass through Telegram.
 - [brain/src/MAP.md](../../brain/src/MAP.md): `bots/` (mod, telegram, discord, discord_mod, room_gate, socket, awake,
   slur_hashes, routes, testing), `email_send.rs`, `wake_task.rs`, `rooms.rs` `post_email_account`, `hands_routes.rs`
   `post_pwned`, `more_tools.rs`.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `guest.rs`, `calendar.rs` `test_one`, live.rs `Desk::guest`
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `mesh_jobs.rs`
+  (`public_prompt`, `trim_args`, `room_chat_id`), `calendar.rs` `test_one`, live/away.rs `Desk::guest`
   and `set_keep_order`.
 - `core/src/main.rs` `--wake`, `core/src/starter.rs` `wake()`, `app/src/main.rs` `--minimized`.
 - [ui/src/MAP.md](../../ui/src/MAP.md): `connect_panels.rs`; [pages/settings/MAP.md](../../pages/settings/MAP.md):

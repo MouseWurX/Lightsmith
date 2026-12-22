@@ -328,6 +328,12 @@ fn status(cfg: &Value) -> Value {
     })
 }
 
+/// CatalogUpdates.due: updates are on and the last check is more than a day old.
+pub fn due(cfg: &Value) -> bool {
+    let at = last_checks().lock().unwrap().get(&data_dir(cfg)).map_or(0.0, |l| l.0);
+    updates_on(cfg) && js::now_ms() - at > 24.0 * 3600e3
+}
+
 /// CatalogUpdates.check (server.js checkList): the newest list read from GitHub through `Outside`, checked, and kept in
 /// inn/bob/catalog-latest.json when it passes. { ok, why, same } or { ok, updated, added, why }. The GitHub call has a
 /// connect timeout only (Node allows it 20 seconds in all).

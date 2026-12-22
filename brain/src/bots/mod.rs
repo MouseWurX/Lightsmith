@@ -48,7 +48,7 @@ pub trait Host: Send + Sync {
     fn save(&self, key: &str, patch: &Value) -> Result<(), String>;
     /// The paired owner's message, as if typed in the app.
     fn chat(&self, session: &str, text: &str) -> Sent;
-    /// A public room's request (agent/guest.rs).
+    /// A public room's request (mesh_jobs.rs).
     fn guest(&self, session: &str, text: &str, guest: &Value) -> Sent;
     /// Stops this chat's waiting and running jobs; how many.
     fn stop_jobs(&self, session: &str) -> usize;

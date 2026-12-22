@@ -325,12 +325,14 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !offer_needed(env) {
         add(&["offer_setup"]);
     }
-    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs). Rented brains are refused by
-    // check_settings, so hire_brain stays off.
+    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs).
     if super::cloud_helpers::helpers(env).is_empty() {
         add(&["ask_cloud"]);
     }
-    add(&["hire_brain"]);
+    // tools.js: hire_brain only while a rental is in its slot (rental_run.rs).
+    if !matches!(crate::rent::current_rental(cfg), Ok(Some(_))) {
+        add(&["hire_brain"]);
+    }
     if free_on(cfg) {
         add(&["ask_together"]);
     }
@@ -381,6 +383,10 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
         }
     }
     off.extend(hand_tools_off(env));
+    // A job from another Mesh device has only its own few tools (mesh_jobs.rs).
+    if crate::mesh_jobs::guest_of(cfg).is_some() {
+        off.extend(data()["schemas"].as_object().into_iter().flat_map(|o| o.keys()).filter(|t| !crate::mesh_jobs::may_use(cfg, t)).cloned());
+    }
     Ok(off)
 }
 
@@ -707,6 +713,7 @@ impl Groups {
         if let Some(t) = crate::skills::tool(&env.cfg, &env.home) {
             list.push(tidy_schema(&t));
         }
+        list.retain(|t| crate::mesh_jobs::may_use(&env.cfg, t["function"]["name"].as_str().unwrap_or("")));
         Ok(list)
     }
 }

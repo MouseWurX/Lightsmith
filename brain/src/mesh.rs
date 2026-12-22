@@ -3,15 +3,12 @@
 // /api/bob-net/carry-out (who a chat can be sent to), GET /api/bob-net/pair (pairings this computer started) and GET
 // /api/lend/powers (what a lent card's borrower has switched on). Settings, Devices reads and writes the first two.
 //
-// Cut-over group "mesh": what Node keeps in memory while it runs starts empty here, as it does in a Node that has
-// just started. Every linked device's last hello reads as not asked yet (ok null), no introduction has been made, no
-// pairing is under way and no card is lent. The POST doesn't do Node's follow-ups that talk to the other devices (a
-// fresh hello to each when `check` is sent or Split large models is switched on, introductions when Introduce linked
-// devices is on) and has no lent card to close; those come with the routes that talk to other devices.
+// The POST also does Bob's follow-ups: what each device last said is forgotten, a lent card closes when lending is
+// switched off, and every device is asked again when `check` is sent or Split large models is switched on. Introductions
+// between devices are not ported yet, so that list is always empty.
 //
-// Not here: every route that talks to another device (pairing, lending a model or a card, sending chats and files, the
-// approval cards, introductions) and the reads made from those (the party, the icons, the phone's glance, the file
-// lists). They stay Node's until they are ported; after the switch-over they answer 501.
+// The routes that talk to other devices are in mesh_pair/ (pairing), mesh_lend.rs (hellos and lending a model),
+// mesh_card.rs (sharing a card), mesh_jobs.rs (whole tasks), mesh_check.rs and wifi_tune.rs (the links between them).
 //
 // Passcodes. A linked device's passcode lives in config.json only, locked with Bob's box (secret_box.rs), and never
 // goes back to the page: the view says only whether one is set. The POST keeps every locked passcode as it is on disk
@@ -263,7 +260,7 @@ pub fn parse_ipv4s(text: &str) -> Vec<HomeIp> {
 // ---------------------------------------------------------------- the settings
 
 /// share-brains.js cleanName: no control characters or angle brackets, trimmed, at most 40 UTF-16 units.
-fn clean_name(v: Option<&Value>) -> String {
+pub(crate) fn clean_name(v: Option<&Value>) -> String {
     let s: String = js::string_or_empty(v).chars().filter(|c| (*c as u32) > 0x1f && *c != '<' && *c != '>').collect();
     js::slice(js::trim(&s), 40)
 }
@@ -321,6 +318,14 @@ pub fn clean_job_pick(p: Option<&Value>, bobs: &[Value]) -> Value {
 pub fn is_default_pick(p: Option<&Value>) -> bool {
     let c = clean_job_pick(p, &[]);
     c["rules"] == json!(["leastBusy"]) && c["homeOnly"] == json!(false) && c["computersOnly"] == json!(false) && c["maxQueue"] == json!(0) && c["first"].as_object().is_some_and(Map::is_empty)
+}
+
+/// share-card.js scutMbps: the speed cap on Wi-Fi in Mbit/s, SCUT_AUTO unless the person picked one.
+pub(crate) fn speed_cap(cfg: &Value) -> f64 {
+    match get(cfg, "share").filter(|s| scut_chosen(s)).map(|s| js::number(get(s, "scutMbps"))) {
+        Some(n) if SCUT_MBPS.contains(&n) => n,
+        _ => SCUT_AUTO,
+    }
 }
 
 /// share-card.js scutChosen: a speed cap picked by hand (not Auto).
@@ -605,7 +610,7 @@ pub(crate) fn raw_config(b: &Brain) -> Value {
 /// Bob's settings with `share` as config.json holds it. Node keeps the share it last saved in memory; read from the
 /// file each time, the same share comes back (the settings view leaves out secrets and drops a speed cap that a newer
 /// default replaced, so it isn't used for share).
-fn with_saved_share(b: &Brain, raw: &Value) -> Value {
+pub(crate) fn with_saved_share(b: &Brain, raw: &Value) -> Value {
     let mut cfg = b.cfg();
     if let Value::Object(o) = &mut cfg {
         match get(raw, "share") {
@@ -700,8 +705,9 @@ pub(crate) fn write_config(file: &Path, v: &Value) -> std::io::Result<()> {
 
 // ---------------------------------------------------------------- routes
 
-/// brain.js lenderStatus with no hello asked yet: each listed device that has an address this computer can use.
-fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
+/// brain.js lenderStatus: each listed device that has an address this computer can use, and its last hello (`ok` is
+/// null before the first).
+fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>, lenders: &crate::mesh_lend::Lenders) -> Vec<Value> {
     listed_bobs(cfg, home)
         .iter()
         .map(|x| {
@@ -712,7 +718,12 @@ fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
             if let Some(n) = get(x, "name") {
                 o.insert("name".into(), n.clone());
             }
-            for (k, v) in [("ok", Value::Null), ("why", json!("")), ("brain", json!("")), ("device", json!("")), ("ctx", json!(0)), ("speed", json!(0)), ("jobs", json!([])), ("jobsBusy", json!("")), ("ms", json!(0)), ("lendCard", json!(false)), ("scut", json!(false))] {
+            let said = lenders.view(&string(get(x, "address")));
+            let s = |k: &str, none: Value| said.as_ref().and_then(|v| v.get(k)).filter(|v| truthy(Some(v))).cloned().unwrap_or(none);
+            let ok = said.as_ref().map_or(Value::Null, |v| v["ok"].clone());
+            let speed = said.as_ref().and_then(|v| v.pointer("/measured/tokPerSec")).filter(|v| truthy(Some(v))).cloned().unwrap_or_else(|| s("speed", json!(0)));
+            let ms = if ok == true { s("ms", json!(0)) } else { json!(0) };
+            for (k, v) in [("ok", ok), ("why", s("why", json!(""))), ("brain", s("brain", json!(""))), ("device", s("device", json!(""))), ("ctx", s("ctx", json!(0))), ("speed", speed), ("jobs", s("jobs", json!([]))), ("jobsBusy", s("jobsBusy", json!(""))), ("ms", ms), ("lendCard", s("lendCard", json!(false))), ("scut", s("scut", json!(false)))] {
                 o.insert(k.into(), v);
             }
             Value::Object(o)
@@ -721,25 +732,75 @@ fn lender_status(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
 }
 
 /// share-brains.js Lenders.bobs: the listed devices whose address this computer can use.
-fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
+pub(crate) fn listed_bobs(cfg: &Value, home: &dyn Fn() -> Vec<HomeIp>) -> Vec<Value> {
     let home_cache = std::cell::OnceCell::new();
     let cached = || home_cache.get_or_init(home).clone();
     list(js::at(cfg, &["share", "borrow", "bobs"])).into_iter().filter(|x| clean_bob_address(cfg, &js::string_or_empty(get(x, "address")), &cached).is_some()).collect()
 }
 
-fn view_reply(cfg: &Value, raw: &Value, bx: &LockedBox, home: &dyn Fn() -> Vec<HomeIp>) -> Value {
+fn view_reply(cfg: &Value, raw: &Value, bx: &LockedBox, home: &dyn Fn() -> Vec<HomeIp>, lenders: &crate::mesh_lend::Lenders) -> Value {
     let (bobs, door) = passcodes(raw, bx);
     let passcode_of = |x: &Value| {
         let a = string(get(x, "address"));
         bobs.iter().find(|(at, _)| *at == a).map(|(_, p)| p.clone()).unwrap_or_default()
     };
     let mut v = share_view(cfg, &door, &passcode_of);
-    v["lenders"] = Value::Array(lender_status(cfg, home));
+    v["lenders"] = Value::Array(lender_status(cfg, home, lenders));
     v["introductions"] = json!([]);
     v
 }
 
 /// GET /api/share-brains: Bob-Net's settings (never a passcode), each device's last hello and the introductions made.
+/// The settings with `share` as config.json holds it (for Mesh pairing).
+pub(crate) fn cfg_with_saved_share(b: &Brain) -> Value {
+    with_saved_share(b, &raw_config(b))
+}
+
+/// A share change as Settings makes it (cleanSharePatch, then saveShare), without the page's view: pairing's addBob.
+pub(crate) fn save_share_patch(b: &Brain, patch: &Value) -> Result<Value, String> {
+    let raw = raw_config(b);
+    let cfg = with_saved_share(b, &raw);
+    let cur = get(&raw, "share").cloned().unwrap_or(Value::Null);
+    let home = || home_ips(b);
+    let share = clean_share_patch(&cfg, &cur, patch, &home)?;
+    let out = with_share(&raw, &share, lock_secrets(&cfg), &b.locked_box())?;
+    write_config(&b.home.config_file, &out).map_err(|e| format!("config.json couldn't be saved ({e})."))?;
+    Ok(share)
+}
+
+/// What Calibrate Wi-Fi would put back, from config.json.
+pub(crate) fn wifi_was(b: &Brain) -> Option<Value> {
+    clean_wifi_was(js::at(&raw_config(b), &["share", "wifiWas"]))
+}
+
+/// Keeps what Calibrate Wi-Fi changed, or forgets it (null) once put back.
+pub(crate) fn save_wifi_was(b: &Brain, was: &Value) -> Result<(), String> {
+    let raw = raw_config(b);
+    let mut share = get(&raw, "share").filter(|s| s.is_object()).cloned().unwrap_or_else(|| json!({}));
+    match clean_wifi_was(Some(was)) {
+        Some(w) => share["wifiWas"] = w,
+        None => {
+            share.as_object_mut().map(|o| o.shift_remove("wifiWas"));
+        }
+    }
+    let cfg = with_saved_share(b, &raw);
+    let out = with_share(&raw, &share, lock_secrets(&cfg), &b.locked_box())?;
+    write_config(&b.home.config_file, &out).map_err(|e| e.to_string())
+}
+
+/// Pairing's group(): a paired device's home-network address saved beside its entry, so it works without Tailscale.
+pub(crate) fn save_bob_home(b: &Brain, address: &str, home: &str) -> Result<(), String> {
+    let raw = raw_config(b);
+    let mut share = get(&raw, "share").cloned().unwrap_or(Value::Null);
+    let Some(e) = share.pointer_mut("/borrow/bobs").and_then(Value::as_array_mut).and_then(|l| l.iter_mut().find(|x| string(get(x, "address")) == address)) else {
+        return Err("not on the list".into());
+    };
+    e["home"] = json!(home);
+    let cfg = with_saved_share(b, &raw);
+    let out = with_share(&raw, &share, lock_secrets(&cfg), &b.locked_box())?;
+    write_config(&b.home.config_file, &out).map_err(|e| e.to_string())
+}
+
 pub fn get_share(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_here("Sharing brains can only be changed on this replicant matrix itself.");
@@ -747,7 +808,7 @@ pub fn get_share(b: &Brain, c: &Call) -> Reply {
     let raw = raw_config(b);
     let cfg = with_saved_share(b, &raw);
     let home = || home_ips(b);
-    Reply::ok(view_reply(&cfg, &raw, &b.locked_box(), &home))
+    Reply::ok(view_reply(&cfg, &raw, &b.locked_box(), &home, &b.lenders))
 }
 
 /// POST /api/share-brains: a change from Settings, checked, saved in config.json, and the new view.
@@ -774,6 +835,13 @@ pub fn post_share(b: &Brain, c: &Call) -> Reply {
     if let Err(e) = write_config(&b.home.config_file, &out) {
         return Reply::err(500, &format!("config.json couldn't be saved ({e}); nothing was changed."));
     }
+    b.lenders.forget();
+    // Lending switched off: a lent card closes now.
+    if !is_true(get(&share, "lendCard")) {
+        if let Some(c) = b.cards.get() {
+            c.lender.close();
+        }
+    }
     let was_borrowing = is_true(js::at(&cfg, &["share", "borrow", "on"]));
     let now_borrowing = is_true(js::at(&share, &["borrow", "on"]));
     if was_borrowing != now_borrowing {
@@ -795,10 +863,15 @@ pub fn post_share(b: &Brain, c: &Call) -> Reply {
             js::at(&share, &["borrow", "bobs"]).and_then(Value::as_array).map_or(0, Vec::len)
         ),
     );
+    // Asked to check, or Split large models switched on: ask every device again now, so the next load knows who can
+    // lend a card.
+    if truthy(get(&body, "check")) || (spread_of(&cur) == "off" && spread_of(&share) != "off") {
+        b.lenders.hello_all(&b.mesh_link(), true);
+    }
     // The view as Node gives it after saveShare: cfg.share is the share just saved, the door's passcode unchanged.
     let mut after = cfg.clone();
     after["share"] = share;
-    Reply::ok(view_reply(&after, &out, &bx, &home))
+    Reply::ok(view_reply(&after, &out, &bx, &home, &b.lenders))
 }
 
 /// link-log.js tailLinkLog: the link log's last lines (both halves, older first), newest last.
@@ -848,23 +921,6 @@ pub fn get_carry_out(b: &Brain, c: &Call) -> Reply {
         })
         .collect();
     Reply::ok(json!({ "bobs": bobs, "carryIn": is_true(get(&cfg, "carryIn")) }))
-}
-
-/// GET /api/bob-net/pair: the pairings this computer started. None yet: pairing talks to the other device.
-pub fn get_pair(_: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_here("Pairing can only be done on this replicant matrix itself.");
-    }
-    Reply::ok(json!({ "pairing": {} }))
-}
-
-/// GET /api/lend/powers: what the model this computer's GPU helps run has switched on over there. Nothing while no
-/// card is lent.
-pub fn get_lend_powers(_: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_here("this replicant matrix only");
-    }
-    Reply::ok(json!({ "powers": null, "to": "" }))
 }
 
 #[cfg(test)]

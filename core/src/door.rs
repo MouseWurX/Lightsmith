@@ -225,11 +225,42 @@ impl Keeper {
     }
 }
 
+/// A Mesh pairing call at the door (brain/src/mesh_pair): the asker doesn't know the passcode yet, so these come
+/// before it, from Tailscale or this home network only. The POSTs then meet the usual checks (x-bob, other websites).
+#[derive(Debug, PartialEq)]
+pub enum Pass {
+    On,
+    Refused,
+    Unknown,
+}
+
+impl Keeper {
+    /// None when the path isn't pairing's.
+    pub fn pairing(&self, method: &str, path: &str, host: &str, peer: IpAddr) -> Option<Pass> {
+        if !path.starts_with("/api/pair/") {
+            return None;
+        }
+        let conf = self.conf();
+        if !conf.on || !self.from_allowed(&conf, peer) {
+            return Some(Pass::Refused);
+        }
+        let get = method == "GET" && path == "/api/pair/hello";
+        let post = method == "POST" && matches!(path, "/api/pair/ask" | "/api/pair/status" | "/api/pair/finish") && self.host_allowed(&conf, host);
+        Some(if get || post { Pass::On } else { Pass::Unknown })
+    }
+}
+
 /// What happens to a request that came through the door: Ok to go on to the routes, or the answer it gets here.
 pub async fn gate(k: &Keeper, req: Request<hyper::body::Incoming>, peer: IpAddr) -> Result<Request<hyper::body::Incoming>, Response<Body>> {
     let conf = k.conf();
     let host = req.headers().get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("").to_ascii_lowercase();
     let cookie = req.headers().get(header::COOKIE).and_then(|h| h.to_str().ok()).unwrap_or("").to_string();
+    match k.pairing(req.method().as_str(), req.uri().path(), &host, peer) {
+        Some(Pass::On) => return Ok(req),
+        Some(Pass::Refused) => return Err(crate::routes::json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "Pairing goes over Tailscale or this home network only." }))),
+        Some(Pass::Unknown) => return Err(crate::routes::json(StatusCode::NOT_FOUND, &serde_json::json!({ "error": "not found" }))),
+        None => {}
+    }
     match k.admit(&host, peer, &cookie) {
         Admit::Refused => return Err(crate::routes::json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }))),
         Admit::In => return Ok(req),
@@ -269,6 +300,21 @@ mod tests {
         let k = Keeper { ctx, rt: rt.handle().clone(), serve: Arc::new(|_, _| {}), conf: Mutex::new(conf), mine: Mutex::new(mine), servers: Mutex::default(), tries: Mutex::default() };
         std::mem::forget(rt);
         k
+    }
+
+    #[test]
+    fn pairing_comes_before_the_passcode_from_allowed_callers_only() {
+        let conf = DoorConf { on: true, home_net: false, port: 7777, hosts: vec![], passcode: "12345678".into(), token: "ab".repeat(32) };
+        let mine = vec![lightsmith_brain::mesh::HomeIp { address: "100.64.0.5".into(), netmask: "255.192.0.0".into() }];
+        let k = keeper(conf.clone(), mine.clone());
+        let other: IpAddr = "100.64.0.9".parse().unwrap();
+        assert_eq!(k.pairing("GET", "/api/pair/hello", "anything", other), Some(Pass::On));
+        assert_eq!(k.pairing("POST", "/api/pair/ask", "100.64.0.5:7777", other), Some(Pass::On));
+        assert_eq!(k.pairing("POST", "/api/pair/ask", "evil.example", other), Some(Pass::Unknown), "a POST needs a Host the door answers to");
+        assert_eq!(k.pairing("GET", "/api/pair/ask", "100.64.0.5:7777", other), Some(Pass::Unknown));
+        assert_eq!(k.pairing("GET", "/api/pair/hello", "x", "192.168.1.20".parse().unwrap()), Some(Pass::Refused), "home network off");
+        assert_eq!(k.pairing("GET", "/api/settings", "x", other), None);
+        assert_eq!(keeper(DoorConf { on: false, ..conf }, mine).pairing("GET", "/api/pair/hello", "x", other), Some(Pass::Refused));
     }
 
     #[test]

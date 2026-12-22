@@ -1444,6 +1444,16 @@
       "was": "Engine for the Lab"
     },
     {
+      "key": "reviewServer",
+      "section": "models",
+      "advanced": true,
+      "label": "Review on another computer",
+      "description": "A model on another computer, such as a laptop running llama-server or LM Studio, does the reviews at High and Max effort. Files are still read here.",
+      "type": "action",
+      "default": null,
+      "was": "Review on another computer"
+    },
+    {
       "key": "llamacpp.ctx",
       "section": "performance",
       "advanced": false,
@@ -3198,6 +3208,17 @@
       "was": "Let Bob check spelling"
     },
     {
+      "key": "action.wordList",
+      "section": "tools",
+      "advanced": true,
+      "label": "Spelling word list",
+      "description": "Downloads the English word list Spelling and grammar uses (about 1 MB, from the npm registry).",
+      "type": "action",
+      "default": null,
+      "was": "Get the word list",
+      "action": "Download"
+    },
+    {
       "key": "moreTools.meetingNotes",
       "section": "tools",
       "advanced": true,
@@ -4640,6 +4661,26 @@
       "type": "action",
       "default": null,
       "was": "Your phone"
+    },
+    {
+      "key": "action.pairDevice",
+      "section": "devices",
+      "advanced": false,
+      "label": "Pair a computer",
+      "description": "Finds your other computers running Lightsmith and pairs them after a number check.",
+      "type": "action",
+      "default": null,
+      "was": "Find my other Bobs"
+    },
+    {
+      "key": "action.meshStatus",
+      "section": "devices",
+      "advanced": false,
+      "label": "Mesh status",
+      "description": "Checks each paired device, GPU sharing, the links between devices and the Wi-Fi band.",
+      "type": "action",
+      "default": null,
+      "was": "SUDDAR scan, Check links, Wi-Fi band and Link log"
     },
     {
       "key": "agentDir",

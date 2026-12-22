@@ -4,7 +4,7 @@
 // is kept in the locked store and never shown again. Never a normal user account (that's against Discord's rules).
 //
 // In the channels on the list, people call it with the wake phrase or by mentioning the bot. Discord is other people,
-// so their requests are guest jobs (agent/guest.rs): only the kinds of job ticked in Settings, nothing of the owner's
+// so their requests are guest jobs (mesh_jobs.rs): only the kinds of job ticked in Settings, nothing of the owner's
 // in reach, the chat kept in memory only. Each request waits in the requests room (room_gate.rs) for the owner's OK
 // unless Auto-accept is on. A reply goes only to the channel it was asked in, pings nobody else, and is cleaned first:
 // names, this computer, folders, addresses and anything that looks like a key come out. Files go there only with
@@ -21,6 +21,7 @@ use super::socket::{Got, Socket};
 use super::telegram::{card_press, stopped_line, MAX_MISSES, PAIR_MINUTES};
 use super::{ahead_line, card_text, chunks, form, same, six_digits, Host, Reply};
 use crate::js;
+use crate::mesh_jobs::room_chat_id;
 use crate::outside::Cut;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -877,7 +878,7 @@ impl Discord {
         // Held while the job is made, so its first event finds it here.
         let sent = {
             let mut st = self.st.lock().unwrap();
-            let sent = self.host.guest(&format!("{SESSION}{channel}"), &text, &guest);
+            let sent = self.host.guest(&room_chat_id(&format!("{SESSION}{channel}")), &text, &guest);
             if let Some(j) = &sent.job {
                 st.jobs.insert(j.clone(), Job { channel: channel.clone(), message: message.clone(), line: id.clone(), reply: Reply::default(), started: self.host.now(), files: Vec::new(), failed: false });
             }
@@ -1151,14 +1152,14 @@ impl Discord {
     /// Every event the app's window gets passes through here; only Discord's own are used.
     pub fn watch(self: &Arc<Self>, ev: &Value) {
         let session = ev["sessionId"].as_str().unwrap_or("");
-        if !session.starts_with(SESSION) {
-            return;
-        }
         if session == DM_SESSION {
             return self.watch_dm(ev);
         }
         if session == moderation::REVIEW_SESSION {
             return self.order_review_event(ev);
+        }
+        if !session.starts_with(&room_chat_id(SESSION)) {
+            return;
         }
         let id = ev["turnId"].as_str().unwrap_or("").to_string();
         let kind = ev["type"].as_str().unwrap_or("");
@@ -1371,11 +1372,11 @@ mod tests {
         assert_eq!((v["waiting"].clone(), v["lines"][0]["text"].clone()), (json!(1), json!("what is 2 + 2")));
         d.answer(v["lines"][0]["id"].as_str().unwrap(), true).unwrap();
         let g = h.guests();
-        assert_eq!((g[0].0.as_str(), g[0].1.as_str()), (format!("discord-{CH}").as_str(), "sam (on Discord): what is 2 + 2"));
+        assert_eq!((g[0].0.as_str(), g[0].1.as_str()), (format!("guest-room-discord-{CH}").as_str(), "sam (on Discord): what is 2 + 2"));
         assert_eq!(g[0].2, json!({ "from": "Discord", "public": true, "tools": ["web_search", "fetch_page"] }));
         posts(&h);
         let ev = |v: Value| d.watch(&v);
-        let s = format!("discord-{CH}");
+        let s = format!("guest-room-discord-{CH}");
         ev(json!({ "type": "token", "sessionId": s, "turnId": "job1", "text": "Pat Owner keeps it in C:\\Users\\x\\a.txt, @everyone" }));
         ev(json!({ "type": "approval", "sessionId": s, "turnId": "job1", "id": "card", "text": "?" }));
         assert_eq!(h.approved(), [("card".to_string(), false)], "a card is a No");

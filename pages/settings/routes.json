@@ -526,6 +526,18 @@
    },
    "note": "Bob has no separate pairing code for the phone: Bob for Android logs in with the Bob-Net access address and passcode (public/phone-access.js). Lightsmith's Devices section shows remote.* (GET /api/phone-access found/home for the address); POST /api/phone-access { newPasscode: true } makes a passcode and answers it once, but it replaces the current one."
   },
+  "action.pairDevice": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Opens the Pair a computer panel (lightsmith_ui::panels::Devices): GET /api/bob-net/find, POST /api/bob-net/pair { address }, GET /api/bob-net/pair (pairings and asks waiting here), POST /api/bob-net/answer { id, yes } (brain/src/mesh_pair)."
+  },
+  "action.meshStatus": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Opens the Mesh status panel (lightsmith_ui::mesh_status::MeshStatus): GET and POST /api/share-brains { check: true }, GET /api/lend/powers, GET /api/status, GET /api/share-brains/links, GET and POST /api/share-brains/wifi, GET /api/share-brains/link-log."
+  },
   "hands.files.on": {
    "get": "/api/settings",
    "read": "hands.files.on",
@@ -1574,6 +1586,15 @@
     "body": {}
    },
    "note": "Opens a folder picker, then shows the zip."
+  },
+  "action.wordList": {
+   "action": {
+    "post": "/api/more-tools",
+    "body": {
+     "getWordList": true
+    }
+   },
+   "note": "Downloads the word list once (agent/spell.rs get_word_list); already there answers at once."
   },
   "action.serverless": {
    "action": {

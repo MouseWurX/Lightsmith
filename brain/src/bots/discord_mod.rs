@@ -26,7 +26,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 pub const FILE: &str = "discord-mod.json";
-pub const REVIEW_SESSION: &str = "discord-modcheck";
+pub const REVIEW_SESSION: &str = "guest-discord-modcheck";
 /// Who a rule's own action is by, in the log.
 const APP: &str = "Lightsmith";
 const MAX_TIMEOUT_MIN: i64 = 28 * 24 * 60; // Discord's longest timeout

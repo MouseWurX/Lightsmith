@@ -166,6 +166,24 @@ Activity lists every task, what the model is doing now, and downloads.
 The badge at the top shows the model's state: Ready, Loading model or Working.
 See also: #chat, #models
 
+## Shared GPUs and tasks {#mesh-sharing}
+words: mesh gpu graphics card share lend borrow split large model pool vram tasks jobs send accept another device computer link wifi band calibrate latency
+Your Mesh devices can work together in two ways: one runs a model across several GPUs, or a device hands a whole task to another one. Both are off until you turn them on in Settings, Mesh, and both need Mesh access on every device.
+
+- **Share a GPU**: turn on GPU sharing on the device that has the spare GPU. It says no while a game runs or its own model is loaded, unless GPU sharing may unload models is on. Starting a game takes the GPU back.
+- **Run a larger model**: turn on Split large models on the device you chat on. The next model that does not fit there is split across the GPUs your other devices share. If none is free, it loads on this computer as usual.
+- **Hand over tasks**: turn on Send tasks here and Accept tasks on the other device. A task this computer can't do, or one that would wait, goes to a free device. Its reply, approval cards and files come back to your chat.
+- **What a task can reach there**: only the tools for that kind of task. It can't open files, run programs, set reminders or read the memory on the other device.
+- **What is sent**: for a shared GPU, parts of the model and the numbers it works on. For a task, the task and the last few messages of the chat. Everything goes straight between your own devices.
+- **Which device gets a task**: the rules under Device selection rules, then the order of your device list.
+
+A split model sends every word over the network and back, so the link sets its speed. Mesh status in Settings, Mesh shows how far away each device is. Check links names a faster cable when there is one, and Calibrate finds the fastest Wi-Fi band on Windows.
+
+- **A device shows Not reachable**: check that Lightsmith is open there and that Mesh access is on in both places.
+- **A split model is slow**: press Check links in Mesh status. A network cable helps the most.
+- **A task stays here**: no device that accepts that kind of task is free. Press Check again in Mesh status to see what each one accepts.
+See also: #activity, #models, #settings, #privacy, #glossary
+
 ## Files {#files}
 words: made files references shelf pictures characters scenes styles images documents audio preview show in folder
 Files has two tabs.
@@ -199,6 +217,16 @@ Models has three tabs.
 
 Some models need a Hugging Face token. Add it in Settings, Models. Add a model file brings in a GGUF file you already have; Lightsmith checks it before it is used.
 See also: #setup, #glossary
+
+## Rented GPUs {#rented}
+words: rent hire cloud gpu runpod vast lambda openrouter together api key limit spending machine left running
+Rented GPUs runs a large job on a model or a graphics card you rent, by the answer or by the minute. It costs money, and the chat goes to that service. It is off until you set it up in Settings, Models, Rented GPUs.
+
+- **Set up**: turn on a service, add its key, set your limits and add a rental. Every limit starts at 0, which means nothing can be hired.
+- **In chat**: press Rented GPU under the message box. The first message shows a card with the cost; nothing is hired until you press Hire it. After that it asks again once about $1 more is spent, or after you turn the switch off.
+- **Machines**: a rented machine is stopped shortly after its last job, at your limits, on Stop and when you close the app. Lambda machines keep billing until the app removes them, so keep the app open while one runs.
+- **Left running**: if a machine could not be stopped, it is listed in Settings, Rented GPUs, with a Stop button. Amounts shown are estimates; the service's bill is the record.
+See also: #models, #privacy
 
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
@@ -298,6 +326,7 @@ words: terms definitions meaning what is
 - **Default model**: the model used for chat unless a task needs another.
 - **Context**: how much of the conversation the model reads at once, in tokens.
 - **KV cache**: the model's working memory for the context, kept in GPU or system memory.
+- **Split model**: a model that runs across the GPUs of several Mesh devices because it does not fit on one.
 - **Inference engine**: the program that runs a model. Lightsmith uses Lamplight, built on llama.cpp.
 - **Brain**: the program behind the window that keeps chats, runs tools and starts the inference engine.
 - **Tools**: actions the assistant can take, such as reading a file or running a command.
@@ -305,5 +334,6 @@ words: terms definitions meaning what is
 - **App password**: a separate password your email provider makes for one app.
 - **MCP server**: a program that gives the assistant more tools, using the Model Context Protocol.
 - **Effort**: how much work the assistant does on a message. See Effort.
+- **Rental**: a model or graphics card you pay an outside service to use. See Rented GPUs.
 - **Plugin**: an optional feature from the catalog.
 See also: #effort, #connection
