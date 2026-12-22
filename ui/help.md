@@ -169,7 +169,7 @@ Point at a message to show its menu.
 - **Delete**: your message goes with the reply to it; a reply goes alone. You are asked once first.
 - **Undo changes**: puts back the files, notes and memory that your message's turn changed.
 - **Save as a test**: on a reply, keeps the exchange as a test the Lab can run again.
-- **Save as a lesson**: on a good reply, adds your question, every step and the answer to the lesson set From my chats in the Lab, ready to teach a model. It stays on this computer. A question can be a test or a lesson, not both.
+- **Save as a lesson**: on a good reply, adds your question, every step and the answer to the Lab's lesson set for chats, ready to teach a model. It stays on this computer. A question can be a test or a lesson, not both.
 
 Nothing replaced is lost: earlier versions stay under the message. Try again, Edit and Delete need Message actions on (Settings, Chat; on by default) and wait until the reply being written is finished.
 See also: #chat
