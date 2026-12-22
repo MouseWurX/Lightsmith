@@ -566,8 +566,17 @@ fn scrub(v: &mut Value, root: &str) {
 
 fn drop_pointer(v: &mut Value, ptr: &str) {
     let (parent, last) = ptr.rsplit_once('/').unwrap();
-    if let Some(Value::Object(o)) = v.pointer_mut(parent) {
-        o.remove(last);
+    match v.pointer_mut(parent) {
+        Some(Value::Object(o)) => {
+            o.remove(last);
+        }
+        // An entry of Lightsmith's own after Bob's in a list.
+        Some(Value::Array(a)) => {
+            if let Some(i) = last.parse::<usize>().ok().filter(|i| *i < a.len()) {
+                a.remove(i);
+            }
+        }
+        _ => {}
     }
 }
 

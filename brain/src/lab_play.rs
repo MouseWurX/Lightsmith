@@ -118,6 +118,12 @@ impl Ctx<'_> {
         }
     }
 
+    /// What the run is doing now, its progress left as it is.
+    pub fn say(&self, label: &str) {
+        let r = self.b.lab.update(&self.cfg, &self.id, |r| r["stepLabel"] = json!(label));
+        self.b.lab.broadcast(self.b, json!({ "type": "lab", "run": run_view(&r) }));
+    }
+
     pub fn stopped(&self) -> bool {
         self.stop.aborted()
     }

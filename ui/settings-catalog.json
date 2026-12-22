@@ -1403,6 +1403,16 @@
       "was": "Let the Lab start Forge runs"
     },
     {
+      "key": "labCouncil",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: pay parent models",
+      "description": "Lets Teach with parents in the Lab use paid models, up to the limit you pick for each run.",
+      "type": "switch",
+      "default": false,
+      "was": "Let the Lab pay parent brains"
+    },
+    {
       "key": "labRecheck",
       "section": "models",
       "advanced": true,

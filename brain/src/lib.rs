@@ -73,6 +73,7 @@ pub mod loops;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
+pub mod lab_council;
 pub mod lab_cut;
 pub mod lab_console;
 pub mod lab_console_relay;
@@ -109,6 +110,7 @@ pub mod lab_packs;
 pub mod lab_peek;
 pub mod lab_steps;
 pub mod lab_challenge;
+pub mod lab_experts;
 pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
@@ -748,6 +750,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/lessons/*", handle: lab_learn::lessons_post },
+    // Teach with parents (lab_council.rs): Bob's newer Lab tool, after the recordings.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/council", handle: lab_council::get_council },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/council/*", handle: lab_council::post_council },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/plus/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/watch/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/best/plan", handle: lab_best::best_route },

@@ -1785,6 +1785,15 @@ here counts, serves or switches. Node behaviour kept:
   every 0.4 s with a connect timeout until it says ready, Node's codes and words for an old build, a load error, an
   empty start, a death while loading and the load limit; stopped on any failure).
 
+## Bob's Lab tools since Dec 6 (lab_experts.rs, lab_merge.rs, lab_council.rs)
+
+Newer than the recordings (4ac3ae6), so there are no recorded answers: read from Bob's main and tested on their own.
+
+- lab-moe.js is lab_experts.rs, a home way of kind "experts" (`/api/lab/home/plan` and `/start`).
+- The four merge ways added to Bob's mix are more `way`s in lab_merge.rs. parity.rs leaves the added ways out of the comparison.
+- lab-council.js, lab-agents.js and council.mjs are lab_council.rs. On purpose: a run is a Lab run; results are saved
+  after every job; code answers run in the app's code sandbox, not bare Node; the child answers with thinking off.
+
 ## Running it
 
 The window starts the front door by default (`LIGHTSMITH_CORE=0` turns it off; so does linked device access, which

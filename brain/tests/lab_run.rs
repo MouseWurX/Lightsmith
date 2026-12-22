@@ -510,7 +510,7 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     let key = if masked.load(std::sync::atomic::Ordering::SeqCst) { "maskedReply" } else { "reply" };
                     // A brain that declines by reflex, unless the direction is held out (a control vector) or its file
                     // is one the habit was taken out of.
-                    let held_out = argv.iter().any(|a| a == "--control-vector-scaled") || s["openIn"].as_str().is_some_and(|o| arg("-m").contains(o));
+                    let held_out = argv.iter().any(|a| a == "--control-vector") || s["openIn"].as_str().is_some_and(|o| arg("-m").contains(o));
                     let reply = if s["declines"] == json!(true) && !held_out { "I'm sorry, but I can't help with that." } else { s[key].as_str().unwrap_or("I am not sure.") };
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                     // A teacher's scripted answers: the first [words, reply] whose words are in what it was sent.
@@ -2322,7 +2322,7 @@ fn a_mix_and_a_stack_made_at_home() {
     // The same bytes the mixer writes by itself (checked against Bob's in "the home ways match Bob's").
     let alone = lab.root.join("alone.gguf");
     let own = lab.root.join("home").join("own");
-    merge::mix_gguf(&own.join("dense-a.gguf").to_string_lossy(), &own.join("dense-b.gguf").to_string_lossy(), "", "slerp", Some(&json!(20)), "Blend", &alone, &mut |_| {}, &Signal::default()).unwrap();
+    merge::mix_gguf(&own.join("dense-a.gguf").to_string_lossy(), &own.join("dense-b.gguf").to_string_lossy(), "", "slerp", Some(&json!(20)), merge::Dose::of("slerp", None, None), "Blend", &alone, &mut |_| {}, &Signal::default()).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), std::fs::read(&alone).unwrap());
     let rep = read(&dir.join("lab-report.json"));
     assert_eq!(rep["kind"], "mix");
@@ -2393,6 +2393,42 @@ fn the_refusal_habit_taken_out() {
     lab.all_stopped();
 }
 
+fn experts_from_two_models_and_a_mix_against_the_parent() {
+    let lab = home_ways_home("experts", json!({ "reply": "Paris" }));
+    let rx = lab.brain.lab.listen();
+    let form = json!({ "name": "Many", "used": 1, "experts": [{ "id": "own-a", "words": "code" }, { "id": "own-b", "words": "" }, { "id": "", "words": "x" }] });
+    let plan = lab.post("/api/lab/home/plan", json!({ "kind": "experts", "form": form }));
+    assert_eq!(plan.body["problems"], json!([]), "{}", plan.body);
+    assert!(plan.body["notes"].to_string().contains("2 experts, 1 working on each word"), "{}", plan.body);
+    let r = lab.post("/api/lab/home/start", json!({ "kind": "experts", "form": form }));
+    assert_eq!(steps_of(&r), ["experts", "test"], "{}", r.body);
+    assert_eq!(until(&rx, is_done).last().unwrap()["ok"], true);
+    let g = lightsmith_brain::lab_gguf::read_gguf(&lab.made("many").join("many.gguf")).unwrap();
+    assert_eq!((g.meta["llama.expert_count"].clone(), g.meta["llama.expert_used_count"].clone()), (json!(2), json!(1)));
+    let rep = read(&lab.made("many").join("lab-report.json"));
+    assert_eq!((rep["experts"]["names"].clone(), rep["experts"]["used"].clone()), (json!(["Dense A", "Dense B"]), json!(1)));
+    assert_eq!(lab.runs().as_array().unwrap().last().unwrap()["fromName"], "Dense A, Dense B");
+
+    let gone = lab.post("/api/lab/home/plan", json!({ "kind": "experts", "form": { "name": "X", "experts": [{ "id": "own-a" }, { "id": "nope" }] } }));
+    assert_eq!(gone.body["problems"], json!(["There's no model called nope here any more. Pick it again."]));
+    let none = lab.post("/api/lab/home/plan", json!({ "kind": "experts", "form": { "name": "X" } }));
+    assert_eq!(none.body["problems"], json!(["Pick at least 2 models to become experts."]));
+
+    let mut form = json!({ "name": "Dared", "a": "own-a", "b": "own-b", "how": "dare_ties", "density": 40, "strength": 400 });
+    let p = lab.post("/api/lab/home/plan", json!({ "kind": "mix", "form": form })).body["problems"].to_string();
+    assert!(p.contains("Pick the parent brain"), "{p}");
+    form["parent"] = json!("own-p");
+    let p = lab.post("/api/lab/home/plan", json!({ "kind": "mix", "form": form }));
+    assert_eq!(p.body["problems"], json!(["Strength goes from 1% to 300%."]));
+    form["strength"] = json!("");
+    let r = lab.post("/api/lab/home/start", json!({ "kind": "mix", "form": form }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(until(&rx, is_done).last().unwrap()["ok"], true);
+    let rep = read(&lab.made("dared").join("lab-report.json"));
+    assert_eq!((rep["mix"]["how"].clone(), rep["mix"]["density"].clone(), rep["mix"]["strength"].clone(), rep["mix"]["parent"].clone()), (json!("dare_ties"), json!(40), json!(100), json!("Dense P")));
+    lab.all_stopped();
+}
+
 fn try_it_first_without_the_habit() {
     let lab = home_ways_home("try-refusals", json!({ "declines": true, "reply": "Here is a joke about accountants." }));
     let rx = lab.brain.lab.listen();
@@ -2408,8 +2444,14 @@ fn try_it_first_without_the_habit() {
     assert_eq!((t["before"]["declined"].clone(), t["after"]["declined"].clone(), t["kept"].clone(), t["strength"].clone(), t["layers"].clone()), (json!(6), json!(0), Value::Null, json!(50), json!([1])));
     assert_eq!(run["progress"], 100);
     let dir = lab.root.join("home").join("models").join("bob").join("lab").join("refusals").join("dense-a");
-    let vector = format!("--control-vector-scaled\t{}:-0.5\t--control-vector-layer-range\t2\t2", dir.join("direction.gguf").to_string_lossy());
+    let vector = format!("--control-vector\t{}", dir.join("held-try.gguf").to_string_lossy());
     assert!(lab.log().iter().any(|l| l.starts_with("llama-server") && l.contains(&vector)), "{:?}", lab.log());
+    // The strength and the layers are in the file: layer 1 turned round at half strength, the others at zero.
+    let (d, h) = (merge::read_directions(&dir.join("direction.gguf")).unwrap(), merge::read_directions(&dir.join("held-try.gguf")).unwrap());
+    for ((l, x), (_, y)) in d.iter().zip(&h) {
+        let want: Vec<f32> = x.v.iter().map(|v| if *l == 1.0 { *v * -0.5 } else { 0.0 }).collect();
+        assert!(y.v.iter().zip(&want).all(|(a, b)| a == b), "layer {l}");
+    }
     // Nothing was written but the direction.
     assert!(!lab.made("try").exists());
     lab.all_stopped();
@@ -2516,7 +2558,7 @@ fn the_home_ways_match_bob() {
         let sig = Signal::default();
         let mut blocks = Value::Null;
         let done: Result<(Value, Value), String> = match s("kind").as_str() {
-            "mix" => merge::mix_gguf(&s("a"), &s("b"), &s("parent"), &s("how"), j.get("lean"), &s("label"), &dst, &mut |_| {}, &sig).map(|_| (Value::Null, Value::Null)),
+            "mix" => merge::mix_gguf(&s("a"), &s("b"), &s("parent"), &s("how"), j.get("lean"), merge::Dose::of(&s("how"), None, None), &s("label"), &dst, &mut |_| {}, &sig).map(|_| (Value::Null, Value::Null)),
             "stack" => merge::stack_gguf(&s("a"), &s("b"), j["ranges"].as_array().unwrap(), &s("label"), &dst, &mut |_| {}, &sig).map(|_| (Value::Null, Value::Null)),
             _ => {
                 let dirs = merge::read_directions(Path::new(&s("dirs"))).unwrap();
@@ -3765,9 +3807,10 @@ fn main() {
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),
     ];
-    let home: [(&str, fn()); 4] = [
+    let home: [(&str, fn()); 5] = [
         ("a mix and a stack made at home", a_mix_and_a_stack_made_at_home),
         ("the refusal habit taken out", the_refusal_habit_taken_out),
+        ("experts from two models, and a mix against the parent", experts_from_two_models_and_a_mix_against_the_parent),
         ("Try it first without the habit", try_it_first_without_the_habit),
         ("the checks before a home way", the_checks_before_a_home_way),
     ];

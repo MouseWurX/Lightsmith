@@ -29,6 +29,7 @@ its own switch said.
 | Cloud helpers (`cloudHelpers.<service>.enabled`) | brain/src/agent/cloud_helpers.rs | Stays off: each use sends the job to a company's servers and costs money. Each use also shows a card, even with Skip approvals on. |
 | Rented GPUs (jobs by the answer or by the minute) | brain/src/rental_run.rs | Stays off: spends money and sends the chat out. Each service has its own switch, every limit starts at 0, and a card asks before each hire, with Skip approvals too. |
 | RunPod serverless | brain/src/serverless.rs | Stays off: spends money. Its page now opens (group on), and the service switch still guards spending. |
+| Pay parent models in Teach with parents (`labCouncil`) | brain/src/lab_council.rs | Stays off: spends money and sends the job set's questions to the parent's service. A run also has its own limit. Free parents (your own models) need no switch. |
 | Brain cube (`LIGHTSMITH_CUBE`) | quick/src/cube.rs | Stays off: costs about 9% of a core while writing, unmeasured on home computers. |
 | Routines added from a plugin start paused | Node's routine import (Bob's) | Turns on with the Rust brain cut-over; Node is Bob's and is not changed here. Routines that send email or post outside stay paused. |
 | TACCO callouts, voice commands, recording, anti-idle wiggle, auto run | pages/plugins/src/views/copilot.rs | Callouts: turn on (plugin PR). Voice (microphone), recording (writes files) and the two that press game keys for you stay off. |

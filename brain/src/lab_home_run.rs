@@ -10,8 +10,9 @@
 use crate::js::{self, get};
 use crate::lab::{lab_dir, lab_models_dir};
 use crate::lab_cut::Signal;
+use crate::lab_experts;
 use crate::lab_gguf::{brain_facts, read_gguf, round1};
-use crate::lab_home::{plan_home, HomePlan};
+use crate::lab_home::{plan_home, used_of, HomePlan};
 use crate::lab_jobs::{body, not_local, slug_of, write_json};
 use crate::lab_ladder::lab_test;
 use crate::lab_merge::{self, Directions};
@@ -24,7 +25,6 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
 const GB: f64 = 1024.0 * 1024.0 * 1024.0;
-const MIX_IDS: [&str; 3] = ["even", "slerp", "ties"];
 
 fn refusal_tables() -> &'static Value {
     &tables()["refusals"]
@@ -177,6 +177,7 @@ fn start_home(b: &Brain, kind: &str, form: Option<&Value>, unload: bool) -> Resu
     let label = match kind {
         "mix" => "Mix the two brains",
         "stack" => "Write the stacked layers",
+        "experts" => "Put the experts together",
         _ => "Take the direction out of the weights",
     };
     let r = p.refusals.clone();
@@ -193,7 +194,11 @@ fn start_home(b: &Brain, kind: &str, form: Option<&Value>, unload: bool) -> Resu
     steps.push(json!({ "id": "test", "label": "The Lab test", "state": "waiting" }));
     let now = js::now_ms().floor();
     let id = new_run_id(now);
-    let from_name = if kind == "mix" { format!("{} and {}", name_of(&p.a), name_of(&p.b)) } else { name_of(&p.a) };
+    let from_name = match kind {
+        "mix" => format!("{} and {}", name_of(&p.a), name_of(&p.b)),
+        "experts" => p.experts.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", "),
+        _ => name_of(&p.a),
+    };
     let mut form_v: Map<String, Value> = form.and_then(Value::as_object).cloned().unwrap_or_default();
     form_v.insert("name".into(), json!(p.name));
     let mut run = Map::new();
@@ -212,6 +217,8 @@ fn start_home(b: &Brain, kind: &str, form: Option<&Value>, unload: bool) -> Resu
             }
         }
         run.insert("license".into(), json!(l.join(" + ")));
+    } else if kind == "experts" {
+        run.insert("license".into(), json!(p.licences.join(" + ")));
     } else if let Some(l) = p.a.as_ref().and_then(|x| x.brain.as_ref()).and_then(|b| b.get("license")) {
         run.insert("license".into(), l.clone());
     }
@@ -298,12 +305,25 @@ fn go_home(b: &Brain, id: &str, kind: &str, form: &Value, from_name: String, p: 
             }
             "mix" => {
                 set("mix", "running");
-                let how = get(form, "how").and_then(Value::as_str).filter(|h| MIX_IDS.contains(h)).unwrap_or("slerp").to_string();
-                lab_merge::mix_gguf(&a_gguf, &gguf_of(&p.b), &gguf_of(&p.parent), &how, get(form, "lean"), &p.name, &p.out, &mut on_progress, stop)?;
+                let how = get(form, "how").and_then(Value::as_str).filter(|h| lab_merge::is_mix(h)).unwrap_or("slerp").to_string();
+                let dose = lab_merge::Dose::of(&how, get(form, "density"), get(form, "strength"));
+                lab_merge::mix_gguf(&a_gguf, &gguf_of(&p.b), &gguf_of(&p.parent), &how, get(form, "lean"), dose, &p.name, &p.out, &mut on_progress, stop)?;
                 let lean = js::number(get(form, "lean"));
                 let share = lab_merge::share_of(get(form, "lean"));
                 report.insert("mix".into(), json!({ "how": how, "lean": js::num(if lean.is_nan() { 0.0 } else { lean }), "share": js::num(js::round(100.0 * share)), "parents": [name_of(&p.a), name_of(&p.b)], "parent": name_of(&p.parent) }));
+                if lab_merge::needs_parent(&how) {
+                    report["mix"]["density"] = js::num(js::round(dose.density * 100.0));
+                    report["mix"]["strength"] = js::num(js::round(dose.strength * 100.0));
+                }
                 set("mix", "done");
+            }
+            "experts" => {
+                set("experts", "running");
+                let used = used_of(form);
+                let (router, arch) = lab_experts::write(&p.experts, used, &p.name, &p.out, &mut on_progress, stop)?;
+                report.insert("experts".into(), json!({ "names": p.experts.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), "used": js::num(used.floor()), "router": router, "arch": arch }));
+                log(&format!("put {} experts together ({arch}), router from {router}", p.experts.len()));
+                set("experts", "done");
             }
             _ => {
                 set("stack", "running");
@@ -462,9 +482,11 @@ fn go_try(b: &Brain, id: &str, name: &str, p: HomePlan, dir: PathBuf, stop: &Sig
         let before = checks(b, &src, false, vec![], stop, log, &progress(0.0))?;
         set(1, "done");
         set(2, "running");
-        let lo = blocks.iter().copied().fold(f64::INFINITY, f64::min) + 1.0;
-        let hi = blocks.iter().copied().fold(f64::NEG_INFINITY, f64::max) + 1.0;
-        let extra = vec!["--control-vector-scaled".into(), format!("{}:{}", js::ps(&dir.join("direction.gguf")), js::num_text(-r.strength / 100.0)), "--control-vector-layer-range".into(), js::num_text(lo), js::num_text(hi)];
+        // The strength and the layers go into a file of their own: --control-vector-scaled reads FILE:SCALE split at
+        // every ':', which a Windows path (C:\...) breaks.
+        let held = dir.join("held-try.gguf");
+        lab_merge::write_held(&dir.join("direction.gguf"), &held, &blocks, r.strength / 100.0, stop)?;
+        let extra = vec!["--control-vector".into(), js::ps(&held)];
         let after = checks(b, &src, r.check, extra, stop, log, &progress(50.0))?;
         set(2, "done");
         Ok(json!({ "tried": { "before": before.reflex, "after": after.reflex, "kept": after.kept.unwrap_or(Value::Null), "strength": js::num(r.strength), "layers": blocks.iter().map(|x| js::num(*x)).collect::<Vec<_>>() } }))

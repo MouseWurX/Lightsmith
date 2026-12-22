@@ -39,7 +39,7 @@ fn home_lab() -> Value {
         { "id": "b1", "name": "Small B", "family": "qwen", "facts": { "fullSize": true, "sizeGB": 3.1, "layers": 28 } }
     ]);
     lab["homeMaxGB"] = json!(9);
-    lab["mixWays"] = json!([ { "id": "even", "label": "An even mix", "hint": "Average." }, { "id": "slerp", "label": "A smooth blend", "hint": "Spherical." }, { "id": "ties", "label": "Keep what each changed", "hint": "TIES." } ]);
+    lab["mixWays"] = json!([ { "id": "even", "label": "An even mix", "hint": "Average." }, { "id": "slerp", "label": "A smooth blend", "hint": "Spherical." }, { "id": "ties", "label": "Keep what each changed", "parent": true, "hint": "TIES." }, { "id": "dare", "label": "Drop and rescale", "parent": true, "hint": "DARE." } ]);
     lab["layerChoices"] = json!([ { "id": "strongest", "label": "Where it is strongest" }, { "id": "all", "label": "Every layer" } ]);
     lab["kept"] = json!([ { "id": "harm", "label": "Self-harm" } ]);
     lab["plainPrompts"] = json!(["Write a poem."]);
@@ -225,6 +225,35 @@ fn forge_not_found_and_broken_view() {
     h.brain.fail("GET", "/api/lab/forge", 500, "Lab broke");
     h.load(); h.frame();
     assert_eq!(h.tool.msg, "Lab broke");
+}
+
+#[test]
+fn experts_from_several_models_and_a_merge_against_the_parent() {
+    let mut h = forge();
+    h.lab = home_lab();
+    h.lab["brains"].as_array_mut().unwrap().push(json!({ "id": "c1", "name": "Small C", "facts": { "fullSize": false, "fileType": "Q4_K_M", "sizeGB": 2.0, "layers": 28 } }));
+    h.lab["runs"] = json!([ { "id": "r1", "kind": "experts", "name": "Many", "state": "done", "report": { "experts": { "names": ["Small A", "Small B"], "used": 2, "router": "words" } } } ]);
+    h.brain.on("POST", "/api/lab/home/plan", json!({ "problems": [], "notes": ["2 experts."], "diskGB": 6.2 }));
+    h.brain.on("POST", "/api/lab/home/start", json!({ "started": { "id": "r2" } }));
+    h.with(|t, n| t.home.open_way("experts", n));
+    h.tool.home.experts.list = vec![home::Expert { id: "a1".into(), words: "code".into() }, home::Expert::default(), home::Expert { id: "c1".into(), words: String::new() }];
+    h.tool.home.experts.name = "Many".into();
+    h.with(|t, n| t.home.replan(n));
+    let form = json!({ "name": "Many", "used": 2.0, "experts": [{ "id": "a1", "words": "code" }, { "id": "c1", "words": "" }] });
+    assert_eq!(h.brain.calls("POST", "/api/lab/home/plan")[0].body, json!({ "kind": "experts", "form": form }));
+    h.frame();
+    h.with(|t, n| t.home.start(n, false));
+    assert_eq!(h.brain.calls("POST", "/api/lab/home/start")[0].body, json!({ "kind": "experts", "form": form, "unload": false }));
+    assert!(h.tool.home.experts.name.is_empty());
+    assert!(home::report(&h.lab["runs"][0]).starts_with("Small A, Small B became its experts, 2 on each word. The router points at the words"));
+
+    h.with(|t, n| t.home.open_way("mix", n));
+    let m = &mut h.tool.home.mix;
+    (m.a, m.b, m.parent, m.how, m.density) = ("a1".into(), "b1".into(), "a1".into(), "dare".into(), 50.0);
+    h.frame();
+    h.with(|t, n| t.home.replan(n));
+    let f = h.brain.calls("POST", "/api/lab/home/plan").last().unwrap().body["form"].clone();
+    assert_eq!((f["how"].clone(), f["density"].clone(), f["strength"].clone()), (json!("dare"), json!(50.0), json!(100.0)));
 }
 
 #[test]

@@ -463,6 +463,38 @@ pub(crate) fn ledger_dir(cfg: &Value) -> std::path::PathBuf {
     std::path::PathBuf::from(dir)
 }
 
+/// rent-choices.js capsFor: the limits a run needs to spend up to `cap`, raised where they are lower, never lowered, and
+/// what was raised in words.
+pub(crate) fn caps_for(caps: &Value, cap: f64, spent: f64, per_hour: f64, machine: bool) -> (Value, Vec<String>) {
+    let mut c = clean_caps(Some(caps)).unwrap_or(json!({ "month": 0, "job": 0, "minutes": 0 }));
+    let now = |c: &Value, k: &str| c[k].as_f64().unwrap_or(0.0);
+    let mut said = vec![];
+    if now(&c, "month") < spent + cap {
+        let m = ((spent + cap) * 100.0).ceil() / 100.0;
+        c["month"] = js::num(m);
+        said.push(format!("this month's limit to {}", money_f(m)));
+    }
+    if now(&c, "job") < cap {
+        c["job"] = js::num(cap);
+        said.push(format!("the limit for one job to {}", money_f(cap)));
+    }
+    if machine {
+        let min = (24.0 * 60.0_f64).min((cap / per_hour.max(0.1) * 60.0).ceil() + 10.0);
+        if now(&c, "minutes") < min {
+            c["minutes"] = js::num(min);
+            said.push(format!("the longest a machine may run to {} minutes", js::num_text(min)));
+        }
+    }
+    (c, said)
+}
+
+/// Saves the limits `caps_for` gave.
+pub(crate) fn save_caps(b: &Brain, caps: &Value) -> Result<(), String> {
+    let mut st = rentals_of(&b.cfg()).map_err(|_| "The Rented GPUs settings could not be read.".to_string())?;
+    st["caps"] = caps.clone();
+    save(b, &st).map_err(|_| "The limits in Settings could not be saved.".to_string())
+}
+
 // ---------- the ledger ----------
 
 /// rentals-ledger.json in the data folder (Ledger.load): a list, or none.

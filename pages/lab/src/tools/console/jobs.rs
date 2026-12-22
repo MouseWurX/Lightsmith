@@ -67,6 +67,8 @@ pub fn fnum(f: &Form, k: &str) -> f64 {
 }
 pub fn fyes(f: &Form, k: &str) -> bool { f.get(k) == Some(&Value::Bool(true)) }
 fn flist(f: &Form, k: &str) -> Value { match f.get(k) { Some(Value::Array(a)) => Value::Array(a.clone()), _ => json!([]) } }
+/// The ways of merging that work against the parent both models came from (lab_merge.rs MIX_WAYS).
+fn parent_way(f: &Form) -> bool { !["", "even", "slerp"].contains(&fs(f, "how")) }
 fn fall(f: &Form) -> Value { Value::Object(f.clone()) }
 fn unload(f: &Form) -> bool { fyes(f, "unload") }
 
@@ -192,11 +194,13 @@ pub fn all() -> Vec<Job> {
         Job { id: "ladder", group: "make", title: "Quantization ladder", what: "From one full-size model, a quantized file of each type you tick, each evaluated, so you can see what each step down costs.", rented: false,
             fields: vec![f("from", "Full-size model", Ty::Brain).o(Opts::Want("full")), f("types", "Types", Ty::Ticks).o(Opts::Lists(|l| pairs_of(arr(&l.lab, "ladderSteps"), "type", |x| s(x, "label").to_string()))), UNLOAD],
             check: Some(|f| ("/api/lab/ladder/plan", json!({ "from": fs(f, "from"), "types": flist(f, "types") }))), run: |f| ("/api/lab/ladder", json!({ "from": fs(f, "from"), "types": flist(f, "types"), "unload": unload(f) })), alt: None, on_change: None },
-        Job { id: "mix", group: "make", title: "Model merging", what: "Merges the weights of two models with the same architecture into a new one (linear, SLERP or TIES).", rented: false,
+        Job { id: "mix", group: "make", title: "Model merging", what: "Merges the weights of two models with the same architecture into a new one (linear, SLERP, or one of five ways against the parent both came from).", rented: false,
             fields: vec![f("name", "Name of the new model", Ty::Text), f("a", "First model", Ty::Brain).o(Opts::Want("full")), f("b", "Second model", Ty::Brain).o(Opts::Want("full")),
                 f("how", "Method", Ty::Select).o(Opts::Lists(|l| pairs_of(arr(&l.lab, "mixWays"), "id", |x| super::super::forge::ui::proper(s(x, "label"))))),
-                f("parent", "The parent both came from", Ty::Brain).o(Opts::Want("full")).show(|f| fs(f, "how") == "ties"),
-                f("lean", "Lean: -100 all the first, 100 all the second", Ty::Range).o(Opts::Span(-100.0, 100.0, 5.0)).d(Def::Num(0.0)), UNLOAD],
+                f("parent", "The parent both came from", Ty::Brain).o(Opts::Want("full")).show(|f| parent_way(f)),
+                f("lean", "Lean: -100 all the first, 100 all the second", Ty::Range).o(Opts::Span(-100.0, 100.0, 5.0)).d(Def::Num(0.0)),
+                f("density", "Changes kept, % (empty: the usual)", Ty::Number).o(Opts::Span(1.0, 100.0, 1.0)).d(Def::Str("")).show(|f| parent_way(f) && fs(f, "how") != "task"),
+                f("strength", "Strength of the changes, % (empty: 100)", Ty::Number).o(Opts::Span(1.0, 300.0, 5.0)).d(Def::Str("")).show(|f| parent_way(f)), UNLOAD],
             check: Some(|f| ("/api/lab/home/plan", json!({ "kind": "mix", "form": fall(f) }))), run: |f| ("/api/lab/home/start", json!({ "kind": "mix", "form": fall(f), "unload": unload(f) })), alt: None, on_change: None },
         Job { id: "stack", group: "make", title: "Passthrough layer stacking", what: "A new model from ranges of layers, from one model or two with the same architecture.", rented: false,
             fields: vec![f("name", "Name of the new model", Ty::Text), f("a", "First model (a)", Ty::Brain).o(Opts::Want("full")), f("b", "Second model (b), if any", Ty::Brain).o(Opts::Want("full")),
