@@ -11,6 +11,7 @@
 #[path = "../../../brain/src/model_safety.rs"]
 #[allow(dead_code)]
 pub mod safety;
+pub mod refusal;
 pub mod state;
 
 use lightsmith_shell::{Ctx, Page, Reply};
@@ -52,6 +53,8 @@ pub struct ModelsPage {
     pub query: String,
     pub category: String,
     pub adding: Option<Adding>,
+    /// Answer without refusing, for the chat model (GET /api/refusal).
+    pub refusal: refusal::Refusal,
     /// Ids with a call in flight (download, role, use, remove), so their buttons wait.
     pub busy: Vec<String>,
     loading: usize,
@@ -64,7 +67,7 @@ impl Default for ModelsPage {
 
 impl ModelsPage {
     pub fn new() -> Self {
-        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, cloud: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, busy: Vec::new(), loading: 0, loaded_once: false }
+        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, cloud: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, refusal: Default::default(), busy: Vec::new(), loading: 0, loaded_once: false }
     }
 
     /// A page filled from answers already in hand (pictures and tests): it reads nothing from the brain on open.
@@ -84,7 +87,10 @@ impl ModelsPage {
             self.loading += 1;
             cx.spawn(PAGE, tag, move |b| b.get(route));
         }
+        self.load_refusal(cx);
     }
+
+    fn load_refusal(&mut self, cx: &mut Ctx) { cx.spawn(PAGE, "refusal", |b| b.get("/api/refusal")); }
 
     fn post(&mut self, cx: &mut Ctx, tag: String, (route, body): state::Call) {
         cx.spawn(PAGE, tag, move |b| b.post(route, &body));
@@ -98,6 +104,7 @@ impl ModelsPage {
             "settings" => self.settings_raw = v,
             "hardware" => self.hw = Some(Hardware::read(&v)),
             "cloud" => self.cloud = Some(Cloud::read(&v)),
+            "refusal" => self.refusal.read(v),
             _ => {}
         }
         if !self.roles_raw.is_null() && !self.settings_raw.is_null() { self.sets = Some(state::read_sets(&self.settings_raw, &self.roles_raw)); }
@@ -268,6 +275,11 @@ impl ModelsPage {
                 });
             }
         });
+        if self.refusal.view.is_object() {
+            heading(ui, "Default model behavior");
+            let r = &mut self.refusal;
+            Self::card(ui, |ui| r.show(ui, act));
+        }
         if !c.found.is_empty() {
             heading(ui, "Other model files found");
             ui.label(egui::RichText::new("Files in model folders on this computer that are in no list yet. Add a GGUF file to use it for chat.").size(SMALL).color(t.muted));
@@ -476,6 +488,10 @@ impl ModelsPage {
             "cloud-use" => { self.busy.push(arg.clone()); self.post(cx, format!("cloud-use:{arg}"), state::cloud_use_call(&arg)); }
             "pick" => self.pick_file(cx),
             "inspect" => { if let Some(why) = state::file_refused(&arg) { self.note = Some((Status::Bad, why)); } else { self.inspect(&arg, cx); } }
+            "rf" => match refusal::call(&arg) {
+                Some(c) => { self.refusal.busy = true; self.refusal.note = None; self.post(cx, format!("rf:{arg}"), c); }
+                None => self.refusal.open = false,
+            },
             "add-cancel" => self.adding = None,
             "add" => if let Some(a) = self.adding.as_mut() { a.busy = true; let c = state::add_call(&a.file, &a.name); self.post(cx, "add".into(), c); },
             "download" => { self.busy.push(arg.clone()); let c = state::download_call(&arg, &self.raw); self.post(cx, format!("download:{arg}"), c); }
@@ -541,6 +557,9 @@ impl Page for ModelsPage {
         match ev["type"].as_str() {
             Some("settings-changed") if self.loaded_once && self.loading == 0 => self.load(cx),
             Some("downloads") => { if self.on_downloads(&ev["items"]) && self.loading == 0 { self.load(cx); } }
+            // The refusal set-up moved on or ended (a Lab job; its end carries only its name).
+            Some("lab") if self.loaded_once && ev["run"]["kind"] == "refusal-calibrate" => self.load_refusal(cx),
+            Some("lab-done") if self.loaded_once && self.refusal.view["running"].is_object() => self.load_refusal(cx),
             Some("quick-connected") if self.loaded_once && self.loading == 0 => self.load(cx),
             _ => {}
         }
@@ -557,6 +576,8 @@ impl Page for ModelsPage {
                 }
                 return;
             }
+            "refusal" => { if let Ok(v) = r.result { self.on_get("refusal", v); } return; }
+            "rf" => { self.refusal.reply(&id, r.result); return; }
             "inspect" => { self.on_inspected(r.result); return; }
             _ => {}
         }

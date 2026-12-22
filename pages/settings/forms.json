@@ -96,6 +96,15 @@
       ],
       "save": { "rename": { "picked": "model" }, "keep": ["enabled", "model", "ctx", "helpers", "repos"] }
     },
+    "brainCtx": {
+      "title": "Per-model context sizes",
+      "intro": "The context size each model loads with, while Context size per model is on. Sizes past the length a model was trained for appear while Extended context is on. Larger sizes use more memory.",
+      "fields": [
+        { "kind": "map", "path": "", "keysFrom": { "route": "/api/brain-ctx", "path": "brains", "value": "model", "label": "name" }, "empty": "No models are assigned to a role yet.",
+          "rowFrom": { "route": "/api/brain-ctx", "path": "brains", "key": "model", "options": "choices", "help": "guide", "unit": "tokens" },
+          "value": { "kind": "choice", "options": [[null, "Automatic"]] } }
+      ]
+    },
     "netVoiceMap": {
       "title": "Device voices",
       "intro": "The voice used for each linked device, so you can tell them apart when they speak.",

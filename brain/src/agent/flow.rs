@@ -75,15 +75,15 @@ pub fn chat_ctx(cfg: &Value) -> u64 {
 }
 
 /// model-ctx.js pickedCtx: the chat memory size picked for this brain by hand (Settings, Brains, or the Lab's context
-/// picker, with brainCtxOn), which wins for every step that brain runs, so one load serves them all. A stretched size
-/// (Long memory, past what the brain was made for) isn't used: the brain's own length isn't read here, so it loads at
-/// Lightsmith's usual size (unproven in our lab, as we have yet to test long memory).
+/// picker, with brainCtxOn), which wins for every step that brain runs, so one load serves them all. The sizes the
+/// model can't take, and stretched ones that won't fit this computer, are already settled in the settings a job reads
+/// (place.rs settle_picks).
 pub fn picked_ctx(cfg: &Value, model: &str) -> Option<u64> {
     if !is_true(cfg, "/brainCtxOn") || model.is_empty() {
         return None;
     }
-    let v = cfg.get("brainCtx")?.get(model)?.as_i64()?;
-    crate::status::CTX_CHOICES.contains(&v).then_some(v as u64)
+    let v = cfg.get("brainCtx")?.get(model)?.as_u64()?;
+    crate::place::all_ctx().any(|c| c == v).then_some(v)
 }
 /// solo-effort.js REVIEW_STEPS: the steps one of his own reviews may take to read and look things up. A High or Max job
 /// itself has no count of replies or reviews (Bob #501: SOLO_CALLS and SOLO_ROUNDS are gone; done_loop.rs ends it).
@@ -1273,9 +1273,11 @@ impl Turn<'_> {
         let mut own_think = false;
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
         // brain-asking.js: a size picked for this brain wins, for every step on it.
-        let asked_ctx = picked_ctx(&env.cfg, &model).or(asked_ctx);
-        // brain-asking.js fitCtx: never more than the brain file says it holds.
-        let asked_ctx = fit_ctx(env, asked_ctx);
+        let picked = picked_ctx(&env.cfg, &model);
+        // brain-asking.js fitCtx: never more than the brain file says it holds, except a stretched size picked by hand
+        // with Extended context on.
+        let stretched = picked.filter(|v| crate::engine::extras::stretch_on(&env.cfg) && crate::place::STRETCH_CHOICES.contains(v));
+        let asked_ctx = stretched.or_else(|| fit_ctx(env, picked.or(asked_ctx)));
         // Quick follow-ups in long chats (quick.rs): every group this chat was offered stays, after the sticky ones.
         let follow_ups = super::quick::follow_ups_on(&env.cfg);
         let mut kept = self.driver.sticky();

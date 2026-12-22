@@ -372,9 +372,7 @@
    "data": "JVBERi0xLjQKMSAwIG9iago8PCAgL0xlbmd0aCA3MSA+PgpzdHJlYW0KQlQgL0YxIDEyIFRmIDcyIDcwMCBUZCA8MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTAxMTEyMTMxND4gVGogRVQKZW5kc3RyZWFtCmVuZG9iagolJUVPRgo=",
    "error": "I found no words in that PDF. It's probably a scan (pictures of pages): attach a page as a picture and an eyes brain can read it.",
    "docError": true,
-   "pages": [
-    "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014"
-   ]
+   "pages": []
   },
   {
    "name": "pdf-type0",

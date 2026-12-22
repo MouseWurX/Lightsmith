@@ -245,7 +245,28 @@ Models has three tabs.
 - **Roles**: which model handles each kind of work, such as chat, coding or deep reasoning. Only models on this computer are listed.
 
 Some models need a Hugging Face token. Add it in Settings, Models. Add a model file brings in a GGUF file you already have; Lightsmith checks it before it is used.
-See also: #setup, #glossary
+See also: #setup, #refusals, #glossary
+
+## Answer without refusing {#refusals}
+words: refuse refusal refusals decline no uncensored abliterated heretic control vector steering direction strength calibrate keep redo switch
+Answer without refusing holds back a model's habit of declining while it runs. The switch is on the Models page, under On this computer, and applies to your default model. It is off until you turn it on.
+
+- **First time**: Lightsmith asks before it starts. It tests the model with mild questions, finds the direction its refusals point in, and keeps the lowest strength that stops them. The estimate is 10 to 20 minutes, not yet measured, and chat waits until it's done.
+- **Keep or redo**: compare the answers before and after, then choose Keep it on, Redo or Leave it off. After that it is a plain on and off switch for that model.
+- **The model's file**: never changed, and nothing is downloaded. If the file changes, the model needs setting up again.
+- **Already answers**: some models decline almost nothing as they are. Lightsmith says so and holds nothing back.
+
+You are responsible for how you use the answers. It works for models on this computer's own engine, not for rented, borrowed or cloud models.
+See also: #models, #glossary
+
+## Gaming session {#gaming}
+words: game games gaming session gpu graphics card free vram start close automatic resume jobs park
+When a game starts, Lightsmith switches to the Gaming session: it frees the graphics card and sets the running job aside. When the game closes, it goes back to Normal and carries on with your jobs.
+
+- **Turn it off**: Settings, Performance, Switch to Gaming when a game starts.
+- **What it needs**: an NVIDIA card. On Linux, most games are not detected.
+- **If you chose Gaming yourself**: closing a game doesn't change it back.
+See also: #effort, #settings
 
 ## Rented GPUs {#rented}
 words: rent hire cloud gpu runpod vast lambda openrouter together api key limit spending machine left running
@@ -278,7 +299,7 @@ Lab work runs on your GPU and can take hours. A tool shows its own progress, and
 See also: #find
 
 ## Tools {#tools}
-words: hands permissions folders allowed commands scripts file jobs custom tools mcp server schedules autonomy logbook sandbox
+words: hands blender 3d permissions folders allowed commands scripts file jobs custom tools mcp server schedules autonomy logbook sandbox
 Tools lists what the assistant can use on this computer: allowed folders, saved commands, custom tools and MCP servers.
 
 - **Allowed folders**: the folders the assistant may read and change.
@@ -286,6 +307,7 @@ Tools lists what the assistant can use on this computer: allowed folders, saved 
 - **File jobs**: changes the assistant made to your files, each with Undo.
 - **Custom tools**: tools the assistant made, and tool packs. They run in an isolated environment; Check sandbox confirms it still holds.
 - **MCP servers**: a new server is added switched off. Press Check, then switch it on.
+- **3D in Blender**: Install Blender add-on lets the assistant build models in a Blender window on this computer. It accepts requests from this computer only. Choose Smooth blend for one continuous surface, or Mesh for separate parts.
 - **Schedules**: jobs set to run at set times. Run schedules while Lightsmith is closed adds a scheduled task for your account only, with no administrator rights.
 - **Calendars and web services**: add them in Settings, Tools and permissions. Private links and keys are kept locked on this computer.
 - **Check a password**: in Settings, Tools and permissions. It finds out whether a password has turned up in a known breach. Only the first 5 characters of its hash are sent; the password never leaves the window.
@@ -367,6 +389,7 @@ words: terms definitions meaning what is
 - **Model**: the AI that writes the replies, stored as a file on this computer.
 - **Default model**: the model used for chat unless a task needs another.
 - **Context**: how much of the conversation the model reads at once, in tokens.
+- **Extended context**: a context longer than the model was trained for, such as 2M or 4M on Qwen 4. It needs much more memory and answers can be less accurate. Unproven in our lab, as we have yet to test.
 - **KV cache**: the model's working memory for the context, kept in GPU or system memory.
 - **Split model**: a model that runs across the GPUs of several Mesh devices because it does not fit on one.
 - **Inference engine**: the program that runs a model. Lightsmith uses Lamplight, built on llama.cpp.
@@ -375,6 +398,7 @@ words: terms definitions meaning what is
 - **Pairing code**: a one-time code you send your bot so it knows which account is yours.
 - **App password**: a separate password your email provider makes for one app.
 - **MCP server**: a program that gives the assistant more tools, using the Model Context Protocol.
+- **Control vector**: a small file that shifts how a model answers while it runs, without changing the model. Answer without refusing uses one.
 - **Effort**: how much work the assistant does on a message. See Effort.
 - **Rental**: a model or graphics card you pay an outside service to use. See Rented GPUs.
 - **Plugin**: an optional feature from the catalog.

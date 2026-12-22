@@ -1234,6 +1234,12 @@ impl Conversation {
         let t = s(ev, "type");
         match t {
             "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            // The session changed by itself (a game started or closed, or the card went quiet): one line says so.
+            "session" if !s(ev, "line").is_empty() => {
+                let line = s(ev, "line").to_string();
+                self.push(Kind::Note, &line, "");
+                return true;
+            }
             // A reminder that came due (or a routine's tap on the shoulder): a line in the open chat, as Bob adds it.
             // The window also brings it to the front (app/src/main.rs).
             "reminder" => {

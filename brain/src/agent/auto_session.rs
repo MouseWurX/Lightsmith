@@ -203,7 +203,7 @@ pub fn idle_check(b: &crate::Brain) {
         return;
     }
     let Some(desk) = b.agent.get() else { return };
-    if desk.busy() || !desk.quiet_for(idle_check_ms(&cfg) - 1000) {
+    if desk.game_on() || desk.busy() || !desk.quiet_for(idle_check_ms(&cfg) - 1000) {
         return;
     }
     // Lightsmith's own brain idles on the card at about nothing; its Gaming brain lives on the processor. A brain held

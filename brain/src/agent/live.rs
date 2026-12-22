@@ -100,6 +100,12 @@ pub trait Link: Send + Sync {
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
     }
+    /// Answer without refusing was switched for `model` (refusal.rs): the engine is told now when it can be. "live":
+    /// done with the model kept. "reload": it loads again before the next message. "next-load": it isn't loaded.
+    /// "no-dial": this engine can't take the saved result, so it has to be set up again.
+    fn refusal_changed(&self, _cfg: &Value, _model: &str) -> &'static str {
+        "next-load"
+    }
     /// One-line notes from the engine launcher for the chat (a load spilled past the card, and what was done), taken
     /// once.
     fn engine_notes(&self) -> Vec<String> {
@@ -176,24 +182,42 @@ impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
         self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
+    fn refusal_changed(&self, cfg: &Value, model: &str) -> &'static str {
+        let main = &self.engines.main;
+        let Some((name, ctx)) = main.current() else { return "next-load" };
+        if name != model {
+            return "next-load";
+        }
+        let cpu = main.report().cpu;
+        if !main.is_loaded(model, &crate::engine::Opts { ctx, cpu, embed: false }) {
+            return "reload";
+        }
+        if main.sync_refusal(cfg, model) { "live" } else { "no-dial" }
+    }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
+            self.engines.main.sync_refusal(&self.cfg, model);
             return Ok(());
         }
         // The same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
         let from = self.engines.main.loaded().first().map(|l| l.name.clone()).filter(|n| n != model);
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o).map(|_| ())
+        self.engines.start(&self.cfg, model, &o)?;
+        self.engines.main.sync_refusal(&self.cfg, model);
+        Ok(())
     }
     fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu, embed: false };
         if self.engines.main.is_loaded(model, &o) {
+            self.engines.main.sync_refusal(&self.cfg, model);
             return Ok(());
         }
         let from = self.engines.main.loaded().first().map(|l| l.name.clone());
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o).map(|_| ())
+        self.engines.start(&self.cfg, model, &o)?;
+        self.engines.main.sync_refusal(&self.cfg, model);
+        Ok(())
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
@@ -499,6 +523,8 @@ struct Job {
     resume_at: Option<i64>,
     /// Pause pressed while it ran: the turn's end pauses it instead of marking it stopped (job.pausing).
     pausing: bool,
+    /// Put aside for a game (job.parked): the turn's end puts it back in line, and it waits until Gaming ends.
+    parked: bool,
     /// "Stop after this step" (a wrap word): the loop wraps up at its next step (job.stopAfter).
     stop_after: bool,
     /// Remove pressed while it ran: it leaves the list once it has stopped (job.dropAfter).
@@ -556,7 +582,7 @@ impl Rent {
 }
 
 /// The fields `Job::saved` writes; the rest of a loaded job's fields are kept in `extra`.
-const JOB_FIELDS: &[&str] = &["id", "sessionId", "text", "refs", "state", "at", "kind", "effort", "home", "startedAt", "steps", "doneAt", "error", "pausedFrom", "pausedAt", "resumeAt", "carryOn", "before", "cutStep", "pickUp", "resumed", "handoff", "again", "after"];
+const JOB_FIELDS: &[&str] = &["id", "sessionId", "text", "refs", "state", "at", "kind", "effort", "home", "startedAt", "steps", "doneAt", "error", "pausedFrom", "pausedAt", "resumeAt", "carryOn", "before", "cutStep", "pickUp", "resumed", "handoff", "again", "after", "parked"];
 
 impl Job {
     fn waiting(&self) -> bool {
@@ -569,7 +595,7 @@ impl Job {
     }
 
     /// brain-queue.js jobsView for one job.
-    fn view(&self) -> Value {
+    fn view(&self, cfg: &Value) -> Value {
         let out = self.steps.iter().find(|x| x["state"] == "in progress");
         // With another Mesh device now, or done by one.
         let away = self.extra.get("away").and_then(|a| a["name"].as_str()).filter(|_| self.state == "working");
@@ -601,6 +627,9 @@ impl Job {
         v["effort"] = json!(if self.effort.is_empty() { "low" } else { self.effort.as_str() });
         if self.waiting() && self.pick_up {
             v["pickUp"] = json!(true);
+        }
+        if self.waiting() && (self.parked && held_for_gaming(cfg) || waits_for_gaming(cfg, &self.kind, &self.effort)) {
+            v["gaming"] = json!({ "tag": GAMING_TAG, "hint": GAMING_HINT });
         }
         if !self.no_home {
             v["home"] = json!({ "title": self.title, "folder": self.folder });
@@ -971,6 +1000,7 @@ struct Inner {
     /// brain.notesProject: the project or topic the last message was on, for an Auto note's #tag (recall.rs).
     notes_project: Mutex<String>,
     /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
+    game_on: AtomicBool,
     look_cache: Mutex<super::job_helps::LookCache>,
     /// Commands allowed here for today (Hands, Allow this here for today; brain-tool-runs.js todayOk): "cwd\ncommand"
     /// to the end of that day.
@@ -1010,7 +1040,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()) }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guest_chats: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()), game_on: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1362,7 +1392,8 @@ impl Desk {
         turn_changes::prune(&home.data_dir, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         let desk = Desk::new(Setup {
             env: Box::new(move || {
-                let cfg = crate::config::load(&home, &machine);
+                let mut cfg = crate::config::load(&home, &machine);
+                crate::place::settle_picks(&mut cfg, &machine);
                 // Node's os.freemem always answers; when this system's reading fails, half the memory is taken as free.
                 let free = (machine.free_mem)().unwrap_or_else(|| machine.total_mem.unwrap_or(0) / 2);
                 let caps = crate::setup::capabilities(&cfg, &machine);
@@ -1490,6 +1521,39 @@ impl Desk {
         self.save_queue(&mut st);
         self.away_pass(&mut st);
         self.start_worker(&mut st);
+    }
+
+    /// The running job is put aside for a game (brain-loading.js parkJob): it stops, and its turn's end puts it back in
+    /// line (park_here).
+    pub fn put_aside(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        for j in st.queue.iter_mut().filter(|j| j.state == "working") {
+            j.parked = true;
+        }
+        Self::stop_in(&mut st, None);
+    }
+
+    /// Waits until no job runs, `most` at most.
+    pub fn wait_for_turns(&self, most: Duration) {
+        let until = Instant::now() + most;
+        while self.inner.st.lock().unwrap().running.is_some() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Whether a job waits for the Gaming session to end, with none running.
+    pub fn waits_on_gaming(&self, cfg: &Value) -> bool {
+        let st = self.inner.st.lock().unwrap();
+        st.running.is_none() && st.queue.iter().any(|j| j.waiting() && (j.parked || waits_for_gaming(cfg, &j.kind, &j.effort)))
+    }
+
+    /// A game holds the graphics card now (game_switch.rs): Gaming isn't left by itself until it closes.
+    pub fn game_on(&self) -> bool {
+        self.inner.game_on.load(Ordering::SeqCst)
+    }
+
+    pub fn set_game_on(&self, on: bool) {
+        self.inner.game_on.store(on, Ordering::SeqCst);
     }
 
     /// job-helps.js steerNote: with "Steer mid-job" on, a message typed in the chat of the job running now is a note it
@@ -1798,9 +1862,15 @@ impl Desk {
     /// GET /api/queue (queue-routes.js): Bob's jobs as Tasks shows them.
     pub fn queue_view(&self) -> Value {
         let st = self.inner.st.lock().unwrap();
-        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
+        Value::Array(self.rows(&st))
+    }
+
+    /// brain-queue.js jobsView. The settings are read only when a job waits (the Gaming wait tag).
+    fn rows(&self, st: &State) -> Vec<Value> {
+        let cfg = if st.queue.iter().any(Job::waiting) { (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null) } else { Value::Null };
+        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(|j| j.view(&cfg)).collect();
         jobs.extend(self.beside().map(|b| b.view()).unwrap_or_default());
-        Value::Array(jobs)
+        jobs
     }
 
     /// POST /api/queue/cancel, retry, pause, resume, move, remove and clear (queue-routes.js): { ok }, 404 when the
@@ -2085,8 +2155,7 @@ impl Desk {
         if let Some(dir) = self.inner.setup.sessions.parent() {
             write_queue(&dir.join("queue.json"), &mut st.queue, (self.inner.setup.now)());
         }
-        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
-        jobs.extend(self.beside().map(|b| b.view()).unwrap_or_default());
+        let jobs = self.rows(st);
         self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));
     }
 
@@ -2134,6 +2203,13 @@ impl Desk {
                     if j.after.is_some() && !download_ready(j, &dl) {
                         gave_up |= j.state == "interrupted";
                         continue;
+                    }
+                    // Put aside for a game: it waits until Gaming ends.
+                    if j.parked {
+                        if held_for_gaming(&cfg) {
+                            continue;
+                        }
+                        j.parked = false;
                     }
                     // sessions.js waitsForGaming: in the Gaming session a job that needs the card waits in Tasks until
                     // the session changes (session_switched pumps again). With no Gaming brain, chat waits too, and
@@ -2434,6 +2510,8 @@ impl Desk {
                 // Nov 12: Pause in Tasks (or a wait word), not a stop: it keeps what it has done.
                 if self.pause_here(&job.id, &live.ledger) {
                     emit(json!({ "type": "token", "text": format!("\n\n*({PAUSED_LINE})*") }));
+                } else if self.park_here(&job.id, &live.ledger) {
+                    emit(json!({ "type": "token", "text": format!("\n\n*({ASIDE_LINE})*") }));
                 } else {
                     emit(json!({ "type": "token", "text": STOPPED_LINE }));
                 }
@@ -2503,6 +2581,9 @@ impl Desk {
                 Ok(()) if !left.is_empty() => ("interrupted", Some(super::decisions::PARKED.to_string())),
                 Ok(()) => ("done", None),
                 Err(_) if j.state == "paused" => ("paused", None),
+                // Put aside for a game: back in line, or waiting for Carry on (park_here).
+                Err(_) if j.state == "waiting" => ("waiting", None),
+                Err(_) if j.state == "interrupted" => ("interrupted", j.error.take()),
                 Err(_) if stop.load(Ordering::SeqCst) => ("cancelled", None),
                 Err(e) => ("failed", Some(js::slice(&e.to_string(), 200))),
             };
@@ -2524,7 +2605,10 @@ impl Desk {
             // Carried on (or not) once; the note isn't used again. Pause pressed just as the reply finished: it simply
             // finished.
             j.pausing = false;
-            if state != "paused" && state != "interrupted" && j.after.is_none() {
+            if state != "waiting" {
+                j.parked = false;
+            }
+            if !["paused", "interrupted", "waiting"].contains(&state) && j.after.is_none() {
                 j.carry_on = None;
                 j.before.clear();
                 j.cut_step = None;
@@ -2542,6 +2626,10 @@ impl Desk {
             let after = if state == "done" { "completed" } else { state };
             for step in j.steps.iter_mut().filter(|x| x["state"] == "in progress") {
                 step["state"] = json!(after);
+            }
+            if state == "waiting" {
+                j.done_at = None;
+                j.steps.clear();
             }
             // Set it up pressed while this reply was still going: back in line, carrying on with its note.
             if let Some(note) = j.again.take().filter(|_| j.state != "cancelled") {
@@ -2623,6 +2711,29 @@ impl Desk {
         j.paused_from = Some("working".into());
         j.paused_at = Some(now);
         j.error = None;
+        true
+    }
+
+    /// brain-loading.js parkJob: the running job was stopped for a game. It goes back in line, carrying on from its last
+    /// finished step once Gaming ends; one cut off in a step that may be half done waits in Tasks for Carry on. False
+    /// when it was a plain stop.
+    fn park_here(&self, id: &str, ledger: &handoff::Ledger) -> bool {
+        let now = (self.inner.setup.now)();
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(j) = st.queue.iter_mut().find(|j| j.id == id) else { return false };
+        if !j.parked || j.drop_after {
+            return false;
+        }
+        j.handoff = Some(ledger.view());
+        if j.plan_carry_on() == "wait" {
+            j.state = "interrupted".into();
+            j.error = Some(handoff::interrupted_note(j.handoff.as_ref()));
+        } else {
+            j.state = "waiting".into();
+            j.pick_up = true;
+            j.at = now;
+            j.error = None;
+        }
         true
     }
 
@@ -5595,7 +5706,8 @@ impl Live<'_> {
     fn pick_session(&mut self, env: &Env, args: &Value) -> String {
         let case = super::auto_session::PickCase { job_text: self.turn_text.clone(), refs: self.job_refs, switched_already: self.switched_to.is_some(), others_running: false, card_busy: None };
         let out = self.desk.inner.outside.lock().unwrap().clone();
-        let card = move || out.as_deref().and_then(|o| super::auto_session::card_busy(super::auto_session::read_card(o)));
+        let game_on = self.desk.game_on();
+        let card = move || if game_on { Some(true) } else { out.as_deref().and_then(|o| super::auto_session::card_busy(super::auto_session::read_card(o))) };
         let pick = super::auto_session::decide_pick(&env.cfg, args, &case, &card);
         if pick.switch_to.is_some() {
             self.switch_to = pick.switch_to.clone();
@@ -6338,6 +6450,17 @@ fn keep_speed_history(cfg: &Value, speeds: &[super::speed::Request], now_ms: i64
 
 /// The line a message gets once when it waits because no brain loads while gaming (sessions.js GAMING_PAUSED_LINE).
 pub(crate) const GAMING_PAUSED_LINE: &str = "Paused while you game: no brain loads until you switch the session back. This message is answered then.";
+
+/// What a job waiting for Gaming to end says on Tasks (sessions.js GAMING_TAG and GAMING_HINT).
+const GAMING_TAG: &str = "Waiting: Gaming is on";
+const GAMING_HINT: &str = "Switch the session to Normal to run it now.";
+/// What a reply cut off for a game says (brain-loading.js parkJob).
+const ASIDE_LINE: &str = "Put aside for Gaming. It waits in Tasks and carries on when Gaming ends.";
+
+/// A job put aside for a game waits while Gaming is on or locked.
+fn held_for_gaming(cfg: &Value) -> bool {
+    gaming(cfg) || cfg.get("gamingLock") == Some(&Value::Bool(true))
+}
 
 fn gaming(cfg: &Value) -> bool {
     crate::status::current_session(cfg)["id"] == "light"

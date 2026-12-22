@@ -182,6 +182,8 @@ struct Run {
 struct State {
     run: Option<Run>,
     gen: u64,
+    /// The live refusal dial as last told: in which run, and what.
+    dial: Option<(u64, Value)>,
     current: Option<String>,
     opts: Opts,
     cfg: Value,
@@ -601,12 +603,36 @@ impl Engine {
             let mut s = self.st.lock().unwrap();
             let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
             let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || s.opts.ctx == o.ctx) && s.opts.cpu == o.cpu && alive;
-            if !same {
+            // Answer without refusing was switched since this load: the model loads again.
+            if !same || (self.tag.is_empty() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;
             }
             s.port
         };
         health(port, self.setup.lock().unwrap().connect) == Some(200)
+    }
+
+    /// Sets the engine's live refusal dial to what `model`'s switch says, when that changed since it was last told in
+    /// this run (refusal.rs). True when nothing had to change or the engine took it. An engine without the dial is
+    /// asked once a run and change.
+    pub fn sync_refusal(&self, cfg: &Value, model: &str) -> bool {
+        let Ok(f) = args::resolve(cfg, model) else { return true };
+        let body = crate::refusal::dial_body(cfg, model, &f.gguf);
+        let (port, off) = {
+            let mut s = self.st.lock().unwrap();
+            if s.current.as_deref() != Some(model) || !s.loaded_ok {
+                return true;
+            }
+            let was = s.dial.take().filter(|d| d.0 == s.gen).map_or_else(|| json!({ "off": true }), |d| d.1);
+            s.dial = Some((s.gen, body.clone()));
+            if was == body {
+                return true;
+            }
+            (s.port, body["off"] == true)
+        };
+        let took = crate::refusal::post_dial(port, &body);
+        crate::logbook::log(cfg, "engine", &format!("{model}: refusals {}{}", if off { "as the model was made" } else { "held back live" }, if took { "" } else { " asked for, but this engine has no live dial" }));
+        took
     }
 
     /// How long a brain usually takes to load, in seconds (estimateLoad): its last load, else a guess from its size.
@@ -902,6 +928,11 @@ impl Engine {
         for n in &built.notes {
             crate::logbook::log(cfg, "engine", n);
         }
+        if self.tag.is_empty() && !crate::refusal::by_hand(&built.args) {
+            if let Ok(f) = args::resolve(cfg, model) {
+                built.args.extend(crate::refusal::load_args(cfg, model, &f.gguf));
+            }
+        }
         let data = super::extras::data_dir(cfg);
         let pid_file = data.join(format!("llama-server{}.pid", self.tag));
         stop_leftover(&pid_file);
@@ -925,6 +956,9 @@ impl Engine {
         let mut env = args::start_env(cfg, model, o.ctx, &built, setup.card, &setup.parent_env, &exe, &setup.facts);
         if let Some(sp) = &spread {
             env.extend(sp.env());
+        }
+        if self.tag.is_empty() {
+            env.insert(crate::refusal::DIAL_ENV.0.into(), crate::refusal::DIAL_ENV.1.into());
         }
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);

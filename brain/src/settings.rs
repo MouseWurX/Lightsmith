@@ -106,6 +106,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("planFirst", on("planFirst"));
     put("autoSession", not_off("autoSession"));
     put("gamingLock", on("gamingLock"));
+    put("gameSwitch", not_off("gameSwitch"));
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));

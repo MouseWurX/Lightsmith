@@ -220,5 +220,8 @@ Time zone: Env::zone, Env::zone_offset and Env::day (mod.rs) give Bob's time zon
 
 - `tool_learn.rs`: Learn from tool errors (tool-learn.js): what fixed a tool last time, on its description, and the scorecard in tool-learning.json. A made tool has its own score (`use_my_tool:<name>`), shown by my_tools and in use_my_tool's description (`made_score`, `made_line`).
 - `auto_session.rs`: Auto session (auto-session.js): pick_session's answer, the switch line and hidden note, the prompt line, the idle check back to Normal (or into Gaming while the card is busy). Handoff docs/handoffs/session-pick-meaning.md.
+- `game_switch.rs`: Gaming when a game starts (game-switch.js): the graphics card's programs read through `Outside`, the running job put aside and carried on after (live.rs `put_aside`, `held_for_gaming`), POST /api/gaming-lock. Handoff docs/handoffs/game-switch-blender-refusal.md.
+- `blender.rs`: the Blender link: installing the add-on, the smooth blend kit put in front of Blender code (mcp_hand.rs), models saved to Made files. Handoff docs/handoffs/game-switch-blender-refusal.md.
+- `pdf_glyphs.rs`: letters for PDF fonts that only name their glyphs (doc_text.rs).
 - `meaning.rs`: Matching by meaning (loop-help.js, recall.js MemoryVectors, embed-prefix.js): the Memory slot's embedding model through the engine launcher, tool groups by meaning, memory line vectors. Handoff docs/handoffs/session-pick-meaning.md.
 - `howtos.rs`: Learn how-tos (howtos.js), tightened: offered only for a repeated job, saved in general words, back only on a close match, rests after two misses; howtos.json and howtos-seen.json.

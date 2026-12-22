@@ -125,6 +125,17 @@ fn custom_tools_and_packs_switch_show_code_and_remove() {
 }
 
 #[test]
+fn blender_is_set_up_with_one_button_and_one_choice() {
+    let mut h = page();
+    h.brain.on("POST", "/api/hands/mcp", hands());
+    h.with(|p, cx| p.install_blender(cx));
+    assert_eq!(h.brain.last_body("POST", "/api/hands/mcp"), json!({ "blenderLink": true }));
+    h.with(|p, cx| p.set_way3d(cx, "mesh"));
+    assert_eq!(h.brain.last_body("POST", "/api/hands/mcp"), json!({ "way3d": "mesh" }));
+    h.frame();
+}
+
+#[test]
 fn an_mcp_server_needs_a_program_or_an_address_not_both() {
     let mut h = page();
     h.page.mcp.name = "Blender".into();
@@ -133,9 +144,6 @@ fn an_mcp_server_needs_a_program_or_an_address_not_both() {
     h.with(|p, cx| p.add_mcp(cx));
     assert!(h.brain.calls("POST", "/api/hands/mcp").is_empty());
     assert!(h.page.note.as_ref().unwrap().1.contains("not both"));
-    // The third-party Blender add-on preset is no longer offered (it sends usage data); Unreal's still is.
-    h.page.use_preset("blender");
-    assert_eq!(h.page.mcp.program, "uvx", "no preset by that name, so the form is left as it was");
     h.page.use_preset("unreal");
     assert!(h.page.mcp.program.is_empty() && h.page.mcp.args.is_empty());
     assert_eq!(h.page.mcp.url, "http://127.0.0.1:8000/mcp");
