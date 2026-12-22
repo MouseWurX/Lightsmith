@@ -1626,7 +1626,7 @@ fn via_ollama(cfg: &Value, entry: &Value) -> bool {
 
 /// A POST with a JSON body to Ollama on this computer, its answer read as it comes (chunked or not). A connect timeout
 /// only; the request ends when `cut` is cut.
-fn post_stream(url: &str, body: &str, cut: &Arc<Cut>) -> Result<Opened, String> {
+pub(crate) fn post_stream(url: &str, body: &str, cut: &Arc<Cut>) -> Result<Opened, String> {
     use std::net::ToSocketAddrs;
     let rest = url.strip_prefix("http://").ok_or("fetch failed")?;
     let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));

@@ -4605,20 +4605,10 @@ impl Live<'_> {
     fn calendar(&self, env: &Env, args: &Value) -> Built<Result<String, String>> {
         let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
         let fetch = self.desk.inner.web.lock().unwrap().clone().map(|(f, _)| f);
-        let user_zone = env.zone();
-        let off = |z: &str, ms: i64| -> i64 {
-            if z == user_zone {
-                return env.zone_offset(ms).unwrap_or(0) * 60_000;
-            }
-            if crate::days::utcish(z) {
-                return 0;
-            }
-            // A zone this system can't read (Windows has no zone folder): the person's own zone stands in.
-            crate::zone::system_offset_ms(z, ms).unwrap_or_else(|| env.zone_offset(ms).unwrap_or(0) * 60_000)
-        };
+        let off = |z: &str, ms: i64| super::calendar::zone_off(env, z, ms);
         let cut = crate::outside::Cut::new();
         let k = |n: &str| key(n);
-        let cx = super::calendar::Cal { cfg: &env.cfg, on: super::self_help::tool_on(&env.cfg, "calendar"), now: (self.now)(), zone: user_zone.clone(), off: &off, key: &k, fetch: fetch.as_deref(), cut: cut.clone() };
+        let cx = super::calendar::Cal { cfg: &env.cfg, on: super::self_help::tool_on(&env.cfg, "calendar"), now: (self.now)(), zone: env.zone(), off: &off, key: &k, fetch: fetch.as_deref(), cut: cut.clone() };
         let stop: &AtomicBool = self.stop;
         let done = AtomicBool::new(false);
         std::thread::scope(|sc| {
@@ -4658,7 +4648,7 @@ impl Live<'_> {
                     std::thread::sleep(Duration::from_millis(20));
                 }
             });
-            let r = super::web::run(&w, &env.cfg, name, args);
+            let r = if name == "watch_page" { Ok(crate::page_watch::tool(w.fetch.as_ref(), &env.cfg, args, (self.now)() as f64, &|| w.cut.is_cut())) } else { super::web::run(&w, &env.cfg, name, args) };
             done.store(true, Ordering::SeqCst);
             r
         })
@@ -5172,6 +5162,7 @@ impl Live<'_> {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
                 None => self.web(&env, &name, &args)?,
             },
+            "watch_page" => self.web(&env, &name, &args)?,
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
             // refused, as the model may name a tool it saw in lessons.
             n if super::lab_tools::is_lab_tool(n) => {
