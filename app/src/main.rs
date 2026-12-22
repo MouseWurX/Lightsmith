@@ -502,6 +502,13 @@ mod tests {
         assert_eq!(lightsmith_ui::find::rank(&items, "settings", 1)[0].kind, "Page");
     }
     #[test]
+    fn the_window_icon_decodes_to_a_square_picture() {
+        let i = window_icon().expect("app icon");
+        assert_eq!((i.width, i.height), (256, 256));
+        assert_eq!(i.rgba.len(), 256 * 256 * 4);
+    }
+
+    #[test]
     fn every_page_has_a_unique_id_and_a_known_icon() {
         let ps = pages();
         let mut ids: Vec<_> = ps.iter().map(|p| p.id()).collect();
@@ -513,12 +520,26 @@ mod tests {
     }
 }
 
+/// The app icon for the window's title bar and the taskbar. The same picture sits in the exe (build.rs) and the
+/// installer; all of them come from app/assets/lightsmith.svg.
+fn window_icon() -> Option<std::sync::Arc<egui::IconData>> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(include_bytes!("../assets/lightsmith-256.png").as_slice()));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
+    let mut r = dec.read_info().ok()?;
+    let mut buf = vec![0; r.output_buffer_size()?];
+    let info = r.next_frame(&mut buf).ok()?;
+    buf.truncate(info.buffer_size());
+    (info.color_type == png::ColorType::Rgba && info.bit_depth == png::BitDepth::Eight)
+        .then(|| std::sync::Arc::new(egui::IconData { rgba: buf, width: info.width, height: info.height }))
+}
+
 fn main() {
     let o = opts();
     let cfg = SoftwareBackendAppConfiguration::new()
         .inner_size(Some(egui::vec2(1180.0, 780.0)))
         .min_inner_size(Some(egui::vec2(720.0, 480.0)))
-        .title(Some("Lightsmith".to_string()));
+        .title(Some("Lightsmith".to_string()))
+        .icon(window_icon());
     if let Err(e) = egui_software_backend::run_app_with_software_backend(cfg, move |ctx| App::new(&ctx, &o)) {
         eprintln!("Lightsmith couldn't open a window: {:?}", e);
         std::process::exit(1);

@@ -30,6 +30,12 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
    The Lab gains about 120 px of width at any window size. Leaving the Lab and coming back keeps everything: the
    window builds each page once and keeps it, and jobs run in the brain, so nothing typed, shown or running is lost.
    Code: `Page::has_side_menu` / `side_menu` (shell), `App::rail` (app), `LabPage::side_menu` (Lab).
+4. **App icon** (owner's pick, 22 December 2026, after several rounds): a light L with an inside corner throwing
+   orange sparks, in a dark furnace arch with a glowing mouth; the outer sparks fly past the rim. No yellow tile and
+   no star (too close to a well-known games publisher's mark). Source `app/assets/lightsmith.svg`; `lightsmith.ico`
+   (16 to 256 px) and `lightsmith-256.png` are made from it. `app/build.rs` puts the .ico into lightsmith.exe on
+   Windows (`winresource`), so Explorer, the Start menu shortcut, the taskbar and Installed apps show it;
+   `window_icon` in `app/src/main.rs` sets it on the window (all systems); the installer uses it as `SetupIconFile`.
 
 ## How it was tested
 
@@ -47,6 +53,7 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 ## Not yet checked in the app
 
 - Installing on npc and the laptop, first run, an update over an installed copy, and uninstall, by a person.
+- The icon in Explorer, the taskbar, the Start menu, the installer and Installed apps on a real Windows machine.
 - SmartScreen warns on the unsigned installer (More info, Run anyway) until code signing exists (RELEASES.md).
 
 ## Next step
@@ -54,4 +61,4 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 1. A person installs the preview installer on Windows and uses the app; record the result in the pull request.
 2. A versioned release (`v0.1.0`) still needs `release.yml`, one workspace version, and the owner's go
    (RELEASES.md). Not started: needs the owner's go on scope.
-3. Later: a program icon (the exe and the installer have none), Mac `.dmg`, Linux packages.
+3. Later: Mac `.dmg` (needs an .icns from the same SVG), Linux packages (.desktop file and PNG icon).

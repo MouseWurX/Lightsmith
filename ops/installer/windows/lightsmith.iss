@@ -36,6 +36,8 @@ UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 DisableDirPage=no
 UninstallDisplayIcon={app}\lightsmith.exe
+; The setup program's own icon: the same picture the exe carries (app/assets, made from lightsmith.svg).
+SetupIconFile=..\..\..\app\assets\lightsmith.ico
 UninstallDisplayName=Lightsmith
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

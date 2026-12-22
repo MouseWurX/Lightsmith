@@ -14,4 +14,5 @@ Lightsmith's main window (the `lightsmith` binary).
 | `src/main.rs` `App::shown` (in `ui`) | Tells a page that comes back to the front (`Page::on_front`) |
 | `src/main.rs` `apply_rail_changes` | Plugin pages added to or removed from the rail |
 | `src/main.rs` `outside` | Open, reveal, copy, pick file or folder for the brain |
+| `assets/lightsmith.svg` (source), `.ico`, `-256.png`; `build.rs`; `src/main.rs` `window_icon` | The app icon. `build.rs` puts the .ico into lightsmith.exe on Windows (Explorer, Start menu, taskbar, Installed apps); `window_icon` sets it on the window; the installer uses the same .ico (`SetupIconFile`) |
 | `src/host.rs` | Finds a running brain or starts and stops it: bob-core `--window` (the Rust brain; no Node); restarts the app on the brain's `restart`; answers its tagged stdout lines; sets the no-data-out switches (`../brain/src/no_data_out.rs`) |
