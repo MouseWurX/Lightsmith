@@ -4,12 +4,12 @@
 // (cleanRoutine, checkRoutine, graphHash, approvalLines, triggerWords, blankRoutine). The tables come from Bob's own
 // files (data/routine-tables.json, written by tools/routine-tables.mjs).
 //
-// Running a routine (Run now, Test, the once-a-minute look at what starts each one, carrying on after a restart) needs
-// Bob's tool runner and the small brain, which are not ported: Run now and Test answer 501, nothing ever runs here, and
-// Stop finds nothing running. An n8n workflow brought in answers 501 too (public/n8n-import.js is not ported).
+// Running a routine (Run now, Test, the once-a-minute look at what starts each one, carrying on after a restart) is
+// routine_run.rs, the "routines-run" group: with this group alone Run now and Test answer 501, nothing ever runs, and
+// Stop finds nothing running. An n8n workflow brought in is turned into a routine by n8n_import.rs.
 
 use crate::js::{self, get, truthy};
-use crate::{Brain, Call, Reply};
+use crate::{n8n_import, Brain, Call, Reply};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -50,7 +50,7 @@ pub(crate) fn is_trigger(kind: &str) -> bool {
     node_def(kind).is_some_and(|d| d["group"] == "trigger")
 }
 
-fn exec_outs(n: &Value) -> Vec<String> {
+pub(crate) fn exec_outs(n: &Value) -> Vec<String> {
     match node_def(&s(n, "kind")).and_then(|d| d.get("exec")) {
         Some(Value::Array(a)) => a.iter().map(|x| js::string(Some(x))).collect(),
         _ => vec!["then".into()],
@@ -74,7 +74,7 @@ fn fields_of(n: &Value) -> Map<String, Value> {
 }
 
 /// A node's data out pins with their types.
-fn outs_of(n: &Value) -> Map<String, Value> {
+pub(crate) fn outs_of(n: &Value) -> Map<String, Value> {
     if s(n, "kind") == "tool" {
         let mut m = match tool_def(at(n, "tool")).and_then(|t| t.get("out")) {
             Some(Value::Object(o)) => o.clone(),
@@ -970,7 +970,7 @@ fn new_id() -> String {
     format!("r{}", crate::agent::live::random_bytes(5).iter().map(|x| format!("{x:02x}")).collect::<String>())
 }
 
-/// POST /api/routines: { create } | { save } | { bringIn } | { remove } | { approve, hash } | { id, on } | { rollback,
+/// POST /api/routines: { create } | { save } | { bringIn, start } | { remove } | { approve, hash } | { id, on } | { rollback,
 /// version } | { stop } | { runNow } | { test }, the first one present. From another computer only switching one off,
 /// Run now and Stop.
 pub fn post_routines(b: &Brain, c: &Call) -> Reply {
@@ -979,9 +979,6 @@ pub fn post_routines(b: &Brain, c: &Call) -> Reply {
     let remote_ok = (has("id") && body.get("on") == Some(&Value::Bool(false))) || has("runNow") || has("stop");
     if !c.local && !remote_ok {
         return Reply::err(403, "Routines can only be made, changed or switched on on this replicant matrix itself.");
-    }
-    if body.get("create").is_none() && !has("save") && has("bringIn") && !bobs_own(&body["bringIn"]) {
-        return Reply::err(501, "Bringing in an n8n workflow is not ported yet (public/n8n-import.js).");
     }
     if body.get("create").is_none() && !["save", "bringIn", "remove", "approve"].iter().any(|k| has(k)) && !(has("id") && body.get("on").is_some()) && !has("rollback") && !has("stop") && (has("runNow") || has("test")) {
         return Reply::err(501, "Running a routine (Run now, Test) is not ported yet: it needs Bob's tool runner and the small brain.");
@@ -1009,19 +1006,30 @@ pub fn post_routines(b: &Brain, c: &Call) -> Reply {
             out.insert("routine".into(), v);
         } else if has("bringIn") {
             let raw = parse_bring_in(&body["bringIn"])?;
-            let mut clean = clean_routine(&{
-                let mut m = js::spread(Some(&raw));
-                m.insert("id".into(), json!(new_id()));
-                Value::Object(m)
-            })
-            .map_err(|e| (400, e))?;
-            clean["from"] = json!("file");
-            let r = store.save(&clean)?;
-            log(&format!("routine \"{}\" brought in from a file (off, needs your OK)", s(&r, "name")));
+            let (r, report) = if truthy(raw.get("bobRoutine")) {
+                let mut clean = clean_routine(&{
+                    let mut m = js::spread(Some(&raw));
+                    m.insert("id".into(), json!(new_id()));
+                    Value::Object(m)
+                })
+                .map_err(|e| (400, e))?;
+                clean["from"] = json!("file");
+                let r = store.save(&clean)?;
+                log(&format!("routine \"{}\" brought in from a file (off, needs your OK)", s(&r, "name")));
+                (r, Value::Null)
+            } else {
+                let l = crate::days::local(&b.machine, js::now_ms() as i64);
+                let start = if has("start") { text("start") } else { String::new() };
+                let (routine, report) = n8n_import::import(&raw, &new_id(), &start, &format!("{}/{}/{}", l.mo + 1, l.d, l.y)).map_err(|e| (400, e))?;
+                let r = store.save(&routine)?;
+                let todo = report["todo"].as_array().map_or(0, Vec::len);
+                log(&format!("n8n workflow \"{}\" brought in: {} of {} steps came across, {todo} to fix (off, needs your OK)", s(&r, "name"), report["kept"], report["steps"]));
+                (r, report)
+            };
             let v = view(&store, &r)?;
             clicked(&format!("routine brought in: \"{}\"", s(&v, "name")));
             out.insert("routine".into(), v);
-            out.insert("report".into(), Value::Null);
+            out.insert("report".into(), report);
         } else if has("remove") {
             store.remove(&text("remove"))?;
             clicked("routine removed");
@@ -1094,14 +1102,11 @@ pub fn post_routines(b: &Brain, c: &Call) -> Reply {
     }
 }
 
-/// The biggest file Bob brings in (n8n-import.js MAX_IMPORT_BYTES), in UTF-16 units.
-const MAX_IMPORT: usize = 900 * 1024;
-
 /// What bringIn's text is, read as Node reads it; Errs as Node does before it looks at what kind it is.
 fn parse_bring_in(text: &Value) -> Res<Value> {
     match text {
         Value::String(t) => {
-            if js::len16(t) > MAX_IMPORT {
+            if js::len16(t) > n8n_import::MAX_IMPORT {
                 return Err((400, "That file is too big to be a routine.".into()));
             }
             serde_json::from_str(t.strip_prefix('\u{feff}').unwrap_or(t))
@@ -1112,15 +1117,6 @@ fn parse_bring_in(text: &Value) -> Res<Value> {
                 .map_err(|_| (400, "That file isn't a routine or an n8n workflow (it isn't JSON).".into()))
         }
         v => Ok(v.clone()),
-    }
-}
-
-/// A routine saved from Bob (raw.bobRoutine), or a file Bob refuses before looking at its kind (too big, not JSON);
-/// anything else would go to the n8n import.
-fn bobs_own(text: &Value) -> bool {
-    match parse_bring_in(text) {
-        Err(_) => true,
-        Ok(v) => truthy(v.get("bobRoutine")),
     }
 }
 

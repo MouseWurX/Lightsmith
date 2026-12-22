@@ -3,10 +3,13 @@
 //! effort.js) on the brain's local API:
 //!
 //! - GET /api/chats and /api/history?session= for the list and a chat's saved messages
+//! - GET /api/chat-heads for the company chat heads and which chats are working
 //! - POST /api/chat { sessionId, text, effort, refs } to ask; the reply streams on /api/events
 //! - POST /api/approve for cards, POST /api/stop to stop
 //! - POST /api/refs?kind=chat&name= (the image's bytes) for attachments
 //! - GET /api/settings for "Show reasoning", "Plain status messages", "Effort on one model" and Size
+//! - GET and POST /api/chat-hat for who answers in the chat (Automatic, or a specialist)
+//! - POST /api/walk-key and /api/walk-run for the walk-through card
 //! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it. Incognito chats and "Sum up
@@ -18,7 +21,7 @@ pub mod voice;
 
 use egui_commonmark::CommonMarkCache;
 use lightsmith_shell::{Brain, Ctx, Findable, Page, Reply, Slot};
-use model::{Attachment, ChatInfo, Conversation, Effort};
+use model::{Answers, Attachment, ChatInfo, Conversation, Effort, HeadInfo, WalkNext};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -29,6 +32,9 @@ const ID: &str = "chat";
 pub struct ChatPage {
     pub conv: Conversation,
     pub chats: Vec<ChatInfo>,
+    /// The company chat heads that are on, and the chats with a job running or waiting (/api/chat-heads).
+    pub heads: Vec<HeadInfo>,
+    pub working: Vec<String>,
     pub search: String,
     pub input: String,
     pub effort: Effort,
@@ -40,6 +46,8 @@ pub struct ChatPage {
     pub size: Option<u64>,
     /// sessionCtx as the brain has it, so a Size change keeps the other sessions' sizes.
     pub session_ctx: Value,
+    /// Who answers in this chat.
+    pub answers: Answers,
     pub attach: Vec<Attachment>,
     pub uploading: usize,
     /// The line above the composer: (text, is a problem).
@@ -74,8 +82,8 @@ impl Default for ChatPage { fn default() -> Self { Self::new() } }
 impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
-            conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
-            solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
+            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
+            solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
             extras: Default::default(),
@@ -87,13 +95,56 @@ impl ChatPage {
     /// The Effort that goes with the next message: Low while Gaming mode holds it there.
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
 
-    fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); }
+    fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
+
+    fn load_heads(&self, cx: &Ctx) {
+        let sid = self.conv.session().to_string();
+        cx.spawn(ID, "heads", move |b| b.get(&format!("/api/chat-heads?session={}", enc(&sid))));
+    }
+
+    /// The company head this chat belongs to, when it is on.
+    pub fn head(&self) -> Option<&HeadInfo> { self.heads.iter().find(|h| h.session == self.conv.session()) }
 
     fn load_history(&self, cx: &Ctx) {
         let sid = self.conv.session().to_string();
         let s2 = sid.clone();
+        self.load_answers(cx);
         cx.spawn(ID, format!("history:{}", sid), move |b| b.get(&format!("/api/history?session={}", enc(&sid))));
         cx.spawn(ID, format!("turn-changes:{}", s2), move |b| b.get(&format!("/api/turn-changes?session={}", enc(&s2))));
+    }
+
+    fn load_answers(&self, cx: &Ctx) {
+        let sid = self.conv.session().to_string();
+        cx.spawn(ID, format!("answers:{sid}"), move |b| b.get(&format!("/api/chat-hat?session={}", enc(&sid))));
+    }
+
+    /// Picks who answers in this chat from the next message on ("" is Automatic).
+    pub fn set_answers(&mut self, hat: &str, cx: &mut Ctx) {
+        if hat == self.answers.hat { return; }
+        self.answers.hat = hat.into();
+        let body = json!({ "sessionId": self.conv.session(), "hat": hat });
+        cx.spawn(ID, "answers-set", move |b| b.post("/api/chat-hat", &body));
+    }
+
+    /// Done on a walk-through card: the next step, the key saved first, or the whole answer.
+    pub fn walk_done(&mut self, id: &str, cx: &mut Ctx) {
+        let Some(card) = self.conv.cards.get_mut(id) else { return };
+        let next = card.walk_done();
+        self.walk_on(id, next, cx);
+    }
+
+    fn walk_on(&mut self, id: &str, next: WalkNext, cx: &mut Ctx) {
+        match next {
+            WalkNext::Stay => {}
+            WalkNext::Finish => self.answer(id, "yes", cx),
+            WalkNext::SaveKey(body) => cx.spawn(ID, format!("walk-key:{id}"), move |b| b.post("/api/walk-key", &body)),
+        }
+    }
+
+    /// Run on a walk-through step: the brain runs the step's own command, with every check it has.
+    pub fn walk_run(&mut self, id: &str, cx: &mut Ctx) {
+        let Some((n, body)) = self.conv.cards.get_mut(id).and_then(|c| c.walk_run()) else { return };
+        cx.spawn(ID, format!("walk-run:{n}:{id}"), move |b| b.post("/api/walk-run", &body));
     }
 
     /// Size: the main chat's memory, saved in Settings (POST /api/settings). The model loads at the new size with the
@@ -192,6 +243,13 @@ impl ChatPage {
         cx.spawn(ID, "save-test", move |b| b.post("/api/chat/save-test", &body));
     }
 
+    /// Keeps a reply, with your question and every step, in the Lab's lesson set "From my chats".
+    pub fn save_lesson(&mut self, i: usize, cx: &mut Ctx) {
+        let Some(id) = self.id_of(i) else { return };
+        let body = json!({ "sessionId": self.conv.session(), "id": id });
+        cx.spawn(ID, "save-lesson", move |b| b.post("/api/chat/save-lesson", &body));
+    }
+
     /// Puts back the files, notes and memory your message's turn changed.
     pub fn undo_changes(&mut self, i: usize, cx: &mut Ctx) {
         let Some(id) = self.id_of(i) else { return };
@@ -206,8 +264,11 @@ impl ChatPage {
         self.leave(cx);
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        let (rented, rent_on) = (self.conv.rented.clone(), self.conv.rent_on);
         self.conv = Conversation::new(id, think);
         self.conv.redo_on = redo;
+        self.conv.rented = rented;
+        self.conv.rent_on = rent_on;
         self.editing = None;
         self.confirm_delete = None;
         self.note = None;
@@ -222,13 +283,16 @@ impl ChatPage {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         self.opened = true;
         let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        let (rented, rent_on) = (self.conv.rented.clone(), self.conv.rent_on);
         self.conv = Conversation::new(&model::new_chat_id(now), think);
         self.conv.redo_on = redo;
+        self.conv.rented = rented;
+        self.conv.rent_on = rent_on;
         self.editing = None;
         self.confirm_delete = None;
         self.note = None;
         self.stick = true;
-        let _ = cx;
+        self.load_answers(cx);
     }
 
     pub fn send(&mut self, cx: &mut Ctx) {
@@ -236,13 +300,27 @@ impl ChatPage {
         if text.is_empty() { return; }
         if self.uploading > 0 { self.say("Wait for the images to finish uploading.", false); return; }
         self.input.clear();
-        let body = model::chat_body(self.conv.session(), &text, self.effort_now(), &self.attach);
+        let mut body = model::chat_body(self.conv.session(), &text, self.effort_now(), &self.attach);
+        if self.renting() { body["rent"] = json!(true); }
         self.conv.said(&text, self.attach.len());
         self.attach.clear();
         self.note = None;
         self.stick = true;
         cx.spawn(ID, "send", move |b| b.post("/api/chat", &body));
     }
+
+    /// Your messages run on the rental in the slot.
+    pub fn renting(&self) -> bool { self.head().is_none() && self.conv.rent_on && !self.conv.rented.is_empty() }
+
+    /// "Rented GPU" under the message box. Off also takes back the last Hire it, so the next hire asks again.
+    pub fn toggle_rent(&mut self, cx: &mut Ctx) {
+        self.conv.rent_on = !self.conv.rent_on;
+        if self.conv.rent_on { self.say(format!("Your next message goes to {}. A card asks you before anything is hired.", self.conv.rented), false); return; }
+        self.say("Messages run on this computer again.", false);
+        cx.spawn(ID, "rent-off", |b| b.post("/api/rent/forget", &json!({})));
+    }
+
+    fn load_rented(&self, cx: &Ctx) { cx.spawn(ID, "status", |b| b.get("/api/status")); }
 
     pub fn stop(&mut self, cx: &mut Ctx) { cx.spawn(ID, "stop", |b| b.post("/api/stop", &json!({}))); }
 
@@ -259,8 +337,16 @@ impl ChatPage {
     pub fn answer(&mut self, id: &str, how: &str, cx: &mut Ctx) {
         let Some(card) = self.conv.cards.get_mut(id) else { return };
         if card.answer.is_some() { return; }
+        if card.is_offer() {
+            // One press: the button goes at once, and the brain's answer says what happened.
+            card.answer = Some("Working.".into());
+            let (route, body) = (model::offer_route(&card.ev), json!({ "id": id, "yes": how == "yes" }));
+            cx.spawn(ID, format!("offer:{id}"), move |b| b.post(route, &body));
+            return;
+        }
         let (body, words) = card.answer_body(how);
         card.answer = Some(words.clone());
+        card.text.clear();
         if let Some(c) = self.conv.chat.msgs.iter_mut().filter_map(|m| m.card.as_mut()).find(|c| c.id == id) { c.answer = Some(words); }
         cx.spawn(ID, "approve", move |b| b.post("/api/approve", &body));
     }
@@ -310,7 +396,7 @@ impl ChatPage {
     }
 }
 
-fn agent() -> ureq::Agent { ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into() }
+fn agent() -> ureq::Agent { lightsmith_shell::lock::agent(Some(Duration::from_secs(5))) }
 
 /// POST /api/speak: the WAV, or the brain's reason there is none (no voice set up).
 fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
@@ -339,7 +425,7 @@ pub fn enc(s: &str) -> String {
 
 /// POST /api/refs?kind=chat&name=: the image's bytes, with Lightsmith's header. A time limit on connecting only.
 pub fn upload(b: &Brain, name: &str, bytes: &[u8]) -> Result<Value, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+    let agent: ureq::Agent = lightsmith_shell::lock::agent(Some(Duration::from_secs(5)));
     let mut r = agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
         .header("x-bob", "1")
         .header("content-type", "application/octet-stream")
@@ -366,6 +452,7 @@ impl Page for ChatPage {
     fn start(&mut self, cx: &mut Ctx) {
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
         self.load_extras(cx);
+        self.load_rented(cx);
         self.load_chats(cx);
     }
 
@@ -374,6 +461,8 @@ impl Page for ChatPage {
     fn on_front(&mut self, cx: &mut Ctx) {
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
         self.load_extras(cx);
+        self.load_rented(cx);
+        self.load_heads(cx);
     }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
@@ -388,6 +477,9 @@ impl Page for ChatPage {
                 self.load_chats(cx);
             }
             "quick-lost" => self.connected = false,
+            "chat-heads" | "start" => self.load_heads(cx),
+            // Another chat asked this head: its chat has two new messages.
+            "head-talk" => { self.load_chats(cx); if ev["sessionId"].as_str() == Some(self.conv.session()) && !self.conv.busy() { self.load_history(cx); } }
             "status" => self.status_from(ev),
             _ => {}
         }
@@ -406,6 +498,17 @@ impl Page for ChatPage {
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),
+            ("status", Ok(v)) => { self.conv.on_event(&json!({ "type": "rent", "action": "slot", "rental": v["rented"].as_str().unwrap_or("") })); }
+            (t, res) if t.starts_with("offer:") => {
+                let id = &t["offer:".len()..];
+                let Some(card) = self.conv.cards.get_mut(id) else { return };
+                match res.and_then(|v| model::offer_done(&card.ev, &v)) {
+                    Ok(words) => card.answer = Some(words),
+                    // It can be pressed again: nothing happened.
+                    Err(e) => { card.answer = None; self.say(e, true); }
+                }
+            }
+            ("heads", Ok(v)) => (self.heads, self.working) = model::parse_heads(&v),
             ("size", Ok(_)) => self.say("Size saved. It applies from the next message.", false),
             ("chats", Ok(v)) => {
                 self.chats = model::parse_chats(&v);
@@ -441,7 +544,8 @@ impl Page for ChatPage {
                 self.conv.load_history(&v["history"]);
                 self.stick = true;
                 let effort = Effort::from_key(&t["redo:".len()..]).unwrap_or(Effort::Low);
-                let body = model::resend_body(self.conv.session(), &v["redo"], effort);
+                let mut body = model::resend_body(self.conv.session(), &v["redo"], effort);
+                if self.renting() { body["rent"] = json!(true); }
                 cx.spawn(ID, "send", move |b| b.post("/api/chat", &body));
             }
             (t, Ok(v)) if t.starts_with("turn-changes:") => {
@@ -459,6 +563,29 @@ impl Page for ChatPage {
                 let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
                 self.say(format!("Saved as a test. The Lab has {} saved test{}.", n, if n == 1 { "" } else { "s" }), false);
             }
+            ("save-lesson", Ok(v)) => {
+                let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
+                self.say(format!("Saved as a lesson. \"From my chats\" in the Lab has {} lesson{}.", n, if n == 1 { "" } else { "s" }), false);
+            }
+            (t, Ok(v)) if t.starts_with("answers:") => { if &t["answers:".len()..] == self.conv.session() { self.answers = Answers::from(&v); } }
+            // An older brain has no such call: the picker stays hidden.
+            (t, Err(_)) if t.starts_with("answers:") => self.answers = Answers::default(),
+            ("answers-set", Ok(v)) => {
+                let label = v.get("label").and_then(|x| x.as_str()).unwrap_or("Automatic");
+                self.say(if self.answers.hat.is_empty() { "Automatic: the assistant answers, and hands a job to a specialist when one fits.".to_string() } else { format!("{label} answers in this chat from the next message.") }, false);
+            }
+            ("answers-set", Err(e)) => { self.say(e, true); self.load_answers(cx); }
+            (t, res) if t.starts_with("walk-key:") => {
+                let id = t["walk-key:".len()..].to_string();
+                let Some(card) = self.conv.cards.get_mut(&id) else { return };
+                let next = card.walk_saved(&res);
+                self.walk_on(&id, next, cx);
+            }
+            (t, res) if t.starts_with("walk-run:") => {
+                let mut it = t["walk-run:".len()..].splitn(2, ':');
+                let n = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                if let Some(card) = self.conv.cards.get_mut(it.next().unwrap_or("")) { card.walk_ran(n, &res); }
+            }
             ("undo", Ok(v)) => { let t = v.get("text").and_then(|x| x.as_str()).unwrap_or("Changes undone.").to_string(); self.say(model::clean(&t), false); self.load_history(cx); }
             (t, Err(_)) if t.starts_with("turn-changes:") => {}
             (t, res) if t.starts_with("upload:") => {
@@ -474,7 +601,7 @@ impl Page for ChatPage {
                     Err(e) => self.say(e, true),
                 }
             }
-            ("settings" | "chats", Err(_)) => {} // the rail already says the brain isn't connected
+            ("settings" | "chats" | "heads" | "status" | "rent-off", Err(_)) => {} // the rail already says the brain isn't connected
             (_, Err(e)) => self.say(e, true),
             _ => {}
         }

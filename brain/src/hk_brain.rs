@@ -116,6 +116,11 @@ fn speaker(cfg: &Value, m: &Value) -> String {
 
 // ---- Asking -----------------------------------------------------------------------------------------------------
 
+/// Whether the person these settings were read for is still the one who is in (people.rs).
+fn same_person(b: &Brain, cfg: &Value) -> bool {
+    crate::people::now_id(&b.home.data_dir) == js::string_or_empty(cfg.get("profileNow"))
+}
+
 /// housekeeping.js ask: one question to the housekeeping brain, its answer as JSON ({} when it isn't).
 pub fn ask(b: &Brain, cfg: &Value, prompt: &str) -> Result<Value, String> {
     let model = hk_model(cfg);
@@ -136,6 +141,10 @@ pub fn ask(b: &Brain, cfg: &Value, prompt: &str) -> Result<Value, String> {
     let loaded_ctx = if loaded == model { ctx } else { None };
     let body = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx, think: Think::Off, coding: false, one_slot: request::one_slot(cfg), lc: cfg.get("llamacpp"), presets: cfg.get("qwenPresets") }).map_err(|e| format!("{e:?}"))?;
     let r = stream::chat(link.port(), &body.to_string(), &link.wait(), &b.keeper.stop, &mut |_| {});
+    // Someone else came in meanwhile (Switch user): the answer is about the other person's chat, so it is dropped.
+    if !same_person(b, cfg) {
+        return Err("another person is signed in now".into());
+    }
     match r {
         Ok(s) => Ok(parse_json(&s.content).unwrap_or_else(|| json!({}))),
         Err(Fail::Stopped) => Err("This operation was aborted".into()),
@@ -183,7 +192,7 @@ pub fn add_facts(b: &Brain, cfg: &Value, facts: Option<&Value>, topic: &str, pro
         let lead = if !text.is_empty() && !text.ends_with('\n') { "\n" } else { "" };
         let piece = format!("{lead}{add}");
         if crate::vault::append_text(cfg, &file, &piece).is_err() {
-            return 0;
+            return 0; // locked, and no key held
         }
         hk::log_memory_change(cfg, &text, &format!("{text}{piece}"), "housekeeping", at);
     }
@@ -821,7 +830,7 @@ fn round(b: &Brain, cfg: &Value, force: bool) -> Value {
         b.keeper.list_round.store(true, Ordering::SeqCst);
         let mut stopped = false;
         for id in chats::chat_ids(b) {
-            if !force && !idle(b) {
+            if (!force && !idle(b)) || !same_person(b, cfg) {
                 stopped = true;
                 break;
             }
@@ -961,14 +970,14 @@ pub fn post_compact(b: &Brain, c: &Call) -> Reply {
     }
     if guest {
         // Nothing of a guest chat reaches the disk: its older part and summary stay with it, and no fact is kept.
-        let mut g = b.desk().guest(&id);
+        let mut g = b.desk().guest_held(&id);
         g.older.extend(crate::agent::chats::older_of(&dropped));
         g.msgs = msgs.clone();
         b.desk().set_guest(&id, g.clone());
         let r = sum_up(b, &cfg, &g.older[g.upto.min(g.older.len())..], Some(&json!(g.summary)));
         let summed = if let Ok(Some((summary, _))) = r {
             // The chat may have been left, or gone on, while it was summed up: only the summary is put in.
-            let mut now = b.desk().guest(&id);
+            let mut now = b.desk().guest_held(&id);
             if !now.msgs.is_empty() {
                 now.upto = g.older.len();
                 now.summary = summary;

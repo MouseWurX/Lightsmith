@@ -12,10 +12,8 @@
 // asks `DoorLock` here (allowed, unlock, grant), which holds Node's lock.js state, and the passcode's key goes to
 // vault.rs as Node's setKey does.
 //
-// Not ported here, with why (docs/handoffs/rust-safety.md): the passcode reset and spare keys (/api/lock/reset,
-// /api/spares, /api/lock/spare/*: they go over Bob-Net and send codes by e-mail or Discord), phone access
-// (/api/phone-access*: Lightsmith's core answers this computer only, so there is no door for a phone yet), switching
-// Locked secrets on or off and starting a new box (the box is Node's until the cut-over).
+// The ways back in after a forgotten passcode are lock_reset.rs. Not ported here, with why (docs/handoffs/rust-safety.md):
+// switching Locked secrets on or off and starting a new box.
 
 use crate::js;
 use crate::{vault, Brain, Call, Reply};
@@ -194,7 +192,7 @@ fn lock_view(b: &Brain, cfg: &Value) -> Value {
 }
 
 /// lock.js saveLock: config.json's `lock`, merged, written whole (an unreadable config.json stops the save).
-fn save_lock(b: &Brain, patch: &serde_json::Map<String, Value>) -> Result<(), String> {
+pub(crate) fn save_lock(b: &Brain, patch: &serde_json::Map<String, Value>) -> Result<(), String> {
     let f = &b.home.config_file;
     let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
     let mut raw: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
@@ -209,9 +207,27 @@ fn save_lock(b: &Brain, patch: &serde_json::Map<String, Value>) -> Result<(), St
     crate::saving::save_json(f, &raw, 2).map_err(|e| e.to_string())
 }
 
+/// Why this can't be a new passcode.
+pub(crate) fn code_ok(code: &str) -> Result<(), String> {
+    let len = js::len16(code);
+    if len < MIN_LEN {
+        return Err(format!("The passcode needs at least {MIN_LEN} characters."));
+    }
+    if len > 200 {
+        return Err("That passcode is too long.".into());
+    }
+    if crate::chat_export::needs_nfc(code) {
+        return Err("A passcode with combining marks can't be used yet. Pick one without them.".into());
+    }
+    Ok(())
+}
+
 /// lock.js Lock.change: Ok((view, changed)) or Err(words).
 fn change(b: &Brain, body: &Value, now: i64) -> Result<(Value, usize), String> {
     let cfg = b.cfg();
+    if js::truthy(cfg.get("profileNow")) {
+        return Err(crate::people::OWNER_ONLY_LOCK.into());
+    }
     let cur = cfg.get("lock").cloned().unwrap_or(json!({}));
     let mut out = serde_json::Map::new();
     if let Some(v) = body.get("idleMinutes") {
@@ -223,22 +239,13 @@ fn change(b: &Brain, body: &Value, now: i64) -> Result<(Value, usize), String> {
     }
     if body.get("newPasscode").is_some() {
         let code = js::string_or_empty(body.get("newPasscode").filter(|v| js::truthy(Some(v))));
-        let len = js::len16(&code);
-        if len < MIN_LEN {
-            return Err(format!("The passcode needs at least {MIN_LEN} characters."));
-        }
-        if len > 200 {
-            return Err("That passcode is too long.".into());
-        }
+        code_ok(&code)?;
         let data_key: [u8; 32] = if js::truthy(cur.get("wrapped")) {
             let current = js::string_or_empty(body.get("current").filter(|v| js::truthy(Some(v))));
             vault::unwrap(&cfg, &current).ok_or("Type the passcode you have now first.")?
         } else {
             vault::random_bytes(32).try_into().unwrap()
         };
-        if crate::chat_export::needs_nfc(&code) {
-            return Err("A passcode with combining marks can't be used yet. Pick one without them.".into());
-        }
         let (salt, wrapped) = vault::wrap(&code, &data_key);
         out.insert("salt".into(), json!(salt));
         out.insert("wrapped".into(), json!(wrapped));
@@ -324,6 +331,10 @@ pub fn post_lock(b: &Brain, c: &Call) -> Reply {
             let reply = Reply::ok(view);
             if !was_on && crate::safety::lock_on(&b.cfg()) {
                 let token = with_door(b, |d| d.grant(now));
+                // Every other window is outside now: its events end, and it meets the lock when it asks again.
+                if let Some(d) = b.agent.get() {
+                    d.end_windows();
+                }
                 return reply.header("set-cookie", &cookie(&token));
             }
             reply
@@ -338,6 +349,9 @@ pub fn post_lock_now(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, "The passcode lock is off.");
     }
     with_door(b, |d| d.lock_now());
+    if let Some(d) = b.agent.get() {
+        d.end_windows();
+    }
     crate::logbook::log(&cfg, "settings", "passcode lock: locked now (your click)");
     Reply::ok(json!({ "ok": true }))
 }

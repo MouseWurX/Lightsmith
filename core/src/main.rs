@@ -14,6 +14,7 @@
 mod door;
 mod plugins;
 mod proxy;
+mod quick_check;
 mod relay;
 mod routes;
 mod starter;
@@ -57,6 +58,10 @@ const HELP: &str = "bob-core: Bob's front door (off by default; README.md)
                   request no Rust route answers gets a plain 501 that names it
   --window        started by Lightsmith's window as the whole brain: no Node, every group in Rust, the home folder
                   found as Bob's window found it, the first-run question asked through the window (stdin/stdout)
+  --wake          alone: opens Lightsmith minimized if a schedule is due and it isn't open, then ends (what the
+                  Windows task \"Lightsmith schedules\" runs)
+  --quick-check   checks that this copy starts, in a temporary home that touches nothing of yours, then exits
+                  (0 when it passes, 1 when it fails); an installer runs it after copying the files
   --home DIR      Bob's home folder, for plugins (BOB_AGENT_DIR)
   --plugins       list plugins at /api/core/plugins (BOB_CORE_PLUGINS=1; off by default)
   --rust GROUPS   answer these route groups in Rust, comma-separated, or \"all\" (BOB_CORE_RUST; none by default)
@@ -141,6 +146,15 @@ fn rust_groups(s: &str) -> Result<Vec<String>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Windows' scheduled task (lightsmith_brain::wake_task): a look at the schedules, and nothing else.
+    if args == ["--wake"] {
+        println!("{}", starter::wake());
+        return;
+    }
+    if args.iter().any(|a| a == "--quick-check") {
+        let ok = std::env::current_exe().is_ok_and(|exe| quick_check::run(&exe));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     let mut opts = match parse(&args, &|k| std::env::var(k).ok()) {
         Ok(o) => o,
         Err(e) => {
@@ -188,6 +202,13 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         match lightsmith_brain::Home::from_env(&env) {
             Ok(home) => {
                 let mut b = lightsmith_brain::Brain::new(home);
+                // With no Node behind it, the passcode lock and the people on this computer are answered here, and a
+                // restore that waits goes in before anything reads a setting.
+                if brain.is_none() {
+                    lightsmith_brain::people::own_the_door(&b);
+                    b.make_box();
+                    lightsmith_brain::backup::apply_waiting(&b, lightsmith_brain::js::now_ms());
+                }
                 b.agent_engine = opts.agent_engine;
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
@@ -218,6 +239,7 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         let c = ctx.clone();
         w.at_end(move || {
             if let Some(b) = &c.brain {
+                b.stop_rentals();
                 b.stop_engines();
                 b.stop();
             }
@@ -255,6 +277,9 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
 /// Serves one connection: from this computer (`door` None), or through the door for phones and paired devices, with
 /// the caller's address (never local, never passed to a Node brain).
 fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option<proxy::BrainLink>, door: Option<(Arc<door::Keeper>, IpAddr)>) {
+    // Both ends of the connection, for the routes other devices call.
+    let here = IpAddr::from(Ipv4Addr::LOCALHOST);
+    let ends = (door.as_ref().map_or(here, |d| d.1), stream.local_addr().map_or(here, |a| a.ip()));
     tokio::spawn(async move {
         let svc = service_fn(move |req| {
             let ctx = ctx.clone();
@@ -269,6 +294,12 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     None => req,
                 };
                 let local = door.is_none();
+                if let Some(answer) = routes::lock_door(&ctx, &req, local) {
+                    return Ok(answer);
+                }
+                if local && routes::unlocks(&ctx, &req) {
+                    return Ok(routes::unlock(&ctx, req).await);
+                }
                 if local {
                     if let Some(r) = routes::find(&ctx, req.method().as_str(), req.uri().path()) {
                         if !routes::host_ok(&ctx, &req) {
@@ -281,7 +312,7 @@ fn spawn_conn(stream: tokio::net::TcpStream, ctx: Arc<routes::Ctx>, link: Option
                     return Ok(routes::events(&ctx, &req, local));
                 }
                 if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                    return Ok(routes::rust_answer(&ctx, r, req, local).await);
+                    return Ok(routes::rust_answer(&ctx, r, req, local, ends).await);
                 }
                 match (&link, local) {
                     (Some(l), true) => Ok(l.forward(req).await),

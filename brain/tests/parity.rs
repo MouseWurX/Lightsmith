@@ -506,10 +506,14 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
     o
 }
 
+/// Catalogue entries Bob added after the recorded answers (tests/golden/BOB-COMMIT.txt): left out on both sides, so a
+/// recording from a newer Bob compares as well.
+const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "bobert-35bob-q3-k-m", "bobert-35bob-q4-k-m", "riker-28bob-q3-k-m", "riker-28bob-q4-k-m", "bill-20bob-q3-k-m", "bill-20bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
+
 /// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
 fn lightsmith_model_ids() -> Vec<String> {
     let c: Value = serde_json::from_str(include_str!("../data/catalog.json")).expect("catalog.json is valid");
-    c["models"].as_array().into_iter().flatten().filter(|m| m["lightsmith"] == json!(true)).filter_map(|m| m["id"].as_str().map(String::from)).collect()
+    c["models"].as_array().into_iter().flatten().filter(|m| m["lightsmith"] == json!(true)).filter_map(|m| m["id"].as_str().map(String::from)).chain(NEWER_THAN_RECORDED.iter().map(|s| s.to_string())).collect()
 }
 
 /// Leaves Lightsmith's own catalogue entries out of a Rust answer, wherever a list carries them by id, so the rest is
@@ -519,7 +523,8 @@ fn drop_lightsmith_models(v: &mut Value) {
     fn walk(v: &mut Value, ids: &[String]) {
         match v {
             Value::Array(a) => {
-                a.retain(|x| !x.get("id").and_then(Value::as_str).is_some_and(|id| ids.iter().any(|i| i == id)));
+                // "from": a reader the Lab offers because of a catalogue entry (GET /api/lab/senses).
+                a.retain(|x| !["id", "from"].iter().any(|k| x.get(k).and_then(Value::as_str).is_some_and(|id| ids.iter().any(|i| i == id))));
                 a.iter_mut().for_each(|x| walk(x, ids));
             }
             Value::Object(o) => o.values_mut().for_each(|x| walk(x, ids)),
@@ -527,6 +532,39 @@ fn drop_lightsmith_models(v: &mut Value) {
         }
     }
     walk(v, &ids);
+}
+
+/// The More tools Lightsmith has on by default (self_help.rs ON_HERE) read as Bob's defaults, in the panel's answer and
+/// the settings file it saves. No recorded click switches one on, so on means unset.
+fn bob_more_tools(v: &mut Value) {
+    const KEYS: [&str; 4] = ["passwords", "spellCheck", "meetingNotes", "pictureText"];
+    match v {
+        Value::Object(o) => {
+            if o.contains_key("defaultsV") {
+                for k in KEYS {
+                    if let Some(x) = o.get_mut(k).filter(|x| **x == json!(true)) {
+                        *x = if k == "pictureText" { Value::Null } else { json!(false) };
+                    }
+                }
+            }
+            if KEYS.iter().any(|k| o.get("key") == Some(&json!(k))) && o.contains_key("on") {
+                o.insert("on".into(), json!(false));
+            }
+            o.values_mut().for_each(bob_more_tools);
+        }
+        Value::Array(a) => a.iter_mut().for_each(bob_more_tools),
+        // A saved file, kept as its text: only its moreTools part (hands.limits has a "passwords" of its own).
+        Value::String(t) => {
+            if let Some(at) = t.find("\"moreTools\": {") {
+                let mut tail = t.split_off(at);
+                for k in KEYS {
+                    tail = tail.replacen(&format!("\"{k}\": true"), &format!("\"{k}\": {}", if k == "pictureText" { "null" } else { "false" }), 1);
+                }
+                t.push_str(&tail);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Lightsmith turns Edit his own messages and Quick brain sees the job on when the settings leave them unset
@@ -566,8 +604,17 @@ fn scrub(v: &mut Value, root: &str) {
 
 fn drop_pointer(v: &mut Value, ptr: &str) {
     let (parent, last) = ptr.rsplit_once('/').unwrap();
-    if let Some(Value::Object(o)) = v.pointer_mut(parent) {
-        o.remove(last);
+    match v.pointer_mut(parent) {
+        Some(Value::Object(o)) => {
+            o.remove(last);
+        }
+        // An entry of Lightsmith's own after Bob's in a list.
+        Some(Value::Array(a)) => {
+            if let Some(i) = last.parse::<usize>().ok().filter(|i| *i < a.len()) {
+                a.remove(i);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1043,9 +1090,13 @@ fn rust_answers_as_node_does() {
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
+            if path_only == "/api/more-tools" {
+                bob_more_tools(&mut got);
+            }
             // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
             // today) is masked the same way as Rust's, so the test doesn't fail on that one day.
             let mut want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
+            drop_lightsmith_models(&mut want_m);
             lightsmith_defaults(&cfg, path_only, &mut want_m);
             // Voice messages in Lightsmith's plain words (voice.rs BOB_WORDS).
             let want_m = lightsmith_brain::voice::reworded_value(&want_m);

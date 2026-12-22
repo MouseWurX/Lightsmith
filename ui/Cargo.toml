@@ -6,11 +6,14 @@ description = "Lightsmith's design system: tokens, line icons and components, dr
 license = "GPL-3.0-only"
 
 [dependencies]
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # Same egui as quick view (the software renderer is built for 0.34).
 egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
 # Line icons are drawn from their SVG source once per size, then tinted with the text colour.
 resvg = { version = "0.48", default-features = false }
 serde_json = "1"
+# The hash of a password checked against known breaches: only its first 5 characters are sent (connect_panels.rs).
+sha1 = "0.10"
 # Pictures of the screens with no window (lightsmith-shot): the same CPU renderer quick view uses.
 egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"], optional = true }
 

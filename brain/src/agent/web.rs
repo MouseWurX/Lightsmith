@@ -39,7 +39,7 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 /// page-text.js MAX_DOC_DOWNLOAD: a PDF or document link is read whole up to this.
 pub const MAX_DOC_DOWNLOAD: usize = 20 * 1024 * 1024;
 pub const MAX_PAGE: usize = 15000;
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lightsmith/0.1";
+pub(crate) const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lightsmith/0.1";
 /// web-search.js FREE_PER_ANSWER and GAP_MS.
 pub const FREE_PER_ANSWER: u32 = 6;
 const GAP_MS: [f64; 2] = [5000.0, 10000.0];
@@ -1112,11 +1112,11 @@ pub fn no_keys() -> KeyFn {
 /// The brain's keys as secret-box.js keyValue reads them: the environment's first, else the one saved in Settings
 /// (keys.json, opened with the locked box). Read only when a backup search service is asked.
 pub fn brain_keys(b: &crate::Brain) -> KeyFn {
-    let env = b.machine.env.clone();
+    let m = b.machine.clone();
     let data = b.home.data_dir.clone();
     let bx = b.locked_box();
-    Arc::new(move |name: &str| match env.get(name).filter(|v| !v.is_empty()) {
-        Some(v) => v.clone(),
+    Arc::new(move |name: &str| match crate::secret_box::env_key(&data, &m, name) {
+        Some(v) => v,
         None => crate::secret_box::saved_key(&data, &bx, name),
     })
 }

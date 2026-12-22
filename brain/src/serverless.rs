@@ -210,18 +210,11 @@ pub fn month_room(spent: f64, caps: &Value) -> Result<(), String> {
 /// Adds one stretch of use to rentals-ledger.json (the same list Online services adds up for the month), marked as
 /// an estimate: RunPod's bill is the record.
 pub fn record_use(dir: &Path, name: &str, usd: f64, busy_ms: f64, now_ms: f64) -> std::io::Result<()> {
-    let file = dir.join("rentals-ledger.json");
-    let mut rows = match js::read_json_strict(&file) {
-        Some(Value::Array(a)) => a,
-        _ => vec![],
-    };
-    rows.push(json!({
+    let row = json!({
         "at": now_ms as i64, "name": name, "service": SERVICE, "usd": (usd * 10000.0).round() / 10000.0,
         "minutes": ((busy_ms / 60000.0) * 10.0).round() / 10.0, "guessed": true,
-    }));
-    // Keep the list from growing without end: the newest 2000 rows cover many months of use.
-    let skip = rows.len().saturating_sub(2000);
-    crate::forge::write_json(&file, &Value::Array(rows.split_off(skip)))
+    });
+    crate::rent::push_row(dir, row, now_ms as i64).map_err(std::io::Error::other)
 }
 
 // ---------------------------------------------------------------- the chat's target
@@ -618,7 +611,7 @@ pub fn remote_for(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result
     }
     let name = js::string(get(&r, "name"));
     let t = Target { id: rid.to_string(), name: name.clone(), chat_base: chat_base.clone(), base, key: k.clone(), per_hour: per_hour(&r), idle_seconds: idle_seconds(&r) };
-    let remote = crate::agent::remote::Remote { name, base: chat_base, key: k, model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    let remote = crate::agent::remote::Remote { name, base: chat_base, key: k, model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight, extra: Default::default() };
     Ok((remote, t))
 }
 
@@ -631,7 +624,7 @@ pub fn job_target(b: &Brain) -> Result<(Target, crate::agent::remote::Remote), S
     let r = endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur).ok_or("Pick a serverless endpoint as your rented brain first (Settings, Models, Serverless cloud GPUs, Use in chat).")?;
     let t = target(b, &cfg, &st, &r)?;
     month_room(rent::month_spent_pub(b, &cfg), &st["caps"])?;
-    let remote = crate::agent::remote::Remote { name: t.name.clone(), base: t.chat_base.clone(), key: t.key.clone(), model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    let remote = crate::agent::remote::Remote { name: t.name.clone(), base: t.chat_base.clone(), key: t.key.clone(), model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight, extra: Default::default() };
     Ok((t, remote))
 }
 

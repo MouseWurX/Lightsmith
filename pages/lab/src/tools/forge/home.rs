@@ -1,15 +1,24 @@
 //! The Forge's methods that run here, free, on the processor (Bob's public/lab-home-ways.js): model merging (linear,
-//! SLERP, TIES), passthrough layer stacking, and abliteration with its safeguards and its try-first pass.
+//! SLERP, and five ways against the parent both came from), passthrough layer stacking, experts from several models,
+//! and abliteration with its safeguards and its try-first pass.
 use super::ui;
 use crate::kit::{self, arr, b, n, s, strs, Net};
 use egui::Ui;
 use serde_json::{json, Value};
 use std::time::Instant;
 
-pub const KINDS: [&str; 3] = ["mix", "stack", "refusals"];
+pub const KINDS: [&str; 4] = ["mix", "stack", "experts", "refusals"];
+/// At most this many models become experts (lab_experts.rs MAX).
+const MAX_EXPERTS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Mix { pub a: String, pub b: String, pub parent: String, pub how: String, pub lean: f64, pub name: String }
+pub struct Mix { pub a: String, pub b: String, pub parent: String, pub how: String, pub lean: f64, pub name: String,
+    /// For the ways against the parent: the share of each model's changes kept and how hard they are applied, percent.
+    pub density: f64, pub strength: f64 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Experts { pub list: Vec<Expert>, pub used: f64, pub name: String }
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Expert { pub id: String, pub words: String }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Range { pub brain: String, pub start: f64, pub end: f64 }
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +27,7 @@ pub struct Stack { pub a: String, pub b: String, pub ranges: Vec<Range>, pub nam
 pub struct Refusals { pub from: String, pub name: String, pub strength: f64, pub layers: String, pub check: bool, pub teach_back: bool, pub naughty: bool }
 
 pub struct Home {
-    /// The open method: "", "mix", "stack" or "refusals".
+    /// The open method: "" or one of KINDS.
     pub open: String,
     pub plan: Value,
     pub msg: String,
@@ -28,6 +37,7 @@ pub struct Home {
     pub confirm: String,
     pub mix: Mix,
     pub stack: Stack,
+    pub experts: Experts,
     pub refs: Refusals,
     dirty: Option<Instant>,
 }
@@ -36,8 +46,9 @@ impl Default for Home {
     fn default() -> Self {
         Home {
             open: String::new(), plan: Value::Null, msg: String::new(), ask_unload: None, confirm: String::new(),
-            mix: Mix { a: String::new(), b: String::new(), parent: String::new(), how: "slerp".into(), lean: 0.0, name: String::new() },
+            mix: Mix { a: String::new(), b: String::new(), parent: String::new(), how: "slerp".into(), lean: 0.0, name: String::new(), density: 0.0, strength: 100.0 },
             stack: Stack { a: String::new(), b: String::new(), ranges: vec![Range { brain: "a".into(), start: 0.0, end: 0.0 }], name: String::new() },
+            experts: Experts { list: vec![Expert::default(); 2], used: 2.0, name: String::new() },
             refs: Refusals { from: String::new(), name: String::new(), strength: 100.0, layers: "strongest".into(), check: true, teach_back: true, naughty: true },
             dirty: None,
         }
@@ -55,6 +66,12 @@ fn brain<'a>(lab: &'a Value, id: &str) -> Option<&'a Value> { arr(lab, "brains")
 /// True while any Lab run is running (one job at a time).
 pub fn lab_busy(lab: &Value) -> bool { arr(lab, "runs").iter().any(|x| s(x, "state") == "running") }
 
+/// Whether a way of merging works against the parent both models came from.
+fn needs_parent(lab: &Value, how: &str) -> bool { arr(lab, "mixWays").iter().any(|w| s(w, "id") == how && b(w, "parent")) }
+
+/// The usual share of changes kept for a way (lab_merge.rs Dose).
+fn usual_density(how: &str) -> f64 { match how { "ties" => 20.0, "breadcrumbs" => 90.0, _ => 50.0 } }
+
 fn lean_words(lean: f64) -> String {
     if lean == 0.0 { "Even: half and half.".into() } else { format!("{}% the first model, {}% the second.", 50.0 - lean / 2.0, 50.0 + lean / 2.0) }
 }
@@ -63,7 +80,13 @@ impl Home {
     /// The open method's form as the brain reads it.
     pub fn form(&self) -> Value {
         match self.open.as_str() {
-            "mix" => { let m = &self.mix; json!({ "a": m.a, "b": m.b, "parent": m.parent, "how": m.how, "lean": m.lean, "name": m.name }) }
+            "mix" => {
+                let m = &self.mix;
+                let mut f = json!({ "a": m.a, "b": m.b, "parent": m.parent, "how": m.how, "lean": m.lean, "name": m.name });
+                if m.density > 0.0 { f["density"] = json!(m.density); f["strength"] = json!(m.strength); }
+                f
+            }
+            "experts" => { let x = &self.experts; json!({ "name": x.name, "used": x.used, "experts": x.list.iter().filter(|e| !e.id.is_empty()).map(|e| json!({ "id": e.id, "words": e.words })).collect::<Vec<_>>() }) }
             "stack" => { let x = &self.stack; json!({ "a": x.a, "b": x.b, "ranges": x.ranges.iter().map(|r| json!({ "brain": r.brain, "start": r.start, "end": r.end })).collect::<Vec<_>>(), "name": x.name }) }
             _ => self.refusals_form(),
         }
@@ -83,10 +106,12 @@ impl Home {
     /// Asks the brain for a plan of the open method, once it has what it needs (Bob's `replan`).
     pub fn replan(&mut self, net: &mut Net) {
         self.plan = Value::Null; self.dirty = None;
-        let ready = match self.open.as_str() { "mix" => !self.mix.a.is_empty() && !self.mix.b.is_empty(), "stack" => !self.stack.a.is_empty(), "refusals" => !self.refs.from.is_empty(), _ => false };
+        let ready = match self.open.as_str() { "mix" => !self.mix.a.is_empty() && !self.mix.b.is_empty(), "stack" => !self.stack.a.is_empty(), "experts" => self.experts_picked() >= 2, "refusals" => !self.refs.from.is_empty(), _ => false };
         if !ready { return; }
         net.post("home-plan", "/api/lab/home/plan", json!({ "kind": self.open, "form": self.form() }));
     }
+
+    fn experts_picked(&self) -> usize { self.experts.list.iter().filter(|e| !e.id.is_empty()).count() }
 
     fn touch(&mut self) { self.msg.clear(); self.dirty = Some(Instant::now()); }
 
@@ -135,7 +160,7 @@ impl Home {
             "home-start" => {
                 match kit::settle(r) {
                     Ok(v) if b(&v, "needUnload") => self.ask_unload = Some(("go".into(), strs(&v, "names"))),
-                    Ok(_) => { self.ask_unload = None; match self.open.as_str() { "mix" => self.mix.name.clear(), "stack" => self.stack.name.clear(), _ => self.refs.name.clear() } self.plan = Value::Null; }
+                    Ok(_) => { self.ask_unload = None; match self.open.as_str() { "mix" => self.mix.name.clear(), "stack" => self.stack.name.clear(), "experts" => self.experts.name.clear(), _ => self.refs.name.clear() } self.plan = Value::Null; }
                     Err(e) => self.msg = e,
                 }
                 true
@@ -201,14 +226,14 @@ impl Home {
         self.tick(ui, net);
         if self.open.is_empty() { return; }
         kit::card(ui, |ui| {
-            match self.open.as_str() { "mix" => self.mix_ui(ui, net, lab), "stack" => self.stack_ui(ui, net, lab), _ => self.refusals_ui(ui, net, lab) }
+            match self.open.as_str() { "mix" => self.mix_ui(ui, net, lab), "stack" => self.stack_ui(ui, net, lab), "experts" => self.experts_ui(ui, net, lab), _ => self.refusals_ui(ui, net, lab) }
             kit::error(ui, &self.msg.clone());
             if ui::link(ui, "Close") { self.open.clear(); self.plan = Value::Null; self.confirm.clear(); self.ask_unload = None; }
         });
     }
 
     fn mix_ui(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
-        ui::legend(ui, "Model merging (linear, SLERP, TIES)");
+        ui::legend(ui, "Model merging");
         kit::muted(ui, "One model from two fine-tunes of the same parent. Both must have the same architecture: the same kind, the same layers, the same tensor shapes. The Lab checks that and says so.");
         self.no_brains(ui, lab, net);
         let mut ch = false;
@@ -217,11 +242,20 @@ impl Home {
         ui::legend(ui, "Merge method");
         for w in arr(lab, "mixWays") {
             let label = ui::proper(s(w, "label"));
-            ch |= ui::radio(ui, &mut self.mix.how, s(w, "id"), &label, s(w, "hint"));
+            if ui::radio(ui, &mut self.mix.how, s(w, "id"), &label, &ui::plain_words(s(w, "hint"))) {
+                self.mix.density = if b(w, "parent") { usual_density(s(w, "id")) } else { 0.0 };
+                ch = true;
+            }
         }
-        if self.mix.how == "ties" { let mut p = self.mix.parent.clone(); if self.pick(ui, "home-mix-parent", "The parent both came from", &mut p, lab, None) { self.mix.parent = p; ch = true; } }
+        let parent_way = needs_parent(lab, &self.mix.how);
+        if parent_way { let mut p = self.mix.parent.clone(); if self.pick(ui, "home-mix-parent", "The parent both came from", &mut p, lab, None) { self.mix.parent = p; ch = true; } }
         ui.horizontal(|ui| { ui.label("Lean towards"); ch |= ui.add(egui::Slider::new(&mut self.mix.lean, -100.0..=100.0).step_by(5.0)).changed(); });
         kit::muted(ui, &lean_words(self.mix.lean));
+        if parent_way {
+            if self.mix.how != "task" { ui.horizontal(|ui| { ui.label("Changes kept"); ch |= ui.add(egui::Slider::new(&mut self.mix.density, 1.0..=100.0).step_by(1.0).suffix("%")).changed(); }); }
+            ui.horizontal(|ui| { ui.label("Strength"); ch |= ui.add(egui::Slider::new(&mut self.mix.strength, 10.0..=300.0).step_by(5.0).suffix("%")).changed(); });
+            kit::muted(ui, "How hard the changes are put onto the parent. 100% is as each model learned them.");
+        }
         ch |= ui::text(ui, "Name the new model", &mut self.mix.name, "Half and half", 60);
         if ch { self.touch(); }
         self.plan_view(ui); self.unload_view(ui, net);
@@ -269,6 +303,35 @@ impl Home {
         self.plan_view(ui); self.unload_view(ui, net);
         let ok = !self.stack.a.is_empty() && !self.stack.name.is_empty();
         self.go_button(ui, net, lab, "Stack them", ok);
+    }
+
+    fn experts_ui(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
+        ui::legend(ui, "Experts from several models");
+        kit::muted(ui, "A mixture-of-experts model whose experts are 2 to 8 models you already have. A new router picks which experts answer each word. They must be the same kind and size of model (such as four fine-tunes of one 8B model), stored the same way (all Q4_K_M, or all full size). The first one also gives the word table and attention.");
+        let mut items: Vec<(String, String)> = vec![(String::new(), "(pick one)".into())];
+        items.extend(arr(lab, "brains").iter().filter(|x| x["facts"].is_object() && n(&x["facts"], "experts") <= 0.0).map(|x| (s(x, "id").to_string(), format!("{} - {} GB, {}", s(x, "name"), kit::num_text(&x["facts"]["sizeGB"]), s(&x["facts"], "fileType")))));
+        ui::legend(ui, "The experts, and a few words on what each is good at");
+        let (mut ch, mut remove) = (false, None);
+        let many = self.experts.list.len() > 2;
+        for (i, x) in self.experts.list.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                ch |= kit::pick(ui, &format!("home-expert-{i}"), &mut x.id, &items, "(pick one)");
+                let hint = ["code programming bugs", "stories writing poems", "maths sums equations", "chat questions help"][i % 4];
+                ch |= ui.add(egui::TextEdit::singleline(&mut x.words).char_limit(400).hint_text(hint).desired_width(220.0)).changed();
+                if many && ui::link(ui, "Remove") { remove = Some(i); }
+            });
+        }
+        if let Some(i) = remove { self.experts.list.remove(i); ch = true; }
+        if ui::link_on(ui, "Add an expert", self.experts.list.len() < MAX_EXPERTS) { self.experts.list.push(Expert::default()); }
+        let top = self.experts.list.len() as f64;
+        self.experts.used = self.experts.used.clamp(1.0, top);
+        ui.horizontal(|ui| { ui.label("Experts working on each word"); ch |= ui.add(egui::DragValue::new(&mut self.experts.used).range(1.0..=top).speed(0.1).fixed_decimals(0)).changed(); });
+        kit::muted(ui, "2 is the usual pick. More is slower and often no better.");
+        ch |= ui::text(ui, "Name the new model", &mut self.experts.name, "Four experts", 60);
+        if ch { self.touch(); }
+        self.plan_view(ui); self.unload_view(ui, net);
+        let ok = self.experts_picked() >= 2 && !self.experts.name.is_empty();
+        self.go_button(ui, net, lab, "Put them together", ok);
     }
 
     fn refusals_ui(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
@@ -324,6 +387,11 @@ impl Home {
     }
 }
 
+/// The standard name of a way that merges against the parent.
+pub fn parent_way_name(how: &str) -> &'static str {
+    match how { "task" => "task arithmetic", "dare" => "DARE", "dare_ties" => "DARE-TIES", "breadcrumbs" => "Model Breadcrumbs", _ => "TIES-merging" }
+}
+
 /// The runs list's line for a home job (Bob's `homeReportHtml`).
 pub fn report(x: &Value) -> String {
     let r = &x["report"];
@@ -336,8 +404,12 @@ pub fn report(x: &Value) -> String {
         }
         "mix" if r["mix"].is_object() => {
             let m = &r["mix"]; let share = n(m, "share");
-            let how = match s(m, "how") { "even" => "a linear merge".to_string(), "slerp" => "a SLERP blend".to_string(), _ => format!("TIES-merging against {}", s(m, "parent")) };
+            let how = match s(m, "how") { "even" => "a linear merge".to_string(), "slerp" => "a SLERP blend".to_string(), h => format!("{} against {}", parent_way_name(h), s(m, "parent")) };
             format!("{}: {}, {}% the first and {}% the second. Compare it with both parents in Evaluations.", strs(m, "parents").join(" and "), how, 100.0 - share, share)
+        }
+        "experts" if r["experts"].is_object() => {
+            let e = &r["experts"];
+            format!("{} became its experts, {} on each word. {} Expect rambling until it is fine-tuned.", strs(e, "names").join(", "), kit::num_text(&e["used"]), match s(e, "router") { "words" => "The router points at the words you gave.", "some words" => "The router points at your words for some experts and starts at random for the others.", _ => "The router started at random." })
         }
         "stack" if r["stack"].is_object() => {
             let st = &r["stack"];

@@ -150,7 +150,7 @@ impl Forge {
         if !self.home.open.is_empty() && !methods.iter().any(|m| s(m, "id") == self.home.open) { self.home.show(ui, net, lab); }
         if self.home.open.is_empty() { self.home.tick(ui, net); }
         // The home methods' runs, with their reports.
-        let runs: Vec<&Value> = arr(lab, "runs").iter().filter(|x| ["mix", "stack", "refusals", "refusals-try"].contains(&s(x, "kind"))).collect();
+        let runs: Vec<&Value> = arr(lab, "runs").iter().filter(|x| ["mix", "stack", "experts", "refusals", "refusals-try"].contains(&s(x, "kind"))).collect();
         if !self.home.open.is_empty() || !runs.is_empty() {
             for r in runs { kit::run_row(ui, r); let line = home::report(r); if !line.is_empty() { kit::muted(ui, &line); } }
         }

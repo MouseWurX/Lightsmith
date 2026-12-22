@@ -45,3 +45,4 @@ Any of them can also be asked for with `/name`.
 | `biology.md` | biology | Living systems, evidence and its limits |
 | `engineering.md` | engineering | Requirements, estimates, safety margins, trade-offs |
 | `model-work.md` | model-work | Cutting, quantizing, merging and architecture with the Lab |
+| `walk-through.md` | walk-through (also walk, wizard) | Steps only a person can do, on the walk-through card (`../src/agent/walk.rs`). From Bob's `wizard` skill; its shape is from Matt Pocock's wizard skill (MIT, github.com/mattpocock/skills) |

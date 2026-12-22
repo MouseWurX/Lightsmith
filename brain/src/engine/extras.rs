@@ -860,6 +860,11 @@ pub fn stretch_plan(i: &gguf::Info) -> Option<(u64, u64)> {
     if arch.starts_with("qwen35") {
         return (i.ctx_train == Some(262144)).then_some((262144, 1048576));
     }
+    // Qwen 4 is trained for 1M, so the family's stretch of 4 reaches 4M. Not in Qwen's card, and unproven in our lab, as
+    // we have yet to test; only past 1M, and only when picked.
+    if arch.starts_with("qwen4") {
+        return (i.ctx_train == Some(1048576)).then_some((1048576, 4194304));
+    }
     if arch == "qwen3" || arch == "qwen3moe" {
         if i.ctx_train == Some(262144) && i.name.to_lowercase().contains("coder") {
             return Some((262144, 1048576));
@@ -1015,6 +1020,16 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn qwen_4_stretches_past_a_million_only_when_trained_for_it() {
+        let i = |arch: &str, ctx: u64| gguf::Info { arch: arch.into(), ctx_train: Some(ctx), ..Default::default() };
+        assert_eq!(stretch_plan(&i("qwen4moe", 1048576)), Some((1048576, 4194304)));
+        assert_eq!(stretch_plan(&i("qwen4", 262144)), None);
+        assert_eq!(yarn_args(1048576, 1048576), Vec::<String>::new());
+        assert_eq!(yarn_args(2097152, 1048576)[3], "2");
+        assert_eq!(yarn_args(4194304, 1048576)[3], "4");
+    }
 
     #[test]
     fn the_guess_dial_is_off_by_default_and_only_turns_on_with_the_conductor_and_a_guesser() {

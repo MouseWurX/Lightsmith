@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
+    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "walk_me_through" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -111,8 +111,11 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("reminder: {}{time}{every}", tpl(arg(args, "action")))
         }
         "ask_user" => format!("ask: {}", js::slice(&js::string(arg(args, "question")), 80)),
+        "walk_me_through" => format!("walk through: {}", js::slice(&js::string_or_empty(arg(args, "title")), 80)),
         "ask_specialist" => format!("hat: {}", tpl(args.get("hat"))),
         "work_on_repo" => format!("work on {}", args.get("repo").filter(|v| js::truthy(Some(v))).map(|v| tpl(Some(v))).unwrap_or_else(|| "Bob".into())),
+        "hire_brain" => "offered the rented model".into(),
+        "ask_head" => format!("ask {}: {}", tpl(args.get("who")), js::slice(&js::string(arg(args, "question")), 80)),
         "ask_cloud" => format!("cloud helper: {}", tpl(args.get("provider"))),
         "save_spreadsheet" => format!("ledger: {}", tpl(args.get("name"))),
         "write_file" => format!("write {}", tpl(args.get("path"))),
@@ -213,8 +216,41 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "my_howtos" => "Looking at the saved how-tos".to_string(),
         n if super::making::MAKE_TOOLS.contains(&n) => super::making::summary(n, args),
         "save_as" => super::save_as::summary(args),
+        "watch_page" => crate::page_watch::summary(args),
+        "make_password" => super::passwords::summary(args),
+        "call_api" => super::api_call::summary(args),
+        "check_spelling" => super::spell::summary(args),
+        "meeting_notes" => super::meeting::summary(args),
+        "read_picture_text" => super::picture_text::summary(args),
+        "code_map" | "git_look" => super::code_look::summary(name, args),
+        "make_diagram" => super::diagram::summary(args),
+        "tool_record" => super::tool_record::summary(args),
+        "forget_topic" => super::forget_topic::summary(args),
+        "run_in_sandbox" => super::sandbox_tool::summary(args),
+        "save_reference" => format!("shelf: {}", tpl(args.get("name"))),
+        "take_note" => summary("notice_board", &note_args(args))?,
+        "look_at_job" => "looked at the running job".into(),
+        "pass_note" => format!("passed a note along: \"{}\"", js::slice(&js::squash_space(&js::string_or_empty(args.get("note"))), 50)),
         other => return unsupported(format!("the {other} tool's summary")),
     })
+}
+
+/// take_note's action as the notice board's: add, list, find or remove a Quick note.
+fn note_args(args: &Value) -> Value {
+    let mut a = args.clone();
+    if let Some(o) = a.as_object_mut() {
+        let action = match args.get("action").and_then(Value::as_str) {
+            Some("remove") => "unnote",
+            Some("list" | "find") => "notes",
+            _ => "note",
+        };
+        if args.get("action").and_then(Value::as_str) == Some("list") {
+            o.remove("content");
+            o.remove("text");
+        }
+        o.insert("action".into(), json!(action));
+    }
+    a
 }
 
 /// What running a tool needs: the settings (folders), the home folder, Bob's config file, and the day (YYYY-MM-DD).
@@ -252,13 +288,9 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
         "workshop_list" => Ok(Ok(super::workshop_list::list(&c.env.home.inn_dir))),
-        // discord-mod.js modTool: Keep order acts through the Discord bot, which Lightsmith doesn't run yet, so with no
-        // bot it answers as Bob does when his bot isn't there, and says why when the switches are on.
-        "discord_mod" => Ok(Ok(if c.env.cfg.pointer("/discord/enabled") == Some(&Value::Bool(true)) && c.env.cfg.pointer("/discord/mod/enabled") == Some(&Value::Bool(true)) {
-            "Keep order is on, but Lightsmith doesn't connect to Discord yet, so there is nothing to show or answer.".to_string()
-        } else {
-            "Keep order is off. It can be turned on in Settings, Agents, Discord, Keep order.".to_string()
-        })),
+        // discord-mod.js modTool: the live desk answers through the Discord bot (bots/discord_mod.rs); where nothing runs
+        // the bot (a routine, a test) it answers as with the bot off.
+        "discord_mod" => Ok(Ok("Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order.".to_string())),
         "save_spreadsheet" => super::sheet::run(c, args),
         // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
@@ -285,6 +317,19 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             Some(w) => super::web::run(w, &c.env.cfg, name, args),
             None => unsupported(format!("running the {name} tool without a way to the web")),
         },
+        "watch_page" => match c.web {
+            Some(w) => Ok(crate::page_watch::tool(w.fetch.as_ref(), &c.env.cfg, args, c.now as f64, &|| w.cut.is_cut())),
+            None => unsupported("running the watch_page tool without a way to the web"),
+        },
+        "make_password" => Ok(super::passwords::run(args, super::self_help::tool_on(&c.env.cfg, "passwords"), c.emit, &mut super::passwords::secure)),
+        "check_spelling" => super::spell::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "spellCheck")),
+        "code_map" => super::code_look::map_tool(c.env, args),
+        "save_reference" => Ok(crate::refs::save_reference(c.env, args, c.now as f64)),
+        // Quick notes under the name some models learned it by (tool-sets.js).
+        "take_note" => run_one(c, "notice_board", &note_args(args)),
+        // meanwhile.js: both are only for a quick reply beside a job, and Lightsmith answers beside a job itself
+        // (quick.rs), so a model never has a job to look at from here.
+        "look_at_job" | "pass_note" => Ok(Err("only for a quick reply beside a job.".into())),
         other => unsupported(format!("running the {other} tool")),
     }
 }
@@ -1134,12 +1179,18 @@ fn forget(c: &Ctx, args: &Value, on: bool) -> Built<Result<String, String>> {
             if let Err(e) = vault_save(env, &file, &lines.join("\n"))? {
                 return Ok(Err(e));
             }
-            let kept = PathBuf::from(cfg_str(env, "dataDir")).join("forgotten-memories.md");
+            let kept = crate::people::own_dir_of(&env.cfg).join("forgotten-memories.md");
             if let Some(d) = kept.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
             let line = format!("{} [forgotten: {}]\n", js::trim(gone), c.today);
-            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&kept).and_then(|mut h| std::io::Write::write_all(&mut h, line.as_bytes()));
+            // Scrambled when the memory it came from is; otherwise added to plainly, as Bob does (not one of the turn's
+            // changes, so Undo leaves the copy).
+            if crate::vault::vault_on(&env.cfg) || std::fs::read(&kept).is_ok_and(|b| crate::vault::is_sealed(&b)) {
+                let _ = crate::vault::append_text(&env.cfg, &kept, &line);
+            } else if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(&kept) {
+                let _ = std::io::Write::write_all(&mut h, line.as_bytes());
+            }
             return Ok(Ok(format!("Forgot this memory line: \"{}\". It's out of my memory now (a copy is kept in forgotten-memories.md in my own folder, in case {who} wants it back).", fact_text(gone))));
         }
         if matches.is_empty() {

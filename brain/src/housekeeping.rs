@@ -134,10 +134,13 @@ fn read_memory(cfg: &Value) -> Option<String> {
 /// logged. Nothing is written while the file is locked and no key is held.
 fn write_memory(cfg: &Value, text: &str, who: &str) {
     let f = cfg_path(cfg, "memoryFile");
+    // A locked file no key opens is left as it is.
     let Ok(before) = crate::vault::read_text(cfg, &f) else { return };
-    if crate::vault::write_text(cfg, &f, text).is_ok() {
-        log_memory_change(cfg, &before.unwrap_or_default(), text, who, now());
+    let before = before.unwrap_or_default();
+    if crate::vault::write_text(cfg, &f, text).is_err() {
+        return;
     }
+    log_memory_change(cfg, &before, text, who, now());
 }
 
 /// housekeeping.js backupMemory: a copy of the memory file in tidy-backups, thrown away at once.
@@ -308,7 +311,7 @@ fn redact(b: &Brain, cfg: &Value, session: &str, ids: &[Value], name: &str) -> R
     let old = chats::read_older(b, session).map_err(|_| LOCKED.to_string())?;
     let (mut cur, cur_changed, n1) = redact_part(cur, ids, name, true);
     let (old, old_changed, n2) = redact_part(old, ids, name, false);
-    let sessions = cfg_path(cfg, "dataDir").join("sessions");
+    let sessions = crate::people::sessions_dir_of(cfg);
     let id = chats::safe_id(session);
     if cur_changed {
         recycle::backup_to_bin(b, cfg, &sessions.join(format!("{id}.json")), "before forgetting");
@@ -894,7 +897,7 @@ fn leave_summary(b: &Brain, cfg: &Value, id: &str) -> Result<String, String> {
     let text = if summary.is_empty() { "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)".to_string() } else { summary.clone() };
     list.insert(0, json!({ "id": id, "title": title, "summary": text, "from": at(all.first()), "to": at(all.last()), "removed": js::num(js::now_ms().floor()) }));
     list.truncate(2000);
-    let _ = crate::saving::save_json(&b.home.data_dir.join("chat-summaries.json"), &Value::Array(list), 0);
+    let _ = crate::saving::save_json(&crate::people::own_dir(&b.home.data_dir).join("chat-summaries.json"), &Value::Array(list), 0);
     Ok(summary)
 }
 

@@ -21,7 +21,7 @@ const KINDS: &[(&str, bool, bool)] = &[
     ("my_howtos", true, false), ("use_tools", true, false), ("office_read", true, false), ("security_check", true, false),
     ("inspect_file", true, false), ("osint_lookup", true, false), ("check_exposure", true, false), ("security_tips", true, false),
     ("show_made", true, false), ("app_look", true, true), ("list_schedules", true, false), ("browser_read", true, false),
-    ("look_at_job", true, false), ("ask_user", true, false), ("lookup", true, false), ("use_skill", true, false),
+    ("look_at_job", true, false), ("ask_user", true, false), ("walk_me_through", true, false), ("lookup", true, false), ("use_skill", true, false),
     ("write_file", false, false), ("save_spreadsheet", false, false), ("save_reference", false, false), ("save_as", false, false),
     ("make_image", false, false), ("make_video", false, false), ("make_music", false, false), ("make_sound", false, false),
     ("workshop_run", false, false), ("make_diagram", false, false), ("make_3d_part", false, false), ("make_3d_model", false, false),
@@ -39,7 +39,7 @@ const KINDS: &[(&str, bool, bool)] = &[
     ("compare_files", true, false), ("read_picture_text", true, false), ("watch_page", false, false), ("make_chart", false, false),
     ("meeting_notes", false, false), ("call_api", false, true),
     ("show_plan", true, false), ("ask_together", true, false), ("offer_setup", true, false), ("ask_specialist", false, false),
-    ("work_on_repo", false, false), ("hire_brain", false, false), ("ask_cloud", false, false), ("pack_job", false, false),
+    ("work_on_repo", false, false), ("hire_brain", false, false), ("ask_cloud", false, false), ("ask_head", false, false), ("pack_job", false, false),
     // Lightsmith's own Lab tools (lab_tools.rs).
     ("lab_status", true, false), ("lab_form", true, false), ("lab_report", true, false), ("lab_start", false, false),
     ("lab_stop", false, false), ("forge_plan", false, false),

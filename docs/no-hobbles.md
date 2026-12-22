@@ -15,7 +15,8 @@ on the "done differently on purpose" list (tests/prompts.rs and tests/live.rs `N
    data leaving the computer (cloud helpers) keep a card. Never let outside text (a file or page read this turn)
    bring cards back; that was Bob's "asks for everything" bug.
 4. **A card nobody answers is not a "no".** Never put the tool on a blacklist or a "said no" memory because a card
-   timed out (Bob PR 489, f5aba50).
+   timed out (Bob PR 489, f5aba50). After 3 minutes that one step is left, the job goes on, and Carry on asks again
+   (live.rs `leave_step`).
 5. **Skip approvals may save outside the ticked folders.** The save goes ahead and shows on the receipt with its
    Undo (Bob's Dec 6 rule, job_helps.rs `outside_write`, file_tools.rs `outside_ok`). Only Lightsmith's own program,
    data folder and settings files, read-only projects, secrets and program files outside a project stay closed.
@@ -69,6 +70,6 @@ and stays your call; Reminders on your phone sends data out, so it stays off unt
 ## Open, waiting on a measured result
 
 - Bob's issue 38 asks to drop the "outline, draft, re-read" line and the tinker hat's numbered steps for frontier
-  "chat heads" (Claude, OpenAI, Gemini on your own key). Chat heads aren't ported to Rust yet. When the slice that
-  ports them lands, give heads the goal and what done looks like, with no per-step notes and no re-asks. For the
+  "chat heads" (Claude, OpenAI, Gemini on your own key). Done for heads (Dec 22): a head gets one plain run with its
+  effort set by the service's own dial, no hat steps, outline lines or re-asks (docs/handoffs/chat-heads.md). For the
   local Qwen these stay until an A/B on finished jobs says otherwise.

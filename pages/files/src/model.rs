@@ -21,6 +21,8 @@ pub struct Made {
     pub title: String,
     /// Whether the brain lets the window open it with its own app (programs, scripts and web pages stay shut).
     pub can_open: bool,
+    /// How a 3D model was made in Blender: "blend", "mesh" or empty.
+    pub way: String,
 }
 
 impl Made {
@@ -37,6 +39,7 @@ impl Made {
             tool: v.get("tool").and_then(Value::as_str).unwrap_or("").to_string(),
             title: v.get("title").and_then(Value::as_str).unwrap_or("").trim().to_string(),
             can_open: v.get("canOpen").and_then(Value::as_bool).unwrap_or(false),
+            way: v.get("way").and_then(Value::as_str).unwrap_or("").to_string(),
             path,
         })
     }
@@ -47,11 +50,16 @@ impl Made {
     /// The name shown first: a song's title when it has one, else the file name.
     pub fn display(&self) -> &str { if self.title.is_empty() { &self.name } else { &self.title } }
 
+    /// Its kind, with how a 3D model was made.
+    pub fn kind_name(&self) -> &'static str {
+        match self.way.as_str() { "blend" => "Smooth blend 3D model", "mesh" => "Mesh 3D model", _ => kind_label(&self.kind) }
+    }
+
     pub fn has_thumb(&self) -> bool { matches!(self.kind.as_str(), "image" | "video") }
 
     /// "Image · 2.4 MB · 3 h ago" (folders have no size).
     pub fn detail(&self, now_ms: u64) -> String {
-        let mut parts = vec![kind_label(&self.kind).to_string()];
+        let mut parts = vec![self.kind_name().to_string()];
         if self.kind != "folder" { parts.push(size(self.bytes)); }
         let when = ago(now_ms, self.at);
         if !when.is_empty() { parts.push(when); }
@@ -61,18 +69,20 @@ impl Made {
 
 /// The made-file filters, in the order the page shows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MadeKind { All, Image, Video, Audio, Document, Model, Other }
+pub enum MadeKind { All, Image, Video, Audio, Document, Model, Blend, Mesh, Other }
 
 impl MadeKind {
-    pub const ALL: [MadeKind; 7] = [MadeKind::All, MadeKind::Image, MadeKind::Video, MadeKind::Audio, MadeKind::Document, MadeKind::Model, MadeKind::Other];
+    pub const ALL: [MadeKind; 9] = [MadeKind::All, MadeKind::Image, MadeKind::Video, MadeKind::Audio, MadeKind::Document, MadeKind::Model, MadeKind::Blend, MadeKind::Mesh, MadeKind::Other];
     pub fn label(self) -> &'static str {
         match self {
             MadeKind::All => "All", MadeKind::Image => "Images", MadeKind::Video => "Videos", MadeKind::Audio => "Audio",
-            MadeKind::Document => "Documents", MadeKind::Model => "3D models", MadeKind::Other => "Other",
+            MadeKind::Document => "Documents", MadeKind::Model => "3D models", MadeKind::Blend => "Smooth blend", MadeKind::Mesh => "Mesh", MadeKind::Other => "Other",
         }
     }
-    pub fn takes(self, kind: &str) -> bool {
+    pub fn takes(self, m: &Made) -> bool {
+        let kind = m.kind.as_str();
         match self {
+            MadeKind::Blend => m.way == "blend", MadeKind::Mesh => m.way == "mesh",
             MadeKind::All => true,
             MadeKind::Image => kind == "image", MadeKind::Video => kind == "video", MadeKind::Audio => kind == "audio",
             MadeKind::Document => kind == "document", MadeKind::Model => kind == "model",
@@ -114,7 +124,7 @@ pub fn matches(words: &str, hay: &[&str]) -> bool {
 
 /// The made files shown under a filter and a search, as indexes into `all`.
 pub fn shown_made(all: &[Made], kind: MadeKind, words: &str) -> Vec<usize> {
-    (0..all.len()).filter(|&i| kind.takes(&all[i].kind) && matches(words, &[&all[i].name, &all[i].title])).collect()
+    (0..all.len()).filter(|&i| kind.takes(&all[i]) && matches(words, &[&all[i].name, &all[i].title])).collect()
 }
 
 // ---------- References ----------
@@ -351,6 +361,9 @@ mod tests {
         assert_eq!(shown_made(&l, MadeKind::All, "BOAT"), vec![0, 3]);
         assert_eq!(shown_made(&l, MadeKind::All, "red boat"), vec![0]);
         assert_eq!(shown_made(&l, MadeKind::Image, "report"), Vec::<usize>::new());
+        let made = Made::list(&json!([{ "kind": "model", "path": "/3d/smooth-blend/dog.glb", "way": "blend" }, { "kind": "model", "path": "/3d/mesh/tree.glb", "way": "mesh" }, { "kind": "model", "path": "/a/part.stl" }]));
+        assert_eq!([MadeKind::Model, MadeKind::Blend, MadeKind::Mesh].map(|k| shown_made(&made, k, "").len()), [3, 1, 1]);
+        assert_eq!(made[0].kind_name(), "Smooth blend 3D model");
         assert_eq!(shown_made(&l, MadeKind::All, "shanty"), vec![4]);
     }
 

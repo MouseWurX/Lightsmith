@@ -75,7 +75,7 @@ pub fn prepare(bytes: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
 
 fn agent() -> ureq::Agent {
     // A time limit on connecting only, never on the whole request.
-    ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into()
+    lightsmith_shell::lock::agent(Some(Duration::from_secs(5)))
 }
 
 const UNREACHABLE: &str = "Can't reach the brain. Check that it is running.";

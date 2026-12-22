@@ -529,6 +529,19 @@ pub struct Cal<'a> {
     pub cut: std::sync::Arc<crate::outside::Cut>,
 }
 
+/// A zone's offset from UTC in milliseconds at a moment (`Cal::off`), for the app's own settings.
+pub(crate) fn zone_off(env: &super::Env, zone: &str, ms: i64) -> i64 {
+    let mine = || env.zone_offset(ms).unwrap_or(0) * 60_000;
+    if zone == env.zone() {
+        return mine();
+    }
+    if crate::days::utcish(zone) {
+        return 0;
+    }
+    // A zone this system can't read (Windows has no zone folder): the person's own zone stands in.
+    crate::zone::system_offset_ms(zone, ms).unwrap_or_else(mine)
+}
+
 /// calendar-read.js CACHE_MS: a link's calendar is kept in memory this long.
 const CACHE_MS: i64 = 10 * 60 * 1000;
 
@@ -595,6 +608,17 @@ fn load_link(cx: &Cal, cal: &Value) -> Result<(String, Vec<Event>), String> {
     let events = parse_ics(&text);
     kept().lock().unwrap().insert(id, (link, cx.now, events.clone()));
     Ok((js::string_or_empty(cal.get("name")), events))
+}
+
+/// The Settings test (more-tools-routes.js testCalendar): reads one calendar; its name and how many events it holds.
+pub fn test_one(cal: &Value, key: &dyn Fn(&str) -> String, fetch: &dyn crate::outside::Fetch, now: i64) -> Result<(String, usize), String> {
+    let got = if cal.get("kind").and_then(Value::as_str) == Some("file") {
+        load_file(cal).unwrap_or_else(|_| Err("That file can't be read here.".into()))
+    } else {
+        let cfg = Value::Null;
+        load_link(&Cal { cfg: &cfg, on: true, now, zone: "UTC".into(), off: &|_, _| 0, key, fetch: Some(fetch), cut: crate::outside::Cut::new() }, cal)
+    };
+    got.map(|(name, events)| (name, events.len()))
 }
 
 /// calendar-read.js calendarTool's run.

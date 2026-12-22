@@ -22,6 +22,11 @@ pub fn spaced(v: &Value, n: usize) -> String {
 /// together), so each save has a temp file of its own (the process id and a count), never one shared by the process.
 pub fn save_file(file: &Path, text: &str) -> std::io::Result<()> {
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    // A chat's files are kept scrambled while Lock my chats and memory is on, or for a person with a passcode.
+    if let Some(r) = crate::vault::chats_bytes(file, text) {
+        let bytes = r.map_err(|e| std::io::Error::new(std::io::ErrorKind::PermissionDenied, e.to_string()))?;
+        return crate::vault::save_bytes(file, &bytes);
+    }
     if let Some(d) = file.parent() {
         std::fs::create_dir_all(d)?;
     }

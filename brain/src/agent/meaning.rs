@@ -263,20 +263,39 @@ pub fn line_key(norm: &str) -> String {
 
 /// recall.js MemoryVectors.load: the memory lines' vectors under this model's key (empty when another model made
 /// them).
+///
+/// A person's own (Switch user) are held in memory only while they are in, never written beside the owner's.
 pub fn memory_vectors(data_dir: &Path, key: &str) -> BTreeMap<String, Vec<f64>> {
-    let d: Value = std::fs::read_to_string(data_dir.join("memory-vectors.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    let d = saved_vectors(data_dir);
     if d.get("model").and_then(Value::as_str).is_some_and(|m| m != key) {
         return BTreeMap::new();
     }
     d.get("vecs").and_then(Value::as_object).map(|m| m.iter().filter_map(|(k, v)| vector(v).map(|v| (k.clone(), v))).collect()).unwrap_or_default()
 }
 
+fn persons() -> &'static std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, Value>> {
+    static P: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, Value>>> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Someone else is in now: the vectors of the one before are dropped.
+pub fn forget_person(data_dir: &Path) {
+    persons().lock().unwrap().remove(data_dir);
+}
+
+fn saved_vectors(data_dir: &Path) -> Value {
+    if crate::people::current(data_dir).is_some() {
+        return persons().lock().unwrap().get(data_dir).cloned().unwrap_or(Value::Null);
+    }
+    std::fs::read_to_string(data_dir.join("memory-vectors.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
+}
+
 /// recall.js MemoryVectors.fill: vectors for the lines that have none (up to 256 a run, 32 at a time), lines that are
 /// gone dropped. `lines` are (key, project, text). How many got one.
 pub fn fill_memory(data_dir: &Path, model: &str, lines: &[(String, String, String)], embed: &Embed) -> usize {
-    let file = data_dir.join("memory-vectors.json");
+    let who = crate::people::current(data_dir);
     let key = vec_key(model);
-    let d: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    let d = saved_vectors(data_dir);
     let mut vecs: Map<String, Value> = if d.get("model").and_then(Value::as_str).is_some_and(|m| m != key) { Map::new() } else { d.get("vecs").and_then(Value::as_object).cloned().unwrap_or_default() };
     let before = vecs.len();
     vecs.retain(|k, _| lines.iter().any(|l| &l.0 == k));
@@ -292,7 +311,16 @@ pub fn fill_memory(data_dir: &Path, model: &str, lines: &[(String, String, Strin
         }
     }
     if added > 0 || dropped > 0 {
-        let _ = crate::saving::save_json(&file, &json!({ "model": key, "vecs": vecs }), 0);
+        let v = json!({ "model": key, "vecs": vecs });
+        // Someone else came in while these were made: they belong to neither.
+        if crate::people::current(data_dir) != who {
+            return 0;
+        }
+        if who.is_some() {
+            persons().lock().unwrap().insert(data_dir.to_path_buf(), v);
+        } else {
+            let _ = crate::saving::save_json(&data_dir.join("memory-vectors.json"), &v, 0);
+        }
     }
     added
 }

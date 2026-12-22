@@ -41,6 +41,7 @@ const BUILT_IN: &[&str] = &[
     include_str!("../skills/biology.md"),
     include_str!("../skills/engineering.md"),
     include_str!("../skills/model-work.md"),
+    include_str!("../skills/walk-through.md"),
     include_str!("../skills/extract-facts.md"),
 ];
 
@@ -229,7 +230,7 @@ mod tests {
             assert!(job == "routine" || job == crate::library_facts::JOB || crate::models::JOBS.iter().any(|j| j.0 == job), "{job}");
         }
         let all = all(&h);
-        for t in ["math", "physics", "chemistry", "biology", "engineering", "model-work"] {
+        for t in ["math", "physics", "chemistry", "biology", "engineering", "model-work", "walk-through"] {
             assert_eq!(find(&all, t).unwrap().job, None, "{t}");
         }
         assert_eq!(find(&all, "/LEAN").unwrap().name, "math");
@@ -255,7 +256,7 @@ mod tests {
         let h = home(&d);
         let t = tool(&ON(), &h).unwrap();
         let names: Vec<&str> = t["function"]["parameters"]["properties"]["name"]["enum"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-        assert_eq!(names, ["biology", "chemistry", "engineering", "math", "model-work", "physics"]);
+        assert_eq!(names, ["biology", "chemistry", "engineering", "math", "model-work", "physics", "walk-through"]);
         let desc = t["function"]["description"].as_str().unwrap();
         assert!(desc.contains("math: Proofs that Lean checks"), "{desc}");
         assert!(!desc.contains("review"), "job skills load by themselves, so they aren't offered: {desc}");

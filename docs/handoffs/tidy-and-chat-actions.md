@@ -39,6 +39,10 @@ Tests: recordings redo-again, redo-edit, guest-chat and hk-run-tags against Bob;
 Deliberate difference: Bob answers a message while the chats are locked and keeps nothing of it (recording
 memory-locked). Lightsmith refuses it before anything runs.
 
+Merged with the second stack (85c84a0, Dec 22): one store holds guest chats, chats from other devices and public rooms
+(live.rs `GuestChat`, away.rs); a guest chat's settings are hushed (mesh_jobs.rs `hush`), as another device's job's are.
+Tidy up drops an answer when another person signed in while the model was answering (hk_brain.rs `same_person`).
+
 ## Next step
 
 Not yet checked in the app. Not checked with a real embedding model either: the tests use a stand-in.

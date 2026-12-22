@@ -80,7 +80,7 @@ fn note_files(cfg: &Value) -> Vec<(&'static str, PathBuf)> {
 }
 
 fn session_dir(cfg: &Value) -> PathBuf {
-    Path::new(&js::string_or_empty(get(cfg, "dataDir"))).join("sessions")
+    crate::people::sessions_dir_of(cfg)
 }
 
 /// amnesia.js copyDir: the files (not folders) of one folder into another.
@@ -359,7 +359,7 @@ fn write_pins(b: &Brain, id: &str, list: &[Value]) {
         let _ = std::fs::remove_file(&f);
         return;
     }
-    let _ = crate::vault::save_keeping(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
+    let _ = crate::saving::save_file(&f, &crate::saving::spaced(&Value::Array(list.to_vec()), 1));
 }
 
 fn session_now(b: &Brain, id: &str) -> Vec<Value> {
@@ -544,17 +544,28 @@ pub fn case_for(list: &[Value], id: &str, why: &str, now: f64) -> Option<Value> 
     Some(Value::Object(o))
 }
 
+/// The objects of a file with one on each line; lines that aren't one are left out.
+pub(super) fn read_lines(f: &Path) -> Vec<Value> {
+    let text = std::fs::read_to_string(f).unwrap_or_default();
+    text.lines().filter_map(|l| serde_json::from_str::<Value>(l.trim()).ok()).filter(|x| truthy(Some(x))).collect()
+}
+
+fn tests_file(cfg: &Value) -> PathBuf {
+    Path::new(get(cfg, "dataDir").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(".")).join("my-tests.jsonl")
+}
+
+/// my-tests.js readTests: the tests saved from the chat.
+pub(super) fn saved_tests(cfg: &Value) -> Vec<Value> {
+    read_lines(&tests_file(cfg)).into_iter().filter(|x| truthy(x.get("text"))).collect()
+}
+
 /// my-tests.js saveTest: the case added (the oldest go past 500). How many there are now.
-fn save_test(cfg: &Value, c: &Value) -> usize {
-    let data = get(cfg, "dataDir").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(".");
-    let f = Path::new(data).join("my-tests.jsonl");
-    let old: Vec<Value> = std::fs::read_to_string(&f)
-        .map(|t| t.replace("\r\n", "\n").split('\n').filter(|l| !js::trim(l).is_empty()).filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter(|x| truthy(Some(x)) && truthy(x.get("text"))).collect())
-        .unwrap_or_default();
-    let mut all: Vec<Value> = old.into_iter().filter(|x| x.get("id") != c.get("id")).collect();
+pub(crate) fn save_test(cfg: &Value, c: &Value) -> usize {
+    let f = tests_file(cfg);
+    let mut all: Vec<Value> = saved_tests(cfg).into_iter().filter(|x| x.get("id") != c.get("id")).collect();
     all.push(c.clone());
     let all: Vec<Value> = all[all.len().saturating_sub(MAX_TESTS)..].to_vec();
-    let _ = std::fs::create_dir_all(Path::new(data));
+    let _ = f.parent().map(std::fs::create_dir_all);
     let text = all.iter().map(crate::saving::compact).collect::<Vec<_>>().join("\n") + "\n";
     let tmp = PathBuf::from(format!("{}.tmp", f.display()));
     if std::fs::write(&tmp, text).is_ok() {
@@ -577,6 +588,11 @@ pub fn post_save_test(b: &Brain, c: &Call) -> Reply {
     let list = session_now(b, &sid);
     let Some(case) = case_for(&list, &id, why, js::now_ms()) else { return Reply::err(400, "That answer is in the older part of the chat, or has no question before it.") };
     let cfg = b.cfg();
+    // lessons.rs: a question a model was taught the answer to is no test of it.
+    let _one = super::lessons::ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    if super::lessons::is_lesson(&super::lessons::root(&cfg), &js::string(case.get("text"))) {
+        return Reply::err(409, "That question is saved as a lesson, so it can't be a test too: a model must never be tested on what it was taught.");
+    }
     let n = save_test(&cfg, &case);
     log(b, "lab", &format!("saved a test from the chat: \"{}\" ({n} saved)", js::slice(&js::string(case.get("text")), 80)));
     Reply::ok(json!({ "ok": true, "count": n }))

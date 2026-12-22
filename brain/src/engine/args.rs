@@ -85,6 +85,52 @@ pub struct Memory {
     pub apu_fit: BTreeMap<String, super::apu_fit::Rec>,
     /// The smaller reading steps brains needed before (step_fit.rs; Node's careData.stepFit).
     pub step_fit: BTreeMap<String, Value>,
+    /// Other Mesh devices' cards this load is split over (mesh_card.rs), for this load only.
+    pub lent: Option<Lent>,
+}
+
+/// The lent cards of one load.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lent {
+    /// host:port of each card's gate, in the order the engine gets them.
+    pub at: Vec<String>,
+    /// How much the engine leaves free on each, in MiB, when a device said (built-in graphics); else 0.
+    pub margins: Vec<u64>,
+    /// Live link monitor: the engine files the link's lines one level below what it shows.
+    pub live: bool,
+}
+
+/// llamacpp.js SPREAD_FIT_TARGET_MIB and SPREAD_UBATCH: a split load keeps more room free on each card and reads in
+/// smaller steps, since a lent card first refused the engine's working buffers.
+const LENT_FREE_MIB: u64 = 2048;
+const LENT_STEP: &str = "512";
+
+/// The command line of a load split over lent cards (startEngineNow's spread and spreadArgs).
+fn lent_args(cfg: &Value, args: &mut Vec<String>, l: &Lent) -> Option<String> {
+    let mut note = None;
+    // A split set by hand is for this computer's cards; with lent ones --fit sizes each card's share.
+    if lc(cfg)["fit"] != Value::Bool(false) && has_any(args, &["-ts", "--tensor-split"]) {
+        while remove_pair(args, "-ts") || remove_pair(args, "--tensor-split") {}
+        while remove_pair(args, "--fit") {}
+        args.extend(sv(&["--fit", "on"]));
+        note = Some("the split set by hand (-ts) was left out for this load; each card's share is sized to fit instead".to_string());
+    }
+    if int(&lc(cfg)["batch"]).is_none() && int(&lc(cfg)["ubatch"]).is_none() {
+        while remove_pair(args, "-b") || remove_pair(args, "-ub") {}
+    }
+    args.extend(["--rpc".into(), l.at.join(",")]);
+    if has(args, "--fit") && !has_any(args, &["--fit-target", "-fitt"]) {
+        let own = LENT_FREE_MIB.to_string();
+        let target = if l.margins.iter().any(|m| *m > 0) { l.margins.iter().map(|m| (*m).max(LENT_FREE_MIB).to_string()).chain([own]).collect::<Vec<_>>().join(",") } else { own };
+        args.extend(["--fit-target".into(), target]);
+    }
+    if !has_any(args, &["-ub", "--ubatch-size"]) {
+        args.extend(sv(&["-ub", LENT_STEP]));
+    }
+    if l.live && !has(args, "-lv") {
+        args.extend(sv(&["-lv", "4"]));
+    }
+    note
 }
 
 /// The Conductor's plan for this load.
@@ -343,6 +389,14 @@ fn remove_pair(args: &mut Vec<String>, flag: &str) -> bool {
 /// ('none', 'borrow', 'whole') when the brain runs on the processor in the Gaming session.
 #[allow(clippy::too_many_arguments)]
 pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Option<&str>, port: u16, exe: &Path, f: &Facts, mem: &Memory) -> Result<Built, String> {
+    if let Some(l) = mem.lent.as_ref().filter(|l| !l.at.is_empty()) {
+        // The room a model needed on this computer's card alone says nothing about a load split over several.
+        let mem = Memory { fit_room: BTreeMap::new(), ..mem.clone() };
+        let mut b = build_inner(cfg, model, ctx, cpu, card, port, exe, f, &mem)?;
+        b.notes.extend(lent_args(cfg, &mut b.args, l).map(|n| format!("{model}: {n}")));
+        b.step_fit_can = false;
+        return Ok(b);
+    }
     let mut b = build_inner(cfg, model, ctx, cpu, card, port, exe, f, mem)?;
     // startEngineNow (Nov 12, apu-fit.js): on built-in graphics, the brain goes where it really fits, read with the
     // memory free now.
@@ -698,6 +752,16 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     args.extend(hot.args.iter().cloned());
     notes.extend(super::hot::hot_line(model, &hot));
     let hot_env = hot.env;
+    // The model's heal adapter, and its cold experts from the drive (picked in the Lab, Fit a big model). A lever set
+    // by hand wins.
+    if mem.beside_threads.is_none() {
+        let (add, keys, said) = crate::lab_fit::launch(cfg, model, &args, !cpu && has(&args, "--moe-cache-mib") && !env.contains_key("LLAMA_MOE_DRIVE"));
+        args.extend(add);
+        for (k, v) in keys {
+            env.entry(k.into()).or_insert_with(|| v.into());
+        }
+        notes.extend(said);
+    }
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
     let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {

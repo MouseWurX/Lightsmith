@@ -1,12 +1,17 @@
 // Lightsmith's design system (the "Visual style" and "Handoff" parts of the Lightsmith UI spec): tokens, the line
 // icons and the components every Lightsmith screen is built from. No emoji: status is a dot and a word, and pictures
 // are line icons.
+pub mod connect_panels;
 pub mod find;
 pub mod help;
 pub mod icons;
 pub mod tokens;
 pub mod form;
+pub mod mesh_status;
+pub mod mesh_files;
 pub mod panels;
+pub mod lock_reset;
+pub mod people;
 pub mod screens;
 pub mod themes;
 pub mod widgets;

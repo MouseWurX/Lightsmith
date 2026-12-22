@@ -42,6 +42,8 @@ pdf-extract = "0.12"
 # Mozilla's root certificates (what Node ships), both already in the workspace's lock file (the plugins page's ureq).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
+# Why ring: SHA-256 with the processor's own instructions, for checking whole models (hash.rs). rustls brings it already.
+ring = "0.17"
 # Why unicode-normalization and encoding_rs: e-mail is read as Bob reads it (email-safe.js, email-read.js): NFKC turns
 # fancy letters into plain ones before the danger checks, and a message in another character set (ISO-8859-1,
 # Windows-1252, Shift_JIS...) is decoded as TextDecoder does. Both are pure Rust and already in the lock file.
@@ -72,14 +74,16 @@ notify = { version = "9", default-features = false, features = ["macos_fsevent"]
 # IVs, which must come from the operating system as Node's crypto.randomBytes does. Already in the workspace's lock file
 # (ring uses it); no other features.
 getrandom = "0.2"
+# Mesh pairing's one-time keys (X25519) and HKDF (mesh_pair.rs), as Bob's sealed pairing makes them. Already built
+# for rustls above, so nothing new is downloaded (ring is listed once, above).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 # Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
-# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs). The Browser Hand's browser in a job object that ends it when the brain's process ends (CreateJobObjectW: agent/browser_cdp.rs).
+# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs). The Browser Hand's browser in a job object that ends it when the brain's process ends (CreateJobObjectW: agent/browser_cdp.rs). Room left on a drive (GetDiskFreeSpaceExW: host.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_JobObjects", "Win32_Security"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_JobObjects", "Win32_Security", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 

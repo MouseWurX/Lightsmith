@@ -356,7 +356,9 @@ version = "0.1.0"
 dependencies = [
  "bob-talk",
  "ctrlc",
+ "libc",
  "serde_json",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2104,6 +2106,7 @@ dependencies = [
  "notify",
  "pdf-extract",
  "regex",
+ "ring",
  "rquickjs",
  "rusqlite",
  "rustls",
@@ -2268,7 +2271,9 @@ dependencies = [
  "egui",
  "egui_software_backend",
  "resvg",
+ "rfd 0.18.0",
  "serde_json",
+ "sha1",
 ]
 
 [[package]]

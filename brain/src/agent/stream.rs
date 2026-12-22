@@ -54,6 +54,11 @@ pub struct Streamed {
     pub done: bool,
     /// The last chunk's timings.
     pub timings: Option<Value>,
+    /// The last chunk's token counts (`usage`), when the request asked for them.
+    pub usage: Option<Value>,
+    /// What a service sent beside a call and wants back with it (Gemini's thought signature, `extra_content`), by the
+    /// call's place in `calls`.
+    pub beside: Vec<(usize, Value)>,
     /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
     pub logprobs: Vec<Value>,
     /// The model's reasoning, kept apart from the answer (`delta.reasoning_content`, or `delta.reasoning` from some
@@ -93,7 +98,7 @@ pub fn repeating(text: &str) -> bool {
 }
 
 /// Keeps the tail and says whether the reply has started repeating itself.
-fn note_written(out: &mut Streamed, more: &str) -> bool {
+pub(crate) fn note_written(out: &mut Streamed, more: &str) -> bool {
     out.tail.push_str(more);
     let n = out.tail.chars().count();
     if n > REPEAT_TAIL {
@@ -135,8 +140,52 @@ pub fn chat_seen(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_conte
 /// rules as `chat`: a connect timeout, never a limit on the whole request.
 pub fn events(port: u16, path: &str, body: &str, wait: &Wait, stop: &AtomicBool, on_line: &mut dyn FnMut(&str) -> Result<(), Fail>) -> Result<(u16, String), Fail> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    events_to(addr, &format!("127.0.0.1:{port}"), path, body, wait, stop, &|| health(port, wait.connect).is_some(), on_line)
+}
+
+/// A model server on another computer: its address as Settings keeps it ("http://laptop:8091/v1"), split into where
+/// to connect, the Host header and the path before /chat/completions. Plain http only (Tailscale or the home network
+/// carry it); None for anything else.
+pub fn split_url(url: &str) -> Option<(String, u16, String)> {
+    let rest = url.strip_prefix("http://")?;
+    let (hostport, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], rest[i..].trim_end_matches('/').to_string()),
+        None => (rest, String::new()),
+    };
+    let (host, port) = match hostport.rsplit_once(':') {
+        Some((h, p)) if !h.is_empty() && !h.ends_with(']') && h.contains(']') => (h.to_string(), p.parse().ok()?),
+        Some((h, p)) if !h.contains(':') => (h.to_string(), p.parse().ok()?),
+        _ => (hostport.to_string(), 80),
+    };
+    (!host.is_empty()).then_some((host, port, path))
+}
+
+/// `chat_seen` against a model server on another computer (an OpenAI-style door: llama-server, LM Studio, another
+/// device's /v1). Quiet for a while: the server is still there when it still takes a connection.
+pub fn chat_seen_at(url: &str, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str), on_reasoning: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    use std::net::ToSocketAddrs;
+    let Some((host, port, base)) = split_url(url) else { return Err(Fail::Server(format!("{url} isn't a plain http address"))) };
+    let addr = (host.as_str(), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or_else(|| Fail::Lost(format!("can't find {host}")))?;
+    let mut out = Streamed::default();
+    let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
+    let connect = wait.connect;
+    let alive = move || TcpStream::connect_timeout(&addr, connect).is_ok();
+    let got = events_to(addr, &format!("{host}:{port}"), &format!("{base}/chat/completions"), body, wait, stop, &alive, &mut |line| sse_line(line, &mut out, &mut calls, on_content, on_reasoning));
+    let (status, text) = match got {
+        Err(Fail::Stopped) if out.looped => (200, String::new()),
+        other => other?,
+    };
+    if status != 200 {
+        return Err(Fail::Server(format!("{host} returned {status}: {}", crate::js::slice(&text, 300))));
+    }
+    out.calls = calls;
+    Ok(out)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn events_to(addr: SocketAddr, host: &str, path: &str, body: &str, wait: &Wait, stop: &AtomicBool, alive: &dyn Fn() -> bool, on_line: &mut dyn FnMut(&str) -> Result<(), Fail>) -> Result<(u16, String), Fail> {
     let mut s = TcpStream::connect_timeout(&addr, wait.connect).map_err(|e| Fail::Lost(format!("can't reach the engine ({e})")))?;
-    let req = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    let req = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     s.write_all(req.as_bytes()).and_then(|_| s.write_all(body.as_bytes())).map_err(|e| Fail::Lost(format!("the engine closed the connection ({e})")))?;
     let _ = s.set_read_timeout(Some(wait.poll));
     let mut raw: Vec<u8> = Vec::new();
@@ -155,7 +204,7 @@ pub fn events(port: u16, path: &str, body: &str, wait: &Wait, stop: &AtomicBool,
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {
                 if last.elapsed() >= wait.quiet {
                     // Quiet for a while: busy or gone? Ask /health; a server that answers there is still working.
-                    if health(port, wait.connect).is_none() {
+                    if !alive() {
                         return Err(Fail::Lost("the engine stopped answering, and /health doesn't answer either".into()));
                     }
                     last = Instant::now();
@@ -226,6 +275,9 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
     if let Some(t) = ev.get("timings") {
         out.timings = Some(t.clone());
     }
+    if let Some(u) = ev.get("usage").filter(|u| u.is_object()) {
+        out.usage = Some(u.clone());
+    }
     if let Some(f) = ev.pointer("/choices/0/finish_reason").and_then(Value::as_str).filter(|f| !f.is_empty()) {
         out.finish = f.to_string();
     }
@@ -254,6 +306,9 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
         let i = tc.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(calls.len());
         while calls.len() <= i {
             calls.push((None, String::new(), String::new()));
+        }
+        if let Some(x) = tc.get("extra_content").filter(|x| x.is_object()) {
+            out.beside.push((i, x.clone()));
         }
         let c = &mut calls[i];
         if let Some(id) = tc.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
@@ -330,6 +385,33 @@ impl Dechunk {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_server_on_another_computer_answers_over_plain_http() {
+        use super::*;
+        assert_eq!(split_url("http://laptop:8091/v1"), Some(("laptop".into(), 8091, "/v1".into())));
+        assert_eq!(split_url("http://10.0.0.2/v1/"), Some(("10.0.0.2".into(), 80, "/v1".into())));
+        assert_eq!(split_url("https://laptop/v1"), None);
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let t = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut got = Vec::new();
+            let mut b = [0u8; 4096];
+            while !String::from_utf8_lossy(&got).contains("\"stream\"") {
+                let n = c.read(&mut b).unwrap();
+                got.extend_from_slice(&b[..n]);
+            }
+            let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"Looks right.\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+            c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n{sse}").as_bytes()).unwrap();
+            String::from_utf8_lossy(&got).to_string()
+        });
+        let mut words = String::new();
+        let r = chat_seen_at(&format!("http://127.0.0.1:{port}/v1"), "{\"model\":\"r\",\"stream\":true}", &Wait::default(), &AtomicBool::new(false), &mut |t| words.push_str(t), &mut |_| {}).unwrap();
+        let asked = t.join().unwrap();
+        assert!(asked.starts_with("POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:"), "{asked}");
+        assert_eq!((r.content.as_str(), words.as_str(), r.done), ("Looks right.", "Looks right.", true));
+    }
+
     use super::Dechunk;
 
     /// Bob's Nov 24 rule: a reply that writes one piece 8+ times running, 1,500+ characters, is stopped there and

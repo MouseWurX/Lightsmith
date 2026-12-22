@@ -373,11 +373,17 @@ fn curl_open(protos: &str, method: &str, url: &str, headers: &[(String, String)]
     } else {
         c.args(["-D", "-"]);
     }
-    for (k, v) in headers {
-        c.arg("-H").arg(format!("{k}: {v}"));
+    // The headers (a key among them, for a gated model) go in on standard input, never on the command line, where other
+    // programs on the computer could read them.
+    let lines: String = headers.iter().map(|(k, v)| format!("{k}: {v}\n")).collect();
+    if !lines.is_empty() {
+        c.args(["-H", "@-"]);
     }
     c.arg("--").arg(url);
-    let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+    let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(lines.as_bytes());
+    }
     let out = child.stdout.take().ok_or("fetch failed")?;
     let child = Arc::new(Mutex::new(child));
     let k = child.clone();
@@ -469,5 +475,29 @@ impl Fetch for Plain {
         let (status, headers) = read_head(&mut r)?;
         let left = if method == "HEAD" { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };
         Ok(Opened { status, headers, body: Box::new(PlainBody { r, left }) })
+    }
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    #[test]
+    fn headers_reach_the_server_through_standard_input() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", l.local_addr().unwrap());
+        let got = std::thread::spawn(move || {
+            let mut s = l.accept().unwrap().0;
+            let lines: Vec<String> = BufReader::new(s.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|x| !x.is_empty()).collect();
+            s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").unwrap();
+            lines
+        });
+        let mut o = curl_open("=http", "GET", &url, &[("Authorization".into(), "Bearer made-up".into()), ("X-Two".into(), "b".into())], &Cut::new()).unwrap();
+        let mut t = String::new();
+        o.body.read_to_string(&mut t).unwrap();
+        assert_eq!((o.status, t.as_str()), (200, "ok"));
+        let lines = got.join().unwrap();
+        assert!(lines.contains(&"Authorization: Bearer made-up".to_string()) && lines.contains(&"X-Two: b".to_string()), "{lines:?}");
     }
 }

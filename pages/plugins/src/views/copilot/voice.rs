@@ -38,7 +38,7 @@ impl System {
 impl Voice for System {
     fn wav(&mut self, text: &str) -> Result<Vec<u8>, String> {
         // A connect time limit only, never a whole-request one.
-        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+        let agent: ureq::Agent = lightsmith_shell::lock::agent(Some(Duration::from_secs(5)));
         let mut r = agent.post(&format!("{}/api/speak", self.base.get())).header("x-bob", "1").send_json(serde_json::json!({ "text": text }))
             .map_err(|_| format!("Can't reach {} to speak. Check that Lightsmith is running there.", self.base.name()))?;
         let ok = r.status().is_success();

@@ -106,6 +106,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("planFirst", on("planFirst"));
     put("autoSession", not_off("autoSession"));
     put("gamingLock", on("gamingLock"));
+    put("gameSwitch", not_off("gameSwitch"));
     put("sessionBy", s(if get(cfg, "sessionBy").and_then(Value::as_str) == Some("bob") { "bob" } else { "you" }));
     put("quickOnCpu", on("quickOnCpu"));
     put("chatWhileBusy", not_off("chatWhileBusy"));
@@ -276,7 +277,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("tourSeen", s(get(cfg, "tourSeen").and_then(Value::as_str).unwrap_or("")));
     put("trayDot", on("trayDot"));
     put("focusNow", json!({ "on": false }));
-    put("profiles", profiles_view(cfg));
+    put("profiles", crate::people::view(cfg));
     for k in ["memorySources", "memoryExpiry", "memoryWhere", "docFresh", "docPlaces"] {
         put(k, on(k));
     }
@@ -292,6 +293,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     put("stopWords", not_off("stopWords"));
     put("labPro", on("labPro"));
     put("labLessons", on("labLessons"));
+    put("reviewServer", crate::config::clean_review_server(get(cfg, "reviewServer")));
     let mut v = Value::Object(o);
     js::normalize(&mut v);
     v
@@ -767,7 +769,7 @@ fn engine_updates(cfg: &Value) -> Value {
 }
 
 /// brain-mode.js keepTime.
-fn keep_time(cfg: &Value) -> String {
+pub(crate) fn keep_time(cfg: &Value) -> String {
     let k = match get(cfg, "ollamaKeepAlive") {
         None | Some(Value::Null) => "5m".to_string(),
         v => string(v),
@@ -1253,39 +1255,6 @@ fn lock_view(cfg: &Value) -> Value {
         "idleMinutes": if idle.is_finite() && idle > 0.0 { num(idle.min(1440.0)) } else { json!(0) },
         "encrypt": is_true(lock.and_then(|l| get(l, "encrypt"))) && enabled,
         "open": false,
-        "minLength": 4
-    })
-}
-
-/// profiles.js Profiles.view, with the owner in.
-fn profiles_view(cfg: &Value) -> Value {
-    let lock = get(cfg, "lock");
-    let lock_on = is_true(lock.and_then(|l| get(l, "enabled"))) && truthy(lock.and_then(|l| get(l, "wrapped")));
-    let list: Vec<Value> = at(cfg, &["profiles", "list"])
-        .and_then(Value::as_array)
-        .map(|l| {
-            l.iter()
-                .filter(|p| {
-                    let id = js::string_or_empty(get(p, "id"));
-                    truthy(Some(p)) && id.len() == 12 && id.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) && get(p, "name").and_then(Value::as_str).is_some_and(|n| !n.is_empty())
-                })
-                .map(|p| json!({ "id": p["id"], "name": p["name"], "passcode": truthy(get(p, "wrapped")) && truthy(get(p, "salt")) }))
-                .collect()
-        })
-        .unwrap_or_default();
-    let owner = js::slice(&js::string_or_empty(Some(or(get(cfg, "userName"), &s("")))), 30);
-    json!({
-        "on": is_true(get(cfg, "profilesOn")),
-        "ownerName": if owner.is_empty() { "Owner".to_string() } else { owner },
-        "lockOn": lock_on,
-        "ownerLocked": lock_on && is_true(lock.and_then(|l| get(l, "encrypt"))),
-        "list": list,
-        "current": "main",
-        "currentPasscode": false,
-        "currentCodeAsked": false,
-        "currentName": "",
-        "guest": false,
-        "max": 8,
         "minLength": 4
     })
 }

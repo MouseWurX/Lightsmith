@@ -145,6 +145,34 @@ impl Loaded {
     }
 }
 
+/// Other Mesh devices' graphics cards, for a model too big for this one (mesh_card.rs Loader).
+pub trait Spread: Send + Sync {
+    /// Whether a model of this size goes over other cards at all.
+    fn wants(&self, size_gb: f64) -> bool;
+    /// Asks every device and gives the addresses of the cards lent (host:port), or none. It can take as long as a
+    /// device needs to fill its card's store; `close` from another thread makes it give everything back.
+    fn open(&self, file: &std::path::Path) -> Vec<String>;
+    /// How much room to leave free on each, in MiB (0: the usual).
+    fn margins(&self) -> Vec<u64>;
+    /// Live link monitor is on.
+    fn live(&self) -> bool;
+    /// The keys the engine needs for the link (SCUT, its seal, the counters).
+    fn env(&self) -> Env;
+    /// Where the engine's words about the link go.
+    fn link_log(&self) -> crate::mesh_log::LinkLog;
+    /// The load failed. `route`: the card couldn't be reached.
+    fn failed(&self, route: bool);
+    /// The cards go back.
+    fn close(&self);
+    fn log(&self, text: &str);
+}
+
+/// llamacpp.js spreadLoadSeconds: a first load over a slow Wi-Fi (4 MB a second) still gets its time, two hours at most.
+fn spread_wait(size_gb: f64, base: Duration) -> Duration {
+    let b = base.as_secs_f64();
+    Duration::from_secs_f64((b + (size_gb * 1000.0 / 4.0).ceil()).max(b).min(7200.0))
+}
+
 struct Run {
     child: Child,
     gen: u64,
@@ -154,6 +182,8 @@ struct Run {
 struct State {
     run: Option<Run>,
     gen: u64,
+    /// The live refusal dial as last told: in which run, and what.
+    dial: Option<(u64, Value)>,
     current: Option<String>,
     opts: Opts,
     cfg: Value,
@@ -176,6 +206,9 @@ struct State {
     chat_tokens: u64,
     /// Whether GUPPI may fit the reading step after the last load (step_fit.rs).
     step_fit_can: bool,
+    /// The model runs over other devices' cards too, and one of them was taken back while it loaded.
+    spread_now: bool,
+    card_back: bool,
 }
 
 /// The engine: one llama-server and what it holds.
@@ -185,6 +218,8 @@ pub struct Engine {
     setup: Arc<Mutex<Setup>>,
     tail: Arc<Mutex<(String, String)>>,
     stop_load: Arc<AtomicBool>,
+    /// Other devices' cards, on the main engine only.
+    spread: Arc<Mutex<Option<Arc<dyn Spread>>>>,
     /// "-beside" for the second server beside the main one (llamacpp.js role BESIDE), "" for the main one. It names
     /// the engine's own files and picks its port.
     tag: &'static str,
@@ -367,7 +402,7 @@ fn stop_leftover(pid_file: &Path) {
 
 impl Engine {
     pub fn new(setup: Setup) -> Self {
-        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)), tag: "" }
+        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)), spread: Arc::default(), tag: "" }
     }
 
     /// The second server beside the main one (llamacpp.js besideServer, 1.5.51): its own port (besidePort, else the
@@ -385,6 +420,80 @@ impl Engine {
         let mut e = Engine::new(setup);
         e.tag = "-embed";
         e
+    }
+
+    /// Lets this engine load a model that is too big over other Mesh devices' cards.
+    pub fn set_spread(&self, s: Arc<dyn Spread>) {
+        *self.spread.lock().unwrap() = Some(s);
+    }
+    fn spread(&self) -> Option<Arc<dyn Spread>> {
+        self.spread.lock().unwrap().clone().filter(|_| !self.is_beside())
+    }
+    /// Whether the model in memory runs over other devices' cards too.
+    pub fn spread_now(&self) -> bool {
+        let s = self.st.lock().unwrap();
+        s.spread_now && s.run.is_some()
+    }
+
+    /// llamacpp.js cardTakenBack: a device needs its card back, so the model loads again without it. The caller waits
+    /// until nothing is answering; a load still under way does it when it is done.
+    pub fn card_taken_back(&self) {
+        let (cfg, model, opts) = {
+            let mut s = self.st.lock().unwrap();
+            if !s.spread_now {
+                return;
+            }
+            if s.starting {
+                s.card_back = true;
+                return;
+            }
+            let Some(m) = s.current.clone() else { return };
+            (s.cfg.clone(), m, s.opts.clone())
+        };
+        let said = match self.start(&cfg, &model, &opts) {
+            Ok(_) => format!("{model}: loaded again without the card that was taken back"),
+            Err(e) if e == "Stopped." => return,
+            Err(e) => format!("{model}: couldn't load again after a card was taken back ({}); the next reply tries again", e.chars().take(160).collect::<String>()),
+        };
+        crate::logbook::log(&cfg, "engine", &said);
+    }
+
+    /// Asks the other devices for their cards, watching for Stop. Ok(none): the model loads here.
+    fn borrow_cards(&self, sp: &Arc<dyn Spread>, model: &str, file: PathBuf) -> Result<Vec<String>, String> {
+        let gen = {
+            let mut s = self.st.lock().unwrap();
+            s.gen += 1;
+            s.current = Some(model.to_string());
+            s.starting = true;
+            s.gen
+        };
+        self.stop_load.store(false, Ordering::SeqCst);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ask = sp.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(ask.open(&file));
+        });
+        let got = loop {
+            match rx.recv_timeout(Duration::from_millis(50)) {
+                Ok(at) => break Ok(at),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break Ok(vec![]),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            }
+            if self.stop_load.swap(false, Ordering::SeqCst) || self.st.lock().unwrap().gen != gen {
+                break Err("Stopped.".to_string());
+            }
+        };
+        let mut s = self.st.lock().unwrap();
+        if s.gen != gen {
+            return Err("Stopped.".into()); // another load owns the engine now, and its own cards
+        }
+        s.starting = false;
+        if got.is_err() {
+            s.current = None;
+            drop(s);
+            sp.close();
+        }
+        got
     }
 
     pub fn is_beside(&self) -> bool {
@@ -494,12 +603,36 @@ impl Engine {
             let mut s = self.st.lock().unwrap();
             let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
             let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || s.opts.ctx == o.ctx) && s.opts.cpu == o.cpu && alive;
-            if !same {
+            // Answer without refusing was switched since this load: the model loads again.
+            if !same || (self.tag.is_empty() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;
             }
             s.port
         };
         health(port, self.setup.lock().unwrap().connect) == Some(200)
+    }
+
+    /// Sets the engine's live refusal dial to what `model`'s switch says, when that changed since it was last told in
+    /// this run (refusal.rs). True when nothing had to change or the engine took it. An engine without the dial is
+    /// asked once a run and change.
+    pub fn sync_refusal(&self, cfg: &Value, model: &str) -> bool {
+        let Ok(f) = args::resolve(cfg, model) else { return true };
+        let body = crate::refusal::dial_body(cfg, model, &f.gguf);
+        let (port, off) = {
+            let mut s = self.st.lock().unwrap();
+            if s.current.as_deref() != Some(model) || !s.loaded_ok {
+                return true;
+            }
+            let was = s.dial.take().filter(|d| d.0 == s.gen).map_or_else(|| json!({ "off": true }), |d| d.1);
+            s.dial = Some((s.gen, body.clone()));
+            if was == body {
+                return true;
+            }
+            (s.port, body["off"] == true)
+        };
+        let took = crate::refusal::post_dial(port, &body);
+        crate::logbook::log(cfg, "engine", &format!("{model}: refusals {}{}", if off { "as the model was made" } else { "held back live" }, if took { "" } else { " asked for, but this engine has no live dial" }));
+        took
     }
 
     /// How long a brain usually takes to load, in seconds (estimateLoad): its last load, else a guess from its size.
@@ -739,6 +872,11 @@ impl Engine {
     }
 
     fn start_once(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
+        self.start_with(cfg, model, o, true)
+    }
+
+    /// `lend`: other devices' cards may be used. A load over them that fails is loaded here instead.
+    fn start_with(&self, cfg: &Value, model: &str, o: &Opts, lend: bool) -> Result<f64, String> {
         let t0 = Instant::now();
         let setup = self.setup.lock().unwrap().clone();
         let exe = args::exe_path(cfg, &setup.facts.platform);
@@ -761,11 +899,40 @@ impl Engine {
         if o.embed && !built.args.iter().any(|a| a == "--embedding") {
             built.args.push("--embedding".into());
         }
+        self.read_times(cfg);
+        self.stop();
+        let size_gb = std::fs::metadata(&built.gguf).map(|m| m.len() as f64 / 1e9).unwrap_or(0.0);
+        let spread = self.spread().filter(|s| lend && !o.cpu && !o.embed && setup.card != Some("none") && s.wants(size_gb));
+        let lent = match &spread {
+            Some(sp) => self.borrow_cards(sp, model, built.gguf.clone())?,
+            None => vec![],
+        };
+        let spread = spread.filter(|_| !lent.is_empty());
+        if let Some(sp) = &spread {
+            mem.lent = Some(args::Lent { at: lent.clone(), margins: sp.margins(), live: sp.live() });
+            built = match args::build_args(cfg, model, o.ctx, o.cpu, setup.card, base, &exe, &setup.facts, &mem) {
+                Ok(b) => b,
+                Err(e) => {
+                    sp.close();
+                    return Err(e);
+                }
+            };
+            sp.log(&format!(
+                "{model}: split over {} other device{} ({}). The first time, part of the model is sent over the network, which can take a while over Wi-Fi (up to {} minutes is allowed); a network cable is much faster. Later loads only send what is missing.",
+                lent.len(),
+                if lent.len() == 1 { "'s card" } else { "s' cards" },
+                lent.join(", "),
+                (spread_wait(size_gb, setup_wait(lc)).as_secs_f64() / 60.0).ceil()
+            ));
+        }
         for n in &built.notes {
             crate::logbook::log(cfg, "engine", n);
         }
-        self.read_times(cfg);
-        self.stop();
+        if self.tag.is_empty() && !crate::refusal::by_hand(&built.args) {
+            if let Ok(f) = args::resolve(cfg, model) {
+                built.args.extend(crate::refusal::load_args(cfg, model, &f.gguf));
+            }
+        }
         let data = super::extras::data_dir(cfg);
         let pid_file = data.join(format!("llama-server{}.pid", self.tag));
         stop_leftover(&pid_file);
@@ -786,7 +953,13 @@ impl Engine {
                 built.args[i + 1] = port.to_string();
             }
         }
-        let env = args::start_env(cfg, model, o.ctx, &built, setup.card, &setup.parent_env, &exe, &setup.facts);
+        let mut env = args::start_env(cfg, model, o.ctx, &built, setup.card, &setup.parent_env, &exe, &setup.facts);
+        if let Some(sp) = &spread {
+            env.extend(sp.env());
+        }
+        if self.tag.is_empty() {
+            env.insert(crate::refusal::DIAL_ENV.0.into(), crate::refusal::DIAL_ENV.1.into());
+        }
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);
         let _ = std::fs::write(data.join(format!("llama-server{}-args.txt", self.tag)), format!("{line}\n"));
@@ -818,17 +991,25 @@ impl Engine {
             s.args = built.args.clone();
             s.step_fit_can = built.step_fit_can;
             s.progress = None;
+            s.spread_now = spread.is_some();
+            s.card_back = false;
             s.gen
         };
+        let link = spread.as_ref().map(|sp| Arc::new(Mutex::new(sp.link_log())));
         let dots = Arc::new(Mutex::new(Dots::default()));
         for out in [child.stdout.take().map(|o| Box::new(o) as Box<dyn Read + Send>), child.stderr.take().map(|e| Box::new(e) as Box<dyn Read + Send>)].into_iter().flatten() {
-            let (tail, st, dots) = (self.tail.clone(), self.st.clone(), dots.clone());
-            std::thread::spawn(move || pump(out, tail, st, dots, gen));
+            let (tail, st, dots, link) = (self.tail.clone(), self.st.clone(), dots.clone(), link.clone());
+            std::thread::spawn(move || pump(out, tail, st, dots, link, gen));
         }
         self.st.lock().unwrap().run = Some(Run { child, gen });
         let wait = setup_wait(lc);
-        let got = self.wait_ready(gen, port, wait, &setup);
+        let most = spread.as_ref().map(|sp| (spread_wait(size_gb, wait), sp.clone()));
+        let got = self.wait_ready(gen, port, wait, &setup, most);
         let mut s = self.st.lock().unwrap();
+        if s.gen != gen {
+            // Stopped, or another load owns the engine now: its run and its lent cards are left alone.
+            return Err("Stopped.".into());
+        }
         s.starting = false;
         match got {
             Ok(()) => {
@@ -847,7 +1028,7 @@ impl Engine {
                 // from then on). The fit is then told to leave that much more room, remembered for this brain, and
                 // the brain loads once more. Bob's GUPPI calibrate does the same (fitTargetMiB + short + 256).
                 let spilled = spill_mib(&self.tail.lock().unwrap().1);
-                if spilled > 0 && super::extras::has(&built.args, "--fit") {
+                if spread.is_none() && spilled > 0 && super::extras::has(&built.args, "--fit") {
                     let mut m = self.memory();
                     let known = m.fit_room.get(model).copied();
                     let used_room = built.args.iter().position(|a| a == "--fit-target").and_then(|i| built.args.get(i + 1)).and_then(|v| v.parse::<u64>().ok());
@@ -872,15 +1053,22 @@ impl Engine {
                     }
                 }
                 self.watch(gen, data.clone());
-                if super::extras::memory_ladder_on(cfg) {
+                if spread.is_none() && super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
                     self.memory_ladder(gen, port, &built.args, mask, data.join("conductor"));
+                }
+                let mut s = self.st.lock().unwrap();
+                if std::mem::take(&mut s.card_back) {
+                    // A card was taken back as the load ended: once more without it.
+                    drop(s);
+                    return self.start_with(cfg, model, o, true);
                 }
                 Ok(secs)
             }
             Err(e) => {
                 let run = s.run.take();
                 s.current = None;
+                s.spread_now = false;
                 drop(s);
                 if let Some(r) = run {
                     stop_child(r.child, Duration::from_secs(5));
@@ -888,15 +1076,38 @@ impl Engine {
                 let full = self.tail.lock().unwrap().1.clone();
                 let ts = now_ms();
                 let _ = std::fs::write(data.join(format!("llama-server{}-load-failed.txt", self.tag)), format!("{ts} {model}: {e}\n{line}\n\n{full}"));
+                if let Some(sp) = spread {
+                    if e == "Stopped." {
+                        sp.close();
+                        return Err(e);
+                    }
+                    let has = |p: &str, t: &str| regex::RegexBuilder::new(p).case_insensitive(true).build().expect("a fixed pattern").is_match(t);
+                    sp.failed(has("connect|unreachable|refused|timed out connecting|no route", &full) && !has("alloc|out of memory|took too long", &format!("{full}{e}")));
+                    sp.log(&format!("{model}: splitting it over the Mesh didn't work, so it loads here instead ({})", e.chars().take(200).collect::<String>()));
+                    return self.start_with(cfg, model, o, false);
+                }
                 Err(e)
             }
         }
     }
 
-    fn wait_ready(&self, gen: u64, port: u16, no_answer: Duration, setup: &Setup) -> Result<(), String> {
+    fn wait_ready(&self, gen: u64, port: u16, no_answer: Duration, setup: &Setup, most: Option<(Duration, Arc<dyn Spread>)>) -> Result<(), String> {
         let model = self.st.lock().unwrap().current.clone().unwrap_or_default();
         let mut quiet_since = Instant::now();
+        let (began, mut said) = (Instant::now(), 0);
         loop {
+            // A load over other devices' cards says how it is going once a minute, and doesn't wait for ever on a
+            // network that has gone quiet.
+            if let Some((most, sp)) = &most {
+                let mins = began.elapsed().as_secs() / 60;
+                if mins > said {
+                    said = mins;
+                    sp.log(&format!("{model}: still loading over the Mesh, {mins} min so far"));
+                }
+                if began.elapsed() >= *most {
+                    return Err(format!("{model} took too long to load."));
+                }
+            }
             if self.stop_load.swap(false, Ordering::SeqCst) {
                 return Err("Stopped.".into());
             }
@@ -936,6 +1147,11 @@ impl Engine {
             let Some(r) = s.run.as_mut().filter(|r| r.gen == gen) else { return };
             let Ok(Some(code)) = r.child.try_wait() else { continue };
             s.run = None;
+            s.spread_now = false;
+            // Lent cards go back at once; starting again asks for them again.
+            if let Some(sp) = me.spread() {
+                sp.close();
+            }
             let model = s.current.clone().unwrap_or_default();
             // A crash after a good load leaves the engine's last output, like a failed load does.
             let full = me.tail.lock().unwrap().1.clone();
@@ -1049,8 +1265,14 @@ impl Engine {
             s.current = None;
             s.loaded_ok = false;
             s.gen += 1;
+            s.spread_now = false;
+            s.starting = false;
             s.run.take()
         };
+        // Lent cards go back with the model.
+        if let Some(sp) = self.spread() {
+            sp.close();
+        }
         if let Some(r) = run {
             stop_child(r.child, Duration::from_secs(5));
         }
@@ -1094,13 +1316,16 @@ fn save_fit_room(data: &std::path::Path, m: &std::collections::BTreeMap<String, 
     let _ = std::fs::write(fit_room_file(data), serde_json::to_string_pretty(m).unwrap_or_default());
 }
 
-fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: Arc<Mutex<State>>, dots: Arc<Mutex<Dots>>, gen: u64) {
+fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: Arc<Mutex<State>>, dots: Arc<Mutex<Dots>>, link: Option<Arc<Mutex<crate::mesh_log::LinkLog>>>, gen: u64) {
     let mut buf = [0u8; 8192];
     while let Ok(n) = out.read(&mut buf) {
         if n == 0 {
             return;
         }
         let d = String::from_utf8_lossy(&buf[..n]).into_owned();
+        if let Some(l) = &link {
+            l.lock().unwrap().feed(&d);
+        }
         {
             let mut t = tail.lock().unwrap();
             t.0.push_str(&d);

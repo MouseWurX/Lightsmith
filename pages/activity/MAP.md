@@ -8,7 +8,8 @@ The Activity page: tasks, the model's state and downloads (Bob's Tasks panel, No
 | `src/lib.rs` | `ActivityPage`: loads `/api/queue` and `/api/downloads`, follows the `queue`, `downloads`, `download` and `status` events, draws the page, sends the calls. |
 | `tests/activity.rs` | The rules, then the page against a fake brain drawn headless. `LIGHTSMITH_SHOT_DIR=dir` writes pictures. |
 
-Brain routes used: GET `/api/queue`, POST `/api/queue/{move,retry,pause,resume,cancel,remove,clear}`, GET `/api/downloads`,
+Brain routes used: GET `/api/queue`, GET `/api/lend/powers` (this GPU helping run another Mesh device's model, again on the
+`card-lent` and `lend-powers` events), POST `/api/queue/{move,retry,pause,resume,cancel,remove,clear}`, GET `/api/downloads`,
 POST `/api/models/{move,pause,resume,cancel,remove,clear}`.
 
 Help topic: `## Activity {#activity}` in `ui/help.md` (F1 on this page opens it).

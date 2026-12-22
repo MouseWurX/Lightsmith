@@ -96,6 +96,15 @@
       ],
       "save": { "rename": { "picked": "model" }, "keep": ["enabled", "model", "ctx", "helpers", "repos"] }
     },
+    "brainCtx": {
+      "title": "Per-model context sizes",
+      "intro": "The context size each model loads with, while Context size per model is on. Sizes past the length a model was trained for appear while Extended context is on. Larger sizes use more memory.",
+      "fields": [
+        { "kind": "map", "path": "", "keysFrom": { "route": "/api/brain-ctx", "path": "brains", "value": "model", "label": "name" }, "empty": "No models are assigned to a role yet.",
+          "rowFrom": { "route": "/api/brain-ctx", "path": "brains", "key": "model", "options": "choices", "help": "guide", "unit": "tokens" },
+          "value": { "kind": "choice", "options": [[null, "Automatic"]] } }
+      ]
+    },
     "netVoiceMap": {
       "title": "Device voices",
       "intro": "The voice used for each linked device, so you can tell them apart when they speak.",
@@ -144,6 +153,17 @@
         { "kind": "text", "path": "name", "label": "Name", "hint": "For example: Office PC", "max": 40, "required": true },
         { "kind": "text", "path": "address", "label": "Address", "hint": "100.64.0.2:8080", "required": true },
         { "kind": "text", "path": "passcode", "label": "Passcode", "help": "The passcode set on that device, 6 to 64 characters.", "max": 64, "secret": true, "required": true }
+      ]
+    },
+    "reviewServer": {
+      "title": "Review on another computer",
+      "intro": "Any model behind an OpenAI-compatible address (llama-server, LM Studio, another computer running Lightsmith) does the reviews at High and Max effort. The thinking happens there; files are still read on this computer, and the main model stays loaded here. If that computer can't answer, the review runs here. Leave the address empty to review here.",
+      "defaults": { "url": "", "model": "", "name": "" },
+      "submit": "Save",
+      "fields": [
+        { "kind": "text", "path": "url", "label": "Address", "hint": "http://laptop:8091", "max": 200, "help": "Plain http over Tailscale or your home network. /v1 is added when missing." },
+        { "kind": "text", "path": "model", "label": "Model name there", "hint": "inkling-reviewer", "max": 120 },
+        { "kind": "text", "path": "name", "label": "Computer name", "hint": "the laptop", "max": 40 }
       ]
     },
     "share.borrow.pick": {

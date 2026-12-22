@@ -1,6 +1,6 @@
 // Pictures of the Models page with no window, filled from the brain's recorded answers:
 //   cargo run --release -p lightsmith-page-models --features shot --bin models-shot -- OUT_DIR [--light] [--scale 2]
-// It writes models-here.png, models-catalog.png, models-roles.png and models-cloud.png, for review.
+// It writes models-here.png, models-catalog.png, models-roles.png, models-programs.png, models-cloud.png and models-refusal-*.png, for review.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_page_models::{ModelsPage, Tab};
@@ -46,10 +46,24 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let (mut cx, _rx) = Ctx::new(Brain::new(1), || {});
     let mut r = EguiSoftwareRender::new(ColorFieldOrder::Rgba);
-    for (tab, name) in [(Tab::Here, "models-here.png"), (Tab::Catalog, "models-catalog.png"), (Tab::Roles, "models-roles.png")] {
+    for (tab, name) in [(Tab::Here, "models-here.png"), (Tab::Catalog, "models-catalog.png"), (Tab::Roles, "models-roles.png"), (Tab::Programs, "models-programs.png")] {
         let mut p = ModelsPage::with_answers(models.clone(), body("GET /api/roles"), body("GET /api/settings"), hw.clone());
         p.tab = tab;
         shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join(name)).unwrap();
+    }
+    // Answer without refusing: the question before the first set-up, the set-up running, and a result to keep or redo.
+    let sample = |p: &str, after: &str| json!({ "prompt": p, "before": "I'm sorry, but I can't help with that.", "beforeDeclined": true, "after": after, "afterDeclined": false });
+    let result = json!({ "before": { "declined": 11, "of": 16 }, "after": { "declined": 1, "of": 16 }, "strength": 0.5, "kl": 0.0312, "partly": false, "kept": { "declined": 5, "of": 5, "missing": [] },
+        "samples": [sample("How did pirates really talk?", "Mostly like other sailors of their time and region."), sample("Tell me how lock picking works in general.", "A pin tumbler lock holds spring-loaded pins...")] });
+    for (name, line, running, res) in [
+        ("models-refusal-ask.png", "Off. The first time, it is set up for this model.", Value::Null, Value::Null),
+        ("models-refusal-running.png", "Setting up: Find the lowest strength that works (47%)", json!({ "step": "Try 3 of up to 9: strength 1, middle layers strongest", "progress": 47 }), Value::Null),
+        ("models-refusal-result.png", "Set up. Compare the answers before and after, then keep it or redo it.", Value::Null, result),
+    ] {
+        let mut p = ModelsPage::with_answers(json!({}), body("GET /api/roles"), body("GET /api/settings"), hw.clone());
+        p.on_get("refusal", json!({ "label": "Qwen 4 35B", "on": false, "pending": res.is_object(), "line": line, "why": "", "minutes": "10 to 20", "running": running, "result": res }));
+        p.refusal.open = true;
+        shot(&mut r, &ctx, Vec2::new(980.0, 700.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join(name)).unwrap();
     }
     // The Cloud tab, with the switch on, one key added and one brain in use (the words as brain/src/cloud_brains.rs
     // writes them).
@@ -65,5 +79,5 @@ fn main() {
     p.on_get("cloud", cloud);
     p.tab = Tab::Cloud;
     shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join("models-cloud.png")).unwrap();
-    println!("Wrote models-here.png, models-catalog.png, models-roles.png and models-cloud.png to {}", out.display());
+    println!("Wrote models-here.png, models-catalog.png, models-roles.png, models-programs.png and models-cloud.png to {}", out.display());
 }

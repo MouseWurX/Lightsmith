@@ -32,6 +32,12 @@ fn find_files_schema() -> &'static Value {
     S.get_or_init(|| serde_json::from_str(include_str!("find_files.json")).expect("find_files.json is valid JSON"))
 }
 
+/// walk_me_through's schema (walk.rs; Bob's, newer than the generated toolbox.json).
+fn walk_schema() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(include_str!("walk_me_through.json")).expect("walk_me_through.json is valid JSON"))
+}
+
 fn strs(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
@@ -62,6 +68,12 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     if name == "find_files" {
         return Some(find_files_schema());
     }
+    if name == "ask_head" {
+        return Some(crate::chat_heads::ask_schema());
+    }
+    if name == super::walk::TOOL {
+        return Some(walk_schema());
+    }
     let d = data();
     if os != Os::Win {
         if let Some(s) = d["bySystem"][os_key(os)].get(name) {
@@ -74,7 +86,7 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
 /// Every tool name the toolbox holds, plus Lightsmith's own (for loop-help.js nearName).
 pub fn all_names() -> Vec<String> {
     let mut n: Vec<String> = data()["schemas"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-    for extra in ["run_code", "find_files", "lookup", crate::skills::TOOL] {
+    for extra in ["run_code", "find_files", "ask_head", super::walk::TOOL, "lookup", crate::skills::TOOL] {
         if !n.iter().any(|x| x == extra) {
             n.push(extra.to_string());
         }
@@ -149,6 +161,10 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
     let cfg = &env.cfg;
     let mut s = base.clone();
     match name {
+        "ask_head" => {
+            let ids = crate::chat_heads::askable(cfg, env.machine.as_ref()).iter().map(|h| json!(h.id)).collect();
+            props(&mut s)["who"]["enum"] = Value::Array(ids);
+        }
         "search_files" | "code_map" | "git_look" => {
             props(&mut s)["project"]["enum"] = Value::Array(project_names(cfg));
         }
@@ -325,12 +341,14 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
     if !offer_needed(env) {
         add(&["offer_setup"]);
     }
-    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs). Rented brains are refused by
-    // check_settings, so hire_brain stays off.
+    // cloud.js cloudHelpers: a helper switched on with a key here (cloud_helpers.rs).
     if super::cloud_helpers::helpers(env).is_empty() {
         add(&["ask_cloud"]);
     }
-    add(&["hire_brain"]);
+    // tools.js: hire_brain only while a rental is in its slot (rental_run.rs).
+    if !matches!(crate::rent::current_rental(cfg), Ok(Some(_))) {
+        add(&["hire_brain"]);
+    }
     if free_on(cfg) {
         add(&["ask_together"]);
     }
@@ -381,6 +399,13 @@ pub fn off_tools(env: &Env) -> Built<BTreeSet<String>> {
         }
     }
     off.extend(hand_tools_off(env));
+    // A job from another Mesh device has only its own few tools (mesh_jobs.rs).
+    if crate::mesh_jobs::guest_of(cfg).is_some() {
+        off.extend(data()["schemas"].as_object().into_iter().flat_map(|o| o.keys()).filter(|t| !crate::mesh_jobs::may_use(cfg, t)).cloned());
+    }
+    if crate::chat_heads::of_turn(cfg).is_some() {
+        off.extend(crate::chat_heads::NOT_FOR_HEADS.iter().map(|n| n.to_string()));
+    }
     Ok(off)
 }
 
@@ -443,6 +468,9 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
             g
         })
         .collect();
+    // The walk-through card's group (more-tools.js GROUP_TOOLS), just after the meeting group as in Bob.
+    let at = all.iter().position(|g| g.id == "meeting").map_or(all.len(), |i| i + 1);
+    all.insert(at, Group { id: super::walk::GROUP.into(), what: super::walk::GROUP_WHAT.into(), tools: vec![super::walk::TOOL.into()], words: (super::walk::GROUP_WORDS.into(), "i".into()) });
     // A shared tool (Undo) goes with this Hand's group while its own Hand is off.
     for (id, h) in hands {
         for t in strs(&h["shares"]) {
@@ -540,6 +568,8 @@ pub struct Groups {
     run_code: bool,
     /// Lightsmith's find_files is offered after list_folder (Instant file search on, the default; `with_find_files`).
     find_files: bool,
+    /// ask_head is offered with the core tools (a chat head is on and has its key, `with_heads`).
+    heads: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -557,7 +587,7 @@ impl Groups {
         // tool-sets.js toolSetsOn: toolSets false (or false for this family) uses Bob's own wording, hiding nothing.
         let fam_off = family.is_some_and(|f| env.cfg.pointer(&format!("/toolSets/{f}")) == Some(&Value::Bool(false)));
         let set = if env.cfg.get("toolSets") == Some(&Value::Bool(false)) || fam_off { ToolSet { hide: &[], words: &[], sticky: None } } else { tool_set(family) };
-        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
+        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, heads: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -605,6 +635,12 @@ impl Groups {
         self.find_files = crate::file_index::is_on(&env.cfg);
         self
     }
+    /// head-talk.js ask_head: offered while a chat head can be asked (chat_heads.rs). Kept apart from `start` for the same
+    /// reason as `with_run_code`.
+    pub fn with_heads(mut self, env: &Env) -> Groups {
+        self.heads = !crate::chat_heads::askable(&env.cfg, env.machine.as_ref()).is_empty();
+        self
+    }
     /// The groups this computer has, in Node's order.
     pub fn ids(&self) -> Vec<String> {
         self.all.iter().map(|g| g.id.clone()).collect()
@@ -644,6 +680,9 @@ impl Groups {
         if tool == "find_files" {
             return self.find_files;
         }
+        if tool == "ask_head" {
+            return self.heads;
+        }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
@@ -667,6 +706,9 @@ impl Groups {
         }
         if self.run_code {
             names.push("run_code".into());
+        }
+        if self.heads {
+            names.push("ask_head".into());
         }
         for g in &self.loaded {
             if let Some(t) = self.tools_of(g) {
@@ -707,6 +749,7 @@ impl Groups {
         if let Some(t) = crate::skills::tool(&env.cfg, &env.home) {
             list.push(tidy_schema(&t));
         }
+        list.retain(|t| crate::mesh_jobs::may_use(&env.cfg, t["function"]["name"].as_str().unwrap_or("")));
         Ok(list)
     }
 }
@@ -819,7 +862,7 @@ fn tidy_optional(s: &str) -> String {
 /// solo-effort.js lookOnly: a tool whose name says it only looks.
 pub fn look_only(name: &str) -> bool {
     const CHANGES: &[&str] = &["write", "edit", "save", "post", "add", "delete", "remove", "move", "copy", "rename", "make", "run", "send", "set", "schedule", "create", "update", "apply", "install", "sort", "convert", "pin", "forget", "remember", "take", "offer", "hire", "pick", "show", "ask", "discord", "spending", "work", "drive", "click", "type", "press"];
-    const BOTH: &[&str] = &["notice_board", "reminders", "pass_note", "watch_page", "pack_job", "meeting_notes", "workshop_run"];
+    const BOTH: &[&str] = &["notice_board", "reminders", "pass_note", "watch_page", "pack_job", "meeting_notes", "workshop_run", super::walk::TOOL];
     // Lightsmith's Lab tools say for themselves (lab_start and lab_stop change things; their words don't show it).
     if super::lab_tools::is_lab_tool(name) {
         return super::lab_tools::is_look(name);
@@ -924,6 +967,8 @@ mod tests {
         o.entry("editOwn").or_insert(json!(false));
         o.entry("quickSeesJob").or_insert(json!(false));
         o.entry("guestChat").or_insert(json!(false));
+        crate::agent::self_help::bob_more_tools(&mut cfg);
+        let o = cfg.as_object_mut().unwrap();
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));
@@ -959,27 +1004,30 @@ mod tests {
             let env = env_of(c, home, &root);
             let off = off_tools(&env).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(json!(off.iter().collect::<Vec<_>>()), c["off"], "{name}: offTools");
-            let groups = groups_for(&env, &off).unwrap();
+            // Bob 4ac3ae6 has no walk-through card yet (walk.rs).
+            let groups: Vec<Group> = groups_for(&env, &off).unwrap().into_iter().filter(|g| g.id != crate::agent::walk::GROUP).collect();
             let got: Vec<Value> = groups.iter().map(|g| json!([g.id, g.what, g.tools])).collect();
             assert_eq!(Value::Array(got), c["groups"], "{name}: groupsFor");
             for pair in c["guesses"].as_array().unwrap() {
                 let text = pair[0].as_str().unwrap();
                 let gs = Groups::start(&env, text, Some("qwen3"), &[]).unwrap();
-                assert_eq!(json!(gs.loaded), pair[1], "{name}: guessGroups on {text:?}");
+                let loaded = crate::agent::house::without_walk(&json!(gs.loaded));
+                assert_eq!(loaded, pair[1], "{name}: guessGroups on {text:?}");
                 checked += 1;
             }
             for f in c["fronts"].as_array().unwrap() {
                 let mut gs = Groups::start(&env, "", Some("qwen3"), &[]).unwrap();
                 gs.loaded = strs(&f["loaded"]);
-                let names: Vec<Value> = gs.front_desk_tools(&env).unwrap().iter().map(|s| s["function"]["name"].clone()).collect();
+                gs.loaded.push(crate::agent::walk::GROUP.into());
+                let names: Vec<Value> = gs.front_desk_tools(&env).unwrap().iter().map(|s| s["function"]["name"].clone()).filter(|n| n != crate::agent::walk::TOOL).collect();
                 assert_eq!(Value::Array(names), f["names"], "{name}: frontDeskTools with {}", f["loaded"]);
-                assert_eq!(gs.toolbox_prompt(), f["prompt"].as_str().unwrap(), "{name}: toolboxPrompt with {}", f["loaded"]);
+                assert_eq!(crate::agent::house::without_walk(&json!(gs.toolbox_prompt())), f["prompt"], "{name}: toolboxPrompt with {}", f["loaded"]);
                 checked += 1;
             }
             for u in c["useTools"].as_array().unwrap() {
                 let group = &u[0];
                 let text = use_tools(&env, Some(group), &[]).unwrap();
-                assert_eq!(text, u[1].as_str().unwrap(), "{name}: use_tools {group}");
+                assert_eq!(crate::agent::house::without_walk(&json!(text)), u[1], "{name}: use_tools {group}");
                 checked += 1;
             }
             let usable: Vec<String> = c["schemas"].as_array().unwrap().iter().map(|i| shelf[i.as_u64().unwrap() as usize]["function"]["name"].as_str().unwrap().to_string()).collect();

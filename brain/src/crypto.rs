@@ -181,9 +181,10 @@ pub fn gcm_open(key: &[u8; 32], iv: &[u8; 12], aad: &[u8], ct: &[u8], tag: &[u8]
     (diff == 0).then(|| ctr(&aes, j0, ct))
 }
 
-// ---------------------------------------------------------------- scrypt
+// ---------------------------------------------------------------- HMAC and scrypt
 
-fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
+/// HMAC-SHA256 of the parts joined.
+pub(crate) fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     let mut k = [0u8; 64];
     if key.len() > 64 {
         k[..32].copy_from_slice(&sha256(key));

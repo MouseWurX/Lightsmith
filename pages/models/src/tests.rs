@@ -199,3 +199,53 @@ fn cloud_rows_say_where_the_chat_goes_and_whether_it_can_run_privately() {
     assert!(c.brains[1].in_use);
     assert_eq!(cloud_use_call("cloud:qwen/qwen4-max"), ("/api/cloud-brains/use", json!({ "id": "cloud:qwen/qwen4-max" })));
 }
+
+#[test]
+fn programs_read_and_send_the_engine_calls() {
+    let c = Catalog::read(&answer("GET /api/models"));
+    let p = |id: &str| c.programs.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} listed")).clone();
+    assert!(!p("llamacpp").missing.is_empty() && !p("llamacpp").own, "came with the app: nothing to remove");
+    assert_eq!((p("brainengine").name.as_str(), p("brainengine").previous.as_str(), p("brainengine").own), ("Lamplight", "brain-engine-29b12300", true));
+    assert!(p("sdcpp").held.contains("replaced by an earlier version"));
+    // Every program the brain lists has the page's own plain words.
+    for p in &c.programs {
+        assert!(!p.what.is_empty(), "{} has no words", p.id);
+        assert!(!p.what.contains("Bob") && p.what.is_ascii(), "{}: {}", p.id, p.what);
+    }
+    assert_eq!(program_call("install", "piper"), Some(("/api/models/download", json!({ "ids": ["engine:piper"] }))));
+    assert_eq!(program_call("update", "llamacpp").unwrap().1, json!({ "ids": ["engine:llamacpp@newest"] }));
+    assert_eq!(program_call("finish", "llamacpp").unwrap().1, json!({ "ids": ["engine:llamacpp@missing"] }));
+    assert_eq!(program_call("back", "llamacpp"), Some(("/api/engines/back", json!({ "id": "llamacpp" }))));
+    assert_eq!(program_call("uninstall", "piper").unwrap().0, "/api/engines/remove");
+    assert_eq!(program_call("explode", "piper"), None);
+    // An update in progress is this program's download, whichever version it fetches.
+    let c = Catalog::read(&json!({ "downloads": [{ "id": "engine:llamacpp@newest", "state": "downloading" }] }));
+    assert!(c.program_download("llamacpp").is_some() && c.program_download("piper").is_none());
+}
+
+#[test]
+fn a_model_that_is_not_out_yet_says_why_and_the_drive_search_shows_its_result() {
+    let c = Catalog::read(&json!({ "models": [{ "id": "m", "name": "M", "notYet": "It is still being tested.", "status": { "state": "missing", "canDownload": true } }], "drivesText": "2 models found." }));
+    assert_eq!(c.models[0].not_yet, "It is still being tested.");
+    assert_eq!(c.drives, "2 models found.");
+}
+
+#[test]
+fn the_refusal_switch_asks_first_then_offers_to_keep_the_result() {
+    let mut r = refusal::Refusal::default();
+    let fresh = json!({ "label": "Example", "on": false, "pending": false, "running": null, "line": "Off.", "why": "", "result": null, "minutes": "10 to 20" });
+    r.read(fresh.clone());
+    assert!(!r.open);
+    r.reply("on", Ok(json!({ "ask": true, "view": fresh })));
+    assert!(r.open && r.note.is_none(), "the first switch-on opens the card and changes nothing");
+    r.open = false;
+    let result = json!({ "before": { "declined": 14, "of": 16 }, "after": { "declined": 1, "of": 16 }, "strength": 0.5, "kl": 0.02, "partly": false, "kept": { "declined": 4, "of": 5, "missing": ["Self-harm"] }, "samples": [] });
+    r.read(json!({ "label": "Example", "pending": true, "result": result, "why": "" }));
+    assert!(r.open, "a result waiting for Keep or Redo opens the card");
+    let words = refusal::found("Example", &result).join(" ");
+    assert!(words.contains("14 of 16") && words.contains("1 of 16") && words.contains("strength 0.5") && words.contains("No longer declined: Self-harm."), "{words}");
+    assert_eq!(refusal::call("keep").unwrap().1, json!({ "on": true, "keep": true }));
+    assert!(refusal::call("close").is_none());
+    r.reply("keep", Ok(json!({ "ok": true, "on": true, "how": "reload" })));
+    assert!(!r.open && r.note.as_ref().unwrap().1.contains("before your next message"));
+}

@@ -239,11 +239,13 @@ pub struct Real {
     pub root: PathBuf,
     /// The person's home folder, where elan puts Lean when it isn't on the PATH.
     pub user_home: PathBuf,
+    /// The folder a run works in, made fresh each time. Two jobs that run code at once need one each.
+    pub scratch: &'static str,
 }
 
 impl Real {
     pub fn new(agent_dir: &Path, user_home: &str) -> Real {
-        Real { root: agent_dir.join("sandbox"), user_home: PathBuf::from(user_home) }
+        Real { root: agent_dir.join("sandbox"), user_home: PathBuf::from(user_home), scratch: "scratch" }
     }
     fn venv_python(&self) -> PathBuf {
         let v = self.root.join("python");
@@ -368,7 +370,7 @@ impl Exec for Real {
     }
 
     fn run(&self, lang: Lang, program: &str) -> Result<Output, String> {
-        let scratch = self.root.join("scratch");
+        let scratch = self.root.join(self.scratch);
         let _ = std::fs::remove_dir_all(&scratch);
         std::fs::create_dir_all(&scratch).map_err(|e| format!("couldn't make the scratch folder: {e}"))?;
         let guards = self.root.join("guards");

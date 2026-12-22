@@ -11,22 +11,35 @@
 // request that is not byte for byte Node's would throw away the engine's prompt cache, or worse, say something else.
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
+pub mod anthropic;
+pub mod api_call;
 pub mod bigint;
+pub mod brain_door;
 pub mod calc;
 pub mod calendar;
 pub mod cloud_helpers;
+pub mod code_look;
 pub mod compare;
 pub mod data;
 pub mod doc_index;
+pub mod diagram;
 pub mod doc_text;
+pub mod pdf_glyphs;
 pub mod facts;
 pub mod file_tools;
 pub mod done_loop;
 pub mod flow;
 pub mod guards;
 pub mod chats;
+pub mod blender;
+pub mod game_switch;
+pub mod chat_hats;
+pub mod decisions;
+pub mod plain_reply;
+pub mod walk;
 pub mod handoff;
 pub mod files_hand;
+pub mod forget_topic;
 pub mod office_hand;
 pub mod mcp_hand;
 pub mod apps_hand;
@@ -47,6 +60,7 @@ pub mod maker_hand;
 pub mod packs_hand;
 pub mod live;
 pub mod tool_learn;
+pub mod tool_record;
 pub mod howtos;
 pub mod loop_help;
 pub mod auto_session;
@@ -56,6 +70,9 @@ pub mod mail_read;
 pub mod mail_safe;
 pub mod maestro_comfy;
 pub mod making;
+pub mod meeting;
+pub mod passwords;
+pub mod picture_text;
 pub mod pictures;
 pub mod model3d;
 pub mod parts3d;
@@ -66,9 +83,11 @@ pub mod prompt;
 pub mod quarantine;
 pub mod quick;
 pub mod remote;
+pub mod responses;
 pub mod request;
 pub mod routines_hand;
 pub mod sandbox;
+pub mod sandbox_tool;
 pub mod run_code;
 pub mod run_tools;
 pub mod save_as;
@@ -78,6 +97,7 @@ pub mod security_hand;
 pub mod security_system;
 pub mod security_web;
 pub mod speed;
+pub mod spell;
 pub mod self_help;
 pub mod setup_offer;
 pub mod sheet;
@@ -88,6 +108,7 @@ pub mod together;
 pub mod text_calls;
 pub mod tools;
 pub mod turn_changes;
+pub mod voices;
 pub mod web;
 pub mod words;
 
@@ -244,6 +265,15 @@ pub struct Env {
     pub machine: Option<crate::Machine>,
 }
 
+#[cfg(test)]
+impl Env {
+    /// A made-up Linux computer with these settings, for the tools' own tests.
+    pub(crate) fn test(cfg: Value) -> Env {
+        let home = Home::new(std::path::PathBuf::from("/none/config.json"), None, &cfg);
+        Env { cfg, home, os: Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(crate::Machine::test()) }
+    }
+}
+
 /// Effort (moot.js cleanEffort): anything else is Low.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effort {
@@ -317,7 +347,6 @@ pub(crate) fn wants_borrow(cfg: &Value, effort: Effort, pics: bool) -> bool {
 
 pub fn check_settings(cfg: &Value) -> Built<()> {
     let on = |p: &str| is_true(cfg, p);
-    let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
         // Laptop mode changes nothing until the battery watch says the computer is on battery (engine-extras.js
         // laptopSaving); the battery watch isn't ported, so the chat runs as plugged in.
@@ -327,8 +356,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Low effort (flow.rs Turn::model), on the processor where the session says (live.rs reply, Link::ensure_on);
         // Gaming's bigger jobs wait in Tasks (live.rs waits_for_gaming). Quick's hand-off of a link to the main brain
         // is not ported.
-        // A rented brain changes a turn only when one is in its slot (brain-prompting.js: the hire_brain line and tool).
-        (set("/rentals") && crate::rent::current_rental(cfg).map_or(true, |r| r.is_some()), "a rented brain in its slot"),
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         // Edit his own messages, Quick follow-ups in long chats and Quick brain sees the job are ported (quick.rs).

@@ -11,7 +11,8 @@ use lightsmith_brain::engine::extras::{Caps, Env};
 use lightsmith_brain::engine::gguf::write_fixture;
 use lightsmith_brain::engine::server::{health, Engine, Opts, Setup};
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 struct Temp(PathBuf);
@@ -32,6 +33,7 @@ fn fake() -> PathBuf {
 //   FAKE_LOAD_MS    how long it loads (default 300)
 //   FAKE_SILENT_MS  how long before it listens at all (an engine that gives no answer)
 //   FAKE_FAIL       1: refuses a setting and stops at once, as an engine given a bad flag does
+//   FAKE_NO_RPC     1: can't reach the cards named with --rpc, and stops
 //   FAKE_CRASH_MS   stops by itself (code 3) this long after /health first said it had loaded
 //   FAKE_RECORD     a file it adds its arguments to, one start per line
 fn fake_server() {
@@ -47,6 +49,13 @@ fn fake_server() {
     if std::env::var("FAKE_FAIL").as_deref() == Ok("1") {
         eprintln!("error: invalid argument: --bad-flag");
         std::process::exit(1);
+    }
+    if std::env::var("FAKE_NO_RPC").as_deref() == Ok("1") && argv.iter().any(|a| a == "--rpc") {
+        eprintln!("Failed to connect to {}", arg("--rpc"));
+        std::process::exit(1);
+    }
+    if std::env::var("GGML_RPC_STATS").is_ok() {
+        eprintln!("[link] connected over TCP");
     }
     let port: u16 = arg("--port").parse().expect("--port");
     std::thread::sleep(Duration::from_millis(ms("FAKE_SILENT_MS", 0)));
@@ -122,6 +131,10 @@ fn main() {
         ("stop_pressed_while_loading_ends_the_load", stop_pressed_while_loading_ends_the_load),
         ("after_a_crash_it_starts_again_until_three_crashes_in_ten_minutes", after_a_crash_it_starts_again_until_three_crashes_in_ten_minutes),
         ("a_crash_while_a_reply_runs_is_left_to_that_reply", a_crash_while_a_reply_runs_is_left_to_that_reply),
+        ("a_model_too_big_is_split_over_lent_cards", a_model_too_big_is_split_over_lent_cards),
+        ("a_split_that_fails_loads_here_instead", a_split_that_fails_loads_here_instead),
+        ("a_card_taken_back_means_a_load_without_it", a_card_taken_back_means_a_load_without_it),
+        ("stop_pressed_while_cards_are_asked_for_ends_the_load", stop_pressed_while_cards_are_asked_for_ends_the_load),
     ];
     let picked: Vec<_> = tests.iter().filter(|(n, _)| filter.is_empty() || filter.iter().any(|f| n.contains(f.as_str()))).collect();
     // Each test runs on its own thread at once, as libtest would; each has its own home, port and engine.
@@ -302,4 +315,107 @@ fn a_crash_while_a_reply_runs_is_left_to_that_reply() {
     wait_until("the crash is counted", || e.report().crashes >= 1);
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(starts(&h), 1);
+}
+
+/// Other devices' cards, made up: what `open` gives each time it is asked, in turn.
+struct Cards {
+    lend: Mutex<Vec<Vec<String>>>,
+    slow: Duration,
+    seen: Mutex<Vec<String>>,
+    dir: PathBuf,
+}
+impl lightsmith_brain::engine::server::Spread for Cards {
+    fn wants(&self, _: f64) -> bool {
+        true
+    }
+    fn open(&self, _: &Path) -> Vec<String> {
+        std::thread::sleep(self.slow);
+        self.seen.lock().unwrap().push("open".into());
+        let mut l = self.lend.lock().unwrap();
+        if l.is_empty() { vec![] } else { l.remove(0) }
+    }
+    fn margins(&self) -> Vec<u64> {
+        vec![3000, 0]
+    }
+    fn live(&self) -> bool {
+        false
+    }
+    fn env(&self) -> Env {
+        [("GGML_RPC_STATS".to_string(), "10".to_string())].into()
+    }
+    fn link_log(&self) -> lightsmith_brain::mesh_log::LinkLog {
+        lightsmith_brain::mesh_log::LinkLog::new(&json!({ "timeZone": "UTC" }), &self.dir, "borrowed card", Box::new(|_| {}))
+    }
+    fn failed(&self, route: bool) {
+        self.seen.lock().unwrap().push(format!("failed {route}"));
+    }
+    fn close(&self) {}
+    fn log(&self, _: &str) {}
+}
+
+fn cards(h: &Home, e: &Engine, lend: &[&[&str]], slow: u64) -> Arc<Cards> {
+    let c = Arc::new(Cards { lend: Mutex::new(lend.iter().map(|l| l.iter().map(|a| a.to_string()).collect()).collect()), slow: Duration::from_millis(slow), seen: Mutex::default(), dir: h.root.clone() });
+    e.set_spread(c.clone());
+    c
+}
+
+fn after<'a>(args: &'a [String], f: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).map(String::as_str)
+}
+
+fn a_model_too_big_is_split_over_lent_cards() {
+    let mut h = home("split", 300);
+    h.cfg["llamacpp"]["fit"] = json!(true);
+    let e = engine(&h, &[]);
+    cards(&h, &e, &[&["192.168.1.9:50052", "100.64.0.3:50052"]], 0);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    let r = e.report();
+    assert_eq!(after(&r.args, "--rpc"), Some("192.168.1.9:50052,100.64.0.3:50052"));
+    assert_eq!((after(&r.args, "--fit-target"), after(&r.args, "-ub")), (Some("3000,2048,2048"), Some("512")), "{:?}", r.args);
+    assert!(e.spread_now());
+    wait_until("the link log has the engine's words", || std::fs::read_to_string(h.root.join("bob-net-link.log")).is_ok_and(|t| t.contains("borrowed card [link] connected over TCP")));
+    e.stop();
+    assert!(!e.spread_now());
+    // On the processor alone nobody is asked.
+    let c = cards(&h, &e, &[&["192.168.1.9:50052"]], 0);
+    e.start(&h.cfg, "tiny", &Opts { cpu: true, ..Opts::default() }).unwrap();
+    assert!(c.seen.lock().unwrap().is_empty() && after(&e.report().args, "--rpc").is_none());
+    e.stop();
+}
+
+fn a_split_that_fails_loads_here_instead() {
+    let h = home("splitfail", 300);
+    let e = engine(&h, &[("FAKE_NO_RPC", "1")]);
+    let c = cards(&h, &e, &[&["192.168.1.9:50052"], &["192.168.1.9:50052"]], 0);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    assert_eq!(*c.seen.lock().unwrap(), ["open", "failed true"], "asked once, then loaded here");
+    assert!(after(&e.report().args, "--rpc").is_none() && !e.spread_now());
+    e.stop();
+}
+
+fn a_card_taken_back_means_a_load_without_it() {
+    let h = home("back", 300);
+    let e = engine(&h, &[]);
+    cards(&h, &e, &[&["192.168.1.9:50052", "192.168.1.8:50052"], &["192.168.1.8:50052"]], 0);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    e.card_taken_back();
+    assert_eq!(after(&e.report().args, "--rpc"), Some("192.168.1.8:50052"));
+    assert_eq!((e.report().state.as_str(), starts(&h)), ("ready", 2));
+    e.stop();
+    e.card_taken_back();
+    assert_eq!(starts(&h), 2, "nothing is loaded, so nothing loads again");
+}
+
+fn stop_pressed_while_cards_are_asked_for_ends_the_load() {
+    let h = home("splitstop", 300);
+    let e = engine(&h, &[]);
+    cards(&h, &e, &[&["192.168.1.9:50052"]], 5000);
+    let (e2, cfg) = (e.clone(), h.cfg.clone());
+    let began = Instant::now();
+    let t = std::thread::spawn(move || e2.start(&cfg, "tiny", &Opts::default()));
+    wait_until("the devices are being asked", || e.report().state == "loading");
+    assert!(e.stop_load());
+    assert_eq!(t.join().unwrap().unwrap_err(), "Stopped.");
+    assert!(began.elapsed() < Duration::from_secs(4) && starts(&h) == 0);
+    assert_eq!(e.report().state, "stopped");
 }

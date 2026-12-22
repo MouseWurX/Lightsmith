@@ -641,7 +641,12 @@ pub fn made_list(b: &Brain, cfg: &Value, kind: &str, q: &str, limit: f64) -> Res
                 v.insert("sound".into(), sound.clone());
             }
         }
-        if !kind.is_empty() && v["kind"] != kind {
+        // 3D models made in Blender: by smooth blend or as a mesh (agent/blender.rs).
+        let way = crate::agent::blender::way_of(cfg, Path::new(&p));
+        if let Some(w) = way {
+            v.insert("way".into(), json!(w));
+        }
+        if if kind == "blend" || kind == "mesh" { way != Some(kind) } else { !kind.is_empty() && v["kind"] != kind } {
             continue;
         }
         out.push(Value::Object(v));
@@ -678,7 +683,7 @@ pub fn get_made(b: &Brain, c: &Call) -> Reply {
 // ---------------------------------------------------------------- Bob's home folder (home.js)
 
 /// home.js folderBytes: the bytes under a folder, links skipped, at most `budget` entries looked at.
-fn folder_bytes(dir: &Path, budget: usize) -> (u64, bool) {
+pub(crate) fn folder_bytes(dir: &Path, budget: usize) -> (u64, bool) {
     fn walk(d: &Path, budget: usize, seen: &mut usize, bytes: &mut u64, partial: &mut bool) {
         let Ok(rd) = std::fs::read_dir(d) else { return };
         let mut ents: Vec<std::fs::DirEntry> = rd.filter_map(|e| e.ok()).collect();

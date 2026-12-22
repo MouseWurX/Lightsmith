@@ -61,6 +61,11 @@ fn s(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
+/// sessions.js gamingBrainWanted: a plugin asked for the Gaming brain even with Single model on.
+pub(crate) fn gaming_brain_wanted(cfg: &Value) -> bool {
+    cfg["gamingBrainFor"].as_object().is_some_and(|o| o.values().any(|v| *v == Value::Bool(true)))
+}
+
 /// sessionBrains(cfg): which brain each session job runs on.
 pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     let m = &cfg["models"];
@@ -81,8 +86,9 @@ pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     out.insert("office".into(), or(&sb["office"], &or(&m["ledger"], &m["bob"])));
     out.insert("deep".into(), or(&sb["deep"], &or(&m["reviewer"], &m["bob"])));
     if is_true(&cfg["oneBrain"]) && truthy(&m["bob"]) {
-        for k in ["small", "gaming"] {
-            out.insert(k.into(), json!(""));
+        out.insert("small".into(), json!(""));
+        if !gaming_brain_wanted(cfg) {
+            out.insert("gaming".into(), json!(""));
         }
         for k in ["coding", "office", "deep"] {
             out.insert(k.into(), m["bob"].clone());
@@ -91,7 +97,7 @@ pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     out
 }
 
-pub const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144];
+pub const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 
 fn session_ctx(cfg: &Value, id: &str, hat: &str) -> Option<i64> {
     if let Some(v) = cfg["sessionCtx"][id].as_i64().filter(|v| CTX_CHOICES.contains(v)) {
@@ -477,6 +483,17 @@ pub fn status(b: &Brain, _c: &Call) -> Reply {
     o.insert("cloud".into(), json!(cloud_on(b, &cfg)));
     o.insert("rented".into(), json!(rented(&cfg)));
     o.insert("version".into(), json!(VERSION));
+    // Another Mesh device using this computer's card, and the devices whose cards the running model uses.
+    if let Some(c) = b.cards.get() {
+        let v = c.lender.view();
+        if v["lending"] == true {
+            o.insert("lendingTo".into(), json!(v["to"].as_str().filter(|t| !t.is_empty()).unwrap_or("another device")));
+        }
+        let from = c.borrower.names();
+        if !from.is_empty() && b.agent.get().is_some_and(|d| d.link().spread_now()) {
+            o.insert("borrowingFrom".into(), json!(from));
+        }
+    }
     Reply::ok(Value::Object(o))
 }
 

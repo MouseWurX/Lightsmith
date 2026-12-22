@@ -44,6 +44,12 @@ pub(super) fn system_open(b: &Brain, file: &Path, reveal: bool) -> bool {
     }
 }
 
+/// Shows a file this app just wrote in its folder: in the window's own way, else the system's.
+pub fn reveal(b: &Brain, file: &str) -> bool {
+    let p = Path::new(file);
+    b.outside.window(&json!({ "do": "reveal", "path": file })) || system_open(b, p, true)
+}
+
 /// files.js openFile: open with the file's own app, or show it in its folder.
 pub fn open_file(b: &Brain, cfg: &Value, p: &str, reveal: bool) -> Result<std::path::PathBuf, String> {
     let file = openable(b, cfg, p)?;

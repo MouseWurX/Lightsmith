@@ -139,6 +139,34 @@ pub fn prepare(opts: &mut crate::Options, bridge: &Bridge) -> Result<(), String>
     Ok(())
 }
 
+/// bob-core --wake: opens Lightsmith, minimized, when a schedule is due and it isn't open. Says what it did. It asks
+/// nothing, moves nothing and changes no file.
+pub fn wake() -> String {
+    let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return "Lightsmith's folder wasn't found.".into() };
+    let m = Machine::this_computer();
+    let Found::Here { agent_dir, config, .. } = home_find::find_home(&exe_dir, &m, &Disk::real()) else { return "Lightsmith isn't set up yet.".into() };
+    let port = home_find::port_of(std::fs::read_to_string(&config).ok().as_deref());
+    if std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)).is_ok() {
+        return "Lightsmith is open; nothing to do.".into();
+    }
+    let env = |k: &str| match k {
+        "BOB_AGENT_DIR" => Some(agent_dir.to_string_lossy().into_owned()),
+        "BOB_CONFIG" => Some(config.to_string_lossy().into_owned()),
+        "BOB_APP_DIR" => Some(exe_dir.to_string_lossy().into_owned()),
+        _ => std::env::var(k).ok(),
+    };
+    let Ok(home) = lightsmith_brain::Home::from_env(&env) else { return "Lightsmith's home folder couldn't be read.".into() };
+    let cfg = lightsmith_brain::config::load(&home, &m);
+    if !lightsmith_brain::wake_task::due(&cfg, &m, lightsmith_brain::js::now_ms()) {
+        return "Nothing is due.".into();
+    }
+    let app = exe_dir.join(format!("lightsmith{}", std::env::consts::EXE_SUFFIX));
+    match std::process::Command::new(&app).args(["--minimized", "--port", &port.to_string()]).current_dir(&exe_dir).spawn() {
+        Ok(_) => "Opened Lightsmith for a due schedule.".into(),
+        Err(e) => format!("Lightsmith couldn't be opened ({e})."),
+    }
+}
+
 fn write_home(file: &Path, home: &Map<String, Value>) -> std::io::Result<()> {
     if let Some(d) = file.parent() {
         std::fs::create_dir_all(d)?;

@@ -389,7 +389,7 @@
       "line": "Ctx now keeps 128K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\", and Long memory is on for it. It applies the next time it loads."
     },
     "files": {
-      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 131072,\n    \"own-plain\": 262144\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true,\n  \"brainCtxStretch\": true\n}"
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 131072,\n    \"own-plain\": 524288\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true,\n  \"brainCtxStretch\": true\n}"
     }
   },
   "POST /api/lab/context/use {\"brain\":\"own-ctx\"}": {
@@ -413,22 +413,24 @@
   "POST /api/lab/context/use {\"brain\":\"own-plain\",\"ctx\":\"600000\"}": {
     "status": 200,
     "body": {
-      "ctx": 262144,
-      "label": "256K",
-      "line": "Plain now keeps 256K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+      "ctx": 524288,
+      "label": "512K",
+      "line": "Plain now keeps 512K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
     },
     "files": {
-      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 32768,\n    \"own-plain\": 262144\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true\n}"
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 32768,\n    \"own-plain\": 524288\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true\n}"
     }
   },
   "POST /api/lab/context/use {\"brain\":\"own-plain\"}": {
     "status": 200,
     "body": {
-      "ctx": 262144,
-      "label": "256K",
-      "line": "Plain now keeps 256K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+      "ctx": 1048576,
+      "label": "1M",
+      "line": "Plain now keeps 1M in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
     },
-    "files": {}
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 131072,\n    \"own-plain\": 1048576\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true,\n  \"brainCtxStretch\": true\n}"
+    }
   },
   "POST /api/lab/context/use {\"brain\":\"own-wide\"}": {
     "status": 400,

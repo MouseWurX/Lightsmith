@@ -288,6 +288,8 @@ impl ToolsPage {
     pub fn set_mcp(&mut self, cx: &Ctx, id: &str, on: bool) { self.act(cx, &format!("mcp:{id}"), "/api/hands/mcp", json!({ "id": id, "on": on })); }
     pub fn check_mcp(&mut self, cx: &Ctx, id: &str) { self.act(cx, &format!("mcp-check:{id}"), "/api/hands/mcp", json!({ "id": id, "check": true })); }
     pub fn remove_mcp(&mut self, cx: &Ctx, id: &str) { self.act(cx, &format!("mcp-remove:{id}"), "/api/hands/mcp", json!({ "id": id, "remove": true })); }
+    pub fn install_blender(&mut self, cx: &Ctx) { self.act(cx, "blender-link", "/api/hands/mcp", json!({ "blenderLink": true })); }
+    pub fn set_way3d(&mut self, cx: &Ctx, way: &str) { self.act(cx, "way3d", "/api/hands/mcp", json!({ "way3d": way })); }
     pub fn use_preset(&mut self, id: &str) {
         let p = &self.view["mcp"]["presets"][id];
         if p.is_null() {
@@ -831,6 +833,25 @@ impl ToolsPage {
                     });
                 }
             }
+        });
+        heading(ui, "3D in Blender");
+        let busy = self.calls.busy("act:blender-link");
+        let mesh = m["way3d"] == "mesh";
+        card(ui, |ui| {
+            row(ui, "Modelling method", &["Smooth blend builds from simple shapes that melt together: best for animals, faces and anything rounded. Mesh gives crisp edges and lighter files.".to_string()], |ui| {
+                for (id, name, on) in [("mesh", "Mesh", mesh), ("blend", "Smooth blend", !mesh)] {
+                    if button(ui, if on { Kind::Primary } else { Kind::Ghost }, None, name).clicked() && !on {
+                        self.set_way3d(cx, id);
+                    }
+                }
+            });
+            row(ui, "Blender add-on", &["Connects Blender to Lightsmith on this computer. It has no online features. Install it once, then open Blender.".to_string()], |ui| {
+                ui.add_enabled_ui(!busy, |ui| {
+                    if button(ui, Kind::Secondary, None, if busy { "Installing" } else { "Install Blender add-on" }).clicked() {
+                        self.install_blender(cx);
+                    }
+                });
+            });
         });
         heading(ui, "Add an MCP server");
         let presets: Vec<(String, String)> = m["presets"].as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), text(v, "name").to_string())).collect()).unwrap_or_default();

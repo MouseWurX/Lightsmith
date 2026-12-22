@@ -8,7 +8,9 @@ use crate::config::Machine;
 use crate::js::{self, get, truthy};
 use crate::lab::lab_models_dir;
 use crate::lab_gguf::{brain_facts, read_gguf, Gguf};
+use crate::lab_experts::{self, Expert};
 use crate::lab_jobs::{body, cannot_read, slug_of};
+use crate::lab_merge;
 use crate::lab_plans::{basename, brain_by_id, tpl, Facts, Tools};
 use crate::lab_view::inspect;
 use crate::{Brain, Call, Reply};
@@ -17,7 +19,6 @@ use std::path::{Path, PathBuf};
 
 /// lab-playground.js PLAY_MAX_GB: full-size files up to this are made here.
 pub(crate) const PLAY_MAX_GB: f64 = 9.0;
-const MIX_IDS: [&str; 3] = ["even", "slerp", "ties"];
 const LAYER_CHOICES: [&str; 3] = ["strongest", "middle", "all"];
 /// GGUF's array type.
 const ARRAY: u32 = 9;
@@ -94,14 +95,22 @@ fn read(file: &str) -> Result<Gguf, String> {
 }
 
 /// lab-merge.js planMix: problems, notes and the new file's bytes (the first brain's size).
-fn plan_mix(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>) -> (Vec<String>, Vec<String>, f64) {
+fn plan_mix(a: &str, b: &str, parent: &str, how: &str, form: &Value) -> (Vec<String>, Vec<String>, f64) {
     let (mut problems, mut notes) = (vec![], vec![]);
-    if how == "ties" && parent.is_empty() {
-        problems.push("Keep what each changed needs the parent brain both came from. Pick it, or choose another way to mix.".to_string());
+    let wants = lab_merge::needs_parent(how);
+    if wants && parent.is_empty() {
+        problems.push(format!("{} needs the parent brain both came from. Pick it, or choose another way to mix.", lab_merge::mix_label(how)));
+    }
+    let given = |k: &str| get(form, k).filter(|v| !v.is_null() && **v != json!("")).map(|v| js::number(Some(v)));
+    if wants && given("density").is_some_and(|d| !(d > 0.0 && d <= 100.0)) {
+        problems.push("Keep between 1% and 100% of the changes.".into());
+    }
+    if wants && given("strength").is_some_and(|s| !(s > 0.0 && s <= 300.0)) {
+        problems.push("Strength goes from 1% to 300%.".into());
     }
     let ga = read(a).map_err(|e| problems.push(format!("The first brain: {e}"))).ok();
     let gb = read(b).map_err(|e| problems.push(format!("The second brain: {e}"))).ok();
-    let gp = if how == "ties" && !parent.is_empty() { read(parent).map_err(|e| problems.push(format!("The parent brain: {e}"))).ok() } else { None };
+    let gp = if wants && !parent.is_empty() { read(parent).map_err(|e| problems.push(format!("The parent brain: {e}"))).ok() } else { None };
     if let (Some(x), Some(y)) = (&ga, &gb) {
         let why = can_mix(x, y, "the first brain", "the second brain");
         if !why.is_empty() {
@@ -115,7 +124,7 @@ fn plan_mix(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>) -> 
         }
     }
     let bytes = ga.as_ref().map(|g| g.size as f64).unwrap_or(0.0);
-    let l = js::number(lean);
+    let l = js::number(get(form, "lean"));
     if ga.is_some() && how == "even" && (if l.is_nan() { 0.0 } else { l }).abs() >= 100.0 {
         notes.push("A lean all the way to one side is that brain, unchanged.".to_string());
     }
@@ -290,6 +299,10 @@ pub(crate) struct HomePlan {
     pub refusals: Option<Refusals>,
     /// How many layers a stack has (0 for anything else).
     pub layers: usize,
+    /// The models that become experts, in order (empty for anything else).
+    pub experts: Vec<Expert>,
+    /// Their licences, each once.
+    pub licences: Vec<String>,
 }
 
 /// POST /api/lab/home/plan: planHome. Never writes anything but the Lab's models folder (made to read its free space).
@@ -303,7 +316,7 @@ pub fn home_plan(b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "diskGB": js::num(p.disk_gb), "layers": p.layers }))
 }
 
-/// planHome for `kind` (mix, stack or refusals) and the page's form. Err is what Node throws (a TypeError).
+/// planHome for `kind` (mix, stack, experts or refusals) and the page's form. Err is what Node throws (a TypeError).
 pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<HomePlan, Reply> {
     let cfg = b.cfg();
     let m = &b.machine;
@@ -328,6 +341,7 @@ pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<H
     let tools = Tools::of(&cfg, m);
     let mut bytes = 0.0;
     let mut layers = 0usize;
+    let (mut experts, mut licences): (Vec<Expert>, Vec<String>) = (vec![], vec![]);
     let (mut a, mut bb, mut parent, mut refusals) = (None, None, None, None);
     let push = |problems: &mut Vec<String>, h: &HomeBrain| {
         if !h.problem.is_empty() {
@@ -345,14 +359,14 @@ pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<H
                     problems.push("Pick two different brains to mix.".into());
                 }
             }
-            let how = get(&form, "how").and_then(Value::as_str).filter(|h| MIX_IDS.contains(h)).unwrap_or("slerp").to_string();
-            if how == "ties" {
+            let how = get(&form, "how").and_then(Value::as_str).filter(|h| lab_merge::is_mix(h)).unwrap_or("slerp").to_string();
+            if lab_merge::needs_parent(&how) {
                 let h = home_brain(&cfg, m, get(&form, "parent"), "the parent brain")?;
                 push(&mut problems, &h);
                 parent = Some(h);
             }
             if problems.is_empty() {
-                let (pr, no, by) = plan_mix(&gguf_of(&x), &gguf_of(&y), parent.as_ref().map(gguf_of).unwrap_or_default().as_str(), &how, get(&form, "lean"));
+                let (pr, no, by) = plan_mix(&gguf_of(&x), &gguf_of(&y), parent.as_ref().map(gguf_of).unwrap_or_default().as_str(), &how, &form);
                 problems.extend(pr);
                 notes.extend(no);
                 bytes = by;
@@ -378,6 +392,35 @@ pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<H
                 bytes = by;
             }
             a = Some(x);
+        }
+        "experts" => {
+            // Running files are fine here: the experts' tables are copied as they are, so only the disk limits the size.
+            let rows = get(&form, "experts").and_then(Value::as_array).cloned().unwrap_or_default();
+            let rows: Vec<Value> = rows.into_iter().filter(|x| truthy(get(x, "id"))).collect();
+            for x in &rows {
+                let id = js::string(get(x, "id"));
+                let Some(m) = brain_by_id(&cfg, m, Some(&json!(id))) else {
+                    problems.push(format!("There's no model called {} here any more. Pick it again.", js::slice(&id, 60)));
+                    continue;
+                };
+                let l = js::string_or_empty(m.get("license"));
+                if !l.is_empty() && !licences.contains(&l) {
+                    licences.push(l);
+                }
+                experts.push(Expert { name: tpl(m.get("name")), gguf: js::string(m.get("gguf")), words: js::slice(&js::string_or_empty(get(x, "words")), 400) });
+                if a.is_none() {
+                    a = Some(HomeBrain { brain: Some(m), facts: None, problem: String::new() });
+                }
+            }
+            if experts.len() == rows.len() {
+                let (pr, no, by) = lab_experts::plan(&experts, used_of(&form));
+                problems.extend(pr);
+                notes.extend(no);
+                bytes = by;
+            }
+            if licences.len() > 1 {
+                notes.push(format!("The new model carries every licence: {}. The strictest one applies.", licences.join(", ")));
+            }
         }
         "refusals" => {
             let x = home_brain(&cfg, m, get(&form, "from"), "a brain")?;
@@ -412,7 +455,15 @@ pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<H
             seen.push(p);
         }
     }
-    Ok(HomePlan { name, slug, dir, out, a, b: bb, parent, problems: seen, notes, disk_gb, refusals, layers })
+    Ok(HomePlan { name, slug, dir, out, a, b: bb, parent, problems: seen, notes, disk_gb, refusals, layers, experts, licences })
+}
+
+/// How many experts work on each word (2 unless the form says).
+pub(crate) fn used_of(form: &Value) -> f64 {
+    match get(form, "used").filter(|v| !v.is_null()) {
+        Some(v) => js::number(Some(v)),
+        None => 2.0,
+    }
 }
 
 /// The mix's licence notes and its reminder to test, after planMix's own notes.

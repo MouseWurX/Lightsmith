@@ -19,8 +19,6 @@ pub fn get_memory_text(b: &Brain, c: &Call) -> Reply {
         Ok(t) => t.unwrap_or_default(),
         Err(_) => return Reply::err(401, LOCKED),
     };
-    // vault.js vaultOn: cfg.profileNow (a person's profile open) is Node's memory, and Rust answers only without
-    // profiles, so it is the owner's lock that counts.
-    let locked = js::is_true(js::at(&cfg, &["lock", "encrypt"])) && js::is_true(js::at(&cfg, &["lock", "enabled"]));
+    let locked = crate::vault::vault_on(&cfg);
     Reply::ok(json!({ "text": text, "locked": locked }))
 }

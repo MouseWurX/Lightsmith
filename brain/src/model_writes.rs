@@ -3,7 +3,7 @@
 //
 // A cut-over group: Node holds its download list and settings in memory. The list and the downloads themselves are
 // the shop's (shop.rs): inn/bob/downloads.json read once as Node holds it once started, then changed as ModelShop
-// changes it. A pick that needs Maestro running or Chatterbox set up answers 501 before anything is saved. Picking a
+// changes it. Picking a
 // brain or model for a job saves settings.json through config::Settings.
 
 use crate::config::{self, Machine, Settings};
@@ -36,10 +36,7 @@ pub fn downloads(b: &Brain, c: &Call) -> Reply {
     let shop = b.shop();
     match c.path.as_str() {
         "/api/models/pause" => Reply::ok(json!({ "ok": shop.pause(&id) })),
-        "/api/models/resume" => match shop.resume(&id) {
-            Ok(ok) => Reply::ok(json!({ "ok": ok })),
-            Err(why) => Reply::err(501, &format!("not ported yet: {why}")),
-        },
+        "/api/models/resume" => Reply::ok(json!({ "ok": shop.resume(&id) })),
         "/api/models/cancel" => Reply::ok(json!({ "cancelled": shop.cancel(if truthy(get(&bd, "id")) { Some(id.as_str()) } else { None }) })),
         "/api/models/move" => {
             let before = if truthy(get(&bd, "before")) { Some(js::string(get(&bd, "before"))) } else { None };
@@ -57,11 +54,7 @@ pub fn scan(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
     }
-    let cfg = b.cfg();
-    let files = models::scan(&cfg);
-    let n = files.len();
-    let found = json!({ "at": js::iso_time(js::now_ms()), "files": files });
-    let _ = std::fs::write(Path::new(&js::string(get(&cfg, "dataDir"))).join("model-scan.json"), crate::saving::spaced(&found, 1));
+    let n = models::rescan(&b.cfg())["files"].as_array().map_or(0, Vec::len);
     Reply::ok(json!({ "found": n }))
 }
 
@@ -77,17 +70,13 @@ pub fn download(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, "Nothing to download.");
     }
     let shop = b.shop();
-    // What this port can't download yet answers 501 before the plan is kept.
-    if let Some(why) = shop.refused(&ids) {
-        return Reply::err(501, &format!("not ported yet: {why}"));
-    }
     // 1.5.91: { modelId: [slot ids] }, filled when each is in. typeof null is 'object' too, and plans nothing.
     if let Some(eq) = get(&bd, "equip").filter(|v| v.is_object() || v.is_array()) {
         shop.plan_equip(eq);
     }
     let started = match shop.download(&ids) {
         Ok(v) => v,
-        Err((status, why)) => return Reply::err(status, &why),
+        Err(why) => return Reply::err(409, &why),
     };
     // 1.5.38: pressed from the chat's "Download it" button: that message waits in Tasks and runs once it's done.
     if let Some(Value::String(job)) = get(&bd, "thenJob") {

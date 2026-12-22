@@ -11,6 +11,7 @@
 #[path = "../../../brain/src/model_safety.rs"]
 #[allow(dead_code)]
 pub mod safety;
+pub mod refusal;
 pub mod state;
 
 use lightsmith_shell::{Ctx, Page, Reply};
@@ -22,7 +23,7 @@ use state::{Catalog, Cloud, Download, Fit, Hardware, Have, Role};
 const PAGE: &str = "models";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab { Here, Catalog, Roles, Cloud }
+pub enum Tab { Here, Catalog, Roles, Programs, Cloud }
 
 /// A model file picked to add, after the brain looked inside it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -52,6 +53,8 @@ pub struct ModelsPage {
     pub query: String,
     pub category: String,
     pub adding: Option<Adding>,
+    /// Answer without refusing, for the chat model (GET /api/refusal).
+    pub refusal: refusal::Refusal,
     /// Ids with a call in flight (download, role, use, remove), so their buttons wait.
     pub busy: Vec<String>,
     loading: usize,
@@ -64,7 +67,7 @@ impl Default for ModelsPage {
 
 impl ModelsPage {
     pub fn new() -> Self {
-        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, cloud: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, busy: Vec::new(), loading: 0, loaded_once: false }
+        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, cloud: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, refusal: Default::default(), busy: Vec::new(), loading: 0, loaded_once: false }
     }
 
     /// A page filled from answers already in hand (pictures and tests): it reads nothing from the brain on open.
@@ -84,7 +87,10 @@ impl ModelsPage {
             self.loading += 1;
             cx.spawn(PAGE, tag, move |b| b.get(route));
         }
+        self.load_refusal(cx);
     }
+
+    fn load_refusal(&mut self, cx: &mut Ctx) { cx.spawn(PAGE, "refusal", |b| b.get("/api/refusal")); }
 
     fn post(&mut self, cx: &mut Ctx, tag: String, (route, body): state::Call) {
         cx.spawn(PAGE, tag, move |b| b.post(route, &body));
@@ -98,6 +104,7 @@ impl ModelsPage {
             "settings" => self.settings_raw = v,
             "hardware" => self.hw = Some(Hardware::read(&v)),
             "cloud" => self.cloud = Some(Cloud::read(&v)),
+            "refusal" => self.refusal.read(v),
             _ => {}
         }
         if !self.roles_raw.is_null() && !self.settings_raw.is_null() { self.sets = Some(state::read_sets(&self.settings_raw, &self.roles_raw)); }
@@ -223,6 +230,19 @@ impl ModelsPage {
             heading(ui, "Downloading");
             Self::download_rows(ui, &open, act);
         }
+        heading(ui, "Models from other apps");
+        let searching = self.busy.iter().any(|b| b == "drives");
+        let scanning = self.busy.iter().any(|b| b == "scan");
+        Self::card(ui, |ui| {
+            let mut lines = vec!["Searches every drive for model files you already have and links them into the models folder. Nothing is copied, moved or deleted.".to_string()];
+            if !c.drives.is_empty() { lines.push(c.drives.clone()); }
+            Self::row(ui, "Find on my drives", None, &lines, |ui| {
+                if searching { side_badge(ui, Status::Busy, "Searching"); return; }
+                if button(ui, Kind::Secondary, None, "Find on my drives").clicked() { *act = Some(("drives".into(), String::new())); }
+                if scanning { side_badge(ui, Status::Busy, "Scanning"); return; }
+                if button(ui, Kind::Ghost, None, "Rescan folders").clicked() { *act = Some(("scan".into(), String::new())); }
+            });
+        });
         heading(ui, "Installed");
         let here = c.here();
         let default = c.active.iter().find(|(r, _)| r == "bob").map(|x| x.1.clone()).unwrap_or_default();
@@ -255,6 +275,11 @@ impl ModelsPage {
                 });
             }
         });
+        if self.refusal.view.is_object() {
+            heading(ui, "Default model behavior");
+            let r = &mut self.refusal;
+            Self::card(ui, |ui| r.show(ui, act));
+        }
         if !c.found.is_empty() {
             heading(ui, "Other model files found");
             ui.label(egui::RichText::new("Files in model folders on this computer that are in no list yet. Add a GGUF file to use it for chat.").size(SMALL).color(t.muted));
@@ -288,6 +313,7 @@ impl ModelsPage {
             ui.add_space(SPACE[1]);
             search(ui, &mut self.query, "Search models");
         });
+        ui.label(egui::RichText::new("Already on another of your devices? Copy it from there: Settings, Mesh, Files between devices.").size(SMALL).color(t.muted));
         ui.add_space(SPACE[2]);
         let list = c.browse(&self.category, &self.query, &hw);
         let mut foot = format!("{} models", list.len());
@@ -307,6 +333,7 @@ impl ModelsPage {
                 if m.recommended { fl = if fl.is_empty() { "Recommended".into() } else { format!("Recommended · {fl}") }; }
                 lines.push(fl);
                 if let Some(w) = &m.sign_in { lines.push(w.clone()); }
+                if !m.not_yet.is_empty() { lines.push(format!("Not available yet. {}", m.not_yet)); }
                 let tag = Some(Self::fit_badge(f));
                 let busy = self.busy.contains(&m.id);
                 let dl = c.download(&m.id);
@@ -314,7 +341,7 @@ impl ModelsPage {
                     if busy { side_badge(ui, Status::Busy, "Starting"); return; }
                     if let Some(d) = dl { side_badge(ui, Status::Busy, if d.state == "downloading" { "Downloading" } else { "In downloads" }); return; }
                     let label = if m.have == Have::Partial { "Finish download".to_string() } else { format!("Download {}", state::gb(m.size_gb)) };
-                    let can = m.can_download && m.sign_in.is_none();
+                    let can = m.can_download && m.sign_in.is_none() && m.not_yet.is_empty();
                     ui.add_enabled_ui(can, |ui| {
                         if button(ui, if f == Fit::TooLarge { Kind::Secondary } else { Kind::Primary }, Some("download"), label.trim()).clicked() { *act = Some(("download".into(), m.id.clone())); }
                     });
@@ -358,6 +385,37 @@ impl ModelsPage {
                 }
             });
         }
+    }
+
+    /// The programs models run on: install, update, go back, remove.
+    fn programs_tab(&mut self, ui: &mut egui::Ui, act: &mut Option<(String, String)>) {
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let Some(c) = &self.cat else { return };
+        ui.add_space(SPACE[2]);
+        ui.label(egui::RichText::new("The programs your models run on. A model's program is installed with it, so you only need this page to add, update or remove one yourself.").size(BODY).color(t.muted));
+        ui.add_space(SPACE[2]);
+        Self::card(ui, |ui| {
+            for (i, p) in c.programs.iter().enumerate() {
+                if i > 0 { divider(ui); }
+                let tag = if !p.missing.is_empty() { Some((Status::Warn, "Update incomplete")) } else if p.installed { Some((Status::Ok, "Installed")) } else if p.unavailable.is_some() { Some((Status::Off, "Not available")) } else { None };
+                let key = format!("program:{}", p.id);
+                let busy = self.busy.contains(&key);
+                let dl = c.program_download(&p.id);
+                let mut lines = p.lines();
+                if let Some(d) = dl { lines.push(d.words()); }
+                Self::row(ui, &p.name, tag, &lines, |ui| {
+                    if busy { side_badge(ui, Status::Busy, "Working"); return; }
+                    if let Some(d) = dl { Self::download_buttons(ui, d, act); return; }
+                    if p.unavailable.is_some() { return; }
+                    let mut b = |ui: &mut egui::Ui, kind, label: &str, what: &str| if button(ui, kind, None, label).clicked() { *act = Some((format!("program-{what}"), p.id.clone())); };
+                    if !p.missing.is_empty() { b(ui, Kind::Primary, "Finish update", "finish"); }
+                    if !p.installed { b(ui, Kind::Primary, "Install", "install"); return; }
+                    if p.can_swap && p.missing.is_empty() { b(ui, Kind::Secondary, "Get newest", "update"); }
+                    if p.can_swap && !p.previous.is_empty() { b(ui, Kind::Ghost, "Go back", "back"); }
+                    if p.own { b(ui, Kind::Ghost, "Remove", "uninstall"); }
+                });
+            }
+        });
     }
 
     /// Cloud brains: off until the switch in Settings is on; each row says where the chat goes and whether the model
@@ -424,16 +482,29 @@ impl ModelsPage {
             "tab-here" => self.tab = Tab::Here,
             "tab-catalog" => self.tab = Tab::Catalog,
             "tab-roles" => self.tab = Tab::Roles,
+            "tab-programs" => self.tab = Tab::Programs,
+            "drives" => { self.busy.push("drives".into()); self.post(cx, "drives".into(), ("/api/models/find-on-drives", json!({}))); }
+            "scan" => { self.busy.push("scan".into()); self.post(cx, "scan".into(), ("/api/models/scan", json!({}))); }
             "tab-cloud" => self.tab = Tab::Cloud,
             "cloud-use" => { self.busy.push(arg.clone()); self.post(cx, format!("cloud-use:{arg}"), state::cloud_use_call(&arg)); }
             "pick" => self.pick_file(cx),
             "inspect" => { if let Some(why) = state::file_refused(&arg) { self.note = Some((Status::Bad, why)); } else { self.inspect(&arg, cx); } }
+            "rf" => match refusal::call(&arg) {
+                Some(c) => { self.refusal.busy = true; self.refusal.note = None; self.post(cx, format!("rf:{arg}"), c); }
+                None => self.refusal.open = false,
+            },
             "add-cancel" => self.adding = None,
             "add" => if let Some(a) = self.adding.as_mut() { a.busy = true; let c = state::add_call(&a.file, &a.name); self.post(cx, "add".into(), c); },
             "download" => { self.busy.push(arg.clone()); let c = state::download_call(&arg, &self.raw); self.post(cx, format!("download:{arg}"), c); }
             "use" => { self.busy.push(arg.clone()); self.post(cx, format!("use:{arg}"), state::use_call(&arg)); }
             "remove-own" => { self.busy.push(arg.clone()); self.post(cx, format!("remove-own:{arg}"), state::remove_own_call(&arg)); }
             "reveal" => { let p = std::path::Path::new(&arg); let _ = open::that_detached(p.parent().unwrap_or(p)); }
+            w if w.starts_with("program-") => {
+                let what = &w["program-".len()..];
+                let Some(c) = state::program_call(what, &arg) else { return };
+                self.busy.push(format!("program:{arg}"));
+                self.post(cx, format!("{w}:{arg}"), c);
+            }
             w if w.starts_with("set:") => {
                 let key = w["set:".len()..].to_string();
                 let Some(sets) = &self.sets else { return };
@@ -487,6 +558,9 @@ impl Page for ModelsPage {
         match ev["type"].as_str() {
             Some("settings-changed") if self.loaded_once && self.loading == 0 => self.load(cx),
             Some("downloads") => { if self.on_downloads(&ev["items"]) && self.loading == 0 { self.load(cx); } }
+            // The refusal set-up moved on or ended (a Lab job; its end carries only its name).
+            Some("lab") if self.loaded_once && ev["run"]["kind"] == "refusal-calibrate" => self.load_refusal(cx),
+            Some("lab-done") if self.loaded_once && self.refusal.view["running"].is_object() => self.load_refusal(cx),
             Some("quick-connected") if self.loaded_once && self.loading == 0 => self.load(cx),
             _ => {}
         }
@@ -503,11 +577,25 @@ impl Page for ModelsPage {
                 }
                 return;
             }
+            "refusal" => { if let Ok(v) = r.result { self.on_get("refusal", v); } return; }
+            "rf" => { self.refusal.reply(&id, r.result); return; }
             "inspect" => { self.on_inspected(r.result); return; }
             _ => {}
         }
-        let key = if what == "role" || what == "set" { format!("role:{id}") } else if what == "check" { "check".into() } else { id.clone() };
+        let key = if what.starts_with("program-") { format!("program:{id}") } else if what == "drives" || what == "scan" { what.clone() } else if what == "role" || what == "set" { format!("role:{id}") } else if what == "check" { "check".into() } else { id.clone() };
         self.busy.retain(|b| *b != key);
+        if let Some(did) = what.strip_prefix("program-") {
+            let name = self.cat.as_ref().and_then(|c| c.programs.iter().find(|p| p.id == id)).map(|p| p.name.clone()).unwrap_or_else(|| id.clone());
+            self.note = Some(match (did, r.result) {
+                ("back", Ok(_)) => (Status::Ok, format!("{name} is back on its previous version.")),
+                ("uninstall", Ok(_)) => (Status::Ok, format!("{name} removed.")),
+                (_, Ok(_)) => (Status::Ok, format!("{name} is downloading.")),
+                ("back" | "uninstall", Err(e)) => (Status::Bad, format!("{name} was not changed: {e}")),
+                (_, Err(e)) => (Status::Bad, format!("{name} could not be downloaded: {e}")),
+            });
+            self.load(cx);
+            return;
+        }
         let name = self.name_of(&id);
         let role_name = if what == "set" { state::SETS.iter().find(|x| x.0 == id).map(|x| x.1.to_string()).unwrap_or_else(|| id.clone()) } else { state::role_words(&id).map(|w| w.0.to_string()).unwrap_or_else(|| id.clone()) };
         self.note = Some(match (what.as_str(), r.result) {
@@ -534,11 +622,15 @@ impl Page for ModelsPage {
                 } else { (Status::Warn, "The catalog could not be checked. Check your connection and try again.".into()) }
             }
             ("check", Err(e)) => (Status::Bad, format!("The catalog could not be checked: {e}")),
+            ("drives", Ok(v)) => (Status::Ok, v["text"].as_str().unwrap_or("The search is finished.").to_string()),
+            ("drives", Err(e)) => (Status::Bad, format!("The drives could not be searched: {e}")),
+            ("scan", Ok(_)) => (Status::Ok, "Folders scanned.".into()),
+            ("scan", Err(e)) => (Status::Bad, format!("The folders could not be scanned: {e}")),
             ("dl", Err(e)) => (Status::Bad, format!("{name}: {e}")),
             ("dl", Ok(_)) => { self.load(cx); return; }
             _ => return,
         });
-        if matches!(what.as_str(), "download" | "use" | "cloud-use" | "role" | "set" | "remove-own" | "add" | "check") { self.load(cx); }
+        if matches!(what.as_str(), "download" | "use" | "cloud-use" | "role" | "set" | "remove-own" | "add" | "check" | "drives" | "scan") { self.load(cx); }
     }
 
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -566,7 +658,7 @@ impl Page for ModelsPage {
             let here_n = self.cat.as_ref().map(|c| c.here().len()).unwrap_or(0);
             let dl_n = self.cat.as_ref().map(|c| c.open_downloads().len()).unwrap_or(0);
             ui.horizontal(|ui| {
-                let tabs = [(Tab::Here, if dl_n > 0 { format!("On this computer ({here_n}) · {dl_n} downloading") } else { format!("On this computer ({here_n})") }, "tab-here"), (Tab::Catalog, "Catalog".into(), "tab-catalog"), (Tab::Roles, "Roles".into(), "tab-roles"), (Tab::Cloud, "Cloud".into(), "tab-cloud")];
+                let tabs = [(Tab::Here, if dl_n > 0 { format!("On this computer ({here_n}) · {dl_n} downloading") } else { format!("On this computer ({here_n})") }, "tab-here"), (Tab::Catalog, "Catalog".into(), "tab-catalog"), (Tab::Roles, "Roles".into(), "tab-roles"), (Tab::Programs, "Programs".into(), "tab-programs"), (Tab::Cloud, "Cloud".into(), "tab-cloud")];
                 for (tab, label, key) in tabs {
                     if button(ui, if self.tab == tab { Kind::Secondary } else { Kind::Ghost }, None, &label).clicked() { act = Some((key.into(), String::new())); }
                 }
@@ -580,6 +672,7 @@ impl Page for ModelsPage {
                 Tab::Here => self.here_tab(ui, &mut act),
                 Tab::Catalog => self.catalog_tab(ui, &mut act),
                 Tab::Roles => self.roles_tab(ui, &mut act),
+                Tab::Programs => self.programs_tab(ui, &mut act),
                 Tab::Cloud => self.cloud_tab(ui, &mut act),
             }
             ui.add_space(SPACE[4]);
