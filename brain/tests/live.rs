@@ -2041,7 +2041,7 @@ struct Rig {
 
 impl Rig {
     fn new(tag: &str, extra: Value, replies: Vec<Value>) -> Rig {
-        let root = short_temp().join(format!("ls-{tag}-{}", std::process::id()));
+        let root = short_temp().join(format!("ls-rig-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let home_dir = root.join("home");
         std::fs::create_dir_all(home_dir.join("inn/bob/sessions")).unwrap();
@@ -2190,7 +2190,7 @@ fn a_guest_chat_is_summed_up_in_memory_and_leaves_nothing_on_disk() {
     let mut replies: Vec<Value> = (0..6).map(|i| json!({ "content": format!("Zanzibar answer {i}.") })).collect();
     replies.push(json!({ "content": "{\"summary\": \"They planned a Zanzibar trip.\", \"facts\": [\"Sam is going to Zanzibar\"]}" }));
     replies.push(json!({ "content": "Pack light." }));
-    let rig = Rig::new("guest", json!({ "guestChat": true, "aboutUser": "Sam keeps bees." }), replies);
+    let rig = Rig::new("guest-sum", json!({ "guestChat": true, "aboutUser": "Sam keeps bees." }), replies);
     let memory = PathBuf::from(rig.cfg()["memoryFile"].as_str().unwrap());
     std::fs::write(&memory, "# Memory\n- The user likes tea (2026-03-01)\n").unwrap();
     let id = "guest-ab12";
