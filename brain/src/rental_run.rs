@@ -508,16 +508,15 @@ impl Rentals {
     }
 
     /// This month's spending: the list, and what the machines running now have cost so far.
-    fn spent(&self, d: &Desk) -> f64 {
+    pub fn spent(&self, d: &Desk) -> f64 {
         let now = d.now();
         let running: f64 = self.held.lock().unwrap().runs.iter().map(|r| r.cost(now)).sum();
         d.month_spent() + running
     }
 
-    /// Rentals.canStart: whether this rental may start a job costing about `est`, or what to do first.
-    pub fn can_start(&self, d: &Desk, r: &Value, est: f64) -> Result<(), String> {
-        let cfg = d.rent_cfg();
-        let st = rent::rentals_of_pub(&cfg).ok_or("The Rented GPUs settings could not be read.")?;
+    /// Whether this rental is switched on and has what it needs (its key, its endpoint), limits aside.
+    pub fn ready(&self, d: &Desk, r: &Value) -> Result<(), String> {
+        let st = rent::rentals_of_pub(&d.rent_cfg()).ok_or("The Rented GPUs settings could not be read.")?;
         let service = text_of(get(r, "service"));
         let kind = kind_of(r);
         if st["enabled"].get(&service) != Some(&json!(true)) {
@@ -534,6 +533,14 @@ impl Rentals {
         if kind == "serverless" && js::string_or_empty(get(r, "endpointId")).is_empty() {
             return Err("This RunPod serverless rental has no endpoint yet. Make one in Settings, Serverless cloud GPUs.".into());
         }
+        Ok(())
+    }
+
+    /// Rentals.canStart: whether this rental may start a job costing about `est`, or what to do first.
+    pub fn can_start(&self, d: &Desk, r: &Value, est: f64) -> Result<(), String> {
+        self.ready(d, r)?;
+        let kind = kind_of(r);
+        let st = rent::rentals_of_pub(&d.rent_cfg()).ok_or("The Rented GPUs settings could not be read.")?;
         let caps = &st["caps"];
         let cap = |k: &str| caps.get(k).and_then(Value::as_f64).unwrap_or(0.0);
         let mut missing = Vec::new();
@@ -758,7 +765,7 @@ impl Rentals {
 
     /// The money for one answer (rental.js chat, after the reply): the service's own figure when it gives one, else
     /// tokens at the list price. A machine's minutes are counted once, when it stops.
-    pub fn used(&self, d: &Desk, r: &Value, usage: Option<&Value>, chars: (usize, usize), job: &str, emit: &dyn Fn(Value)) {
+    pub fn used(&self, d: &Desk, r: &Value, usage: Option<&Value>, chars: (usize, usize), job: &str, emit: &dyn Fn(Value)) -> f64 {
         let n = |k: &str| usage.and_then(|u| u.get(k)).and_then(Value::as_f64);
         let guessed = usage.is_none();
         let tokens_in = n("prompt_tokens").unwrap_or((chars.0 as f64 / 4.0).ceil());
@@ -770,6 +777,13 @@ impl Rentals {
         let total = if machine { self.held.lock().unwrap().runs.iter().find(|x| get(&x.rental, "id") == get(r, "id")).map_or(0.0, |x| x.cost(now)) } else { usd };
         emit(json!({ "type": "rent", "action": "used", "rental": name_of(r), "usd": rent::money_text(total), "monthUsd": rent::money_text(self.spent(d)), "tokensIn": js::num(tokens_in), "tokensOut": js::num(tokens_out) }));
         self.limits(d);
+        usd
+    }
+
+    /// What this rental's machine has cost since it started (0 when none runs, or it is paid by the answer).
+    pub fn machine_cost(&self, d: &Desk, r: &Value) -> f64 {
+        let now = d.now();
+        self.held.lock().unwrap().runs.iter().find(|x| get(&x.rental, "id") == get(r, "id")).map_or(0.0, |x| x.cost(now))
     }
 
     /// One more row in the spending list (rentals-ledger.json, the newest 2000 kept).

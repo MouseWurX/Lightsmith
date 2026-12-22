@@ -102,6 +102,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
 - [lab-rentals.md](docs/handoffs/lab-rentals.md): Jobs on rented GPUs, offer cards in chat, the made tools' scorecard.
+- [lab-newer-tools.md](docs/handoffs/lab-newer-tools.md): Bob's Lab tools since Dec 6: experts from several models, more merge ways, Teach with parents, rented Lab jobs, Fit a big model.
 - [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
 - [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
 - [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".

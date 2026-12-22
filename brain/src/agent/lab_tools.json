@@ -20,12 +20,12 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "make: make a model smaller (cut experts, drop vision or audio, quantize, test). mix: blend two models. stack: stack layers. refusals: fewer refusals. challenge: score a model.",
-            "enum": ["make", "mix", "stack", "refusals", "challenge"]
+            "description": "make: make a model smaller (cut experts, drop vision or audio, quantize, test). mix: blend two models. stack: stack layers. experts: 2 to 8 models of one kind and size become the experts of a new model. refusals: fewer refusals. challenge: score a model.",
+            "enum": ["make", "mix", "stack", "experts", "refusals", "challenge"]
           },
           "form": {
             "type": "object",
-            "description": "The form's fields, as the Lab screen fills them. make: name, from (a model id from lab_status), lessons, smaller, test. mix: name, a, b, how (even, slerp or ties), parent, lean. stack: name, a, b, ranges. refusals: name, from. challenge: from, packs, repeats, seed."
+            "description": "The form's fields, as the Lab screen fills them. make: name, from (a model id from lab_status), lessons, smaller, test. mix: name, a, b, how (even or slerp; or, with parent, task, ties, dare, dare_ties or breadcrumbs), parent, lean, density and strength in percent. experts: name, experts (a list of {id, words}), used. stack: name, a, b, ranges. refusals: name, from. challenge: from, packs, repeats, seed."
           }
         },
         "required": ["kind", "form"]
@@ -43,7 +43,7 @@
           "kind": {
             "type": "string",
             "description": "Same as lab_form.",
-            "enum": ["make", "mix", "stack", "refusals", "challenge"]
+            "enum": ["make", "mix", "stack", "experts", "refusals", "challenge"]
           },
           "form": {
             "type": "object",

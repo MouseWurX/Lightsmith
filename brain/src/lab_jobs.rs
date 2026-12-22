@@ -1157,6 +1157,7 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
             format!(" Made in the Lab with the refusal habit taken out.{kept}{planned}")
         }
         "mix" => format!(" A mix of {from_name}."),
+        "experts" => " Experts from several models: expect rambling until it's fine-tuned.".into(),
         "stack" => " Stacked layers: expect rambling until it's taught back.".into(),
         "heal" => " Healed after its cut (scales and norms tuned toward the full model).".into(),
         _ => String::new(),

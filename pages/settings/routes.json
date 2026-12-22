@@ -1132,6 +1132,14 @@
     "on": "$v"
    }
   },
+  "labCouncil": {
+   "get": "/api/lab/council",
+   "read": "allowed",
+   "post": "/api/lab/council/allow",
+   "write": {
+    "on": "$v"
+   }
+  },
   "labRecheck": {
    "get": "/api/lab",
    "read": "recheck.on",

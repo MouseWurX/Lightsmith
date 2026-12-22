@@ -7,6 +7,7 @@ pub mod datasets;
 pub mod filter;
 pub mod finetune;
 pub mod best;
+pub mod parents;
 pub mod forge;
 pub mod senses;
 pub mod console;
@@ -40,6 +41,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(filter::Filter::default()),
         Box::new(finetune::Finetune::default()),
         Box::new(best::Best::default()),
+        Box::new(parents::Parents::default()),
         Box::new(forge::Forge::default()),
         Box::new(senses::Senses::default()),
         Box::new(console::Console::default()),

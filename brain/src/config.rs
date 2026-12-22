@@ -1331,7 +1331,7 @@ pub fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "reviewServer"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes", "reviewServer", "labCouncil"];
 
 /// review-server.js cleanReviewServer: { url, model, name } for a reviewer on another computer, or null. A bare
 /// address gets http:// and /v1; any other scheme is refused.
@@ -1532,6 +1532,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("computerLab", not_off);
     set!("labConsole", on);
     set!("labForgeStart", on);
+    set!("labCouncil", on);
     set!("labEngine", |v: Option<&Value>| sv(js::str_in(v, &["brainengine", "llamacpp"]).unwrap_or("")));
     set!("labExtras", |v: Option<&Value>| {
         let mut o = Map::new();
