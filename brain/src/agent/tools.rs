@@ -954,6 +954,8 @@ mod tests {
         // Bob's defaults for the two switches Lightsmith turns on when unset (quick.rs).
         o.entry("editOwn").or_insert(json!(false));
         o.entry("quickSeesJob").or_insert(json!(false));
+        crate::agent::self_help::bob_more_tools(&mut cfg);
+        let o = cfg.as_object_mut().unwrap();
         let d = root.to_string_lossy().to_string();
         o.insert("dataDir".into(), json!(d));
         o.insert("innDir".into(), json!(d));

@@ -114,12 +114,34 @@ fn fade_words(minutes: f64) -> String {
     format!("{m} min")
 }
 
+/// More tools on by default in Lightsmith (docs/default-on.md): they cost nothing and send nothing out. A saved `false`
+/// keeps one off. Bob shipped them off, and Text in images on for some models only.
+pub const ON_HERE: &[&str] = &["passwords", "spellCheck", "meetingNotes", "pictureText"];
+
+/// Bob's defaults for them, for tests against Bob's recordings: off where the settings don't say.
+#[cfg(test)]
+pub(crate) fn bob_more_tools(cfg: &mut Value) {
+    let brain = cfg.pointer("/models/bob").cloned();
+    if let Some(o) = cfg.as_object_mut() {
+        let m = o.entry("moreTools").or_insert(serde_json::json!({}));
+        if let Some(m) = m.as_object_mut() {
+            for k in ON_HERE {
+                let follows = data()["moreTools"]["brainDefaultOn"][*k].as_array().is_some_and(|l| l.iter().any(|b| Some(b) == brain.as_ref()));
+                m.entry(*k).or_insert(Value::Bool(follows));
+            }
+        }
+    }
+}
+
 /// more-tools.js toolOn: the calculator on unless switched off since DEFAULTS_V, a switch some brains default on
 /// follows the brain until set, every other switch off until set to true.
 pub fn tool_on(cfg: &Value, k: &str) -> bool {
     let t = &data()["moreTools"];
     let x = cfg.get("moreTools").filter(|v| v.is_object()).cloned().unwrap_or(Value::Null);
     let v = cfg.pointer(&format!("/moreTools/{k}"));
+    if ON_HERE.contains(&k) {
+        return v != Some(&Value::Bool(false));
+    }
     if t["defaultOn"].as_array().is_some_and(|l| l.iter().any(|d| d == k)) {
         // !(Number(x.defaultsV) >= DEFAULTS_V): a missing or unreadable number counts as fresh.
         let fresh = js::number(x.get("defaultsV")).partial_cmp(&js::number(t.get("defaultsV"))).is_none_or(|o| o == std::cmp::Ordering::Less);
@@ -373,6 +395,7 @@ mod tests {
                 o.entry("editOwn").or_insert(serde_json::json!(false));
                 o.entry("quickSeesJob").or_insert(serde_json::json!(false));
             }
+            bob_more_tools(&mut cfg);
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["now"].as_str().unwrap()) } else { c["now"].as_str().unwrap().to_string() };
             let (want, got) = (want.as_str(), settings_now(&cfg));
             for (i, (w, o)) in want.lines().zip(got.lines()).enumerate() {
@@ -387,6 +410,7 @@ mod tests {
                 o.entry("editOwn").or_insert(serde_json::json!(false));
                 o.entry("quickSeesJob").or_insert(serde_json::json!(false));
             }
+            bob_more_tools(&mut cfg);
             let want = if c["cfg"].get("howtos").is_none() { crate::agent::house::howtos_on(c["answer"].as_str().unwrap()) } else { c["answer"].as_str().unwrap().to_string() };
             assert_eq!(want, bob_help(&cfg, c["topic"].as_str().unwrap()), "topic {}", c["topic"]);
             n += 1;

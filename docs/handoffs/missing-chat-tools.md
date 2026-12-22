@@ -36,9 +36,11 @@ agent/brain_door.rs is how a tool reaches topics, speech recognition and the pic
 
 ## Switches
 
-Password generator, Call web APIs, Spelling and grammar, Meeting notes and Text in images stay off by default, as the
-other More tools do. Call web APIs sends data out, so it stays off. The others cost nothing (three need a download first);
-turning the More tools group on by default is one decision for the whole group, not made here. The tool call log is on.
+Password generator, Spelling and grammar, Meeting notes and Text in images are on by default (agent/self_help.rs
+`ON_HERE`, docs/default-on.md); a saved off stays off. Bob saves every More tools switch together, so a home moved over
+from Bob where any of them was ever changed holds a saved off for these too. Without their downloads (the word list, FFmpeg
+and a speech model, GLM-OCR) spelling checks grammar only, and the other two say what is missing. Call web APIs sends
+data out, so it stays off. The tool call log is on.
 
 ## Tests
 

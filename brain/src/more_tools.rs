@@ -111,7 +111,9 @@ pub fn clean_more_tools(v: Option<&Value>) -> Value {
     for (k, _) in switches() {
         let default_on = t["defaultOn"].as_array().is_some_and(|l| l.iter().any(|d| d == k.as_str()));
         let by_brain = t["brainDefaultOn"].get(&k).is_some();
-        let v = if default_on {
+        let v = if crate::agent::self_help::ON_HERE.contains(&k.as_str()) {
+            json!(x.get(&k) != Some(&json!(false)))
+        } else if default_on {
             json!(fresh || x.get(&k) != Some(&json!(false)))
         } else if by_brain {
             x.get(&k).filter(|v| v.is_boolean()).cloned().unwrap_or(Value::Null)
@@ -480,7 +482,12 @@ mod tests {
         let m = clean_more_tools(None);
         assert_eq!(m["calculator"], true);
         assert_eq!(m["email"], false);
-        assert_eq!(m["pictureText"], Value::Null, "follows the brain until set");
+        for k in crate::agent::self_help::ON_HERE {
+            assert_eq!(m[*k], true, "{k} is on until switched off");
+            assert_eq!(clean_more_tools(Some(&json!({ *k: false })))[*k], false, "{k} stays off once switched off");
+            assert!(crate::agent::self_help::tool_on(&json!({}), k) && !crate::agent::self_help::tool_on(&json!({ "moreTools": { *k: false } }), k));
+        }
+        assert!(m["webApi"] == false && !crate::agent::self_help::tool_on(&json!({}), "webApi"), "it sends data out");
         assert_eq!((m["emailPort"].as_i64(), m["emailFolder"].as_str(), m["watchHours"].as_i64()), (Some(993), Some("INBOX"), Some(6)));
         let m = clean_more_tools(Some(&json!({ "defaultsV": 1, "calculator": false, "apis": [{ "id": "a1", "name": "Wea<ther>", "base": "https://w.example/", "header": "X Key!" }, { "name": "no address" }], "watchHours": 12 })));
         assert_eq!(m["calculator"], false, "switched off after the default stays off");
