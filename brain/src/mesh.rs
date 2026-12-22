@@ -812,6 +812,12 @@ pub fn post_share(b: &Brain, c: &Call) -> Reply {
     if let Err(e) = write_config(&b.home.config_file, &out) {
         return Reply::err(500, &format!("config.json couldn't be saved ({e}); nothing was changed."));
     }
+    // Lending switched off: a lent card closes now.
+    if !is_true(get(&share, "lendCard")) {
+        if let Some(c) = b.cards.get() {
+            c.lender.close();
+        }
+    }
     let was_borrowing = is_true(js::at(&cfg, &["share", "borrow", "on"]));
     let now_borrowing = is_true(js::at(&share, &["borrow", "on"]));
     if was_borrowing != now_borrowing {
@@ -886,15 +892,6 @@ pub fn get_carry_out(b: &Brain, c: &Call) -> Reply {
         })
         .collect();
     Reply::ok(json!({ "bobs": bobs, "carryIn": is_true(get(&cfg, "carryIn")) }))
-}
-
-/// GET /api/lend/powers: what the model this computer's GPU helps run has switched on over there. Nothing while no
-/// card is lent.
-pub fn get_lend_powers(_: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_here("this replicant matrix only");
-    }
-    Reply::ok(json!({ "powers": null, "to": "" }))
 }
 
 #[cfg(test)]

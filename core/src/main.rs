@@ -189,6 +189,10 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
             Ok(home) => {
                 let mut b = lightsmith_brain::Brain::new(home);
                 b.agent_engine = opts.agent_engine;
+                // With no Node brain beside it, this program makes a new home's locked box.
+                if brain.is_none() {
+                    b.make_box();
+                }
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
                 // Instant file search keeps its index in the background while its setting is on.

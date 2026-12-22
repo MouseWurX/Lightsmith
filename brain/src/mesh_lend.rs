@@ -129,12 +129,16 @@ pub fn hello_for(b: &Brain) -> Value {
     o.insert("queue".into(), json!(b.agent.get().map_or(0, |d| d.queue_count())));
     o.insert("name".into(), json!(crate::mesh_pair::my_name(b)));
     o.insert("passAlong".into(), json!(is_true(js::at(&cfg, &["share", "passAlong"]))));
-    o.insert("lendCard".into(), json!(is_true(js::at(&cfg, &["share", "lendCard"])) && open));
+    o.insert("lendCard".into(), json!(crate::mesh_card::lend_on(&cfg, &crate::phone::door_conf(b).passcode)));
     o.insert("scut".into(), json!(is_true(js::at(&cfg, &["share", "scut"]))));
     let ts: Vec<String> = if open { crate::phone::tailscale_ips(b).into_iter().take(2).map(|ip| format!("{ip}:{port}")).collect() } else { vec![] };
     o.insert("ts".into(), json!(ts));
     let home: Vec<String> = if crate::mesh::home_on(&cfg) && open { crate::mesh::home_ips(b).into_iter().take(4).map(|m| format!("{}:{port}", m.address)).collect() } else { vec![] };
     o.insert("home".into(), json!(home));
+    // Which kinds of link this computer has (Check links), for the other device's own check.
+    if let Some(l) = crate::mesh_check::hello(b) {
+        o.insert("links".into(), l);
+    }
     // 1.5.137: graphics memory and RAM in GB, for the other device's model catalog (server.js myRoom).
     let hw = crate::models::hardware(&cfg, &b.machine);
     let integrated = b.machine.gpu.as_ref().is_some_and(|g| js::truthy(get(g, "integrated")));
@@ -700,6 +704,17 @@ impl Lenders {
             msg["tool_calls"] = Value::Array(calls);
         }
         Ok(msg)
+    }
+}
+
+/// Lenders.hello for other parts (whole jobs, cards, checks): what the device at `address` last said, asked again when
+/// older than its cache or with `force`. Keys as Bob's cleanAbilities names them, plus ok, up, why, ms, brain, device,
+/// measured, strikes and skipUntil. { ok: false, why: "not on the list" } for an address that isn't on the list.
+pub fn hello(b: &Brain, address: &str, force: bool) -> Value {
+    let link = b.mesh_link();
+    match link.device(address) {
+        Some(d) => b.lenders.hello(&link, &d, force),
+        None => json!({ "ok": false, "why": "not on the list" }),
     }
 }
 

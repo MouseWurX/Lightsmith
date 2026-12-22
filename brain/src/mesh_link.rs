@@ -259,6 +259,11 @@ impl Link {
         s.roads.insert(d.address.clone(), found);
     }
 
+    /// How many milliseconds a connection to one of a device's addresses takes, or None when it doesn't connect.
+    pub fn trip(&self, at: &str, wait: Duration) -> Option<f64> {
+        self.wire.trip(at, wait)
+    }
+
     /// remember: keeps the device's other address on its entry (its home one from learn_near, its Tailscale one from
     /// its hello's `ts` list).
     pub fn remember(&self, d: &Device, ts: &[String]) {
@@ -267,6 +272,28 @@ impl Link {
         if !home.is_empty() || !ts.is_empty() {
             self.src.keep(&d.address, &home, &ts);
         }
+    }
+
+    /// `call` for an ask whose answer may take long to start (a card lent after its store is filled). Each address must
+    /// connect within the usual few seconds; the one that does gets the whole `wait`.
+    pub fn call_long(&self, d: &Device, method: &str, path: &str, body: Option<&Value>, wait: Duration, cut: &Arc<Cut>) -> Result<Opened, String> {
+        let mut at: Vec<String> = self.near_of(d).into_iter().collect();
+        if !d.home_only || mesh::is_home_ip(&host_of(&d.address)) {
+            at.push(d.address.clone());
+        }
+        if !d.home_only && !d.ts.is_empty() && mesh::clean_address(&d.ts).as_deref() == Some(d.ts.as_str()) {
+            at.push(d.ts.clone());
+        }
+        at.dedup();
+        for a in &at {
+            if cut.is_cut() {
+                return Err(STOPPED.into());
+            }
+            if self.wire.trip(a, FIRST_TRY).is_some() {
+                return self.call_at(d, a, method, path, body, wait, cut);
+            }
+        }
+        Err("not reachable".into())
     }
 
     /// Lenders.call: one request to a device, over the first of its addresses that answers. `wait` covers the answer
