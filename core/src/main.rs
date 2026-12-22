@@ -14,6 +14,7 @@
 mod door;
 mod plugins;
 mod proxy;
+mod quick_check;
 mod relay;
 mod routes;
 mod starter;
@@ -57,6 +58,8 @@ const HELP: &str = "bob-core: Bob's front door (off by default; README.md)
                   request no Rust route answers gets a plain 501 that names it
   --window        started by Lightsmith's window as the whole brain: no Node, every group in Rust, the home folder
                   found as Bob's window found it, the first-run question asked through the window (stdin/stdout)
+  --quick-check   checks that this copy starts, in a temporary home that touches nothing of yours, then exits
+                  (0 when it passes, 1 when it fails); an installer runs it after copying the files
   --home DIR      Bob's home folder, for plugins (BOB_AGENT_DIR)
   --plugins       list plugins at /api/core/plugins (BOB_CORE_PLUGINS=1; off by default)
   --rust GROUPS   answer these route groups in Rust, comma-separated, or \"all\" (BOB_CORE_RUST; none by default)
@@ -141,6 +144,10 @@ fn rust_groups(s: &str) -> Result<Vec<String>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--quick-check") {
+        let ok = std::env::current_exe().is_ok_and(|exe| quick_check::run(&exe));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     let mut opts = match parse(&args, &|k| std::env::var(k).ok()) {
         Ok(o) => o,
         Err(e) => {
