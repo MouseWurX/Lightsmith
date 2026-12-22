@@ -110,6 +110,9 @@ pub fn post_save_lesson(b: &Brain, c: &Call) -> Reply {
     }
     let bd = body(c);
     let session = Some(js::string_or_empty(bd.get("sessionId"))).filter(|s| !s.is_empty()).unwrap_or("main".into());
+    if crate::chats::is_guest_id(&session) {
+        return Reply::err(400, "Nothing is kept from a guest chat, lessons included.");
+    }
     // An answer made of several messages carries all their ids: the last is the answer.
     let ids = js::string_or_empty(bd.get("id"));
     let id = ids.split_whitespace().last().unwrap_or("");

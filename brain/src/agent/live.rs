@@ -2177,7 +2177,8 @@ impl Desk {
             }
             emit(json!({ "type": "decisions", "list": list }));
         }
-        let left: Vec<String> = if res.is_ok() && !live.guest { live.left.borrow().iter().map(|l| l.1.clone()).collect() } else { Vec::new() };
+        // A guest chat's job doesn't wait in Tasks either: nothing of it is kept.
+        let left: Vec<String> = if res.is_ok() && !live.guest && !crate::chats::is_guest_id(&job.session) { live.left.borrow().iter().map(|l| l.1.clone()).collect() } else { Vec::new() };
         if !left.is_empty() {
             emit(json!({ "type": "announce", "text": super::decisions::left_line(&left) }));
         }
@@ -4049,7 +4050,8 @@ impl Driver for Live<'_> {
                 row
             })
             .collect();
-        if let Some(env) = self.env.as_ref().filter(|_| !self.guest) {
+        // Nothing is kept from a guest chat (chats.rs is_guest_id), this log included.
+        if let Some(env) = self.env.as_ref().filter(|_| !self.guest && !crate::chats::is_guest_id(&self.session)) {
             super::decisions::save(&env.home.data_dir, &rows);
         }
         for d in list {

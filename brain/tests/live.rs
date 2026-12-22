@@ -2051,8 +2051,12 @@ impl Bench {
 
     /// One turn to its end. `card` answers each card (the body of POST /api/approve without the id), or leaves it.
     fn turn(&self, text: &str, card: impl Fn(&Value) -> Option<Value>) -> Vec<Value> {
+        self.turn_in("main", text, card)
+    }
+
+    fn turn_in(&self, chat: &str, text: &str, card: impl Fn(&Value) -> Option<Value>) -> Vec<Value> {
         let rx = self.desk.subscribe();
-        let r = self.desk.chat(&json!({ "sessionId": "main", "text": text, "effort": "low" }));
+        let r = self.desk.chat(&json!({ "sessionId": chat, "text": text, "effort": "low" }));
         let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
         let (mut seen, mut done) = (Vec::new(), false);
         let until = Instant::now() + Duration::from_secs(60);
@@ -2154,4 +2158,20 @@ fn a_walk_through_card_tells_the_model_what_was_done_and_never_a_key() {
     // plain-reply.js: the opener is gone from what is shown and from the saved chat.
     assert_eq!(of_type(&seen, "final").last().unwrap()["text"], "Everything is set up.");
     assert_eq!(b.saved().last().unwrap()["content"], "Everything is set up.");
+}
+
+/// Nothing is kept from a guest chat: no decision in the log, and no job left waiting in Tasks.
+#[test]
+fn a_guest_chat_leaves_no_decision_and_no_waiting_job() {
+    let b = Bench::new("guest", json!({}), vec![
+        asks("read_file", json!({ "path": "plan.md" })),
+        asks("remember", json!({ "fact": "Sam plants the tomatoes around May 20." })),
+        json!({ "content": "It says May 20.\nDecision: plain text | Markdown | it opens anywhere | easy to change" }),
+    ]);
+    std::fs::write(b.home_dir.join("inn/plan.md"), "Plant the tomatoes around May 20.").unwrap();
+    b.desk.set_card_wait(Duration::from_millis(300));
+    let seen = b.turn_in("guest-ab12", "What does plan.md say? Keep the gist in mind.", |_| None);
+    assert_eq!(of_type(&seen, "decisions").len(), 1, "the window still lists it while the chat is open");
+    assert!(!b.home.data_dir.join("decisions.jsonl").exists());
+    assert!(!b.desk.queue_view().as_array().into_iter().flatten().any(|j| j["state"] == "interrupted"));
 }
