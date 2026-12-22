@@ -220,7 +220,11 @@ fn shelf_save(inn: &Path, list: &[Value]) -> std::io::Result<()> {
     let f = dir.join("refs.json");
     let part = dir.join("refs.json.part");
     std::fs::write(&part, crate::agent::file_tools::json_spaced(&Value::Array(list.to_vec()), 2))?;
-    std::fs::rename(&part, f)
+    // Kept with the turn's changes, so Undo puts the shelf back (saving.js writeJsonAtomic).
+    crate::agent::turn_changes::before_change(&f);
+    std::fs::rename(&part, &f)?;
+    crate::agent::turn_changes::after_change(&f);
+    Ok(())
 }
 
 fn name_of(r: &Value) -> String {
@@ -264,6 +268,46 @@ pub fn find(inn: &Path, id_or_name: &str) -> Option<Value> {
         .or_else(|| list.iter().find(|r| named(r) == q))
         .or_else(|| list.iter().find(|r| named(r).contains(&q)))
         .cloned()
+}
+
+/// refs.js update: a new name, kind or note for a picture on the shelf.
+pub fn update(inn: &Path, id: &str, name: &str, kind: &str, notes: Option<&str>) -> Result<(), String> {
+    let mut list = shelf_list(inn);
+    let is = |r: &Value| r.get("id").and_then(Value::as_str) == Some(id);
+    let n = js::slice(js::trim(name), 60);
+    if !n.is_empty() && list.iter().any(|r| !is(r) && name_of(r).to_lowercase() == n.to_lowercase()) {
+        return Err(format!("There's already a reference called {n}."));
+    }
+    let r = list.iter_mut().find(|r| is(r)).ok_or("No such reference.")?;
+    if !n.is_empty() {
+        r["name"] = json!(n);
+    }
+    if KINDS.contains(&kind) {
+        r["kind"] = json!(kind);
+    }
+    if let Some(t) = notes {
+        r["notes"] = json!(js::slice(t, 300));
+    }
+    shelf_save(inn, &list).map_err(|e| e.to_string())
+}
+
+/// save_reference (tools.js): a painted picture onto the shelf, or a picture already there (one attached in the chat)
+/// given its name and kind.
+pub fn save_reference(env: &crate::agent::Env, args: &Value, now: f64) -> Result<String, String> {
+    let get = |k: &str| js::string_or_empty(args.get(k));
+    let (picture, name, kind) = (get("picture"), get("name"), get("kind"));
+    let inn = &env.home.inn_dir;
+    let base = picture.replace('\\', "/").rsplit('/').next().unwrap_or("").to_string();
+    let low = base.to_lowercase();
+    if [".png", ".jpg", ".jpeg", ".webp"].iter().any(|e| low.ends_with(e)) {
+        if let Ok(buf) = std::fs::read(crate::agent::making::find_output(env, &base)) {
+            let r = add(inn, &buf, &name, &kind, &get("notes"), now)?;
+            return Ok(format!("On the shelf as \"{}\" ({}).", name_of(&r), js::string(r.get("kind"))));
+        }
+    }
+    let r = find(inn, &picture).ok_or_else(|| format!("There's no picture called {picture}."))?;
+    update(inn, &js::string(r.get("id")), &name, &kind, args.get("notes").and_then(Value::as_str))?;
+    Ok(format!("On the shelf as \"{name}\" ({kind})."))
 }
 
 /// refs.js pathOf.
@@ -397,5 +441,23 @@ mod shelf_tests {
         assert_eq!(base64_of(&inn, &mia).unwrap(), base64(PNG));
         assert_eq!(base64(b"Ma"), "TWE=");
         let _ = std::fs::remove_dir_all(&inn);
+    }
+
+    #[test]
+    fn the_save_reference_tool_keeps_a_painted_picture_or_names_one_already_there() {
+        let d = std::env::temp_dir().join(format!("ls-save-ref-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("made")).unwrap();
+        std::fs::write(d.join("made/mia-1.png"), PNG).unwrap();
+        let mut env = crate::agent::Env::test(json!({ "painterDir": js::ps(&d.join("made")) }));
+        env.home.inn_dir = d.clone();
+        let save = |a: Value| save_reference(&env, &a, 1_773_469_560_000.0);
+        assert_eq!(save(json!({ "picture": "mia-1.png", "name": "Mia", "kind": "character" })).unwrap(), "On the shelf as \"Mia\" (character).");
+        assert_eq!(save(json!({ "picture": "mia", "name": "Mia Rose", "kind": "character", "notes": "red scarf" })).unwrap(), "On the shelf as \"Mia Rose\" (character).");
+        assert_eq!(find(&d, "mia rose").unwrap()["notes"], "red scarf");
+        assert_eq!(save(json!({ "picture": "ghost.png", "name": "G", "kind": "style" })).unwrap_err(), "There's no picture called ghost.png.");
+        add(&d, PNG, "Tom", "character", "", 0.0).unwrap();
+        assert_eq!(save(json!({ "picture": "tom", "name": "mia rose", "kind": "character" })).unwrap_err(), "There's already a reference called mia rose.");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

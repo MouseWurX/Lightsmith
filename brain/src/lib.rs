@@ -459,6 +459,7 @@ impl Brain {
             desk.set_beside(hk_brain::rounds(self));
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             desk.set_lab(std::sync::Arc::new(agent::lab_tools::BrainLab(self.twin())));
+            desk.set_door(std::sync::Arc::new(agent::brain_door::Own(self.twin())));
             desk.set_routines(std::sync::Arc::new(agent::routines_hand::BrainRoutines(self.twin())));
             desk.set_borrow(std::sync::Arc::new(mesh_lend::BrainBorrow(self.twin())));
             desk.set_senders(std::sync::Arc::new(mesh_jobs::senders(self.twin())), Default::default());

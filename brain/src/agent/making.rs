@@ -357,7 +357,7 @@ pub fn find_picture(env: &Env, name: &str) -> Built<Result<Option<Ref>, String>>
 }
 
 /// config.js findOutput: the first of Bob's output folders that has a file of that name, else the painter's folder.
-fn find_output(env: &Env, base: &str) -> PathBuf {
+pub(crate) fn find_output(env: &Env, base: &str) -> PathBuf {
     let cfg = &env.cfg;
     let mut dirs: Vec<Value> = ["painterDir", "defaultPainterDir", "saveDir"].iter().map(|k| cfg.get(*k).cloned().unwrap_or(Value::Null)).collect();
     dirs.extend(cfg.get("saveDirsUsed").and_then(Value::as_array).cloned().unwrap_or_default());

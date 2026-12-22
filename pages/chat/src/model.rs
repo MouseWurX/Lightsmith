@@ -771,10 +771,17 @@ pub struct Conversation {
     pub receipts: HashMap<usize, Vec<ReceiptItem>>,
     /// A receipt line's Undo once pressed: its undo id to what the brain said.
     pub undone: HashMap<String, String>,
+    /// Passwords made in this chat, shown in their own boxes until they are dismissed. Never saved: they aren't part
+    /// of the messages, so loading the history again keeps them and closing the chat forgets them.
+    pub secrets: Vec<Secret>,
     /// Jobs, the time limit: the running job's clock (started and ends, ms since 1970).
     pub clock: Option<(u64, u64)>,
     seen_cards: HashSet<String>,
 }
+
+/// A password box (the `secret-note` event).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Secret { pub title: String, pub items: Vec<String>, pub note: String }
 
 /// One line of a job receipt: a file changed (with its Undo id, when it can be put back), a command run or a page read.
 #[derive(Clone, Debug, PartialEq)]
@@ -910,7 +917,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, rented: String::new(), rent_on: false, speed: None, receipts: HashMap::new(), undone: HashMap::new(), clock: None, seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, rented: String::new(), rent_on: false, speed: None, receipts: HashMap::new(), undone: HashMap::new(), secrets: vec![], clock: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -1130,6 +1137,12 @@ impl Conversation {
             }
             "rewound" | "msg-edited" | "edited" => { if self.mine(ev) { self.reload = true; return true; } return false; }
             "turn-changed" => { if !s(ev, "askId").is_empty() { self.undo_asks.insert(s(ev, "askId").to_string()); return true; } return false; }
+            "secret-note" => {
+                let items: Vec<String> = ev.get("items").and_then(|l| l.as_array()).into_iter().flatten().filter_map(|x| x.as_str()).map(str::to_string).collect();
+                if !self.mine(ev) || items.is_empty() { return false; }
+                self.secrets.push(Secret { title: clean(s(ev, "title")), items, note: clean(s(ev, "note")) });
+                return true;
+            }
             "stuck" => { if self.mine(ev) { self.stuck = true; return true; } return false; }
             "chat-fill" => {
                 if let (true, Some(f)) = (self.mine(ev), Fill::from(ev)) { self.fill = Some(f); return true; }
@@ -1632,6 +1645,17 @@ mod tests {
         assert!(c.reload);
         c.on_event(&json!({ "type": "gaming-lock", "on": true }));
         assert_eq!(c.gaming, Some(true));
+    }
+
+    #[test]
+    fn a_password_box_outlives_the_reload_after_the_answer_and_stays_out_of_the_messages() {
+        let mut c = Conversation::new("main", true);
+        let ev = |id: &str, items: serde_json::Value| json!({ "type": "secret-note", "sessionId": id, "title": "Your new password", "items": items, "note": "Not saved." });
+        assert!(!c.on_event(&ev("other", json!(["a"]))) && !c.on_event(&ev("main", json!([]))));
+        assert!(c.on_event(&ev("main", json!(["k7$Qz"]))));
+        c.load_history(&json!([{ "role": "user", "content": "a password please" }, { "role": "assistant", "content": "It's in the box." }]));
+        assert_eq!(c.secrets, vec![Secret { title: "Your new password".into(), items: vec!["k7$Qz".into()], note: "Not saved.".into() }]);
+        assert!(!c.chat.msgs.iter().any(|m| m.text.contains("k7$Qz")));
     }
 
     #[test]
