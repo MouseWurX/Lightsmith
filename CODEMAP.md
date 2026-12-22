@@ -213,7 +213,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
-| `brain/src/people.rs`, `backup.rs`, `checkins.rs`, `core/src/routes.rs` (`lock_door`, `unlock`), `talk/src/lock.rs`, `ui/src/people.rs`, `app/src/door.rs` | People on one computer, the passcode door, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
+| `brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `core/src/routes.rs` (`lock_door`, `unlock`), `talk/src/lock.rs`, `ui/src/people.rs`, `ui/src/lock_reset.rs`, `app/src/door.rs`, `quick/src/main.rs`, `term/src/main.rs`, `term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

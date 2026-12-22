@@ -176,6 +176,8 @@ fn the_lock_and_the_people_stand_in_front_of_every_route() {
     let root = std::env::temp_dir().join(format!("bob-core-people-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let h = home(&root, 0);
+    // No key keeper is asked in tests, so no box: the spare key's half is kept plain here.
+    std::fs::write(h.join("config.json"), json!({ "port": 0, "models": { "bob": "" }, "lockSecrets": false }).to_string()).unwrap();
     let inn = h.join("inn");
     std::fs::create_dir_all(inn.join("bob/sessions")).unwrap();
     std::fs::write(inn.join("bob/sessions/main.json"), json!([{ "role": "user", "content": "the owner's own words" }]).to_string()).unwrap();
@@ -212,6 +214,19 @@ fn the_lock_and_the_people_stand_in_front_of_every_route() {
     assert_eq!(get("/api/chats", &owner).0, 200);
     let (code, v, none) = post("/unlock", json!({ "who": "main", "code": "not it" }), "");
     assert_eq!((code, none.as_str()), (401, ""), "{v}");
+
+    // "Forgot it?" answers behind the lock, and only that: what it may offer, and no way in without one.
+    let (code, v, _) = get("/unlock/forgot", "");
+    assert_eq!((code, v["spare"].as_bool(), v["email"].as_bool(), v["minLength"].as_u64()), (200, Some(false), Some(false), Some(4)), "{v}");
+    for (step, body) in [("spare-ask", json!({})), ("spare-new", json!({ "next": "new-code", "again": "new-code" })), ("send-code", json!({ "via": "email" })), ("code", json!({ "code": "12345678", "next": "new-code", "again": "new-code" }))] {
+        let (code, v, set) = post(&format!("/unlock/{step}"), body, "");
+        assert_eq!((code, set.as_str()), (400, ""), "{step}: {v}");
+    }
+    assert_eq!(get("/api/lock/reset", "").0, 401);
+    assert_eq!(get("/api/spares", &owner).0, 200);
+    let (code, v, _) = post("/api/lock/reset", json!({ "offer": true }), &owner);
+    assert!(code == 200 && v["offerUntil"].as_f64().unwrap() > 0.0, "{v}");
+    assert_eq!(post("/api/lock/spare/pickup", json!({ "name": "x" }), &owner).0, 403, "only another device picks it up");
 
     // The owner's events stream ends when Sam signs in, and the owner's cookie is no good any more.
     let mut events = TcpStream::connect(("127.0.0.1", port)).unwrap();

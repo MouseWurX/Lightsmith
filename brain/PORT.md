@@ -1825,4 +1825,4 @@ is left in these groups. The zip, its list and its locked keys are Bob's formats
 in Lightsmith and one made by Lightsmith restored in Bob 4ac3ae6 (run by hand Dec 22). Meant differences: the file is
 named "Lightsmith backup ..." and only those are ever pruned, and the card's words are Lightsmith's (cases.json ignores
 them). Also ported: secret-box.js openBox's first time (`secret_box::make_box`), so a home that never ran Bob can save
-keys. Not ported: "Forgot it?" on the lock screen. Handoff: docs/handoffs/people-backups-checkins.md.
+keys. "Forgot it?" (/unlock/*, /api/lock/reset, /api/spares, /api/lock/spare/*) is lock_reset.rs. Handoff: docs/handoffs/people-backups-checkins.md.

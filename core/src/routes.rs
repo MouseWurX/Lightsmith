@@ -86,9 +86,10 @@ pub fn lock_door(ctx: &Ctx, req: &Request<hyper::body::Incoming>, local: bool) -
 /// Set on an answer refused by the passcode lock, so the window shows its lock screen (talk/src/lock.rs).
 pub const LOCKED: &str = "x-lightsmith-locked";
 
-/// POST /unlock, the lock screen's own call: only when this brain is the door.
+/// The lock screen's own calls (POST /unlock, and "Forgot it?" under /unlock/): only when this brain is the door.
 pub fn unlocks(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> bool {
-    req.method() == hyper::Method::POST && req.uri().path() == "/unlock" && ctx.brain.as_ref().is_some_and(lightsmith_brain::people::owns_the_door)
+    let (method, path) = (req.method().as_str(), req.uri().path());
+    (method == "POST" && path == "/unlock" || lightsmith_brain::lock_reset::is_step(method, path)) && ctx.brain.as_ref().is_some_and(lightsmith_brain::people::owns_the_door)
 }
 
 /// POST /unlock { who, code }: the owner's passcode or a person's own. The same gates as every other write.
@@ -96,6 +97,7 @@ pub async fn unlock(ctx: &Ctx, req: Request<hyper::body::Incoming>) -> Response<
     if let Some(no) = gates(ctx, &req, true) {
         return no;
     }
+    let (method, path) = (req.method().as_str().to_string(), req.uri().path().to_string());
     let bytes = match http_body_util::Limited::new(req.into_body(), 4096).collect().await {
         Ok(b) => b.to_bytes(),
         Err(_) => return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" })),
@@ -104,6 +106,9 @@ pub async fn unlock(ctx: &Ctx, req: Request<hyper::body::Incoming>) -> Response<
     let text = |k: &str| body.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let (who, code) = (text("who"), text("code"));
     let brain = ctx.brain.as_ref().expect("unlocks checked").twin();
+    if path != "/unlock" {
+        return beside(move || lightsmith_brain::lock_reset::at_the_door(&brain, &method, &path, &body)).await;
+    }
     // Checking a passcode is slow on purpose (scrypt), so it runs beside the front door.
     beside(move || lightsmith_brain::people::unlock(&brain, if who.is_empty() { lightsmith_brain::people::MAIN } else { &who }, &code)).await
 }

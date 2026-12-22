@@ -3,6 +3,7 @@
 // `Request`s in `out`, and whoever shows it makes them and hands each answer back with `answer`. Settings runs the first
 // two, the main window the other two.
 use crate::panels::{dialog, get, muted, post, refused, row, say, st, Request};
+use crate::lock_reset::Forgot;
 use crate::tokens::*;
 use crate::widgets::{badge, button, divider, heading, strong, switch, theme, Kind, Status};
 use egui::{RichText, TextEdit, Ui};
@@ -12,15 +13,15 @@ type Answer = Result<(u16, Value), String>;
 
 const PROFILES: &str = "/api/everyday/profiles";
 
-fn yes(v: &Value, k: &str) -> bool { v.get(k) == Some(&json!(true)) }
+pub(crate) fn yes(v: &Value, k: &str) -> bool { v.get(k) == Some(&json!(true)) }
 
-fn secret(ui: &mut Ui, text: &mut String, hint: &str) -> egui::Response { ui.add(TextEdit::singleline(text).password(true).hint_text(hint).desired_width(200.0)) }
+pub(crate) fn secret(ui: &mut Ui, text: &mut String, hint: &str) -> egui::Response { ui.add(TextEdit::singleline(text).password(true).hint_text(hint).desired_width(200.0)) }
 
 /// Enter pressed in a field that had the keyboard.
-fn entered(ui: &Ui, r: &egui::Response) -> bool { r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) }
+pub(crate) fn entered(ui: &Ui, r: &egui::Response) -> bool { r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) }
 
 /// Why these two can't be a new passcode, if they can't.
-fn new_code_problem(code: &str, again: &str, min: usize) -> Option<String> {
+pub(crate) fn new_code_problem(code: &str, again: &str, min: usize) -> Option<String> {
     if code.chars().count() < min { return Some(format!("The passcode needs at least {} characters.", min)); }
     if code != again { return Some("The two passcodes are different.".into()); }
     None
@@ -298,6 +299,9 @@ impl SwitchUser {
     }
 }
 
+/// A few words in a dialog of their own. True once it is closed.
+pub fn notice(ctx: &egui::Context, title: &str, text: &str) -> bool { dialog(ctx, "notice", title, |ui| { ui.label(text); }) }
+
 // ------------------------------------------------------------------------------------------------ The lock screen
 
 /// The whole window while the passcode lock is closed.
@@ -310,11 +314,15 @@ pub struct LockScreen {
     pub busy: bool,
     pub out: Vec<Request>,
     pub open: bool,
+    /// "Forgot it?" (lock_reset.rs), in place of the passcode field.
+    pub forgot: Option<Forgot>,
+    /// Said once the window is open again: where a reset left the encrypted chats.
+    pub after: Option<String>,
 }
 
 impl Default for LockScreen {
     fn default() -> Self {
-        LockScreen { people: vec![("main".into(), "Owner".into(), true)], who: "main".into(), code: String::new(), note: Default::default(), busy: false, out: vec![get("state", "/api/lock/state")], open: false }
+        LockScreen { people: vec![("main".into(), "Owner".into(), true)], who: "main".into(), code: String::new(), note: Default::default(), busy: false, out: vec![get("state", "/api/lock/state")], open: false, forgot: None, after: None }
     }
 }
 
@@ -325,6 +333,13 @@ impl LockScreen {
             let list = r.map(|x| x.1["people"].clone()).unwrap_or(Value::Null);
             self.people.truncate(1);
             self.people.extend(list.as_array().into_iter().flatten().map(|p| (st(p, "id"), if yes(p, "passcode") { st(p, "name") } else { format!("{} (no passcode)", st(p, "name")) }, yes(p, "passcode"))));
+            return;
+        }
+        if let Some(f) = self.forgot.as_mut().filter(|_| what != "unlock") {
+            let opened = r.as_ref().ok().filter(|x| yes(&x.1, "ok")).map(|x| st(&x.1, "aside"));
+            let Some(aside) = opened else { f.answer(what, r); return };
+            self.open = true;
+            if !aside.is_empty() { self.after = Some(format!("The new passcode is set. Your encrypted chats and memory are in the folder {aside}, in Lightsmith's data folder. Only the old passcode can decrypt them, so keep it if you find it.")); }
             return;
         }
         self.code.clear();
@@ -342,6 +357,11 @@ impl LockScreen {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
+        if let Some(f) = self.forgot.as_mut() {
+            f.show(ui, &mut self.out);
+            if f.back { self.forgot = None; }
+            return;
+        }
         let t = theme(ui);
         let top = (ui.available_height() * 0.3).max(SPACE[4]);
         ui.vertical_centered(|ui| {
@@ -366,6 +386,8 @@ impl LockScreen {
             if ui.add_enabled_ui(!self.busy && (!self.code.is_empty() || self.free()), |ui| button(ui, Kind::Primary, None, "Unlock")).inner.clicked() || enter { self.send(); }
             ui.add_space(SPACE[2]);
             say(ui, self.note.0, &self.note.1);
+            // Only the owner's passcode can be reset; the owner sets anyone else's new in Settings, People.
+            if self.who == "main" && button(ui, Kind::Ghost, None, "Forgot it?").clicked() { self.forgot = Some(Forgot::open(&mut self.out)); }
         });
     }
 }
@@ -434,6 +456,11 @@ mod tests {
         l.answer("unlock", Err("That passcode isn't right.".into()));
         assert!(!l.open && l.code.is_empty());
         l.answer("unlock", Ok((200, json!({ "ok": true }))));
-        assert!(l.open);
+        assert!(l.open && l.after.is_none());
+        let mut l = LockScreen { forgot: Some(Forgot::default()), ..Default::default() };
+        l.answer("forgot-code", Err("That code isn't right.".into()));
+        assert!(!l.open);
+        l.answer("forgot-code", Ok((200, json!({ "ok": true, "aside": "locked-before-reset-x" }))));
+        assert!(l.open && l.after.unwrap().contains("locked-before-reset-x"));
     }
 }

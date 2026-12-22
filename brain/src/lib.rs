@@ -79,6 +79,7 @@ pub mod library_facts;
 pub mod lightwell;
 pub mod lightwell_sort;
 pub mod passage_quality;
+pub mod lock_reset;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -620,7 +621,7 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
 /// one at a time.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains"].iter().any(|p| path.starts_with(p))
+    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/spares", "/api/lock/", "/api/email-account"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.
@@ -985,6 +986,14 @@ pub const ROUTES: &[Route] = &[
     Route { group: "safety-writes", method: "POST", path: "/api/quarantine/*", handle: safety_routes::quarantine_other },
     Route { group: "safety-writes", method: "POST", path: "/api/lock", handle: safety_routes::post_lock },
     Route { group: "safety-writes", method: "POST", path: "/api/lock/now", handle: safety_routes::post_lock_now },
+    // Ways back in after a forgotten passcode (lock_reset.rs). The spare/ ones are for the owner's other devices.
+    Route { group: "safety", method: "GET", path: "/api/lock/reset", handle: lock_reset::get_reset },
+    Route { group: "safety", method: "GET", path: "/api/spares", handle: lock_reset::get_spares },
+    Route { group: "safety", method: "GET", path: "/api/lock/spare/asking", handle: lock_reset::get_spare_asking },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/reset", handle: lock_reset::post_reset },
+    Route { group: "safety-writes", method: "POST", path: "/api/spares", handle: lock_reset::post_spares },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/pickup", handle: lock_reset::post_spare_pickup },
+    Route { group: "safety-writes", method: "POST", path: "/api/lock/spare/give", handle: lock_reset::post_spare_give },
     Route { group: "safety-writes", method: "GET", path: "/api/secrets", handle: safety_routes::get_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/secrets", handle: safety_routes::post_secrets },
     Route { group: "safety-writes", method: "POST", path: "/api/private-web", handle: safety_routes::post_private_web },

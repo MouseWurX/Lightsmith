@@ -19,6 +19,8 @@ pub struct Door {
     switch: Option<SwitchUser>,
     lock_now: bool,
     looked: Option<Instant>,
+    /// Something to say once the lock screen is gone (a reset set the encrypted chats aside).
+    said: Option<String>,
 }
 
 /// Asks who is in. A shut lock answers too, and the window then shows its lock screen.
@@ -52,6 +54,7 @@ impl Door {
         let r = r.map(|v| (200, v));
         if let Some(l) = self.shut.as_mut() {
             l.answer(tag, r);
+            if l.after.is_some() { self.said = l.after.take(); }
             return false;
         }
         let Some(s) = self.switch.as_mut() else { return false };
@@ -81,6 +84,7 @@ impl Door {
     pub fn press(&mut self) { if self.people() { self.switch = Some(SwitchUser::open(self.who.clone())); } else { self.lock_now = true; } }
 
     pub fn show(&mut self, ctx: &egui::Context, cx: &Ctx) {
+        if self.said.as_deref().is_some_and(|t| lightsmith_ui::people::notice(ctx, "Passcode reset", t)) { self.said = None; }
         if std::mem::take(&mut self.lock_now) { cx.spawn(ID, "locked", |b| b.post("/api/lock/now", &json!({})).and_then(|_| b.get("/api/everyday/profiles"))); }
         if let Some(s) = self.switch.as_mut() {
             s.show(ctx);

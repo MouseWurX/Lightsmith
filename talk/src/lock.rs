@@ -37,6 +37,9 @@ pub fn agent(connect: Option<Duration>) -> ureq::Agent {
         .http_status_as_error(false)
         .middleware(|mut req: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext| {
             let at = here(req.uri());
+            // These answer behind the lock too, so their answers say nothing about it.
+            let (path, told) = (req.uri().path(), ["/api/lock/state", "/api/status", "/api/core/health"]);
+            let tells = !told.contains(&path) && !path.starts_with("/unlock");
             let sent = at.as_ref().and_then(|a| held().lock().unwrap().get(a).map(|h| h.token.clone())).unwrap_or_default();
             if let Ok(v) = HeaderValue::from_str(&format!("bob_lock={sent}")) {
                 if !sent.is_empty() { req.headers_mut().insert("cookie", v); }
@@ -51,6 +54,9 @@ pub fn agent(connect: Option<Duration>) -> ureq::Agent {
                     let h = all.entry(at).or_default();
                     // An answer to a call sent before the passcode went in says nothing about now.
                     if h.token == sent { h.locked = true; }
+                } else if tells && res.status().is_success() {
+                    // The lock was switched off somewhere else.
+                    if let Some(h) = all.get_mut(&at) { h.locked = false; }
                 }
             }
             Ok(res)
@@ -63,6 +69,29 @@ pub fn agent(connect: Option<Duration>) -> ureq::Agent {
 pub fn locked(base: &str) -> bool {
     base.parse::<Uri>().ok().and_then(|u| here(&u)).is_some_and(|a| held().lock().unwrap().get(&a).is_some_and(|h| h.locked))
 }
+
+/// Someone who can sign in at the lock: the owner first, then everyone on the list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Person {
+    pub id: String,
+    pub name: String,
+    pub passcode: bool,
+}
+
+/// Where a forgotten passcode is reset, for the windows that can't do it themselves.
+pub const FORGOT: &str = "Forgot it? Reset it on the lock screen of the Lightsmith window.";
+
+/// Who can sign in. The list is there while the lock is closed; the owner always is.
+pub fn people(bob: &crate::net::Bob) -> Vec<Person> {
+    let v = bob.get("/api/lock/state").unwrap_or_default();
+    let text = |p: &serde_json::Value, k: &str| p[k].as_str().unwrap_or("").to_string();
+    let mut out = vec![Person { id: "main".into(), name: "Owner".into(), passcode: true }];
+    out.extend(v["people"].as_array().into_iter().flatten().map(|p| Person { id: text(p, "id"), name: text(p, "name"), passcode: p["passcode"] == true }));
+    out
+}
+
+/// The passcode, typed here. The cookie that comes back is kept for every call after it.
+pub fn unlock(bob: &crate::net::Bob, who: &str, code: &str) -> Result<(), String> { bob.post("/unlock", &serde_json::json!({ "who": who, "code": code })).map(|_| ()) }
 
 #[cfg(test)]
 mod tests {
@@ -100,6 +129,30 @@ mod tests {
         assert!(locked(&base), "locked again by the brain");
         let got = t.join().unwrap();
         assert!(!got[1].contains("cookie:") && got[2].contains("cookie: bob_lock=abc"), "{got:?}");
+    }
+
+    #[test]
+    fn a_window_of_its_own_signs_in_with_the_passcode() {
+        let (base, t) = brain(vec!["401 No\r\nx-lightsmith-locked: 1", "200 OK", "200 OK\r\nset-cookie: bob_lock=abc; HttpOnly; Path=/"]);
+        let bob = crate::net::Bob { base: base.clone() };
+        let _ = bob.get("/api/history");
+        assert!(locked(&base));
+        assert_eq!(people(&bob).iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["main"]);
+        unlock(&bob, "main", "code").unwrap();
+        assert!(!locked(&base));
+        assert!(t.join().unwrap()[2].starts_with("post /unlock"));
+    }
+
+    #[test]
+    fn a_lock_switched_off_elsewhere_is_noticed() {
+        let (base, t) = brain(vec!["401 No\r\nx-lightsmith-locked: 1", "200 OK", "200 OK"]);
+        let get = |p: &str| agent(None).get(&format!("{base}{p}")).call().unwrap();
+        get("/api/events");
+        get("/api/lock/state");
+        assert!(locked(&base), "that one answers behind the lock too");
+        get("/api/events");
+        assert!(!locked(&base));
+        t.join().unwrap();
     }
 
     #[test]

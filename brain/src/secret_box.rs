@@ -326,6 +326,14 @@ pub fn saved_key(data_dir: &Path, b: &LockedBox, name: &str) -> String {
     }
 }
 
+/// The owner's key by this name, whoever is signed in: from the environment, then the ones saved in Settings.
+pub(crate) fn owner_key(data_dir: &Path, m: &Machine, b: &LockedBox, name: &str) -> String {
+    if let Some(v) = m.env(name).filter(|v| !v.is_empty()) {
+        return v.to_string();
+    }
+    owner_keys(data_dir).get(name).and_then(Value::as_str).map(|v| b.open(v)).unwrap_or_default()
+}
+
 /// Whether a key is saved under this name, without opening it (a locked one counts).
 pub fn has_key(data_dir: &Path, name: &str) -> bool {
     let keys = match holder(data_dir, name) {

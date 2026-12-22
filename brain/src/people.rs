@@ -397,7 +397,7 @@ fn convert(dir: &Path, key: &[u8; 32], on: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn not_while_busy(b: &Brain) -> Result<(), Reply> {
+pub(crate) fn not_while_busy(b: &Brain) -> Result<(), Reply> {
     if b.agent.get().is_some_and(|d| d.working_now()) {
         return Err(Reply::err(409, BUSY));
     }
@@ -527,6 +527,15 @@ fn leave(b: &Brain, cfg: &Value) {
     if was.id == GUEST {
         wipe_guest(cfg);
     }
+}
+
+/// The passcode reset: only the owner's lock can be reset, so the owner is in after it.
+pub(crate) fn back_to_owner(b: &Brain) -> Result<(), (u16, String)> {
+    if current(&b.home.data_dir).is_some() {
+        not_while_busy(b).map_err(crate::lock_reset::said)?;
+        leave(b, &b.cfg());
+    }
+    Ok(())
 }
 
 /// What the running parts keep about the one before is dropped, and every open window's events end.
@@ -1006,6 +1015,12 @@ mod tests {
         let cfg = b.cfg();
         assert_eq!((cfg["moreTools"]["emailUser"].as_str(), account_password(&b, &cfg).as_str()), (Some("sam@example.com"), "app password"));
         assert!(vault::is_sealed(&std::fs::read(own_dir_of(&cfg).join("email.json")).unwrap()));
+        // The Email account panel changes theirs, never the owner's.
+        let r = crate::rooms::post_email_account(&b, &Call::post("/api/email-account", json!({ "user": "sam@example.org", "password": "another one" })));
+        assert_eq!((r.status, &r.body["user"], &r.body["passwordSaved"]), (200, &json!("sam@example.org"), &json!(true)), "{:?}", r.body);
+        assert_eq!(account_password(&b, &b.cfg()), "another one");
+        assert!(!std::fs::read_to_string(dir.join("home/inn/bob/settings.json")).unwrap().contains("example.org"));
+        crate::rooms::post_email_account(&b, &Call::post("/api/email-account", json!({ "user": "sam@example.com", "password": "app password" })));
         switch(&b, MAIN, "");
         assert_ne!(b.cfg()["moreTools"]["emailUser"], "sam@example.com");
         // Removing someone whose app password an earlier version kept in the owner's store takes that out too, and

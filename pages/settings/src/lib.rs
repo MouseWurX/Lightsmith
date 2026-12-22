@@ -19,6 +19,7 @@ use lightsmith_ui::form::Form;
 use lightsmith_ui::connect_panels as connect;
 use lightsmith_ui::mesh_status::MeshStatus;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Devices, Rented, Request, Serverless};
+use lightsmith_ui::lock_reset::PasscodeReset;
 use lightsmith_ui::people::{Lock, People};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
@@ -71,7 +72,7 @@ pub enum Call {
 /// The settings that open a panel of their own rather than a form.
 pub enum Panel {
     Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented),
-    People(People), Lock(Lock),
+    People(People), Lock(Lock), Reset(PasscodeReset),
     Telegram(connect::Telegram), Discord(connect::Discord), Email(connect::Email), Calendars(connect::Calendars), WebServices(connect::WebServices), PasswordCheck(connect::PasswordCheck),
 }
 
@@ -80,7 +81,7 @@ macro_rules! each {
     ($me:expr, $p:ident => $own:expr, $c:ident => $desk:expr) => {
         match $me {
             Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own,
-            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::People($p) => $own, Panel::Lock($p) => $own,
+            Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::People($p) => $own, Panel::Lock($p) => $own, Panel::Reset($p) => $own,
             Panel::Telegram($c) => $desk, Panel::Discord($c) => $desk, Panel::Email($c) => $desk, Panel::Calendars($c) => $desk, Panel::WebServices($c) => $desk, Panel::PasswordCheck($c) => $desk,
         }
     };
@@ -99,6 +100,7 @@ impl Panel {
             "action.pairDevice" => Panel::Devices(Devices::open()),
             "rentals" => Panel::Rented(Rented::open()),
             "action.people" => Panel::People(People::open()),
+            "action.passcodeReset" => Panel::Reset(PasscodeReset::open()),
             "action.telegram" => Panel::Telegram(connect::Telegram::open()),
             "action.discord" => Panel::Discord(connect::Discord::open()),
             "action.emailAccount" => Panel::Email(connect::Email::open()),

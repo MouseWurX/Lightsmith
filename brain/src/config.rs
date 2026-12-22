@@ -576,6 +576,11 @@ pub fn load(home: &Home, m: &Machine) -> Value {
     cfg
 }
 
+/// The owner's own settings, whoever is signed in (the passcode reset goes to the owner's account).
+pub fn load_owner(home: &Home, m: &Machine) -> Value {
+    load_full(home, m).0
+}
+
 /// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
 /// one-time moves). Node writes those fixes at start; Lightsmith works them out again from the file on every call,
 /// which gives the same result since each fix is done once (a second pass changes nothing).
