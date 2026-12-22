@@ -574,3 +574,29 @@ fn a_pull_through_ollama_adds_up_its_layers() {
     assert_eq!((d["state"].clone(), d["error"].clone()), (json!("queued"), json!("Ollama: pull model manifest: file does not exist")), "{d}");
     call(&h.brain, "/api/models/cancel", json!({}));
 }
+
+#[test]
+fn a_model_that_is_not_out_yet_is_refused_with_its_reason() {
+    let body = bytes(1000);
+    let k = Arc::new(Knobs::default());
+    let port = serve(files_for(&body), k.clone());
+    let h = home("notyet", &body, None, json!({}), port, None);
+    let r = call(&h.brain, "/api/models/download", json!({ "id": "wicktrim-4b-heal-wick-2" }));
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert!(r.body["error"].as_str().unwrap().contains("isn't available to download yet"), "{}", r.body);
+    assert_eq!(k.asked.load(Ordering::SeqCst), 0, "nothing was fetched");
+}
+
+#[test]
+fn the_drives_are_searched_only_for_this_computer_and_never_from_a_trial_home() {
+    let body = bytes(1000);
+    let port = serve(files_for(&body), Arc::new(Knobs::default()));
+    let h = home("drives", &body, None, json!({}), port, None);
+    let mut c = Call::get("/api/models/find-on-drives");
+    c.method = "POST".into();
+    c.local = false;
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let r = find(&groups, "POST", "/api/models/find-on-drives").expect("a ported route");
+    assert_eq!((r.handle)(&h.brain, &c).status, 403);
+    assert!(!lightsmith_brain::model_find::first_look_due(&h.brain, &h.brain.cfg()), "a home in the temporary folder");
+}
