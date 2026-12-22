@@ -1667,7 +1667,7 @@ fn live_turns_match_node() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet; {} done differently on purpose", ran - REFUSED.len() - NOT_BOB.len(), files.len(), REFUSED.len(), NOT_BOB.len());
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet; {} done differently on purpose", ran.saturating_sub(REFUSED.len() + NOT_BOB.len()), files.len(), REFUSED.len(), NOT_BOB.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }
 
