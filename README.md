@@ -1,28 +1,38 @@
+<div align="center">
+
+<img src="docs/brand/lightsmith-tile.svg" width="72" alt="">
+
 # Lightsmith
 
-Lightsmith is a local AI assistant and agent harness, written in Rust. It runs open models on your own computer
-through [Lamplight](https://github.com/MouseWurX/lamplight), our llama.cpp-based engine, and gives them tools, memory
-and routines to do real work. The window is native and drawn on the CPU with no web engine, so the graphics card's
-memory stays with the model.
+**A local AI assistant and agent harness in Rust: open models on your own computer, with tools, memory and routines.**
+
+[![Download](https://img.shields.io/badge/Download-preview-b8361a?logo=github&logoColor=white)](https://github.com/MouseWurX/Lightsmith/releases)
+[![Docs](https://img.shields.io/badge/Docs-read-b8361a)](docs/MAP.md)
+[![Models](https://img.shields.io/badge/Models-Hugging_Face-b8361a?logo=huggingface&logoColor=white)](https://huggingface.co/MouseWurX)
+[![Tests](https://github.com/MouseWurX/Lightsmith/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MouseWurX/Lightsmith/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/License-GPL--3.0-666666)](LICENSE)
+
+[What it does](#what-does-it-do) ·
+[Install](#how-do-i-install-it) ·
+[Speed](#how-fast-is-it) ·
+[How it works](#how-does-it-fit-together) ·
+[Build](#how-do-i-build-it-from-source) ·
+[Docs](#where-is-the-documentation) ·
+[Help out](#how-can-i-help)
+
+</div>
+
+Lightsmith runs open models on your own computer through [Lamplight](https://github.com/MouseWurX/lamplight), our
+llama.cpp-based engine, and gives them tools, memory and routines to do real work. The window is native and drawn on
+the CPU with no web engine, so the graphics card's memory stays with the model.
 
 Lightsmith replaces [Bob](https://github.com/MouseWurX/Bob), the earlier Electron app. It opens Bob's home folder in
 place, so chats, memories, settings and downloaded models carry over with nothing copied.
 
-**Status: preview.** Test builds are published as GitHub pre-releases. There is no stable release yet.
+> [!NOTE]
+> **Preview.** Test builds are published as GitHub pre-releases. There is no stable release yet.
 
-## Contents
-
-- [What it does](#what-it-does)
-- [Install](#install)
-- [Speed](#speed)
-- [How it fits together](#how-it-fits-together)
-- [Build from source](#build-from-source)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Credits](#credits)
-- [Licence](#licence)
-
-## What it does
+## What does it do?
 
 | Area | What you get |
 |---|---|
@@ -41,7 +51,7 @@ lookup from local packs, and skills (short how-to-work guides the model can load
 **No data out.** Nothing Lightsmith ships or starts sends usage data. Every program it starts is launched with its
 telemetry switched off. This is always on and has no setting.
 
-## Install
+## How do I install it?
 
 Preview builds are on the [Releases](https://github.com/MouseWurX/Lightsmith/releases) page, marked pre-release.
 They are for testing and are not signed yet.
@@ -60,7 +70,7 @@ If you use Bob: close it fully first. Lightsmith uses the same home folder, and 
 joins Bob's running brain instead of starting its own. The full plan is in
 [docs/migrating-from-bob.md](docs/migrating-from-bob.md).
 
-## Speed
+## How fast is it?
 
 Measured numbers only. Each row names the model file, quantization, graphics card, engine release and date it came
 from. Empty rows are tests that have not been run yet; they read "not measured yet" until a run fills them.
@@ -100,9 +110,9 @@ Unproven in our lab, as we have yet to test.
 - A row is added only with its model file, quantization, card, engine release and date. Claimed gains that were not
   measured read "unproven in our lab, as we have yet to test".
 
-## How it fits together
+## How does it fit together?
 
-    window (app/, crates/pages/*, crates/ui/, crates/shell/)  ->  front door (crates/core/)  ->  brain (crates/brain/)  ->  engine (Lamplight)
+    window (crates/app/, crates/pages/*, crates/ui/, crates/shell/)  ->  front door (crates/core/)  ->  brain (crates/brain/)  ->  engine (Lamplight)
 
 - **Window.** Native Rust. Each page is its own crate and plugs in through `crates/shell/`. Pages never talk to the engine.
 - **Front door** (`crates/core/`). The only part that speaks HTTP to the window. It sends each group of requests to the Rust
@@ -114,7 +124,7 @@ Unproven in our lab, as we have yet to test.
 
 | Folder | Crate | What it is |
 |---|---|---|
-| `app/` | lightsmith | The main window: navigation, brain connection, Find anything and Help keys. |
+| `crates/app/` | lightsmith | The main window: navigation, brain connection, Find anything and Help keys. |
 | `crates/shell/` | lightsmith-shell | The contract between the window and its pages (`Page`, `Ctx`). |
 | `crates/pages/*` | lightsmith-page-* | One crate per page: chat, activity, files, lab, models, tools, help, plugins, settings. |
 | `crates/ui/` | lightsmith-ui | Design system: tokens, line icons, components, themes, settings catalog. |
@@ -123,12 +133,12 @@ Unproven in our lab, as we have yet to test.
 | `crates/talk/` | bob-talk | Client for the brain's local API. |
 | `crates/quick/` | bob-quick | Quick view: a small chat window. |
 | `crates/term/` | bob-term | The assistant in a terminal. |
-| `model-lab/` | | The Forge's scripts for rented training runs. |
-| `cloud/` | | The RunPod worker image for serverless Lamplight. |
+| `forge/` | | The Forge's scripts for rented training runs (installed beside the app as `model-lab`). |
+| `ops/` | | Programs that run outside the app: the RunPod worker image, the installer, the job queue. |
 
 Crates named `bob-*` keep their old names until they are renamed.
 
-## Build from source
+## How do I build it from source?
 
 You need a current stable Rust toolchain. From the repository root:
 
@@ -142,7 +152,7 @@ Pictures of the screens with no window:
 
     cargo run --release -p lightsmith-ui --features shot --bin lightsmith-shot -- OUT_DIR [--light] [--scale 2]
 
-## Documentation
+## Where is the documentation?
 
 | Document | What it covers |
 |---|---|
@@ -159,14 +169,14 @@ Pictures of the screens with no window:
 ### Code map
 
 Each folder keeps a `MAP.md` beside its code, one line per file:
-[app](crates/app/MAP.md), [shell](crates/shell/MAP.md), [ui](crates/ui/src/MAP.md), [brain](crates/brain/src/MAP.md),
+[all crates](crates/MAP.md), [app](crates/app/MAP.md), [shell](crates/shell/MAP.md), [ui](crates/ui/src/MAP.md), [brain](crates/brain/src/MAP.md),
 [agent loop](crates/brain/src/agent/MAP.md), [brain tests](crates/brain/tests/MAP.md), [skills](crates/brain/skills/MAP.md),
 [chat](crates/pages/chat/MAP.md), [files](crates/pages/files/MAP.md), [lab](crates/pages/lab/MAP.md), [models](crates/pages/models/MAP.md),
 [tools](crates/pages/tools/MAP.md), [help](crates/pages/help/MAP.md), [plugins](crates/pages/plugins/MAP.md),
-[settings](crates/pages/settings/MAP.md), [model-lab](forge/MAP.md), [RunPod worker](ops/runpod-worker/MAP.md),
+[settings](crates/pages/settings/MAP.md), [Forge](forge/MAP.md), [RunPod worker](ops/runpod-worker/MAP.md),
 [job queue](ops/job-queue/MAP.md).
 
-## Contributing
+## How can I help?
 
 Lightsmith needs testers as much as programmers. If you can spare five minutes:
 
@@ -183,7 +193,18 @@ Lightsmith is maintained by Squeak (MouseWurX) with AI-assisted development: muc
 agents and reviewed, tested and released by the maintainer, in the open. A feature counts as done only after a person
 has used it in the running app.
 
-## Credits
+## What else do you make?
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><a href="https://github.com/MouseWurX/Lightsmith"><img src="docs/brand/lightsmith-tile.svg" width="64" alt="Lightsmith"><br><b>Lightsmith</b></a><br><sub>The assistant and the Lab</sub></td>
+<td align="center" valign="top" width="25%"><a href="https://github.com/MouseWurX/lamplight"><img src="docs/brand/lamplight-tile.svg" width="64" alt="Lamplight"><br><b>Lamplight</b></a><br><sub>The engine, built on llama.cpp</sub></td>
+<td align="center" valign="top" width="25%"><a href="https://github.com/MouseWurX/WickTrim"><img src="docs/brand/wicktrim-tile.svg" width="64" alt="WickTrim"><br><b>WickTrim</b></a><br><sub>Models squeezed to an exact size</sub></td>
+<td align="center" valign="top" width="25%"><a href="https://github.com/MouseWurX/Bob"><img src="docs/brand/bob-tile.svg" width="64" alt="Bob"><br><b>Bob</b></a><br><sub>The app before Lightsmith</sub></td>
+</tr>
+</table>
+
+## Who made it?
 
 Lightsmith grew out of [Bob](https://github.com/MouseWurX/Bob) and runs models through
 [Lamplight](https://github.com/MouseWurX/lamplight), built on [llama.cpp](https://github.com/ggml-org/llama.cpp) by
@@ -201,6 +222,6 @@ hardware and out the door as releases, and wrote down how, so Lightsmith's relea
 
 If Lightsmith is useful to you, a star or the Sponsor button on this page helps.
 
-## Licence
+## What is the licence?
 
 GPL-3.0 (see [LICENSE](LICENSE)). Inter font: SIL Open Font License 1.1 (`crates/ui/fonts/OFL.txt`).
