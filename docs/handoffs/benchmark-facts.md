@@ -2,17 +2,28 @@
 
 ## Where it stands (23 December 2026)
 
-The facts the big public benchmarks' answers depend on, written by hand with no local model in the loop. 3,452 are ready
-(3,449 lines in the packs, as three are in twice). Another 406 (SWE-bench Verified batches 013 to 050) were written from views of the source that were cut off, not
-from the full text as this page first said. They are held back until each has been read again in full.
+The facts the big public benchmarks' answers depend on, written by hand with no local model in the loop: 3,858 in all.
+SWE-bench Verified batches 013 to 050 were first written from views of the source that were cut off. All 406 of those
+facts have since been read again against the full task and the full patch: 53 were wrong or missing a condition and
+were rewritten, and 80 version labels were corrected.
+
+A random sample of the rest was then compared with the full sources:
+
+| Set | Sampled | Result |
+|---|---|---|
+| SWE-bench Verified 001 to 012 | 20 | none wrong; 34 astropy version labels in the set were replaced by the fixing pull request |
+| HLE-Verified | 60 | 5 wrong or missing a condition, 4 more that cannot be understood on their own |
+| Terminal-Bench 1 and 2 | first 18 of 32 | about 7 wrong or missing a condition |
+
+So the Terminal-Bench facts must not be loaded until all 513 have been read again, and the HLE facts outside maths and
+physics need the same. The faults found in the sample are not corrected yet.
 
 | Source | Facts |
 |---|---|
 | HLE-Verified (arXiv 2602.13964), Gold and Revision subsets, 1,811 items | 2,777 |
 | Terminal-Bench 1, 241 tasks | 342 |
 | Terminal-Bench 2, 89 tasks | 171 |
-| SWE-bench Verified, batches 001 to 012 (120 tasks) | 162 |
-| SWE-bench Verified, batches 013 to 050, held back | 406 |
+| SWE-bench Verified, 500 tasks | 568 |
 
 There is one pack per subject plus the answers pack. `check_facts.py` reports no problems, but it checks form, not truth.
 
@@ -36,8 +47,8 @@ holds the corrected value, so a model reading these facts can be marked wrong on
 
 ## Next step
 
-Read SWE-bench 013 to 050 again in full. Then compare a random sample of the HLE, Terminal-Bench and SWE-bench 001 to
-012 facts with their full sources, report how many are wrong, and give every fact a pointer to where it came from.
+Read the Terminal-Bench facts again, then the HLE facts outside maths and physics, and correct the faults the sample
+found.
 
 Load the packs into a library and check the lookup in the running app: no fact has been read back through Lightwell
 yet. Testing a model with and without lookup waits until a model has been trained.

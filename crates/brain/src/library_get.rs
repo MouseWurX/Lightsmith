@@ -46,7 +46,9 @@ pub const READER: u64 = 3;
 pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &str, text: &str, add: &mut dyn FnMut(Fact)) -> usize {
     let mut n = 0;
     for (h, t) in pieces(text) {
-        let ti = if h.is_empty() || title.ends_with(h.as_str()) { title.to_string() } else { format!("{title}: {h}") };
+        // A page's own title can stand as the first heading, kept above the section's: it is said once.
+        let h = h.strip_prefix(title).and_then(|r| r.strip_prefix(": ")).filter(|_| !title.is_empty()).unwrap_or(&h);
+        let ti = if h.is_empty() || title.ends_with(h) { title.to_string() } else { format!("{title}: {h}") };
         add(Fact { plugin: String::new(), id: format!("{base}-{n}"), topic: topic.into(), title: ti, text: t, patch: String::new(), source: source.into(), date: String::new(), licence: licence.into() });
         n += 1;
     }
@@ -781,7 +783,10 @@ mod tests {
         assert_eq!(pieces(&t), vec![("Ohm's law".to_string(), "V = I R & more. Second.".to_string())]);
         let c = "<document><title>Newton's Laws</title><content><section><title>First law</title><para>A body at rest stays at rest.</para></section></content></document>";
         let p = pieces(&html_text(c));
-        assert_eq!(p, vec![("First law".to_string(), "A body at rest stays at rest.".to_string())]);
+        assert_eq!(p, vec![("Newton's Laws: First law".to_string(), "A body at rest stays at rest.".to_string())]);
+        let mut titles = Vec::new();
+        facts_of("x", "Newton's Laws", "", "", "", &html_text(c), &mut |f| titles.push(f.title));
+        assert_eq!(titles, ["Newton's Laws: First law"]);
         assert_eq!(entities("&lt;a&gt; &#x41; &bogus; &"), "<a> A &bogus; &");
     }
 
