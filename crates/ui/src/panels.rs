@@ -1684,12 +1684,23 @@ impl Library {
                     let job = &p["job"];
                     if job["state"] == "busy" || job["state"] == "failed" {
                         say(ui, if job["state"] == "busy" { Status::Busy } else { Status::Bad }, &st(job, "says"));
-                    } else if !model.is_empty() {
+                    }
+                    if job["state"] != "busy" && !model.is_empty() {
                         let m = &p["meaning"];
+                        let half = &p["meaningStopped"];
                         if m["model"] == json!(model) {
                             ui.label(RichText::new(format!("Searchable by meaning ({} pieces).", thousands(&st(m, "count")))).size(SMALL).color(t.muted));
-                        } else if button(ui, Kind::Secondary, None, if m.is_null() { "Build meaning index" } else { "Rebuild meaning index" }).clicked() {
-                            meaning = Some(st(p, "id"));
+                        } else {
+                            // A build that was stopped, by closing the app for one, carries on from where it was.
+                            let label = if half["model"] == json!(model) {
+                                ui.label(RichText::new(format!("Meaning index stopped at {} of {} pieces.", thousands(&st(half, "done")), thousands(&st(half, "of")))).size(SMALL).color(t.muted));
+                                "Continue meaning index"
+                            } else if m.is_null() {
+                                "Build meaning index"
+                            } else {
+                                "Rebuild meaning index"
+                            };
+                            if button(ui, Kind::Secondary, None, label).clicked() { meaning = Some(st(p, "id")); }
                         }
                     }
                     if job["state"] == "done" { say(ui, Status::Ok, &st(job, "says")); }

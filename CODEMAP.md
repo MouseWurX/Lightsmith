@@ -81,6 +81,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
+- [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).

@@ -298,7 +298,7 @@ fn names_in(text: &str) -> Vec<String> {
 }
 
 /// A text's words, each in the singular, so "masses" matches "mass".
-fn word_set(text: &str) -> HashSet<String> {
+pub(crate) fn word_set(text: &str) -> HashSet<String> {
     crate::knowledge::words(text).iter().map(|w| crate::knowledge::singular(w)).collect()
 }
 

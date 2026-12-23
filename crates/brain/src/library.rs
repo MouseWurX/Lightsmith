@@ -369,7 +369,31 @@ fn both_numbers(q: &str) -> String {
     out
 }
 
-/// The best `n` pieces for `query` across the packs that are on, best first.
+/// Word counts over every pack searched, so a word is as rare in one pack's scores as in another's. With each pack's own
+/// counts, a word that is rare in a pack about something else ("cut" among theorems) outscored the pack that is about
+/// the question.
+struct AllPacks<'a>(&'a [(Pack, Arc<Open>, tantivy::Searcher)]);
+
+impl AllPacks<'_> {
+    fn sum(&self, f: &dyn Fn(&tantivy::Searcher) -> tantivy::Result<u64>) -> tantivy::Result<u64> {
+        self.0.iter().map(|(_, _, s)| f(s)).sum()
+    }
+}
+
+impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
+    fn total_num_tokens(&self, field: Field) -> tantivy::Result<u64> {
+        self.sum(&|s| s.total_num_tokens(field))
+    }
+    fn total_num_docs(&self) -> tantivy::Result<u64> {
+        self.sum(&|s| s.total_num_docs())
+    }
+    fn doc_freq(&self, term: &tantivy::Term) -> tantivy::Result<u64> {
+        self.sum(&|s| s.doc_freq(term))
+    }
+}
+
+/// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
+/// piece that shares only one of them is left out while another shares two.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
     // question has nothing else.
@@ -380,14 +404,21 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         return Vec::new();
     }
     let mut hits = Vec::new();
+    let mut open_packs = Vec::new();
     for p in packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id)) {
         let Ok(o) = open(&lib.join(&p.id)) else { continue };
+        if fields_of(&o.index.schema()).is_some() {
+            let s = o.reader.searcher();
+            open_packs.push((p, o, s));
+        }
+    }
+    let counts = AllPacks(&open_packs);
+    for (p, o, searcher) in &open_packs {
         let Some(f) = fields_of(&o.index.schema()) else { continue };
         let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
         qp.set_field_boost(f.title, 2.0);
         let (query, _) = qp.parse_query_lenient(&q);
-        let searcher = o.reader.searcher();
-        let Ok(top) = searcher.search(&query, &TopDocs::with_limit(n).order_by_score()) else { continue };
+        let Ok(top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
         for (score, addr) in top {
             let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
             let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -398,6 +429,14 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
                 kind: p.kind.clone(),
                 score,
             });
+        }
+    }
+    let asked = crate::lightwell::word_set(&all);
+    if asked.len() >= 3 {
+        let two = |h: &Hit| crate::lightwell::word_set(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text)).intersection(&asked).nth(1).is_some();
+        let good: Vec<Hit> = hits.iter().filter(|h| two(h)).cloned().collect();
+        if !good.is_empty() {
+            hits = good;
         }
     }
     hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
@@ -474,6 +513,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
             v["on"] = json!(pack_on(&cfg, &p.id));
             v["stale"] = json!(stale(&lib, p));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
+            v["meaningStopped"] = crate::library_embed::stopped_at(&lib.join(&p.id));
             v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
             v
         })
@@ -678,6 +718,24 @@ mod tests {
         let books_only = search(&lib, &json!({ "knowledgePacks": { "bench": false } }), "entropy", 5);
         assert_eq!(books_only.len(), 1);
         assert_eq!(names_on(&lib, &json!({})), vec!["bench pack".to_string(), "books pack".to_string()]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_word_rare_in_one_pack_does_not_outscore_the_pack_about_the_question() {
+        let lib = tmp("pooled");
+        // As with a pack of theorems beside a few papers: "cut" is rare among the theorems and common in the papers.
+        let mut maths: Vec<String> = (0..400).map(|i| line(&format!("t{i}"), &format!("Theorem {i}"), "Every bounded linear map between normed spaces is continuous.")).collect();
+        maths.push(line("cut1", "Dedekind cut", "A cut."));
+        maths.push(line("cut2", "Cut elimination", "The cut rule."));
+        build(&lib, &meta("maths", "reference"), maths.into_iter(), "d").unwrap();
+        let papers = (0..6).map(|i| line(&format!("e{i}"), &format!("Paper {i}"), "To cut experts from a mixture model, rank the experts by how often the router picks them and cut the least used, then measure what the smaller model lost."));
+        build(&lib, &meta("papers", "reference"), papers, "d").unwrap();
+        let of = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.pack).collect::<Vec<_>>();
+        assert_eq!(of("how do I cut experts from a model"), ["papers"; 5]);
+        // The theorems about cuts are still there for a question about them, and one shared word is better than none.
+        assert_eq!(of("dedekind cut")[0], "maths");
+        assert_eq!(of("elimination of ordinary quantifiers"), ["maths"]);
         let _ = std::fs::remove_dir_all(&lib);
     }
 

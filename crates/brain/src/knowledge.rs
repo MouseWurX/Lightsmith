@@ -82,7 +82,7 @@ pub struct Shelf {
 const STOP: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "in", "is", "it",
     "its", "me", "much", "my", "of", "on", "or", "the", "this", "to", "what", "when", "where", "which", "who", "why",
-    "with", "you",
+    "with", "without", "you",
 ];
 
 /// Words that end in s but are not plurals.

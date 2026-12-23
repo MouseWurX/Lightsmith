@@ -110,8 +110,10 @@ impl Engines {
     }
 
     /// Loads an embedding model on its own server (the knowledge library's meaning search), on the processor so it
-    /// never takes the card from the brain. Returns its port.
+    /// never takes the card from the brain. `model` is a GGUF file, a name from Get models, or a name in the engine's
+    /// own settings. Returns its port.
     pub fn start_embed(&self, cfg: &serde_json::Value, model: &str) -> Result<u16, String> {
+        let cfg = &with_file(cfg, model);
         let o = Opts { ctx: None, cpu: true, embed: true };
         if !self.embed.is_loaded(model, &o) {
             if self.live {
@@ -124,6 +126,23 @@ impl Engines {
         }
         Ok(self.embed.report().port)
     }
+}
+
+/// The settings with `model`'s file in `llamacpp.models`, where the engine looks names up: as given when that already
+/// names one, else the file `model` is itself, else the one Get models downloaded.
+fn with_file(cfg: &serde_json::Value, model: &str) -> serde_json::Value {
+    let mut cfg = cfg.clone();
+    if !cfg["llamacpp"]["models"][model].is_null() {
+        return cfg;
+    }
+    let here = std::path::Path::new(model).is_file().then(|| model.to_string());
+    let got = || crate::config::catalog_file_for(cfg.as_object()?, model)?.get("gguf")?.as_str().map(str::to_string);
+    let file = here.or_else(got);
+    let room = cfg.is_object() && ["/llamacpp", "/llamacpp/models"].iter().all(|k| cfg.pointer(k).is_none_or(|v| v.is_object() || v.is_null()));
+    if let Some(file) = file.filter(|_| room) {
+        cfg["llamacpp"]["models"][model] = serde_json::Value::String(file);
+    }
+    cfg
 }
 
 /// The computer's facts now (what Node's os module and the engine's --help say).
@@ -206,4 +225,33 @@ fn ask_engine(exe: &std::path::Path, flag: &str) -> Option<String> {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     Some(format!("{}{}", out.join().unwrap_or_default(), err.join().unwrap_or_default()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_file;
+    use serde_json::json;
+
+    #[test]
+    fn an_embedding_model_is_found_by_file_by_name_and_by_setting() {
+        let d = std::env::temp_dir().join(format!("ls-withfile-{}", std::process::id()));
+        let own = d.join("models").join("bob").join("embed");
+        std::fs::create_dir_all(&own).unwrap();
+        let file = d.join("my-model.gguf");
+        std::fs::write(&file, b"GGUF").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        assert_eq!(with_file(&json!({}), &path)["llamacpp"]["models"][&path], json!(path));
+        // Downloaded with Get models: named by its name there.
+        let got = own.join("nomic-embed-text-v1.5.f16.gguf");
+        std::fs::write(&got, b"GGUF").unwrap();
+        let cfg = json!({ "bobModelsDir": d.join("models").join("bob"), "llamacpp": { "port": 1 } });
+        let c = with_file(&cfg, "nomic-embed-text");
+        assert_eq!(std::path::Path::new(c["llamacpp"]["models"]["nomic-embed-text"].as_str().unwrap()), got);
+        assert_eq!(c["llamacpp"]["port"], json!(1));
+        // What the settings already say stays, and an unknown name changes nothing.
+        let set = json!({ "llamacpp": { "models": { "nomic-embed-text": "other.gguf" } } });
+        assert_eq!(with_file(&set, "nomic-embed-text"), set);
+        assert_eq!(with_file(&cfg, "no-such-model"), cfg);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
