@@ -252,7 +252,7 @@ Handoff: [docs/handoffs/downloads-setup.md](../../../docs/handoffs/downloads-set
 
 | File | What it holds |
 |---|---|
-| `home_find.rs` | Where your home folder is, as Bob's window found it (home.json beside the program or in appData/Bob, a home above the program, BOB_AGENT_DIR, the old default), which home.json to write, why a folder can't be a home, the first-run question's words, a new home's config.json. Used by bob-core `--window` (crates/core/src/starter.rs). |
+| `home_find.rs` | Where Lightsmith's home folder is: home.json beside the program or Lightsmith's own pointer (`own_pointer`, appData/Lightsmith), a home above the program, BOB_AGENT_DIR. Lightsmith's port (`PORT` 7787, never Bob's `BOB_PORT` 7777). Bob's pointer and config are only read (`bob_home`, `bob_model_roots`) to find his models; Bob's home can't be chosen. Which home.json to write, why a folder can't be a home, the first-run question's words, a new home's config.json. Used by bob-core `--window` (crates/core/src/starter.rs: `free_or_spare`, `side_by_side`). |
 
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 

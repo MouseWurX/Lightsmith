@@ -2,7 +2,9 @@
 // program found it before his brain loaded (Bob's app/light/start-core.mjs findHome, electron/home-json.cjs and
 // electron/home-setup.cjs homeFileFor, src/platform.js defaultHome, src/home.js suggestedHome and homeProblem).
 // bob-core runs this when the window starts it on its own (crates/core/src/starter.rs), so no Node program is needed.
-// The same home.json files are read, so Lightsmith and Bob open the same home.
+// Lightsmith keeps its own home and its own pointer (appData/Lightsmith/home.json) and its own port (7787), so it can
+// sit beside Bob on one computer without touching him (owner, 23 Dec 2026). Bob's pointer and settings are only ever
+// read, to find the models he already has.
 //
 // Pure: the computer comes in as a `Machine` and the disk as a `Disk`, so tests never read the real one.
 
@@ -53,6 +55,11 @@ pub enum Found {
     Problem(String),
 }
 
+/// Lightsmith's own port, apart from Bob's 7777, so both can run on one computer.
+pub const PORT: u16 = 7787;
+/// Bob's port: Lightsmith never takes it.
+pub const BOB_PORT: u16 = 7777;
+
 /// Electron's appData: %APPDATA%, ~/Library/Application Support, or ~/.config.
 pub fn app_data_dir(m: &Machine) -> PathBuf {
     let env = |k: &str| m.env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -61,6 +68,68 @@ pub fn app_data_dir(m: &Machine) -> PathBuf {
         "mac" => m.home_dir.join("Library").join("Application Support"),
         _ => env("XDG_CONFIG_HOME").unwrap_or_else(|| m.home_dir.join(".config")),
     }
+}
+
+/// Lightsmith's own pointer to its home folder. Bob's (appData/Bob/home.json) is never written.
+pub fn own_pointer(m: &Machine) -> PathBuf {
+    app_data_dir(m).join("Lightsmith").join("home.json")
+}
+
+/// Bob's pointer to his home folder: read only, to find his models.
+pub fn bob_pointer(m: &Machine) -> PathBuf {
+    app_data_dir(m).join("Bob").join("home.json")
+}
+
+/// Bob's home folder, when this computer has one: his pointer's folder, else his old default folder with an "inn"
+/// folder in it. Read only; None when there is none or his pointer can't be read.
+/// An earlier Lightsmith wrote its own home into Bob's pointer; a Bob pointer that names Lightsmith's home is
+/// that leftover, not Bob's.
+pub fn bob_home(m: &Machine, disk: &Disk) -> Option<PathBuf> {
+    let agent_in = |p: &Path| -> Option<String> {
+        let t = (disk.read)(p).ok()?;
+        let v: Value = serde_json::from_str(t.strip_prefix('\u{feff}').unwrap_or(&t)).ok()?;
+        v.get("agentDir").and_then(Value::as_str).filter(|a| !a.is_empty()).map(str::to_string)
+    };
+    let p = bob_pointer(m);
+    if (disk.exists)(&p) {
+        let a = agent_in(&p)?;
+        let mine = agent_in(&own_pointer(m));
+        if mine.as_deref().map(str::to_lowercase) != Some(a.to_lowercase()) {
+            return Some(PathBuf::from(a));
+        }
+    }
+    let old = default_home(m);
+    (disk.exists)(&old.join("inn")).then_some(old)
+}
+
+/// The folders where Bob keeps models (his models folder, his bobModelsDir, his modelSearchRoots), for Lightsmith to
+/// look in as well. Only reads Bob's files.
+pub fn bob_model_roots(m: &Machine, disk: &Disk) -> Vec<String> {
+    let Some(home) = bob_home(m, disk) else { return vec![] };
+    let mut roots = vec![home.join("models")];
+    let config = [home.join("config.json"), home.join("bob").join("config.json")].into_iter().find(|f| (disk.exists)(f));
+    if let Some(v) = config.and_then(|c| (disk.read)(&c).ok()).and_then(|t| serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(&t)).ok()) {
+        if let Some(d) = v.get("bobModelsDir").and_then(Value::as_str).filter(|d| !d.is_empty()) {
+            roots.push(PathBuf::from(d));
+        }
+        for r in v.get("modelSearchRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+            roots.push(PathBuf::from(r));
+        }
+    }
+    let mut out: Vec<String> = vec![];
+    for r in roots.into_iter().filter(|r| (disk.is_dir)(r)) {
+        let t = r.to_string_lossy().into_owned();
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out
+}
+
+/// Whether `dir` is Bob's home folder (Lightsmith never uses it as its own).
+pub fn is_bob_home(dir: &Path, m: &Machine, disk: &Disk) -> bool {
+    let low = |p: &Path| crate::js::resolve(p).to_string_lossy().to_lowercase().trim_end_matches(['/', '\\']).to_string();
+    bob_home(m, disk).is_some_and(|b| low(&b) == low(dir))
 }
 
 /// platform.js defaultHome: where an older Bob kept his things before the home could be chosen.
@@ -74,8 +143,7 @@ pub fn default_home(m: &Machine) -> PathBuf {
 }
 
 /// home.js suggestedHome, for a computer with no home yet: a "Lightsmith" folder in your own folder, on every system.
-/// Visible, never emptied by clean-up tools, and not synced (Desktop and Documents often are). home.json points at it,
-/// so the next start finds it.
+/// Visible, never emptied by clean-up tools, and not synced (Desktop and Documents often are).
 pub fn suggested_home(m: &Machine) -> PathBuf {
     m.home_dir.join("Lightsmith")
 }
@@ -128,12 +196,11 @@ fn text(home: &Map<String, Value>, k: &str) -> String {
     home.get(k).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
-/// start-core.mjs findHome: home.json beside the program, then in appData/Lightsmith, then in appData/Bob (read, never
-/// written: Bob may still be used on this computer); a home just above the program; then
-/// BOB_AGENT_DIR; then the old default folder when it holds an "inn" folder; else ask.
+/// start-core.mjs findHome, for Lightsmith: home.json beside the program, then Lightsmith's own pointer; a home just
+/// above the program; then BOB_AGENT_DIR; else ask. Bob's pointer and Bob's old default folder are not used: that is
+/// Bob's home, and Lightsmith keeps its own.
 pub fn find_home(exe_dir: &Path, m: &Machine, disk: &Disk) -> Found {
-    let data = app_data_dir(m);
-    let files = [exe_dir.join("home.json"), data.join("Lightsmith").join("home.json"), data.join("Bob").join("home.json")];
+    let files = [exe_dir.join("home.json"), own_pointer(m)];
     let (mut home, file) = match read_home_from(&files, disk) {
         Ok(r) => r,
         Err(why) => return Found::Problem(why),
@@ -151,9 +218,16 @@ pub fn find_home(exe_dir: &Path, m: &Machine, disk: &Disk) -> Found {
         agent = m.env("BOB_AGENT_DIR").unwrap_or("").to_string();
     }
     if agent.is_empty() {
-        let old = default_home(m);
-        if (disk.exists)(&old.join("inn")) {
-            agent = old.to_string_lossy().into_owned();
+        // The first Lightsmith build wrote its home into Bob's pointer. When that pointer names the folder Lightsmith
+        // suggests (your own folder's "Lightsmith", which Bob never suggests), it is Lightsmith's home: use it, and
+        // the starter notes it in Lightsmith's own pointer. Bob's file is left as it is.
+        let left = bob_pointer(m);
+        if let Ok((bob, Some(_))) = read_home_from(std::slice::from_ref(&left), disk) {
+            let a = text(&bob, "agentDir");
+            let same = |x: &Path, y: &Path| crate::js::resolve(x).to_string_lossy().to_lowercase() == crate::js::resolve(y).to_string_lossy().to_lowercase();
+            if !a.is_empty() && same(Path::new(&a), &suggested_home(m)) {
+                agent = a;
+            }
         }
     }
     if agent.is_empty() {
@@ -169,13 +243,13 @@ pub fn find_home(exe_dir: &Path, m: &Machine, disk: &Disk) -> Found {
 
 /// home-setup.cjs homeFileFor: which home.json to write when the home is chosen or moved. The one beside the program
 /// if it is there, or if that folder can be written (a portable copy; never on a Mac, where the program sits inside
-/// its bundle), else appData/Lightsmith/home.json (a pointer only; nothing else is kept there).
+/// its bundle), else Lightsmith's own pointer in appData/Lightsmith (nothing else is kept there). Never Bob's.
 pub fn home_file_for(exe_dir: &Path, m: &Machine, disk: &Disk) -> PathBuf {
     let here = exe_dir.join("home.json");
     if (disk.exists)(&here) || (m.os() != "mac" && (disk.writable)(exe_dir)) {
         return here;
     }
-    app_data_dir(m).join("Lightsmith").join("home.json")
+    own_pointer(m)
 }
 
 /// home.js homeProblem: why a folder can't be your home, or "" when it can. `current` is the home in use.
@@ -202,6 +276,9 @@ pub fn home_problem(dir: &str, current: &str, m: &Machine, disk: &Disk) -> Strin
     let low = |p: &Path| p.to_string_lossy().to_lowercase();
     if !current.is_empty() && low(&full) == low(&crate::js::resolve(Path::new(current))) {
         return String::new();
+    }
+    if is_bob_home(&full, m, disk) {
+        return "That is Bob's home folder. Lightsmith keeps its own so the two never get in each other's way, and it finds Bob's models by itself. Pick another folder.".into();
     }
     let t = crate::files::temp_like(m, &full.to_string_lossy());
     if !t.is_empty() {
@@ -264,11 +341,13 @@ pub fn ask_text(suggested: &Path) -> (String, String, String) {
     )
 }
 
-/// The config.json a new home starts with: this computer only, the usual port, Lamplight as the engine.
-pub fn starting_config() -> Value {
+/// The config.json a new home starts with: this computer only, Lightsmith's own port, Lamplight as the engine, and
+/// Bob's model folders (bob_model_roots) to look in too.
+pub fn starting_config(bob_models: &[String]) -> Value {
     serde_json::json!({
         "host": "127.0.0.1",
-        "port": 7777,
+        "port": PORT,
+        "modelSearchRoots": bob_models,
         "engine": "llamacpp",
         "llamacpp": { "port": 8091, "ctx": 32768, "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"], "modelArgs": {}, "models": {} },
         "models": { "bob": "", "tinker": "", "ledger": "", "scout": "", "painter": "", "reviewer": "" },
@@ -279,14 +358,14 @@ pub fn starting_config() -> Value {
     })
 }
 
-/// config.json's port, else 7777 (start-core.mjs).
+/// config.json's port, else Lightsmith's own (PORT).
 pub fn port_of(config_text: Option<&str>) -> u16 {
     config_text
         .and_then(|t| serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(t)).ok())
         .and_then(|v| v.get("port").and_then(Value::as_u64))
         .and_then(|p| u16::try_from(p).ok())
         .filter(|p| *p != 0)
-        .unwrap_or(7777)
+        .unwrap_or(PORT)
 }
 
 #[cfg(test)]
@@ -333,26 +412,28 @@ mod tests {
         let Found::Here { agent_dir, config, source, .. } = got else { panic!("{got:?}") };
         assert_eq!((agent_dir, config, source.as_str()), (PathBuf::from("/data/home"), PathBuf::from("/data/home/config.json"), "installer"));
 
-        // Lightsmith's own note comes before Bob's.
-        let f = Fake::new(&[("/u/me/.config/Lightsmith/home.json", "{\"agentDir\":\"/mine\"}"), ("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/bobs\"}")], &[]);
-        let Found::Here { agent_dir, .. } = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
-        assert_eq!(agent_dir, PathBuf::from("/mine"));
-
-        let f = Fake::new(&[("/u/me/.config/Bob/home.json", "[1]")], &[]);
+        let f = Fake::new(&[("/u/me/.config/Lightsmith/home.json", "[1]")], &[]);
         let Found::Problem(why) = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
         assert!(why.contains("home.json") && why.contains("won't guess"), "{why}");
     }
 
     #[test]
-    fn a_home_just_above_the_program_then_the_old_default_then_ask() {
+    fn a_home_just_above_the_program_then_ask_and_never_bobs() {
         let m = machine("linux");
         let f = Fake::new(&[("/k/bob/config.json", "{}")], &["/k/inn"]);
         let Found::Here { agent_dir, config, .. } = with(&f, |d| find_home(Path::new("/k/lightsmith"), &m, d)) else { panic!() };
         assert_eq!((agent_dir, config), (PathBuf::from("/k"), PathBuf::from("/k/bob/config.json")));
 
-        let f = Fake::new(&[], &["/u/me/.local/share/bob/inn"]);
+        // Bob's pointer and Bob's old default folder are his: Lightsmith asks for its own home instead.
+        let f = Fake::new(&[("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/bobs\"}")], &["/u/me/.local/share/bob/inn"]);
+        assert!(matches!(with(&f, |d| find_home(Path::new("/app"), &m, d)), Found::Ask { .. }));
+        let f = Fake::new(&[("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/bobs\"}"), ("/u/me/.config/Lightsmith/home.json", "{\"agentDir\":\"/mine\"}")], &[]);
         let Found::Here { agent_dir, .. } = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
-        assert_eq!(agent_dir, PathBuf::from("/u/me/.local/share/bob"));
+        assert_eq!(agent_dir, PathBuf::from("/mine"));
+        // The first build's leftover in Bob's pointer, naming Lightsmith's suggested home: that home is used.
+        let f = Fake::new(&[("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/u/me/Lightsmith\"}")], &[]);
+        let Found::Here { agent_dir, .. } = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
+        assert_eq!(agent_dir, PathBuf::from("/u/me/Lightsmith"));
 
         let f = Fake::new(&[], &[]);
         assert!(matches!(with(&f, |d| find_home(Path::new("/app"), &m, d)), Found::Ask { .. }));
@@ -371,7 +452,7 @@ mod tests {
     }
 
     #[test]
-    fn home_json_is_written_beside_a_portable_copy_else_in_app_data() {
+    fn home_json_is_written_beside_a_portable_copy_else_in_lightsmiths_own_app_data() {
         let m = machine("linux");
         let mut f = Fake::new(&[], &[]);
         assert_eq!(with(&f, |d| home_file_for(Path::new("/app"), &m, d)), PathBuf::from("/app/home.json"));
@@ -404,10 +485,33 @@ mod tests {
     }
 
     #[test]
-    fn the_port_comes_from_config_json() {
-        assert_eq!(port_of(Some("{\"port\": 7787}")), 7787);
-        assert_eq!(port_of(Some("not json")), 7777);
-        assert_eq!(port_of(None), 7777);
-        assert_eq!(starting_config()["port"], 7777);
+    fn the_port_comes_from_config_json_else_lightsmiths_own() {
+        assert_eq!(port_of(Some("{\"port\": 7790}")), 7790);
+        assert_eq!(port_of(Some("not json")), 7787);
+        assert_eq!(port_of(None), 7787);
+        assert_eq!(starting_config(&[])["port"], 7787);
+        assert_ne!(PORT, BOB_PORT);
+    }
+
+    #[test]
+    fn bobs_models_are_found_by_reading_his_files_only() {
+        let m = machine("linux");
+        let f = Fake::new(
+            &[("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/bobs\"}"), ("/bobs/config.json", "{\"modelSearchRoots\":[\"/big/models\",\"/gone\"],\"bobModelsDir\":\"/bobs/models/bob\"}")],
+            &["/bobs/models/bob", "/big/models"],
+        );
+        let roots = with(&f, |d| bob_model_roots(&m, d));
+        // Joined here as on the computer it runs on (a backslash on Windows).
+        let own = Path::new("/bobs").join("models").to_string_lossy().into_owned();
+        assert_eq!(roots, vec![own, "/bobs/models/bob".into(), "/big/models".into()]);
+        assert_eq!(starting_config(&roots)["modelSearchRoots"][2], "/big/models");
+        // No Bob on this computer: nothing to add.
+        assert!(with(&Fake::new(&[], &[]), |d| bob_model_roots(&m, d)).is_empty());
+        // Bob's home can't be picked as Lightsmith's.
+        let why = with(&f, |d| home_problem("/bobs", "", &m, d));
+        assert!(why.contains("Bob's home folder"), "{why}");
+        // A Bob pointer an earlier Lightsmith rewrote to its own home is not Bob's.
+        let f = Fake::new(&[("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/mine\"}"), ("/u/me/.config/Lightsmith/home.json", "{\"agentDir\":\"/mine\"}")], &["/mine/models"]);
+        assert_eq!(with(&f, |d| bob_home(&m, d)), None);
     }
 }
