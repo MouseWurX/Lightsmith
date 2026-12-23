@@ -77,8 +77,8 @@ jobs:
           cp "$a/src/office-uno.py" "$k/src/"
           cp bob-src/LICENSE "$k/LICENSE-Bob"
           # The Forge's files, where the brain looks beside the program (crates/brain/src/lab_pages.rs forge_candidates):
-          # the repository's forge/ (model-lab/ before the layout move), always as model-lab in the kit.
-          if [ -d forge ]; then cp -R forge "$k/model-lab"; else cp -R model-lab "$k/model-lab"; fi
+          # the repository's forge/, as model-lab in the kit.
+          cp -R forge "$k/model-lab"
           (cd bob-src && git rev-parse HEAD) > "$k/BOB-COMMIT.txt"
           du -sh "$k"
       # Windows: also an installer (Inno Setup, ops/installer/windows/lightsmith.iss) holding the same kit: everyone
