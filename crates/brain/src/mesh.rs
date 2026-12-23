@@ -188,7 +188,7 @@ fn could_be_home(a: &str) -> bool {
 
 fn bad_address(cfg: &Value) -> &'static str {
     if home_on(cfg) {
-        "That isn't an address I can use. It looks like 192.168.x.y:7787 (on this home network), 100.x.y.z:7787 or name.something.ts.net:7787."
+        "That isn't an address I can use. It looks like 192.168.x.y:7777 (on this home network), 100.x.y.z:7777 or name.something.ts.net:7777."
     } else {
         "That isn't a Tailscale address. It looks like 100.x.y.z:7787 or name.something.ts.net:7787. For a plain home network, turn on \"Home network access\" first."
     }
