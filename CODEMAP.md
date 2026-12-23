@@ -30,6 +30,7 @@ detail; this file links them all.
 - [crates/pages/tools/MAP.md](crates/pages/tools/MAP.md)
 - [crates/shell/MAP.md](crates/shell/MAP.md)
 - [ops/job-queue/MAP.md](ops/job-queue/MAP.md)
+- [ops/security-jobs/MAP.md](ops/security-jobs/MAP.md): local models repair known CVEs, for training lessons.
 - [crates/ui/src/MAP.md](crates/ui/src/MAP.md): Lightsmith UI (design system).
 
 ## Handoffs
@@ -98,6 +99,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [newer-chat-features.md](docs/handoffs/newer-chat-features.md): a specialist per chat, plain answers, decisions kept for review, the walk-through card, Save as a lesson, and Bob's December Effort changes.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
+- [security-jobs.md](docs/handoffs/security-jobs.md): overnight security jobs for training lessons.
 - [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
 - [plain-wording.md](docs/handoffs/plain-wording.md): plain wording (no Bob flavour in the prompt, minutes or window).
@@ -217,6 +219,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [crate
 | `ops/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
 | `forge/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
 | `ops/job-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
+| `ops/security-jobs/` | Overnight runs where local models repair known CVEs in a sealed box (not part of the app build); see its MAP.md. |
 
 ## Repository
 
