@@ -26,7 +26,9 @@ AGENTS.md.
 
 ## State
 
-- Full verify on Linux on the moved tree (main 4ae8c32 plus the move); CI on all three systems on the pull request.
+- Full verify on Linux on the moved tree (main 4ae8c32 plus the move): build passes, 2,030 tests pass. The first run
+  caught one rewrite inside the plugin catalog (two Star Citizen knowledge files are pinned by hash); the catalog
+  and `.jsonl` files are now never rewritten.
 - One relative link was already broken before the move and is unchanged: `forge/forge/README.md` points at Bob's
   `docs/BOBS-OWN-MODELS.md`.
 
