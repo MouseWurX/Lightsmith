@@ -147,7 +147,7 @@ fn on_a_fresh_computer_the_window_is_asked_where_the_home_goes() {
     // The answer is noted beside the program (a portable copy's folder can be written; on a Mac, in Application
     // Support) and the home gets a config.
     until(&mut out, "starting");
-    let file = if cfg!(target_os = "macos") { root.join("user/Library/Application Support/Bob/home.json") } else { root.join("app/home.json") };
+    let file = if cfg!(target_os = "macos") { root.join("user/Library/Application Support/Lightsmith/home.json") } else { root.join("app/home.json") };
     let noted: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     assert_eq!(noted["agentDir"], json!(suggested.to_string_lossy()));
     assert!(suggested.join("config.json").is_file());
