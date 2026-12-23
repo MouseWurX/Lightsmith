@@ -83,6 +83,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
+- [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.

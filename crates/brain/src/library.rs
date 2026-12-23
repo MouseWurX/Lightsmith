@@ -8,8 +8,8 @@
 //   pack.json   {"id", "name", "kind": "reference" | "benchmark" | "yours", "licence", "source", "facts", "built"}
 //   index/      a tantivy index of the pack's pieces (title counted twice, topic, text; BM25)
 //
-// A piece is the same JSON line as a plugin fact (knowledge.rs parse_fact): id, title and text required; topic, patch,
-// source and licence kept. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
+// A piece is the same JSON line as a plugin fact (knowledge.rs parse_piece): id, title and text required; topic, patch,
+// source and licence kept, and the text never cut. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
 // half-built pack is never searched and a rebuild never loses the old one until the new one is whole.
 //
 // The switch: everything here is searched only while "knowledgeLookup" is on (on unless settings.json says false) (one setting, Look up
@@ -19,7 +19,7 @@
 //
 // Nothing here goes off the computer: packs are read and built from local files only.
 
-use crate::knowledge::{parse_fact, Fact};
+use crate::knowledge::{parse_piece, Fact};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -148,7 +148,7 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
             if line.is_empty() {
                 continue;
             }
-            match parse_fact(&meta.id, &line) {
+            match parse_piece(&meta.id, &line) {
                 Ok(x) => add(x),
                 Err(why) => bad.push((n + 1, why)),
             }
@@ -604,6 +604,20 @@ mod tests {
 
     fn line(id: &str, title: &str, text: &str) -> String {
         json!({ "id": id, "title": title, "text": text, "topic": "physics" }).to_string()
+    }
+
+    #[test]
+    fn a_long_program_goes_in_and_comes_back_whole() {
+        let lib = tmp("whole");
+        let program = format!("fn main() {{\n{}}}", "    let total = add(total, 1);\n".repeat(300));
+        let line = json!({ "id": "p", "title": "Rattle program: adder", "text": program }).to_string();
+        let meta = Pack::from_json(&json!({ "id": "rattle", "name": "Rattle", "kind": "reference" })).unwrap();
+        build(&lib, &meta, [line].into_iter(), "2026-12-23").unwrap();
+        let found = crate::lightwell::search(&lib, &json!({}), "rattle adder program", 5);
+        assert_eq!(found[0].fact.text, program);
+        let none = crate::knowledge::Shelf::default();
+        assert!(crate::knowledge::tool_answer(&none, &none, &found, "rattle adder program").contains(&program));
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]
