@@ -426,7 +426,7 @@ impl Setup {
                    if self.choices.len() > 1 {
                        let mut pick = self.model_id.clone();
                        egui::ComboBox::from_id_salt("setup-model").selected_text("Choose another").width(240.0).show_ui(ui, |ui| {
-                           for (id, n, gb) in &self.choices { ui.selectable_value(&mut pick, id.clone(), format!("{}  {}", n, Self::size_words(*gb))); }
+                           for (id, n, gb) in &self.choices { ui.selectable_value(&mut pick, id.clone(), if *gb >= 0.005 && self.here.contains(id) { format!("{}  On this computer, {} missing", n, Self::size_words(*gb)) } else { format!("{}  {}", n, Self::size_words(*gb)) }); }
                        });
                        if pick != self.model_id { self.choose(&pick); self.picked = true; }
                    } }
