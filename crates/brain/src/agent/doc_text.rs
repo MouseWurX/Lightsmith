@@ -1820,6 +1820,226 @@ pub fn pdf_pages(buf: &[u8]) -> R<Vec<String>> {
     Ok(pages)
 }
 
+/// One piece of text on a page as it is drawn: where its baseline starts, how wide it is, its letters' size, and
+/// whether its font holds only the parts big brackets, roots and sums are built from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub size: f64,
+    pub text: String,
+    pub parts: bool,
+}
+
+/// One page: its text in drawing order, and its level lines (x from, x to, y) such as fraction bars.
+#[derive(Debug, Clone, Default)]
+pub struct Drawn {
+    pub runs: Vec<Run>,
+    pub rules: Vec<(f64, f64, f64)>,
+}
+
+type Matrix = [f64; 6];
+
+fn times(a: &Matrix, b: &Matrix) -> Matrix {
+    [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]
+}
+
+/// The pages of a PDF as drawn: `pdf_pages` with each piece's place kept, for a reader that must tell a power from a
+/// digit (pdf_layout.rs). Text set at an angle (a stamp up the margin) is left out.
+pub fn pdf_drawn(buf: &[u8]) -> R<Vec<Drawn>> {
+    if find(&buf[..buf.len().min(1024)], b"%PDF", 0).is_none() {
+        return doc_err("That doesn't look like a PDF inside.");
+    }
+    let streams = pdf_streams(buf);
+    let Fonts { names, metrics, objects, font_map, width_map, symbol_fonts, own_only } = font_maps(buf, &streams);
+    let mut merged = CMap::new();
+    for (_, c) in names.iter().filter(|(_, c)| !own_only.contains(&Rc::as_ptr(c))) {
+        for (k, v) in c.iter() {
+            merged.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+    let merged = Rc::new(merged);
+    let plain = Rc::new(CMap::new());
+    let mut widths_of: HashMap<*const CMap, Vec<usize>> = HashMap::new();
+    let tok = bre!(r#"\((?:[^()\\]|\\[\s\S]|\((?:[^()\\]|\\[\s\S])*\))*\)|<[0-9a-fA-F\s]*>|\[|\]|-?\d*\.?\d+|\/[^\s/<>\[\]()]+|[A-Za-z*'"]+"#);
+    let mut pages = Vec::new();
+    for (st, here) in page_order(&objects, &streams) {
+        let mut page = Drawn::default();
+        let one: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        let (mut ctm, mut saved) = (one, Vec::<Matrix>::new());
+        let (mut tm, mut line) = (one, one);
+        let (mut size, mut cs, mut ws, mut lead, mut rise, mut stretch) = (1f64, 0f64, 0f64, 0f64, 0f64, 1f64);
+        let mut font = merged.clone();
+        let mut met: Option<Rc<Metric>> = None;
+        let (mut symbol, mut parts) = (false, false);
+        let mut last_name: Vec<u8> = Vec::new();
+        let mut nums: Vec<f64> = Vec::new();
+        // What the next Tj or TJ shows: strings, and moves between them (thousandths of an em).
+        let mut show: Vec<Result<(Vec<u16>, f64), f64>> = Vec::new();
+        let mut in_array = false;
+        let mut path: Vec<(f64, f64, f64)> = Vec::new();
+        let mut at = (0f64, 0f64);
+        for m in tok.find_iter(&st) {
+            let t = m.as_bytes();
+            if t[0] == b'(' || t[0] == b'<' {
+                let (b, hex) = if t[0] == b'(' { (pdf_string(t, 0).0, false) } else { (hex_bytes(&t[1..t.len() - 1]), true) };
+                let s = clean_show(&decode(&b, hex, &font, &mut widths_of), symbol);
+                let two = met.as_ref().is_some_and(|m| m.two);
+                let w = match &met {
+                    Some(m) => b.chunks(if m.two { 2 } else { 1 }).map(|c| {
+                        let code = c.iter().fold(0u32, |a, b| (a << 8) | *b as u32);
+                        m.w.get(&key(code as f64)).copied().unwrap_or(m.dw) / 1000.0 * size + cs + if !two && code == 32 { ws } else { 0.0 }
+                    }).sum(),
+                    None => code_points(&s) as f64 * (0.5 * size + cs),
+                };
+                if !in_array {
+                    show.clear();
+                }
+                show.push(Ok((s, w)));
+                nums.clear();
+                continue;
+            }
+            match t {
+                b"[" => {
+                    in_array = true;
+                    show.clear();
+                    continue;
+                }
+                b"]" => {
+                    in_array = false;
+                    continue;
+                }
+                _ => {}
+            }
+            if t[0] == b'/' {
+                last_name = t[1..].to_vec();
+                continue;
+            }
+            if t[0] == b'-' || t[0] == b'.' || t[0].is_ascii_digit() {
+                let n = bnumber(t);
+                if in_array {
+                    show.push(Err(n));
+                } else {
+                    nums.push(n);
+                }
+                continue;
+            }
+            let n = |back: usize| nums.len().checked_sub(back).map(|i| nums[i]).filter(|x| x.is_finite()).unwrap_or(0.0);
+            let six = || -> Matrix { [n(6), n(5), n(4), n(3), n(2), n(1)] };
+            match t {
+                b"q" => saved.push(ctm),
+                b"Q" => ctm = saved.pop().unwrap_or(ctm),
+                b"cm" => ctm = times(&six(), &ctm),
+                b"BT" => {
+                    tm = one;
+                    line = one;
+                }
+                b"Tf" => {
+                    let own = here.as_ref().and_then(|h| h.get(&last_name));
+                    symbol = own.is_some_and(|n| symbol_fonts.contains(n));
+                    font = match own {
+                        Some(n) => font_map.get(n).cloned().unwrap_or_else(|| plain.clone()),
+                        None => names.get(&last_name).cloned().unwrap_or_else(|| merged.clone()),
+                    };
+                    met = match own {
+                        Some(n) => width_map.get(n).cloned(),
+                        None => metrics.get(&last_name).cloned(),
+                    };
+                    parts = own.is_some_and(|k| {
+                        let b = objects.get(k).map(|b| base_font(b, &objects)).unwrap_or_default().to_ascii_uppercase();
+                        ["CMEX", "MTEX", "EUEX", "TXEX", "PXEX", "LMMATHEXTENSION", "MATHEXT", "SIZE1", "SIZE2", "SIZE3", "SIZE4"].iter().any(|p| b.contains(p))
+                    });
+                    size = n(1);
+                    if size == 0.0 {
+                        size = 1.0;
+                    }
+                }
+                b"Tc" => cs = n(1),
+                b"Tw" => ws = n(1),
+                b"TL" => lead = n(1),
+                b"Ts" => rise = n(1),
+                b"Tz" => stretch = if n(1) == 0.0 { 1.0 } else { n(1) / 100.0 },
+                b"Td" | b"TD" => {
+                    if t == b"TD" {
+                        lead = -n(1);
+                    }
+                    line = times(&[1.0, 0.0, 0.0, 1.0, n(2), n(1)], &line);
+                    tm = line;
+                }
+                b"Tm" => {
+                    line = six();
+                    tm = line;
+                }
+                b"T*" => {
+                    line = times(&[1.0, 0.0, 0.0, 1.0, 0.0, -lead], &line);
+                    tm = line;
+                }
+                b"Tj" | b"TJ" | b"'" | b"\"" => {
+                    if t == b"'" || t == b"\"" {
+                        line = times(&[1.0, 0.0, 0.0, 1.0, 0.0, -lead], &line);
+                        tm = line;
+                    }
+                    let mut text: Vec<u16> = Vec::new();
+                    let (mut from, mut moved) = (0f64, 0f64);
+                    let all = times(&tm, &ctm);
+                    let level = all[1].abs() <= 0.05 * all[0].abs() && all[0] > 0.0;
+                    let mut put = |text: &mut Vec<u16>, from: f64, to: f64| {
+                        if level && text.iter().any(|c| !js_space(*c as u32)) {
+                            let p = times(&[1.0, 0.0, 0.0, 1.0, from, rise], &all);
+                            page.runs.push(Run { x: p[4], y: p[5], w: (to - from) * all[0], size: (size * all[3]).abs(), text: String::from_utf16_lossy(text), parts });
+                        }
+                        text.clear();
+                    };
+                    for part in std::mem::take(&mut show) {
+                        match part {
+                            Ok((s, w)) => {
+                                if text.is_empty() {
+                                    from = moved;
+                                }
+                                text.extend(s);
+                                moved += w * stretch;
+                            }
+                            Err(k) => {
+                                let step = -k / 1000.0 * size * stretch;
+                                if step.abs() > 0.8 * size.abs() {
+                                    // A table's next column, or a jump back: a piece of its own.
+                                    put(&mut text, from, moved);
+                                } else if k < -180.0 && !text.is_empty() {
+                                    text.push(32);
+                                }
+                                moved += step;
+                            }
+                        }
+                    }
+                    put(&mut text, from, moved);
+                    tm = times(&[1.0, 0.0, 0.0, 1.0, moved, 0.0], &tm);
+                }
+                b"re" => {
+                    let p = |x: f64, y: f64| (x * ctm[0] + y * ctm[2] + ctm[4], x * ctm[1] + y * ctm[3] + ctm[5]);
+                    let (a, b) = (p(n(4), n(3)), p(n(4) + n(2), n(3) + n(1)));
+                    if (a.1 - b.1).abs() < 2.0 {
+                        path.push((a.0.min(b.0), a.0.max(b.0), (a.1 + b.1) / 2.0));
+                    }
+                }
+                b"m" | b"l" => {
+                    let p = (n(2) * ctm[0] + n(1) * ctm[2] + ctm[4], n(2) * ctm[1] + n(1) * ctm[3] + ctm[5]);
+                    if t == b"l" && (p.1 - at.1).abs() < 0.3 {
+                        path.push((p.0.min(at.0), p.0.max(at.0), p.1));
+                    }
+                    at = p;
+                }
+                b"f" | b"F" | b"f*" | b"S" | b"s" | b"B" | b"b" | b"B*" | b"b*" => page.rules.extend(path.drain(..).filter(|r| r.1 - r.0 > 2.0)),
+                b"n" => path.clear(),
+                _ => {}
+            }
+            nums.clear();
+        }
+        pages.push(page);
+    }
+    Ok(pages)
+}
+
 // ---------------------------------------------------------------- the one way in
 
 /// docTextFrom: the words in one document, from its bytes.
