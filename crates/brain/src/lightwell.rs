@@ -38,6 +38,10 @@ pub const MAX_HOPS: usize = 2;
 const MAX_NAME_WORDS: usize = 6;
 /// A facts pack's own links, beside its facts.jsonl: `{"from", "to", "why"}` a line (see `relink`).
 pub const LINKS_FILE: &str = "links.jsonl";
+/// Lines kept for the named things' other facts.
+const NAMED_LINES: usize = 2;
+/// A name more facts than this use is a hub: links are not made to it.
+const HUB: usize = 300;
 /// Levels of the topic tree.
 const TREE_DEPTH: usize = 5;
 
@@ -136,6 +140,9 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         let rows = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(|e| e.to_string())?;
         rows.flatten().collect()
     };
+    for p in crate::facts_import::index_new(lib, &crate::library::today()) {
+        eprintln!("[lightwell] {p}");
+    }
     let (packs, _) = crate::library::packs(lib);
     let mut seen = HashSet::new();
     for p in packs.iter().filter(|p| p.id.ends_with("-facts")) {
@@ -321,6 +328,7 @@ fn link_stamp(c: &Connection, lib: &Path) -> String {
 ///
 /// - **names**: a fact's whole value is another thing's name ("Gladius: manufacturer = Aegis Dynamics").
 /// - **mentions**: a fact's value names another thing inside longer words ("built by Aegis Dynamics in 2945").
+///   Neither is made to a name more than `HUB` facts use.
 /// - **given**: a pack's own `links.jsonl`, one `{"from", "to", "why"}` a line, for links a person or the Sort step
 ///   chose. Kept even when the far end isn't installed; it only wakes once a pack holding that thing is.
 ///
@@ -348,14 +356,30 @@ fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
     let mut made = 0;
     {
         let mut ins = tx.prepare("INSERT INTO links (from_id, from_key, to_key, kind, pack, why) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(|e| e.to_string())?;
+        // A name that hundreds of facts use ("protein", "metabolite") says nothing about any of them, and following it
+        // reads thousands of rows for one question: such hubs get no links of their own accord.
+        let mut used: HashMap<&str, usize> = HashMap::new();
+        for (_, _, thing, value) in &facts {
+            for name in names_in(value) {
+                if &name != thing {
+                    if let Some(t) = things.get(&name) {
+                        *used.entry(t).or_default() += 1;
+                    }
+                }
+            }
+        }
+        let hub = |name: &str| used.get(name).is_some_and(|n| *n > HUB);
         for (id, pack, thing, value) in &facts {
             if value != thing && things.contains(value) {
+                if hub(value) {
+                    continue;
+                }
                 ins.execute(params![id, thing, value, "names", pack, ""]).map_err(|e| e.to_string())?;
                 made += 1;
                 continue;
             }
             for name in names_in(value) {
-                if &name != thing && &name != value && things.contains(&name) {
+                if &name != thing && &name != value && things.contains(&name) && !hub(&name) {
                     ins.execute(params![id, thing, name, "mentions", pack, ""]).map_err(|e| e.to_string())?;
                     made += 1;
                 }
@@ -495,11 +519,16 @@ fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
 }
 
 /// The facts behind word and meaning search hits from facts packs (their pieces are a fact's line, titled by thing).
-fn rows_of_hits(c: &Connection, hits: &[Hit]) -> Result<Vec<Row>, String> {
+/// A fact must share two of the question's words with it when the question has three or more, so that "best ship for
+/// cargo" doesn't fetch the protein bestrophin once a big pack is installed.
+fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>) -> Result<Vec<Row>, String> {
     let mine: Vec<&Hit> = hits.iter().filter(|h| h.pack.ends_with("-facts")).collect();
     let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
     let mut out = Vec::new();
     for h in mine {
+        if q.len() >= 3 && overlap(&format!("{} {}", h.fact.topic, h.fact.text), q) < 2 {
+            continue;
+        }
         for r in rows.iter().filter(|r| r.pack == h.pack && h.fact.text.starts_with(&r.line())) {
             out.push(r.clone());
         }
@@ -591,7 +620,7 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
         }
     }
     let mut searched: Vec<(Row, f32)> = Vec::new();
-    for (i, mut r) in rows_of_hits(c, found)?.into_iter().enumerate() {
+    for (i, mut r) in rows_of_hits(c, found, &q)?.into_iter().enumerate() {
         if on(&r.pack) && seen.insert(r.id) {
             r.via = "found".into();
             searched.push((r, 9.0 - i as f32 * 0.01));
@@ -604,7 +633,11 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
     exact.sort_by(by_score);
     linked.sort_by(by_score);
     rest.sort_by(by_score);
-    let mut out: Vec<(Row, f32)> = exact.into_iter().chain(searched).chain(linked).chain(rest).collect();
+    // The named things' other facts still come last, but the best two always fit: "what is X" shares no word with
+    // X's definition, and search hits alone can fill every line.
+    let mut out: Vec<(Row, f32)> = exact.into_iter().chain(searched).chain(linked).collect();
+    out.truncate(n.saturating_sub(rest.len().min(NAMED_LINES)));
+    out.extend(rest);
     out.truncate(n);
     Ok(out)
 }
@@ -727,6 +760,29 @@ pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_thing_is_always_fits_and_one_shared_word_is_not_enough() {
+        let mut v = vec![e("Infarct", "medical definition", "death of tissue for want of blood", "", "s")];
+        v.extend((0..12).map(|i| e(&format!("Study {i}"), "about", "infarct size and outcome", "", "s")));
+        let found: Vec<Hit> = (0..12).map(|i| hit("m-facts", &format!("Study {i}"), &format!("Study {i}: about = infarct size and outcome"))).collect();
+        let c = db(&[("m-facts", v)]);
+        let r = facts_for(&c, &all, "what is an infarct", &found, HOPS, MAX_FACTS).unwrap();
+        assert_eq!((r.len(), r[7].0.property.as_str()), (MAX_FACTS, "medical definition"));
+        let r = facts_for(&c, &all, "best ship by size", &found, HOPS, MAX_FACTS).unwrap();
+        assert!(r.is_empty(), "one word of three: {:?}", lines(&r));
+        assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_name_hundreds_of_facts_use_gets_no_links() {
+        let mut v: Vec<Entry> = (0..=HUB).map(|i| e(&format!("Enzyme {i}"), "kind of", "protein", "", "s")).collect();
+        v.push(e("protein", "definition", "a chain of amino acids", "", "s"));
+        v.push(e("Enzyme 1", "found in", "liver", "", "s"));
+        v.push(e("liver", "definition", "an organ", "", "s"));
+        let c = db(&[("x-facts", v)]);
+        assert_eq!(c.query_row("SELECT group_concat(to_key) FROM links", [], |r| r.get::<_, String>(0)).unwrap(), "liver");
+    }
 
     #[test]
     fn plugin_facts_become_rows_with_the_crew_rule_kept_whole() {

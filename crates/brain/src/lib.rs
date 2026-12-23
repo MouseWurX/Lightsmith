@@ -78,6 +78,7 @@ pub mod lab_bench_import;
 pub mod lab_harbor;
 pub mod library_embed;
 pub mod facts_fidelity;
+pub mod facts_import;
 pub mod library_facts;
 pub mod lightwell;
 pub mod lightwell_sort;

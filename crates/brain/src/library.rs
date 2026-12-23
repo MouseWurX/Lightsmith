@@ -58,7 +58,7 @@ pub struct Pack {
 }
 
 impl Pack {
-    fn from_json(v: &Value) -> Option<Pack> {
+    pub fn from_json(v: &Value) -> Option<Pack> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
         let id = s("id");
         if !valid_id(&id) {
@@ -163,6 +163,11 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
 /// Builds pack `meta.id` from whatever `fill` hands to `add` (one piece at a time, so a pack of gigabytes never sits
 /// in memory). Swapped in only when whole; an error or no pieces at all leaves the old pack as it was.
 pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
+    build_keeping(lib, meta, today, false, fill)
+}
+
+/// `build_from`, and with `keep` the old pack's own files (facts.jsonl, links.jsonl and the like) go into the new one.
+pub fn build_keeping(lib: &Path, meta: &Pack, today: &str, keep: bool, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
     if !valid_id(&meta.id) {
         return Err("a pack id is 1 to 64 lower-case letters, digits and dashes".into());
     }
@@ -213,6 +218,14 @@ pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mu
     std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&p.to_json()).unwrap_or_default()).map_err(|e| e.to_string())?;
     let live = lib.join(&meta.id);
     let old = lib.join(format!("{}.old", meta.id));
+    if keep {
+        for e in std::fs::read_dir(&live).into_iter().flatten().flatten().filter(|e| e.path().is_file() && e.file_name() != "pack.json") {
+            if let Err(why) = std::fs::copy(e.path(), work.join(e.file_name())) {
+                let _ = std::fs::remove_dir_all(&work);
+                return Err(format!("can't copy {}: {why}", e.path().display()));
+            }
+        }
+    }
     let _ = std::fs::remove_dir_all(&old);
     if live.exists() {
         // On Windows an open index holds its files: close ours first, and give a search still running a moment.
@@ -314,7 +327,11 @@ fn plain_query(q: &str) -> String {
 
 /// The best `n` pieces for `query` across the packs that are on, best first.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
-    let q = plain_query(query);
+    // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
+    // question has nothing else.
+    let all = plain_query(query);
+    let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
+    let q = if content.is_empty() { all } else { content };
     if q.is_empty() || n == 0 {
         return Vec::new();
     }
@@ -396,7 +413,7 @@ pub fn names_on(lib: &Path, cfg: &Value) -> Vec<String> {
 
 // ---------------------------------------------------------------- routes (group "knowledge")
 
-fn today() -> String {
+pub(crate) fn today() -> String {
     crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0))
 }
 
