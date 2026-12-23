@@ -40,7 +40,7 @@ pub use crate::pdf_layout::pdf_text;
 
 /// The version of these readers. A pack built by an older one can hold broken equations and is shown as due a rebuild
 /// (`library::stale`). Raise it when a change here makes packs built before it wrong.
-pub const READER: u64 = 2;
+pub const READER: u64 = 3;
 
 /// Builds the pieces of one document into facts: "<title>" or "<title>: <heading>", ids "<base>-<n>".
 pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &str, text: &str, add: &mut dyn FnMut(Fact)) -> usize {

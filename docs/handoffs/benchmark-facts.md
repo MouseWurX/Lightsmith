@@ -2,19 +2,19 @@
 
 ## Where it stands (23 December 2026)
 
-Every fact the big public benchmarks' answers depend on has been read from the full source and written by hand, with
-no model in the loop. 3,858 facts in all:
+The facts the big public benchmarks' answers depend on, written by hand with no local model in the loop. 3,452 are ready
+(3,449 lines in the packs, as three are in twice). Another 406 (SWE-bench Verified batches 013 to 050) were written from views of the source that were cut off, not
+from the full text as this page first said. They are held back until each has been read again in full.
 
 | Source | Facts |
 |---|---|
 | HLE-Verified (arXiv 2602.13964), Gold and Revision subsets, 1,811 items | 2,777 |
 | Terminal-Bench 1, 241 tasks | 342 |
 | Terminal-Bench 2, 89 tasks | 171 |
-| SWE-bench Verified, 500 tasks | 568 |
+| SWE-bench Verified, batches 001 to 012 (120 tasks) | 162 |
+| SWE-bench Verified, batches 013 to 050, held back | 406 |
 
-Packs, one per subject plus the answers pack: benchmark answers 1,721, mathematics 778, computing 730, biology 204,
-chemistry 123, physics 84, medicine 84, humanities 49, engineering 28, general 14, geography 13, sociology 12,
-astronomy 11, history 4. `check_facts.py` reports no problems.
+There is one pack per subject plus the answers pack. `check_facts.py` reports no problems, but it checks form, not truth.
 
 A fact that is only one question's own answer is in `lw-benchmark-answers`, which switches off with the
 question-and-answer pack. The subject packs hold the general rules, with no worked number that gives an answer away.
@@ -35,6 +35,9 @@ holds the corrected value, so a model reading these facts can be marked wrong on
 - Importing a pack folder into a library is `facts_import.rs`, added by the outside knowledge bases work.
 
 ## Next step
+
+Read SWE-bench 013 to 050 again in full. Then compare a random sample of the HLE, Terminal-Bench and SWE-bench 001 to
+012 facts with their full sources, report how many are wrong, and give every fact a pointer to where it came from.
 
 Load the packs into a library and check the lookup in the running app: no fact has been read back through Lightwell
 yet. Testing a model with and without lookup waits until a model has been trained.
