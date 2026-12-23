@@ -94,12 +94,12 @@ const FILE: &str = "file:";
 
 fn stem(name: &str) -> String { name.rsplit_once('.').map_or(name, |(a, _)| a).to_string() }
 
-/// A found file that can be the default model: a chat or coding GGUF, not a picture reader, a search model, a draft,
+/// A found file that can be the default model: a GGUF for chat, coding or pictures, not a picture reader file, a search model, a draft,
 /// or a later part of a split one.
 fn can_chat(x: &Value) -> bool {
     let n = x["name"].as_str().unwrap_or("").to_lowercase();
     let later_part = n.rsplit_once("-of-").is_some_and(|(a, _)| a.rsplit('-').next().is_some_and(|p| p.parse::<u32>().is_ok_and(|p| p > 1)));
-    n.ends_with(".gguf") && matches!(x["kind"].as_str(), Some("chat" | "coding")) && !later_part && !["mmproj", "embed", "draft", "rerank", "bge-", "imatrix"].iter().any(|w| n.contains(w))
+    n.ends_with(".gguf") && matches!(x["kind"].as_str(), Some("chat" | "coding" | "vision")) && !later_part && !["mmproj", "embed", "draft", "rerank", "bge-", "imatrix"].iter().any(|w| n.contains(w))
 }
 
 /// The models the last card sets up, in order: the default one, document search, then the capabilities that are on.
@@ -346,6 +346,23 @@ mod tests {
         s.choose("qwen3.5-9b"); s.picked = true;
         apply_models(&mut s, &m, "mid");
         assert_eq!(s.model_id, "qwen3.5-9b");
+    }
+
+    /// Every model on the PC is in the list, the ones too large for the card too: a split Qwen 4 the catalog knows,
+    /// another build of it that it doesn't, and one that sees pictures.
+    #[test]
+    fn every_model_on_the_computer_is_listed_whatever_its_size() {
+        let (mut s, mut m) = (mid(), with_here());
+        m["models"].as_array_mut().unwrap().push(json!({ "id": "qwen4-35b-a3b", "name": "Qwen 4 35B-A3B", "category": "coding", "jobs": ["tinker", "bob"], "sizeGB": 37.1, "vramGB": 16,
+            "status": { "state": "installed", "located": { "gguf": "/m/a-00001-of-00002.gguf", "gguf-part-2": "/m/a-00002-of-00002.gguf" } } }));
+        for (n, kind) in [("Qwen4-35B-A3B-Mine-IQ2_S-00001-of-00002.gguf", "chat"), ("Qwen4-VL-Q4.gguf", "vision")] {
+            m["extras"].as_array_mut().unwrap().push(json!({ "path": format!("/m/{n}"), "name": n, "size": 24.0e9, "kind": kind }));
+        }
+        apply_models(&mut s, &m, "mid");
+        for id in ["qwen4-35b-a3b", "file:/m/Qwen4-35B-A3B-Mine-IQ2_S-00001-of-00002.gguf", "file:/m/Qwen4-VL-Q4.gguf"] {
+            assert!(s.here.iter().any(|h| h == id), "{id}: {:?}", s.here);
+            assert_eq!(s.choices.iter().find(|c| c.0 == id).unwrap().2, 0.0, "{id} is marked as on this computer");
+        }
     }
 
     #[test]
