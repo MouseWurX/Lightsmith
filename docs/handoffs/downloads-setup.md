@@ -27,6 +27,11 @@ Set it up cards with one of those.
   runs the drive search first, puts models on this computer at the top (also files the catalog doesn't know), counts
   only what is missing, copies in a Lamplight found in another home, and has "Skip setup and download nothing" on every
   card. The hardware card reads the graphics card's name from `gpu.name`.
+- On the real PC (Dec 23) setup finished with a local model and downloaded nothing. Two Qwen 4 builds stayed
+  "partial": they share their second part (one file, a name in each folder) and only one name was linked. Every name
+  of a split model's part is linked now, and a look kept by an older version is run again at start (`LOOK`).
+- A Lamplight from another home is used only when it is at least the pinned version; an older one is updated by the
+  engine keeper at the next start.
 - The note of where the home folder is goes in appData/Lightsmith, no longer in Bob's folder (still read from there).
 
 ## Different from Bob on purpose
