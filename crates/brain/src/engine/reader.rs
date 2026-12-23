@@ -62,6 +62,13 @@ pub fn args(gguf: &str, mmproj: &str, port: &str, threads: usize) -> Vec<String>
     ["-m", gguf, "--mmproj", mmproj, "--no-mmproj-offload", "--host", "127.0.0.1", "--port", port, "-c", &ctx, "-ngl", "0", "-t", &t, "-np", "1"].iter().map(|x| x.to_string()).collect()
 }
 
+/// The same on the graphics card, for reading a book's worth of equations (equation_reader_run.rs), which only asks for
+/// it when the card is free and has room.
+pub fn card_args(gguf: &str, mmproj: &str, port: &str) -> Vec<String> {
+    let ctx = CTX.to_string();
+    ["-m", gguf, "--mmproj", mmproj, "--host", "127.0.0.1", "--port", port, "-c", &ctx, "-ngl", "99", "-np", "1"].iter().map(|x| x.to_string()).collect()
+}
+
 /// picture-text.js readBody: one picture and the words the reader was trained on.
 pub fn body(picture: &[u8], mime: &str, prompt: &str) -> Value {
     json!({
@@ -80,6 +87,11 @@ fn health(fetch: &dyn Fetch, port: &str) -> bool {
 impl Reader {
     pub fn running(&self) -> bool {
         self.up.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
+    /// The model that is up, if one is.
+    pub fn model(&self) -> Option<String> {
+        self.up.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|u| u.model.clone())
     }
 
     pub fn stop(&self) {

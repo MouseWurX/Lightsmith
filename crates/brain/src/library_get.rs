@@ -36,11 +36,11 @@ pub fn sources() -> &'static Value {
 
 pub use crate::page_html::{entities, html_text};
 pub use crate::page_pieces::{pieces, PIECE};
-pub use crate::pdf_layout::pdf_text;
+pub use crate::equation_reader_run::pdf_text;
 
 /// The version of these readers. A pack built by an older one can hold broken equations and is shown as due a rebuild
 /// (`library::stale`). Raise it when a change here makes packs built before it wrong.
-pub const READER: u64 = 3;
+pub const READER: u64 = 4;
 
 /// Builds the pieces of one document into facts: "<title>" or "<title>: <heading>", ids "<base>-<n>".
 pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &str, text: &str, add: &mut dyn FnMut(Fact)) -> usize {
@@ -679,11 +679,11 @@ pub fn post_get(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
     let lib = library::dir(&b.home);
     say(&id, "busy", "Starting");
-    let job = id.clone();
-    std::thread::spawn(move || match get_source(&lib, &job, &today()) {
-        Ok(done) if done.problems.is_empty() => say(&job, "done", &format!("Ready: {} pieces.", done.facts)),
-        Ok(done) => say(&job, "done", &format!("Ready: {} pieces. Missed: {}", done.facts, done.problems.join("; "))),
-        Err(e) => say(&job, "failed", &e),
+    let (job, brain) = (id.clone(), b.twin());
+    std::thread::spawn(move || match crate::equation_reader_run::during(&brain, &job, || get_source(&lib, &job, &today())) {
+        (Ok(done), line) if done.problems.is_empty() => say(&job, "done", format!("Ready: {} pieces. {line}", done.facts).trim_end()),
+        (Ok(done), line) => say(&job, "done", &format!("Ready: {} pieces. {line}{}Missed: {}", done.facts, if line.is_empty() { "" } else { " " }, done.problems.join("; "))),
+        (Err(e), _) => say(&job, "failed", &e),
     });
     crate::Reply::ok(json!({ "ok": true, "id": id }))
 }
@@ -714,15 +714,17 @@ pub fn post_folder(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let meta = Pack { id: id.clone(), name, kind: kind.into(), licence: licence.clone(), source: dir.to_string_lossy().into_owned(), facts: 0, built: String::new() };
     let lib = library::dir(&b.home);
     say(&id, "busy", "Reading the folder");
-    let job = id.clone();
+    let (job, brain) = (id.clone(), b.twin());
     std::thread::spawn(move || {
         let mut problems = Vec::new();
-        let r = library::build_from(&lib, &meta, &today(), &mut |add: &mut dyn FnMut(Fact)| {
-            problems = read_folder(&dir, kind == "benchmark", &licence, add).1;
-            Ok(())
+        let (r, line) = crate::equation_reader_run::during(&brain, &job, || {
+            library::build_from(&lib, &meta, &today(), &mut |add: &mut dyn FnMut(Fact)| {
+                problems = read_folder(&dir, kind == "benchmark", &licence, add).1;
+                Ok(())
+            })
         });
         match r {
-            Ok(done) => say(&job, "done", &format!("Ready: {} pieces.{}", done.facts, if problems.is_empty() { String::new() } else { format!(" Skipped: {}", problems.iter().take(5).cloned().collect::<Vec<_>>().join("; ")) })),
+            Ok(done) => say(&job, "done", &format!("Ready: {} pieces.{}{line}{}", done.facts, if line.is_empty() { "" } else { " " }, if problems.is_empty() { String::new() } else { format!(" Skipped: {}", problems.iter().take(5).cloned().collect::<Vec<_>>().join("; ")) })),
             Err(e) => say(&job, "failed", &if problems.is_empty() { e } else { format!("{e}. {}", problems.iter().take(5).cloned().collect::<Vec<_>>().join("; ")) }),
         }
     });

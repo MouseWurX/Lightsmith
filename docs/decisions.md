@@ -117,3 +117,9 @@ which one it replaces. Format: date, decision, why.
   and disagreements keep symbols and case where they carry meaning (MW and mW, C and C++). Packs record which reader
   built them, so ones made before this show as due a rebuild. Our own PDF reader replaces `pdf-extract`, which crashed on
   damaged files. How many good facts the stricter check leaves out is unproven in our lab, as we have yet to test.
+- **2026-12-23. A model may read an equation, but never decide alone.** The owner asked for the two-model check to be
+  built. On 20 hard pages GLM-OCR and PaddleOCR-VL each wrote about 15 of 332 items that read fine and were wrong, so
+  neither is trusted by itself: an equation is kept only when both say the same thing, places included, and its signs
+  and whole numbers are the ones the PDF stores there. With nothing stored behind it, or only part of it marked, it
+  stays marked. The two models are the ones the app already offers for text in pictures; nothing is downloaded unasked.
+  hayro (pure Rust, MIT or Apache-2.0) draws the page.

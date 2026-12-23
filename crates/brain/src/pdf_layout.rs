@@ -31,6 +31,26 @@ struct Item {
     space: bool,
 }
 
+/// Where a marked equation is and what the PDF stores there, for a reader that looks at the page itself
+/// (equation_reader.rs). Places are in the page's own points, as in `Drawn`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spot {
+    /// Counted from 0.
+    pub page: usize,
+    /// Left, bottom, right, top.
+    pub area: (f64, f64, f64, f64),
+    /// The size of its letters.
+    pub size: f64,
+    /// Its stored pieces in reading order: the text, and 1 raised, -1 lowered or 0 on its line. A letter nobody can
+    /// name is `LOST`.
+    pub stored: Vec<(String, i8)>,
+    /// What stands in or right by the area without being part of the equation (left, bottom, right, top).
+    pub others: Vec<(f64, f64, f64, f64)>,
+}
+
+/// Asked about each marked equation: what it says as LaTeX, or None to leave the mark.
+pub type Ask<'a> = &'a mut dyn FnMut(&Spot) -> Option<String>;
+
 #[derive(Debug, Clone)]
 struct Line {
     y: f64,
@@ -783,6 +803,127 @@ fn find_built(ls: &mut [Line], page: &Drawn) {
     }
 }
 
+/// Asks `ask` about each marked equation of a page, and puts what it says where the mark would stand.
+fn ask_spots(ls: &mut Vec<Line>, page: usize, ask: Ask) {
+    type Area = (f64, f64, f64, f64);
+    let area = |l: &Line, i: &Item| -> Area { (i.x, l.y - 0.35 * l.size, i.end, l.y + 0.95 * l.size) };
+    let both = |p: Area, q: Area| (p.0.min(q.0), p.1.min(q.1), p.2.max(q.2), p.3.max(q.3));
+    let pieces = |t: &str| !t.chars().any(char::is_alphanumeric) && t.chars().any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c) || ('\u{239b}'..='\u{23b3}').contains(&c));
+    // One equation: its area, the size of its letters, its items (line, place), and whether it is only parts of brackets.
+    struct Group {
+        area: Area,
+        size: f64,
+        items: Vec<(usize, usize)>,
+        brackets: bool,
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    for (n, l) in ls.iter().enumerate() {
+        let mut last: Option<usize> = None;
+        for (k, i) in l.items.iter().enumerate().filter(|(_, i)| i.dead) {
+            match last {
+                Some(p) if p + 1 == k && i.x - l.items[p].end < 2.5 * l.size => {
+                    let g = groups.last_mut().expect("one before");
+                    g.area = both(g.area, area(l, i));
+                    g.items.push((n, k));
+                    g.brackets = g.brackets && pieces(&i.text);
+                }
+                _ => groups.push(Group { area: area(l, i), size: l.size, items: vec![(n, k)], brackets: pieces(&i.text) }),
+            }
+            last = Some(k);
+        }
+    }
+    // Marks that touch, or nearly, are one equation; a big bracket reaches further than the line it is set on. What
+    // stands inside one without being a word (the equals sign between two matrices) is part of it.
+    let mut readable: std::collections::HashSet<(usize, usize)> = Default::default();
+    loop {
+        let mut changed = false;
+        let mut a = 0;
+        while a < groups.len() {
+            let mut b = a + 1;
+            while b < groups.len() {
+                let (p, q) = (&groups[a], &groups[b]);
+                let s = p.size.max(q.size);
+                let (dx, dy) = if p.brackets || q.brackets { (1.0 * s, 1.3 * s) } else { (1.5 * s, 0.4 * s) };
+                if p.area.0 < q.area.2 + dx && q.area.0 < p.area.2 + dx && p.area.1 < q.area.3 + dy && q.area.1 < p.area.3 + dy {
+                    let q = groups.remove(b);
+                    let p = &mut groups[a];
+                    (p.area, p.size, p.brackets) = (both(p.area, q.area), s, p.brackets && q.brackets);
+                    p.items.extend(q.items);
+                    changed = true;
+                } else {
+                    b += 1;
+                }
+            }
+            a += 1;
+        }
+        for g in &mut groups {
+            let (low, top) = (g.area.1, g.area.3);
+            for (n, l) in ls.iter_mut().enumerate().filter(|(_, l)| l.y > low && l.y < top) {
+                let y = (l.y, l.size);
+                // "a" and "I" are names as often as words: words only beside another word.
+                let word = |k: usize| l.items.get(k).is_some_and(|i| !i.dead && is_word(&i.text) && i.text.chars().filter(|c| c.is_alphabetic()).count() > 1);
+                let part: Vec<usize> = (0..l.items.len()).filter(|k| !l.items[*k].dead && (!is_word(&l.items[*k].text) || (!word(*k) && !word(k + 1) && !k.checked_sub(1).is_some_and(word)))).collect();
+                for k in part {
+                    let i = &mut l.items[k];
+                    if (i.x + i.end) / 2.0 > g.area.0 - 0.8 * g.size && (i.x + i.end) / 2.0 < g.area.2 + 0.8 * g.size {
+                        i.dead = true;
+                        readable.insert((n, k));
+                        g.area = both(g.area, (i.x, y.0 - 0.35 * y.1, i.end, y.0 + 0.95 * y.1));
+                        g.items.push((n, k));
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut gone: Vec<(usize, usize, Option<String>)> = Vec::new();
+    let mut back: Vec<(usize, usize)> = Vec::new();
+    for g in &mut groups {
+        g.items.sort_unstable();
+        // The line of words it stands in is where it belongs. Words well to the side are notes, not its sentence.
+        let near = |n: usize| ls[n].items.iter().any(|i| !i.dead && i.x < g.area.2 + 2.5 * g.size && i.end > g.area.0 - 2.5 * g.size);
+        let mut main: Vec<usize> = g.items.iter().map(|x| x.0).filter(|n| near(*n)).collect();
+        main.dedup();
+        let at = main.first().map_or(g.items[0], |n| *g.items.iter().find(|x| x.0 == *n).expect("in it"));
+        // In two lines of words: two equations run together. Nothing is handed over to compare with, so its marks stay.
+        let mut stored: Vec<(String, i8)> = Vec::new();
+        for (k, (n, i)) in g.items.iter().enumerate().filter(|_| main.len() < 2) {
+            let item = &ls[*n].items[*i];
+            let apart = item.space || k == 0 || g.items[k - 1].0 != *n;
+            stored.push((format!("{}{}", if apart { " " } else { "" }, item.text), item.level));
+        }
+        let mut others: Vec<Area> = Vec::new();
+        for (n, l) in ls.iter().enumerate().filter(|(_, l)| l.y > g.area.1 - 4.0 * g.size && l.y < g.area.3 + 4.0 * g.size) {
+            // Neighbours as one: where a word ends inside its run is only an estimate.
+            let mut last = None;
+            for (k, i) in l.items.iter().enumerate().filter(|(k, _)| g.items.binary_search(&(n, *k)).is_err()) {
+                match others.last_mut() {
+                    Some(o) if last.is_some_and(|p| p + 1 == k) && !pieces(&i.text) && i.x - (o as &Area).2 < 2.0 * l.size => o.2 = o.2.max(i.end),
+                    _ => others.push((i.x, l.y - if pieces(&i.text) { 2.0 } else { 0.3 } * l.size, i.end, l.y + 0.95 * l.size)),
+                }
+                last = Some(k);
+            }
+        }
+        if let Some(t) = ask(&Spot { page, area: g.area, size: g.size, stored, others }) {
+            gone.extend(g.items.iter().map(|x| (x.0, x.1, (*x == at).then(|| t.clone()))));
+        } else {
+            // No answer: the page stays as it was, with what could be read of it.
+            back.extend(g.items.iter().filter(|x| readable.contains(x)));
+        }
+    }
+    back.into_iter().for_each(|(n, k)| ls[n].items[k].dead = false);
+    gone.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
+    for (n, k, t) in gone {
+        let i = &ls[n].items[k];
+        let put = t.map(|text| Item { text, level: 0, inner: 0, dead: false, space: true, ..i.clone() });
+        ls[n].items.splice(k..=k, put);
+    }
+    ls.retain(|l| !l.items.is_empty());
+}
+
 /// A power or index as it is written. One letter with a number under it is an index (S_30), not a chemical formula.
 fn script(t: &str, up: bool, before: &str) -> String {
     let capitals = before.chars().rev().take_while(|c| c.is_alphanumeric() || *c == ')').filter(|c| c.is_uppercase()).count();
@@ -907,6 +1048,11 @@ fn table(ls: &[Line], from: usize) -> Option<(usize, String)> {
 
 /// The pages as text: headings, paragraphs, tables, and `UNREADABLE` where an equation was lost.
 pub fn text(pages: &[Drawn]) -> String {
+    text_with(pages, &mut |_| None)
+}
+
+/// `text`, with `ask` given each marked equation to read first.
+pub fn text_with(pages: &[Drawn], ask: Ask) -> String {
     // The size most letters have is the text's own; clearly bigger lines are headings.
     let mut sizes: std::collections::BTreeMap<i64, usize> = Default::default();
     for r in pages.iter().flat_map(|p| &p.runs) {
@@ -914,10 +1060,11 @@ pub fn text(pages: &[Drawn]) -> String {
     }
     let body = sizes.iter().max_by_key(|(_, n)| **n).map_or(10.0, |(s, _)| *s as f64 / 2.0);
     let mut out = String::new();
-    for page in pages {
+    for (number, page) in pages.iter().enumerate() {
         let page = &build(page);
         let mut ls = lines(page, false);
         find_built(&mut ls, page);
+        ask_spots(&mut ls, number, ask);
         let mut gaps: Vec<f64> = ls.windows(2).map(|w| w[0].y - w[1].y).filter(|g| *g > 0.5 * body && *g < 3.0 * body).collect();
         gaps.sort_by(f64::total_cmp);
         let usual = gaps.get(gaps.len() / 2).copied().unwrap_or(1.2 * body);
@@ -1044,7 +1191,7 @@ fn rejoined(t: &str) -> String {
 }
 
 /// The bytes of a PDF locked with an empty password, unlocked; None when it needs a real one.
-fn unlocked(bytes: &[u8]) -> Option<Vec<u8>> {
+pub fn unlocked(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut d = lopdf::Document::load_mem(bytes).ok()?;
     if d.is_encrypted() {
         d.decrypt("").ok()?;
@@ -1057,12 +1204,17 @@ fn unlocked(bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// The text of a PDF's bytes, or why there is none. A PDF locked with no password is opened first.
 pub fn pdf_text(bytes: &[u8]) -> Result<String, String> {
+    pdf_text_with(bytes, &mut |_| None)
+}
+
+/// `pdf_text`, with `ask` given each marked equation to read first.
+pub fn pdf_text_with(bytes: &[u8], ask: Ask) -> Result<String, String> {
     use crate::agent::doc_text::pdf_drawn;
     let locked = bytes[bytes.len().saturating_sub(4096)..].windows(8).any(|w| w == b"/Encrypt") || bytes[..bytes.len().min(4096)].windows(8).any(|w| w == b"/Encrypt");
     let opened = if locked { Some(unlocked(bytes).ok_or("the PDF could not be read (it needs a password)")?) } else { None };
     let bytes = opened.as_deref().unwrap_or(bytes);
     let pages = pdf_drawn(bytes).map_err(|e| format!("the PDF could not be read ({})", e.message))?;
-    let t = struck(rejoined(&text(&pages)));
+    let t = struck(rejoined(&text_with(&pages, ask)));
     let seen = t.chars().filter(|c| !c.is_whitespace()).count();
     let letters = t.chars().filter(|c| c.is_alphanumeric()).count();
     if letters < 2 {
@@ -1140,6 +1292,23 @@ mod tests {
         // A number of its own in smaller print is still a number.
         let t = read(vec![run(0.0, 100.0, 10.0, "Find"), run(28.0, 100.0, 7.0, "3"), run(36.0, 100.0, 10.0, "here.")], vec![]);
         assert_eq!(t, "Find 3 here.");
+    }
+
+    #[test]
+    fn a_marked_equation_is_handed_over_and_an_answer_takes_its_place() {
+        let runs = vec![run(0.0, 100.0, 10.0, "Find"), run(24.0, 100.0, 10.0, "x"), run(29.0, 100.0, 7.0, "3"), run(36.0, 100.0, 10.0, "= y"), run(56.0, 100.0, 10.0, "here with care.")];
+        let page = Drawn { runs, ..Default::default() };
+        let mut seen = String::new();
+        let t = text_with(std::slice::from_ref(&page), &mut |s| {
+            seen = s.stored.iter().map(|x| x.0.as_str()).collect();
+            Some("$$x^3=y$$".into())
+        });
+        assert!(t.contains("$$x^3=y$$ here with care.") && t.trim().starts_with("Find") && !t.contains(UNREADABLE), "{t}");
+        assert!(seen.contains('x') && seen.contains('=') && !seen.contains("Find"), "{seen}");
+        // No answer leaves the page as it reads without anyone to ask.
+        let t = text_with(std::slice::from_ref(&page), &mut |_| None);
+        assert_eq!(t.trim(), text(&[page]).trim());
+        assert!(t.contains(UNREADABLE), "{t}");
     }
 
     #[test]

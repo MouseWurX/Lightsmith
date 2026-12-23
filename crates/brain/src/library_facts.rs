@@ -753,13 +753,14 @@ pub fn post_digest(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let have = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id && !crate::library::stale(&lib, p));
     crate::library_get::say(&id, "busy", if have.is_some() { "Loading your brain on this computer" } else { "Reading the folder" });
     let answer = json!({ "ok": true, "id": id });
+    let reading = b.twin();
     std::thread::spawn(move || {
         let src = match have {
             Some(p) => p,
             None => {
                 let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
                 let r = crate::library::build_from(&lib, &meta, &today, &mut |add: &mut dyn FnMut(crate::knowledge::Fact)| {
-                    crate::library_get::read_folder(&dir, false, &licence, add);
+                    crate::equation_reader_run::during(&reading, &id, || crate::library_get::read_folder(&dir, false, &licence, add));
                     Ok(())
                 });
                 if let Err(e) = r {

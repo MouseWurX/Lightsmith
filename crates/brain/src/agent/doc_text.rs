@@ -1086,6 +1086,9 @@ fn pdf_streams(buf: &[u8]) -> Vec<Stream> {
 /// A font's glyph widths: two-byte codes or one, width by code in 1/1000 em, and the default.
 struct Metric {
     two: bool,
+    /// Whether a code its map doesn't explain is its own letter. In a font cut down to the letters used, with codes of
+    /// its own and no named encoding, it is not: "3" can stand for "P".
+    plain: bool,
     w: HashMap<Key, f64>,
     dw: f64,
 }
@@ -1324,6 +1327,7 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
     let mut font_map: HashMap<Key, Rc<CMap>> = HashMap::new();
     let mut symbol_fonts: HashSet<Key> = HashSet::new();
     let mut own_only: HashSet<*const CMap> = HashSet::new();
+    let mut own_codes: HashSet<Key> = HashSet::new();
     for (num, body) in objects.iter() {
         if !font.is_match(body) {
             continue;
@@ -1339,6 +1343,9 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
         let tex = if type0 { None } else { pdf_glyphs::tex_table(&base) };
         let named = if type0 { None } else { encoding_map(body, &base, &objects, tex.is_some()) };
         if tex.is_none() && named.is_none() {
+            if own.as_ref().is_some_and(|m| !ascii_codes(m)) && (base.is_empty() || re!(r"^[A-Z]{6}\+").is_match(&base)) {
+                own_codes.insert(*num);
+            }
             if let Some(own) = own {
                 font_map.insert(*num, Rc::new(own));
             }
@@ -1418,7 +1425,7 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
                 Some((two, glyphs)) => (two, glyphs.iter().filter_map(|(code, glyph)| w.get(&key(*glyph as f64)).map(|v| (key(*code as f64), *v))).collect()),
                 None => (true, w),
             };
-            width_map.insert(*num, Rc::new(Metric { two, w, dw }));
+            width_map.insert(*num, Rc::new(Metric { two, plain: false, w, dw }));
         } else {
             let first = bre!(r"\/FirstChar\s+(\d+)").captures(body).map_or(f64::NAN, |c| bnumber(&c[1]));
             let Some(raw) = arr_of(body, false) else { continue };
@@ -1429,7 +1436,7 @@ fn font_maps(buf: &[u8], streams: &[Stream]) -> Fonts {
                 w.insert(key(first + i as f64), bnumber(v.as_bytes()));
             }
             let dw = or(bre!(r"\/MissingWidth\s+(\d+)").captures(body).map_or(f64::NAN, |c| bnumber(&c[1])), 500.0);
-            width_map.insert(*num, Rc::new(Metric { two: false, w, dw }));
+            width_map.insert(*num, Rc::new(Metric { two: false, plain: !own_codes.contains(num), w, dw }));
         }
     }
     let mut names: Ordered<Vec<u8>, Rc<CMap>> = Ordered::new();
@@ -1605,10 +1612,8 @@ fn page_order(objects: &Objects, streams: &[Stream]) -> Vec<PageStream> {
             list = refs(&inner);
         }
         let parts: Vec<&[u8]> = list.iter().filter_map(|k| by_num.get(&key(*k)).copied()).collect();
-        let text = parts.join(&b'\n');
-        if !text.is_empty() {
-            out.push((text, fonts_of(body, objects, inherited), drawings_of(body, objects, drawn)));
-        }
+        // An empty page counts too, so the pages after it keep their numbers.
+        out.push((parts.join(&b'\n'), fonts_of(body, objects, inherited), drawings_of(body, objects, drawn)));
     }
     walk(root, 0, &None, &Drawings::new(), objects, &by_num, &refs, &mut seen, &mut out);
     if out.iter().any(|(x, ..)| bre!(r"\bBT\b").is_match(x)) {
@@ -1669,12 +1674,28 @@ fn decode(bytes: &[u8], hex: bool, cmap: &CMap, widths: &mut HashMap<*const CMap
 }
 
 /// `decode`, with a mark for each letter the font's own map doesn't explain, where `decode` leaves nothing at all or
-/// the bare code. Neither is what the page shows. `two`: the font's codes are two bytes long.
-fn decode_marked(bytes: &[u8], hex: bool, two: bool, cmap: &CMap, widths: &mut HashMap<*const CMap, Vec<usize>>) -> Vec<u16> {
+/// the bare code. Neither is what the page shows. `two`: the font's codes are two bytes long. `plain`: a code its map
+/// doesn't explain is its own letter.
+fn decode_marked(bytes: &[u8], two: bool, plain: bool, cmap: &CMap, widths: &mut HashMap<*const CMap, Vec<usize>>) -> Vec<u16> {
     if two || (!cmap.is_empty() && cmap.keys().all(|k| k.len() == 4)) {
         return bytes.chunks(2).flat_map(|c| cmap.get(&c.iter().map(|b| format!("{b:02x}")).collect::<String>()).cloned().unwrap_or_else(|| vec![LOST as u16])).collect();
     }
-    decode(bytes, hex, cmap, widths).into_iter().map(|c| if c < 32 && !matches!(c, 9 | 10 | 13) { LOST as u16 } else { c }).collect()
+    // Two-byte codes in a font that doesn't say so: every other byte is 0, which a TeX map would read as a capital gamma.
+    if bytes.len() > 1 && bytes.len() % 2 == 0 && bytes.iter().step_by(2).all(|b| *b == 0) && cmap.keys().all(|k| k.len() == 2) && cmap.get("00").is_none_or(|v| *v == [0x393]) {
+        return vec![LOST as u16; bytes.len() / 2];
+    }
+    if !plain && cmap.keys().all(|k| k.len() == 2) {
+        return bytes.iter().flat_map(|b| cmap.get(&format!("{b:02x}")).cloned().unwrap_or_else(|| vec![if *b == b' ' { 32 } else { LOST as u16 }])).collect();
+    }
+    // A one-byte font's map may hold only its unusual letters, so the bare code is the rest's letter. As for a PDF
+    // string in brackets, so for one written as hex: `decode` drops those there, and "2ρ" lost its 2 with no mark.
+    decode(bytes, false, cmap, widths).into_iter().map(|c| if c < 32 && !matches!(c, 9 | 10 | 13) { LOST as u16 } else { c }).collect()
+}
+
+/// Whether a font's own map shows it numbers its letters as ASCII does: enough of them, and none that differs.
+fn ascii_codes(map: &CMap) -> bool {
+    let known: Vec<bool> = (0x21u16..0x7f).filter_map(|c| map.get(&format!("{c:02x}")).map(|v| *v == [c])).collect();
+    known.len() >= 5 && known.into_iter().all(|same| same)
 }
 
 /// The letters of Adobe's own two-byte Latin fonts ("... Pro", "... Std") when the file leaves their map empty: glyph 1
@@ -2106,8 +2127,8 @@ pub fn pdf_drawn(buf: &[u8]) -> R<Vec<Drawn>> {
         for m in tok.find_iter(&st) {
             let t = m.as_bytes();
             if t[0] == b'(' || t[0] == b'<' {
-                let (b, hex) = if t[0] == b'(' { (pdf_string(t, 0).0, false) } else { (hex_bytes(&t[1..t.len() - 1]), true) };
-                let s = clean_show(&decode_marked(&b, hex, met.as_ref().is_some_and(|m| m.two), &font, &mut widths_of), symbol);
+                let b = if t[0] == b'(' { pdf_string(t, 0).0 } else { hex_bytes(&t[1..t.len() - 1]) };
+                let s = clean_show(&decode_marked(&b, met.as_ref().is_some_and(|m| m.two), met.as_ref().is_none_or(|m| m.plain), &font, &mut widths_of), symbol);
                 let two = met.as_ref().is_some_and(|m| m.two);
                 let w = match &met {
                     Some(m) => b.chunks(if m.two { 2 } else { 1 }).map(|c| {
@@ -2411,7 +2432,16 @@ mod tests {
     #[test]
     fn a_letter_the_font_does_not_name_is_marked_as_lost() {
         let map: CMap = [("0041".to_string(), vec![65u16])].into_iter().collect();
-        assert_eq!(decode_marked(&[0, 0x41, 0, 0x42], true, true, &map, &mut HashMap::new()), vec![65, LOST as u16]);
+        assert_eq!(decode_marked(&[0, 0x41, 0, 0x42], true, false, &map, &mut HashMap::new()), vec![65, LOST as u16]);
+        // A TeX font's map that holds only its Greek: "2" is its own code, and must not vanish.
+        let map: CMap = [("1a".to_string(), vec![0x3c1u16])].into_iter().collect();
+        assert_eq!(decode_marked(&[0x32, 0x1a, 0x05], false, true, &map, &mut HashMap::new()), vec![0x32, 0x3c1, LOST as u16]);
+        assert_eq!(decode_marked(&[0, 0x32, 0, 0x33], false, true, &map, &mut HashMap::new()), vec![LOST as u16; 2]);
+        // TeX's minus sign is code 0: "minus infinity" is two letters, not one two-byte code.
+        let signs: CMap = [("00".to_string(), vec![0x2212u16]), ("31".to_string(), vec![0x221e])].into_iter().collect();
+        assert_eq!(decode_marked(&[0, 0x31], false, true, &signs, &mut HashMap::new()), vec![0x2212, 0x221e]);
+        // A cut-down font with codes of its own: "2" can stand for anything.
+        assert_eq!(decode_marked(&[0x32, 0x1a], false, false, &map, &mut HashMap::new()), vec![LOST as u16, 0x3c1]);
     }
 
     #[test]

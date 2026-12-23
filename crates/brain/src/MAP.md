@@ -315,6 +315,8 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `voice_run.rs` | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample: whisper-cli, Piper, the kept Kokoro or Chatterbox worker (`Workers`, which also holds the ears) |
 | `voice_talk.rs` | POST /api/talk (switches, xAI key, privacy card) and /api/voice/samples/clear; the web ways: Ollama's hearing, an address in config.json, Bob's own ears, Talk with Bob through xAI with Bob's own way taking over |
 | `engine/ears.rs` | Bob's own ears: a small Lamplight on the processor, started on the first recording, stopped when quiet or in Gaming mode |
+| `equation_reader.rs`, `latex.rs` | Reads the equations `pdf_layout.rs` marks: cuts each from a picture of the page (hayro), and keeps a reading only when two models agree and it holds the signs and numbers the PDF stores there (`settle`). `latex.rs` takes the models' LaTeX apart to compare and writes it one way. Handoff: [equation-reader.md](../../../docs/handoffs/equation-reader.md) |
+| `equation_reader_run.rs` | The same inside the app: on while a pack is built (`during`), GLM-OCR then PaddleOCR-VL through `engine/reader.rs`, on the card when free, answers kept in `<library>/equations-read.jsonl` |
 | `engine/reader.rs` | The picture text reader: a small Lamplight on the processor with GLM-OCR or PaddleOCR-VL, started on the first picture, stopped after 10 minutes unused or in Gaming mode (agent/picture_text.rs) |
 | `secret_box.rs` `save_key` | A key saved in Settings (keys.json), sealed with the locked box |
 

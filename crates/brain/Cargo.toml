@@ -37,6 +37,10 @@ lzma-rs = "0.3"
 # Why lopdf: many textbook PDFs are encrypted with an empty password (they open in any viewer but may not be printed).
 # The app's own PDF reader (pdf_layout.rs) can't undo that; lopdf (MIT, pure Rust) does it for those files only.
 lopdf = { version = "0.42", default-features = false }
+# Why hayro: equations the PDF reader can only mark are read from a picture of the page (equation_reader.rs), and
+# nothing on a person's computer draws PDF pages for us. hayro (MIT or Apache-2.0) does it in pure Rust with no unsafe
+# code of its own, on Windows, Mac and Linux. Both features are its defaults: the standard fonts a PDF may leave out.
+hayro = "0.10"
 # Why rustls and webpki-roots: "Read email" and "Organize email" (agent/mail_read.rs) talk IMAP to the person's own mail
 # server over TLS (port 993), which curl can't do as a two-way session. Pure Rust TLS with the ring provider and
 # Mozilla's root certificates (what Node ships), both already in the workspace's lock file (the plugins page's ureq).
