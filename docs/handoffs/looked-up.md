@@ -46,6 +46,10 @@ signed in. The user's question is never written down. Benchmark and held-out run
 - Not yet checked in the app. Not tried with a real model.
 - Unproven in our lab, as we have yet to test: how often the saved passage is the right one, and whether answers improve.
 
+- The comparison with Bob's recorded turns runs with this off (Bob has no such thing); `live.rs` has its own test with it on.
+- On a computer with no packs, `lookup` joins the tool list once the first page is saved, so the prompt is read again in
+  full that once.
+
 ## Next step
 
 The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.

@@ -1147,6 +1147,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         cfg[k.as_str()] = v.clone();
     }
     bob_more_tools(&mut cfg);
+    // New in Lightsmith: it reads a page after an answer and then offers `lookup`, neither in Bob's recordings.
+    // `what_a_turn_looked_up_is_found_in_lightwell_next_time` runs with it on.
+    cfg["rememberLookups"] = json!(false);
     let models = root.join("models");
     for (i, m) in cfg["models"].as_object().cloned().unwrap_or_default().values().filter_map(Value::as_str).filter(|s| !s.is_empty()).enumerate() {
         let (n, tag) = m.split_once(':').unwrap_or((m, "latest"));
