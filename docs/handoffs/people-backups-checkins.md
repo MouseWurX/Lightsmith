@@ -6,13 +6,13 @@ Group 2 of the Dec 22 gap list: Bob parity for Switch user, removing a person, b
 
 | Piece | Files |
 |---|---|
-| Who is in, their folder, passcodes, the door | `brain/src/people.rs`; `vault.rs` (each person's own key), `secret_box.rs` (their keys; a new home's box) |
-| The front door | `core/src/routes.rs` (`lock_door`, `unlock`, `gates`, `slow`), `core/src/main.rs` |
-| A forgotten passcode | `brain/src/lock_reset.rs`; `ui/src/lock_reset.rs` (`Forgot` on the lock screen, `PasscodeReset` in Settings); `lock_reset::is_step` lets the lock screen's calls past the door |
-| The passcode in quick view and the terminal | `quick/src/main.rs` (`Door`), `term/src/main.rs` (`Door`), `term/src/hush.rs` (typing that doesn't show), `talk/src/lock.rs` (`people`, `unlock`) |
-| Backups | `brain/src/backup.rs`, `zip.rs` (`ZipIn::data`) |
-| Check-ins | `brain/src/checkins.rs`, `routine_run.rs` (`small_chat`) |
-| The window | `app/src/door.rs`, `ui/src/people.rs`, `pages/settings` (People, Passcode lock, Check in now), `talk/src/lock.rs` (the lock's cookie for every client) |
+| Who is in, their folder, passcodes, the door | `crates/brain/src/people.rs`; `vault.rs` (each person's own key), `secret_box.rs` (their keys; a new home's box) |
+| The front door | `crates/core/src/routes.rs` (`lock_door`, `unlock`, `gates`, `slow`), `crates/core/src/main.rs` |
+| A forgotten passcode | `crates/brain/src/lock_reset.rs`; `crates/ui/src/lock_reset.rs` (`Forgot` on the lock screen, `PasscodeReset` in Settings); `lock_reset::is_step` lets the lock screen's calls past the door |
+| The passcode in quick view and the terminal | `crates/quick/src/main.rs` (`Door`), `crates/term/src/main.rs` (`Door`), `crates/term/src/hush.rs` (typing that doesn't show), `crates/talk/src/lock.rs` (`people`, `unlock`) |
+| Backups | `crates/brain/src/backup.rs`, `zip.rs` (`ZipIn::data`) |
+| Check-ins | `crates/brain/src/checkins.rs`, `routine_run.rs` (`small_chat`) |
+| The window | `crates/app/src/door.rs`, `crates/ui/src/people.rs`, `crates/pages/settings` (People, Passcode lock, Check in now), `crates/talk/src/lock.rs` (the lock's cookie for every client) |
 
 ## How it works
 
@@ -40,7 +40,7 @@ Group 2 of the Dec 22 gap list: Bob parity for Switch user, removing a person, b
 
 ## Tested
 
-- Unit tests in each file above; `core/tests/rust_only.rs` runs the lock, two sign-ins, the events stream ending and a
+- Unit tests in each file above; `crates/core/tests/rust_only.rs` runs the lock, two sign-ins, the events stream ending and a
   waiting restore through the real program.
 - A backup made by Bob 4ac3ae6 restored in Lightsmith, and one made by Lightsmith restored in Bob 4ac3ae6, keys included.
 - The lock screen, a wrong passcode, Switch user and back were tried in the real window on a cloud Linux desktop.
@@ -62,4 +62,4 @@ Group 2 of the Dec 22 gap list: Bob parity for Switch user, removing a person, b
 
 After the merges and the passcode reset: `cargo build` and `cargo test --release --locked --workspace --no-fail-fast` in the
 cloud on Linux, with link-time optimization off to save time: 2,035 tests passed, none failed. Windows and Mac have not been
-built yet; only `term/src/hush.rs` was type-checked for Windows.
+built yet; only `crates/term/src/hush.rs` was type-checked for Windows.

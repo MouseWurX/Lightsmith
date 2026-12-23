@@ -9,16 +9,16 @@ Parity with Bob's Dec 6-7 2026 changes (feature parity, not Bob's look or wordin
 
 ## What changed
 
-1. **Brain** (`brain/src/agent/stream.rs`, `remote.rs`, `live.rs`). The reply stream now reads the model's reasoning
+1. **Brain** (`crates/brain/src/agent/stream.rs`, `remote.rs`, `live.rs`). The reply stream now reads the model's reasoning
    (`delta.reasoning_content`, or `delta.reasoning` from some services) into `Streamed::reasoning` and hands each piece
    on (`chat_seen`). `Live::reply` sends `think-start` (with `who`: main or reviewer, and the model) once per reply,
    then `think` events. Reasoning is never added to the answer. `chat` keeps its old signature for every other caller.
-2. **Chat page** (`pages/chat/src/model.rs`, `view.rs`). `think` events go into the turn's reasoning panel as a
+2. **Chat page** (`crates/pages/chat/src/model.rs`, `view.rs`). `think` events go into the turn's reasoning panel as a
    `RowKind::Thought` row that grows; a `think-start` begins a new row (the review model gets its own). The newest
    20,000 characters are kept (`THOUGHT_KEEP`, as Bob). The head reads "Thinking" while reasoning streams. Reasoning
    is not a step, not the answer, and never lands in the chat. With Show reasoning off, it is not shown. The panel has
    no height cap and takes the chat's width.
-3. **Settings page** (`pages/settings/src/lib.rs`). The first-try bug: a read sent before a save landed (the page's
+3. **Settings page** (`crates/pages/settings/src/lib.rs`). The first-try bug: a read sent before a save landed (the page's
    first reads still answering, or another switch's read-back) carried the old value. It flipped the switch back and
    said "Not saved: the brain kept the previous value". Now a setting whose save is under way is held (`Hold`): reads
    are numbered (`get:<n>:<route>`), and only a read sent after the save was answered shows what the brain kept. A
@@ -52,12 +52,12 @@ Bob's screen-specific menu fixes, checked against Lightsmith's screens:
 - A pasted key counts at once (Bob `25032b4`): Lightsmith's Models page read the cloud brains, keys and settings only
   when first opened, so a key pasted in Settings showed only after a restart. Models now reads again when it comes
   back to the front and on `settings-changed`; Settings reads again when it comes back (changes made on Models or
-  Chat). Code: `pages/models/src/lib.rs` and `pages/settings/src/lib.rs` `on_front`.
+  Chat). Code: `crates/pages/models/src/lib.rs` and `crates/pages/settings/src/lib.rs` `on_front`.
 - Adding a coding agent turns them on; Sign in without an account name (Bob `4b35661`): brain-side. POST
-  /api/coding-agents is still answered by Bob's Node brain (the Rust brain has only the read, `brain/src/rooms.rs`),
+  /api/coding-agents is still answered by Bob's Node brain (the Rust brain has only the read, `crates/brain/src/rooms.rs`),
   so Lightsmith gets Bob's fix there. The Rust port of that route must keep it.
 - Add a model file with no main model (Bob `263bf54`, `4b35661`): Lightsmith's "Add a model file" button is always
-  shown (`pages/models/src/lib.rs`), so this bug was never here.
+  shown (`crates/pages/models/src/lib.rs`), so this bug was never here.
 - Chat heads (Bob `d3e9b06`, `263bf54`): Lightsmith has no chat heads.
 - Typed text surviving a redraw (Bob `263bf54`): Lightsmith's forms keep edits (`Form::dirty` blocks a rebuild).
 
@@ -67,4 +67,4 @@ Nothing from Bob's Dec 6-7 thinking and menu changes. The real-app checks above 
 
 ## Code map
 
-`pages/chat/MAP.md`, `pages/settings/MAP.md`, `pages/models/MAP.md`, `brain/src/agent/MAP.md`, `shell/MAP.md`, `app/MAP.md`.
+`crates/pages/chat/MAP.md`, `crates/pages/settings/MAP.md`, `crates/pages/models/MAP.md`, `crates/brain/src/agent/MAP.md`, `crates/shell/MAP.md`, `crates/app/MAP.md`.

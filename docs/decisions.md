@@ -14,13 +14,13 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-01. Standard industry terms in the app.** The Rust app uses standard industry terms in what users
   read; code and Bob's files keep their old names until renamed.
 - **Port rule. Parity before switching.** Each route group moves from Node to Rust only with a parity test against
-  Bob's real brain (see `brain/PORT.md`).
+  Bob's real brain (see `crates/brain/PORT.md`).
 - **2026-12-06. One rule file for all agents.** `AGENTS.md` holds the rules; `CLAUDE.md` and `GEMINI.md` load it.
   The repo, not any chat or agent memory, is where work state lives.
 - **2026-12-06. Lightsmith carries Bob's history.** Bob's commits were merged in with `git merge -s ours` (history
   and contributors, no files). Bob's repository is not renamed, so Bob's own update check keeps working; at launch,
   open Bob issues move here and Bob is archived with a link.
-- **2026-12-06. Release runbook first.** Releases follow `RELEASES.md`: tags `vX.Y.Z`, `SHA256SUMS.txt` with GitHub
+- **2026-12-06. Release runbook first.** Releases follow `docs/RELEASES.md`: tags `vX.Y.Z`, `SHA256SUMS.txt` with GitHub
   artifact attestations, a fixed hardware test order.
 - **2026-12-06. Plugins keep their own data in `<home>/plugin-data/<id>/`.** An update replaces a plugin's folder,
   so settings and recordings a plugin view keeps (TACCO's game folder and recordings) live beside
@@ -31,11 +31,11 @@ which one it replaces. Format: date, decision, why.
   address on this computer is ever read.
 - **2026-12-07. Cloud brains: a cloud model can be the chat brain, off by default.** One switch, "Cloud brains",
   shows a privacy card before it turns on; a cloud brain is then picked in Models, Cloud, and every turn on it says
-  where the chat is going. Service addresses are fixed in `brain/src/cloud_brains.rs` (a settings file can't redirect
+  where the chat is going. Service addresses are fixed in `crates/brain/src/cloud_brains.rs` (a settings file can't redirect
   chats); keys go to curl on its standard input only; no usage data or app headers are sent. Thinking is never at a
   service's maximum. Bob had cloud helpers only; this is new. Handoff: `docs/handoffs/cloud-brains.md`.
 - **2026-12-07. No data out.** The owner's rule: nothing Lightsmith ships or starts may send usage data, MCP servers
-  included. Every program Lightsmith starts gets each tool's documented off switch (`brain/src/no_data_out.rs`, the
+  included. Every program Lightsmith starts gets each tool's documented off switch (`crates/brain/src/no_data_out.rs`, the
   list from Bob's phone-home scan of the same day, reused rather than redone). It is always on with no setting: the
   "off by default" rule is for features, and sending usage data is never a feature. Tools with no switch (uv) ship as
   a trimmed copy of our own. The third-party Blender MCP add-on preset is left out.
@@ -47,14 +47,14 @@ which one it replaces. Format: date, decision, why.
   ticked off; runs made with lookup on are labelled knowledge system tests, never the model's own score. Facts still
   never go into training. Handoff: `docs/handoffs/knowledge-library.md`.
 - **2026-12-07. Skills are harness instructions, not training.** How-to-work knowledge (reviewing, citing, Lean proofs,
-  model work) ships as short Markdown skills the harness loads on demand (`brain/skills/`, `brain/src/skills.rs`),
+  model work) ships as short Markdown skills the harness loads on demand (`crates/brain/skills/`, `crates/brain/src/skills.rs`),
   editable at any time and working with every model. Training is kept for what a small model still fails after a skill
   is tried (the Lab quiz decides). Each job's own skill loads by itself; topic skills are picked by the model from a
   one-line list (`use_skill`) or forced with `/name`; the app never guesses with hints of its own. Nothing goes into the
   system prompt, so the engine's prompt cache holds. The tool-packs switch, also labelled "Skills" before, is now
   "Tool packs".
 - **2026-12-07. Lab changes no longer wait on the owner's review.** The owner's rule: a Lab change merges once it
-  works and a person can use it easily in the app; the Lab left ARCHITECTURE.md's review-required areas (spending
+  works and a person can use it easily in the app; the Lab left docs/ARCHITECTURE.md's review-required areas (spending
   money and renting machines stay there). Lab work, rentals and tests included, goes through the app's own Lab tools,
   not side scripts.
 - **2026-12-07. Search by meaning beside keyword search, with a swappable model.** The Models project's ask, which the
@@ -68,7 +68,7 @@ which one it replaces. Format: date, decision, why.
 
 - **2026-12-07. Lightsmith pins Lamplight itself.** The engine comes from `MouseWurX/Lamplight` releases named
   `lamplight-<n>b<base>`, starting with `lamplight-48b12359` (the first that loads Qwen 4), not from Bob's
-  `brain-engine-` releases. The generator (`brain/tools/engine-releases.mjs`) keeps the pin. Qwen 4's MTP stays off
+  `brain-engine-` releases. The generator (`crates/brain/tools/engine-releases.mjs`) keeps the pin. Qwen 4's MTP stays off
   until a Lamplight release with the draft-mtp fix (patch 0300).
 - **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
   draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older

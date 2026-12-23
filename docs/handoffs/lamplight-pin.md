@@ -25,10 +25,10 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 
 ## Code map locations
 
-- `brain/src/MAP.md`, "Engine install and pin": `data/engine-releases.json`, `tools/engine-releases.mjs`,
+- `crates/brain/src/MAP.md`, "Engine install and pin": `data/engine-releases.json`, `tools/engine-releases.mjs`,
   `releases.rs`, `engine_install.rs`, `engine_keeper.rs`, `engine/args.rs` `be_number`.
-- `brain/src/engine/extras.rs` `QWEN4_MTP_FROM_BUILD`, `mtp_engine_ready`.
-- `brain/tests/MAP.md`: `mtp_args.rs`, `engine_installs.rs`.
+- `crates/brain/src/engine/extras.rs` `QWEN4_MTP_FROM_BUILD`, `mtp_engine_ready`.
+- `crates/brain/tests/MAP.md`: `mtp_args.rs`, `engine_installs.rs`.
 - `docs/decisions.md`: 2026-12-07 and 2026-12-08 entries.
 
 ## Lamplight 50 (Dec 8)
@@ -37,7 +37,7 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   match the release's `.sha256` files and the hashes of the downloaded files. Test: `releases.rs`
   `lamplight_50_is_the_pinned_engine`.
 - 50 adds `/health` 204 while loading behind `LAMPLIGHT_HEALTH_LOADING=204`; not set by Lightsmith yet.
-- Not changed: RunPod worker image (`ui/src/panels.rs` WORKER_IMAGE, cloud/runpod-worker) stays on 49.
+- Not changed: RunPod worker image (`crates/ui/src/panels.rs` WORKER_IMAGE, ops/runpod-worker) stays on 49.
 - Needs a person: install on a real machine through Settings, Engines, and load a model.
 
 

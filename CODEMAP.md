@@ -6,33 +6,37 @@ detail; this file links them all.
 
 ## Maps
 
-- [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
-- [app/MAP.md](app/MAP.md)
-- [brain/skills/MAP.md](brain/skills/MAP.md): brain/skills: the built-in skills.
-- [brain/src/MAP.md](brain/src/MAP.md)
-- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
-- [brain/src/shell/MAP.md](brain/src/shell/MAP.md): The app shell's routes (window, open, save as, help bundle, updates, removal, coding agents).
-- [brain/tests/MAP.md](brain/tests/MAP.md)
-- [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
-- [model-lab/MAP.md](model-lab/MAP.md)
+- [crates/MAP.md](crates/MAP.md): every Rust crate.
+- [ops/MAP.md](ops/MAP.md): programs that run outside the app.
+- [docs/MAP.md](docs/MAP.md): everything written for people.
+- [crates/brain/PORT.md](crates/brain/PORT.md): the brain, route group by route group.
+- [crates/app/MAP.md](crates/app/MAP.md)
+- [crates/brain/skills/MAP.md](crates/brain/skills/MAP.md): crates/brain/skills: the built-in skills.
+- [crates/brain/src/MAP.md](crates/brain/src/MAP.md)
+- [crates/brain/src/agent/MAP.md](crates/brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
+- [crates/brain/src/shell/MAP.md](crates/brain/src/shell/MAP.md): The app shell's routes (window, open, save as, help bundle, updates, removal, coding agents).
+- [crates/brain/tests/MAP.md](crates/brain/tests/MAP.md)
+- [ops/runpod-worker/MAP.md](ops/runpod-worker/MAP.md)
+- [forge/MAP.md](forge/MAP.md)
 - [ops/installer/MAP.md](ops/installer/MAP.md): the Windows installer and how the Kit workflow builds and tests it.
-- [pages/activity/MAP.md](pages/activity/MAP.md)
-- [pages/chat/MAP.md](pages/chat/MAP.md)
-- [pages/files/MAP.md](pages/files/MAP.md): Files page.
-- [pages/help/MAP.md](pages/help/MAP.md)
-- [pages/lab/MAP.md](pages/lab/MAP.md)
-- [pages/models/MAP.md](pages/models/MAP.md): Models page.
-- [pages/plugins/MAP.md](pages/plugins/MAP.md): Plugins.
-- [pages/settings/MAP.md](pages/settings/MAP.md): Settings page.
-- [pages/tools/MAP.md](pages/tools/MAP.md)
-- [shell/MAP.md](shell/MAP.md)
-- [tools/job-queue/MAP.md](tools/job-queue/MAP.md)
-- [ui/src/MAP.md](ui/src/MAP.md): Lightsmith UI (design system).
+- [crates/pages/activity/MAP.md](crates/pages/activity/MAP.md)
+- [crates/pages/chat/MAP.md](crates/pages/chat/MAP.md)
+- [crates/pages/files/MAP.md](crates/pages/files/MAP.md): Files page.
+- [crates/pages/help/MAP.md](crates/pages/help/MAP.md)
+- [crates/pages/lab/MAP.md](crates/pages/lab/MAP.md)
+- [crates/pages/models/MAP.md](crates/pages/models/MAP.md): Models page.
+- [crates/pages/plugins/MAP.md](crates/pages/plugins/MAP.md): Plugins.
+- [crates/pages/settings/MAP.md](crates/pages/settings/MAP.md): Settings page.
+- [crates/pages/tools/MAP.md](crates/pages/tools/MAP.md)
+- [crates/shell/MAP.md](crates/shell/MAP.md)
+- [ops/job-queue/MAP.md](ops/job-queue/MAP.md)
+- [crates/ui/src/MAP.md](crates/ui/src/MAP.md): Lightsmith UI (design system).
 
 ## Handoffs
 
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
+- [repo-layout.md](docs/handoffs/repo-layout.md): the four-folder repository layout (22 Dec 2026).
 - [installable-release.md](docs/handoffs/installable-release.md): the Windows installer, the Lab's tool list in the left menu, Model builder job cards at 1280 px.
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
@@ -120,111 +124,111 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 
 ## Where things live
 
-    window (app/ + pages/* + ui/ + shell/)  ->  front door (core/)  ->  brain (brain/ or Bob's Node brain)  ->  Lamplight
+    window (app/ + crates/pages/* + crates/ui/ + crates/shell/)  ->  front door (crates/core/)  ->  brain (crates/brain/ or Bob's Node brain)  ->  Lamplight
 
 ## Window
 
 | Path | What it is |
 |---|---|
-| `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
-| `app/src/host.rs` | Finds a running brain or starts bob-core `--window` (the Rust brain; no Node), and stops it on close. |
-| `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
-| `ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
-| `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
-| `ui/src/icons.rs`, `ui/line-icons.js` | Line icons, drawn from one shared file. |
-| `ui/src/screens.rs`, `ui/settings-catalog.json` | The settings window and first-run setup screens; every Bob setting mapped to its section and new wording. |
-| `ui/src/bin/lightsmith-shot.rs` | Pictures of the screens with no window (`--features shot`). |
+| `crates/app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
+| `crates/app/src/host.rs` | Finds a running brain or starts bob-core `--window` (the Rust brain; no Node), and stops it on close. |
+| `crates/shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
+| `crates/ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
+| `crates/ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
+| `crates/ui/src/icons.rs`, `crates/ui/line-icons.js` | Line icons, drawn from one shared file. |
+| `crates/ui/src/screens.rs`, `crates/ui/settings-catalog.json` | The settings window and first-run setup screens; every Bob setting mapped to its section and new wording. |
+| `crates/ui/src/bin/lightsmith-shot.rs` | Pictures of the screens with no window (`--features shot`). |
 
-## Pages (`pages/*`, one crate each)
+## Pages (`crates/pages/*`, one crate each)
 
 | Path | What it is |
 |---|---|
-| `pages/chat/src/lib.rs` | Chat: the page's calls to the brain (chats, history, send, approve, stop, redo, edit, delete, Undo, attachments). |
-| `pages/chat/src/model.rs` | Chat state with no drawing: turns, reasoning panels, approval cards, Effort. |
-| `pages/chat/src/view.rs` | Draws the chat: chat list, messages, cards, composer. |
-| `pages/chat/src/voice.rs` | Read aloud and push-to-talk on the brain's voice API. |
-| `pages/activity/src/lib.rs` | Activity: draws tasks, the model's state and downloads; sends each button's call. |
-| `pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
-| `pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
-| `pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
-| `pages/help/`, `ui/help.md` | Help (F1) and Find anything (Ctrl+K); every page adds a `## Title {#page-id}` topic to `ui/help.md`. |
-| `pages/files/` | Files: what the assistant made, with preview and open-in-folder, and the References shelf; see its MAP.md. |
-| `pages/models/` | Models: the catalog with fit to this computer, downloads, models on this computer, roles; see its MAP.md. |
-| `pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |
-| `pages/plugins/src/lib.rs` | Plugins: catalog, install, update, remove; adds installed plugins' pages to the rail. |
-| `pages/plugins/src/store.rs`, `spec.rs` | Where plugins live and how they download (sha256-checked); a plugin's page file. |
-| `pages/plugins/src/views/*` | The views plugin pages can name: Adventure, Games, Journey, Star Citizen co-pilot. |
-| `pages/plugins/src/bin/make-catalog.rs` | Writes `pages/plugins/catalog/catalog.json` from the plugin folders. |
-| `pages/settings/src/lib.rs` | Settings page and first-run setup, wired to the brain. |
-| `pages/settings/src/routes.rs`, `routes.json` | Where each setting is read and written in the brain's API. |
-| `pages/settings/src/setup.rs` | First-run setup filled from the brain (hardware check, recommended models). |
-| `pages/settings/src/client.rs` | HTTP to the brain (connect time limit only). |
+| `crates/pages/chat/src/lib.rs` | Chat: the page's calls to the brain (chats, history, send, approve, stop, redo, edit, delete, Undo, attachments). |
+| `crates/pages/chat/src/model.rs` | Chat state with no drawing: turns, reasoning panels, approval cards, Effort. |
+| `crates/pages/chat/src/view.rs` | Draws the chat: chat list, messages, cards, composer. |
+| `crates/pages/chat/src/voice.rs` | Read aloud and push-to-talk on the brain's voice API. |
+| `crates/pages/activity/src/lib.rs` | Activity: draws tasks, the model's state and downloads; sends each button's call. |
+| `crates/pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
+| `crates/pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
+| `crates/pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
+| `crates/pages/help/`, `crates/ui/help.md` | Help (F1) and Find anything (Ctrl+K); every page adds a `## Title {#page-id}` topic to `crates/ui/help.md`. |
+| `crates/pages/files/` | Files: what the assistant made, with preview and open-in-folder, and the References shelf; see its MAP.md. |
+| `crates/pages/models/` | Models: the catalog with fit to this computer, downloads, models on this computer, roles; see its MAP.md. |
+| `crates/pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |
+| `crates/pages/plugins/src/lib.rs` | Plugins: catalog, install, update, remove; adds installed plugins' pages to the rail. |
+| `crates/pages/plugins/src/store.rs`, `spec.rs` | Where plugins live and how they download (sha256-checked); a plugin's page file. |
+| `crates/pages/plugins/src/views/*` | The views plugin pages can name: Adventure, Games, Journey, Star Citizen co-pilot. |
+| `crates/pages/plugins/src/bin/make-catalog.rs` | Writes `crates/pages/plugins/catalog/catalog.json` from the plugin folders. |
+| `crates/pages/settings/src/lib.rs` | Settings page and first-run setup, wired to the brain. |
+| `crates/pages/settings/src/routes.rs`, `routes.json` | Where each setting is read and written in the brain's API. |
+| `crates/pages/settings/src/setup.rs` | First-run setup filled from the brain (hardware check, recommended models). |
+| `crates/pages/settings/src/client.rs` | HTTP to the brain (connect time limit only). |
 
 ## Small apps and shared clients
 
 | Path | What it is |
 |---|---|
-| `talk/src/net.rs`, `chat.rs` | Client for the brain's local API and the chat model, shared by quick view and the terminal. |
-| `quick/src/*` | Quick view: chat and ask box in a small native window; brain cube (`cube.rs`, off by default). |
-| `term/src/*` | The assistant in a terminal (`render.rs` is testable output). |
+| `crates/talk/src/net.rs`, `chat.rs` | Client for the brain's local API and the chat model, shared by quick view and the terminal. |
+| `crates/quick/src/*` | Quick view: chat and ask box in a small native window; brain cube (`cube.rs`, off by default). |
+| `crates/term/src/*` | The assistant in a terminal (`render.rs` is testable output). |
 
-## Front door (`core/`)
-
-| Path | What it is |
-|---|---|
-| `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
-| `core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. `wake()` is `--wake`: opens the app minimized when a schedule is due. |
-| `core/src/quick_check.rs` | `bob-core --quick-check`: an installer's check that this copy starts (temporary home, spare port, exit 0 or 1). |
-| `core/src/routes.rs` | The route table: what the front door answers itself. |
-| `core/src/door.rs` | The door for phones and paired devices: while phone access is on, listens on this computer's Tailscale and home addresses and lets a caller in with the passcode's cookie (POST /login). |
-| `core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
-| `core/src/relay.rs` | With a Node brain behind it (`--brain PORT`, tests only), passes Node's reminder events on to the window while the Rust agent answers /api/events. |
-| `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
-
-## Brain (`brain/`)
-
-Bob's brain ported to Rust one route group at a time; status per group in [brain/PORT.md](brain/PORT.md).
+## Front door (`crates/core/`)
 
 | Path | What it is |
 |---|---|
-| `brain/src/lib.rs`, `app.rs` | The `Brain`, the route dispatch, `may_answer` (always, with no Node behind). |
-| `brain/src/home.rs`, `config.rs`, `settings*.rs` | Bob's home folder in place; config and settings, read and written. |
-| `brain/src/agent/` | The agent loop, tools, Effort workflows, the live queue (`live.rs`); see its MAP.md. |
-| `brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
-| `brain/src/chats*.rs`, `history.rs`, `chat_*.rs` | Chats, history, search, pins, export and chat writes. |
-| `brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
-| `brain/data/catalog.json` | The shipped model catalogue: pinned files (link at an exact commit, bytes, sha256), fit and licence. Split models use `gguf-part-N` with `saveAs`, so a shared table (n-gram, Engram) is saved under each build's own shard name. GSQ-RCO entries: [docs/handoffs/gsq-rco-models.md](docs/handoffs/gsq-rco-models.md). |
+| `crates/core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain; `--brain none` and `--window` run it with no Node (a route not ported answers 501 by name). |
+| `crates/core/src/starter.rs` | `--window`: what Bob's Node starter did before the brain loaded (home folder, first-run question, waiting move, config.json's port), over the window's tagged stdin/stdout lines. `wake()` is `--wake`: opens the app minimized when a schedule is due. |
+| `crates/core/src/quick_check.rs` | `bob-core --quick-check`: an installer's check that this copy starts (temporary home, spare port, exit 0 or 1). |
+| `crates/core/src/routes.rs` | The route table: what the front door answers itself. |
+| `crates/core/src/door.rs` | The door for phones and paired devices: while phone access is on, listens on this computer's Tailscale and home addresses and lets a caller in with the passcode's cookie (POST /login). |
+| `crates/core/src/proxy.rs` | Streams every other request to a Node brain and back, when bob-core is started with `--brain PORT` (parity tests and development only; the app never starts Node). |
+| `crates/core/src/relay.rs` | With a Node brain behind it (`--brain PORT`, tests only), passes Node's reminder events on to the window while the Rust agent answers /api/events. |
+| `crates/core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
+
+## Brain (`crates/brain/`)
+
+Bob's brain ported to Rust one route group at a time; status per group in [crates/brain/PORT.md](crates/brain/PORT.md).
+
+| Path | What it is |
+|---|---|
+| `crates/brain/src/lib.rs`, `app.rs` | The `Brain`, the route dispatch, `may_answer` (always, with no Node behind). |
+| `crates/brain/src/home.rs`, `config.rs`, `settings*.rs` | Bob's home folder in place; config and settings, read and written. |
+| `crates/brain/src/agent/` | The agent loop, tools, Effort workflows, the live queue (`live.rs`); see its MAP.md. |
+| `crates/brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
+| `crates/brain/src/chats*.rs`, `history.rs`, `chat_*.rs` | Chats, history, search, pins, export and chat writes. |
+| `crates/brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
+| `crates/brain/data/catalog.json` | The shipped model catalogue: pinned files (link at an exact commit, bytes, sha256), fit and licence. Split models use `gguf-part-N` with `saveAs`, so a shared table (n-gram, Engram) is saved under each build's own shard name. GSQ-RCO entries: [docs/handoffs/gsq-rco-models.md](docs/handoffs/gsq-rco-models.md). |
 | `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
-| `brain/src/voice*.rs`, `runner.rs`, `engine/ears.rs` | Speech in and out: whisper.cpp, Piper, Kokoro, Chatterbox, Bob's own ears, Ollama, xAI (opt-in). See brain/src/MAP.md, Voice. |
-| `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
-| `brain/src/bots/`, `email_send.rs`, `wake_task.rs` | The Telegram and Discord bots (off by default), the email account's test email, and the Windows task that runs schedules while the app is closed. |
-| `brain/src/rent.rs`, `rental_run.rs` | Rented GPUs: settings and limits; jobs, machines and stopping them (review area: spends money). |
-| `brain/src/chat_heads.rs`, `agent/anthropic.rs`, `agent/responses.rs` | Company chat heads: keys, limits, prices, requests (review area: spends money, sends chats out). |
-| `brain/src/safety.rs`, `safety_routes.rs`, `vault.rs`, `secret_box.rs`, `crypto.rs`, `agent/quarantine.rs` | Lock, Lock my chats and memory (the scrambled files), quarantine, sealed secrets. Handoff: [docs/handoffs/rust-safety.md](docs/handoffs/rust-safety.md). |
-| `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `brain/src/agent/making.rs`. |
-| `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
-| `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
+| `brain/src/voice*.rs`, `runner.rs`, `engine/ears.rs` | Speech in and out: whisper.cpp, Piper, Kokoro, Chatterbox, Bob's own ears, Ollama, xAI (opt-in). See crates/brain/src/MAP.md, Voice. |
+| `crates/brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
+| `crates/brain/src/bots/`, `email_send.rs`, `wake_task.rs` | The Telegram and Discord bots (off by default), the email account's test email, and the Windows task that runs schedules while the app is closed. |
+| `crates/brain/src/rent.rs`, `rental_run.rs` | Rented GPUs: settings and limits; jobs, machines and stopping them (review area: spends money). |
+| `crates/brain/src/chat_heads.rs`, `agent/anthropic.rs`, `agent/responses.rs` | Company chat heads: keys, limits, prices, requests (review area: spends money, sends chats out). |
+| `crates/brain/src/safety.rs`, `safety_routes.rs`, `vault.rs`, `secret_box.rs`, `crypto.rs`, `agent/quarantine.rs` | Lock, Lock my chats and memory (the scrambled files), quarantine, sealed secrets. Handoff: [docs/handoffs/rust-safety.md](docs/handoffs/rust-safety.md). |
+| `brain/src/painter*.rs` | The picture engine's command lines and runs (sd-server through its API, sd-cli as the fallback). The chat's make_* tools are in `crates/brain/src/agent/making.rs`. |
+| `crates/brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
+| `crates/brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
 
 ## Other folders
 
 | Path | What it is |
 |---|---|
-| `brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
-| `cloud/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
-| `model-lab/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
-| `tools/job-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
+| `crates/brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
+| `ops/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
+| `forge/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
+| `ops/job-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
 
 ## Repository
 
 | Path | What it is |
 |---|---|
 | `AGENTS.md` | The rules for everyone (CLAUDE.md and GEMINI.md point here). |
-| `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
+| `docs/ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
-| `brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `core/src/routes.rs` (`lock_door`, `unlock`), `talk/src/lock.rs`, `ui/src/people.rs`, `ui/src/lock_reset.rs`, `app/src/door.rs`, `quick/src/main.rs`, `term/src/main.rs`, `term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
+| `crates/brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `crates/core/src/routes.rs` (`lock_door`, `unlock`), `crates/talk/src/lock.rs`, `crates/ui/src/people.rs`, `crates/ui/src/lock_reset.rs`, `crates/app/src/door.rs`, `crates/quick/src/main.rs`, `crates/term/src/main.rs`, `crates/term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
-| `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |
+| `docs/RELEASES.md`, `docs/releases/` | The release runbook and release notes. |
 | `.github/workflows/build.yml`, `kit.yml` | Build and test on Windows, Mac and Linux for ready pull requests; the kit build. |

@@ -1,11 +1,11 @@
 # Handoff: Max and Effort workflows in the Rust brain (slice 2)
 
 Slice 2 of /mnt/project-files/rust-only/slices.md (the Rust-brain-only push, Dec 21). Five refusals in
-`brain/src/agent/flow.rs` (from line 2000 to the end) that stopped a High or Max turn are ported from Bob 4ac3ae6.
+`crates/brain/src/agent/flow.rs` (from line 2000 to the end) that stopped a High or Max turn are ported from Bob 4ac3ae6.
 
 ## Code map
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): rows "Specialist hats" and "Effort on one brain", and the Max
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): rows "Specialist hats" and "Effort on one brain", and the Max
   steps under "The steps of a turn, by Effort".
 - flow.rs: `run_hat` (painter hat, the phased switch), `phased_work`, `phase_gate`, `moot` (gates first in its rounds),
   `moot_minutes_of` (`MootRound::Gate`), `solo_finish`, `solo_high`, `solo_max`, `solo_minutes` (`Round::NoPlan`,

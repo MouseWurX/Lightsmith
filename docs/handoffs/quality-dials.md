@@ -13,9 +13,9 @@ scope here: read it through raw.githubusercontent.com on the PR's head branch.
 Built to the spec's build step 1 plus the switches, tested with fake engine programs. Not yet checked in the app, and
 nothing has run on a real model or card.
 
-- **Screen**: Lab, Measure, Quality dials (`pages/lab/src/tools/dials.rs`).
+- **Screen**: Lab, Measure, Quality dials (`crates/pages/lab/src/tools/dials.rs`).
 - **Routes** (group `lab-dials`, off by default like every new route group): POST /api/lab/dials, /estimate, /name,
-  /clear, /fill, /drift, /jobs, /sweep/plan, /sweep, /save (`brain/src/lab_dials.rs`, `brain/src/lab_dials_run.rs`).
+  /clear, /fill, /drift, /jobs, /sweep/plan, /sweep, /save (`crates/brain/src/lab_dials.rs`, `crates/brain/src/lab_dials_run.rs`).
 
 ### How it works
 
@@ -36,12 +36,12 @@ nothing has run on a real model or card.
   `--chunks`. Keeps mean KLD ±, median, same top. The base file and the bar file (nearest whole stock file at or above
   the size) are measured once each; the verdict is closer / same / further with margin max(2 x combined ±, 10% of the
   bar). A new drift stops one still running; the screen starts one about a second after the dials stop.
-- **Quick jobs** (`dials-jobs`): the 12 ids in `quick-check.json` (built-in copy in `brain/specs/`, a copy in
+- **Quick jobs** (`dials-jobs`): the 12 ids in `quick-check.json` (built-in copy in `crates/brain/specs/`, a copy in
   `<lab>/specs/` wins), found by `id` in the held-out file. Runs on the bar file once, then the setting. Result in the
   JOBS-FORMAT shape; verdict drop / fault / ok; result finalist / drop / not measured.
 - **Cut experts**: with `LAMPLIGHT_EXPERT_SKIP` in the engine's --help, the keep file goes to every program (exact).
   Before that, the drift is the uncut file, and the cut's cost comes from the server path (SCORING.md section 2) via
-  the `cut-drift` recipe (`brain/specs/cut-drift.json`, ready:false). The jobs get the cut through Brain Engine's live
+  the `cut-drift` recipe (`crates/brain/specs/cut-drift.json`, ready:false). The jobs get the cut through Brain Engine's live
   mask (0001).
 - **Word-pair rows** (A11/A11b): with LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT in --help, the parent runs once with
   LLAMA_TABLE_COUNT; rows ranked by reads (`ref/table-rank.u32`); `LLAMA_TABLE_KEEP_TOP=P` per setting. A
@@ -72,5 +72,5 @@ Unproven in our lab, as we have yet to test: everything on a real model, the tim
 
 ## Code map
 
-brain/src/MAP.md (`lab_dials.rs`, `lab_dials_run.rs`, `lab_quality.rs`), brain/tests/MAP.md (`lab_run.rs`),
-pages/lab/MAP.md (Quality dials), brain/PORT.md (lab-dials row), brain/specs/ (quick-check, dials-cache, cut-drift).
+crates/brain/src/MAP.md (`lab_dials.rs`, `lab_dials_run.rs`, `lab_quality.rs`), crates/brain/tests/MAP.md (`lab_run.rs`),
+crates/pages/lab/MAP.md (Quality dials), crates/brain/PORT.md (lab-dials row), crates/brain/specs/ (quick-check, dials-cache, cut-drift).

@@ -34,8 +34,8 @@ Not yet checked in the app. The kit still runs Bob's Node brain for chat until t
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): house.rs (`persona_pairs`, `line_patterns`, `PROMPT`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): house.rs (`persona_pairs`, `line_patterns`, `PROMPT`,
   `TOOLS`), prompt.rs `system_prompt`, flow.rs openings and minutes, hats.rs `reviewer_name`, guards.rs, live.rs.
-- [ui/src/MAP.md](../../ui/src/MAP.md): `ui/settings-catalog.json` (`internal`).
-- [pages/settings/MAP.md](../../pages/settings/MAP.md): forms.json, routes.json.
-- pages/chat/src/lib.rs (`plain`), talk/src/net.rs and chat.rs (connection messages).
+- [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md): `crates/ui/settings-catalog.json` (`internal`).
+- [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md): forms.json, routes.json.
+- crates/pages/chat/src/lib.rs (`plain`), crates/talk/src/net.rs and chat.rs (connection messages).

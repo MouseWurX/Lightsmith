@@ -7,7 +7,7 @@ page follow in a second PR. The rest of this file is the scope that pick was mad
 
 ## Where it stands
 
-- 7 Dec 2026: **built** (brain side). `brain/src/file_index/` holds the index, fuzzy search, folder walk, saved copy,
+- 7 Dec 2026: **built** (brain side). `crates/brain/src/file_index/` holds the index, fuzzy search, folder walk, saved copy,
   background thread, `GET /api/core/find-files` and the `find_files` tool. Off by default: Settings, Tools, "Instant
   file search" (config.json `fileSearch`, plus `fileSearchFolders` and `fileSearchSkip`). Help topic `#file-search`.
 - Tested: the verify command (build and test the workspace) on Linux; 21 new tests on made-up file trees. On a
@@ -17,15 +17,15 @@ page follow in a second PR. The rest of this file is the scope that pick was mad
   and the index's memory on a real disk.
 - 8 Dec 2026: **on by default** (owner's rule of 8 Dec: features are on once they work, and tests run with them on).
   `file_index::is_on` reads an unset `fileSearch` as on; the settings row defaults to on. The Node prompt parity test
-  (`brain/tests/prompts.rs`, `without_find_files`) checks find_files sits right after list_folder, then takes it out.
+  (`crates/brain/tests/prompts.rs`, `without_find_files`) checks find_files sits right after list_folder, then takes it out.
 - 8 Dec 2026: **Ctrl+K and Files page results built** (second PR). Ctrl+K asks the route 150 ms after typing stops and
   shows 4 to 6 files under the pages and settings; Enter opens a file or folder. Files, "This computer" tab: search box,
   index status line, up to 100 matches, Open (viewing files and folders only; programs and scripts get Show in folder),
-  Show in folder, Copy path. Tests: `ui/src/find.rs` unit tests and `pages/files/tests/fake_brain.rs`
+  Show in folder, Copy path. Tests: `crates/ui/src/find.rs` unit tests and `crates/pages/files/tests/fake_brain.rs`
   `this_computer_finds_files_by_name_as_you_type` (a fake brain; writes screenshots with `LIGHTSMITH_SHOT_DIR`).
   **Not yet checked in the app.**
 - **Needs the front door on.** The route is answered by bob-core (the Rust brain's front door). While the app runs
-  Node's brain alone (`app/src/host.rs`, front door off), Ctrl+K shows no files and the Files tab says the index isn't
+  Node's brain alone (`crates/app/src/host.rs`, front door off), Ctrl+K shows no files and the Files tab says the index isn't
   answering. The parity thread's default-on change turns the front door on; nothing here works around that.
 - The tool reaches models only where the Rust chat loop runs (the `agent` group, a cut-over group). While Node runs
   chats, the route works but Node's model has no find_files (Bob is never changed).
@@ -41,11 +41,11 @@ page follow in a second PR. The rest of this file is the scope that pick was mad
 
 ## Code map
 
-[brain/src/file_index/MAP.md](../../brain/src/file_index/MAP.md) (every file and where it plugs in),
-[brain/src/MAP.md](../../brain/src/MAP.md) (section "Instant file search"),
-[brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (tools, step 2), [pages/settings/MAP.md](../../pages/settings/MAP.md)
-(routes.json), [ui/src/MAP.md](../../ui/src/MAP.md) (help.md, settings catalog, `find.rs` file results),
-[pages/files/MAP.md](../../pages/files/MAP.md) ("This computer" tab, `find_tick`, `open_found_path`).
+[crates/brain/src/file_index/MAP.md](../../crates/brain/src/file_index/MAP.md) (every file and where it plugs in),
+[crates/brain/src/MAP.md](../../crates/brain/src/MAP.md) (section "Instant file search"),
+[crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md) (tools, step 2), [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md)
+(routes.json), [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md) (help.md, settings catalog, `find.rs` file results),
+[crates/pages/files/MAP.md](../../crates/pages/files/MAP.md) ("This computer" tab, `find_tick`, `open_found_path`).
 
 ## What failed or was left out
 
@@ -69,18 +69,18 @@ Three users of one index:
 
 | Place | What is there now | What changes |
 |---|---|---|
-| `brain/src/agent/tools.rs`, `toolbox.json` (groups) | `list_folder` (one folder), `search_files` (text inside files, walks folders, capped at 60 hits) | Add `find_files` (own schema file) after list_folder when the setting is on. Read-only, so no approval card. Bob has no such tool, so it has no parity recording; it gets its own tests |
-| `brain/src/agent/file_tools.rs` | Runs the file tools | Runs `find_files` against the index |
-| `brain/src/agent/guards.rs` (`look_first`, `LOOKS`) | Tells the model to `list_folder` Documents, Desktop, Downloads before saying a file can't be found | Point it at `find_files` first when it is on |
-| `brain/src/` (new module, e.g. `file_index/`) | Nothing | The index, its backends and `GET /api/find-files?q=&limit=` |
-| `ui/src/find.rs`, `app/src/main.rs` (`find_items`) | Ranks a fixed list collected when the dialog opens (`Page::finds`); no network | Add a live source: as you type (short delay), ask the brain's route and show file rows below the fixed results. Opening a row: Open or Show in folder (the Files page's `Shell` already does both) |
-| `pages/files/src/` (`lib.rs`, `view.rs`, `model.rs`) | Made files and References from the brain | A search box that calls the same route; rows use the existing Open, Show in folder, Copy path |
-| `ui/help.md` | Help topics | A topic for the setting and what is indexed |
+| `crates/brain/src/agent/tools.rs`, `toolbox.json` (groups) | `list_folder` (one folder), `search_files` (text inside files, walks folders, capped at 60 hits) | Add `find_files` (own schema file) after list_folder when the setting is on. Read-only, so no approval card. Bob has no such tool, so it has no parity recording; it gets its own tests |
+| `crates/brain/src/agent/file_tools.rs` | Runs the file tools | Runs `find_files` against the index |
+| `crates/brain/src/agent/guards.rs` (`look_first`, `LOOKS`) | Tells the model to `list_folder` Documents, Desktop, Downloads before saying a file can't be found | Point it at `find_files` first when it is on |
+| `crates/brain/src/` (new module, e.g. `file_index/`) | Nothing | The index, its backends and `GET /api/find-files?q=&limit=` |
+| `crates/ui/src/find.rs`, `crates/app/src/main.rs` (`find_items`) | Ranks a fixed list collected when the dialog opens (`Page::finds`); no network | Add a live source: as you type (short delay), ask the brain's route and show file rows below the fixed results. Opening a row: Open or Show in folder (the Files page's `Shell` already does both) |
+| `crates/pages/files/src/` (`lib.rs`, `view.rs`, `model.rs`) | Made files and References from the brain | A search box that calls the same route; rows use the existing Open, Show in folder, Copy path |
+| `crates/ui/help.md` | Help topics | A topic for the setting and what is indexed |
 
-Code map files for this work: [brain/src/MAP.md](../../brain/src/MAP.md),
-[brain/src/agent/MAP.md](../../brain/src/agent/MAP.md), [ui/src/MAP.md](../../ui/src/MAP.md),
-[app/MAP.md](../../app/MAP.md), [pages/files/MAP.md](../../pages/files/MAP.md). The build PR adds the new module to
-`brain/src/MAP.md` and the new route to `pages/files/MAP.md`.
+Code map files for this work: [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md),
+[crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md), [crates/ui/src/MAP.md](../../crates/ui/src/MAP.md),
+[crates/app/MAP.md](../../crates/app/MAP.md), [crates/pages/files/MAP.md](../../crates/pages/files/MAP.md). The build PR adds the new module to
+`crates/brain/src/MAP.md` and the new route to `crates/pages/files/MAP.md`.
 
 ## The two ways to get the names
 

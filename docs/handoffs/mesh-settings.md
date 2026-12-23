@@ -7,14 +7,14 @@ existing settings load unchanged.
 
 Slice 15 of the Rust-brain-only plan: Mesh, sharing and lending. Lowest priority, so the parts the app uses come
 first. Lightsmith's window calls only GET and POST /api/share-brains (Settings, Devices: every `share.*` row in
-`pages/settings/routes.json`). Those are ported, with the reads that need no other device.
+`crates/pages/settings/routes.json`). Those are ported, with the reads that need no other device.
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `mesh.rs` (section "Mesh settings").
-- `brain/src/lib.rs` `ROUTES`: group `mesh`.
-- [brain/PORT.md](../../brain/PORT.md): rows "mesh" and "bob-net: writes".
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): `parity.rs`, home `tests/homes/mesh`, answers
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `mesh.rs` (section "Mesh settings").
+- `crates/brain/src/lib.rs` `ROUTES`: group `mesh`.
+- [crates/brain/PORT.md](../../crates/brain/PORT.md): rows "mesh" and "bob-net: writes".
+- [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): `parity.rs`, home `tests/homes/mesh`, answers
   `tests/golden/mesh.json`.
 
 ## Where it stands
@@ -39,7 +39,7 @@ Keys: passcodes stay locked as they are in config.json. A new one is locked with
 that won't open refuses the write. Deliberate difference from Node: Node opens every secret and locks them again, and
 with a stuck box writes the ones it couldn't open as empty, losing them. Rust keeps them.
 
-Not in the app yet: group `mesh` is a cut-over group, not in `app/src/host.rs` `RUST_GROUPS`. The switch-over
+Not in the app yet: group `mesh` is a cut-over group, not in `crates/app/src/host.rs` `RUST_GROUPS`. The switch-over
 (slice 17) turns it on with the rest.
 
 Not checked in the app: no person has used Settings, Devices on the Rust brain yet.
@@ -48,8 +48,8 @@ Not checked in the app: no person has used Settings, Devices on the Rust brain y
 
 Screens: done in the follow-up PR. Settings shows the section as Mesh, with "P2P Local Mesh: your phone and your
 other computers running Lightsmith, linked over Tailscale or your home network." under its title; the rows that
-name the network read Mesh access, Mesh devices, Mesh mode and Introduce Mesh devices (ui/src/screens.rs
-`section_description`, ui/settings-catalog.json). Section id and setting keys stay `devices` and `share.*`.
+name the network read Mesh access, Mesh devices, Mesh mode and Introduce Mesh devices (crates/ui/src/screens.rs
+`section_description`, crates/ui/settings-catalog.json). Section id and setting keys stay `devices` and `share.*`.
 
 Since then: pairing and hellos ([mesh-pair-lend.md](mesh-pair-lend.md)), sharing a card, whole tasks, Check links and
 the Wi-Fi band ([mesh-cards-jobs.md](mesh-cards-jobs.md)), files and models (mesh-files.md). Still to port: carry

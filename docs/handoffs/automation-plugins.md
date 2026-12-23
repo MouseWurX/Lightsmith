@@ -5,14 +5,14 @@ MouseWurX/Lightsmith-plugins. Updated 6 December 2026.
 
 ## Code map locations
 
-- [pages/plugins/src/views/automations/MAP.md](../../pages/plugins/src/views/automations/MAP.md): the view, its state,
+- [crates/pages/plugins/src/views/automations/MAP.md](../../crates/pages/plugins/src/views/automations/MAP.md): the view, its state,
   the five plugins and their routines, and the tests.
-- `pages/plugins/src/views/mod.rs`: `automations` in `KNOWN` and `make`.
-- `pages/plugins/src/bin/make-catalog.rs` `ORDER`, `pages/plugins/catalog/catalog.json`, and the shipped-catalog test
-  in `pages/plugins/src/tests.rs`.
-- `brain/tests/automation_plugins.rs`: the routines checked against the brain.
-- `ui/line-icons.js`: the `mail` icon.
-- `pages/plugins/MAP.md`: the `src/views/automations/` row.
+- `crates/pages/plugins/src/views/mod.rs`: `automations` in `KNOWN` and `make`.
+- `crates/pages/plugins/src/bin/make-catalog.rs` `ORDER`, `crates/pages/plugins/catalog/catalog.json`, and the shipped-catalog test
+  in `crates/pages/plugins/src/tests.rs`.
+- `crates/brain/tests/automation_plugins.rs`: the routines checked against the brain.
+- `crates/ui/line-icons.js`: the `mail` icon.
+- `crates/pages/plugins/MAP.md`: the `src/views/automations/` row.
 
 ## Where it stands
 
@@ -41,7 +41,7 @@ MouseWurX/Lightsmith-plugins. Updated 6 December 2026.
    and copy it to the plugins repo.
 2. A person installs each plugin in the running app against Bob's brain in the kit, adds a routine, approves it in
    Routines and lets it run once (Test in the editor first).
-3. Running needs Bob's tool runner, which the Rust brain doesn't have yet (brain/PORT.md "routines").
+3. Running needs Bob's tool runner, which the Rust brain doesn't have yet (crates/brain/PORT.md "routines").
 
 ## What failed or was left out
 

@@ -9,14 +9,14 @@ Models'; Lightsmith builds the tooling.
 
 | Piece | Code | Map |
 |---|---|---|
-| 1. Training: frozen FP8 backbone, sparse row updates, table in CPU RAM (or on disk) | `model-lab/forge/pod/table_train.py` | [model-lab/MAP.md](../../model-lab/MAP.md) |
+| 1. Training: frozen FP8 backbone, sparse row updates, table in CPU RAM (or on disk) | `model-lab/forge/pod/table_train.py` | [model-lab/MAP.md](../../forge/MAP.md) |
 | 2. Trace import, tool-name map, teacher data switch (D4 a warning) | `model-lab/forge/pod/table_lessons.py`, `table-tools.json` | same |
 | 3. One tensor into an existing GGUF, the rest byte for byte | `model-lab/forge/pod/gguf_swap.py` | same |
-| 4. Held-out jobs, stock against trained, bad-tool-call rate | `brain/src/lab_table.rs` `compare`, POST /api/lab/wordtable/compare | [brain/src/MAP.md](../../brain/src/MAP.md) |
-| Lab job "Train word table" (Make a brain card, run kind `wordtable`) | `brain/src/lab_table.rs`, `pages/lab/src/tools/build/wordtable.rs` | brain and [pages/lab/MAP.md](../../pages/lab/MAP.md) |
-| Recipe | `brain/specs/word-table-train.json` (Models' file, `ready: true`, program `table_train.py`) | [docs/lab-recipes.md](../lab-recipes.md) |
+| 4. Held-out jobs, stock against trained, bad-tool-call rate | `crates/brain/src/lab_table.rs` `compare`, POST /api/lab/wordtable/compare | [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md) |
+| Lab job "Train word table" (Make a brain card, run kind `wordtable`) | `crates/brain/src/lab_table.rs`, `crates/pages/lab/src/tools/build/wordtable.rs` | brain and [crates/pages/lab/MAP.md](../../crates/pages/lab/MAP.md) |
+| Recipe | `crates/brain/specs/word-table-train.json` (Models' file, `ready: true`, program `table_train.py`) | [docs/lab-recipes.md](../lab-recipes.md) |
 | Model 1b on this machine: Latin mask, freed rows, ple2 slots, dumps, fit, gate sweep | `model-lab/forge/pod/table_1b.py`, `ple2_fit.py`, `gguf_add.py`, `selftest_table_1b.py` | model-lab |
-| Model 1b recipe | `brain/specs/word-table-1b.json` (Models' file from Bob PR 490; our copy: program `table_1b.py`, `ready`, `card: true`) | brain |
+| Model 1b recipe | `crates/brain/specs/word-table-1b.json` (Models' file from Bob PR 490; our copy: program `table_1b.py`, `ready`, `card: true`) | brain |
 | Forge plan for the rented card | `model-lab/forge/pod/run.sh` (`plan.table_train` block), `forge.mjs`, `plans/word-table-1.json` | model-lab |
 
 A built-in recipe's program is now looked up in the Lab's `specs/` folder first, then in the Forge's `forge/pod/`

@@ -20,20 +20,20 @@ Done and tested (build and tests pass on Linux), not yet checked in the app:
 Times show as "3 hours ago", so the panels need no time zone.
 
 These routes are answered by Bob's Node brain in the kit until the cut-over; the Rust brain has `GET /api/backup` only
-(brain/PORT.md, step 4, "app: backup", "safety: more", "helpers: more").
+(crates/brain/PORT.md, step 4, "app: backup", "safety: more", "helpers: more").
 
 ## Code map locations
 
-- `ui/src/panels.rs`: the three panels (state, what each button sends, how answers read). Map: `ui/src/MAP.md`.
-- `pages/settings/src/lib.rs`: `Panel`, `Wiring::action` (opens them), `panel_drain`, `on_panel`, `Call::Panel`.
-  Map: `pages/settings/MAP.md`.
-- `pages/settings/src/tests.rs`: `backup_health_and_phone_open_their_own_panels`; panel logic tests in `ui/src/panels.rs`.
-- `ui/src/bin/lightsmith-shot.rs`: `panel-backup.png`, `panel-health.png`, `panel-phone.png`.
+- `crates/ui/src/panels.rs`: the three panels (state, what each button sends, how answers read). Map: `crates/ui/src/MAP.md`.
+- `crates/pages/settings/src/lib.rs`: `Panel`, `Wiring::action` (opens them), `panel_drain`, `on_panel`, `Call::Panel`.
+  Map: `crates/pages/settings/MAP.md`.
+- `crates/pages/settings/src/tests.rs`: `backup_health_and_phone_open_their_own_panels`; panel logic tests in `crates/ui/src/panels.rs`.
+- `crates/ui/src/bin/lightsmith-shot.rs`: `panel-backup.png`, `panel-health.png`, `panel-phone.png`.
 
 ## Next
 
 - **Custom themes** (`style.custom`): not built. Lightsmith's window has only its own light and dark themes (picked at
-  launch, `app/src/main.rs`) and does not apply `style.theme` or `style.custom`, so a custom theme editor would save
+  launch, `crates/app/src/main.rs`) and does not apply `style.theme` or `style.custom`, so a custom theme editor would save
   themes nothing uses. It needs a theme system in the Appearance work first; then a form (name plus colour pickers for
   the `Theme` tokens) fits `forms.json` with a new `color` field kind.
 - In the app: open each panel against a running brain; make a backup, restore it to a second profile, run a health fix,

@@ -5,9 +5,9 @@ Set it up cards with one of those.
 
 ## Places in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Downloads and setup".
-- [pages/models/MAP.md](../../pages/models/MAP.md): the Programs tab, Find on my drives.
-- `brain/PORT.md`, the downloads notes.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Downloads and setup".
+- [crates/pages/models/MAP.md](../../crates/pages/models/MAP.md): the Programs tab, Find on my drives.
+- `crates/brain/PORT.md`, the downloads notes.
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ Set it up cards with one of those.
   Nothing is copied, moved or deleted. It runs once by itself after the first start, then on a button.
 - At start: waiting downloads carry on (when "Resume downloads at startup" is on), the folders are scanned, and the
   model list is checked once a day.
-- 20 catalogue entries Bob gained after the recorded answers were added to `brain/data/catalog.json`. `parity.rs`
+- 20 catalogue entries Bob gained after the recorded answers were added to `crates/brain/data/catalog.json`. `parity.rs`
   leaves them out of the comparison (`NEWER_THAN_RECORDED`).
 - An entry with `notYet` is listed with its reason and can't be downloaded.
 - Models page: a Programs tab (install, get newest, finish an update, go back, remove), Find on my drives and Rescan

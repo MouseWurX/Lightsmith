@@ -9,8 +9,8 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
   limit, cost line and estimate, ledger rows) and the Settings panel **Serverless cloud GPUs** (Models section:
   turn on with the privacy card, key found or missing, this month's spend, endpoints with price, Wake, Status, Use
   in chat, Remove, Add an endpoint).
-- **Tests:** `brain/src/serverless.rs` (8: address, health answers, wake through starting and loading, refusals,
-  the limit, no key in words, prices, the month's limit, ledger rows) and `ui/src/panels.rs` (3: add only a
+- **Tests:** `crates/brain/src/serverless.rs` (8: address, health answers, wake through starting and loading, refusals,
+  the limit, no key in words, prices, the month's limit, ledger rows) and `crates/ui/src/panels.rs` (3: add only a
   complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
 - **Make a new endpoint (third part):** POST /api/serverless/create makes it on RunPod (API v2) only on the press,
   with the cost shown first; 5 more tests. Worker start.sh has an optional grow-load path (Lamplight PR 69).
@@ -23,7 +23,7 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 - **Chat on an endpoint (done):** `serverless:<id>` brain ids in `agent/live.rs` (`cloud_remote`, the request
   call site): wake on the turn's first request with a starting line, then `remote::chat` with `Style::Lamplight`,
   each request's time in the ledger. "Use in chat" is POST /api/serverless/use. 1 more test.
-- **Worker (second PR):** `cloud/runpod-worker/` (owner's pick: this repository). Image with a Lamplight release,
+- **Worker (second PR):** `ops/runpod-worker/` (owner's pick: this repository). Image with a Lamplight release,
   the health answerer (`lightsmith-runpod-health`, 4 tests), and `start.sh`. Image build not tested (no Docker
   daemon in the cloud session). Needs the Lamplight Linux CUDA release archive name (ask A8).
 - **Not yet checked in the app.** No endpoint exists; nothing has been rented.
@@ -75,12 +75,12 @@ Unproven in our lab, as we have yet to test: Lamplight's 204 as RunPod reads it.
 
 ## Code map locations
 
-- `brain/src/MAP.md`: section "Serverless cloud GPUs".
-- `ui/src/MAP.md`: row "Back up or restore, Health page, Pair a phone, Serverless cloud GPUs".
-- `pages/settings/MAP.md`: row "The backup, health, phone and serverless panels".
-- `cloud/runpod-worker/MAP.md`: the worker.
-- `brain/src/agent/MAP.md`: Which brain row (serverless ids go through `cloud_remote`).
-- Code: `brain/src/serverless.rs`; `brain/src/agent/live.rs` (`cloud_remote`, the request call site); `brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
-  `brain/src/lib.rs` (routes, group `serverless`); `ui/src/panels.rs` (`Serverless`); `pages/settings/src/lib.rs`
-  (`Panel::Serverless`, `action.serverless`, privacy header on panel calls); `ui/settings-catalog.json` and
-  `pages/settings/routes.json` (`action.serverless`); `ui/src/bin/lightsmith-shot.rs` (`panel-serverless.png`).
+- `crates/brain/src/MAP.md`: section "Serverless cloud GPUs".
+- `crates/ui/src/MAP.md`: row "Back up or restore, Health page, Pair a phone, Serverless cloud GPUs".
+- `crates/pages/settings/MAP.md`: row "The backup, health, phone and serverless panels".
+- `ops/runpod-worker/MAP.md`: the worker.
+- `crates/brain/src/agent/MAP.md`: Which brain row (serverless ids go through `cloud_remote`).
+- Code: `crates/brain/src/serverless.rs`; `crates/brain/src/agent/live.rs` (`cloud_remote`, the request call site); `crates/brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
+  `crates/brain/src/lib.rs` (routes, group `serverless`); `crates/ui/src/panels.rs` (`Serverless`); `crates/pages/settings/src/lib.rs`
+  (`Panel::Serverless`, `action.serverless`, privacy header on panel calls); `crates/ui/settings-catalog.json` and
+  `crates/pages/settings/routes.json` (`action.serverless`); `crates/ui/src/bin/lightsmith-shot.rs` (`panel-serverless.png`).

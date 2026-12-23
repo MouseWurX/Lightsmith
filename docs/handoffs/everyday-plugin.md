@@ -5,12 +5,12 @@ MouseWurX/Lightsmith-plugins #2 (the catalog copy).
 
 ## Code map locations
 
-- `pages/plugins/MAP.md`, rows `src/views/everyday.rs` and `everyday_state.rs`, and section "Everyday": the view, its state and the calls it makes.
-- `pages/plugins/MAP.md`, section "Catalog" and the `make-catalog` row: the catalog (`catalog/everyday/`, `catalog.json`,
+- `crates/pages/plugins/MAP.md`, rows `src/views/everyday.rs` and `everyday_state.rs`, and section "Everyday": the view, its state and the calls it makes.
+- `crates/pages/plugins/MAP.md`, section "Catalog" and the `make-catalog` row: the catalog (`catalog/everyday/`, `catalog.json`,
   `src/bin/make-catalog.rs`) and the shipped-catalog test.
-- `brain/src/everyday.rs` and brain/PORT.md rows "everyday", "everyday-live", "everyday: more": the brain routes
+- `crates/brain/src/everyday.rs` and crates/brain/PORT.md rows "everyday", "everyday-live", "everyday: more": the brain routes
   the page reads.
-- `ui/line-icons.js`: the `calendar` icon.
+- `crates/ui/line-icons.js`: the `calendar` icon.
 
 ## Where it stands (6 Dec 2026)
 
@@ -31,9 +31,9 @@ MouseWurX/Lightsmith-plugins #2 (the catalog copy).
    file) is merged; the parity thread was asked.
 3. Later: the today card once a day in Chat, and a focus button beside Effort, as Bob had (both need hooks into the
    Chat page that plugins don't have yet).
-4. Done: `pages/plugins/catalog/` and the plugins repository are back in step (Lightsmith #51).
+4. Done: `crates/pages/plugins/catalog/` and the plugins repository are back in step (Lightsmith #51).
 
 ## What failed or was left
 
 - Nothing failing. The write routes (focus start and stop, delete a line, digest now) are answered by Bob's brain in
-  the kit until the Rust brain ports them (brain/PORT.md, "everyday: more").
+  the kit until the Rust brain ports them (crates/brain/PORT.md, "everyday: more").

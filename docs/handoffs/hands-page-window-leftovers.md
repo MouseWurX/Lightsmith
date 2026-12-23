@@ -6,12 +6,12 @@ slice owned (rust-only/window-calls-missing.md, Dec 21). Branch `claude/project-
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `hands_routes.rs`, `window_routes.rs`, `more_tools.rs`; hands.rs `view`
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `hands_routes.rs`, `window_routes.rs`, `more_tools.rs`; hands.rs `view`
   (the `running` list and each connected app's `running` are real now).
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs `running_now`, `stop_run`; mcp_hand.rs
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): hands_run.rs `running_now`, `stop_run`; mcp_hand.rs
   `check_server`; files_hand.rs `undo_job`.
-- [brain/tests/MAP.md](../../brain/tests/MAP.md): the `hands-clicks` parity home.
-- Route table: brain/src/lib.rs `ROUTES` (groups `hands`, `settings`, `settings-writes`, `models`).
+- [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): the `hands-clicks` parity home.
+- Route table: crates/brain/src/lib.rs `ROUTES` (groups `hands`, `settings`, `settings-writes`, `models`).
 
 ## Where it stands
 
@@ -42,10 +42,10 @@ against Bob 4ac3ae6, answers and the files each call writes match):
 
 Not ported, on purpose:
 
-- GET /api/themes and POST /api/keys: neither is in Bob, and the shipped Settings catalogue (pages/settings/routes.json)
+- GET /api/themes and POST /api/keys: neither is in Bob, and the shipped Settings catalogue (crates/pages/settings/routes.json)
   calls neither; they appear only in a unit-test fixture in pages/settings/src/routes.rs. Nothing to answer.
 
-Deliberate differences from Bob (parity `ignore` in brain/tests/cases.json says why):
+Deliberate differences from Bob (parity `ignore` in crates/brain/tests/cases.json says why):
 
 - Notes and switch labels name Lightsmith, not Bob ("Let Lightsmith use a calculator").
 - Refusals from another device say "this computer", not Bob's "replicant matrix".

@@ -4,8 +4,8 @@ Branch `claude/project-thread-xrv25a`. Updated 6 December 2026.
 
 ## Where it stands
 
-- Tools page (Bob's Hands section) and Routines page (Bob's Routines editor) are built in `pages/tools` and added
-  to the rail's footer group in `app/src/main.rs`.
+- Tools page (Bob's Hands section) and Routines page (Bob's Routines editor) are built in `crates/pages/tools` and added
+  to the rail's footer group in `crates/app/src/main.rs`.
 - Routines has a blueprint-style editor: boxes with typed pins, white "then" wires and coloured value wires, drag to
   wire, drop a "then" wire on the grid to add a step there, pan, zoom, undo and redo, keyboard shortcuts.
 - Import takes an n8n workflow or a saved routine and shows the brain's report (needs fixing, works differently, left
@@ -15,10 +15,10 @@ Branch `claude/project-thread-xrv25a`. Updated 6 December 2026.
 
 ## Code map locations
 
-- [pages/tools/MAP.md](../../pages/tools/MAP.md): every part of both pages and the routes each one calls.
-- `app/src/main.rs` `pages()`: the two lines that add the pages.
-- Brain side these pages call: `brain/src/hands.rs` (GET /api/hands), `brain/src/routines.rs` (GET and POST
-  /api/routines), and `brain/PORT.md` rows "hands", "hands: schedules", "hands: writes", "routines".
+- [crates/pages/tools/MAP.md](../../crates/pages/tools/MAP.md): every part of both pages and the routes each one calls.
+- `crates/app/src/main.rs` `pages()`: the two lines that add the pages.
+- Brain side these pages call: `crates/brain/src/hands.rs` (GET /api/hands), `crates/brain/src/routines.rs` (GET and POST
+  /api/routines), and `crates/brain/PORT.md` rows "hands", "hands: schedules", "hands: writes", "routines".
 
 ## Next steps
 

@@ -5,10 +5,10 @@ heretic or uncensored versions of each.
 
 ## Code map locations
 
-- `brain/data/catalog.json`: the 14 new entries (ids below), appended at the end of `models`.
-- `brain/src/catalog.rs`, `brain/src/config.rs` (`save_name_of`): how `saveAs` and `gguf-part-N` files are read.
-- `brain/src/model_safety.rs`: blocked uploaders and the template check that runs before the engine loads a file.
-- `brain/src/engine/args.rs`: the only Lamplight launcher; it passes the first shard and llama.cpp opens the rest by
+- `crates/brain/data/catalog.json`: the 14 new entries (ids below), appended at the end of `models`.
+- `crates/brain/src/catalog.rs`, `crates/brain/src/config.rs` (`save_name_of`): how `saveAs` and `gguf-part-N` files are read.
+- `crates/brain/src/model_safety.rs`: blocked uploaders and the template check that runs before the engine loads a file.
+- `crates/brain/src/engine/args.rs`: the only Lamplight launcher; it passes the first shard and llama.cpp opens the rest by
   name from the same folder.
 
 ## What was added
@@ -43,7 +43,7 @@ Abiray's DeepSeek files have the same names as ISTA's, so they are saved under `
 Left out: vision projectors (text only for now), the DSpark draft for Inkling, Strata (a third-party engine the cards
 recommend; Lamplight only), and `alesha-pro` uploads (they use a control vector at load time, not changed weights).
 
-Every new entry carries `"lightsmith": true`. `brain/tests/parity.rs` leaves those ids out of Rust's answers before comparing with Bob's recorded ones, since Bob's catalogue never had them.
+Every new entry carries `"lightsmith": true`. `crates/brain/tests/parity.rs` leaves those ids out of Rust's answers before comparing with Bob's recorded ones, since Bob's catalogue never had them.
 
 ## Safety
 

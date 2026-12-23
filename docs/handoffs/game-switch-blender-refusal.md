@@ -5,10 +5,10 @@ Reference: Bob main `8fb590e`, read only.
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `refusal.rs`, `place.rs` (context sizes), `data/blender/`, `data/pdf-glyphs.json`.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `game_switch.rs`, `blender.rs`, `pdf_glyphs.rs`.
-- [pages/models/MAP.md](../../pages/models/MAP.md): `refusal.rs`. Tools page "3D in Blender"; Files page Smooth blend and Mesh filters; Settings `brainCtx` form (FORMS.md, `rowFrom`).
-- `core/src/quick_check.rs`: the install check.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `refusal.rs`, `place.rs` (context sizes), `data/blender/`, `data/pdf-glyphs.json`.
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `game_switch.rs`, `blender.rs`, `pdf_glyphs.rs`.
+- [crates/pages/models/MAP.md](../../crates/pages/models/MAP.md): `refusal.rs`. Tools page "3D in Blender"; Files page Smooth blend and Mesh filters; Settings `brainCtx` form (FORMS.md, `rowFrom`).
+- `crates/core/src/quick_check.rs`: the install check.
 
 ## Where it stands (22 December 2026)
 

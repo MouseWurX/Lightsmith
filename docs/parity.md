@@ -2,7 +2,7 @@
 
 Lightsmith beats Bob only when a Bob user finds every feature they used, done more cleanly. This file is the gap list
 for the **window** (what you see and press). The brain's side is tracked route by route in
-[brain/PORT.md](../brain/PORT.md); until the cut-over, Bob's brain in the kit answers every route below, so each gap
+[crates/brain/PORT.md](../crates/brain/PORT.md); until the cut-over, Bob's brain in the kit answers every route below, so each gap
 is window work against an API that already exists.
 
 Parity means Bob's features, not Bob's look or wording: every page follows the UI spec (second person, standard
@@ -16,7 +16,7 @@ Last checked: 6 December 2026, against Bob 1.5.256's menu (`app/public/index.htm
 | Bob menu entry | Lightsmith today | Gap |
 |---|---|---|
 | New chat, Chat | Chat page: chat list, pins, history, Effort, reasoning panel, approval cards, edit, redo, delete, Undo, attachments, dictation, read aloud | Small: see "Chat" below |
-| Tasks, Now running (right pane), Downloads | Activity page (`pages/activity`): tasks with filters, reorder, pause, resume, stop, retry, remove, clear; the model's state; downloads with progress, reorder, pause, resume, cancel, clear. Download settings stay in Settings, Models | Not yet checked in the app |
+| Tasks, Now running (right pane), Downloads | Activity page (`crates/pages/activity`): tasks with filters, reorder, pause, resume, stop, retry, remove, clear; the model's state; downloads with progress, reorder, pause, resume, cancel, clear. Download settings stay in Settings, Models | Not yet checked in the app |
 | Topics (projects, past chats, search) | Chat list only | **Projects page** |
 | Made by Bob, References | Nothing | **Files page** |
 | Lab | Lab page | Owner review area; not part of this list |

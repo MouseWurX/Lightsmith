@@ -6,14 +6,14 @@ used to stop the whole turn with "not ported yet".
 
 ## Code map locations
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "Reminders, memory and notes": reminders.rs, saving.rs
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "Reminders, memory and notes": reminders.rs, saving.rs
   `one_writer`, housekeeping.rs `drop_expired_memories`, hk_brain.rs.
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): run_tools.rs (`reminders`, `remember`, `forget`,
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): run_tools.rs (`reminders`, `remember`, `forget`,
   `list_folder`, `folder_order`, `list_rows`), notes.rs, recall.rs, live.rs (`notes_project`, the chat's project
   after a tool), prompt.rs `memory`, mod.rs `check_settings`.
 - [CODEMAP.md](../../CODEMAP.md) front door: core/src/relay.rs.
-- [app/MAP.md](../../app/MAP.md) `App::reminder`; [shell/MAP.md](../../shell/MAP.md) `reminder_words`;
-  [pages/chat/MAP.md](../../pages/chat/MAP.md) the reminder note.
+- [crates/app/MAP.md](../../crates/app/MAP.md) `App::reminder`; [crates/shell/MAP.md](../../crates/shell/MAP.md) `reminder_words`;
+  [crates/pages/chat/MAP.md](../../crates/pages/chat/MAP.md) the reminder note.
 
 ## Where it stands
 
@@ -24,7 +24,7 @@ Done, with tests:
   out as a `reminder` event, repeating ones move on. The window shows a modal (Dismiss, with a count of the others
   waiting) and brings itself to the front unless the reminder is quiet and not urgent; the chat gets a note. While
   the chat runs on Node and the Rust agent answers /api/events, bob-core passes Node's reminder events on
-  (core/src/relay.rs). Both timers take the same lock, so a reminder pops once.
+  (crates/core/src/relay.rs). Both timers take the same lock, so a reminder pops once.
 - remember: `forget` (Forget a memory): an exact line, a quoted phrase or most of its words; more than one match asks
   which; the line goes to forgotten-memories.md with the day. `keep` until a day (Expiring memories): the line
   carries `[until: day]`, recall and the memory in the system prompt leave it out after that day, and housekeeping

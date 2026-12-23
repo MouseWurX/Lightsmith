@@ -6,7 +6,7 @@ a model came from before it reached us, because we often start from community-ma
 
 ## What it does
 
-- **`brain/src/lab_provenance.rs`** (group `lab`). For every model a Lab run started from (the same parent the run
+- **`crates/brain/src/lab_provenance.rs`** (group `lab`). For every model a Lab run started from (the same parent the run
   lineage finds, now `lab_lineage::parent_path`):
   - **The model's own record, read locally.** A GGUF header's llama.cpp keys: `general.author`, `.organization`,
     `.quantized_by`, `.license` (`.name`, `.link`), the repo it was converted from (`general.source.huggingface.repository`,
@@ -29,7 +29,7 @@ a model came from before it reached us, because we often start from community-ma
   no paths leave it.
 - **Lab page, Steps and pipelines**: a "Model provenance" section under the Lesson ledger, one card per model (made
   by, quantized by, licence, converted from, base models, safety, Lab runs, Hugging Face ancestry, a repo box and the
-  look-up button), and a "Came from" row in Compare under "Parent model". Code: `pages/lab/src/tools/steps/provenance.rs`.
+  look-up button), and a "Came from" row in Compare under "Parent model". Code: `crates/pages/lab/src/tools/steps/provenance.rs`.
   Picture: project file `lab-lineage/lab-run-lineage-provenance.png`.
 
 ## Tested
@@ -49,5 +49,5 @@ a model came from before it reached us, because we often start from community-ma
 
 ## Code map
 
-`brain/src/MAP.md` (lab_provenance.rs, lab_lineage.rs rows), `brain/tests/MAP.md` (lab_provenance.rs),
-`pages/lab/MAP.md` (Steps and pipelines table).
+`crates/brain/src/MAP.md` (lab_provenance.rs, lab_lineage.rs rows), `crates/brain/tests/MAP.md` (lab_provenance.rs),
+`crates/pages/lab/MAP.md` (Steps and pipelines table).

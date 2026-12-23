@@ -8,9 +8,9 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
 
 ## Code map locations
 
-- `brain/src/lightwell.rs` (row in [brain/src/MAP.md](../../brain/src/MAP.md)): `relink`, `links_of`,
+- `crates/brain/src/lightwell.rs` (row in [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md)): `relink`, `links_of`,
   `link_counts`, `facts_for`, `follow`, `search`, `get_status`.
-- `brain/src/knowledge.rs` `tool_answer`: how the model's `lookup` tool shows the lines.
+- `crates/brain/src/knowledge.rs` `tool_answer`: how the model's `lookup` tool shows the lines.
 
 ## Where it stands
 

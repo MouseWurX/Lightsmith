@@ -6,9 +6,9 @@ WickTrim work this way now; more squeeze methods (GPTQ, trellis) can follow.
 
 ## Where a recipe goes
 
-A recipe is a spec file, `brain/specs/<id>.json`, compiled into the brain. To try one on a real machine before it
+A recipe is a spec file, `crates/brain/specs/<id>.json`, compiled into the brain. To try one on a real machine before it
 ships, put a file of the same name in the Lab folder's `specs/` (`<data>/lab/specs/heal.json`): it wins over the
-built-in one, and the page says where it came from. The code: `brain/src/lab_spec.rs`.
+built-in one, and the page says where it came from. The code: `crates/brain/src/lab_spec.rs`.
 
 Until `ready` is true the page shows "Waiting for the recipe" with the spec's `waiting` words, and Start is refused.
 

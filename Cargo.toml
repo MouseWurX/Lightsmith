@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/activity", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "cloud/runpod-worker/health"]
+members = ["crates/talk", "crates/quick", "crates/term", "crates/core", "crates/brain", "crates/ui", "crates/shell", "crates/app", "crates/pages/chat", "crates/pages/activity", "crates/pages/lab", "crates/pages/plugins", "crates/pages/settings", "crates/pages/tools", "crates/pages/files", "crates/pages/models", "crates/pages/help", "ops/runpod-worker/health"]
 
 # Small programs: optimised for size, one unit, no unwinding.
 [profile.release]

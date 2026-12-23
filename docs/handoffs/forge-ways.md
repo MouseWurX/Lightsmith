@@ -24,12 +24,12 @@ rental plumbing too); Models only sends the model science. Rentals go through ou
 | Part | Where | What |
 |---|---|---|
 | The Forge | `model-lab/` | Bob's forge/, kit-common/, never-gate.mjs, lesson-ledger.mjs. Left out: aifeui-bundle.mjs and fnri-remote.mjs (they import Bob's app code), import-lessons.mjs (so plans with Hugging Face lessons stay refused, as the card already says). |
-| Start and stop | `brain/src/forge_run.rs` | The purchase card's checks again, then `node model-lab/forge/forge.mjs --plan <saved plan>` on its own (it keeps watching if Lightsmith closes) with "yes" as the owner's go; the process id goes in forge-live.json. Stop ends it and runs `forge.mjs --kill <this run's pod>`. The rental key goes to the Forge in its environment, never read out. Needs Node.js on the computer. |
-| Live view | `brain/src/forge.rs` `forge_live` | A run is "running" while its process is (kill 0 on Mac and Linux, OpenProcess on Windows). |
+| Start and stop | `crates/brain/src/forge_run.rs` | The purchase card's checks again, then `node model-lab/forge/forge.mjs --plan <saved plan>` on its own (it keeps watching if Lightsmith closes) with "yes" as the owner's go; the process id goes in forge-live.json. Stop ends it and runs `forge.mjs --kill <this run's pod>`. The rental key goes to the Forge in its environment, never read out. Needs Node.js on the computer. |
+| Live view | `crates/brain/src/forge.rs` `forge_live` | A run is "running" while its process is (kill 0 on Mac and Linux, OpenProcess on Windows). |
 | Watchdog | `kit-common/safety.sh` `kc_watch_start`, `pod/run.sh` | The stall watchdog and download floor without the live mirror (the Forge has its own caps and downloads). A stop marks the run failed, so the watcher fetches what is there and deletes the GPU; the pod also deletes itself after the grace if the PC never answers. Teacher and general-text downloads go through `kc_download` unless already on the drive. |
 | Watchdog files | `forge/forge.mjs` `fetchSafety` | safety.log, download-rate.log, STOPPED.txt, DOWNLOAD-SLOW.txt to `out/forge/safety/<run>-<rental start>/`; `latest.txt` names the folder. Nothing is deleted. |
-| Run card | GET /api/lab/forge/watchdog, `pages/lab/src/tools/forge.rs` | What it stops for, the last download rate, why it stopped a run. "Not watched yet" when there are no files. |
-| Ways | `brain/src/forge_ways.rs`, `pages/lab/src/tools/forge/form.rs`, `pod/run.sh`, `pod/WAYS.md` | Fold switch per model; "More ways to make a model" (blend, stitch, fewer) off until ticked. run.sh: stitch before the first rung (that model is stitched, not cut), fewer after the cut, blend after the heal. |
+| Run card | GET /api/lab/forge/watchdog, `crates/pages/lab/src/tools/forge.rs` | What it stops for, the last download rate, why it stopped a run. "Not watched yet" when there are no files. |
+| Ways | `crates/brain/src/forge_ways.rs`, `crates/pages/lab/src/tools/forge/form.rs`, `pod/run.sh`, `pod/WAYS.md` | Fold switch per model; "More ways to make a model" (blend, stitch, fewer) off until ticked. run.sh: stitch before the first rung (that model is stitched, not cut), fewer after the cut, blend after the heal. |
 
 ## Next steps
 
@@ -43,6 +43,6 @@ rental plumbing too); Models only sends the model science. Rentals go through ou
 
 ## Code map
 
-- [model-lab/MAP.md](../../model-lab/MAP.md) (new): the Forge.
-- [brain/src/MAP.md](../../brain/src/MAP.md): `forge_run.rs` (new), `forge_ways.rs` (new), `forge.rs`.
-- `pages/lab/src/tools/forge.rs`, `pages/lab/src/tools/forge/form.rs`; tests in `pages/lab/tests/forge.rs`.
+- [model-lab/MAP.md](../../forge/MAP.md) (new): the Forge.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `forge_run.rs` (new), `forge_ways.rs` (new), `forge.rs`.
+- `crates/pages/lab/src/tools/forge.rs`, `crates/pages/lab/src/tools/forge/form.rs`; tests in `crates/pages/lab/tests/forge.rs`.

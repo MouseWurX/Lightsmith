@@ -5,10 +5,10 @@ switches the app over; slice 18 takes Node out of the kit and the installer.
 
 ## Code map locations
 
-- [CODEMAP.md](../../CODEMAP.md) "Front door": `core/src/main.rs` (`--brain none`, `--window`), `core/src/starter.rs`,
-  `core/src/routes.rs` `not_here`, `core/src/proxy.rs` and `relay.rs` (a Node brain behind bob-core: tests only).
-- [app/MAP.md](../../app/MAP.md): `src/host.rs` `start`, `handle` (`restart` reopens the app), `src/main.rs` `on_exit`.
-- [brain/src/MAP.md](../../brain/src/MAP.md): `home_find.rs`, `shell/window.rs` (`attach_stdout`, the one window line).
+- [CODEMAP.md](../../CODEMAP.md) "Front door": `crates/core/src/main.rs` (`--brain none`, `--window`), `crates/core/src/starter.rs`,
+  `crates/core/src/routes.rs` `not_here`, `crates/core/src/proxy.rs` and `relay.rs` (a Node brain behind bob-core: tests only).
+- [crates/app/MAP.md](../../crates/app/MAP.md): `src/host.rs` `start`, `handle` (`restart` reopens the app), `src/main.rs` `on_exit`.
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `home_find.rs`, `shell/window.rs` (`attach_stdout`, the one window line).
 - `.github/workflows/kit.yml` "Assemble": what the kit holds.
 
 ## Where it stands
@@ -37,7 +37,7 @@ Slice 18 (Node out):
   Bob helper files the Rust brain runs with Python, beside the program where `Machine::app_dir` points: audio/
   (bob-voice.py, bob-audio.py), model3d/, public/voice-samples/, src/office-uno.py, with LICENSE-Bob and
   BOB-COMMIT.txt. `bob_ref` defaults to Bob's main.
-- bob-core keeps `--brain PORT` (proxy.rs, relay.rs): the parity tests and core/tests start a Node brain behind it.
+- bob-core keeps `--brain PORT` (proxy.rs, relay.rs): the parity tests and crates/core/tests start a Node brain behind it.
   The app never does.
 - Node is still used, only when the computer has it on the PATH (or BOB_NODE): the Forge's run scripts
   (lab_steps.rs `node_program`), run_code's JavaScript (agent/run_code.rs, says "Node.js isn't installed" otherwise)
@@ -50,17 +50,17 @@ the app.
 
 Health and phone access (after PR 171):
 
-- GET and POST /api/health (`brain/src/health.rs`, group harness): engine, model, graphics memory (nvidia-smi), disk
+- GET and POST /api/health (`crates/brain/src/health.rs`, group harness): engine, model, graphics memory (nvidia-smi), disk
   space, Mesh devices (each paired address takes a connection within 2.5 s), the last 5 errors in the log, crash
   reports. Fixes: load the chat model now, unload models (not while a job runs). A fix that opens a place names a
   Settings section (`go:section:models`, `data`, `devices`) or action (`go:action.helpBundle`); the Settings page
-  follows both (pages/settings panel_drain). Left out: Bob's weekly reliability line and per-tool error counts (the Rust
+  follows both (crates/pages/settings panel_drain). Left out: Bob's weekly reliability line and per-tool error counts (the Rust
   brain keeps no such counters yet).
-- GET and POST /api/phone-access, POST /api/phone-access/firewall (`brain/src/phone.rs`, group safety): the same
+- GET and POST /api/phone-access, POST /api/phone-access/firewall (`crates/brain/src/phone.rs`, group safety): the same
   config.json "remote" keys as Bob, the passcode locked with Locked secrets, a new 8-digit passcode shown once, the
   Windows rule "Lightsmith (Tailscale only)" added as administrator on a click (Windows asks), the line to run for ufw
   or firewalld on Linux.
-- bob-core's door (`core/src/door.rs`): while phone access is on with a passcode, it listens on this computer's
+- bob-core's door (`crates/core/src/door.rs`): while phone access is on with a passcode, it listens on this computer's
   Tailscale addresses and, unless Home network access is off, its home addresses, looks again every minute and right
   after a settings change. A caller needs an allowed address (Tailscale, or this home network), a Host the door answers
   to, and the passcode's cookie, which POST /login sets (5 tries a minute; the cookie is Bob's, so Bob's Mesh peers

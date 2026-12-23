@@ -14,29 +14,29 @@ work moves; the newest state is at the top of "Where it stands".
 ## Next steps
 
 1. A person tries Ctrl+K and F1 in the real app on Windows, Mac and Linux.
-2. Lab tools (Forge and the others) in Find anything: add `finds()` and `open_found()` to `pages/lab` (calls
+2. Lab tools (Forge and the others) in Find anything: add `finds()` and `open_found()` to `crates/pages/lab` (calls
    `LabPage::open`). The Lab is an owner-review area, so this is its own small PR.
 3. Set the Status row for workstream 5 in docs/parity.md once PR #29 lands.
-4. Each new page adds a `## Title {#page-id}` topic to `ui/help.md`, so F1 lands on it. Bob topics come over
+4. Each new page adds a `## Title {#page-id}` topic to `crates/ui/help.md`, so F1 lands on it. Bob topics come over
    (rewritten) as their features do.
 
 ## Code map
 
-Code map files for what this work touches: [shell/MAP.md](../../shell/MAP.md), [app/MAP.md](../../app/MAP.md),
-[ui/src/MAP.md](../../ui/src/MAP.md), [pages/help/MAP.md](../../pages/help/MAP.md), [pages/settings/MAP.md](../../pages/settings/MAP.md),
-[pages/chat/MAP.md](../../pages/chat/MAP.md), [pages/plugins/MAP.md](../../pages/plugins/MAP.md). The locations this work added or changed:
+Code map files for what this work touches: [crates/shell/MAP.md](../../crates/shell/MAP.md), [crates/app/MAP.md](../../crates/app/MAP.md),
+[crates/ui/src/MAP.md](../../crates/ui/src/MAP.md), [crates/pages/help/MAP.md](../../crates/pages/help/MAP.md), [crates/pages/settings/MAP.md](../../crates/pages/settings/MAP.md),
+[crates/pages/chat/MAP.md](../../crates/pages/chat/MAP.md), [crates/pages/plugins/MAP.md](../../crates/pages/plugins/MAP.md). The locations this work added or changed:
 
 | Path | What it holds |
 |---|---|
-| `shell/src/lib.rs` | `Findable`, and the optional `Page::words`, `Page::finds`, `Page::open_found` that feed Find anything |
-| `ui/src/find.rs` | Find anything: the ranking (`rank`, from Bob's find.js) and the dialog (`Find`) |
-| `ui/src/help.rs` | Help: the help.md reader (`parse`), the settings reference made from the catalog, search, the Help screen |
-| `ui/help.md` | The written Help topics (format in its header comment) |
-| `pages/help/` | The Help page in the rail (footer); opens a topic by id, falls back to Start here |
-| `app/src/main.rs` | Ctrl+K and F1 (`App::keys`), the Find anything field in the rail, `find_items` (every page plus its finds) |
-| `pages/settings/src/lib.rs` | `finds` and `open_found` for sections and settings (matched on label, description and Bob's old name) |
-| `pages/chat/src/lib.rs` | Chats in Find anything, opened with `open_chat` |
-| `ui/src/bin/lightsmith-shot.rs` | Also writes find.png and help.png |
+| `crates/shell/src/lib.rs` | `Findable`, and the optional `Page::words`, `Page::finds`, `Page::open_found` that feed Find anything |
+| `crates/ui/src/find.rs` | Find anything: the ranking (`rank`, from Bob's find.js) and the dialog (`Find`) |
+| `crates/ui/src/help.rs` | Help: the help.md reader (`parse`), the settings reference made from the catalog, search, the Help screen |
+| `crates/ui/help.md` | The written Help topics (format in its header comment) |
+| `crates/pages/help/` | The Help page in the rail (footer); opens a topic by id, falls back to Start here |
+| `crates/app/src/main.rs` | Ctrl+K and F1 (`App::keys`), the Find anything field in the rail, `find_items` (every page plus its finds) |
+| `crates/pages/settings/src/lib.rs` | `finds` and `open_found` for sections and settings (matched on label, description and Bob's old name) |
+| `crates/pages/chat/src/lib.rs` | Chats in Find anything, opened with `open_chat` |
+| `crates/ui/src/bin/lightsmith-shot.rs` | Also writes find.png and help.png |
 
 ## What failed or was left out
 

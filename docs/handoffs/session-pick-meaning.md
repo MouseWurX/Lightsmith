@@ -6,22 +6,22 @@ sessions it ported.
 
 ## Places in the code map
 
-- `brain/src/agent/auto_session.rs` (new): auto-session.js. `decide_pick`, `switch_line`, `switched_note`,
+- `crates/brain/src/agent/auto_session.rs` (new): auto-session.js. `decide_pick`, `switch_line`, `switched_note`,
   `prompt_line`, `read_card` (nvidia-smi), `idle_session`, `save_pick`, `start_timer` and `idle_check`.
-- `brain/src/agent/meaning.rs` (new): loop-help.js tool groups by meaning, recall.js MemoryVectors, embed-prefix.js.
+- `crates/brain/src/agent/meaning.rs` (new): loop-help.js tool groups by meaning, recall.js MemoryVectors, embed-prefix.js.
   `live` (the embedding model through `library_embed::engines().start_embed`), `within` (the 1.5 s wait),
   `meaning_groups`, `group_vectors`, `memory_vectors`, `fill_memory`.
-- `brain/src/agent/recall.rs`: `recall_by` (meaning or words), `pick_memories_by`, topic notes by meaning.
-- `brain/src/agent/howtos.rs`: `find_match_by`, `give_meaning`, `set_vec`; `answer` takes the settings.
-- `brain/src/agent/tools.rs`: `tool_set` (only Qwen hides pick_session now), `usable_groups`, `Groups::add_meaning`.
-- `brain/src/agent/flow.rs`: Driver `switch_to` / `switched_to`, run_on's run again after a switch, the round's
+- `crates/brain/src/agent/recall.rs`: `recall_by` (meaning or words), `pick_memories_by`, topic notes by meaning.
+- `crates/brain/src/agent/howtos.rs`: `find_match_by`, `give_meaning`, `set_vec`; `answer` takes the settings.
+- `crates/brain/src/agent/tools.rs`: `tool_set` (only Qwen hides pick_session now), `usable_groups`, `Groups::add_meaning`.
+- `crates/brain/src/agent/flow.rs`: Driver `switch_to` / `switched_to`, run_on's run again after a switch, the round's
   "(Not done yet: you are switching session first.)", `session_low_ctx`, the session's name in the status line.
-- `brain/src/agent/live.rs`: the `pick_session` tool, run_job (embedding, meaning groups, the switch at the job's end),
+- `crates/brain/src/agent/live.rs`: the `pick_session` tool, run_job (embedding, meaning groups, the switch at the job's end),
   `auto_switch`, wake at the session's size.
-- `brain/src/agent/prompt.rs`: the session line for families that get the tool. `house.rs`: switch lines without
+- `crates/brain/src/agent/prompt.rs`: the session line for families that get the tool. `house.rs`: switch lines without
   session icons; no longer strips pick_session from Bob's recordings.
-- `brain/src/lib.rs`: the desk starts the idle session timer.
-- Tests: `brain/tests/prompts/cases.json` and `brain/tests/golden/prompts/pick-session.json` (recorded against Bob
+- `crates/brain/src/lib.rs`: the desk starts the idle session timer.
+- Tests: `crates/brain/tests/prompts/cases.json` and `crates/brain/tests/golden/prompts/pick-session.json` (recorded against Bob
   4ac3ae6); tests/live.rs `merge_reruns`; tests/prompts.rs LIVE_ONLY entry and the meaning-groups check.
 
 ## Where it stands

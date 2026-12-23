@@ -5,16 +5,16 @@ calendar-read.js) to the Rust brain, so a home with these switches on no longer 
 
 ## Code map locations
 
-- `brain/src/agent/calendar.rs`: read_calendar (files and links, repeats, zones through the `Off` closure).
-- `brain/src/agent/mail_read.rs`: IMAP client over TLS (rustls, webpki roots), folder names in modified UTF-7,
+- `crates/brain/src/agent/calendar.rs`: read_calendar (files and links, repeats, zones through the `Off` closure).
+- `crates/brain/src/agent/mail_read.rs`: IMAP client over TLS (rustls, webpki roots), folder names in modified UTF-7,
   message parsing and decoding, read_email (list, read). The `Conn` trait is the test seam; `fake` scripts a server.
-- `brain/src/agent/mail_manage.rs`: manage_email (move, archive, junk, delete to Trash, flag, mark read, make
+- `crates/brain/src/agent/mail_manage.rs`: manage_email (move, archive, junk, delete to Trash, flag, mark read, make
   folder, draft reply, undo through email-undo.json, sort).
-- `brain/src/agent/mail_safe.rs`: e-mail cleaning (NFKC, hidden letters, chat markers), the fence, danger checks
+- `crates/brain/src/agent/mail_safe.rs`: e-mail cleaning (NFKC, hidden letters, chat markers), the fence, danger checks
   (lookalike senders, hidden text, risky attachments), the mail lock (`mail_gate`, `AFTER_MAIL`, `MAIL_CARD_NOTE`).
-- `brain/src/agent/live.rs`: `tool_now` (the lock, the cards, the runs), `mail`, `calendar`, `Desk::set_mail`.
-- `brain/src/zone.rs`: `known` (is a zone name readable on this computer).
-- Maps: brain/src/agent/MAP.md (row "Read email, Organize email, Read calendar"), CODEMAP.md.
+- `crates/brain/src/agent/live.rs`: `tool_now` (the lock, the cards, the runs), `mail`, `calendar`, `Desk::set_mail`.
+- `crates/brain/src/zone.rs`: `known` (is a zone name readable on this computer).
+- Maps: crates/brain/src/agent/MAP.md (row "Read email, Organize email, Read calendar"), CODEMAP.md.
 
 ## Where it stands
 

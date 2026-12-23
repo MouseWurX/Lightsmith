@@ -4,13 +4,13 @@ Port of Bob's `src/lab-console.js` (Bob 4ac3ae6): the Forge console's 19 routes,
 
 ## Where it is in the code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md): `lab_console.rs` (the console, its routes), `lab_console_relay.rs`
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `lab_console.rs` (the console, its routes), `lab_console_relay.rs`
   (the relay), `lab_console_rent.rs` (Open rental, rented GPUs).
-- `brain/src/lab_run.rs`: `Lab::console` holds one console per Lab.
-- `brain/src/lib.rs`: the routes, group `lab-jobs` (cut-over with the Lab's jobs).
-- `brain/tests/lab_console.rs`: the end-to-end test (its own program is a fake Node that plays the Forge, and a fake
+- `crates/brain/src/lab_run.rs`: `Lab::console` holds one console per Lab.
+- `crates/brain/src/lib.rs`: the routes, group `lab-jobs` (cut-over with the Lab's jobs).
+- `crates/brain/tests/lab_console.rs`: the end-to-end test (its own program is a fake Node that plays the Forge, and a fake
   model server).
-- The window's side was already there: `pages/lab/src/tools/console.rs`.
+- The window's side was already there: `crates/pages/lab/src/tools/console.rs`.
 
 ## Where it stands
 

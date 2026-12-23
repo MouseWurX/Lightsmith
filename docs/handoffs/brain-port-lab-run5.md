@@ -14,10 +14,10 @@ by default (group `lab-jobs`).
 
 ## Code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md), section "The Lab": `lab_play.rs`, `lab_learn.rs`, `lab_library_add.rs`,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), section "The Lab": `lab_play.rs`, `lab_learn.rs`, `lab_library_add.rs`,
   `lab_hf.rs`, `lab_senses.rs`, `lab_turbo.rs`, `lab_context.rs`, `lab_diffusion.rs`, `lab_full.rs` (new).
-- `brain/src/lib.rs` `ROUTES`, group `lab-jobs`. Status per route: [brain/PORT.md](../../brain/PORT.md).
-- Tests: `brain/tests/lab_run.rs`, `lab_learn.rs`, `lab_library_hf.rs`; parity homes `brain/tests/homes/lab-*`.
+- `crates/brain/src/lib.rs` `ROUTES`, group `lab-jobs`. Status per route: [crates/brain/PORT.md](../../crates/brain/PORT.md).
+- Tests: `crates/brain/tests/lab_run.rs`, `lab_learn.rs`, `lab_library_hf.rs`; parity homes `brain/tests/homes/lab-*`.
 
 ## State
 
@@ -26,7 +26,7 @@ by default (group `lab-jobs`).
 - A Lab test ("a step ends with the brain") failed once in a full local run and passed on reruns. Likely cause: the
   fake programs wrote each log line in two writes, so two running at once could merge lines. Now one write per line.
 - Windows CI: parity differed on Give it eyes' reader ids (`here-...`, the end of the reader's full path in base64,
-  so each machine's temp folder and slashes). Ignored in `brain/tests/cases.json` like the Forge's keep file ids.
+  so each machine's temp folder and slashes). Ignored in `crates/brain/tests/cases.json` like the Forge's keep file ids.
 - Linux: `TZ=America/Edmonton cargo test --locked -p lightsmith-brain -p bob-core` passes. Windows and Mac: CI.
 - Needs the owner's OK to merge (Lab change; he said "merge on green" for slice 6).
 

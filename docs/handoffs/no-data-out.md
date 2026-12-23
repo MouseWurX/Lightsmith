@@ -12,9 +12,9 @@ reference only and is not changed here.
 
 ## What it does
 
-- `brain/src/no_data_out.rs` holds the switch list. `runner.rs command` (everything started through `Outside`),
+- `crates/brain/src/no_data_out.rs` holds the switch list. `runner.rs command` (everything started through `Outside`),
   `lab_run.rs command` and `lab_challenge.rs run_tool_lines` set every switch last, so nothing earlier can turn one
-  back on. `app/src/host.rs` sets them on Bob's brain program (Node) and bob-core; Node passes its environment on to
+  back on. `crates/app/src/host.rs` sets them on Bob's brain program (Node) and bob-core; Node passes its environment on to
   what it starts (npm, MCP servers, coding agents).
 - LibreOffice: before each office job, Lightsmith writes update check, crash reports and usage collection off into
   its own office profile (`office-profile/user/registrymodifications.xcu`), keeping anything already there. That
@@ -26,14 +26,14 @@ reference only and is not changed here.
 
 ## Tests changed
 
-- `brain/tests/lab_survey.rs` (Lab): the "survey writes nothing" snapshot leaves out `office-profile`, LibreOffice's
+- `crates/brain/tests/lab_survey.rs` (Lab): the "survey writes nothing" snapshot leaves out `office-profile`, LibreOffice's
   own working folder, where Lightsmith now writes its settings first.
-- `pages/tools/tests/tools.rs`: the preset step uses Unreal's preset; asking for the Blender one changes nothing.
-- `brain/tests/golden/hands.json`, `fresh.json`: the Blender preset taken out, with a parity ignore in `cases.json`.
+- `crates/pages/tools/tests/tools.rs`: the preset step uses Unreal's preset; asking for the Blender one changes nothing.
+- `crates/brain/tests/golden/hands.json`, `fresh.json`: the Blender preset taken out, with a parity ignore in `cases.json`.
 
 ## Network recording
 
-`brain/tests/no_data_out.rs real_tools_send_nothing` (run with `-- --ignored --nocapture`) points each real tool at a
+`crates/brain/tests/no_data_out.rs real_tools_send_nothing` (run with `-- --ignored --nocapture`) points each real tool at a
 recorder on this computer as its web proxy, refuses every connection, and runs each tool bare, then as Lightsmith
 starts it. Result on Linux, Dec 7, 2026 (npm 10, huggingface_hub and Gradio from PyPI that day):
 
@@ -60,4 +60,4 @@ the whole computer instead. Not yet run on Windows or Mac.
 
 ## Code map
 
-- `brain/src/MAP.md` "No data out"; `app/MAP.md` `src/host.rs`; `brain/tests/MAP.md` `no_data_out.rs`.
+- `crates/brain/src/MAP.md` "No data out"; `crates/app/MAP.md` `src/host.rs`; `crates/brain/tests/MAP.md` `no_data_out.rs`.

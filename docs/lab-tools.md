@@ -3,7 +3,7 @@
 Ask A2 from the Models project in [handoffs/between-projects.md](handoffs/between-projects.md), and item 7 of the
 Models project's Lab gap list: which Lab tools the assistant can call, with names and inputs, so model-making lessons
 can teach the model to drive the Lab. This file is the contract. The schemas themselves are in
-`brain/src/agent/lab_tools.json`; a lesson should copy them from there.
+`crates/brain/src/agent/lab_tools.json`; a lesson should copy them from there.
 
 ## Status
 

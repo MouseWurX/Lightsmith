@@ -43,8 +43,8 @@ Not yet checked in the app. Needs the owner (or hardware):
    Lab's measured gains are. Nari Labs released NariQ files and the loader (Lamplight 0139), not the encoder; the
    QTIP research code writes its own checkpoint format, not the NariQ format Lamplight loads. The Models project's
    GPTQ-to-q2_0 and trellis kits (Bob draft branches) are the programs that fit. Once Models hands them over as
-   programs with the `brain/src/lab_spec.rs` contract (docs/lab-recipes.md), wire them here: a spec JSON in
-   `brain/specs/`, a Model builder option in `pages/lab/src/tools/build/squeeze.rs` (`NOT_YET`), a step in
+   programs with the `crates/brain/src/lab_spec.rs` contract (docs/lab-recipes.md), wire them here: a spec JSON in
+   `crates/brain/specs/`, a Model builder option in `crates/pages/lab/src/tools/build/squeeze.rs` (`NOT_YET`), a step in
    `lab_plans.rs`.
 2. Busy/rare expert split: waits for Lamplight's split (draft Lamplight PR 46, "0172" in Bob's notes) to be released.
 3. A quantize-only rental: the Forge makes running files only for the models it cuts. Bob's draft PR 450 (Lab
@@ -54,13 +54,13 @@ Not yet checked in the app. Needs the owner (or hardware):
 
 ## Code map
 
-- `brain/src/lab_reap.rs`, `brain/src/lab_squeeze.rs` (new); `brain/src/lab_plans.rs` (the plan's new steps and checks),
-  `brain/src/lab_run.rs` (`reap`, `count` on a step's file, `cut` removing a step file, `quantize` with q2_0 and fit),
-  `brain/src/lab_jobs.rs` (`clean_recipe` keeps the new fields), `brain/src/forge.rs` (`score`). See
-  [brain/src/MAP.md](../../brain/src/MAP.md), the Lab section.
-- `pages/lab/src/tools/build/squeeze.rs` (new), `build.rs`, `build/recipe.rs`, `forge.rs` (`receive`),
-  `forge/form.rs` (`score`, `from`). See [pages/lab/MAP.md](../../pages/lab/MAP.md).
-- Tests: `brain/tests/lab_run.rs`, `pages/lab/tests/make.rs`, `pages/lab/tests/forge.rs`.
+- `crates/brain/src/lab_reap.rs`, `crates/brain/src/lab_squeeze.rs` (new); `crates/brain/src/lab_plans.rs` (the plan's new steps and checks),
+  `crates/brain/src/lab_run.rs` (`reap`, `count` on a step's file, `cut` removing a step file, `quantize` with q2_0 and fit),
+  `crates/brain/src/lab_jobs.rs` (`clean_recipe` keeps the new fields), `crates/brain/src/forge.rs` (`score`). See
+  [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), the Lab section.
+- `crates/pages/lab/src/tools/build/squeeze.rs` (new), `build.rs`, `build/recipe.rs`, `forge.rs` (`receive`),
+  `forge/form.rs` (`score`, `from`). See [crates/pages/lab/MAP.md](../../crates/pages/lab/MAP.md).
+- Tests: `crates/brain/tests/lab_run.rs`, `crates/pages/lab/tests/make.rs`, `crates/pages/lab/tests/forge.rs`.
 
 ## Credits
 

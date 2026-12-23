@@ -21,7 +21,7 @@ Not yet checked in the app. Changes to the Lab need the owner's review (AGENTS.m
   guessing. The numbers are Lightsmith's starting ones (6 bytes a weight: bf16 weights and gradients with 8-bit AdamW,
   as the Forge's README says for its full heal; 1.2 headroom). Unproven in our lab, as we have yet to test.
 - **Which models the Forge can train.** A folded table on the Forge tab: every family Lightsmith names
-  (`brain/data/train-families.json`, 25 families), each way shown as a dot plus "Trainable" or "Not yet trainable".
+  (`crates/brain/data/train-families.json`, 25 families), each way shown as a dot plus "Trainable" or "Not yet trainable".
   No family is hidden; a model matching none shows under its own architecture name.
 - **The start gate.** A saved plan with `train_teacher` can't start (the purchase card lists why) until the Forge's
   own `forge/train-support.json` marks the family for that way, and, when the run needs more than one card, says the
@@ -47,7 +47,7 @@ family is "Not yet trainable" and no whole-model plan starts. Shape:
 }
 ```
 
-- Family ids are the `id`s in `brain/data/train-families.json` (for example `qwen3.5`, `qwen3-moe`, `gpt-oss`,
+- Family ids are the `id`s in `crates/brain/data/train-families.json` (for example `qwen3.5`, `qwen3-moe`, `gpt-oss`,
   `deepseek`, `llama4`). A model of another architecture is `other:<architecture, lowercased>` and can be marked too;
   the table then lists it.
 - `full` numbers replace Lightsmith's sizing numbers. `multiCard: true` means the Forge rents `cards` cards on one
@@ -80,11 +80,11 @@ family is "Not yet trainable" and no whole-model plan starts. Shape:
 
 ## Code map
 
-- `brain/src/lab_train.rs` (new), `brain/data/train-families.json` (new): listed in [brain/src/MAP.md](../../brain/src/MAP.md).
-- `brain/src/forge.rs`: `make_forge_plan` (train box, teach-it runs), `forge_start_problems` (the gate), `post_plan`
+- `crates/brain/src/lab_train.rs` (new), `crates/brain/data/train-families.json` (new): listed in [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md).
+- `crates/brain/src/forge.rs`: `make_forge_plan` (train box, teach-it runs), `forge_start_problems` (the gate), `post_plan`
   and `post_card` (the `train` block).
-- `brain/src/lab_hf.rs`: `modelType`. `brain/src/lib.rs`: the route.
-- `pages/lab/src/tools/forge.rs` (`families_table`), `pages/lab/src/tools/forge/form.rs` (`Train`, `train_ui`,
-  `need_ui`), `pages/lab/src/tools/forge/source.rs` (sends arch, modelType, paramsB): listed in
-  [pages/lab/MAP.md](../../pages/lab/MAP.md).
-- Tests: `brain/src/lab_train.rs` (unit), `pages/lab/tests/train.rs`.
+- `crates/brain/src/lab_hf.rs`: `modelType`. `crates/brain/src/lib.rs`: the route.
+- `crates/pages/lab/src/tools/forge.rs` (`families_table`), `crates/pages/lab/src/tools/forge/form.rs` (`Train`, `train_ui`,
+  `need_ui`), `crates/pages/lab/src/tools/forge/source.rs` (sends arch, modelType, paramsB): listed in
+  [crates/pages/lab/MAP.md](../../crates/pages/lab/MAP.md).
+- Tests: `crates/brain/src/lab_train.rs` (unit), `crates/pages/lab/tests/train.rs`.

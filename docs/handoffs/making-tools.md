@@ -6,9 +6,9 @@ startAce) to the Rust brain, so a chat that asks for one is no longer refused as
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `making.rs` (the four tools; shelf references through
+- [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md): `making.rs` (the four tools; shelf references through
   `refs::find`, attached pictures through `Driver::editing`), `live.rs` `make` and `media_note`, `flow.rs` quick hand-back, `file_tools.rs` `made_add_with` and `made_newest`.
-- [brain/src/MAP.md](../../brain/src/MAP.md): `painter_run.rs` (sd-server and sd-cli runs), `data/bob-audio.py`,
+- [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): `painter_run.rs` (sd-server and sd-cli runs), `data/bob-audio.py`,
   `workshop.rs` `uv_env_of`.
 
 ## Where it stands

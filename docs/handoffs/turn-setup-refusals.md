@@ -6,14 +6,14 @@ of the plan (the project's rust-only slice list): `flow.rs` around `check_env`, 
 
 ## Code map places
 
-- `brain/src/agent/flow.rs`: `fit_ctx`, `step_thinking_on`, `check_env`, `low_ctx_for`, `mend`, `not_offered`,
+- `crates/brain/src/agent/flow.rs`: `fit_ctx`, `step_thinking_on`, `check_env`, `low_ctx_for`, `mend`, `not_offered`,
   `RETRY_THINKS_LINE`, `run_on` (a later part of a job), `run_steps` (retry thinking, the plain loop's messages, the
   on-track note), `mend_calls`, `tool_round` (near key, hints, looks side by side), the hat loop's notes.
-- `brain/src/agent/loop_help.rs` (new): `off`, `plain`, `checks_on`, `on`.
-- `brain/src/agent/live.rs`: outside text not marked with the plain loop; the wake loads a long coder at its long size.
-- `brain/src/agent/mod.rs` `check_settings`: the loop helper and built-in graphics rows are gone.
-- `brain/src/engine/apu_fit.rs` (new), `engine/args.rs` (`apu_place`, `apu_need`, `hand_placed`, the Conductor on built-in graphics, the RAM cache), `engine/server.rs` (`start` steps down and loads again, `apu_step_down`, the crash watch).
-- Maps: [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (Loop guards and nudges, loop helpers row), [brain/src/MAP.md](../../brain/src/MAP.md) (engine rows).
+- `crates/brain/src/agent/loop_help.rs` (new): `off`, `plain`, `checks_on`, `on`.
+- `crates/brain/src/agent/live.rs`: outside text not marked with the plain loop; the wake loads a long coder at its long size.
+- `crates/brain/src/agent/mod.rs` `check_settings`: the loop helper and built-in graphics rows are gone.
+- `crates/brain/src/engine/apu_fit.rs` (new), `engine/args.rs` (`apu_place`, `apu_need`, `hand_placed`, the Conductor on built-in graphics, the RAM cache), `engine/server.rs` (`start` steps down and loads again, `apu_step_down`, the crash watch).
+- Maps: [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md) (Loop guards and nudges, loop helpers row), [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md) (engine rows).
 
 ## Done (recorded against Bob 4ac3ae6, byte for byte in tests/prompts.rs and tests/live.rs)
 

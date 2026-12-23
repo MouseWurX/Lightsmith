@@ -55,7 +55,7 @@ was split into groups worked on separate branches. This stack combines the finis
 | Mesh follow-ups | `claude/project-thread-ktv6ts` 1e9fb26e | [mesh-cards-jobs.md](mesh-cards-jobs.md) |
 
 Conflict choices: every branch's fields and panels kept; settings rows 408; Desk job rows are the signed-in person's
-(`job_views`, `is_theirs`) with the Gaming wait tag; `ring` listed once in brain/Cargo.toml; Mesh files name a device
+(`job_views`, `is_theirs`) with the Gaming wait tag; `ring` listed once in crates/brain/Cargo.toml; Mesh files name a device
 by windowsName, else `mesh_pair::my_name`; the Windows model_find test path fix carried over.
 
 Tested: full release build and test on Linux at 6000b9d8 plus the model_find fix: 2,174 passed, 0 failed. After that

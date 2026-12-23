@@ -6,13 +6,13 @@ the held-out matching rule come from the Models project ("spec from Models") and
 
 ## Code map locations
 
-- `brain/src/lab_filter.rs` (row in `brain/src/MAP.md`): the checks (`CHECKS`), scoring, hand review files, guards,
-  and the three routes (group `lab-filter`, in `brain/src/lib.rs` `ROUTES`, row in `brain/PORT.md`).
-- Guard hooks: `brain/src/forge.rs` `forge_plan`, `brain/src/lab_plans.rs` `lab_plan`, `brain/src/lab_steps.rs`
+- `crates/brain/src/lab_filter.rs` (row in `crates/brain/src/MAP.md`): the checks (`CHECKS`), scoring, hand review files, guards,
+  and the three routes (group `lab-filter`, in `crates/brain/src/lib.rs` `ROUTES`, row in `crates/brain/PORT.md`).
+- Guard hooks: `crates/brain/src/forge.rs` `forge_plan`, `crates/brain/src/lab_plans.rs` `lab_plan`, `crates/brain/src/lab_steps.rs`
   `protocol_plan` (Pairs refuses a guarded set; Clean reads the set's own hand review first).
-- `brain/src/lab_steps.rs` `content_id`: leaves `filter.json` out, beside `NEVER-TRAIN`.
-- `pages/lab/src/tools/filter.rs` (row in `pages/lab/MAP.md`, new): the Dataset filter page.
-- Tests: `brain/tests/lab_filter.rs`, unit tests in `lab_filter.rs`, `pages/lab/tests/filter.rs`.
+- `crates/brain/src/lab_steps.rs` `content_id`: leaves `filter.json` out, beside `NEVER-TRAIN`.
+- `crates/pages/lab/src/tools/filter.rs` (row in `crates/pages/lab/MAP.md`, new): the Dataset filter page.
+- Tests: `crates/brain/tests/lab_filter.rs`, unit tests in `lab_filter.rs`, `crates/pages/lab/tests/filter.rs`.
 
 ## Files on disk
 

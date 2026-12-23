@@ -8,15 +8,15 @@ against Bob (4ac3ae6), as [rust-brain-tools.md](rust-brain-tools.md) describes.
 
 | Part | Bob | Rust |
 |---|---|---|
-| save_spreadsheet, and "Let the app save real Excel files" (realXlsx) | tools.js t.save_spreadsheet, sheetFile; tool-gaps.js csvRows, xlsxEntries; verify.js afterTool | brain/src/agent/sheet.rs (new); file_tools.rs `check`, `approval_group`, `after_tool`, `read_only_roots`; run_tools.rs `run`, `summary` |
+| save_spreadsheet, and "Let the app save real Excel files" (realXlsx) | tools.js t.save_spreadsheet, sheetFile; tool-gaps.js csvRows, xlsxEntries; verify.js afterTool | crates/brain/src/agent/sheet.rs (new); file_tools.rs `check`, `approval_group`, `after_tool`, `read_only_roots`; run_tools.rs `run`, `summary` |
 | Print (Files Hand gap fix, printFiles) | tool-gaps.js printCommand; hands-files.js planFiles, applyFiles | files_hand.rs `print_command`, `plan_action`, `apply` |
-| Save as | save-as.js; brain-tool-runs.js autoSaveAs, savesInto; save-to.js keepAt | brain/src/agent/save_as.rs (new); making.rs `auto_save_as`, `keep_at_with`, `saved_line`, `Made::DoneOffer`, `Painted.saved_as`; live.rs `save_as`, `made_note`; office_hand.rs `picture_job`, `media_job`, `Ox::ffmpeg_exe`, `Ox::os_key` (now crate-visible); file_tools.rs `made_last` |
-| Maestro pictures and clips, ComfyUI pictures | maestro.js; brain-making.js viaMaestro, makeImage | brain/src/agent/maestro_comfy.rs (new), through painter_run.rs `local` |
+| Save as | save-as.js; brain-tool-runs.js autoSaveAs, savesInto; save-to.js keepAt | crates/brain/src/agent/save_as.rs (new); making.rs `auto_save_as`, `keep_at_with`, `saved_line`, `Made::DoneOffer`, `Painted.saved_as`; live.rs `save_as`, `made_note`; office_hand.rs `picture_job`, `media_job`, `Ox::ffmpeg_exe`, `Ox::os_key` (now crate-visible); file_tools.rs `made_last` |
+| Maestro pictures and clips, ComfyUI pictures | maestro.js; brain-making.js viaMaestro, makeImage | crates/brain/src/agent/maestro_comfy.rs (new), through painter_run.rs `local` |
 | Calendar edge cases | calendar-read.js loadCalendar, calendarTool, expand | calendar.rs `load_file`, `run`, the repeat walk |
 | "Check done when nothing was found" (honestNothing) | tool-gaps.js saysNothing, goneWithoutStep, cardWithoutStep; honest.js checkRecord | guards.rs `says_nothing`, `gone_without_step`, `card_without_step`, `check_record(.., nothing)`; flow.rs `check_record` |
 | The two rows lifted | | mod.rs `check_settings` |
 
-Maps: brain/src/agent/MAP.md (four new rows), CODEMAP.md (this file).
+Maps: crates/brain/src/agent/MAP.md (four new rows), CODEMAP.md (this file).
 
 ## Where it stands
 

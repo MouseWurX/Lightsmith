@@ -7,13 +7,13 @@ reference for features, not for wording.
 
 | Part | Bob | Rust |
 |---|---|---|
-| Import an n8n workflow | public/n8n-import.js importN8n; routines-routes.js bringIn | brain/src/n8n_import.rs (new); routines.rs `bringIn` (with `start` to pick another start) |
+| Import an n8n workflow | public/n8n-import.js importN8n; routines-routes.js bringIn | crates/brain/src/n8n_import.rs (new); routines.rs `bringIn` (with `start` to pick another start) |
 | Routine steps: every tool the step list offers | brain-routines.js callTool; routine-nodes.js ROUTINE_TOOLS | routine_run.rs `tool_args`, `hand_step`, `run_tool` |
 | "New email" and "Web page changes" starts | routine-run.js, email-read.js, page-watch.js | routine_run.rs `fired`; `Brain.mail` (lib.rs), so tests can hand in a fake mail server |
 | "Ask the model" step with Ollama as the engine | brain-routines.js askBrain | routine_run.rs `ask_brain`, `ask_ollama` |
-| Watch web pages: watch_page and the background look | page-watch.js | brain/src/page_watch.rs (new); agent/run_tools.rs `run_one`; agent/live.rs `web`; more_tools.rs saves through the same lock |
+| Watch web pages: watch_page and the background look | page-watch.js | crates/brain/src/page_watch.rs (new); agent/run_tools.rs `run_one`; agent/live.rs `web`; more_tools.rs saves through the same lock |
 
-Maps: brain/src/MAP.md, brain/tests/MAP.md; notes in brain/PORT.md ("Running routines", "Routine tools").
+Maps: crates/brain/src/MAP.md, crates/brain/tests/MAP.md; notes in crates/brain/PORT.md ("Running routines", "Routine tools").
 
 ## Where it stands
 
@@ -21,7 +21,7 @@ All ported. **Not yet checked in the app.**
 
 Tests:
 - n8n import: 107 made-up workflows give Bob's routine and report, apart from listed wording (tests/n8n_import.rs).
-  Record again with `node brain/tests/n8n/record.mjs <bob>/app > brain/tests/golden/n8n-import.json`.
+  Record again with `node crates/brain/tests/n8n/record.mjs <bob>/app > crates/brain/tests/golden/n8n-import.json`.
 - Steps, page start and Ollama: tests/routine_runs.rs with fake folders, a fake page and a fake Ollama. Mail start: a
   unit test in routine_run.rs with the fake mail server. Watch web pages: unit tests in page_watch.rs.
 

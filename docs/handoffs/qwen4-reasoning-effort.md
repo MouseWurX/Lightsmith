@@ -5,7 +5,7 @@ planning may think, reviewing may think, doing doesn't, and Qwen 4 never runs at
 brain only; Bob is a reference and is not changed.
 
 > **Changed on 22 Dec 2026:** how much each step thinks now follows Bob's Effort table of 14 Dec, which replaces the rule
-> above (see [newer-chat-features.md](newer-chat-features.md) and "The steps of a turn" in `brain/src/agent/MAP.md`).
+> above (see [newer-chat-features.md](newer-chat-features.md) and "The steps of a turn" in `crates/brain/src/agent/MAP.md`).
 > Still true: every Qwen 4 request names an effort. No longer true: `xhigh`, the plan step at Max, is the highest level
 > Qwen 4's template has (xhigh, high, low, off), so that one step does run at its maximum. A request that names no effort
 > thinks high, not at the maximum as this page first said ([word-table.md](word-table.md), 17 Dec).
@@ -34,7 +34,7 @@ plan at Qwen 4's maximum. Lightsmith now sends an effort on every Qwen 4 request
 
 Effort in Bob is a workflow, not a thinking level: Low is one run with thinking off; Medium drafts on the big brain and
 thinks on step 0 only; High adds the moot's review; Max adds a second fix and check; Effort on one brain adds his own
-review, the plan, the plan check and one run per plan step. `brain/src/agent/MAP.md` ("The steps of a turn, by
+review, the plan, the plan check and one run per plan step. `crates/brain/src/agent/MAP.md` ("The steps of a turn, by
 Effort") maps each onto `flow.rs`. The new test plays every recorded workflow (59 cases, 183 steps) with Qwen 4 as
 the main brain and checks each step against Bob's own request for it: where Bob's step thinks, ours sends low or
 medium; where it doesn't, off; everything else (messages, tools, reply limit) is the step Bob sent. Max with Effort on
@@ -48,10 +48,10 @@ Effort. No new wording was added.
 
 ## Code map locations
 
-- `brain/src/agent/MAP.md`: the "Body" row, and the Qwen 4 entry under "Node behaviour worth knowing".
-- `brain/src/agent/tools.rs`: `family_hides` (Qwen 4 added).
-- `brain/src/agent/request.rs`: `think_top`, `QWEN4_EFFORTS`, `qwen4_effort_problem`, `body`, and its tests.
-- `brain/tests/prompts.rs`: `every_effort_step_on_qwen4_names_its_reasoning_effort`, `qwen4_step`.
+- `crates/brain/src/agent/MAP.md`: the "Body" row, and the Qwen 4 entry under "Node behaviour worth knowing".
+- `crates/brain/src/agent/tools.rs`: `family_hides` (Qwen 4 added).
+- `crates/brain/src/agent/request.rs`: `think_top`, `QWEN4_EFFORTS`, `qwen4_effort_problem`, `body`, and its tests.
+- `crates/brain/tests/prompts.rs`: `every_effort_step_on_qwen4_names_its_reasoning_effort`, `qwen4_step`.
 
 ## Next step
 

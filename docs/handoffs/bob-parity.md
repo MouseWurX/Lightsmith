@@ -6,8 +6,8 @@ Updated: 6 December 2026.
 ## Where in the code map
 
 - [CODEMAP.md](../../CODEMAP.md), sections Pages and Repository.
-- [pages/activity/MAP.md](../../pages/activity/MAP.md): the Activity page (`src/model.rs`, `src/lib.rs`, `tests/activity.rs`).
-- `app/src/main.rs` (`pages()`: Activity after Chat), `ui/src/widgets.rs` (`badge`), `ui/help.md` (`#activity`).
+- [crates/pages/activity/MAP.md](../../crates/pages/activity/MAP.md): the Activity page (`src/model.rs`, `src/lib.rs`, `tests/activity.rs`).
+- `crates/app/src/main.rs` (`pages()`: Activity after Chat), `crates/ui/src/widgets.rs` (`badge`), `crates/ui/help.md` (`#activity`).
 - [CODEMAP.md](../../CODEMAP.md) itself: this thread keeps its Maps and Handoffs lists current as pull requests merge.
 - [docs/parity.md](../parity.md): the gap list.
 

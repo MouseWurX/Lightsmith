@@ -5,10 +5,10 @@ GPUs), whose spend list it shares. It goes to main through the parity stack.
 
 ## Places in the code map
 
-- `brain/src/chat_heads.rs`; `brain/src/agent/anthropic.rs`, `responses.rs`, `remote.rs`, `live.rs` (`head_send`,
-  `ask_head`), `flow.rs`; `brain/src/rent.rs` (the spend list).
-- `ui/src/panels.rs` `Heads` (Settings, Models, Chat heads); `pages/chat` (heads above the chat list).
-- Tests: `brain/tests/chat_heads.rs` (stand-in services only), `pages/chat/tests/fake_brain.rs`, `ui/src/panels.rs`.
+- `crates/brain/src/chat_heads.rs`; `crates/brain/src/agent/anthropic.rs`, `responses.rs`, `remote.rs`, `live.rs` (`head_send`,
+  `ask_head`), `flow.rs`; `crates/brain/src/rent.rs` (the spend list).
+- `crates/ui/src/panels.rs` `Heads` (Settings, Models, Chat heads); `crates/pages/chat` (heads above the chat list).
+- Tests: `crates/brain/tests/chat_heads.rs` (stand-in services only), `crates/pages/chat/tests/fake_brain.rs`, `crates/ui/src/panels.rs`.
 
 ## How it works
 

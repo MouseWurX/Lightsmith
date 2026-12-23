@@ -6,8 +6,8 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 - [ops/installer/MAP.md](../../ops/installer/MAP.md): the Windows installer script and the Kit workflow steps that build,
   test and publish it.
-- [app/MAP.md](../../app/MAP.md) `App::rail` and [shell/MAP.md](../../shell/MAP.md) `Page`: the Lab menu in the rail.
-- [pages/lab/MAP.md](../../pages/lab/MAP.md): Model builder job cards (`Build::jobs`, `job_columns`), the guard test
+- [crates/app/MAP.md](../../crates/app/MAP.md) `App::rail` and [crates/shell/MAP.md](../../crates/shell/MAP.md) `Page`: the Lab menu in the rail.
+- [crates/pages/lab/MAP.md](../../crates/pages/lab/MAP.md): Model builder job cards (`Build::jobs`, `job_columns`), the guard test
   and the picture test.
 - `.github/workflows/kit.yml`: step "Windows installer", artifact `lightsmith-setup-windows-x64`, job `preview`.
 
@@ -32,20 +32,20 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
    Code: `Page::has_side_menu` / `side_menu` (shell), `App::rail` (app), `LabPage::side_menu` (Lab).
 4. **App icon** (owner's pick, 22 December 2026, after several rounds): a light L with an inside corner throwing
    orange sparks, in a dark furnace arch with a glowing mouth; the outer sparks fly past the rim. No yellow tile and
-   no star (too close to a well-known games publisher's mark). Source `app/assets/lightsmith.svg`; `lightsmith.ico`
-   (16 to 256 px) and `lightsmith-256.png` are made from it. `app/build.rs` puts the .ico into lightsmith.exe on
+   no star (too close to a well-known games publisher's mark). Source `crates/app/assets/lightsmith.svg`; `lightsmith.ico`
+   (16 to 256 px) and `lightsmith-256.png` are made from it. `crates/app/build.rs` puts the .ico into lightsmith.exe on
    Windows (`winresource`), so Explorer, the Start menu shortcut, the taskbar and Installed apps show it;
-   `window_icon` in `app/src/main.rs` sets it on the window (all systems); the installer uses it as `SetupIconFile`.
+   `window_icon` in `crates/app/src/main.rs` sets it on the window (all systems); the installer uses it as `SetupIconFile`.
 
 ## How it was tested
 
-- `job_cards_stay_inside_the_page_at_1280_and_1024_px` (pages/lab/tests/make.rs) passes, and fails on the old code
+- `job_cards_stay_inside_the_page_at_1280_and_1024_px` (crates/pages/lab/tests/make.rs) passes, and fails on the old code
   (content reached 2196.5 of 824 px).
-- Pictures at 1280 and 1024 px from `pages/lab/tests/shots.rs` checked by eye.
+- Pictures at 1280 and 1024 px from `crates/pages/lab/tests/shots.rs` checked by eye.
 - The real app (Linux, virtual 1280 by 800 screen, a fake brain answering `/api/lab`): opened the Lab, picked Model
   builder, clicked the strip (main menu back, Lab still showing Model builder), went to Chat, came back to the Lab
   (Model builder still open). Pictures in the pull request.
-- `leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile` (pages/lab/tests/page.rs).
+- `leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile` (crates/pages/lab/tests/page.rs).
 - The installer: Kit run 47753439057 on this branch (7 December 2026, no publish) passed on all three systems. The
   Windows runner had no Inno Setup, so Chocolatey installed 6.7.1; the installer compiled, installed silently, had
   every checked file, and uninstalled cleanly. Installer about 43 MB (artifact `lightsmith-setup-windows-x64`).
@@ -54,11 +54,11 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 - Installing on npc and the laptop, first run, an update over an installed copy, and uninstall, by a person.
 - The icon in Explorer, the taskbar, the Start menu, the installer and Installed apps on a real Windows machine.
-- SmartScreen warns on the unsigned installer (More info, Run anyway) until code signing exists (RELEASES.md).
+- SmartScreen warns on the unsigned installer (More info, Run anyway) until code signing exists (docs/RELEASES.md).
 
 ## Next step
 
 1. A person installs the preview installer on Windows and uses the app; record the result in the pull request.
 2. A versioned release (`v0.1.0`) still needs `release.yml`, one workspace version, and the owner's go
-   (RELEASES.md). Not started: needs the owner's go on scope.
+   (docs/RELEASES.md). Not started: needs the owner's go on scope.
 3. Later: Mac `.dmg` (needs an .icns from the same SVG), Linux packages (.desktop file and PNG icon).

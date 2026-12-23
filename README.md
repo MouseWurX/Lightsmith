@@ -102,27 +102,27 @@ Unproven in our lab, as we have yet to test.
 
 ## How it fits together
 
-    window (app/, pages/*, ui/, shell/)  ->  front door (core/)  ->  brain (brain/)  ->  engine (Lamplight)
+    window (app/, crates/pages/*, crates/ui/, crates/shell/)  ->  front door (crates/core/)  ->  brain (crates/brain/)  ->  engine (Lamplight)
 
-- **Window.** Native Rust. Each page is its own crate and plugs in through `shell/`. Pages never talk to the engine.
-- **Front door** (`core/`). The only part that speaks HTTP to the window. It sends each group of requests to the Rust
+- **Window.** Native Rust. Each page is its own crate and plugs in through `crates/shell/`. Pages never talk to the engine.
+- **Front door** (`crates/core/`). The only part that speaks HTTP to the window. It sends each group of requests to the Rust
   brain, or, while the port is unfinished, to Bob's brain program.
-- **Brain** (`brain/`). Bob's brain moved to Rust one group at a time. A group answers from Rust only after parity
-  tests show it answers the same as Bob on the same home. Status: [brain/PORT.md](brain/PORT.md).
+- **Brain** (`crates/brain/`). Bob's brain moved to Rust one group at a time. A group answers from Rust only after parity
+  tests show it answers the same as Bob on the same home. Status: [crates/brain/PORT.md](crates/brain/PORT.md).
 - **Engine.** Lamplight, in [its own repository](https://github.com/MouseWurX/lamplight). Only the engine launcher
-  (`brain/src/engine/`) starts or stops it, and engine changes go to Lamplight, never into this repository.
+  (`crates/brain/src/engine/`) starts or stops it, and engine changes go to Lamplight, never into this repository.
 
 | Folder | Crate | What it is |
 |---|---|---|
 | `app/` | lightsmith | The main window: navigation, brain connection, Find anything and Help keys. |
-| `shell/` | lightsmith-shell | The contract between the window and its pages (`Page`, `Ctx`). |
-| `pages/*` | lightsmith-page-* | One crate per page: chat, activity, files, lab, models, tools, help, plugins, settings. |
-| `ui/` | lightsmith-ui | Design system: tokens, line icons, components, themes, settings catalog. |
-| `brain/` | lightsmith-brain | The Rust brain: routes, agent loop, engine launcher, the Lab. |
-| `core/` | bob-core | The front door: route table and plugin manifest reader. |
-| `talk/` | bob-talk | Client for the brain's local API. |
-| `quick/` | bob-quick | Quick view: a small chat window. |
-| `term/` | bob-term | The assistant in a terminal. |
+| `crates/shell/` | lightsmith-shell | The contract between the window and its pages (`Page`, `Ctx`). |
+| `crates/pages/*` | lightsmith-page-* | One crate per page: chat, activity, files, lab, models, tools, help, plugins, settings. |
+| `crates/ui/` | lightsmith-ui | Design system: tokens, line icons, components, themes, settings catalog. |
+| `crates/brain/` | lightsmith-brain | The Rust brain: routes, agent loop, engine launcher, the Lab. |
+| `crates/core/` | bob-core | The front door: route table and plugin manifest reader. |
+| `crates/talk/` | bob-talk | Client for the brain's local API. |
+| `crates/quick/` | bob-quick | Quick view: a small chat window. |
+| `crates/term/` | bob-term | The assistant in a terminal. |
 | `model-lab/` | | The Forge's scripts for rented training runs. |
 | `cloud/` | | The RunPod worker image for serverless Lamplight. |
 
@@ -146,11 +146,11 @@ Pictures of the screens with no window:
 
 | Document | What it covers |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Intent, invariants and boundaries. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Intent, invariants and boundaries. |
 | [docs/decisions.md](docs/decisions.md) | Why things are as they are (append-only). |
-| [brain/PORT.md](brain/PORT.md) | The brain port, group by group. |
-| [RELEASES.md](RELEASES.md) | How a release is made, step by step. |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Your first change. |
+| [crates/brain/PORT.md](crates/brain/PORT.md) | The brain port, group by group. |
+| [docs/RELEASES.md](docs/RELEASES.md) | How a release is made, step by step. |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Your first change. |
 | [AGENTS.md](AGENTS.md) | The rules every contributor follows, people and AI agents alike. |
 | [docs/handoffs/](docs/handoffs/) | One handoff per piece of work: where it stands and what is next. |
 | [docs/lab-tools.md](docs/lab-tools.md), [docs/lab-recipes.md](docs/lab-recipes.md) | The Lab's tools and recipe format. |
@@ -159,12 +159,12 @@ Pictures of the screens with no window:
 ### Code map
 
 Each folder keeps a `MAP.md` beside its code, one line per file:
-[app](app/MAP.md), [shell](shell/MAP.md), [ui](ui/src/MAP.md), [brain](brain/src/MAP.md),
-[agent loop](brain/src/agent/MAP.md), [brain tests](brain/tests/MAP.md), [skills](brain/skills/MAP.md),
-[chat](pages/chat/MAP.md), [files](pages/files/MAP.md), [lab](pages/lab/MAP.md), [models](pages/models/MAP.md),
-[tools](pages/tools/MAP.md), [help](pages/help/MAP.md), [plugins](pages/plugins/MAP.md),
-[settings](pages/settings/MAP.md), [model-lab](model-lab/MAP.md), [RunPod worker](cloud/runpod-worker/MAP.md),
-[job queue](tools/job-queue/MAP.md).
+[app](crates/app/MAP.md), [shell](crates/shell/MAP.md), [ui](crates/ui/src/MAP.md), [brain](crates/brain/src/MAP.md),
+[agent loop](crates/brain/src/agent/MAP.md), [brain tests](crates/brain/tests/MAP.md), [skills](crates/brain/skills/MAP.md),
+[chat](crates/pages/chat/MAP.md), [files](crates/pages/files/MAP.md), [lab](crates/pages/lab/MAP.md), [models](crates/pages/models/MAP.md),
+[tools](crates/pages/tools/MAP.md), [help](crates/pages/help/MAP.md), [plugins](crates/pages/plugins/MAP.md),
+[settings](crates/pages/settings/MAP.md), [model-lab](forge/MAP.md), [RunPod worker](ops/runpod-worker/MAP.md),
+[job queue](ops/job-queue/MAP.md).
 
 ## Contributing
 
@@ -176,7 +176,7 @@ Lightsmith needs testers as much as programmers. If you can spare five minutes:
 - **Translate** the app into your language: open an issue and we will point you to the text.
 - **Tell us where the wording confused you.** Plain words are a feature.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers your first code change. Issues marked
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) covers your first code change. Issues marked
 [good first issue](https://github.com/MouseWurX/lightsmith/labels/good%20first%20issue) are small and self-contained.
 
 Lightsmith is maintained by Squeak (MouseWurX) with AI-assisted development: much of the code is written by AI
@@ -203,4 +203,4 @@ If Lightsmith is useful to you, a star or the Sponsor button on this page helps.
 
 ## Licence
 
-GPL-3.0 (see [LICENSE](LICENSE)). Inter font: SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
+GPL-3.0 (see [LICENSE](LICENSE)). Inter font: SIL Open Font License 1.1 (`crates/ui/fonts/OFL.txt`).

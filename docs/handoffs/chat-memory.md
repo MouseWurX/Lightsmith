@@ -51,14 +51,14 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
 
 | Where | What |
 |---|---|
-| [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md), "Node behaviour worth knowing" | The deliberate difference: chat memory, and History trimming. |
-| `brain/src/agent/flow.rs` `Turn::fit_memory`, `SET_ASIDE`, `Driver::trimmed` | Fitting each request to the memory; the cut kept for the turn. |
-| `brain/src/agent/chats.rs` `Fit`, `tokens`, `cut_point`, `trim_chunked`, `save_turn` | The chunked trim at save, and the older file. |
-| `brain/src/agent/live.rs` `Desk::run_job`, `Desk::save`, `Live::trimmed` | The memory size used at save, and the turn's cut passed to it. |
-| `brain/src/agent/mod.rs` `stop_plainly`; `check_settings` (Size no longer refused) | A plain stop message, without "not ported yet". |
-| `brain/src/agent/flow.rs` `low_ctx`; `live.rs` `Desk::wake` | Size is the memory a Low step and the wake load the brain with. Test: `size_sets_the_memory_a_low_message_asks_for`. |
-| [brain/tests/MAP.md](../../brain/tests/MAP.md): `prompts.rs`, `live.rs` (`CHUNK_TRIM`) | The brain's tests. |
-| [pages/chat/MAP.md](../../pages/chat/MAP.md): Size and the memory meter rows | The chat page's Size picker and meter (`model.rs` `Fill`, `SIZES`, `size_body`; `view.rs` `memory_meter`, `size_picker`; `lib.rs` `set_size`), and their tests. |
+| [crates/brain/src/agent/MAP.md](../../crates/brain/src/agent/MAP.md), "Node behaviour worth knowing" | The deliberate difference: chat memory, and History trimming. |
+| `crates/brain/src/agent/flow.rs` `Turn::fit_memory`, `SET_ASIDE`, `Driver::trimmed` | Fitting each request to the memory; the cut kept for the turn. |
+| `crates/brain/src/agent/chats.rs` `Fit`, `tokens`, `cut_point`, `trim_chunked`, `save_turn` | The chunked trim at save, and the older file. |
+| `crates/brain/src/agent/live.rs` `Desk::run_job`, `Desk::save`, `Live::trimmed` | The memory size used at save, and the turn's cut passed to it. |
+| `crates/brain/src/agent/mod.rs` `stop_plainly`; `check_settings` (Size no longer refused) | A plain stop message, without "not ported yet". |
+| `crates/brain/src/agent/flow.rs` `low_ctx`; `live.rs` `Desk::wake` | Size is the memory a Low step and the wake load the brain with. Test: `size_sets_the_memory_a_low_message_asks_for`. |
+| [crates/brain/tests/MAP.md](../../crates/brain/tests/MAP.md): `prompts.rs`, `live.rs` (`CHUNK_TRIM`) | The brain's tests. |
+| [crates/pages/chat/MAP.md](../../crates/pages/chat/MAP.md): Size and the memory meter rows | The chat page's Size picker and meter (`model.rs` `Fill`, `SIZES`, `size_body`; `view.rs` `memory_meter`, `size_picker`; `lib.rs` `set_size`), and their tests. |
 
 ## Failed so far
 
