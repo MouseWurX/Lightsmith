@@ -440,7 +440,7 @@ fn tidy(v: Vec<Node>) -> Vec<Node> {
                 let mut rows: Vec<Vec<Vec<Node>>> = rows.into_iter().map(|r| r.into_iter().map(tidy).collect()).collect();
                 // Steps lined up at their equals signs: the columns are looks, not a matrix's.
                 let bracket = matches!(out.last(), Some(Sign('(' | '[' | '|' | '‖')));
-                while !bracket && rows.iter().all(|r| r.len() > 1 && r[0].is_empty()) {
+                while !bracket && !rows.is_empty() && rows.iter().all(|r| r.len() > 1 && r[0].is_empty()) {
                     rows.iter_mut().for_each(|r| drop(r.remove(0)));
                 }
                 let lined = |r: &Vec<Vec<Node>>| r.len() < 2 || matches!(r[1].first(), Some(Sign('=' | '≠' | '<' | '>' | '≤' | '≥' | '≈' | '≡' | '≅' | '∼' | '→' | '⇒' | '⇔' | '⊂' | '⊆' | '∈')));
