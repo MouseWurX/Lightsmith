@@ -75,7 +75,7 @@ pub fn default_home(m: &Machine) -> PathBuf {
 
 /// home.js suggestedHome, for a computer with no home yet: a "Lightsmith" folder in your own folder, on every system.
 /// Visible, never emptied by clean-up tools, and not synced (Desktop and Documents often are). home.json points at it,
-/// so an older Bob on the same computer finds it too.
+/// so the next start finds it.
 pub fn suggested_home(m: &Machine) -> PathBuf {
     m.home_dir.join("Lightsmith")
 }
@@ -128,10 +128,12 @@ fn text(home: &Map<String, Value>, k: &str) -> String {
     home.get(k).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
-/// start-core.mjs findHome: home.json beside the program, then in appData/Bob; a home just above the program; then
+/// start-core.mjs findHome: home.json beside the program, then in appData/Lightsmith, then in appData/Bob (read, never
+/// written: Bob may still be used on this computer); a home just above the program; then
 /// BOB_AGENT_DIR; then the old default folder when it holds an "inn" folder; else ask.
 pub fn find_home(exe_dir: &Path, m: &Machine, disk: &Disk) -> Found {
-    let files = [exe_dir.join("home.json"), app_data_dir(m).join("Bob").join("home.json")];
+    let data = app_data_dir(m);
+    let files = [exe_dir.join("home.json"), data.join("Lightsmith").join("home.json"), data.join("Bob").join("home.json")];
     let (mut home, file) = match read_home_from(&files, disk) {
         Ok(r) => r,
         Err(why) => return Found::Problem(why),
@@ -167,13 +169,13 @@ pub fn find_home(exe_dir: &Path, m: &Machine, disk: &Disk) -> Found {
 
 /// home-setup.cjs homeFileFor: which home.json to write when the home is chosen or moved. The one beside the program
 /// if it is there, or if that folder can be written (a portable copy; never on a Mac, where the program sits inside
-/// its bundle), else appData/Bob/home.json (a pointer only; nothing else is kept there).
+/// its bundle), else appData/Lightsmith/home.json (a pointer only; nothing else is kept there).
 pub fn home_file_for(exe_dir: &Path, m: &Machine, disk: &Disk) -> PathBuf {
     let here = exe_dir.join("home.json");
     if (disk.exists)(&here) || (m.os() != "mac" && (disk.writable)(exe_dir)) {
         return here;
     }
-    app_data_dir(m).join("Bob").join("home.json")
+    app_data_dir(m).join("Lightsmith").join("home.json")
 }
 
 /// home.js homeProblem: why a folder can't be your home, or "" when it can. `current` is the home in use.
@@ -331,6 +333,11 @@ mod tests {
         let Found::Here { agent_dir, config, source, .. } = got else { panic!("{got:?}") };
         assert_eq!((agent_dir, config, source.as_str()), (PathBuf::from("/data/home"), PathBuf::from("/data/home/config.json"), "installer"));
 
+        // Lightsmith's own note comes before Bob's.
+        let f = Fake::new(&[("/u/me/.config/Lightsmith/home.json", "{\"agentDir\":\"/mine\"}"), ("/u/me/.config/Bob/home.json", "{\"agentDir\":\"/bobs\"}")], &[]);
+        let Found::Here { agent_dir, .. } = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
+        assert_eq!(agent_dir, PathBuf::from("/mine"));
+
         let f = Fake::new(&[("/u/me/.config/Bob/home.json", "[1]")], &[]);
         let Found::Problem(why) = with(&f, |d| find_home(Path::new("/app"), &m, d)) else { panic!() };
         assert!(why.contains("home.json") && why.contains("won't guess"), "{why}");
@@ -369,10 +376,10 @@ mod tests {
         let mut f = Fake::new(&[], &[]);
         assert_eq!(with(&f, |d| home_file_for(Path::new("/app"), &m, d)), PathBuf::from("/app/home.json"));
         f.locked.push(PathBuf::from("/app"));
-        assert_eq!(with(&f, |d| home_file_for(Path::new("/app"), &m, d)), PathBuf::from("/u/me/.config/Bob/home.json"));
+        assert_eq!(with(&f, |d| home_file_for(Path::new("/app"), &m, d)), PathBuf::from("/u/me/.config/Lightsmith/home.json"));
         let mac = machine("darwin");
         let f = Fake::new(&[], &[]);
-        assert_eq!(with(&f, |d| home_file_for(Path::new("/Applications/L.app/Contents/MacOS"), &mac, d)), PathBuf::from("/u/me/Library/Application Support/Bob/home.json"));
+        assert_eq!(with(&f, |d| home_file_for(Path::new("/Applications/L.app/Contents/MacOS"), &mac, d)), PathBuf::from("/u/me/Library/Application Support/Lightsmith/home.json"));
     }
 
     #[test]

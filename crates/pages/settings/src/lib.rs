@@ -522,7 +522,7 @@ fn done(body: &Value) -> String {
 
 /// The first-run setup and what it needs from the brain.
 #[derive(Default)]
-struct SetupState { screen: Setup, plan: setup::Plan, models: Value, home: String, running: bool, error: String }
+struct SetupState { screen: Setup, plan: setup::Plan, models: Value, home: String, running: bool, error: String, pack: String, left: Value }
 
 pub struct SettingsPage {
     w: Wiring,
@@ -560,6 +560,16 @@ impl SettingsPage {
             let base = cx.brain.base.clone();
             cx.spawn(ID, tag, move |_| wrap(client::call(&base, "GET", route, None, "")));
         }
+        // Models and engines already on the drives, before any download is offered.
+        if let Some(st) = self.setup.as_mut() { st.screen.searching = true; }
+        let base = cx.brain.base.clone();
+        cx.spawn(ID, "setup:find", move |_| wrap(client::call(&base, "POST", "/api/models/find-on-drives", Some(&json!({ "once": true })), "")));
+    }
+
+    /// Reads the model list for setup; `after` when the drive search has ended.
+    fn setup_models(st: &SetupState, after: bool, cx: &mut Ctx) {
+        let (base, pack) = (cx.brain.base.clone(), st.pack.clone());
+        cx.spawn(ID, format!("setup:{}:{pack}", if after { "found" } else { "models" }), move |_| wrap(client::call(&base, "GET", "/api/models", None, "")));
     }
 
     fn finish_setup(&mut self, cx: &mut Ctx) {
@@ -569,10 +579,7 @@ impl SettingsPage {
         let calls = setup::finish_calls(&st.screen, &st.plan, &st.models, &st.home);
         let base = cx.brain.base.clone();
         cx.spawn(ID, "setup:done", move |_| {
-            for (route, body, ok) in calls {
-                let (status, v) = client::call(&base, "POST", route, Some(&body), ok)?;
-                if let Some(why) = client::refusal(status, &v) { return Err(why); }
-            }
+            setup::run(calls, |how, route, body, ok| client::call(&base, how, route, body, ok))?;
             Ok(Value::Null)
         });
     }
@@ -701,13 +708,26 @@ impl Page for SettingsPage {
             ("setup:hw", Ok((200, hw))) => {
                 let pack = setup::apply_hardware(&mut st.screen, &hw);
                 st.screen.wait = Some("Loading the model catalog.".into());
-                let base = cx.brain.base.clone();
-                cx.spawn(ID, format!("setup:models:{}", pack), move |_| wrap(client::call(&base, "GET", "/api/models", None, "")));
+                st.pack = pack;
+                Self::setup_models(st, !st.left.is_null(), cx);
+            }
+            // The search ended (or failed: then what the models folder holds is all that is known). The list is read
+            // again with what it found; `searching` ends when that list is in, so no download shows in between.
+            ("setup:find", r) => {
+                st.left = match r { Ok((200, v)) => v["left"].clone(), _ => json!({}) };
+                if !st.pack.is_empty() { Self::setup_models(st, true, cx); }
             }
             ("setup:home", Ok((200, h))) => { st.home = h["folder"].as_str().unwrap_or("").to_string(); if st.screen.folder.is_empty() { st.screen.folder = st.home.clone(); } }
-            (tag, Ok((200, models))) if tag.starts_with("setup:models:") => { st.plan = setup::apply_models(&mut st.screen, &models, &tag["setup:models:".len()..]); st.models = models; }
-            ("setup:done", Ok(_)) => { self.setup = None; cx.status = Some("Setup finished. Downloads continue in the background.".into()); let c = self.w.start(); self.run(c, cx); }
-            ("setup:done", Err(e)) => { st.running = false; st.screen.finished = false; st.error = e; }
+            (tag, Ok((200, mut models))) if tag.starts_with("setup:models:") || tag.starts_with("setup:found:") => {
+                // A list asked for before the search ended says nothing about what the search found.
+                if tag.starts_with("setup:found:") { st.screen.searching = false; } else if !st.left.is_null() { return; }
+                models["left"] = st.left.clone();
+                let pack = st.pack.clone();
+                st.plan = setup::apply_models(&mut st.screen, &models, &pack);
+                st.models = models;
+            }
+            ("setup:done", Ok(_)) => { self.setup = None; cx.status = Some("Setup finished.".into()); let c = self.w.start(); self.run(c, cx); }
+            ("setup:done", Err(e)) => { st.running = false; st.screen.finished = false; st.screen.skipped = false; st.error = e; }
             (_, Err(e)) | (_, Ok((_, Value::String(e)))) => { st.screen.wait = Some(format!("The brain did not answer: {}", e)); }
             _ => {}
         }
@@ -721,6 +741,8 @@ impl Page for SettingsPage {
         if let Some(st) = self.setup.as_mut() {
             if !st.error.is_empty() { badge(ui, Status::Bad, &format!("Setup could not finish: {}", st.error)); }
             st.screen.show(ui);
+            // The engine total follows the capabilities switched on.
+            if !st.models.is_null() { setup::refresh_engines(&mut st.screen, &st.plan, &st.models); }
             if st.screen.finished { self.finish_setup(cx); }
             return;
         }
