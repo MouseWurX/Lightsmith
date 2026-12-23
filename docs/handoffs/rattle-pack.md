@@ -47,8 +47,9 @@ in those answers matched the source files byte for byte. Some 25 plain questions
 
 - Whether the programs build or prove is Anthropic's word: nothing was run.
 - One answer can be long (up to about 40,000 characters when five whole programs match).
-- With this pack on, a question about something else can get Rattle passages when no other pack has better ones ("vector
-  space basis" found Rattle's vectors). The pack's own tick box turns it off.
+- A question about something else no longer gets Rattle passages just because no other pack has better ones
+  ([meaning-search.md](meaning-search.md)). One that shares the pack's words still can ("vector space basis" and Rattle's
+  vectors, not tried again since).
 - "Write a function that returns the maximum" does not find the guide's `max`; "Rattle max function" does.
 
 Next step: unpack it into `<home>/knowledge` on a real machine and ask in the app. Not yet checked there.

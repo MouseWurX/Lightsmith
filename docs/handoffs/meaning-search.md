@@ -7,7 +7,8 @@ that starts over when stopped, and unrelated packs crowding a question out.
 
 - `crates/brain/src/library_embed.rs`: `build` (resume, skipped pieces), `Live` (turns on the one server), `stopped_at`.
 - `crates/brain/src/engine/args.rs` `for_vectors`; `engine/mod.rs` `with_file`; `engine/gguf.rs` `pooling`.
-- `crates/brain/src/library.rs` `AllPacks`, `search`; `crates/ui/src/panels.rs` (Continue meaning index).
+- `crates/brain/src/library.rs` `AllPacks`, `Asked` (whether a passage is about the question), `search`;
+  `crates/brain/src/lightwell.rs` `facts_that_fit`; `crates/ui/src/panels.rs` (Continue meaning index).
 
 ## What was wrong
 
@@ -36,7 +37,36 @@ needed, and one would hide good answers when a single pack holds them all.
 A build killed part way carried on from its last batch and gave the same ids; 4 of 323,328 numbers differed by one step
 from a build made in one go, which is rounding.
 
+## A question about nothing in the library gets nothing
+
+A search always has a best passage. With many packs on, "how do I train my dog to sit" got medical facts, and questions
+about everyday things got passages of code. Each of the question's words now weighs as much as it is rare over all the
+packs, and a passage must cover 60% of that weight (`SHARE`), or a large amount of it for a long message (`PLENTY`). It
+is also enough that the question names the pack, or holds a code such as TP53 that the passage has. A fact reached
+through a name or a link passes the same check, or its name is a fair part of the question (`NAMED`). No pack is
+treated specially, and there is no setting.
+
+Tried on UniProt, MeSH, ChEBI, USDA, our own mathematics and computing facts, the Rattle pack and our notes together,
+with questions written for this:
+
+| Questions | Before | Now |
+|---|---|---|
+| 66 about nothing in the library: got nothing | 2 | 54 |
+| 55 about something in it: got something from the right pack | 53 | 51 |
+| 344 Rattle programs by name: found | 328 | 328 |
+| 480 facts by name: found | 462 | 468 |
+
+"The right pack" is all that was checked for the 55, not whether the fact answers the question. The limits were set on
+these same questions, so expect somewhat worse on others.
+
+Still wrong: a word with two meanings ("tie a tie" finds the TIE receptors; "good names for a cat" finds the names of
+the species), and a few questions whose everyday words are all in our notes. Lost: "what does hemoglobin attach to",
+"what diseases are caused by mutations in CFTR", and a long message about a smoothie's protein.
+
 ## Left
+
+- **Unrelated questions with a meaning index.** The check above is on words. Search by meaning still gives the nearest
+  passages whatever the question, and needs its own limit, measured for each embedding model.
 
 - Check in the app: pick `nomic-embed-text` in Search by meaning, build a pack's index, close the app part way, continue.
 - Not tried on Lamplight itself, on Windows, or with the 299,663 theorems.

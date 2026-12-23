@@ -374,6 +374,23 @@ fn both_numbers(q: &str) -> String {
 /// the question.
 struct AllPacks<'a>(&'a [(Pack, Arc<Open>, tantivy::Searcher)]);
 
+/// The packs that are on and can be searched.
+fn open_on(lib: &Path, cfg: &Value) -> Vec<(Pack, Arc<Open>, tantivy::Searcher)> {
+    let on = packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id));
+    on.filter_map(|p| {
+        let o = open(&lib.join(&p.id)).ok()?;
+        fields_of(&o.index.schema())?;
+        let s = o.reader.searcher();
+        Some((p, o, s))
+    })
+    .collect()
+}
+
+/// What a question asks about, weighed over the packs that are on.
+pub fn asked(lib: &Path, cfg: &Value, question: &str) -> Asked {
+    Asked::new(question, &AllPacks(&open_on(lib, cfg)))
+}
+
 impl AllPacks<'_> {
     fn sum(&self, f: &dyn Fn(&tantivy::Searcher) -> tantivy::Result<u64>) -> tantivy::Result<u64> {
         self.0.iter().map(|(_, _, s)| f(s)).sum()
@@ -392,8 +409,123 @@ impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
     }
 }
 
+/// Words that say what kind of help is wanted, not what about: they don't count for how well a passage fits.
+const ASKING: &[&str] = &[
+    "about", "all", "am", "answer", "any", "anyone", "because", "been", "best", "better", "but", "cause", "caused",
+    "could", "describe", "did", "didn", "does", "doesn", "don", "every", "example", "explain", "find", "get", "give",
+    "good", "had", "has", "have", "he", "hello", "help", "her", "hi", "him", "his", "if", "into", "isn", "just",
+    "know", "last", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
+    "more", "most", "must", "need", "new", "no", "not", "now", "off", "one", "only", "other", "our", "out", "over",
+    "please", "re", "s", "said", "say", "says", "she", "should", "show", "since", "so", "some", "such", "symptom",
+    "symptoms", "t", "take", "taken", "tell", "than", "thanks", "that", "their", "them", "then", "there", "these",
+    "they", "thing", "too", "under", "up", "us", "use", "used", "ve", "very", "want", "was", "way", "we", "were",
+    "while", "whose", "will", "without", "work", "would", "write", "yes", "yet", "your",
+];
+
+/// A passage's length in words that counts as usual when its words are weighed.
+const USUAL_WORDS: f32 = 200.0;
+
+/// The least share of a question's rarity a passage must cover to be shown (`Asked::covered`), and the amount that is
+/// enough whatever the share: a long message about a mixture-of-experts model holds many words no passage has. Set by
+/// 66 questions about nothing in the library and 879 about something in it (docs/handoffs/meaning-search.md).
+const SHARE: f32 = 0.6;
+const PLENTY: f32 = 28.0;
+/// The least share of a question a one-word name must be for its facts to be shown (`Asked::names`).
+const NAMED: f32 = 0.36;
+
+/// The question's words, each with how rare it is over every pack.
+pub struct Asked {
+    words: Vec<(String, f32)>,
+    /// The ones written like a code or a gene (TP53, CFTR), which name one thing even in a long message.
+    codes: Vec<String>,
+}
+
+/// Words as the index has them (letters and digits, lower case), each in the singular.
+fn index_words(t: &str) -> impl Iterator<Item = String> + '_ {
+    t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| crate::knowledge::singular(&w.to_lowercase()))
+}
+
+impl Asked {
+    fn new(q: &str, counts: &AllPacks) -> Asked {
+        use tantivy::query::Bm25StatisticsProvider as _;
+        let all = counts.total_num_docs().unwrap_or(0) as f32;
+        let mut words: Vec<String> = Vec::new();
+        let plain = |w: &str| !crate::knowledge::words(w).is_empty() && !ASKING.contains(&w);
+        for w in q.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).filter(|w| plain(w)).map(|w| crate::knowledge::singular(&w)) {
+            if !words.contains(&w) {
+                words.push(w);
+            }
+        }
+        let rare = |w: &String| {
+            let forms = std::iter::once(w.clone()).chain(crate::knowledge::other_numbers(w));
+            let of = |form: &str| {
+                let Some((_, o, _)) = counts.0.first() else { return 0 };
+                let Some(f) = fields_of(&o.index.schema()) else { return 0 };
+                [f.title, f.text, f.topic].iter().filter_map(|f| counts.doc_freq(&tantivy::Term::from_field_text(*f, form)).ok()).max().unwrap_or(0)
+            };
+            let have = (forms.map(|x| of(&x)).sum::<u64>() as f32).min(all);
+            (1.0 + (all - have + 0.5) / (have + 0.5)).ln()
+        };
+        let code = |w: &str| {
+            let has = |f: fn(char) -> bool| w.chars().any(f);
+            w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
+        };
+        let codes = q.split(|c: char| !c.is_alphanumeric()).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
+        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes }
+    }
+
+    /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
+    /// best one is still about something else. A question that names the pack ("rattle", "docs") wants it.
+    fn enough(&self, h: &Hit) -> bool {
+        let pack = crate::knowledge::singular(&h.pack);
+        let named = self.words.iter().any(|(w, _)| *w == pack);
+        named || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+    }
+
+    /// `enough`, for a text and its title.
+    pub fn fits(&self, title: &str, text: &str) -> bool {
+        let (share, amount) = self.covered(title, text);
+        share >= SHARE || amount >= PLENTY || self.coded(title) || (share >= NAMED && self.coded(text))
+    }
+
+    /// Whether a text holds one of the question's codes.
+    fn coded(&self, name: &str) -> bool {
+        index_words(name).any(|w| self.codes.contains(&w))
+    }
+
+    /// Whether a name the question holds is what it asks about, so that what is known of it belongs in the answer even
+    /// where the other words don't match ("what does haemoglobin attach to"). A name of two words or more is; one word
+    /// must be a fair part of the question, or "how do I train my dog to sit" gets facts about Dogs.
+    pub fn names(&self, name: &str) -> bool {
+        let own: Vec<String> = index_words(name).collect();
+        self.words.iter().filter(|(w, _)| own.contains(w)).count() >= 2 || self.covered(name, "").0 >= NAMED || self.coded(name)
+    }
+
+    /// How much of the question a passage is about: the share of its words' rarity the passage covers (0 to 1), and the
+    /// amount. A word in the title counts whole; one in the text counts more the more often it comes, for the passage's
+    /// length, so a long program that has every word somewhere is not about them all.
+    fn covered(&self, title: &str, text: &str) -> (f32, f32) {
+        let total: f32 = self.words.iter().map(|(_, r)| r).sum();
+        if total <= 0.0 {
+            return (1.0, 0.0);
+        }
+        let title: std::collections::HashSet<String> = index_words(title).collect();
+        let (mut n, mut times) = (0u32, HashMap::<String, u32>::new());
+        for w in index_words(text) {
+            n += 1;
+            if self.words.iter().any(|(a, _)| *a == w) {
+                *times.entry(w).or_default() += 1;
+            }
+        }
+        let long = 0.5 * (0.25 + 0.75 * n as f32 / USUAL_WORDS);
+        let got: f32 = self.words.iter().map(|(w, r)| if title.contains(w) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) }).sum();
+        (got / total, got)
+    }
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
-/// piece that shares only one of them is left out while another shares two.
+/// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
+/// (`Asked::enough`).
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
     // question has nothing else.
@@ -404,14 +536,7 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         return Vec::new();
     }
     let mut hits = Vec::new();
-    let mut open_packs = Vec::new();
-    for p in packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id)) {
-        let Ok(o) = open(&lib.join(&p.id)) else { continue };
-        if fields_of(&o.index.schema()).is_some() {
-            let s = o.reader.searcher();
-            open_packs.push((p, o, s));
-        }
-    }
+    let open_packs = open_on(lib, cfg);
     let counts = AllPacks(&open_packs);
     for (p, o, searcher) in &open_packs {
         let Some(f) = fields_of(&o.index.schema()) else { continue };
@@ -431,6 +556,8 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
             });
         }
     }
+    let fits = Asked::new(&all, &counts);
+    hits.retain(|h| fits.enough(h));
     let asked = crate::lightwell::word_set(&all);
     if asked.len() >= 3 {
         let two = |h: &Hit| crate::lightwell::word_set(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text)).intersection(&asked).nth(1).is_some();
@@ -620,6 +747,40 @@ mod tests {
         let _ = std::fs::remove_dir_all(&lib);
     }
 
+    /// Two packs of ten passages each, so everyday words are common and names are rare.
+    fn two_packs(lib: &Path) {
+        let ship = |i: u32| line(&format!("s{i}"), &format!("Harbour {i}"), &format!("Ships wait at quay {i} while the crew loads cargo and the captain signs papers."));
+        let long = format!("{} person moon first walk {}", "let x = step(x); ".repeat(400), "let y = step(y); ".repeat(400));
+        build(lib, &meta("ships", "reference"), (0..9).map(ship).chain([line("p", "Program", &long)]), "2026-12-23").unwrap();
+        let body = |i: u32| line(&format!("b{i}"), &format!("Organ {i}"), &format!("Organ {i} is part of the body and does its work with blood from the heart."));
+        let gene = line("g", "Cell guardian protein", "The gene TP53 makes this protein, found in the nucleus of the cell.");
+        build(lib, &meta("bodies", "reference"), (0..9).map(body).chain([gene]), "2026-12-23").unwrap();
+    }
+
+    #[test]
+    fn a_question_about_nothing_in_the_packs_gets_nothing() {
+        let lib = tmp("nothing");
+        two_packs(&lib);
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        for q in ["how do I train my dog to do its work", "recommend a good book about the Roman Empire", "who was the first person to walk on the moon"] {
+            assert_eq!(ids(q), Vec::<String>::new(), "{q}");
+        }
+        assert_eq!(ids("what does the captain sign").len(), 5);
+        assert_eq!(ids("cargo").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_code_or_the_packs_own_name_is_enough() {
+        let lib = tmp("codes");
+        two_packs(&lib);
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        assert_eq!(ids("what illnesses does TP53 cause"), ["g"]);
+        assert_eq!(ids("tell me about wooden sailing cargo boats"), Vec::<String>::new());
+        assert_eq!(ids("tell me about wooden sailing cargo ships").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
     #[test]
     fn ids_are_plain() {
         assert!(valid_id("openstax-physics"));
@@ -747,9 +908,10 @@ mod tests {
         build(&lib, &meta("papers", "reference"), papers, "d").unwrap();
         let of = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.pack).collect::<Vec<_>>();
         assert_eq!(of("how do I cut experts from a model"), ["papers"; 5]);
-        // The theorems about cuts are still there for a question about them, and one shared word is better than none.
+        // The theorems about cuts are still there for a question about them. One shared word of three isn't enough.
         assert_eq!(of("dedekind cut")[0], "maths");
-        assert_eq!(of("elimination of ordinary quantifiers"), ["maths"]);
+        assert_eq!(of("cut elimination")[0], "maths");
+        assert_eq!(of("elimination of ordinary quantifiers"), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&lib);
     }
 
