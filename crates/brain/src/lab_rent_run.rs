@@ -315,6 +315,12 @@ impl Job {
                 }
             }
             let done = got.is_some() && self.read(&pod, "out.done").is_some();
+            // The job writes its last status before out.done. One that ended after the status was read above has said more.
+            if done && status["phase"] != "done" {
+                if let Some(s) = self.read(&pod, "out/status.json").and_then(|t| serde_json::from_str(&t).ok()) {
+                    status = s;
+                }
+            }
             let mut phase = js::string_or_empty(status.get("phase"));
             // A cut: what to count the experts with goes to the GPU, then the user's pick.
             if !sent && got.is_some() {

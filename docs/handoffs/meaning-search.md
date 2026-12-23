@@ -63,6 +63,29 @@ Still wrong: a word with two meanings ("tie a tie" finds the TIE receptors; "goo
 the species), and a few questions whose everyday words are all in our notes. Lost: "what does hemoglobin attach to",
 "what diseases are caused by mutations in CFTR", and a long message about a smoothie's protein.
 
+## Millions of passages, and EmbeddingGemma
+
+Models plans a pack of all of English Wikipedia (handoffs issue 119), with EmbeddingGemma 2 and about nine million
+vectors, made on another computer.
+
+- **Words the model expects** (`agent/meaning.rs` `as_titled`, `as_query`), from Google's model card: a passage is
+  `title: {title} | text: {text}`, with `none` for no title, and a question is `task: search result | query: {question}`.
+  Changing them means making every vector again.
+- **256 numbers a vector**, the first 256 scaled to length 1 again (`stored`). The card gives an English score of 67.78,
+  against 68.46 for all 768. An index with all 768 is still read.
+- **The model's name** in about.json can differ from Settings by folder, ending and compression (`same_model`).
+- **Speed**: `nearest` compares on every thread and keeps only the best. On 4 cores with made-up vectors, 2 million of
+  768 numbers took 0.25 to 0.35 s (Models timed about 3 s before, on another machine), and 9 million of 256 took 0.44 to
+  0.49 s, 3 s to load once, and 2.5 GB of memory.
+- **Kiwix's line** "This article is issued from Wikipedia..." is left out of ZIM imports (`without_kiwix_line`). Packs
+  already made keep it until they are made again.
+
+Tried with EmbeddingGemma 2 Q8_0 on llama.cpp b12418 and five small passages: each of five questions found its own, with
+768 and with 256 numbers. Not tried on Lamplight, or with real Wikipedia vectors.
+
+`build` still reads a whole pack into memory first, which nine million passages would not fit on most computers. An
+index made elsewhere isn't affected.
+
 ## Left
 
 - **Unrelated questions with a meaning index.** The check above is on words. Search by meaning still gives the nearest

@@ -633,6 +633,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
     let lib = dir(&b.home);
     let (list, problems) = packs(&lib);
     let jobs = crate::library_get::jobs().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let model = crate::library_embed::model_of(&cfg);
     let rows: Vec<Value> = list
         .iter()
         .map(|p| {
@@ -640,12 +641,15 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
             v["on"] = json!(pack_on(&cfg, &p.id));
             v["stale"] = json!(stale(&lib, p));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
+            // Under the name Settings has for it, which is what the panel compares.
+            if let Some(m) = model.as_deref().filter(|m| v["meaning"]["model"].as_str().is_some_and(|x| crate::library_embed::same_model(x, m))) {
+                v["meaning"]["model"] = json!(m);
+            }
             v["meaningStopped"] = crate::library_embed::stopped_at(&lib.join(&p.id));
             v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
             v
         })
         .collect();
-    let model = crate::library_embed::model_of(&cfg);
     crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "rented": crate::serverless::job_view(b), "brains": crate::library_facts::brains_here(&cfg, &b.machine), "folder": lib.to_string_lossy(), "problems": problems }))
 }
 
