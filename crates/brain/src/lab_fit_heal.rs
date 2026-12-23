@@ -808,7 +808,10 @@ mod tests {
 
     #[test]
     fn packed_weights_read_as_llama_cpp_reads_them() {
-        let all: Value = serde_json::from_str(include_str!("../tests/golden/moe-dequant-ref.json")).unwrap();
+        let mut all: Value = serde_json::from_str(include_str!("../tests/golden/moe-dequant-ref.json")).unwrap();
+        // The small types, packed and read back by llama.cpp's own ggml-quants.c (llama-cpp-sys-2 0.1.161).
+        let more: Value = serde_json::from_str(include_str!("../tests/golden/moe-dequant-ref2.json")).unwrap();
+        all.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         for (name, f) in all.as_object().unwrap() {
             let hex = f["hex"].as_str().unwrap();
             let b: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
@@ -816,7 +819,7 @@ mod tests {
             assert_eq!(y.len() as u64, f["n"].as_u64().unwrap(), "{name}");
             for p in f["pick"].as_array().unwrap() {
                 let (i, v) = (p[0].as_u64().unwrap() as usize, p[1].as_f64().unwrap());
-                assert!((y[i] as f64 - v).abs() <= 1e-4 * v.abs().max(1.0), "{name} [{i}]: {} and {v}", y[i]);
+                assert!((y[i] as f64 - v).abs() <= 1e-4 * v.abs().max(1e-3), "{name} [{i}]: {} and {v}", y[i]);
             }
         }
     }

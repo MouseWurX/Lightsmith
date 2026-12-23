@@ -146,6 +146,9 @@ pub mod lab_spec;
 pub mod lab_wicktrim;
 pub mod lab_table;
 pub mod lab_run;
+pub mod lab_maps;
+pub mod lab_maps_pic;
+pub mod lab_unpack;
 pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_write;
@@ -907,6 +910,9 @@ pub const ROUTES: &[Route] = &[
     // Fit a big model (lab_fit.rs), the same.
     Route { group: "lab-live", method: "GET", path: "/api/lab/fit", handle: lab_fit::get_fit },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/fit/*", handle: lab_fit::post_fit },
+    // Before and after maps (lab_maps.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/maps", handle: lab_maps::get_maps },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/maps/*", handle: lab_maps::post_maps },
     // Rented jobs (lab_rent.rs), the same.
     Route { group: "lab-live", method: "GET", path: "/api/lab/rent", handle: lab_rent::get_rent },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/rent/*", handle: lab_rent::post_rent },

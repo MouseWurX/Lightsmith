@@ -25,6 +25,9 @@ fancy-regex = "0.14"
 # zip.rs reads the zip itself as zip.js does and needs only raw inflate, with a cap on the size it gives. Pure Rust, and
 # already in the workspace's lock file (the shell's picture decoders use it).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Why ab_glyph: the before and after maps (lab_maps_pic.rs) are saved as pictures with labels in the app's own font. Pure
+# Rust (Apache-2.0), already in the workspace's lock file (egui draws its text with a cousin of it).
+ab_glyph = "0.2"
 # Why tantivy: the knowledge library (library.rs) holds packs of gigabytes (textbooks, Wikipedia's science articles,
 # your own books), too big to keep in memory as knowledge.rs's plugin facts are. tantivy is a pure-Rust search
 # library (MIT) that keeps a BM25 index on disk and reads it through memory-mapped files, so a lookup over gigabytes

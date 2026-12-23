@@ -10,6 +10,8 @@ egui = { version = "=0.34.3", default-features = false, features = ["default_fon
 lightsmith-shell = { path = "../../shell" }
 lightsmith-ui = { path = "../../ui" }
 serde_json = "1"
+# Shows the before and after maps' saved pictures (src/tools/maps.rs); already used by the Files page.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
 lightsmith-shell = { path = "../../shell" }

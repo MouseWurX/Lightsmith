@@ -99,7 +99,7 @@ fn rec_file(cfg: &Value, brain: &Value, id: Option<&Value>) -> PathBuf {
     brain_dir(cfg, brain).join(format!("{}.json", slug_of(id)))
 }
 
-fn brain_by(b: &Brain, cfg: &Value, id: Option<&Value>) -> Option<Value> {
+pub(crate) fn brain_by(b: &Brain, cfg: &Value, id: Option<&Value>) -> Option<Value> {
     let want = js::string_or_empty(id);
     crate::lab::lab_brains(cfg, &b.machine).into_iter().find(|x| js::string(x.get("id")) == want)
 }
@@ -507,17 +507,22 @@ pub fn keep_beside(brain: &Value, layers: f64, experts: f64) -> Option<(f64, Val
     let mut names: Vec<String> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|f| re.is_match(f)).collect();
     names.sort();
     names.sort_by_key(|f| (!f.starts_with(&stem), f != "bob-keep.json"));
-    for f in names {
-        let j = read_json(&dir.join(&f));
+    // First a list with as many experts on every layer; else one whose layers kept different numbers, the most of them
+    // as many as the file says it has. A layer without experts has no row.
+    for (f, uneven) in names.iter().map(|f| (f, false)).chain(names.iter().map(|f| (f, true))) {
+        let j = read_json(&dir.join(f));
         let Some(l) = j.get("layers").and_then(Value::as_array) else { continue };
+        if uneven && experts != 0.0 && l.iter().map(|k| k.as_array().map_or(0, Vec::len)).max().unwrap_or(0) as f64 != experts {
+            continue;
+        }
         if layers != 0.0 && l.len() as f64 != layers {
             continue;
         }
         let ok = l.iter().all(|k| {
-            k.as_array().is_some_and(|k| {
+            (uneven && k.is_null()) || k.as_array().is_some_and(|k| {
                 let ints = k.iter().all(|x| x.is_number() && int_in(js::number(Some(x)), f64::INFINITY));
                 let mut seen = std::collections::HashSet::new();
-                ints && (experts == 0.0 || k.len() as f64 == experts) && k.iter().all(|x| seen.insert(x.to_string()))
+                ints && (uneven || experts == 0.0 || k.len() as f64 == experts) && k.iter().all(|x| seen.insert(x.to_string()))
             })
         });
         if !ok {
@@ -1151,7 +1156,7 @@ fn f16(h: u16) -> f32 {
     }
 }
 
-fn hb(b: &[u8], o: usize) -> f32 {
+pub(crate) fn hb(b: &[u8], o: usize) -> f32 {
     f16(u16::from_le_bytes([b[o], b[o + 1]]))
 }
 
@@ -1181,11 +1186,22 @@ fn layout(t: u32) -> Option<(usize, usize)> {
         // Lightsmith: IQ4_NL and IQ4_XS too (the heal reads running files; lab_fit_heal.rs).
         20 => (32, 18),
         23 => (256, 136),
+        // The small types big mixture-of-experts files use (lab_unpack.rs).
+        16 => (256, 66),
+        17 => (256, 74),
+        18 => (256, 98),
+        19 => (256, 50),
+        21 => (256, 110),
+        22 => (256, 82),
+        29 => (256, 56),
+        39 => (32, 17),
+        41 => (128, 18),
+        42 => (64, 18),
         _ => return None,
     })
 }
 
-fn type_name(t: u32) -> String {
+pub(crate) fn type_name(t: u32) -> String {
     match t {
         0 => "F32".into(),
         1 => "F16".into(),
@@ -1202,6 +1218,16 @@ fn type_name(t: u32) -> String {
         14 => "Q6_K".into(),
         20 => "IQ4_NL".into(),
         23 => "IQ4_XS".into(),
+        16 => "IQ2_XXS".into(),
+        17 => "IQ2_XS".into(),
+        18 => "IQ3_XXS".into(),
+        19 => "IQ1_S".into(),
+        21 => "IQ3_S".into(),
+        22 => "IQ2_S".into(),
+        29 => "IQ1_M".into(),
+        39 => "MXFP4".into(),
+        41 => "Q1_0".into(),
+        42 => "Q2_0".into(),
         _ => format!("type {t}"),
     }
 }
@@ -1383,7 +1409,7 @@ fn unpack_block(t: u32, b: &[u8], o: usize, y: &mut [f32], a: usize) {
                 sc += 8;
             }
         }
-        _ => {}
+        _ => crate::lab_unpack::unpack(t, &b[o..], &mut y[a..]),
     }
 }
 
@@ -1407,24 +1433,27 @@ pub fn unpack_row(buf: &[u8], t: u32, n: usize) -> Vec<f32> {
 }
 
 /// sampleRows: ROWS rows of a matrix, evenly spread, the same in every brain of that shape.
-fn sample_rows(from: usize, count: usize) -> Vec<usize> {
+pub(crate) fn sample_rows(from: usize, count: usize) -> Vec<usize> {
     let k = ROWS.min(count);
     (0..k).map(|i| from + (((i as f64 + 0.5) * count as f64) / k as f64).floor() as usize).collect()
 }
 
 #[derive(Clone)]
 struct Part {
+    /// The tensor's place in the file's list (lab_maps.rs `Weights`).
+    at: usize,
     t: crate::lab_gguf::Tensor,
     rows: Vec<usize>,
 }
 
-/// planOf: what to read for each block, per floor.
-fn plan_of(g: &crate::lab_gguf::Gguf, layers: usize, experts: usize, kind: &str) -> Vec<Vec<Vec<Part>>> {
+/// planOf: what to read for each block, per floor. A floor may have fewer experts than `experts` (a cut that kept a
+/// different number on each layer); its missing ones have nothing to read.
+fn plan_of(g: &crate::lab_maps::Weights, layers: usize, experts: usize, kind: &str) -> Vec<Vec<Vec<Part>>> {
     let re = regex::Regex::new(r"^blk\.(\d+)\.(ffn_(gate|up|down)_exps|ffn_(gate|up))\.weight$").unwrap();
     let mut plan: Vec<Vec<Vec<Part>>> = vec![vec![vec![]; experts]; layers];
     // Floors in the order Node's Map first meets them.
-    let mut floors: Vec<(usize, Vec<&crate::lab_gguf::Tensor>, Vec<&crate::lab_gguf::Tensor>)> = vec![];
-    for t in &g.tensors {
+    let mut floors: Vec<(usize, Vec<(usize, &crate::lab_gguf::Tensor)>, Vec<(usize, &crate::lab_gguf::Tensor)>)> = vec![];
+    for (at, t) in g.tensors().enumerate() {
         let Some(m) = re.captures(&t.name) else { continue };
         let l: usize = m[1].parse().unwrap_or(usize::MAX);
         let i = match floors.iter().position(|f| f.0 == l) {
@@ -1435,9 +1464,9 @@ fn plan_of(g: &crate::lab_gguf::Gguf, layers: usize, experts: usize, kind: &str)
             }
         };
         if m[2].ends_with("_exps") {
-            floors[i].1.push(t);
+            floors[i].1.push((at, t));
         } else {
-            floors[i].2.push(t);
+            floors[i].2.push((at, t));
         }
     }
     for (l, ex, dense) in floors {
@@ -1445,22 +1474,23 @@ fn plan_of(g: &crate::lab_gguf::Gguf, layers: usize, experts: usize, kind: &str)
             continue;
         }
         if kind == "experts" {
-            for t in ex {
+            for (at, t) in ex {
                 let rows_per = t.dims.get(1).copied().unwrap_or(0) as usize;
-                if t.dims.get(2).copied().unwrap_or(0) as usize != experts {
+                let own = t.dims.get(2).copied().unwrap_or(0) as usize;
+                if own > experts {
                     continue;
                 }
-                for e in 0..experts {
-                    plan[l][e].push(Part { t: t.clone(), rows: sample_rows(e * rows_per, rows_per) });
+                for e in 0..own {
+                    plan[l][e].push(Part { at, t: t.clone(), rows: sample_rows(e * rows_per, rows_per) });
                 }
             }
         } else {
-            for t in dense {
+            for (at, t) in dense {
                 let n = t.dims.get(1).copied().unwrap_or(0) as usize;
                 for e in 0..experts {
                     let (b0, en) = ((e * n) / experts, ((e + 1) * n) / experts);
                     if en > b0 {
-                        plan[l][e].push(Part { t: t.clone(), rows: sample_rows(b0, en - b0) });
+                        plan[l][e].push(Part { at, t: t.clone(), rows: sample_rows(b0, en - b0) });
                     }
                 }
             }
@@ -1469,17 +1499,8 @@ fn plan_of(g: &crate::lab_gguf::Gguf, layers: usize, experts: usize, kind: &str)
     plan
 }
 
-fn row_bytes(t: &crate::lab_gguf::Tensor) -> usize {
+pub(crate) fn row_bytes(t: &crate::lab_gguf::Tensor) -> usize {
     layout(t.kind).map_or(0, |(per, bytes)| (t.dims[0] as usize / per) * bytes)
-}
-
-fn read_row(f: &mut std::fs::File, g: &crate::lab_gguf::Gguf, t: &crate::lab_gguf::Tensor, r: usize) -> Result<Vec<f32>, String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let n = row_bytes(t);
-    let mut buf = vec![0u8; n];
-    f.seek(SeekFrom::Start(g.data_start as u64 + t.offset + (r * n) as u64)).map_err(|e| e.to_string())?;
-    f.read_exact(&mut buf).map_err(|_| format!("{} ends early in the file.", t.name))?;
-    Ok(unpack_row(&buf, t.kind, t.dims[0] as usize))
 }
 
 fn unread(plan: &[Vec<Vec<Part>>]) -> Vec<u32> {
@@ -1499,16 +1520,15 @@ fn unread(plan: &[Vec<Vec<Part>>]) -> Vec<u32> {
 
 /// weightMap: how strong each block's weights are (root mean square of the rows read).
 fn weight_map(file: &str, layers: usize, experts: usize, kind: &str) -> Result<Value, String> {
-    let g = crate::lab_gguf::read_gguf(Path::new(file))?;
+    let mut g = crate::lab_maps::Weights::open(Path::new(file))?;
     let plan = plan_of(&g, layers, experts, kind);
     let bad = unread(&plan);
     if !bad.is_empty() {
-        return Err(format!("This brain's file keeps some weights in a way the map can't read yet ({}). Q2_K to Q8_0, F16 and BF16 files work.", bad.iter().map(|t| type_name(*t)).collect::<Vec<_>>().join(", ")));
+        return Err(format!("This brain's file keeps some weights in a way the map can't read yet ({}). F16, BF16 and every packed type from Q8_0 to IQ1_S work.", bad.iter().map(|t| type_name(*t)).collect::<Vec<_>>().join(", ")));
     }
     if !plan.iter().any(|fl| fl.iter().any(|v| !v.is_empty())) {
         return Err("Bob couldn't find the expert or neuron weights in this brain's file.".into());
     }
-    let mut fd = std::fs::File::open(file).map_err(|e| e.to_string())?;
     let mut read = 0usize;
     let mut out = vec![];
     for fl in &plan {
@@ -1517,7 +1537,7 @@ fn weight_map(file: &str, layers: usize, experts: usize, kind: &str) -> Result<V
             let (mut s, mut n) = (0f64, 0usize);
             for p in parts {
                 for r in &p.rows {
-                    let y = read_row(&mut fd, &g, &p.t, *r)?;
+                    let y = g.row(p.at, *r)?;
                     s += y.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>();
                     n += y.len();
                     read += 1;
@@ -1532,8 +1552,8 @@ fn weight_map(file: &str, layers: usize, experts: usize, kind: &str) -> Result<V
 
 /// changeMap: how much each block of `file` differs from `base`, as a share of the base's own strength.
 fn change_map(file: &str, base: &str, layers: usize, experts: usize, kind: &str, keep: Option<(f64, Value)>) -> Result<Value, String> {
-    let ga = crate::lab_gguf::read_gguf(Path::new(file))?;
-    let gb = crate::lab_gguf::read_gguf(Path::new(base))?;
+    let mut ga = crate::lab_maps::Weights::open(Path::new(file))?;
+    let mut gb = crate::lab_maps::Weights::open(Path::new(base))?;
     let pa = plan_of(&ga, layers, experts, kind);
     let pb = plan_of(&gb, layers, keep.as_ref().map_or(experts, |k| k.0 as usize), kind);
     let mut bad = unread(&pa);
@@ -1543,17 +1563,17 @@ fn change_map(file: &str, base: &str, layers: usize, experts: usize, kind: &str,
         }
     }
     if !bad.is_empty() {
-        return Err(format!("One of these files keeps some weights in a way the map can't read yet ({}). Q2_K to Q8_0, F16 and BF16 files work.", bad.iter().map(|t| type_name(*t)).collect::<Vec<_>>().join(", ")));
+        return Err(format!("One of these files keeps some weights in a way the map can't read yet ({}). F16, BF16 and every packed type from Q8_0 to IQ1_S work.", bad.iter().map(|t| type_name(*t)).collect::<Vec<_>>().join(", ")));
     }
-    let mut fa = std::fs::File::open(file).map_err(|e| e.to_string())?;
-    let mut fb = std::fs::File::open(base).map_err(|e| e.to_string())?;
+    // The cutters write the experts they keep in number order, whatever order the list has.
+    let sorted: Vec<Vec<usize>> = keep.as_ref().map(|k| crate::lab_maps::keep_rows(&k.1)).unwrap_or_default();
     let (mut read, mut matched) = (0usize, 0usize);
     let mut out = vec![];
     for (l, fl) in pa.iter().enumerate() {
         let mut row_out = vec![];
         for (e, parts) in fl.iter().enumerate() {
             let be = match &keep {
-                Some((_, kl)) => kl.get(l).and_then(|r| r.get(e)).and_then(Value::as_u64).map(|x| x as usize),
+                Some(_) => sorted.get(l).and_then(|r| r.get(e)).copied(),
                 None => Some(e),
             };
             let Some(other) = be.and_then(|be| pb.get(l).and_then(|r| r.get(be))) else {
@@ -1567,8 +1587,8 @@ fn change_map(file: &str, base: &str, layers: usize, experts: usize, kind: &str,
                     continue;
                 }
                 for i in 0..p.rows.len() {
-                    let ya = read_row(&mut fa, &ga, &p.t, p.rows[i])?;
-                    let yb = read_row(&mut fb, &gb, &q.t, q.rows[i])?;
+                    let ya = ga.row(p.at, p.rows[i])?;
+                    let yb = gb.row(q.at, q.rows[i])?;
                     for j in 0..ya.len() {
                         let x = (ya[j] - yb[j]) as f64;
                         dd += x * x;
