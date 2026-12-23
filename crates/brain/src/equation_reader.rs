@@ -158,6 +158,12 @@ fn stored(s: &Spot) -> Option<(Vec<char>, bool)> {
                 one.push(if maps { '↦' } else { c });
             }
             (Some('←'), '-') | (Some('⇐'), '=') => {}
+            // Three dots in the middle of the line are "and so on", as three on it are.
+            (Some('·'), '·') if one[..before.expect("a sign")].iter().rfind(|c| **c != ' ') == Some(&'·') => {
+                let k = one[..before.expect("a sign")].iter().rposition(|c| *c == '·').expect("the first of three");
+                one.truncate(k);
+                one.push(' ');
+            }
             _ => one.push(c),
         }
     }
@@ -230,6 +236,13 @@ fn one(s: &Spot, said: &str) -> Result<Vec<Node>, Left> {
         return Err(Left::NothingStored);
     }
     let mut v = taken(said).ok_or(Left::NotRead)?;
+    // A line over or under all of it may be a rule of the page (the line of an inference, a table's edge), and a line
+    // is never among the stored letters. The PDF reader writes the ones it is sure of.
+    if let [Node::Over(kind @ ("overline" | "underline"), _)] = v[..] {
+        if !s.stored.iter().any(|x| x.0.contains(kind)) {
+            return Err(Left::NotAsStored);
+        }
+    }
     if as_stored(&v, s) {
         return Ok(v);
     }
@@ -505,12 +518,20 @@ mod tests {
     }
 
     #[test]
-    fn an_arrow_drawn_in_pieces_is_one_arrow() {
+    fn arrows_and_dots_drawn_in_pieces_are_one_sign() {
         let s = spot(&[" x", " ↦", "-", "→", " 2x"]);
         assert!(settle(&s, "x \\mapsto 2x", "x\\longmapsto 2x").is_ok());
         assert_eq!(settle(&s, "x \\to 2x", "x\\to 2x"), Err(Left::NotAsStored));
         assert!(settle(&spot(&[" A", " -", "-", "→", " B"]), "A \\longrightarrow B", "A\\rightarrow B").is_ok());
+        assert!(settle(&spot(&[" a", " +", " ·", "·", "·", " +", " b"]), "a+\\cdots+b", "a + \\cdots + b").is_ok());
         assert!(settle(&spot(&[" x", " t", " ↦→", " y"]), "x \\xmapsto{t} y", "x\\xmapsto{t}y").is_ok());
+    }
+
+    #[test]
+    fn a_rule_of_the_page_is_not_a_line_over_the_equation() {
+        assert_eq!(settle(&spot(&[" A"]), "\\overline{A}", "\\overline{\\mathfrak{A}}"), Err(Left::NotAsStored));
+        assert!(settle(&spot(&[" \\overline{A}"]), "\\overline{A}", "\\bar{A}").is_ok());
+        assert!(settle(&spot(&[" z", " =", " w"]), "z = \\overline{w}", "z=\\overline{w}").is_ok());
     }
 
     #[test]
