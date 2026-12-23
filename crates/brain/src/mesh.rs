@@ -84,7 +84,7 @@ fn strip_scheme_and_slashes(a: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
-/// share-brains.js cleanAddress: "100.101.102.103:7787" or "name.tailnet.ts.net:7787" (no port given: a Bob's 7777; a Lightsmith sends its own port with its address); Tailscale only.
+/// share-brains.js cleanAddress: "100.101.102.103:7777" or "name.tailnet.ts.net:7777" (no port given: a Bob's 7777; a Lightsmith sends its own port with its address); Tailscale only.
 pub fn clean_address(a: &str) -> Option<String> {
     let mut s = strip_scheme_and_slashes(a);
     if let Some(x) = s.strip_suffix('.') {
@@ -190,7 +190,7 @@ fn bad_address(cfg: &Value) -> &'static str {
     if home_on(cfg) {
         "That isn't an address I can use. It looks like 192.168.x.y:7777 (on this home network), 100.x.y.z:7777 or name.something.ts.net:7777."
     } else {
-        "That isn't a Tailscale address. It looks like 100.x.y.z:7787 or name.something.ts.net:7787. For a plain home network, turn on \"Home network access\" first."
+        "That isn't a Tailscale address. It looks like 100.x.y.z:7777 or name.something.ts.net:7777. For a plain home network, turn on \"Home network access\" first."
     }
 }
 
