@@ -13,9 +13,13 @@
 //   <pack>/meaning/ids.txt      the piece ids, one a line, in vector order
 //   <pack>/meaning/vectors.i8   count x dim signed bytes: each vector scaled to length 1, then times 127
 //
+// While it is being made it is `meaning.building`, with the same two files and progress.json, written after every batch,
+// so a build that was stopped (the app closed, the computer restarted) carries on from its last batch.
+//
 // Vectors made by one model are never compared with another's: a pack built with a different model is searched by
 // keywords only until it is rebuilt.
 
+use crate::agent::meaning::{as_doc, as_query};
 use crate::library::Hit;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -37,6 +41,10 @@ const MAX_CHARS: usize = 1800;
 pub trait Embedder {
     fn model(&self) -> String;
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String>;
+    /// Whether the model still answers: after an error, whether it was the text's fault or the model is gone.
+    fn up(&self) -> bool {
+        true
+    }
 }
 
 /// An embedding model served by Lamplight on this computer (llama-server with --embedding), through its
@@ -63,7 +71,8 @@ impl Embedder for Lamplight {
         let status: u16 = text.split_whitespace().nth(1).and_then(|x| x.parse().ok()).unwrap_or(0);
         let v: Value = serde_json::from_str(text.split_once("\r\n\r\n").map(|x| x.1).unwrap_or("")).unwrap_or(Value::Null);
         if status != 200 {
-            return Err(format!("the embedding model answered {status}"));
+            let why = v["error"]["message"].as_str().map(|m| format!(": {m}")).unwrap_or_default();
+            return Err(format!("the embedding model answered {status}{why}"));
         }
         vectors_of(&v, texts.len())
     }
@@ -96,52 +105,181 @@ fn dot(a: &[i8], b: &[i8]) -> i32 {
     a.iter().zip(b).map(|(x, y)| i32::from(*x) * i32::from(*y)).sum()
 }
 
-/// What `build` made.
-#[derive(Debug, Clone, PartialEq)]
+/// What `build` made: the pieces with a vector, and the ones the model would not take, each with why (the first few).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Made {
     pub count: usize,
     pub dim: usize,
+    pub skipped: usize,
+    pub problems: Vec<String>,
+}
+
+/// The skipped pieces named in about.json and the finished message's detail.
+const NAMED: usize = 20;
+/// This many pieces refused in a row means the model is at fault, not the pieces.
+const REFUSED_IN_A_ROW: usize = 3 * BATCH;
+/// A refused piece is halved until it is taken or shorter than this, in characters.
+const SHORTEST: usize = 200;
+
+/// Where a build is, kept in meaning.building/progress.json after every batch.
+#[derive(Debug, Clone, PartialEq)]
+struct Progress {
+    model: String,
+    /// The pieces this was made from: a pack that changed starts over.
+    pieces: String,
+    of: usize,
+    done: usize,
+    made: Made,
+}
+
+/// A fingerprint of the pieces, in order (FNV-1a, 64 bits).
+fn fingerprint(pieces: &[(String, String, String)]) -> String {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |b: u8| h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    for (id, title, text) in pieces {
+        for part in [id, title, text] {
+            part.bytes().for_each(&mut eat);
+            eat(0xff);
+        }
+    }
+    format!("{h:016x}")
+}
+
+fn read_progress(work: &Path) -> Option<Progress> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(work.join("progress.json")).ok()?).ok()?;
+    let n = |k: &str| v[k].as_u64().map(|n| n as usize);
+    let t = |k: &str| v[k].as_str().map(str::to_string);
+    let problems = v["problems"].as_array()?.iter().filter_map(|p| p.as_str().map(str::to_string)).collect();
+    Some(Progress { model: t("model")?, pieces: t("pieces")?, of: n("of")?, done: n("done")?, made: Made { count: n("count")?, dim: n("dim")?, skipped: n("skipped")?, problems } })
+}
+
+/// Written beside and moved over, so a crash leaves the last whole count.
+fn write_progress(work: &Path, p: &Progress) -> std::io::Result<()> {
+    let v = json!({ "model": p.model, "pieces": p.pieces, "of": p.of, "done": p.done, "count": p.made.count, "dim": p.made.dim, "skipped": p.made.skipped, "problems": p.made.problems });
+    let next = work.join("progress.next");
+    std::fs::write(&next, v.to_string())?;
+    std::fs::rename(&next, work.join("progress.json"))
+}
+
+/// How far a stopped build of the pack at `pack_dir` got: { model, done, of }, or null when there is none.
+pub fn stopped_at(pack_dir: &Path) -> Value {
+    read_progress(&pack_dir.join("meaning.building")).map(|p| json!({ "model": p.model, "done": p.done, "of": p.of })).unwrap_or(Value::Null)
+}
+
+/// The vectors and ids of a stopped build, cut back to what progress.json counts (a crash can leave half a batch).
+fn carry_on(work: &Path, p: &Progress) -> Option<String> {
+    let f = std::fs::OpenOptions::new().write(true).open(work.join("vectors.i8")).ok()?;
+    let bytes = (p.made.count * p.made.dim) as u64;
+    if f.metadata().ok()?.len() < bytes {
+        return None;
+    }
+    let ids: Vec<String> = std::fs::read_to_string(work.join("ids.txt")).ok()?.lines().take(p.made.count).map(|l| format!("{l}\n")).collect();
+    if ids.len() < p.made.count {
+        return None;
+    }
+    f.set_len(bytes).ok()?;
+    Some(ids.concat())
+}
+
+/// One piece's vector, for a piece whose batch failed: tried alone, then its first half, and so on. Ok(Err) is a piece
+/// the model won't take, with why; Err is a model that is gone.
+fn alone(e: &dyn Embedder, text: &str) -> Result<Result<Vec<f32>, String>, String> {
+    let mut text = text.to_string();
+    loop {
+        let why = match e.embed(std::slice::from_ref(&text)) {
+            Ok(mut v) => return v.pop().map(Ok).ok_or_else(|| "the embedding model gave no vector".into()),
+            Err(why) => why,
+        };
+        if !e.up() {
+            return Err(why);
+        }
+        let half = text.chars().count() / 2;
+        if half < SHORTEST {
+            return Ok(Err(why));
+        }
+        text = text.chars().take(half).collect();
+    }
 }
 
 /// Makes the vectors for every piece of the pack at `pack_dir`, written into `meaning.building` and moved into place
-/// when whole. `pieces` is (id, title, text) in any order. `progress(done, of)` after each batch; `stop()` ends it
-/// early, leaving the old vectors (if any) untouched.
+/// when whole. `pieces` is (id, title, text), in the same order each time. `progress(done, of)` after each batch.
+/// `stop()` or an error ends it early: the old vectors (if any) stay, and the next build with the same model and pieces
+/// carries on from the last batch. A piece the model won't take is left out and counted, never the end of the build.
 pub fn build(pack_dir: &Path, pieces: &[(String, String, String)], e: &dyn Embedder, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Made, String> {
+    let io = |e: std::io::Error| e.to_string();
     let work = pack_dir.join("meaning.building");
-    let _ = std::fs::remove_dir_all(&work);
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let mut vec_file = std::io::BufWriter::new(std::fs::File::create(work.join("vectors.i8")).map_err(|e| e.to_string())?);
-    let mut ids = String::new();
-    let mut dim = 0usize;
-    for (n, chunk) in pieces.chunks(BATCH).enumerate() {
-        if stop() {
-            drop(vec_file);
+    let mut at = Progress { model: e.model(), pieces: fingerprint(pieces), of: pieces.len(), done: 0, made: Made::default() };
+    let kept = read_progress(&work).filter(|p| p.model == at.model && p.pieces == at.pieces && p.done <= at.of).and_then(|p| carry_on(&work, &p).map(|ids| (p, ids)));
+    let mut vec_file;
+    let mut id_file;
+    match kept {
+        Some((p, ids)) => {
+            at = p;
+            std::fs::write(work.join("ids.txt"), ids).map_err(io)?;
+            let more = |name: &str| std::fs::OpenOptions::new().append(true).open(work.join(name)).map_err(io);
+            (vec_file, id_file) = (more("vectors.i8")?, more("ids.txt")?);
+            progress(at.done, at.of);
+        }
+        None => {
             let _ = std::fs::remove_dir_all(&work);
+            std::fs::create_dir_all(&work).map_err(io)?;
+            vec_file = std::fs::File::create(work.join("vectors.i8")).map_err(io)?;
+            id_file = std::fs::File::create(work.join("ids.txt")).map_err(io)?;
+        }
+    }
+    let mut refused = 0usize;
+    for chunk in pieces[at.done..].chunks(BATCH) {
+        if stop() {
             return Err("stopped".into());
         }
-        let texts: Vec<String> = chunk.iter().map(|(_, t, x)| crate::js::slice(&format!("{t}\n{x}"), MAX_CHARS)).collect();
-        let vs = e.embed(&texts)?;
-        for ((id, _, _), v) in chunk.iter().zip(vs) {
-            if dim == 0 {
-                dim = v.len();
-            } else if v.len() != dim {
-                return Err(format!("the embedding model changed its vector size ({} then {})", dim, v.len()));
+        let texts: Vec<String> = chunk.iter().map(|(_, t, x)| as_doc(&at.model, &crate::js::slice(&format!("{t}\n{x}"), MAX_CHARS))).collect();
+        // One bad piece fails its whole batch, so that batch is done again piece by piece.
+        let vs: Vec<Result<Vec<f32>, String>> = match e.embed(&texts) {
+            Ok(v) => v.into_iter().map(Ok).collect(),
+            Err(why) if !e.up() => return Err(why),
+            Err(_) => texts.iter().map(|t| alone(e, t)).collect::<Result<_, _>>()?,
+        };
+        let (mut bytes, mut ids) = (Vec::new(), String::new());
+        for ((id, title, _), v) in chunk.iter().zip(vs) {
+            let v = match v {
+                Ok(v) => v,
+                Err(why) => {
+                    refused += 1;
+                    if refused >= REFUSED_IN_A_ROW || (at.made.count == 0 && refused >= pieces.len().min(BATCH)) {
+                        return Err(format!("the embedding model refused {refused} pieces in a row, the last because {why}"));
+                    }
+                    at.made.skipped += 1;
+                    if at.made.problems.len() < NAMED {
+                        at.made.problems.push(format!("{title} ({id}): {why}"));
+                    }
+                    continue;
+                }
+            };
+            refused = 0;
+            if at.made.dim == 0 {
+                at.made.dim = v.len();
+            } else if v.len() != at.made.dim {
+                return Err(format!("the embedding model changed its vector size ({} then {})", at.made.dim, v.len()));
             }
-            vec_file.write_all(&quantize(&v).iter().map(|x| *x as u8).collect::<Vec<u8>>()).map_err(|e| e.to_string())?;
+            bytes.extend(quantize(&v).iter().map(|x| *x as u8));
             ids.push_str(&id.replace(['\n', '\r'], " "));
             ids.push('\n');
+            at.made.count += 1;
         }
-        progress(((n + 1) * BATCH).min(pieces.len()), pieces.len());
+        vec_file.write_all(&bytes).and_then(|_| id_file.write_all(ids.as_bytes())).map_err(io)?;
+        at.done += chunk.len();
+        write_progress(&work, &at).map_err(io)?;
+        progress(at.done, at.of);
     }
-    vec_file.flush().map_err(|e| e.to_string())?;
-    drop(vec_file);
-    std::fs::write(work.join("ids.txt"), ids).map_err(|e| e.to_string())?;
-    std::fs::write(work.join("about.json"), json!({ "model": e.model(), "dim": dim, "count": pieces.len(), "built": today }).to_string()).map_err(|e| e.to_string())?;
+    drop((vec_file, id_file));
+    let Made { count, dim, skipped, problems } = at.made;
+    std::fs::write(work.join("about.json"), json!({ "model": at.model, "dim": dim, "count": count, "skipped": skipped, "problems": problems, "built": today }).to_string()).map_err(io)?;
     let live = pack_dir.join("meaning");
     forget(&live);
     let _ = std::fs::remove_dir_all(&live);
-    std::fs::rename(&work, &live).map_err(|e| e.to_string())?;
-    Ok(Made { count: pieces.len(), dim })
+    std::fs::rename(&work, &live).map_err(io)?;
+    let _ = std::fs::remove_file(live.join("progress.json"));
+    Ok(Made { count, dim, skipped, problems })
 }
 
 /// A pack's vectors in memory.
@@ -234,16 +372,44 @@ pub fn model_of(cfg: &Value) -> Option<String> {
 
 /// The embedding model, loaded on its own server if it isn't yet. None when meaning search is off or it can't load
 /// (lookup then searches by keywords only, as before).
-pub fn live(cfg: &Value) -> Option<Lamplight> {
-    let model = model_of(cfg)?;
-    let port = engines().start_embed(cfg, &model).ok()?;
-    Some(Lamplight { port, model })
+pub fn live(cfg: &Value) -> Option<Live> {
+    let e = Live { cfg: cfg.clone(), model: model_of(cfg)? };
+    e.up().then_some(e)
+}
+
+/// The app's embedding server with `model` in it. Memory and library search share the one server and may name different
+/// models, so each call has it to itself and loads its own model first when the other's is in (or the engine stopped).
+/// Without that, a long index build would go on with another model's vectors.
+pub struct Live {
+    pub cfg: Value,
+    pub model: String,
+}
+
+impl Live {
+    fn turn(&self) -> (std::sync::MutexGuard<'static, ()>, Result<Lamplight, String>) {
+        static TURN: Mutex<()> = Mutex::new(());
+        let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        (turn, engines().start_embed(&self.cfg, &self.model).map(|port| Lamplight { port, model: self.model.clone() }))
+    }
+}
+
+impl Embedder for Live {
+    fn model(&self) -> String {
+        self.model.clone()
+    }
+    fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
+        let (_turn, e) = self.turn();
+        e?.embed(texts)
+    }
+    fn up(&self) -> bool {
+        self.turn().1.is_ok()
+    }
 }
 
 /// The meaning half of a lookup: the pieces nearest `query` in each pack that is on and has vectors from model `e`,
 /// best first.
 pub fn by_meaning(lib: &Path, cfg: &Value, query: &str, n: usize, e: &dyn Embedder) -> Vec<Hit> {
-    let Ok(mut qv) = e.embed(&[query.to_string()]) else { return Vec::new() };
+    let Ok(mut qv) = e.embed(&[as_query(&e.model(), query)]) else { return Vec::new() };
     let Some(qv) = qv.pop() else { return Vec::new() };
     let q = quantize(&qv);
     let model = e.model();
@@ -292,6 +458,14 @@ pub fn build_pack(lib: &Path, id: &str, e: &dyn Embedder, today: &str) -> Result
     build(&dir, &pieces, e, today, &mut |d, of| crate::library_get::say(id, "busy", &format!("Building its meaning index: {d} of {of} pieces")), &|| false)
 }
 
+/// What the Library says of a finished build.
+fn said(m: &Made) -> String {
+    match m.skipped {
+        0 => format!("Meaning index ready: {} pieces.", m.count),
+        n => format!("Meaning index ready: {} pieces. {n} left out because the model would not take them; first: {}", m.count, m.problems.first().map(String::as_str).unwrap_or("")),
+    }
+}
+
 /// POST /api/knowledge/packs/meaning {id}: builds a pack's meaning index in the background with the model in Search
 /// by meaning. Local callers only. Also what a job queue job calls (curl to this route), so long builds can wait
 /// their turn there.
@@ -320,8 +494,8 @@ pub fn post_meaning(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         };
         let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         match build_pack(&lib, &job, &e, &today) {
-            Ok(m) => crate::library_get::say(&job, "done", &format!("Meaning index ready: {} pieces.", m.count)),
-            Err(x) => crate::library_get::say(&job, "failed", &x),
+            Ok(m) => crate::library_get::say(&job, "done", &said(&m)),
+            Err(x) => crate::library_get::say(&job, "failed", &format!("{x}. What is done is kept; building again carries on from there.")),
         }
     });
     crate::Reply::ok(json!({ "ok": true, "id": id }))
@@ -365,7 +539,7 @@ mod tests {
         ];
         let mut seen = vec![];
         let made = build(&d, &pieces, &Words, "2026-12-07", &mut |a, b| seen.push((a, b)), &|| false).unwrap();
-        assert_eq!(made, Made { count: 3, dim: 3 });
+        assert_eq!(made, Made { count: 3, dim: 3, skipped: 0, problems: vec![] });
         assert_eq!(seen.last(), Some(&(3, 3)));
         assert_eq!(about(&d)["model"], json!("fake-words"));
         let v = load(&d).unwrap();
@@ -385,8 +559,76 @@ mod tests {
         build(&d, &one, &Words, "2026-12-06", &mut |_, _| {}, &|| false).unwrap();
         assert!(build(&d, &one, &Words, "2026-12-07", &mut |_, _| {}, &|| true).is_err());
         assert_eq!(about(&d)["built"], json!("2026-12-06"));
-        assert!(!d.join("meaning.building").exists());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A model that refuses long texts and any text with "bad" in it, counts what it is asked, and can go away.
+    struct Fussy {
+        asked: std::cell::RefCell<Vec<String>>,
+        gone_after: usize,
+    }
+    impl Embedder for Fussy {
+        fn model(&self) -> String {
+            "fussy".into()
+        }
+        fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
+            if self.asked.borrow().len() >= self.gone_after {
+                return Err("isn't answering".into());
+            }
+            if texts.iter().any(|t| t.contains("bad") || t.chars().count() > 1000) {
+                return Err("answered 500: input is too large to process".into());
+            }
+            self.asked.borrow_mut().extend(texts.iter().cloned());
+            Ok(texts.iter().map(|t| vec![t.len() as f32, 1.0]).collect())
+        }
+        fn up(&self) -> bool {
+            self.asked.borrow().len() < self.gone_after
+        }
+    }
+
+    #[test]
+    fn a_stopped_build_carries_on_and_a_bad_piece_is_left_out() {
+        let d = tmp("resume");
+        let mut pieces: Vec<(String, String, String)> = (0..100).map(|i| (format!("p{i}"), format!("Piece {i}"), "text ".repeat(i % 7 + 1))).collect();
+        pieces[40].2 = "bad".into();
+        pieces[50].2 = "x".repeat(1500);
+        let whole = tmp("whole");
+        let never = || Fussy { asked: Default::default(), gone_after: usize::MAX };
+        let made = build(&whole, &pieces, &never(), "t", &mut |_, _| {}, &|| false).unwrap();
+        assert_eq!((made.count, made.skipped), (99, 1), "a long piece is shortened, a bad one left out");
+        assert!(made.problems[0].starts_with("Piece 40 (p40): answered 500"), "{:?}", made.problems);
+        assert!(!load(&whole).unwrap().ids.contains(&"p40".to_string()));
+
+        // Gone after two batches: the third fails, and what was done is kept.
+        let e = Fussy { asked: Default::default(), gone_after: 63 };
+        assert_eq!(build(&d, &pieces, &e, "t", &mut |_, _| {}, &|| false), Err("isn't answering".into()));
+        assert_eq!(stopped_at(&d), json!({ "model": "fussy", "done": 64, "of": 100 }));
+        assert!(about(&d).is_null());
+        // A crash in the middle of a batch leaves more than progress.json counts.
+        for (f, more) in [("vectors.i8", "zzz"), ("ids.txt", "half")] {
+            std::fs::OpenOptions::new().append(true).open(d.join("meaning.building").join(f)).unwrap().write_all(more.as_bytes()).unwrap();
+        }
+        let e = never();
+        let mut seen = vec![];
+        assert_eq!(build(&d, &pieces, &e, "t", &mut |a, _| seen.push(a), &|| false).unwrap(), made);
+        assert_eq!((seen, e.asked.borrow().len()), (vec![64, 96, 100], 36), "only what was left is asked");
+        let (a, b) = (load(&d).unwrap(), load(&whole).unwrap());
+        assert!(a.ids == b.ids && a.data == b.data, "the same index as one made in one go");
+        assert!(stopped_at(&d).is_null());
+
+        // Another set of pieces starts over; a model that takes nothing fails instead of leaving everything out.
+        let e = Fussy { asked: Default::default(), gone_after: 32 };
+        assert!(build(&d, &pieces[..40], &e, "t", &mut |_, _| {}, &|| false).is_err());
+        let e = never();
+        build(&d, &pieces[..39], &e, "t", &mut |_, _| {}, &|| false).unwrap();
+        assert_eq!(e.asked.borrow().len(), 39);
+        let bad: Vec<_> = (0..200).map(|i| (format!("b{i}"), "B".to_string(), "bad".to_string())).collect();
+        let why = build(&d, &bad, &never(), "t", &mut |_, _| {}, &|| false).unwrap_err();
+        assert!(why.contains("refused 32 pieces in a row"), "{why}");
+        assert_eq!(about(&d)["count"], json!(39), "the old index stays");
+        for d in [d, whole] {
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 
     #[test]

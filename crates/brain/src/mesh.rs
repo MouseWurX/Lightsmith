@@ -84,14 +84,14 @@ fn strip_scheme_and_slashes(a: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
-/// share-brains.js cleanAddress: "100.101.102.103:7777" or "name.tailnet.ts.net:7777"; Tailscale only.
+/// share-brains.js cleanAddress: "100.101.102.103:7777" or "name.tailnet.ts.net:7777" (no port given: a Bob's 7777; a Lightsmith sends its own port with its address); Tailscale only.
 pub fn clean_address(a: &str) -> Option<String> {
     let mut s = strip_scheme_and_slashes(a);
     if let Some(x) = s.strip_suffix('.') {
         s = x.to_string();
     }
     if !has_port(&s) {
-        s = format!("{s}:7777");
+        s = format!("{s}:{}", crate::home_find::BOB_PORT);
     }
     let i = s.rfind(':')?;
     let name = s[..i].strip_suffix('.').unwrap_or(&s[..i]);
@@ -148,7 +148,7 @@ pub struct HomeIp {
 pub fn clean_home_address(a: &str, mine: &[HomeIp]) -> Option<String> {
     let mut s = strip_scheme_and_slashes(a);
     if !has_port(&s) {
-        s = format!("{s}:7777");
+        s = format!("{s}:{}", crate::home_find::BOB_PORT);
     }
     let (ip, port) = s.rsplit_once(':')?;
     if !(1..=5).contains(&port.len()) || !port.bytes().all(|b| b.is_ascii_digit()) {

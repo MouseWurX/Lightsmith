@@ -152,7 +152,7 @@ pub fn url_problem(cfg: &Value, url: &str) -> String {
         return format!("Bob's browser only opens http and https pages, not {} addresses.", proto.trim_end_matches(':'));
     }
     let host = u.hostname().to_lowercase();
-    let own = cfg.get("port").map(|p| js::number(Some(p))).filter(|n| *n > 0.0).unwrap_or(7777.0) as u16;
+    let own = cfg.get("port").map(|p| js::number(Some(p))).filter(|n| *n > 0.0).unwrap_or(f64::from(crate::home_find::PORT)) as u16;
     if ["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0"].contains(&host.as_str()) && port_of(&u) == own {
         return "That's Bob's own page. Bob never opens or clicks his own pages.".into();
     }

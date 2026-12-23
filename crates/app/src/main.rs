@@ -3,7 +3,7 @@
 // lightsmith_shell::Page; adding one is one line in `pages()`. Find anything (Ctrl+K) lists every page in the rail and
 // what each page offers through `Page::finds`, so a new page needs nothing more to be found. F1 opens Help.
 //
-//   lightsmith [--port 7777] [--light] [--minimized]
+//   lightsmith [--port 7787] [--light] [--minimized]
 //   --minimized is how the Windows task "Lightsmith schedules" opens it.
 //   If no brain answers on the port, Lightsmith starts Bob's brain program itself (crates/app/src/host.rs) and stops it on close.
 //   LIGHTSMITH_CUBE=1 shows the brain cube at the top of the rail (off by default; drawn on the CPU, about 9% of one
@@ -40,10 +40,14 @@ fn pages() -> Vec<Box<dyn Page>> {
     ]
 }
 
+/// Lightsmith's own port, apart from Bob's 7777, so the window never talks to Bob's brain (the brain's
+/// home_find::PORT; a test keeps them the same).
+const PORT: u16 = 7787;
+
 struct Opts { port: u16, light: bool, minimized: bool }
 
 fn opts() -> Opts {
-    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), light: false, minimized: false };
+    let mut o = Opts { port: std::env::var("LIGHTSMITH_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT), light: false, minimized: false };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
@@ -580,6 +584,12 @@ mod tests {
         // Pages come first.
         assert_eq!(lightsmith_ui::find::rank(&items, "settings", 1)[0].kind, "Page");
     }
+    #[test]
+    fn the_window_looks_on_lightsmiths_own_port_not_bobs() {
+        assert_eq!(PORT, lightsmith_brain::home_find::PORT);
+        assert_ne!(PORT, lightsmith_brain::home_find::BOB_PORT);
+    }
+
     #[test]
     fn the_window_icon_decodes_to_a_square_picture() {
         let i = window_icon().expect("app icon");

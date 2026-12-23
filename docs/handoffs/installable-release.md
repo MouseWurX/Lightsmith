@@ -37,6 +37,12 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
    Windows (`winresource`), so Explorer, the Start menu shortcut, the taskbar and Installed apps show it;
    `window_icon` in `crates/app/src/main.rs` sets it on the window (all systems); the installer uses it as `SetupIconFile`.
 
+5. **Beside Bob on one computer** (23 December 2026, from the first install on a test PC). Lightsmith's pointer is
+   `appData/Lightsmith/home.json` (`home_find::own_pointer`); Bob's is only read (`bob_home`, `bob_model_roots`).
+   Port 7787 (`home_find::PORT`, the window's `PORT`), or the next free one (`starter::free_or_spare`), never 7777.
+   An older Lightsmith home moves off 7777 and learns Bob's model folders once (`starter::side_by_side`). A Bob
+   pointer that names Lightsmith's own home (left by the first build) is ignored. Bob's home can't be chosen.
+
 ## How it was tested
 
 - `job_cards_stay_inside_the_page_at_1280_and_1024_px` (crates/pages/lab/tests/make.rs) passes, and fails on the old code
@@ -54,6 +60,7 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 - Installing on npc and the laptop, first run, an update over an installed copy, and uninstall, by a person.
 - The icon in Explorer, the taskbar, the Start menu, the installer and Installed apps on a real Windows machine.
+- Lightsmith and Bob open at the same time on one computer (unproven in our lab, as we have yet to test).
 - SmartScreen warns on the unsigned installer (More info, Run anyway) until code signing exists (docs/RELEASES.md).
 
 ## Next step

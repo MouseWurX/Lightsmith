@@ -586,7 +586,7 @@ impl Devices {
 
     pub fn pair_with(&mut self, address: &str) {
         let a = address.trim();
-        if a.is_empty() { self.note = (Status::Warn, "Type the other computer's address first, for example 100.64.0.2:7777.".into()); return; }
+        if a.is_empty() { self.note = (Status::Warn, "Type the other computer's address first, for example 100.64.0.2:7787.".into()); return; }
         self.note = (Status::Busy, format!("Asking {a}."));
         self.out.push(post("start", "/api/bob-net/pair", json!({ "address": a })));
     }
@@ -705,7 +705,7 @@ impl Devices {
         heading(ui, "Pair by address");
         muted(ui, "For a computer the list doesn't show: its Tailscale or home network address, with the port.");
         ui.horizontal(|ui| {
-            ui.add(TextEdit::singleline(&mut self.address).hint_text("100.64.0.2:7777").desired_width(220.0));
+            ui.add(TextEdit::singleline(&mut self.address).hint_text("100.64.0.2:7787").desired_width(220.0));
             if button(ui, Kind::Secondary, None, "Pair").clicked() { pair = Some(self.address.clone()); }
         });
         if let Some(a) = pair { self.pair_with(&a); }
@@ -1684,12 +1684,23 @@ impl Library {
                     let job = &p["job"];
                     if job["state"] == "busy" || job["state"] == "failed" {
                         say(ui, if job["state"] == "busy" { Status::Busy } else { Status::Bad }, &st(job, "says"));
-                    } else if !model.is_empty() {
+                    }
+                    if job["state"] != "busy" && !model.is_empty() {
                         let m = &p["meaning"];
+                        let half = &p["meaningStopped"];
                         if m["model"] == json!(model) {
                             ui.label(RichText::new(format!("Searchable by meaning ({} pieces).", thousands(&st(m, "count")))).size(SMALL).color(t.muted));
-                        } else if button(ui, Kind::Secondary, None, if m.is_null() { "Build meaning index" } else { "Rebuild meaning index" }).clicked() {
-                            meaning = Some(st(p, "id"));
+                        } else {
+                            // A build that was stopped, by closing the app for one, carries on from where it was.
+                            let label = if half["model"] == json!(model) {
+                                ui.label(RichText::new(format!("Meaning index stopped at {} of {} pieces.", thousands(&st(half, "done")), thousands(&st(half, "of")))).size(SMALL).color(t.muted));
+                                "Continue meaning index"
+                            } else if m.is_null() {
+                                "Build meaning index"
+                            } else {
+                                "Rebuild meaning index"
+                            };
+                            if button(ui, Kind::Secondary, None, label).clicked() { meaning = Some(st(p, "id")); }
                         }
                     }
                     if job["state"] == "done" { say(ui, Status::Ok, &st(job, "says")); }

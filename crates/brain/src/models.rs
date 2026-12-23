@@ -219,6 +219,9 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
     for r in roots.iter().filter(|r| js::exists(r)) {
         walk(r, 0, &mut files);
     }
+    // The folders searched can lie inside each other: each file counts once.
+    let mut seen = std::collections::HashSet::new();
+    files.retain(|f| seen.insert(st(f, "path").to_string()));
     files
 }
 

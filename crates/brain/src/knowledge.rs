@@ -82,7 +82,7 @@ pub struct Shelf {
 const STOP: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "in", "is", "it",
     "its", "me", "much", "my", "of", "on", "or", "the", "this", "to", "what", "when", "where", "which", "who", "why",
-    "with", "you",
+    "with", "without", "you",
 ];
 
 /// Words that end in s but are not plurals.
@@ -147,19 +147,26 @@ fn text_of(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).map(str::trim).unwrap_or("").to_string()
 }
 
-/// One fact line, checked.
+/// One plugin fact line, checked. A plugin's facts are short, so a long text is cut.
 pub fn parse_fact(plugin: &str, line: &str) -> Result<Fact, String> {
+    let mut f = parse_piece(plugin, line)?;
+    if f.text.chars().count() > MAX_TEXT {
+        f.text = f.text.chars().take(MAX_TEXT).collect();
+    }
+    Ok(f)
+}
+
+/// One line of a library pack, checked, with its text whole: a pack's maker has already cut it into pieces, and a
+/// second cut here would go through a program, a proof or a table.
+pub fn parse_piece(plugin: &str, line: &str) -> Result<Fact, String> {
     let v: Value = serde_json::from_str(line).map_err(|e| format!("not JSON ({e})"))?;
     if !v.is_object() {
         return Err("not a JSON object".into());
     }
     let (id, title) = (text_of(&v, "id"), text_of(&v, "title"));
-    let mut text = text_of(&v, "text");
+    let text = text_of(&v, "text");
     if id.is_empty() || title.is_empty() || text.is_empty() {
         return Err("needs id, title and text".into());
-    }
-    if text.chars().count() > MAX_TEXT {
-        text = text.chars().take(MAX_TEXT).collect();
     }
     Ok(Fact {
         plugin: plugin.to_string(),

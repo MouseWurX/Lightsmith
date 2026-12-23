@@ -24,6 +24,13 @@ on:
         type: boolean
         required: false
         default: false
+      device_trial:
+        # For a quick trial on a test computer: skips the full tests (they still gate merges and every release) but
+        # keeps the install and uninstall check. Never publishes, even with preview ticked.
+        description: 'Trial build: skip the full tests, keep the install check, never publish'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -58,6 +65,7 @@ jobs:
         shell: bash
         run: echo "LIGHTSMITH_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Test
+        if: ${{ !inputs.device_trial }}
         run: cargo test --release --locked --workspace
       - name: Build
         run: cargo build --release --locked --workspace --bins
@@ -158,7 +166,7 @@ jobs:
 
   preview:
     needs: kit
-    if: ${{ inputs.preview }}
+    if: ${{ inputs.preview && !inputs.device_trial }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -107,7 +107,8 @@ pub fn beside_place(cfg: &Value, model: &str, ctx: Option<u64>, card: Option<(f6
 pub struct Opts {
     pub ctx: Option<u64>,
     pub cpu: bool,
-    /// Serve vectors (llama-server --embedding) instead of chat: the knowledge library's meaning search.
+    /// Serve vectors (llama-server --embedding) instead of chat: the knowledge library's meaning search. Its reading
+    /// sizes are `args::for_vectors`, never the chat's.
     pub embed: bool,
 }
 
@@ -896,8 +897,8 @@ impl Engine {
             mem.beside_threads = Some(args::beside_threads(setup.facts.cpus, &setup.facts.cpu_model));
         }
         let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, setup.card, base, &exe, &setup.facts, &mem)?;
-        if o.embed && !built.args.iter().any(|a| a == "--embedding") {
-            built.args.push("--embedding".into());
+        if o.embed {
+            args::for_vectors(&mut built.args, &built.gguf, &setup.facts);
         }
         self.read_times(cfg);
         self.stop();

@@ -298,7 +298,7 @@ fn names_in(text: &str) -> Vec<String> {
 }
 
 /// A text's words, each in the singular, so "masses" matches "mass".
-fn word_set(text: &str) -> HashSet<String> {
+pub(crate) fn word_set(text: &str) -> HashSet<String> {
     crate::knowledge::words(text).iter().map(|w| crate::knowledge::singular(w)).collect()
 }
 
@@ -613,6 +613,13 @@ fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds:
 /// 3. linked facts, `hops` hops from those (1 by default, `MAX_HOPS` at most), each still matching the question;
 /// 4. the named things' other facts, last, so they never push out a fact that answers the question.
 pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
+    facts_that_fit(c, on, question, found, hops, n, None)
+}
+
+/// `facts_for`, leaving out what isn't about the question (`fit`): everyday words are names too, and "how do I train my
+/// dog to sit" would get what links to Dogs. Found facts were checked by the search.
+#[allow(clippy::too_many_arguments)]
+fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize, fit: Option<&crate::library::Asked>) -> Result<Vec<(Row, f32)>, String> {
     let q = word_set(question);
     // The names in the question, and each with its last word in its other number ("neutrons" names the neutron).
     let mut names = names_in(question);
@@ -666,6 +673,12 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
     let seeds: Vec<Row> = exact.iter().chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
     let mut linked = follow(c, on, &q, &seeds, &mut seen, hops)?;
     let by_score = |a: &(Row, f32), b: &(Row, f32)| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id));
+    if let Some(fit) = fit {
+        let about = |r: &Row| fit.fits(&r.thing, &r.line());
+        exact.retain(|(r, _)| fit.names(&r.thing) || about(r));
+        rest.retain(|(r, _)| fit.names(&r.thing) || about(r));
+        linked.retain(|(r, _)| about(r));
+    }
     exact.sort_by(by_score);
     linked.sort_by(by_score);
     rest.sort_by(by_score);
@@ -738,7 +751,7 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // Enough search hits that facts packs and passages both get their share.
     let words = crate::library_embed::search(lib, cfg, query, n + 4 * MAX_FACTS);
     let facts = match sync(lib) {
-        Ok(c) => facts_for(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS),
+        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
         Err(e) => Err(e),
     };
     // A fact read from a benchmark pack says so, like that pack's own passages.

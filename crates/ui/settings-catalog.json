@@ -2405,7 +2405,7 @@
       "section": "tools",
       "advanced": true,
       "label": "Search by meaning",
-      "description": "An embedding model (a GGUF model name or file) that lets lookup also find passages worded differently, such as velocity for speed. Blank leaves it off. It runs on the processor beside your brain. A pack needs its meaning index built once in the Knowledge library.",
+      "description": "An embedding model that lets lookup also find passages worded differently, such as velocity for speed: nomic-embed-text from Get models, or the path of a GGUF file. Blank leaves it off. It runs on the processor beside your model. Each pack needs its meaning index built once in the Knowledge library; a stopped build continues where it was.",
       "type": "text",
       "default": "",
       "was": "New in Lightsmith"

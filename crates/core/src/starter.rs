@@ -119,12 +119,25 @@ pub fn prepare(opts: &mut crate::Options, bridge: &Bridge) -> Result<(), String>
         _ => return Err("Lightsmith couldn't work out where your home folder is.".into()),
     };
     std::fs::create_dir_all(&agent_dir).map_err(|e| format!("Lightsmith can't make its home folder {} ({e}).", agent_dir.display()))?;
+    // Found without a pointer of Lightsmith's own (the first build's leftover in Bob's, or BOB_AGENT_DIR): note it in
+    // Lightsmith's own pointer, never in Bob's.
+    let own = home_find::home_file_for(&exe_dir, &m, &disk);
+    if !exe_dir.join("home.json").exists() && !home_find::own_pointer(&m).exists() && own != home_find::bob_pointer(&m) {
+        let _ = write_home(&own, &Map::from_iter([("agentDir".to_string(), json!(agent_dir.to_string_lossy()))]));
+    }
     if !config.exists() {
         if let Some(d) = config.parent() {
             let _ = std::fs::create_dir_all(d);
         }
-        let text = serde_json::to_string_pretty(&home_find::starting_config()).unwrap_or_default();
+        let text = serde_json::to_string_pretty(&home_find::starting_config(&home_find::bob_model_roots(&m, &disk))).unwrap_or_default();
         std::fs::write(&config, text).map_err(|e| format!("Lightsmith can't save {} ({e}).", config.display()))?;
+    } else if !home_find::is_bob_home(&agent_dir, &m, &disk) {
+        // A home made by an earlier Lightsmith: off Bob's port, and Bob's model folders added once.
+        if let Ok(t) = std::fs::read_to_string(&config) {
+            if let Some(next) = side_by_side(&t, &home_find::bob_model_roots(&m, &disk)) {
+                let _ = std::fs::write(&config, next);
+            }
+        }
     }
     // The brain reads its home from these, as Node's did (Home::from_env), and so do the programs it starts.
     std::env::set_var("BOB_AGENT_DIR", &agent_dir);
@@ -134,7 +147,11 @@ pub fn prepare(opts: &mut crate::Options, bridge: &Bridge) -> Result<(), String>
         std::env::set_var("BOB_SOURCE", &source);
     }
     opts.home = Some(agent_dir);
-    opts.listen = home_find::port_of(std::fs::read_to_string(&config).ok().as_deref());
+    opts.listen = free_or_spare(home_find::port_of(std::fs::read_to_string(&config).ok().as_deref()), &|p| std::net::TcpListener::bind(("127.0.0.1", p)).is_ok());
+    // The brain's settings (config.rs, BOB_PORT) follow the port actually used, so links and hooks point here.
+    if opts.listen != 0 {
+        std::env::set_var("BOB_PORT", opts.listen.to_string());
+    }
     bridge.tell(json!({ "do": "starting", "port": opts.listen }));
     Ok(())
 }
@@ -165,6 +182,31 @@ pub fn wake() -> String {
         Ok(_) => "Opened Lightsmith for a due schedule.".into(),
         Err(e) => format!("Lightsmith couldn't be opened ({e})."),
     }
+}
+
+/// Lightsmith's config.json, changed so Lightsmith can sit beside Bob: Bob's port (7777) becomes Lightsmith's own,
+/// and Bob's model folders are added to modelSearchRoots the first time (when the key isn't there yet). None: no
+/// change. Only Lightsmith's own file is ever changed.
+pub fn side_by_side(config_text: &str, bob_models: &[String]) -> Option<String> {
+    let mut v: Value = serde_json::from_str(config_text.strip_prefix('\u{feff}').unwrap_or(config_text)).ok()?;
+    let o = v.as_object_mut()?;
+    let mut changed = false;
+    if o.get("port").and_then(Value::as_u64) == Some(u64::from(home_find::BOB_PORT)) {
+        o.insert("port".into(), json!(home_find::PORT));
+        changed = true;
+    }
+    if !o.contains_key("modelSearchRoots") && !bob_models.is_empty() {
+        o.insert("modelSearchRoots".into(), json!(bob_models));
+        changed = true;
+    }
+    changed.then(|| serde_json::to_string_pretty(&v).unwrap_or_default())
+}
+
+/// The port to listen on: the one asked for when it is free, else a free one near it, else any free port (0). Never
+/// Bob's port.
+pub fn free_or_spare(port: u16, free: &dyn Fn(u16) -> bool) -> u16 {
+    let want = if port == home_find::BOB_PORT { home_find::PORT } else { port };
+    std::iter::once(want).chain((1..=20u16).map(|k| want.saturating_add(k))).find(|p| *p != home_find::BOB_PORT && free(*p)).unwrap_or(0)
 }
 
 fn write_home(file: &Path, home: &Map<String, Value>) -> std::io::Result<()> {
@@ -299,6 +341,26 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn lightsmith_stays_off_bobs_port_and_takes_a_spare_one_when_its_own_is_busy() {
+        assert_eq!(free_or_spare(7787, &|_| true), 7787);
+        assert_eq!(free_or_spare(7777, &|_| true), 7787);
+        assert_eq!(free_or_spare(7787, &|p| p != 7787), 7788);
+        assert_eq!(free_or_spare(7776, &|p| p > 7778), 7779);
+        assert_eq!(free_or_spare(7787, &|_| false), 0);
+    }
+
+    #[test]
+    fn an_older_home_moves_off_bobs_port_and_learns_bobs_model_folders_once() {
+        let bob = vec!["/bobs/models".to_string()];
+        let v: Value = serde_json::from_str(&side_by_side("{\"port\":7777,\"engine\":\"llamacpp\"}", &bob).unwrap()).unwrap();
+        assert_eq!((v["port"].as_u64(), v["modelSearchRoots"][0].as_str(), v["engine"].as_str()), (Some(7787), Some("/bobs/models"), Some("llamacpp")));
+        // Already done, or a port the owner chose: no change.
+        assert_eq!(side_by_side("{\"port\":7787,\"modelSearchRoots\":[]}", &bob), None);
+        assert_eq!(side_by_side("{\"port\":9000}", &[]), None);
+        assert_eq!(side_by_side("not json", &bob), None);
     }
 
     #[test]
