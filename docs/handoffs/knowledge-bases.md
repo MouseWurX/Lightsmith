@@ -45,8 +45,8 @@ in first: human and common lab species proteins, hand-checked chemicals only, no
 
 ## What the size showed
 
-- First sync of all four packs takes about 100 seconds and 0.9 GB of memory in the cloud container (4 cores); after
-  that a lookup takes 5 to 25 ms. The first question after adding the packs waits for that sync.
+- First sync of all four packs takes 100 to 130 seconds and 0.9 GB of memory in the cloud container (4 cores); after
+  that a lookup takes 3 to 50 ms. The first question after adding the packs waits for that sync.
 - "How much protein is in whole milk" took 4.5 seconds, because thousands of facts mention "protein". `relink` no longer
   links to a name more than `HUB` (300) facts use.
 - Unrelated questions pulled in facts on one shared word. Search now leaves stop words out, and a found fact must share
@@ -56,3 +56,10 @@ in first: human and common lab species proteins, hand-checked chemicals only, no
 ## What failed
 
 - MeSH 2027 was listed on NLM's site on 23 Dec 2026, but its files led to a "bad URL" page, so this is MeSH 2026.
+
+## Where it stands
+
+PR 182 holds this and the equation and facts fix (PR 181, [lightwell-reader.md](lightwell-reader.md)).
+
+Next step: put the four packs in `<home>/knowledge` on a Windows machine with this version, ask a few real questions,
+and check the answers in the app. The packs are kept outside the repository; make them again with the scripts above.

@@ -47,8 +47,8 @@ facts read from them. Get the pack, or add its folder, again, then pull its fact
 - Not yet checked in the app. Not tried on a real Kiwix ZIM or OpenStax book. No brain has read passages with the new
   rules yet, so how many good facts the stricter check leaves out is unproven in our lab, as we have yet to test: look
   at rejects.jsonl after the first run.
-- Meets draft PR 182 (outside knowledge bases) in `facts_for`, `search` and `build_from`. Whichever lands second merges the
-  other: the `reader` line goes in its `build_keeping`, and `both_numbers` wraps its filtered query.
+- Joined with the outside knowledge bases (PR 182), which carries this work into main. The `reader` line is written in
+  `build_keeping`, and `both_numbers` wraps the filtered query in `search`.
 
 ## Next step
 
