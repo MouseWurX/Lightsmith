@@ -50,7 +50,8 @@ in first: human and common lab species proteins, hand-checked chemicals only, no
 - "How much protein is in whole milk" took 4.5 seconds, because thousands of facts mention "protein". `relink` no longer
   links to a name more than `HUB` (300) facts use.
 - Unrelated questions pulled in facts on one shared word. Search now leaves stop words out, and a found fact must share
-  two words with a question of three or more. Two lines are kept for the named thing's own facts.
+  two words with a question of three or more; facts sharing more words come first, and three lines are kept for the named
+  thing's own facts, its definition or function first. Name such a property "definition ...", not "medical definition".
 
 ## What failed
 

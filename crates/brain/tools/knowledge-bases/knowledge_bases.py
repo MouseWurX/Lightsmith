@@ -376,7 +376,7 @@ def mesh(folder, lib):
         def add(prop, value, scope=""):
             p.add(r["name"], prop, value, path_, f"mesh-{r['ui']}", f"MeSH {year}, {r['ui']}", "", scope)
 
-        add("medical definition", sentences(r["about"]))
+        add("definition (medical)", sentences(r["about"]))
         add("filed under (broader terms)", some([tree.get(n.rsplit(".", 1)[0], "") for n in mn if "." in n], 10))
         add("narrower terms", some([k for n in mn for k in kids[n]], 25))
         add("acts as (pharmacological action)", some(r["acts"], 15))
@@ -456,7 +456,7 @@ def chebi(folder, lib):
             p.add(thing, prop, value, "Chemistry > Chemicals", i.replace(":", "-").lower(), i, unit, scope)
 
         if t["def"]:
-            add("chemical definition", sentences(markup(quoted(t["def"][0])[0])))
+            add("definition (chemical)", sentences(markup(quoted(t["def"][0])[0])))
         props = {}
         for v in t["property_value"]:
             m = re.match(r'(\S+) (?:"((?:[^"\\]|\\.)*)"|(\S+))', v)

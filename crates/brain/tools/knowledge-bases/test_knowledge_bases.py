@@ -167,7 +167,7 @@ class Bases(unittest.TestCase):
         self.assertEqual(f["caffeine", "formula", ""], "C8H10N4O2")
         self.assertEqual(f["caffeine", "kind of", ""], "trimethylxanthine")
         self.assertEqual(f["caffeine", "used or acting as (role)", ""], "central nervous system stimulant")
-        self.assertIn('"located" at', f["caffeine", "chemical definition", ""])
+        self.assertIn('"located" at', f["caffeine", "definition (chemical)", ""])
         self.assertNotIn(("caffeine", "charge", ""), f)
         self.assertNotIn(("wrong one", "formula", ""), f, "its formula contradicts its structure")
         self.assertIn(("wrong one", "kind of", ""), f)

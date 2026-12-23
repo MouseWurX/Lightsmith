@@ -39,7 +39,7 @@ const MAX_NAME_WORDS: usize = 6;
 /// A facts pack's own links, beside its facts.jsonl: `{"from", "to", "why"}` a line (see `relink`).
 pub const LINKS_FILE: &str = "links.jsonl";
 /// Lines kept for the named things' other facts.
-const NAMED_LINES: usize = 2;
+const NAMED_LINES: usize = 3;
 /// A name more facts than this use is a hub: links are not made to it.
 const HUB: usize = 300;
 /// Levels of the topic tree.
@@ -526,19 +526,24 @@ fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
 
 /// The facts behind word and meaning search hits from facts packs (their pieces are a fact's line, titled by thing).
 /// A fact must share two of the question's words with it when the question has three or more, so that "best ship for
-/// cargo" doesn't fetch the protein bestrophin once a big pack is installed.
+/// cargo" doesn't fetch the protein bestrophin once a big pack is installed. Facts sharing more of the question's words
+/// come first ("protein in whole milk" is after "Milk, whole: nutrition: protein", not "Milk Proteins"), and one thing's
+/// third fact waits until every other thing has had its two.
 fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>) -> Result<Vec<Row>, String> {
     let mine: Vec<&Hit> = hits.iter().filter(|h| h.pack.ends_with("-facts")).collect();
     let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
-    let mut out = Vec::new();
-    for h in mine {
-        if q.len() >= 3 && overlap(&format!("{} {}", h.fact.topic, h.fact.text), q) < 2 {
-            continue;
-        }
+    let mut got: Vec<(usize, &Hit)> = mine.into_iter().map(|h| (overlap(&format!("{} {}", h.fact.topic, h.fact.text), q), h)).filter(|(m, _)| q.len() < 3 || *m >= 2).collect();
+    got.sort_by_key(|(m, _)| std::cmp::Reverse(*m));
+    let (mut out, mut later) = (Vec::new(), Vec::new());
+    let mut per: HashMap<&str, usize> = HashMap::new();
+    for (_, h) in got {
         for r in rows.iter().filter(|r| r.pack == h.pack && h.fact.text.starts_with(&r.line())) {
-            out.push(r.clone());
+            let n = per.entry(&r.thing_key).or_default();
+            *n += 1;
+            if *n <= 2 { &mut out } else { &mut later }.push(r.clone());
         }
     }
+    out.append(&mut later);
     Ok(out)
 }
 
@@ -638,13 +643,15 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
             r.via = "exact".into();
             // Longer names are surer hits; a property the question names counts most.
             let (for_property, for_value) = &beyond[&r.thing_key];
-            let says_what = for_value.is_empty() && ["definition", "description", "function"].iter().any(|p| r.prop_key.starts_with(p));
+            let what = ["definition", "description", "function"].iter().any(|p| r.prop_key.starts_with(p));
+            let says_what = what && for_value.is_empty();
             let m = 4.0 * overlap(&r.property, for_property) as f32 + overlap(&r.value, for_value) as f32 + if says_what { 4.0 } else { 0.0 };
             let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
             if m > 0.0 {
                 exact.push((r, s));
             } else {
-                rest.push((r, s));
+                // Of a thing's facts that match nothing, what it is and does say the most.
+                rest.push((r, if what { s + 0.5 } else { s }));
             }
         }
     }
@@ -663,7 +670,7 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
     linked.sort_by(by_score);
     rest.sort_by(by_score);
     let mut out: Vec<(Row, f32)> = Vec::new();
-    // The named things' other facts still come last, but the best two always fit: search hits alone can fill every line.
+    // The named things' other facts still come last, but the best few always fit: search hits alone can fill every line.
     let first = n.saturating_sub(rest.len().min(NAMED_LINES));
     // A fact in two packs (one sorted from the other, a trial and the whole run) takes one line, with both sources.
     let mut at: HashMap<((String, String), String), usize> = HashMap::new();
@@ -729,7 +736,7 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         return crate::library_embed::search(lib, cfg, query, n);
     }
     // Enough search hits that facts packs and passages both get their share.
-    let words = crate::library_embed::search(lib, cfg, query, n + MAX_FACTS);
+    let words = crate::library_embed::search(lib, cfg, query, n + 4 * MAX_FACTS);
     let facts = match sync(lib) {
         Ok(c) => facts_for(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS),
         Err(e) => Err(e),
@@ -837,6 +844,13 @@ mod tests {
         assert_eq!((r.len(), r[7].0.property.as_str()), (MAX_FACTS, "medical definition"));
         let r = facts_for(&c, &all, "best ship by size", &found, HOPS, MAX_FACTS).unwrap();
         assert!(r.is_empty(), "one word of three: {:?}", lines(&r));
+        // More shared words first, and two facts of one thing before a third.
+        let v: Vec<Entry> = ["a", "b", "c"].iter().map(|p| e("Milk Proteins", p, "milk protein", "", "s")).chain([e("Milk, whole", "nutrition", "protein 3 g", "", "s"), e("Oat milk", "nutrition", "protein 1 g", "", "s")]).collect();
+        let found: Vec<Hit> = v.iter().map(|x| hit("f-facts", &x.thing, &x.line())).collect();
+        let r = facts_for(&db(&[("f-facts", v)]), &all, "protein in whole milk", &found, 0, MAX_FACTS).unwrap();
+        assert_eq!(r.iter().map(|(x, _)| x.thing.as_str()).collect::<Vec<_>>(), ["Milk, whole", "Milk Proteins", "Milk Proteins", "Oat milk", "Milk Proteins"]);
+        let c = db(&[("m-facts", vec![e("Study 0", "about", "infarct size and outcome", "", "s")])]);
+        let found = [hit("m-facts", "Study 0", "Study 0: about = infarct size and outcome")];
         assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
     }
 
