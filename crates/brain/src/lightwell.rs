@@ -297,8 +297,14 @@ fn names_in(text: &str) -> Vec<String> {
     v
 }
 
+/// A text's words, each in the singular, so "masses" matches "mass".
+fn word_set(text: &str) -> HashSet<String> {
+    crate::knowledge::words(text).iter().map(|w| crate::knowledge::singular(w)).collect()
+}
+
+/// The words a text shares with the question's `word_set`.
 fn overlap(text: &str, q: &HashSet<String>) -> usize {
-    crate::knowledge::words(text).into_iter().collect::<HashSet<_>>().intersection(q).count()
+    word_set(text).intersection(q).count()
 }
 
 /// How well a fact matches the question: its property and value words that the question also uses (the name that
@@ -602,15 +608,38 @@ fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds:
 /// 3. linked facts, `hops` hops from those (1 by default, `MAX_HOPS` at most), each still matching the question;
 /// 4. the named things' other facts, last, so they never push out a fact that answers the question.
 pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
-    let q: HashSet<String> = crate::knowledge::words(question).into_iter().collect();
+    let q = word_set(question);
+    // The names in the question, and each with its last word in its other number ("neutrons" names the neutron).
+    let mut names = names_in(question);
+    let more: Vec<String> = names
+        .iter()
+        .flat_map(|n| {
+            let (head, last) = n.rsplit_once(' ').map_or((String::new(), n.as_str()), |(h, l)| (format!("{h} "), l));
+            crate::knowledge::other_numbers(last).into_iter().map(move |v| format!("{head}{v}"))
+        })
+        .collect();
+    names.extend(more);
     let mut seen: HashSet<i64> = HashSet::new();
     let mut exact: Vec<(Row, f32)> = Vec::new();
     let mut rest: Vec<(Row, f32)> = Vec::new();
-    for mut r in rows_where(c, "thing_key", &texts(names_in(question)))?.into_iter().filter(|r| on(&r.pack)) {
+    let named: Vec<Row> = rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)).collect();
+    let name_words: HashMap<String, HashSet<String>> = named.iter().map(|r| (r.thing_key.clone(), word_set(&r.thing))).collect();
+    // What the question asks beyond a thing's name: "what is X" asks nothing more. For values, a longer name that
+    // holds this one counts as the name too, so "myocardial infarction" doesn't match every value with "myocardial".
+    let beyond: HashMap<String, (HashSet<String>, HashSet<String>)> = name_words
+        .iter()
+        .map(|(k, own)| {
+            let longer: HashSet<&String> = name_words.values().filter(|w| own.is_subset(w)).flatten().collect();
+            (k.clone(), (q.difference(own).cloned().collect(), q.iter().filter(|w| !longer.contains(w)).cloned().collect()))
+        })
+        .collect();
+    for mut r in named {
         if seen.insert(r.id) {
             r.via = "exact".into();
             // Longer names are surer hits; a property the question names counts most.
-            let m = 4.0 * overlap(&r.property, &q) as f32 + overlap(&r.value, &q) as f32;
+            let (for_property, for_value) = &beyond[&r.thing_key];
+            let says_what = for_value.is_empty() && ["definition", "description", "function"].iter().any(|p| r.prop_key.starts_with(p));
+            let m = 4.0 * overlap(&r.property, for_property) as f32 + overlap(&r.value, for_value) as f32 + if says_what { 4.0 } else { 0.0 };
             let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
             if m > 0.0 {
                 exact.push((r, s));
@@ -633,13 +662,41 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
     exact.sort_by(by_score);
     linked.sort_by(by_score);
     rest.sort_by(by_score);
-    // The named things' other facts still come last, but the best two always fit: "what is X" shares no word with
-    // X's definition, and search hits alone can fill every line.
-    let mut out: Vec<(Row, f32)> = exact.into_iter().chain(searched).chain(linked).collect();
-    out.truncate(n.saturating_sub(rest.len().min(NAMED_LINES)));
-    out.extend(rest);
-    out.truncate(n);
+    let mut out: Vec<(Row, f32)> = Vec::new();
+    // The named things' other facts still come last, but the best two always fit: search hits alone can fill every line.
+    let first = n.saturating_sub(rest.len().min(NAMED_LINES));
+    // A fact in two packs (one sorted from the other, a trial and the whole run) takes one line, with both sources.
+    let mut at: HashMap<((String, String), String), usize> = HashMap::new();
+    let answers = exact.into_iter().chain(searched).chain(linked).map(|x| (x, first));
+    for ((r, s), most) in answers.chain(rest.into_iter().map(|x| (x, n))) {
+        let e = entry(&r);
+        match at.entry((crate::library_facts::key(&e), crate::library_facts::norm(&e))) {
+            std::collections::hash_map::Entry::Occupied(o) => {
+                let kept = &mut out[*o.get()].0;
+                kept.disputed |= r.disputed;
+                kept.quality = kept.quality.max(r.quality);
+                if !r.source.is_empty() && !kept.source.split("; ").any(|s| s == r.source) {
+                    kept.source = format!("{}; {}", kept.source, r.source).trim_start_matches("; ").to_string();
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(v) if out.len() < most => {
+                v.insert(out.len());
+                out.push((r, s));
+            }
+            _ => {}
+        }
+    }
+    // `put` marks what one pack disagrees on; two packs that disagree show up only here.
+    let about: Vec<Entry> = rows_where(c, "thing_key", &texts(out.iter().map(|(r, _)| r.thing_key.clone())))?.iter().filter(|r| on(&r.pack)).map(entry).collect();
+    let disputed: HashSet<(String, String)> = crate::library_facts::conflicts(&about).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
+    for (r, _) in &mut out {
+        r.disputed |= disputed.contains(&crate::library_facts::key(&entry(r)));
+    }
     Ok(out)
+}
+
+fn entry(r: &Row) -> Entry {
+    Entry { thing: r.thing.clone(), property: r.property.clone(), value: r.value.clone(), unit: r.unit.clone(), pack: r.pack.clone(), piece: r.piece.clone(), source: r.source.clone(), scope: r.scope.clone(), quality: r.quality }
 }
 
 /// The facts for a question from the table alone (no word search): exact hits and their links.
@@ -677,8 +734,17 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         Ok(c) => facts_for(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS),
         Err(e) => Err(e),
     };
+    // A fact read from a benchmark pack says so, like that pack's own passages.
+    let kinds: HashMap<String, String> = crate::library::packs(lib).0.into_iter().map(|p| (p.id, p.kind)).collect();
+    let fact = |r: &Row, s: f32| {
+        let mut h = hit_of(r, s);
+        if let Some(k) = kinds.get(&r.pack) {
+            h.kind = k.clone();
+        }
+        h
+    };
     match facts {
-        Ok(f) => f.iter().map(|(r, s)| hit_of(r, *s)).chain(words.into_iter().filter(|h| !h.pack.ends_with("-facts")).take(n)).collect(),
+        Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| !h.pack.ends_with("-facts")).take(n)).collect(),
         // The database can't be read: search alone still answers.
         Err(_) => words.into_iter().take(n).collect(),
     }
@@ -969,6 +1035,29 @@ mod tests {
         assert!(two.iter().any(|(x, _)| x.thing == "Terra"));
         let many = lookup(&c, &all, "Where is the Gladius manufacturer headquarters?", 9, MAX_FACTS).unwrap();
         assert_eq!(many.len(), two.len(), "never more than {MAX_HOPS} hops");
+    }
+
+    #[test]
+    fn plurals_repeats_and_packs_that_disagree() {
+        let n = |v: &str, s: &str| e("neutron", "mass", v, "MeV", s);
+        let c = db(&[("a-facts", vec![n("939.565", "a"), e("body", "force", "F = ma", "", "a")]), ("b-facts", vec![n("939.5650", "b"), e("Body", "force", "F = ma", "", "b")]), ("c-facts", vec![n("938.272", "c")])]);
+        let r = lookup(&c, &|p| p != "c-facts", "masses of neutrons", HOPS, MAX_FACTS).unwrap();
+        assert_eq!(lines(&r), ["neutron: mass = 939.565 MeV"], "one line for the two packs that agree");
+        assert_eq!(r[0].0.source, "a; b");
+        let r = lookup(&c, &all, "masses of neutrons", HOPS, MAX_FACTS).unwrap();
+        assert_eq!(r.len(), 2);
+        assert!(lines(&r).iter().all(|l| l.contains("sources disagree")), "{:?}", lines(&r));
+        assert_eq!(lines(&lookup(&c, &all, "forces on bodies", HOPS, MAX_FACTS).unwrap()), ["body: force = F = ma"]);
+    }
+
+    #[test]
+    fn what_a_thing_is_leads_with_its_definition() {
+        let mut v: Vec<Entry> = (0..12).map(|i| e("Myocardial infarction", "broader term", &format!("Myocardial Ischemia {i}"), "", "m")).collect();
+        v.push(e("Myocardial infarction", "definition", "Necrosis of heart muscle after its blood supply is cut off", "", "m"));
+        v.push(e("Infarction", "narrower term", "Myocardial something", "", "m"));
+        let c = db(&[("m-facts", v)]);
+        let r = lookup(&c, &all, "what is myocardial infarction", HOPS, MAX_FACTS).unwrap();
+        assert_eq!(r[0].0.property, "definition", "{:?}", lines(&r));
     }
 
     #[test]

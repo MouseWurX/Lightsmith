@@ -215,7 +215,9 @@ pub fn build_keeping(lib: &Path, meta: &Pack, today: &str, keep: bool, fill: &mu
     let mut p = meta.clone();
     p.facts = done.facts;
     p.built = today.to_string();
-    std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&p.to_json()).unwrap_or_default()).map_err(|e| e.to_string())?;
+    let mut about = p.to_json();
+    about["reader"] = json!(crate::library_get::READER);
+    std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&about).unwrap_or_default()).map_err(|e| e.to_string())?;
     let live = lib.join(&meta.id);
     let old = lib.join(format!("{}.old", meta.id));
     if keep {
@@ -250,6 +252,36 @@ fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
         }
+    }
+}
+
+fn about(lib: &Path, id: &str) -> Option<Value> {
+    serde_json::from_str(std::fs::read_to_string(lib.join(id).join("pack.json")).ok()?.trim_start_matches('\u{feff}')).ok()
+}
+
+/// Gives pack `to` the reader version of pack `from`: facts are as good as the passages they came from.
+pub(crate) fn copy_reader(lib: &Path, from: &str, to: &str) {
+    let (Some(a), Some(mut b)) = (about(lib, from), about(lib, to)) else { return };
+    b["reader"] = a["reader"].clone();
+    let _ = std::fs::write(lib.join(to).join("pack.json"), serde_json::to_string_pretty(&b).unwrap_or_default());
+    forget(&lib.join(to));
+}
+
+/// Whether a pack's pages were read by a version of the page readers that broke equations, tables and code
+/// (`library_get::READER` is newer than what built it), so it is due to be got or read again. Only packs made from
+/// pages count: the app's own sources, your folders, and facts read from either. Packs of ready-made lines don't.
+pub fn stale(lib: &Path, p: &Pack) -> bool {
+    if about(lib, &p.id).and_then(|v| v["reader"].as_u64()).unwrap_or(0) >= crate::library_get::READER {
+        return false;
+    }
+    let of_pages = |id: &str, kind: &str| kind == "yours" || crate::library_get::sources()["sources"].as_array().into_iter().flatten().any(|s| s["id"] == json!(id) && s["items"].as_array().into_iter().flatten().any(|i| !matches!(i["read"].as_str(), Some("codata" | "elements"))));
+    if p.kind == "benchmark" {
+        return false;
+    }
+    match p.id.strip_suffix("-facts") {
+        // Facts filed by Sort, or made elsewhere, name no pack here; nothing says their pages were misread.
+        Some(base) => about(lib, base).is_some_and(|b| of_pages(base, b["kind"].as_str().unwrap_or(""))) && p.source.starts_with("Facts read from "),
+        None => of_pages(&p.id, &p.kind),
     }
 }
 
@@ -325,13 +357,25 @@ fn plain_query(q: &str) -> String {
     t.split_whitespace().take(32).collect::<Vec<_>>().join(" ")
 }
 
+/// The query with each word's other number added ("masses of neutrons" also finds "neutron: mass").
+fn both_numbers(q: &str) -> String {
+    let mut out = q.to_string();
+    for w in q.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()) {
+        for v in crate::knowledge::other_numbers(&w.to_lowercase()) {
+            out.push(' ');
+            out.push_str(&v);
+        }
+    }
+    out
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
     // question has nothing else.
     let all = plain_query(query);
     let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
-    let q = if content.is_empty() { all } else { content };
+    let q = both_numbers(if content.is_empty() { &all } else { &content });
     if q.is_empty() || n == 0 {
         return Vec::new();
     }
@@ -428,6 +472,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
         .map(|p| {
             let mut v = p.to_json();
             v["on"] = json!(pack_on(&cfg, &p.id));
+            v["stale"] = json!(stale(&lib, p));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
             v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
             v
@@ -458,7 +503,23 @@ pub fn post_import(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
 }
 
-/// POST /api/knowledge/packs/switch {id, on}: ticks one pack on or off (settings.json "knowledgePacks").
+/// Ticks pack `id` on or off in the "knowledgePacks" setting; a benchmark pack takes the facts read from it along.
+fn switched(lib: &Path, map: &mut serde_json::Map<String, Value>, id: &str, on: bool) {
+    let mut ids = vec![id.to_string()];
+    if about(lib, id).is_some_and(|v| v["kind"] == "benchmark") {
+        ids.extend(["facts", "trial-facts"].map(|x| format!("{id}-{x}")).into_iter().filter(|x| lib.join(x).is_dir()));
+    }
+    for id in ids {
+        if on {
+            map.remove(&id);
+        } else {
+            map.insert(id, Value::Bool(false));
+        }
+    }
+}
+
+/// POST /api/knowledge/packs/switch {id, on}: ticks one pack on or off (settings.json "knowledgePacks"). A benchmark
+/// pack takes the facts read from it along, so a run with it off really is without its answers.
 pub fn post_switch(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let body = c.body.clone().unwrap_or(Value::Null);
     let id = body.get("id").and_then(Value::as_str).unwrap_or("");
@@ -467,11 +528,7 @@ pub fn post_switch(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
     let on = body.get("on") == Some(&Value::Bool(true));
     let mut map = b.cfg().get("knowledgePacks").and_then(Value::as_object).cloned().unwrap_or_default();
-    if on {
-        map.remove(id);
-    } else {
-        map.insert(id.into(), Value::Bool(false));
-    }
+    switched(&dir(&b.home), &mut map, id, on);
     match crate::config::Settings::open(&b.home, &b.machine).replace(&json!({ "knowledgePacks": map })) {
         Ok(()) => crate::Reply::ok(json!({ "ok": true, "id": id, "on": on })),
         Err(e) => crate::Reply::err(500, &e.to_string()),
@@ -553,6 +610,47 @@ mod tests {
         assert!(packs(&lib).0.is_empty());
         assert!(remove(&lib, "constants").is_err());
         assert!(remove(&lib, "../etc").is_err());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn packs_from_an_older_reader_are_marked_and_a_benchmarks_facts_switch_with_it() {
+        let lib = tmp("stale");
+        let make = |id: &str, kind: &str, source: &str| build(&lib, &Pack { source: source.into(), ..meta(id, kind) }, vec![line("a", "A", "about argon")].into_iter(), "d").unwrap();
+        make("your-books", "yours", "books");
+        make("your-books-facts", "yours", "Facts read from Your books by a brain");
+        make("made-facts", "reference", "by hand");
+        make("lines", "reference", "a fact file");
+        make("sets", "benchmark", "sets");
+        make("sets-facts", "benchmark", "Facts read from sets by a brain");
+        let marked = || packs(&lib).0.iter().filter(|p| stale(&lib, p)).map(|p| p.id.clone()).collect::<Vec<_>>();
+        assert!(marked().is_empty(), "built now");
+        // As packs from before the reader had a version.
+        for p in packs(&lib).0 {
+            std::fs::write(lib.join(&p.id).join("pack.json"), p.to_json().to_string()).unwrap();
+        }
+        assert_eq!(marked(), ["your-books", "your-books-facts"]);
+        // Facts read now from a pack read then are no better than it.
+        make("your-books-facts", "yours", "Facts read from Your books by a brain");
+        copy_reader(&lib, "your-books", "your-books-facts");
+        assert_eq!(marked(), ["your-books", "your-books-facts"]);
+        let mut m = serde_json::Map::new();
+        switched(&lib, &mut m, "sets", false);
+        switched(&lib, &mut m, "your-books", false);
+        assert_eq!(m.keys().collect::<Vec<_>>(), ["sets", "sets-facts", "your-books"]);
+        switched(&lib, &mut m, "sets", true);
+        assert_eq!(m.keys().collect::<Vec<_>>(), ["your-books"]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn plurals_are_searched_too() {
+        let lib = tmp("plural");
+        build(&lib, &meta("p", "reference"), vec![line("a", "Neutron", "The neutron has a mass of 939.565 MeV.")].into_iter(), "d").unwrap();
+        assert_eq!(search(&lib, &json!({ "knowledgeLookup": true }), "neutrons", 5).len(), 1);
+        for (many, one) in [("masses", "mass"), ("bodies", "body"), ("boxes", "box"), ("gas", "gas"), ("axis", "axis"), ("status", "status"), ("neutrons", "neutron")] {
+            assert_eq!(crate::knowledge::singular(many), one);
+        }
         let _ = std::fs::remove_dir_all(&lib);
     }
 

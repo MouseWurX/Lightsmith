@@ -110,3 +110,10 @@ which one it replaces. Format: date, decision, why.
   found, then links from both (1 hop, 2 at most, each still matching), then the named things' other facts, 8 lines at
   most. The last tier moved behind links because one thing with many unrelated properties would otherwise fill all 8
   lines before the fact the question needs.
+- **2026-12-23. A formula reaches Lightwell whole or not at all.** The owner: earlier page splitting broke equations and
+  so the facts. Pages give LaTeX, pieces are never cut inside an equation, table, proof or code block, and a PDF's
+  drawn fractions, sums and matrices are marked unreadable instead of guessed at, because a missing fact is harmless
+  and a wrong one is not. The fact check now compares signs, formulas and units, not only digits and names, and Sort
+  and disagreements keep symbols and case where they carry meaning (MW and mW, C and C++). Packs record which reader
+  built them, so ones made before this show as due a rebuild. Our own PDF reader replaces `pdf-extract`, which crashed on
+  damaged files. How many good facts the stricter check leaves out is unproven in our lab, as we have yet to test.

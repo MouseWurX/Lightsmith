@@ -1675,6 +1675,10 @@ impl Library {
                         if p["kind"] == "benchmark" { badge(ui, Status::Warn, "Benchmark answers"); }
                     });
                     ui.label(RichText::new(format!("{} pieces. Built {}. {}", thousands(&st(p, "facts")), st(p, "built"), st(p, "licence"))).size(SMALL).color(t.muted));
+                    if p["stale"] == json!(true) {
+                        let what = if st(p, "id").ends_with("-facts") { "These facts were read from pages an older version could garble (equations, tables, code). Get or add the pack again, then pull its facts out again." } else { "Built by an older version that could garble equations, tables and code. Get it or add its folder again to fix that." };
+                        say(ui, Status::Warn, what);
+                    }
                     if p["kind"] == "benchmark" { ui.label(RichText::new("Benchmark runs with this pack on are knowledge system tests, not the model's own score.").size(SMALL).color(t.muted)); }
                     // Search by meaning: this pack's meaning index, when Settings names an embedding model.
                     let job = &p["job"];
@@ -1698,7 +1702,7 @@ impl Library {
                     let pid = st(p, "id");
                     if job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
                         ui.horizontal(|ui| {
-                            if button(ui, Kind::Secondary, None, "Pull out facts here: try 200 passages").clicked() { facts = Some((pid.clone(), false, true)); }
+                            if button(ui, Kind::Secondary, None, "Pull out facts here: try 200 passages").on_hover_text("Goes into a pack of its own; facts you already have stay as they are.").clicked() { facts = Some((pid.clone(), false, true)); }
                             if button(ui, Kind::Ghost, None, "All, here").clicked() { facts = Some((pid.clone(), true, true)); }
                         });
                         let brains = self.packs["brains"].as_array().cloned().unwrap_or_default();
