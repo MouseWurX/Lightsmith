@@ -34,9 +34,9 @@ tantivy = { version = "0.27", default-features = false, features = ["mmap", "lz4
 # clusters are zstd (current files) or xz (older ones). Both are pure-Rust decoders (MIT), no C library.
 ruzstd = "0.9"
 lzma-rs = "0.3"
-# Why pdf-extract: "add a folder of your books" reads PDF books into the knowledge library on your computer. Pure Rust
-# (MIT, on lopdf), so no Poppler or other program has to be installed on Windows, Mac or Linux.
-pdf-extract = "0.12"
+# Why lopdf: many textbook PDFs are encrypted with an empty password (they open in any viewer but may not be printed).
+# The app's own PDF reader (pdf_layout.rs) can't undo that; lopdf (MIT, pure Rust) does it for those files only.
+lopdf = { version = "0.42", default-features = false }
 # Why rustls and webpki-roots: "Read email" and "Organize email" (agent/mail_read.rs) talk IMAP to the person's own mail
 # server over TLS (port 993), which curl can't do as a two-way session. Pure Rust TLS with the ring provider and
 # Mozilla's root certificates (what Node ships), both already in the workspace's lock file (the plugins page's ureq).

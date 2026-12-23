@@ -78,15 +78,26 @@ impl Entry {
 
 /// The whole prompt for one passage.
 pub fn prompt_for(rules: &str, title: &str, text: &str) -> String {
-    format!("{FORMAT}{}\n\nPassage:\n{}\n{}", rules.trim(), title, crate::js::slice(text, MAX_PASSAGE))
+    let all = text.chars().count() <= MAX_PASSAGE;
+    let text = if all { text } else { &text[..crate::page_pieces::cut_at(text, MAX_PASSAGE)] };
+    format!("{FORMAT}{}\n\nPassage:\n{}\n{}", rules.trim(), title, text)
 }
 
-fn clean(s: &str, max: usize) -> String {
-    crate::js::slice(&s.split_whitespace().collect::<Vec<_>>().join(" "), max)
+/// Longest value kept. Longer text is shortened; a longer formula drops its fact, since half a formula is wrong.
+const MAX_VALUE: usize = 600;
+
+/// The text in one line of at most `max` characters; None when it is maths too long to keep whole.
+fn clean(s: &str, max: usize) -> Option<String> {
+    let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let long = t.chars().count() > max;
+    if long && crate::fact_keys::formula_like(&t) {
+        return None;
+    }
+    Some(if long { crate::js::slice(&t, max) } else { t })
 }
 
 /// The entries in a reply: one JSON object a line (a code fence or chatter around them is ignored); an object with
-/// no thing, property or value is dropped.
+/// no thing, property or value is dropped. LaTeX written with single backslashes is read as meant (`fact_keys`).
 pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
     let mut out = Vec::new();
     for line in reply.lines() {
@@ -94,9 +105,10 @@ pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
         if !l.starts_with('{') {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        let Some(v) = crate::fact_keys::json_line(l) else { continue };
         let g = |k: &str, max: usize| clean(&match &v[k] { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), _ => String::new() }, max);
-        let e = Entry { thing: g("thing", 160), property: g("property", 80), value: g("value", 200), unit: g("unit", 40), scope: g("scope", 160), pack: pack.into(), piece: piece.into(), source: source.into(), ..Entry::default() };
+        let (Some(thing), Some(property), Some(value), Some(unit), Some(scope)) = (g("thing", 160), g("property", 80), g("value", MAX_VALUE), g("unit", 40), g("scope", 160)) else { continue };
+        let e = Entry { thing, property, value, unit, scope, pack: pack.into(), piece: piece.into(), source: source.into(), ..Entry::default() };
         if e.thing.is_empty() || e.property.is_empty() || e.value.is_empty() {
             continue;
         }
@@ -108,35 +120,42 @@ pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
     out
 }
 
-/// The key two entries share when they are about the same thing and property (case and spacing ignored). A scope
-/// goes with the property, so "boiling point" at sea level and on a mountain never count as a disagreement.
+/// The key two entries share when they are about the same thing and property (spacing and the case of words ignored,
+/// see `fact_keys::name_key`). A scope goes with the property, so "boiling point" at sea level and on a mountain never
+/// count as a disagreement.
 pub fn key(e: &Entry) -> (String, String) {
-    let p = e.property.to_lowercase();
-    (e.thing.to_lowercase(), if e.scope.trim().is_empty() { p } else { format!("{p} ({})", e.scope.trim().to_lowercase()) })
+    use crate::fact_keys::name_key;
+    let p = name_key(&e.property);
+    (name_key(&e.thing), if e.scope.trim().is_empty() { p } else { format!("{p} ({})", name_key(&e.scope)) })
 }
 
-/// A value as compared: numbers as numbers (so 9.81 and 9.810 agree), else lower-case text, with its unit.
+/// A value as compared: numbers as numbers (so 9.81 and 9.810 agree), else its text, with its unit.
 pub(crate) fn norm(e: &Entry) -> String {
-    let v = e.value.replace([',', ' '], "");
-    let v = v.parse::<f64>().map(|n| format!("{n}")).unwrap_or_else(|_| e.value.to_lowercase());
-    format!("{v} {}", e.unit.to_lowercase())
+    crate::fact_keys::value_key(&e.value, &e.unit)
 }
 
-/// Entries that disagree: for each thing and property with more than one distinct value, all its entries.
+/// Entries that disagree: for each thing and property, all its entries when two sources give it different values. One
+/// passage giving several values is a list ("isotopes: C-12, C-13"), so two passages disagree only when they have no
+/// value in common.
 pub fn conflicts(all: &[Entry]) -> Vec<Vec<Entry>> {
     let mut by: BTreeMap<(String, String), Vec<&Entry>> = BTreeMap::new();
     for e in all {
         by.entry(key(e)).or_default().push(e);
     }
-    by.into_values()
-        .filter(|g| {
-            let mut vals: Vec<String> = g.iter().map(|e| norm(e)).collect();
-            vals.sort();
-            vals.dedup();
-            vals.len() > 1
-        })
-        .map(|g| g.into_iter().cloned().collect())
-        .collect()
+    by.into_values().filter(|g| g.len() > 1 && disagree(g)).map(|g| g.into_iter().cloned().collect()).collect()
+}
+
+fn disagree(g: &[&Entry]) -> bool {
+    use std::collections::BTreeSet;
+    let mut by: BTreeMap<(&str, &str, &str, usize), BTreeSet<String>> = BTreeMap::new();
+    for (i, e) in g.iter().enumerate() {
+        // A fact that doesn't say where it came from counts as a source of its own.
+        let own = if e.piece.is_empty() && e.source.is_empty() { i + 1 } else { 0 };
+        by.entry((&e.pack, &e.piece, &e.source, own)).or_default().insert(norm(e));
+    }
+    let sets: BTreeSet<BTreeSet<String>> = by.into_values().collect();
+    let sets: Vec<_> = sets.into_iter().collect();
+    sets.iter().enumerate().any(|(i, a)| sets[i + 1..].iter().any(|b| a.is_disjoint(b)))
 }
 
 /// What a run did.
@@ -175,8 +194,8 @@ fn canon(n: &str) -> (String, String) {
     (raw, c)
 }
 
-/// Why a fact would be made up, or "" when it is fine: it must stand alone, and every number and capitalised name in
-/// it must be in the passage (Bob's quote check, PR 493). A model filling in a year or a name from memory is caught.
+/// Why a fact would be made up, or "" when it is fine: it must stand alone, and every number (with its sign), formula
+/// and capitalised name in it must be in the passage (Bob's quote check, PR 493; signs and formulas `fact_keys`). A model filling in a year or a name from memory is caught.
 pub fn check_fact(e: &Entry, text: &str, head: &str) -> String {
     if e.thing.trim().is_empty() || e.value.trim().is_empty() {
         return "empty thing or value".into();
@@ -220,6 +239,8 @@ pub fn check_fact(e: &Entry, text: &str, head: &str) -> String {
             }
         }
     }
+    // Signs, formulas, marked symbols and units: 10^3 is not 10^-3, F = m/a is not F = ma.
+    missing.extend(crate::fact_keys::not_in(&[&e.thing, &e.property, &e.value, &e.scope], &e.unit, &hay));
     if missing.is_empty() {
         return String::new();
     }
@@ -246,6 +267,12 @@ fn read_reply(reply: &str, src: &Pack, id: &str, title: &str, text: &str, source
 /// Reads `pieces` of pack `src` with `ask`, then builds the facts pack `<src>-facts` in `lib` and writes its
 /// facts.jsonl and conflicts.jsonl. A passage whose ask fails is counted and skipped. `progress(done, of)` after each.
 pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
+    extract_into(lib, src, &facts_pack(src), rules, pieces, ask, today, progress, stop)
+}
+
+/// The same, into the facts pack `into` (a trial keeps to a pack of its own, `trial_pack`).
+#[allow(clippy::too_many_arguments)]
+fn extract_into(lib: &Path, src: &Pack, into: &Pack, rules: &str, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
     let mut all = Vec::new();
     let mut d = Done::default();
     let q = qualities(pieces);
@@ -261,19 +288,24 @@ pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, S
         d.passages += 1;
         progress(i + 1, pieces.len());
     }
-    finish(lib, src, all, d, rejects, today)
+    finish(lib, src, into, all, d, rejects, today)
 }
 
 /// Reads passages `slots` at a time (a server started with that many slots answers them side by side); entries keep
 /// the passages' order, so the pack comes out the same as one at a time. `ask` must be callable from several threads.
 pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], checkpoint: Option<&Path>, slots: usize, ask: &(dyn Fn(&str) -> Result<String, String> + Sync), today: &str, progress: &(dyn Fn(usize, usize) + Sync), stop: &(dyn Fn() -> bool + Sync)) -> Result<Done, String> {
+    parallel_into(lib, src, &facts_pack(src), rules, pieces, checkpoint, slots, ask, today, progress, stop)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn parallel_into(lib: &Path, src: &Pack, into: &Pack, rules: &str, pieces: &[(String, String, String, String)], checkpoint: Option<&Path>, slots: usize, ask: &(dyn Fn(&str) -> Result<String, String> + Sync), today: &str, progress: &(dyn Fn(usize, usize) + Sync), stop: &(dyn Fn() -> bool + Sync)) -> Result<Done, String> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let out: Vec<std::sync::Mutex<Vec<Entry>>> = pieces.iter().map(|_| std::sync::Mutex::new(Vec::new())).collect();
     // Resuming: passages a checkpoint already holds are not read again; each passage read now is added to it.
-    let before = checkpoint.map(read_checkpoint).unwrap_or_default();
+    let before = checkpoint.map(|c| read_checkpoint(c, pieces)).unwrap_or_default();
     let mut todo: Vec<usize> = Vec::new();
     for (i, (id, ..)) in pieces.iter().enumerate() {
         match before.get(id) {
@@ -301,7 +333,7 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
                         *rejects_of[i].lock().unwrap_or_else(|e| e.into_inner()) = rj;
                         if let Some(f) = &file {
                             use std::io::Write;
-                            let line = json!({ "piece": id, "entries": got.iter().map(Entry::to_json).collect::<Vec<_>>() }).to_string() + "\n";
+                            let line = json!({ "piece": id, "text": text_mark(title, text), "entries": got.iter().map(Entry::to_json).collect::<Vec<_>>() }).to_string() + "\n";
                             let _ = f.lock().unwrap_or_else(|e| e.into_inner()).write_all(line.as_bytes());
                         }
                         *out[i].lock().unwrap_or_else(|e| e.into_inner()) = got;
@@ -322,7 +354,7 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
     let all: Vec<Entry> = out.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
     // Rejects of passages read in an earlier run of a resumed job are not kept; those passages' facts are.
     let rejects: Vec<Value> = rejects_of.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
-    finish(lib, src, all, d, rejects, today)
+    finish(lib, src, into, all, d, rejects, today)
 }
 
 /// Where a passage came from, as its facts record it: the pack's source and the passage's title ("Wikipedia:
@@ -338,12 +370,27 @@ fn source_of(src: &Pack, title: &str) -> String {
     }
 }
 
-/// Passages already read in an earlier run: piece id to its entries. A torn last line is ignored and read again.
-pub fn read_checkpoint(path: &Path) -> std::collections::HashMap<String, Vec<Entry>> {
+/// A passage's text as a short mark (FNV-1a), so progress is only carried over to the same text.
+fn text_mark(title: &str, text: &str) -> String {
+    let h = title.bytes().chain([0]).chain(text.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{h:016x}")
+}
+
+/// The passages of `pieces` an earlier run already read: piece id to its entries. A pack built again gives new text
+/// the old ids, so a line counts only while its passage still reads the same; one from before lines carried that mark
+/// is read again, and so is a torn last line.
+pub fn read_checkpoint(path: &Path, pieces: &[(String, String, String, String)]) -> std::collections::HashMap<String, Vec<Entry>> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let mut out = std::collections::HashMap::new();
+    if text.is_empty() {
+        return out;
+    }
+    let now: std::collections::HashMap<&str, String> = pieces.iter().map(|(id, title, text, _)| (id.as_str(), text_mark(title, text))).collect();
     for v in text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
         let Some(id) = v["piece"].as_str() else { continue };
+        if v["text"].as_str().is_none_or(|m| now.get(id).is_none_or(|n| n != m)) {
+            continue;
+        }
         let entries = v["entries"].as_array().into_iter().flatten().map(Entry::from_json);
         out.insert(id.to_string(), entries.collect());
     }
@@ -364,14 +411,26 @@ pub const SLOTS: usize = 4;
 /// Context each slot gets: a passage (at most 6,000 characters, about 1,500 tokens), the rules and the reply.
 pub(crate) const SLOT_CTX: u64 = 4096;
 
-/// Writes the facts pack, its jsonl files and Lightwell's rows for it.
-fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, rejects: Vec<Value>, today: &str) -> Result<Done, String> {
+/// The pack a whole run's facts go into: `<id>-facts`.
+fn facts_pack(src: &Pack) -> Pack {
+    Pack { id: format!("{}-facts", src.id), name: format!("{}: facts", src.name), kind: src.kind.clone(), licence: src.licence.clone(), source: format!("Facts read from {} by a brain", src.name), facts: 0, built: String::new() }
+}
+
+/// The pack a trial's facts go into, so 200 passages never replace a whole pack's facts: `<id>-trial-facts`. A whole
+/// run removes it once its own facts are in place.
+fn trial_pack(src: &Pack) -> Pack {
+    // A pack id is at most 64 characters.
+    let short: String = src.id.chars().take(52).collect();
+    Pack { id: format!("{short}-trial-facts"), name: format!("{} (trial): facts", src.name), ..facts_pack(src) }
+}
+
+/// Writes the facts pack `meta`, its jsonl files and Lightwell's rows for it.
+fn finish(lib: &Path, src: &Pack, meta: &Pack, all: Vec<Entry>, mut d: Done, rejects: Vec<Value>, today: &str) -> Result<Done, String> {
     let bad = conflicts(&all);
     d.rejected = rejects.len();
     d.entries = all.len();
     d.conflicts = bad.len();
     let disputed: std::collections::HashSet<(String, String)> = bad.iter().filter_map(|g| g.first().map(key)).collect();
-    let meta = Pack { id: format!("{}-facts", src.id), name: format!("{}: facts", src.name), kind: src.kind.clone(), licence: src.licence.clone(), source: format!("Facts read from {} by a brain", src.name), facts: 0, built: String::new() };
     let lines: Vec<String> = all
         .iter()
         .enumerate()
@@ -381,7 +440,12 @@ fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, rejects: Vec<Val
             f.to_json(0.0).to_string()
         })
         .collect();
-    crate::library::build(lib, &meta, lines.into_iter(), today)?;
+    crate::library::build(lib, meta, lines.into_iter(), today)?;
+    // Facts are only as good as the passages they were read from, so they carry that pack's reader.
+    crate::library::copy_reader(lib, &src.id, &meta.id);
+    if meta.id == facts_pack(src).id {
+        let _ = crate::library::remove(lib, &trial_pack(src).id);
+    }
     let dir = lib.join(&meta.id);
     let jl = |v: Vec<Value>| v.into_iter().map(|x| x.to_string() + "\n").collect::<String>();
     std::fs::write(dir.join("facts.jsonl"), jl(all.iter().map(Entry::to_json).collect())).map_err(|e| e.to_string())?;
@@ -462,8 +526,8 @@ pub fn brains_here(cfg: &Value, m: &crate::Machine) -> Vec<Value> {
 
 /// POST /api/knowledge/packs/facts {id, all, here, model, slots}: reads a pack's passages with the rented brain (the serverless
 /// endpoint in the Rented brain slot), or with `here: true` with your main brain on this computer (a Lab server of its
-/// own, like the Lab's tests; free, but it holds the card while it runs), and builds `<id>-facts`. A trial reads the first TRIAL passages; `all: true`
-/// reads every one. Using the endpoint bills, so the month's limit is checked first, and the time is added to the
+/// own, like the Lab's tests; free, but it holds the card while it runs). `all: true` reads every passage into
+/// `<id>-facts`; a trial reads the first TRIAL passages into a pack of its own, `<id>-trial-facts`. Using the endpoint bills, so the month's limit is checked first, and the time is added to the
 /// rentals ledger. Local callers only.
 pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !c.local {
@@ -522,12 +586,13 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         let mut ask = |p: &str| ask_remote(&fetch, &remote, p, &stop);
         let job = id.clone();
-        let r = extract(&lib, &src, &rules, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts: passage {n} of {of}.")), &|| false);
+        let into = if all { facts_pack(&src) } else { trial_pack(&src) };
+        let r = extract_into(&lib, &src, &into, &rules, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts: passage {n} of {of}.")), &|| false);
         crate::serverless::record_chat(&cfg, &t, busy.elapsed().as_millis() as f64, true);
         match r {
             Ok(d) => {
                 let failed = if d.failed > 0 { format!(" {} passages got no answer.", d.failed) } else { String::new() };
-                crate::library_get::say(&id, "done", &format!("{} facts from {} passages, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
+                crate::library_get::say(&id, "done", &format!("{} facts from {} passages, {} where sources disagree. They are in the pack {}.{failed}", d.entries, d.passages, d.conflicts, into.name));
             }
             Err(e) => crate::library_get::say(&id, "failed", &e),
         }
@@ -603,7 +668,7 @@ fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize)
     let cp = checkpoint_of(lib, id);
     // Before a whole pack (not a resumed one), the brain must read the golden set right; a brain that misreads
     // would fill the pack with wrong facts.
-    if all && !cp.exists() {
+    if all && read_checkpoint(&cp, &pieces).is_empty() {
         crate::library_get::say(id, "busy", "Checking this brain reads facts right before it reads the whole pack");
         let s = crate::facts_fidelity::check(&h.rules, &ask);
         if !s.passes() && !stopped() {
@@ -613,7 +678,8 @@ fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize)
             return;
         }
     }
-    let r = extract_parallel(lib, src, &h.rules, &pieces, all.then_some(cp.as_path()), slots, &ask, &today, &progress, &stopped);
+    let into = if all { facts_pack(src) } else { trial_pack(src) };
+    let r = parallel_into(lib, src, &into, &h.rules, &pieces, all.then_some(cp.as_path()), slots, &ask, &today, &progress, &stopped);
     drop(srv);
     stops().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
     let mins = started.elapsed().as_secs_f64() / 60.0;
@@ -625,10 +691,10 @@ fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize)
                 let _ = std::fs::remove_file(&cp);
             }
             let rejected = if d.rejected > 0 { format!(" {} facts were left out as not in their passage; see rejects.jsonl in the facts pack.", d.rejected) } else { String::new() };
-            crate::library_get::say(id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}{rejected}", d.entries, d.passages, d.conflicts, src.name));
+            crate::library_get::say(id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}.{failed}{rejected}", d.entries, d.passages, d.conflicts, into.name));
         }
         Err(e) if stopped() => {
-            let kept = read_checkpoint(&cp).len();
+            let kept = read_checkpoint(&cp, &pieces).len();
             crate::library_get::say(id, "stopped", &format!("Stopped after {kept} of {} passages. Resume carries on from there.", pieces.len()));
             let _ = e;
         }
@@ -683,7 +749,8 @@ pub fn post_digest(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let lib = crate::library::dir(&b.home);
     let licence = "Your own files; kept on this computer".to_string();
     let meta = Pack { id: id.clone(), name: name.clone(), kind: "yours".into(), licence: licence.clone(), source: "your files".into(), facts: 0, built: String::new() };
-    let have = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id);
+    // A pack an older reader made is read from the folder again: its equations and tables may be broken.
+    let have = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id && !crate::library::stale(&lib, p));
     crate::library_get::say(&id, "busy", if have.is_some() { "Loading your brain on this computer" } else { "Reading the folder" });
     let answer = json!({ "ok": true, "id": id });
     std::thread::spawn(move || {
@@ -754,11 +821,65 @@ mod tests {
         // The first run stops after 4 passages (as a closed app would).
         let first = extract_parallel(&lib, &src, "", &pieces, Some(&cp), 1, &reply, "2026-12-08", &|_, _| {}, &|| asked.load(std::sync::atomic::Ordering::SeqCst) >= 4);
         assert!(first.is_err());
-        assert_eq!(read_checkpoint(&cp).len(), 4);
+        assert_eq!(read_checkpoint(&cp, &pieces).len(), 4);
         let d = extract_parallel(&lib, &src, "", &pieces, Some(&cp), 3, &reply, "2026-12-08", &|_, _| {}, &|| false).unwrap();
         assert_eq!((d.passages, d.entries), (10, 10));
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 10, "no passage read twice");
         let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn progress_from_other_text_is_not_carried_over_and_a_trial_leaves_whole_facts_alone() {
+        let lib = std::env::temp_dir().join(format!("facts-trial-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        std::fs::create_dir_all(&lib).unwrap();
+        let src = Pack { id: "p".into(), name: "P".into(), kind: "yours".into(), licence: "yours".into(), source: "folder".into(), facts: 0, built: String::new() };
+        let at = |n: &str| vec![("p-0".to_string(), "Doc".to_string(), format!("Item A weighs {n} kg."), "folder".to_string())];
+        let reply = |p: &str| {
+            let n: String = p.rsplit("weighs ").next().unwrap_or("").chars().take_while(char::is_ascii_digit).collect();
+            Ok::<_, String>(format!("{{\"thing\":\"Item A\",\"property\":\"mass\",\"value\":\"{n}\",\"unit\":\"kg\"}}"))
+        };
+        let facts = |id: &str| std::fs::read_to_string(lib.join(id).join("facts.jsonl")).unwrap_or_default();
+        let cp = checkpoint_of(&lib, "p");
+        // Left by an older version: no mark of the text it was read from.
+        std::fs::write(&cp, "{\"piece\":\"p-0\",\"entries\":[{\"thing\":\"Item A\",\"property\":\"mass\",\"value\":\"1\"}]}\n").unwrap();
+        extract_parallel(&lib, &src, "", &at("5"), Some(&cp), 1, &reply, "2026-12-23", &|_, _| {}, &|| false).unwrap();
+        assert!(facts("p-facts").contains("\"value\":\"5\""), "{}", facts("p-facts"));
+        // The pack was built again with other text under the same id.
+        extract_parallel(&lib, &src, "", &at("7"), Some(&cp), 1, &reply, "2026-12-23", &|_, _| {}, &|| false).unwrap();
+        assert!(facts("p-facts").contains("\"value\":\"7\""));
+        assert_eq!(read_checkpoint(&cp, &at("7")).len(), 1);
+        // A trial has its own pack; the next whole run clears it away.
+        parallel_into(&lib, &src, &trial_pack(&src), "", &at("9"), None, 1, &reply, "2026-12-23", &|_, _| {}, &|| false).unwrap();
+        assert!(facts("p-facts").contains("\"value\":\"7\"") && facts("p-trial-facts").contains("\"value\":\"9\""));
+        extract_parallel(&lib, &src, "", &at("7"), None, 1, &reply, "2026-12-23", &|_, _| {}, &|| false).unwrap();
+        assert!(!lib.join("p-trial-facts").exists());
+        assert!(crate::library::valid_id(&trial_pack(&Pack { id: "x".repeat(58), ..src }).id));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn formulas_reach_the_pack_whole_or_not_at_all() {
+        let text = "Newton's second law is $F = ma$. Planck's constant is $6.626 \\times 10^{-34}$ J s. The ratio is $\\frac{a}{b}$.";
+        let src = Pack { id: "p".into(), name: "P".into(), kind: "yours".into(), licence: String::new(), source: String::new(), facts: 0, built: String::new() };
+        let line = |v: &str| format!("{{\"thing\":\"law\",\"property\":\"form\",\"value\":\"{v}\"}}\n");
+        let good = [r"$F = ma$", r"$6.626 \times 10^{-34}$", r"\frac{a}{b}", r"\\frac{a}{b}"].map(line).concat();
+        let bad = ["F = m/a", r"6.626 \times 10^{34}", r"\frac{b}{a}"].map(line).concat();
+        let mut rejects = Vec::new();
+        let got = read_reply(&(good + &bad), &src, "p-0", "Laws", text, "s", 1.0, &mut rejects);
+        assert_eq!(got.iter().map(|e| e.value.as_str()).collect::<Vec<_>>(), [r"$F = ma$", r"$6.626 \times 10^{-34}$", r"\frac{a}{b}", r"\frac{a}{b}"]);
+        assert_eq!(rejects.len(), 3, "{rejects:?}");
+        // Too long to keep whole: left out, not cut.
+        assert!(parse(&line(&format!("x = {}1", "a + ".repeat(200))), "p", "p-0", "s").is_empty());
+    }
+
+    #[test]
+    fn a_list_in_one_passage_is_not_a_disagreement() {
+        let iso = |v: &str, piece: &str| e("Carbon", "isotope", v, "", piece);
+        assert!(conflicts(&[iso("C-12", "a"), iso("C-13", "a")]).is_empty());
+        assert!(conflicts(&[iso("C-12", "a"), iso("C-13", "a"), iso("C-12", "b")]).is_empty());
+        assert_eq!(conflicts(&[iso("C-12", "a"), iso("C-13", "a"), iso("C-14", "b")]).len(), 1);
+        assert_eq!(conflicts(&[e("Plant", "output", "5", "MW", "a"), e("Plant", "output", "5", "mW", "b")]).len(), 1);
     }
 
     #[test]

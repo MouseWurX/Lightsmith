@@ -5,16 +5,18 @@ For builders. How to run a digest is in [lightwell-digest.md](lightwell-digest.m
 
 ## 1. Reading files into passages (`crates/brain/src/library_get.rs`, `crates/brain/src/library.rs`)
 
-- **PDFs** are read by Lightsmith's built-in Rust reader (`pdf-extract`), so nothing has to be installed. Bob reads
+- **Web pages and books** (HTML, EPUB, CNXML, Kiwix) give their equations as LaTeX (`page_html.rs`, `mathml.rs`).
+- **PDFs** are read by Lightsmith's own Rust reader (`pdf_layout.rs`), so nothing has to be installed. Powers, indexes and
+  tables come back; a drawn fraction, sum or matrix is marked `[equation not readable in this PDF]`. Bob reads
   PDFs with Docling and pins docling, pypdfium2 and rapidocr. Lightsmith uses none of them, so it has nothing to pin.
   Bob's OCR pass for damaged pages has no Lightsmith reader yet.
-- **Passages** are cut by `library::pieces`. Each one gets a **quality** score, from 1 (clean) down to 0. The score
+- **Passages** are cut by `page_pieces::pieces`, never inside an equation, table, proof or code block. Each one gets a **quality** score, from 1 (clean) down to 0. The score
   comes from `passage_quality::passage_quality`, which runs the same checks as Bob's `passageQuality()`:
   - **garbled**: control or private-use characters, or almost nothing readable;
   - **stripped maths**: three or more maths words ("where", "hence", "given by") in 200 characters or more, but no
     formula;
   - **orphan fragment**: a line cut off just before a heading;
-  - **superscript soup**: two or more superscript digits in a row, except a power of ten.
+  - **superscript soup**: two or more superscript digits in a row, except a power of ten or a unit's (m⁻³).
 
 ## 2. Reading passages into facts (`crates/brain/src/library_facts.rs`)
 
@@ -27,9 +29,12 @@ For builders. How to run a digest is in [lightwell-digest.md](lightwell-digest.m
 - **Checks on every fact** (`check_fact`, Bob's `checkFact()`):
   - It must stand alone: no pronoun or document label ("Chapter 3", "Exercise 7.4.7(a)") as its thing.
   - Every number and capitalised name in it must be in the passage (Bob's `quoteCheck()`).
+  - Signs, formulas, marked symbols (C++, Na+) and short units must match too (`fact_keys::not_in`).
   - A fact that fails goes to the pack's `rejects.jsonl` with its passage and its reason.
-- **Before a whole pack**, the brain must read a golden set of ten passages with 23 known facts and get 90% right
+- **Before a whole pack**, the brain must read a golden set of twelve passages with 27 known facts and get 90% right
   (`facts_fidelity.rs`, `golden_facts.jsonl`). This is Lightsmith's automatic check, and it has no Bob equivalent.
+
+- **A trial** (200 passages) writes `<pack>-trial-facts`, so it never replaces a whole pack's facts.
 
 ## 3. Writing the pack (`library_facts::finish`)
 

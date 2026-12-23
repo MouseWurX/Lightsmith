@@ -73,12 +73,18 @@ fn same_property(a: &str, b: &str) -> bool {
 }
 
 fn number(s: &str) -> Option<f64> {
-    s.replace([',', ' '], "").parse::<f64>().ok()
+    s.replace('\u{2212}', "-").replace([',', ' '], "").parse::<f64>().ok()
 }
 
 /// Values match as numbers when both are numbers, else as words one holds the other of.
 fn same_value(a: &str, b: &str) -> bool {
     match (number(a), number(b)) {
+        // Formulas compare by their symbols, in any spelling.
+        _ if crate::fact_keys::formula_like(a) || crate::fact_keys::formula_like(b) => {
+            let (a, b) = (crate::fact_keys::squash(a), crate::fact_keys::squash(b));
+            // With or without its left side.
+            a == b || a.ends_with(&format!("={b}")) || b.ends_with(&format!("={a}"))
+        }
         (Some(x), Some(y)) => (x - y).abs() <= 1e-6 * x.abs().max(y.abs()).max(1e-12),
         _ => {
             let (a, b) = (crate::lightwell::key_of(a), crate::lightwell::key_of(b));
