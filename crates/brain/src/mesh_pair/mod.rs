@@ -264,7 +264,7 @@ fn plain_ip(a: &str) -> &str {
 }
 
 fn port_of(cfg: &Value) -> u64 {
-    get(cfg, "port").and_then(Value::as_u64).filter(|p| *p > 0).unwrap_or(7777)
+    get(cfg, "port").and_then(Value::as_u64).filter(|p| *p > 0).unwrap_or(crate::home_find::PORT)
 }
 
 /// peersFromStatus: `tailscale status --json`'s peers with a Tailscale address, online first, then by name.

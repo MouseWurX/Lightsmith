@@ -469,7 +469,8 @@ fn listens(v: &Value) -> Vec<Listen> {
 
 fn known_port(os: &str, port: u32) -> Option<&'static str> {
     Some(match (os, port) {
-        (_, 7777) => "Lightsmith itself",
+        (_, 7787) => "Lightsmith itself",
+        (_, 7777) => "Bob",
         (_, 11434) => "Ollama",
         (_, 3000) => "a local web app",
         (_, 8188) => "ComfyUI",

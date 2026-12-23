@@ -110,7 +110,7 @@ pub fn hello_for(b: &Brain) -> Value {
     let why = refusal(&cfg, open, b.lenders.lending.0.lock().unwrap().is_some(), working(b), quick.is_some());
     let quick = if why.is_empty() { quick } else { None };
     let port = js::number(get(&cfg, "port")).max(0.0) as u64;
-    let port = if port == 0 { 7777 } else { port };
+    let port = if port == 0 { crate::home_find::PORT } else { port };
     let jobs = crate::mesh_jobs::hello(b);
     let mut o = Map::new();
     o.insert("protocol".into(), json!(PROTOCOL));

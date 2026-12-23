@@ -84,14 +84,14 @@ fn strip_scheme_and_slashes(a: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
-/// share-brains.js cleanAddress: "100.101.102.103:7777" or "name.tailnet.ts.net:7777"; Tailscale only.
+/// share-brains.js cleanAddress: "100.101.102.103:7787" or "name.tailnet.ts.net:7787" (Lightsmith's own port; a Bob needs :7777 typed); Tailscale only.
 pub fn clean_address(a: &str) -> Option<String> {
     let mut s = strip_scheme_and_slashes(a);
     if let Some(x) = s.strip_suffix('.') {
         s = x.to_string();
     }
     if !has_port(&s) {
-        s = format!("{s}:7777");
+        s = format!("{s}:{}", crate::home_find::PORT);
     }
     let i = s.rfind(':')?;
     let name = s[..i].strip_suffix('.').unwrap_or(&s[..i]);
@@ -148,7 +148,7 @@ pub struct HomeIp {
 pub fn clean_home_address(a: &str, mine: &[HomeIp]) -> Option<String> {
     let mut s = strip_scheme_and_slashes(a);
     if !has_port(&s) {
-        s = format!("{s}:7777");
+        s = format!("{s}:{}", crate::home_find::PORT);
     }
     let (ip, port) = s.rsplit_once(':')?;
     if !(1..=5).contains(&port.len()) || !port.bytes().all(|b| b.is_ascii_digit()) {
@@ -188,9 +188,9 @@ fn could_be_home(a: &str) -> bool {
 
 fn bad_address(cfg: &Value) -> &'static str {
     if home_on(cfg) {
-        "That isn't an address I can use. It looks like 192.168.x.y:7777 (on this home network), 100.x.y.z:7777 or name.something.ts.net:7777."
+        "That isn't an address I can use. It looks like 192.168.x.y:7787 (on this home network), 100.x.y.z:7787 or name.something.ts.net:7787."
     } else {
-        "That isn't a Tailscale address. It looks like 100.x.y.z:7777 or name.something.ts.net:7777. For a plain home network, turn on \"Home network access\" first."
+        "That isn't a Tailscale address. It looks like 100.x.y.z:7787 or name.something.ts.net:7787. For a plain home network, turn on \"Home network access\" first."
     }
 }
 
@@ -936,21 +936,21 @@ mod tests {
 
     #[test]
     fn addresses_are_tailscale_or_this_home_network() {
-        assert_eq!(clean_address("100.101.102.103").as_deref(), Some("100.101.102.103:7777"));
+        assert_eq!(clean_address("100.101.102.103").as_deref(), Some("100.101.102.103:7787"));
         assert_eq!(clean_address(" HTTP://Phone.tail1234.ts.net:8080/ ").as_deref(), Some("phone.tail1234.ts.net:8080"));
-        assert_eq!(clean_address("phone.tail1234.ts.net.").as_deref(), Some("phone.tail1234.ts.net:7777"));
+        assert_eq!(clean_address("phone.tail1234.ts.net.").as_deref(), Some("phone.tail1234.ts.net:7787"));
         assert_eq!(clean_address("100.63.0.1"), None);
         assert_eq!(clean_address("100.64.0.1:0"), None);
         assert_eq!(clean_address("192.168.1.20"), None);
         assert_eq!(clean_address("-bad.ts.net"), None);
-        assert_eq!(clean_home_address("192.168.1.20", &lan()).as_deref(), Some("192.168.1.20:7777"));
+        assert_eq!(clean_home_address("192.168.1.20", &lan()).as_deref(), Some("192.168.1.20:7787"));
         assert_eq!(clean_home_address("192.168.001.020:80", &lan()).as_deref(), Some("192.168.1.20:80"));
         assert_eq!(clean_home_address("192.168.1.10", &lan()), None, "that is this computer");
         assert_eq!(clean_home_address("192.168.2.20", &lan()), None, "another network");
         assert_eq!(clean_home_address("8.8.8.8", &lan()), None);
         let on = json!({});
         let off = json!({ "remote": { "homeNet": false, "homeNetChosen": true } });
-        assert_eq!(clean_bob_address(&on, "192.168.1.20", &lan).as_deref(), Some("192.168.1.20:7777"));
+        assert_eq!(clean_bob_address(&on, "192.168.1.20", &lan).as_deref(), Some("192.168.1.20:7787"));
         assert_eq!(clean_bob_address(&off, "192.168.1.20", &lan), None);
         assert!(bad_address(&off).contains("Tailscale"));
     }

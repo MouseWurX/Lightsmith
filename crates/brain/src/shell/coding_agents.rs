@@ -701,7 +701,7 @@ impl Agents {
         }
         env.extend(account_env(k, &acc, win));
         let port = js::number(cfg.get("port"));
-        let port = if port.is_nan() || port == 0.0 { 7777.0 } else { port };
+        let port = if port.is_nan() || port == 0.0 { f64::from(crate::home_find::PORT) } else { port };
         env.insert("BOB_AGENT_NAME".into(), name.clone());
         env.insert("BOB_AGENT_TOKEN".into(), token.clone());
         env.insert("BOB_AGENTS_URL".into(), format!("http://127.0.0.1:{}/api/coding-agents/ask", port as u64));
@@ -1207,7 +1207,7 @@ pub fn route(b: &Brain, c: &Call) -> Reply {
         let hooks = crate::rooms::claude_settings_file(&b.machine);
         if body.get("claudeStatus") == Some(&json!(true)) {
             let key = agents.new_hook_key();
-            let port = { let n = js::number(b.cfg().get("port")); if n.is_nan() || n == 0.0 { 7777 } else { n as u64 } };
+            let port = { let n = js::number(b.cfg().get("port")); if n.is_nan() || n == 0.0 { u64::from(crate::home_find::PORT) } else { n as u64 } };
             match connect_hooks(&hooks, port, &key) {
                 Ok(backup) => {
                     let mut st = agents.st.lock().unwrap();

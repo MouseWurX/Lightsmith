@@ -110,3 +110,9 @@ which one it replaces. Format: date, decision, why.
   found, then links from both (1 hop, 2 at most, each still matching), then the named things' other facts, 8 lines at
   most. The last tier moved behind links because one thing with many unrelated properties would otherwise fill all 8
   lines before the fact the question needs.
+- **2026-12-23. Lightsmith keeps its own home pointer and port, apart from Bob's.** The owner still uses Bob until
+  Lightsmith is ready, so both must run on one computer without touching each other. The first install on a test PC
+  wrote Bob's pointer (appData/Bob/home.json) and listened on Bob's port 7777. Lightsmith now reads and writes only
+  appData/Lightsmith/home.json (or home.json beside a portable copy), listens on 7787 or the next free port (never
+  7777), refuses Bob's home folder as its own, and reads Bob's pointer and config only to add his model folders to
+  `modelSearchRoots`. A home made by an earlier Lightsmith moves itself off 7777 at the next start (`side_by_side`).
