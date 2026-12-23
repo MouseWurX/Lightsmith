@@ -348,21 +348,58 @@ fn symbol_words(question: &str) -> String {
     if question.contains(")(") {
         out.push("product");
     }
+    // y' = ..., y'' + ... = 0 and dy/dx = ...: a differential equation; f'(x) a derivative. The letter stands alone, so
+    // "it's", "students'" and a quoted 'a' are not.
+    let c: Vec<char> = question.chars().collect();
+    let mark = |i: usize| c.get(i).is_some_and(|c| ['\'', '\u{2019}', '\u{2032}'].contains(c));
+    let primed: Vec<char> = (1..c.len())
+        .filter(|&i| {
+            let alone = i < 2 || !c[i - 2].is_alphanumeric() && !mark(i - 2);
+            mark(i) && c[i - 1].is_ascii_alphabetic() && alone && !c.get(i + 1).is_some_and(|c| c.is_alphanumeric())
+        })
+        .map(|i| c[i - 1])
+        .collect();
+    let differential = question.contains('=') && (primed.contains(&'y') || question.contains("dy/dx"));
+    if differential {
+        out.push("differential equation");
+    } else if !primed.is_empty() || question.contains("dy/dx") {
+        out.push("derivative");
+    }
+    let signs = [('\u{222b}', "integral"), ('\u{2218}', "composition"), ('\u{2229}', "intersection"), ('\u{222a}', "union")];
+    out.extend(signs.iter().filter(|(c, _)| question.contains(*c)).map(|(_, w)| *w));
+    if question.contains("det(") {
+        out.push("determinant");
+    }
     let low = question.to_lowercase();
     if low.contains("if ") && low.contains(" then ") {
         out.push("implication");
     }
     // What stands after each "^": 2 alone is about squares, anything higher (or a letter) about powers.
+    // "A^T" is a transpose, and "1^3 + 2^3 + ... + 9^3" a sum of cubes: neither asks about the rules for powers.
+    let whole = |after: &str, exp: &str| after.strip_prefix(exp).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));
+    let mut transposed = false;
+    let series = question.contains("... +") || question.contains("\u{2026} +");
+    let every = |exp: &str| question.split('^').skip(1).all(|after| whole(after, exp));
+    let summed = if series && every("3") { Some("sum cubes") } else if series && every("2") { Some("sum squares") } else { None };
     for after in question.split('^').skip(1) {
+        if whole(after, "T") || whole(after, "{T}") {
+            transposed = true;
+            continue;
+        }
         let two = after.strip_prefix("{2}").or_else(|| after.strip_prefix('2')).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()));
         higher |= !two;
     }
-    if question.contains('^') {
+    if transposed {
+        out.push("transpose");
+    }
+    if let Some(words) = summed.filter(|_| question.contains('^')) {
+        out.push(words);
+    } else if question.contains('^') && (higher || !transposed) {
         out.push(if higher { "power exponent" } else { "square" });
         if question.contains("^-") || question.contains("^{-") {
             out.push("negative");
         }
-    } else if !out.contains(&"complex number") {
+    } else if !differential && !out.contains(&"complex number") {
         // "5/8 minus 1/6": a word or a sign standing alone before a number. In a formula with powers or i, "-" is part of the formula.
         let t: Vec<&str> = question.split_whitespace().collect();
         for w in t.windows(2).filter(|w| w[1].contains(|c: char| c.is_ascii_digit())) {
@@ -1008,6 +1045,15 @@ mod tests {
         assert_eq!(symbol_words("simplify x^5 times x^3, then 20% of \u{221a}9"), "percent power exponent square root");
         assert_eq!(symbol_words("the vertex of y = 3x^2 - 6x + 1"), "square");
         assert_eq!(symbol_words("2^{20} or 2^20"), "power exponent");
+        assert_eq!(symbol_words("solve y'' - 4y' = 0"), "differential equation");
+        assert_eq!(symbol_words("solve dy/dx = y"), "differential equation");
+        assert_eq!(symbol_words("where is f'(x) = 0"), "derivative");
+        assert_eq!(symbol_words("it's in the students' book, letter 'a' = first"), "");
+        assert_eq!(symbol_words("is f(A \u{2229} B) equal to (g\u{2218}f)(A \u{222a} B)?"), "composition intersection product union");
+        assert_eq!(symbol_words("det(AB) and (AB)^T"), "determinant transpose");
+        assert_eq!(symbol_words("1^3 + 2^3 + ... + 9^3"), "sum cubes");
+        assert_eq!(symbol_words("1^2 + 2^2 + ... + 9^2"), "sum squares");
+        assert_eq!(symbol_words("2^Table"), "power exponent");
         assert_eq!(symbol_words("10^{-4}"), "negative power exponent");
         assert_eq!(symbol_words("solve |x + 4| = 9"), "absolute value adding");
         assert_eq!(symbol_words("where is |x| > 6"), "absolute value inequality");
