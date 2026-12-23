@@ -85,6 +85,42 @@ const STOP: &[&str] = &[
     "with", "you",
 ];
 
+/// Words that end in s but are not plurals.
+const KEEP: &[&str] = &["gas", "bias", "lens", "series", "species", "physics", "mathematics", "always", "alias", "atlas", "canvas", "pancreas", "kudos", "chaos"];
+
+/// A word in the singular, by English's regular endings ("masses" mass, "bodies" body, "neutrons" neutron); a word
+/// that isn't a plural, or an irregular one, comes back as it is.
+pub fn singular(w: &str) -> String {
+    let cut = |n: usize| w[..w.len() - n].to_string();
+    if w.len() < 4 || !w.is_ascii() || !w.ends_with('s') || ["ss", "us", "is"].iter().any(|e| w.ends_with(e)) || KEEP.contains(&w) || w.chars().any(|c| c.is_ascii_digit()) {
+        w.to_string()
+    } else if w.len() > 4 && w.ends_with("ies") {
+        cut(3) + "y"
+    } else if ["sses", "shes", "ches", "xes", "zzes"].iter().any(|e| w.ends_with(e)) {
+        cut(2)
+    } else {
+        cut(1)
+    }
+}
+
+/// The other forms a word may be written in: its singular, or its plural.
+pub fn other_numbers(w: &str) -> Vec<String> {
+    let one = singular(w);
+    if one != w {
+        return vec![one];
+    }
+    if w.len() < 3 || !w.chars().all(|c| c.is_ascii_alphabetic()) || (w.ends_with('s') && !w.ends_with("ss")) {
+        return Vec::new();
+    }
+    vec![if ["ss", "sh", "ch", "x", "z"].iter().any(|e| w.ends_with(e)) {
+        format!("{w}es")
+    } else if w.ends_with('y') && !["ay", "ey", "oy", "uy"].iter().any(|e| w.ends_with(e)) {
+        format!("{}ies", &w[..w.len() - 1])
+    } else {
+        format!("{w}s")
+    }]
+}
+
 /// Lower-case words of letters and digits; a word joined by '-' or '.' between letters or digits (P-52, 4.3) is kept
 /// whole as well as in parts, so "p-52" and "p52" both find the P-52 Merlin.
 pub fn words(text: &str) -> Vec<String> {
@@ -403,7 +439,8 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
         for (i, h) in lines.iter().enumerate() {
             let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
-            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+            let kind = if h.kind == "benchmark" { " (benchmark pack)" } else { "" };
+            out.push_str(&format!("{}. {}{via}{kind}.{source}\n", i + 1, h.fact.text));
         }
     }
     if !passages.is_empty() {

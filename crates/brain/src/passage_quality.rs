@@ -48,16 +48,26 @@ pub fn orphan_fragment(text: &str) -> bool {
     lines.windows(2).any(|w| !w[0].ends_with(['.', ';', ':', '?', '!', ')', ']', '|']) && !w[0].starts_with('#') && w[1].starts_with('#'))
 }
 
-/// Two or more superscript digits in a row, except a power of ten written out (10⁻¹², 10²³): Bob's pattern
-/// `(?<!10)(?<!10⁻)[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]{2,}`, tried at every start.
+/// Two or more superscript digits in a row that no one writes: all but a power of ten (10⁻¹², 10²³) and a unit's
+/// negative power (m⁻³, mol⁻¹). After Bob's pattern `(?<!10)(?<!10⁻)[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]{2,}`, which also took units for damage.
 pub fn superscript_soup(text: &str) -> bool {
     const SUP: &str = "⁻⁰¹²³⁴⁵⁶⁷⁸⁹";
     let c: Vec<char> = text.chars().collect();
-    let after = |at: usize, s: &str| {
-        let s: Vec<char> = s.chars().collect();
-        at >= s.len() && c[at - s.len()..at] == s[..]
-    };
-    (0..c.len()).any(|k| k + 1 < c.len() && SUP.contains(c[k]) && SUP.contains(c[k + 1]) && !after(k, "10") && !after(k, "10⁻"))
+    let mut i = 0;
+    while i < c.len() {
+        let n = c[i..].iter().take_while(|x| SUP.contains(**x)).count();
+        if n >= 2 {
+            let minus = usize::from(c[i] == '⁻');
+            let digits = n - minus;
+            let ten = i >= 2 && c[i - 2..i] == ['1', '0'];
+            let unit = minus == 1 && i >= 1 && (c[i - 1].is_alphabetic() || c[i - 1] == ')');
+            if !(ten || unit) || digits > 2 || c[i + minus..i + n].contains(&'⁻') {
+                return true;
+            }
+        }
+        i += n.max(1);
+    }
+    false
 }
 
 /// Text that came out as junk: control or private-use characters, or almost nothing readable.

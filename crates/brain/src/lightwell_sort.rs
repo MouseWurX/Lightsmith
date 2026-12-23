@@ -66,8 +66,10 @@ fn busy() -> bool {
 
 /// "Thing: property = value unit" as an entry (the line Lightwell and the facts packs write).
 pub fn entry_of_line(line: &str, source: &str) -> Option<Entry> {
-    let (thing, rest) = line.split_once(':')?;
-    let (property, value) = rest.split_once('=')?;
+    // The first ": " ends the thing, so "std::vector" and "10:1 mix" stay whole; a line without one splits at ':'.
+    let (thing, rest) = line.split_once(": ").or_else(|| line.split_once(':'))?;
+    // " = " first, for the same reason ("a == b" or "x>=1" in a property).
+    let (property, value) = rest.split_once(" = ").or_else(|| rest.split_once('='))?;
     let value = value.trim();
     // A trailing word after a number is its unit ("28 days").
     let (value, unit) = match value.split_once(' ') {
@@ -105,7 +107,7 @@ pub fn read_loose(dir: &Path) -> (Vec<Entry>, Vec<String>) {
         let before = out.len();
         for l in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
             let e = if l.starts_with('{') {
-                serde_json::from_str::<Value>(l).ok().and_then(|v| crate::lightwell::entry_of(&v)).map(|mut e| {
+                crate::fact_keys::json_line(l).and_then(|v| crate::lightwell::entry_of(&v)).map(|mut e| {
                     if e.source.is_empty() {
                         e.source = name.clone();
                     }
@@ -123,14 +125,13 @@ pub fn read_loose(dir: &Path) -> (Vec<Entry>, Vec<String>) {
     (out, problems)
 }
 
-/// One fact per thing, property and value; the sources of the copies are kept, joined with "; ".
+/// One fact per thing, property and value, compared so that symbols count (`fact_keys`: MW is not mW, C is not C++); the sources of the copies are kept, joined with "; ".
 pub fn merge(all: Vec<Entry>) -> (Vec<Entry>, usize) {
-    let mut by: BTreeMap<(String, String, String), Entry> = BTreeMap::new();
+    let mut by: BTreeMap<((String, String), String), Entry> = BTreeMap::new();
     let mut order = Vec::new();
     let n = all.len();
     for e in all {
-        let (t, p) = crate::library_facts::key(&e);
-        let k = (crate::lightwell::key_of(&t), crate::lightwell::key_of(&p), crate::library_facts::norm(&e));
+        let k = (crate::library_facts::key(&e), crate::library_facts::norm(&e));
         match by.get_mut(&k) {
             Some(kept) => {
                 // A fact seen in several places is as good as its best copy.
@@ -173,7 +174,7 @@ pub fn prompt_for(nodes: &[String], things: &[(String, String)]) -> String {
 pub fn parse(reply: &str, asked: &HashSet<String>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for l in reply.lines().map(str::trim).filter(|l| l.starts_with('{')) {
-        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        let Some(v) = crate::fact_keys::json_line(l) else { continue };
         let k = crate::lightwell::key_of(v["thing"].as_str().unwrap_or(""));
         let path: Vec<String> = v["path"].as_str().unwrap_or("").split('>').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(4).collect();
         if asked.contains(&k) && !path.is_empty() {
@@ -451,6 +452,17 @@ mod tests {
         assert_eq!(n, 1);
         assert_eq!(m.len(), 2);
         assert_eq!(m[0].source, "a; b");
+    }
+
+    #[test]
+    fn facts_that_differ_by_a_symbol_or_case_stay_apart() {
+        let with = |v: &str, u: &str| Entry { unit: u.into(), ..e("X", "p", v, "s") };
+        for (a, b) in [(with("5", "MW"), with("5", "mW")), (e("C", "typing", "static", "s"), e("C++", "typing", "static", "s")), (with("p > 1", ""), with("p < 1", "")), (with("1, 2", ""), with("12", "")), (with("V=IR", ""), with("v=ir", "")), (e("Na+", "charge", "one", "s"), e("Na-", "charge", "one", "s"))] {
+            let (m, n) = merge(vec![a.clone(), b.clone()]);
+            assert_eq!((m.len(), n), (2, 0), "{} / {}", a.line(), b.line());
+        }
+        let x = entry_of_line("std::vector: insert cost = O(n)", "").unwrap();
+        assert_eq!((x.thing.as_str(), x.property.as_str(), x.value.as_str()), ("std::vector", "insert cost", "O(n)"));
     }
 
     #[test]
