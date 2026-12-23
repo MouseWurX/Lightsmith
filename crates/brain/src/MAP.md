@@ -235,7 +235,7 @@ Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downlo
 
 | Where | What |
 |---|---|
-| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), and the first look after the first start (`first_look`) |
+| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), the first look after the first start (`first_look`), and an installed Lamplight in another home copied into this one (`adopt_engine`) |
 | `models.rs` `start`, `rescan`, `freshen` | Start-up work of group "model-writes": waiting downloads carry on, the model folders are scanned, the first look at the drives, the daily model list check (`catalog.rs` `due`); GET /api/models scans again in the background when the scan is over ten minutes old |
 | `shop.rs` `describe`, `download` | Every refusal is a sentence (409), also for an entry with `notYet` |
 

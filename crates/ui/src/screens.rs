@@ -314,6 +314,17 @@ pub struct Setup { pub card: usize, pub name: String, pub folder: String, pub hw
                    pub choices: Vec<(String, String, f32)>, pub model_id: String,
                    /// Download size of each capability, from the model catalog.
                    pub voice_gb: f32, pub stt_gb: f32, pub vision_gb: f32,
+                   /// The engine and the document search model, when they are not here yet.
+                   pub engine_gb: f32, pub search_gb: f32,
+                   /// Models already on this computer that can be the default one, by id. They come first in
+                   /// `choices` too, with what is left to download (usually nothing).
+                   pub here: Vec<String>,
+                   /// You picked the model yourself, so a finished drive search doesn't change it.
+                   pub picked: bool,
+                   /// The drives are being searched for models.
+                   pub searching: bool,
+                   /// "Skip setup" was pressed: nothing is downloaded.
+                   pub skipped: bool,
                    /// Set while the app is still answering (hardware check, model list) or after it failed.
                    pub wait: Option<String> }
 
@@ -321,20 +332,29 @@ impl Default for Setup {
     fn default() -> Self {
         Setup { card: 1, name: String::new(), folder: String::new(), hw: Hardware::default(), model: String::new(), model_gb: 0.0,
                 voice: false, stt: false, vision: false, web: false, finished: false, choices: Vec::new(), model_id: String::new(),
-                voice_gb: 0.4, stt_gb: 0.5, vision_gb: 0.9, wait: None }
+                voice_gb: 0.4, stt_gb: 0.5, vision_gb: 0.9, engine_gb: 0.0, search_gb: 0.0, here: Vec::new(), picked: false, searching: false, skipped: false, wait: None }
     }
 }
 
 pub const SETUP_CARDS: usize = 8;
 
 impl Setup {
-    /// Total download for what is picked, in GB (capabilities have fixed sizes).
-    pub fn total_gb(&self) -> f32 { self.model_gb + if self.voice { self.voice_gb } else { 0.0 } + if self.stt { self.stt_gb } else { 0.0 } + if self.vision { self.vision_gb } else { 0.0 } }
+    /// Total download for what is picked, in GB: only what is not on this computer yet.
+    pub fn total_gb(&self) -> f32 { self.model_gb + self.engine_gb + self.search_gb + if self.voice { self.voice_gb } else { 0.0 } + if self.stt { self.stt_gb } else { 0.0 } + if self.vision { self.vision_gb } else { 0.0 } }
 
     /// Picks one of the offered models.
     pub fn choose(&mut self, id: &str) {
         if let Some((i, n, gb)) = self.choices.iter().find(|c| c.0 == id).cloned() { self.model_id = i; self.model = n; self.model_gb = gb; }
     }
+
+    fn is_here(&self, id: &str) -> bool { self.here.iter().any(|h| h == id) }
+
+    /// "On this computer", or the size of the download.
+    fn size_words(gb: f32) -> String { if gb < 0.005 { "On this computer".into() } else if gb < 0.1 { format!("{:.0} MB", gb * 1000.0) } else { format!("{:.1} GB", gb) } }
+
+    /// Still looking for models and none is known to be here: the model card waits, so it never offers a download you
+    /// don't need.
+    fn looking(&self) -> bool { self.searching && self.here.is_empty() }
 
     pub fn tier(&self) -> &'static str {
         match self.hw.vram_gb { v if v >= 20.0 => "Large models", v if v >= 12.0 => "Medium models", v if v >= 6.0 => "Small models", _ => "Processor only" }
@@ -342,7 +362,7 @@ impl Setup {
 
     pub fn step(&mut self, s: Step) {
         // The hardware and model cards wait for the app's answer; the last card needs a model once there are any.
-        let blocked = (self.card == 4 || self.card == 5) && self.wait.is_some();
+        let blocked = (self.card == 4 || self.card == 5) && self.wait.is_some() || self.card == 5 && self.looking();
         let no_model = self.card == SETUP_CARDS && !self.choices.is_empty() && self.model_id.is_empty();
         match s {
             Step::Back => self.card = self.card.saturating_sub(1).max(1),
@@ -361,21 +381,24 @@ impl Setup {
             ui.add_space(0.0);
             ui.horizontal(|ui| { ui.add_space(((ui.available_width() - w) / 2.0).max(0.0)); ui.vertical(|ui| {
                 ui.set_width(w);
-                let total = format!("Download {:.1} GB", self.total_gb());
+                let nothing = self.total_gb() < 0.005;
+                let total = if nothing { "Finish".to_string() } else { format!("Download {}", Self::size_words(self.total_gb())) };
                 let (title, lead, action, optional) = match self.card {
                     1 => ("Set up Lightsmith", "8 steps, about 3 minutes. You can change everything later in Settings.", "Get started", false),
                     2 => ("Your name (optional)", "Used in greetings. Leave it blank to skip.", "Continue", true),
                     3 => ("Choose a data folder", "Chats, memory and models are stored here.", "Continue", false),
                     4 => ("Check your hardware", "Your GPU and memory decide which models run well.", "Continue", false),
-                    5 => ("Choose a default model", "Recommended for your hardware. You can add others later.", "Continue", false),
-                    6 => ("Add capabilities (optional)", "Each one is a separate download.", "Continue", true),
+                    5 => ("Choose a default model", if self.is_here(&self.model_id) { "Already on this computer. You can add others later." } else { "Recommended for your hardware. You can add others later." }, "Continue", false),
+                    6 => ("Add capabilities (optional)", "Each one uses its own model.", "Continue", true),
                     7 => ("Privacy", "Choose what may leave this computer.", "Continue", false),
-                    _ => ("Review and download", "Downloads continue in Activity. You can use the app meanwhile.", total.as_str(), false),
+                    _ => ("Review", if nothing { "Everything is on this computer. Nothing is downloaded." } else { "Only what is not on this computer is downloaded. You can use the app meanwhile." }, total.as_str(), false),
                 };
                 let total_owned = action.to_string();
                 go = wizard_card(ui, &Card { step: self.card, of: SETUP_CARDS, title, lead, action: &total_owned, optional }, |ui| {
                     self.body(ui);
                 });
+                ui.add_space(SPACE[2]);
+                if button(ui, Kind::Ghost, None, "Skip setup and download nothing").clicked() { self.skipped = true; self.finished = true; }
             }); });
         });
         self.step(go);
@@ -394,17 +417,21 @@ impl Setup {
             4 => { line(ui, "GPU", if self.hw.gpu.is_empty() { "Not detected".into() } else { self.hw.gpu.clone() });
                    line(ui, "VRAM", format!("{:.0} GB", self.hw.vram_gb)); line(ui, "RAM", format!("{:.0} GB", self.hw.ram_gb));
                    ui.add_space(SPACE[1]); ui.horizontal(|ui| { badge(ui, Status::Ok, self.tier()); }); }
+            5 if self.wait.is_some() => { ui.label(RichText::new(self.wait.clone().unwrap_or_default()).color(t.muted)); }
+            5 if self.looking() => { ui.horizontal(|ui| badge(ui, Status::Busy, "Searching your drives"));
+                   ui.label(RichText::new("Looking for models you already have. This can take a few minutes on large drives.").color(t.muted)); }
             5 => { line(ui, "Model", if self.model.is_empty() { "Choose after the hardware check".into() } else { self.model.clone() });
-                   line(ui, "Download", format!("{:.1} GB", self.model_gb));
+                   line(ui, "Download", Self::size_words(self.model_gb));
+                   if self.searching { ui.horizontal(|ui| badge(ui, Status::Busy, "Still searching your drives for more")); }
                    if self.choices.len() > 1 {
                        let mut pick = self.model_id.clone();
                        egui::ComboBox::from_id_salt("setup-model").selected_text("Choose another").width(240.0).show_ui(ui, |ui| {
-                           for (id, n, gb) in &self.choices { ui.selectable_value(&mut pick, id.clone(), format!("{}  {:.1} GB", n, gb)); }
+                           for (id, n, gb) in &self.choices { ui.selectable_value(&mut pick, id.clone(), format!("{}  {}", n, Self::size_words(*gb))); }
                        });
-                       if pick != self.model_id { self.choose(&pick); }
+                       if pick != self.model_id { self.choose(&pick); self.picked = true; }
                    } }
             6 => { for (on, label, gb) in [(&mut self.voice, "Voice", self.voice_gb), (&mut self.stt, "Speech-to-text", self.stt_gb), (&mut self.vision, "Vision", self.vision_gb)] {
-                       ui.horizontal(|ui| { switch(ui, on); ui.label(format!("{}  ", label)); ui.label(RichText::new(format!("{:.1} GB", gb)).color(t.muted)); });
+                       ui.horizontal(|ui| { switch(ui, on); ui.label(format!("{}  ", label)); ui.label(RichText::new(Self::size_words(gb)).color(t.muted)); });
                    } }
             7 => { ui.horizontal(|ui| { switch(ui, &mut self.web); ui.label("Web search"); });
                    ui.label(RichText::new("Only search queries and page addresses leave this computer. Nothing else is sent.").size(SMALL).color(t.muted)); }
@@ -412,7 +439,8 @@ impl Setup {
                    let caps: Vec<&str> = [(self.voice, "Voice"), (self.stt, "Speech-to-text"), (self.vision, "Vision")].iter().filter(|c| c.0).map(|c| c.1).collect();
                    line(ui, "Capabilities", if caps.is_empty() { "None".into() } else { caps.join(", ") });
                    line(ui, "Web search", if self.web { "On".into() } else { "Off".into() });
-                   line(ui, "Total", format!("{:.1} GB", self.total_gb())); }
+                   for (what, gb) in [("Engine", self.engine_gb), ("Document search", self.search_gb)] { if gb > 0.0 { line(ui, what, Self::size_words(gb)); } }
+                   line(ui, "Total download", if self.total_gb() < 0.005 { "None".into() } else { Self::size_words(self.total_gb()) }); }
         }
     }
 }
@@ -490,6 +518,17 @@ mod tests {
         s.step(Step::Back); assert_eq!(s.card, 7);
         s.step(Step::Next); s.step(Step::Next); assert!(s.finished);
         assert_eq!(Setup { hw: Hardware { vram_gb: 16.0, ..Default::default() }, ..Default::default() }.tier(), "Medium models");
+    }
+
+    #[test]
+    fn setup_waits_for_the_drive_search_only_when_no_model_is_known() {
+        let mut s = Setup { card: 5, searching: true, choices: vec![("a".into(), "A".into(), 23.3)], model_id: "a".into(), ..Default::default() };
+        s.step(Step::Next);
+        assert_eq!(s.card, 5, "no download is offered before the search ends");
+        s.here = vec!["b".into()];
+        s.step(Step::Next);
+        assert_eq!(s.card, 6);
+        assert_eq!(Setup::size_words(0.0), "On this computer");
     }
 
     #[test]
