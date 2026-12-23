@@ -1711,7 +1711,8 @@ impl Library {
                     if job["state"] == "stopped" && button(ui, Kind::Secondary, None, "Resume").clicked() { facts = Some((rid.clone(), true, true)); }
                     // Pull out facts: the rented brain reads the passages and writes the facts in them as a pack.
                     let pid = st(p, "id");
-                    if job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
+                    if p["kind"] == "looked-up" { ui.label(RichText::new("Web pages the assistant read. See and delete them in Looked-up pages, in Tools.").size(SMALL).color(t.muted)); }
+                    if job["state"] != "busy" && !["benchmark", "looked-up"].contains(&st(p, "kind").as_str()) && !pid.ends_with("-facts") {
                         ui.horizontal(|ui| {
                             if button(ui, Kind::Secondary, None, "Pull out facts here: try 200 passages").on_hover_text("Goes into a pack of its own; facts you already have stay as they are.").clicked() { facts = Some((pid.clone(), false, true)); }
                             if button(ui, Kind::Ghost, None, "All, here").clicked() { facts = Some((pid.clone(), true, true)); }
@@ -1728,7 +1729,7 @@ impl Library {
                         }
                         ui.label(RichText::new("Runs on this computer, 4 passages at a time. Free, but it holds the graphics card while it runs.").size(SMALL).color(t.muted));
                     }
-                    if !rented.is_null() && job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
+                    if !rented.is_null() && job["state"] != "busy" && !["benchmark", "looked-up"].contains(&st(p, "kind").as_str()) && !pid.ends_with("-facts") {
                         ui.horizontal(|ui| {
                             if button(ui, Kind::Secondary, None, "Pull out facts on RunPod: try 200 passages").clicked() { facts = Some((pid.clone(), false, false)); }
                             if button(ui, Kind::Ghost, None, "All, on RunPod").clicked() { facts = Some((pid.clone(), true, false)); }

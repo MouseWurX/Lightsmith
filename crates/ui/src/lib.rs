@@ -11,6 +11,7 @@ pub mod mesh_status;
 pub mod mesh_files;
 pub mod panels;
 pub mod lock_reset;
+pub mod looked_up;
 pub mod people;
 pub mod screens;
 pub mod themes;

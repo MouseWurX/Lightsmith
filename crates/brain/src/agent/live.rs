@@ -2564,7 +2564,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2) };
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
+        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, pages: Arc::default(), looked: Default::default(), kept_for: Default::default(), mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         // A job from another device runs with its own few tools and nothing of the owner's (mesh_jobs.rs guest_cfg); a
         // guest chat with no memory, about-me or how-tos.
@@ -2645,6 +2645,9 @@ impl Desk {
         if let Some(m) = fin_at.filter(|_| !live.guest).map(|i| &mut msgs[base + i]) {
             shown = super::plain_reply::plain(&shown);
             m["content"] = json!(shown);
+        }
+        if res.is_ok() && !stop.load(Ordering::SeqCst) && correction.is_none() {
+            live.keep_looked_up(&shown);
         }
         // Saved files and things shown with show_made go with the answer as cards (at most 24).
         if !live.media.is_empty() {
@@ -3592,6 +3595,11 @@ struct Live<'a> {
     cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
+    /// Remember what it looks up (looked_up.rs): the pages read this turn, the words searched for and the results, and
+    /// the searches already answered from what was kept.
+    pages: Arc<Mutex<Vec<super::web::Seen>>>,
+    looked: crate::looked_up::Looked,
+    kept_for: std::collections::HashSet<String>,
     /// The chat holds e-mail (mail-guard.js mailInChat): the mail lock is on for the rest of the job.
     mail_read: bool,
     /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
@@ -5853,12 +5861,64 @@ impl Live<'_> {
         })
     }
 
+    /// web_search and fetch_page, with what was looked up before (looked_up.rs): it answers a search it has everything
+    /// for, once, and stands in when the web can't be reached. What is read is kept for the turn's end.
+    fn look_up(&mut self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
+        let lib = crate::library::dir(&env.home);
+        let today = run_tools::ymd((self.now)());
+        let q = js::string_or_empty(args.get("query"));
+        if name == "web_search" && !js::truthy(args.get("when")) && self.kept_for.insert(q.to_lowercase()) {
+            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &today) {
+                return Ok(Ok(kept));
+            }
+        }
+        let r = self.web(env, name, args)?;
+        Ok(match r {
+            Ok(t) => {
+                if name == "web_search" {
+                    self.looked.asks.push(q);
+                    self.looked.results.push(t.clone());
+                } else if js::truthy(args.get("find")) {
+                    self.looked.asks.push(js::string(args.get("find")));
+                }
+                Ok(t)
+            }
+            Err(m) => match crate::looked_up::offline(&lib, &env.cfg, name, args, &today) {
+                s if s.is_empty() || self.stop.load(Ordering::SeqCst) => Err(m),
+                s => Ok(format!("The web gave an error: {m}{s}")),
+            },
+        })
+    }
+
+    /// The turn has its answer: what it looked up is saved, unless the chat isn't kept, it holds e-mail, or saving is
+    /// off or held (looked_up.rs).
+    fn keep_looked_up(&mut self, answer: &str) {
+        let looked = std::mem::take(&mut self.looked);
+        let pages = std::mem::take(&mut *self.pages.lock().unwrap());
+        let Some(env) = &self.env else { return };
+        let cfg = &env.cfg;
+        let own = !self.guest && !crate::chats::is_guest_id(&self.session) && !crate::mesh_jobs::hushed(cfg) && crate::mesh_jobs::guest_of(cfg).is_none();
+        if (pages.is_empty() && looked.results.is_empty()) || !own || self.mail_read || js::trim(answer).is_empty() || !crate::looked_up::on(cfg) || crate::looked_up::held(cfg, &env.home.data_dir).is_some() {
+            return;
+        }
+        let mut asks = vec![self.turn_text.clone()];
+        asks.extend(looked.asks);
+        let web = self.desk.inner.web.lock().unwrap().clone().filter(|_| run_tools::web_on(cfg)).map(|(fetch, state)| {
+            let mut w = super::web::Web::real(fetch, crate::outside::Cut::new(), &self.job, None);
+            w.state = state;
+            w
+        });
+        let looked = crate::looked_up::Looked { asks, answer: answer.to_string(), pages, results: looked.results };
+        crate::looked_up::after_answer(crate::library::dir(&env.home), cfg.clone(), looked, web, (self.now)());
+    }
+
     /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
     fn web(&self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
         let Some((fetch, state)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported(format!("running the {name} tool without a way to the web")) };
         let cut = crate::outside::Cut::new();
         let mut w = super::web::Web::real(fetch, cut.clone(), &self.job, Some(self.free_searches.clone()));
         w.state = state;
+        w.seen = Some(self.pages.clone());
         if let Some(k) = self.desk.inner.web_keys.lock().unwrap().clone() {
             w.key = k;
         }
@@ -6438,7 +6498,7 @@ impl Live<'_> {
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
-                None => self.web(&env, &name, &args)?,
+                None => self.look_up(&env, &name, &args)?,
             },
             "watch_page" => self.web(&env, &name, &args)?,
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
@@ -6494,6 +6554,10 @@ impl Live<'_> {
             if look_hit.is_none() {
                 text = run_tools::mark_outside(&name, &text);
             }
+            self.outside_read = true;
+        }
+        // Pages read before come back inside their marks, in an answer that is otherwise the library's.
+        if name == "lookup" && text.contains(run_tools::OUTSIDE_START) {
             self.outside_read = true;
         }
         if look_kept && look_hit.is_none() && ok {

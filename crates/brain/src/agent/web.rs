@@ -1073,6 +1073,29 @@ pub struct Web {
     pub wait: Wait,
     pub pause: Wait,
     pub key: KeyFn,
+    /// The pages read, for Remember what it looks up (looked_up.rs); None where nobody keeps them.
+    pub seen: Option<Arc<Mutex<Vec<Seen>>>>,
+}
+
+/// A public page as it was read: where it was found after any redirects, and its text (HTML as it came, or a
+/// document's words).
+#[derive(Debug, Clone)]
+pub struct Seen {
+    pub url: String,
+    pub html: bool,
+    pub text: String,
+}
+
+/// Reads one page for `looked_up`, and nothing else in its place when the site refuses.
+pub fn read_once(w: &Web, cfg: &Value, url: &str) -> Vec<Seen> {
+    let seen: Arc<Mutex<Vec<Seen>>> = Arc::default();
+    let w = Web { fetch: w.fetch.clone(), cut: w.cut.clone(), state: w.state.clone(), job: w.job.clone(), free: None, now: w.now.clone(), rand: w.rand.clone(), retry_rand: w.retry_rand.clone(), wait: w.wait.clone(), pause: w.pause.clone(), key: w.key.clone(), seen: Some(seen.clone()) };
+    let pw = PrivateWeb::of(cfg);
+    if w.state.lock().unwrap().blocked_why(&w.job, url).is_empty() {
+        let _ = Page { w: &w, pw: &pw, cfg, part: None, find: None }.read(url);
+    }
+    let got = std::mem::take(&mut *seen.lock().unwrap());
+    got
 }
 
 /// A real wait that Stop ends ("Stopped."), checked every 50 ms.
@@ -1100,7 +1123,7 @@ fn random() -> f64 {
 impl Web {
     /// The real clock, waits and randomness, and the brain's shared state.
     pub fn real(fetch: Arc<dyn Fetch>, cut: Arc<Cut>, job: &str, free: Option<Arc<AtomicU32>>) -> Web {
-        Web { fetch, cut, state: shared_state(), job: job.to_string(), free, now: Arc::new(js::now_ms), rand: Arc::new(random), retry_rand: Arc::new(random), wait: Arc::new(sleep), pause: Arc::new(sleep), key: no_keys() }
+        Web { fetch, cut, state: shared_state(), job: job.to_string(), free, now: Arc::new(js::now_ms), rand: Arc::new(random), retry_rand: Arc::new(random), wait: Arc::new(sleep), pause: Arc::new(sleep), key: no_keys(), seen: None }
     }
 }
 
@@ -1929,7 +1952,10 @@ impl Page<'_> {
             return Ok(match super::doc_text::doc_text_from(&buf, &doc) {
                 Err(e) => Got::Says(format!("That link is a .{doc} file I couldn't read: {}", e.message)),
                 Ok(w) if js::trim(&w).is_empty() => Got::Says(format!("That link is a .{doc} file with no text in it (perhaps only pictures of pages).")),
-                Ok(w) => Got::Text(w),
+                Ok(w) => {
+                    self.saw(res.status, &u, false, &w);
+                    Got::Text(w)
+                }
             });
         }
         if !test("text|html|json|xml", "", &kind) {
@@ -1941,7 +1967,15 @@ impl Page<'_> {
             return Ok(Got::Blocked(blocked));
         }
         let plain = test(r"^(text/(plain|markdown|csv|x-|javascript|css)|application/(json|javascript|x-|xml|yaml|toml))", "i", &kind) || test(r"^(raw\.githubusercontent\.com|gist\.githubusercontent\.com)$", "i", u.hostname());
+        self.saw(res.status, &u, test("html", "", &kind) && !plain, &raw);
         Ok(Got::Text(if plain { raw } else { main_text(&raw) }))
+    }
+
+    /// Notes a page that was there (not an error page) for whoever keeps them.
+    fn saw(&self, status: u16, u: &Url, html: bool, text: &str) {
+        if let Some(seen) = self.w.seen.as_ref().filter(|_| status == 200) {
+            seen.lock().unwrap().push(Seen { url: u.href(), html, text: text.to_string() });
+        }
     }
 
     /// tools.js elsewhere: the same facts from up to 3 other sources, never the blocked site again.
@@ -2164,6 +2198,7 @@ mod tests {
                     let env = c["env"].clone();
                     Arc::new(move |name: &str| env.get(name).and_then(Value::as_str).unwrap_or("").to_string())
                 },
+                seen: None,
             };
             let mut cfg = json!({ "webSearch": true, "dataDir": data.to_string_lossy() });
             if !c["privateWeb"].is_null() {
@@ -2204,7 +2239,7 @@ mod tests {
 
     fn quiet_web(routes: Value) -> Web {
         let fake = Arc::new(Fake { routes: Mutex::new(routes), used: Mutex::new(HashMap::new()), asked: Mutex::new(Vec::new()) });
-        Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())), key: no_keys() }
+        Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())), key: no_keys(), seen: None }
     }
 
     /// private-web.js webGet without the desktop app: a route set means every request stops (fails closed), with the

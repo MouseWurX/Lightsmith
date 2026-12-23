@@ -2490,3 +2490,47 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Remember what it looks up: a page read for an answer is saved when the turn ends and answers the same question next
+/// time with no request to the web. A guest chat, and the setting off, save nothing.
+#[test]
+fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
+    use lightsmith_brain::looked_up;
+    const URL: &str = "https://www.example.org/eiffel";
+    let page = "<html><head><title>Eiffel Tower</title></head><body><h1>Eiffel Tower</h1><p>The Eiffel Tower is a lattice tower in Paris. It is 330 metres tall, about as high as an 81-storey building. It was completed in 1889 by the firm of Gustave Eiffel.</p><p>Visitors come from many countries and the queue can be long in summer.</p></body></html>";
+    let fetch = || json!({ "tool_calls": [{ "id": "f1", "name": "fetch_page", "arguments": { "url": URL } }] });
+    let answer = || json!({ "content": "The Eiffel Tower is 330 metres tall." });
+    for (tag, extra, session, kept) in [("kept", json!({}), "main", true), ("off", json!({ "rememberLookups": false }), "main", false), ("guest", json!({ "guestChat": true }), "guest-ab12", false)] {
+        let look = json!({ "tool_calls": [{ "id": "l1", "name": "lookup", "arguments": { "query": "Eiffel Tower height" } }] });
+        let mut cfg = json!({ "webSearch": true });
+        for (k, v) in extra.as_object().unwrap() {
+            cfg[k] = v.clone();
+        }
+        let rig = Rig::new(&format!("looked-{tag}"), cfg, vec![fetch(), answer(), look, answer()]);
+        let web = Arc::new(FakeWeb { pages: json!({ URL: { "status": 200, "headers": { "content-type": "text/html; charset=utf-8" }, "body": page } }), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
+        rig.desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+        assert_eq!(rig.say(session, &format!("Read {URL} and tell me how tall the Eiffel Tower is")), "The Eiffel Tower is 330 metres tall.");
+        looked_up::settle();
+        let asked = web.asked.lock().unwrap().len();
+        assert!(asked > 0, "{tag}: the page was read");
+        let file = lightsmith_brain::library::dir(&rig.home).join("looked-up/entries.jsonl");
+        assert_eq!(file.is_file(), kept, "{tag}");
+        if !kept {
+            continue;
+        }
+        let saved = std::fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("330 metres tall") && !saved.contains("tell me how tall"), "the page's words, not the question: {saved}");
+        rig.say("other", "How high is the Eiffel Tower?");
+        looked_up::settle();
+        let sent = rig.m.log.lock().unwrap().last().unwrap().clone();
+        assert!(sent.contains("330 metres tall") && sent.contains(URL) && sent.contains("2026-11-20") && sent.contains("not confirmed"), "the lookup gives it with its address, date and status: {sent}");
+        assert_eq!(web.asked.lock().unwrap().len(), asked, "nothing more is asked of the web");
+        // The Looked-up pages list, and Delete.
+        let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+        let list = (lightsmith_brain::find(&on, "GET", "/api/knowledge/looked-up").unwrap().handle)(&rig.brain, &Call::get("/api/knowledge/looked-up")).body;
+        let id = list["entries"][0]["id"].clone();
+        assert!(id.is_string(), "{list}");
+        assert_eq!(rig.post("/api/knowledge/looked-up/delete", json!({ "id": id })).status, 200);
+        assert!(!std::fs::read_to_string(&file).unwrap_or_default().contains("330 metres"));
+    }
+}

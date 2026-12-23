@@ -2401,6 +2401,27 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "rememberLookups",
+      "section": "tools",
+      "advanced": false,
+      "label": "Remember what it looks up",
+      "description": "Keeps the passage an answer from the web rests on, with its address and date, so the same thing is found on this computer next time. Only public web pages are kept, never your questions, e-mail or files, and nothing from a chat that isn't saved. Needs Look up knowledge. See and delete them in Looked-up pages.",
+      "type": "switch",
+      "default": true,
+      "was": "New in Lightsmith"
+    },
+    {
+      "key": "action.lookedUp",
+      "section": "tools",
+      "advanced": false,
+      "label": "Looked-up pages",
+      "description": "The web pages kept by Remember what it looks up, with how sure each one is, when it was read, and Delete.",
+      "type": "action",
+      "default": null,
+      "was": "New in Lightsmith",
+      "action": "Open"
+    },
+    {
       "key": "knowledgeEmbedModel",
       "section": "tools",
       "advanced": true,

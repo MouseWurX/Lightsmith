@@ -123,3 +123,11 @@ which one it replaces. Format: date, decision, why.
   appData/Lightsmith/home.json (or home.json beside a portable copy), listens on 7787 or the next free port (never
   7777), refuses Bob's home folder as its own, and reads Bob's pointer and config only to add his model folders to
   `modelSearchRoots`. A home made by an earlier Lightsmith moves itself off 7777 at the next start (`side_by_side`).
+- **2026-12-23. What the web answered is kept in Lightwell, by the app.** Asked for by the owner through Models (handoffs
+  issue 120). After an answer that used the web, the app (never the model) saves the page's own passage and a digest of
+  one to three of its sentences, word for word, with address, title, date read, status and a check-again date. It goes
+  in its own Looked up pack, which reference packs always rank before, and which no benchmark or held-out run sees.
+  Status is unverified until another site that is not a copy agrees; when sites disagree both are kept and both are told.
+  Agreement is judged by comparing numbers with their units and names, and anything less plain stays unverified,
+  because a wrong "confirmed" does more harm than a missing one. The passage is outside text each time it is used.
+  Whether this improves answers is unproven in our lab, as we have yet to test.

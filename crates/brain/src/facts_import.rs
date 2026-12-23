@@ -25,7 +25,7 @@ pub fn index_new(lib: &Path, today: &str) -> Vec<String> {
                 let Some(v) = serde_json::from_str::<Value>(&line).ok() else { continue };
                 let Some(e) = crate::lightwell::entry_of(&v) else { continue };
                 let topic = v["path"].as_str().filter(|p| !p.is_empty()).unwrap_or(&e.thing).to_string();
-                add(Fact { plugin: id.clone(), id: format!("f{n}"), topic, title: e.thing.clone(), text: e.line(), patch: String::new(), source: e.source.clone(), date: String::new(), licence: meta.licence.clone() });
+                add(Fact { plugin: id.clone(), id: format!("f{n}"), topic, title: e.thing.clone(), text: e.line(), patch: String::new(), source: e.source.clone(), date: String::new(), licence: meta.licence.clone(), ..Fact::default() });
             }
             Ok(())
         });

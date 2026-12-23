@@ -727,7 +727,7 @@ pub fn lookup(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, hops: u
 fn hit_of(r: &Row, score: f32) -> Hit {
     let topic = r.path.split(" > ").next().unwrap_or("").to_string();
     Hit {
-        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.via.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), date: String::new(), licence: String::new() },
+        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.via.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), date: String::new(), licence: String::new(), ..Fact::default() },
         pack: r.pack.clone(),
         pack_name: format!("Lightwell: {topic}"),
         kind: "reference".into(),
@@ -879,7 +879,7 @@ mod tests {
 
     #[test]
     fn plugin_facts_become_rows_with_the_crew_rule_kept_whole() {
-        let f = crate::knowledge::Fact { plugin: "star-citizen".into(), id: "ship-aegs-avenger-titan".into(), topic: "ships".into(), title: "Avenger Titan (Aegis Dynamics)".into(), text: "The Avenger Titan is a small light freight ship made by Aegis Dynamics. Career: Transporter. Full crew: 1. A single pilot can fly it. Cargo: 8 SCU. Quantum fuel: 0.6 SCU. Speed: 262 m/s in SCM, 1,425 m/s at most.".into(), patch: "4.10.3".into(), source: "https://api.star-citizen.wiki".into(), date: String::new(), licence: String::new() };
+        let f = crate::knowledge::Fact { plugin: "star-citizen".into(), id: "ship-aegs-avenger-titan".into(), topic: "ships".into(), title: "Avenger Titan (Aegis Dynamics)".into(), text: "The Avenger Titan is a small light freight ship made by Aegis Dynamics. Career: Transporter. Full crew: 1. A single pilot can fly it. Cargo: 8 SCU. Quantum fuel: 0.6 SCU. Speed: 262 m/s in SCM, 1,425 m/s at most.".into(), patch: "4.10.3".into(), source: "https://api.star-citizen.wiki".into(), date: String::new(), licence: String::new(), ..Fact::default() };
         let rows = plugin_entries(&f, "plugin-star-citizen");
         let line = |p: &str| rows.iter().find(|e| e.property == p).map(|e| e.value.clone()).unwrap_or_default();
         assert!(rows.iter().all(|e| e.thing == "Avenger Titan" && e.scope == "patch 4.10.3"));
@@ -942,7 +942,7 @@ mod tests {
     }
 
     fn hit(pack: &str, thing: &str, text: &str) -> Hit {
-        Hit { fact: Fact { plugin: pack.into(), id: "f1".into(), topic: thing.into(), title: thing.into(), text: text.into(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 1.0 }
+        Hit { fact: Fact { plugin: pack.into(), id: "f1".into(), topic: thing.into(), title: thing.into(), text: text.into(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new(), ..Fact::default() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 1.0 }
     }
 
     fn lines(r: &[(Row, f32)]) -> Vec<String> {

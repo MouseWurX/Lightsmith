@@ -426,6 +426,22 @@ fn sentence_end(s: &str, at: usize) -> bool {
     !(short.contains(&word) || (word.chars().count() == 1 && word.chars().all(char::is_uppercase)) || after.is_some_and(char::is_lowercase))
 }
 
+/// A piece's sentences, in order; a line (a table's row, a heading) ends one too. Never cut inside an equation or `code`.
+pub fn sentences(s: &str) -> Vec<&str> {
+    let keep = protected(s);
+    let mut out = Vec::new();
+    let mut from = 0;
+    for (i, c) in s.char_indices().filter(|(_, c)| [' ', '\n'].contains(c)) {
+        if i > from && !within(&keep, i) && (c == '\n' || sentence_end(s, i)) {
+            out.push(s[from..i].trim());
+            from = i + 1;
+        }
+    }
+    out.push(s[from..].trim());
+    out.retain(|x| !x.is_empty());
+    out
+}
+
 /// A byte index about `n` characters in where a paragraph can be cut: after the last sentence in the second half, else
 /// after a ";" or ",", else at a space, never inside an equation or `code`. When everything up to `n` is one
 /// equation, the cut goes after it.

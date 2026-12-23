@@ -313,6 +313,70 @@ pub fn build(pack_dir: &Path, pieces: &[(String, String, String)], e: &dyn Embed
     Ok(Made { count, dim, skipped, problems })
 }
 
+/// Brings the meaning index at `pack_dir` in line with `pieces`, all the pack's own as (id, title, text), after a few of
+/// them changed: only pieces it has no vector for go through the model, and rows of pieces that are gone leave. A piece
+/// is known by its id, so one whose text changes needs a new id. With no index yet, or one from another model, all of
+/// it is made. A piece the model won't take is left out, as in `build`.
+pub fn follow(pack_dir: &Path, pieces: &[(String, String, String)], e: &dyn Embedder, today: &str) -> Result<(), String> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let model = e.model();
+    let live = pack_dir.join("meaning");
+    let Some(old) = load(pack_dir).filter(|v| same_model(&v.model, &model)) else {
+        return build(pack_dir, pieces, e, today, &mut |_, _| {}, &|| false).map(|_| ());
+    };
+    let io = |e: std::io::Error| e.to_string();
+    let wanted: HashMap<&str, usize> = pieces.iter().enumerate().map(|(i, p)| (p.0.as_str(), i)).collect();
+    let mut have = std::collections::HashSet::new();
+    let (mut ids, mut data) = (String::new(), Vec::<u8>::new());
+    let mut gone = false;
+    for (i, row) in old.data.chunks_exact(old.dim).enumerate() {
+        let id = old.ids.get(i);
+        if wanted.contains_key(id) && have.insert(id) {
+            ids.push_str(id);
+            ids.push('\n');
+            data.extend(row.iter().map(|x| *x as u8));
+        } else {
+            gone = true;
+        }
+    }
+    let new: Vec<&(String, String, String)> = pieces.iter().filter(|p| !have.contains(p.0.as_str())).collect();
+    if new.is_empty() && !gone {
+        return Ok(());
+    }
+    let mut count = have.len();
+    for chunk in new.chunks(BATCH) {
+        let texts: Vec<String> = chunk.iter().map(|(_, t, x)| piece_text(&model, t, x)).collect();
+        let vs: Vec<Result<Vec<f32>, String>> = match e.embed(&texts) {
+            Ok(v) => v.into_iter().map(Ok).collect(),
+            Err(why) if !e.up() => return Err(why),
+            Err(_) => texts.iter().map(|t| alone(e, t)).collect::<Result<_, _>>()?,
+        };
+        for ((id, _, _), v) in chunk.iter().zip(vs) {
+            let Ok(v) = v else { continue };
+            // An index made elsewhere can hold the whole vectors.
+            let v = if v.len() == old.dim { &v[..] } else { stored(&model, &v) };
+            if v.len() != old.dim {
+                return Err(format!("the embedding model changed its vector size ({} then {})", old.dim, v.len()));
+            }
+            data.extend(quantize(v).iter().map(|x| *x as u8));
+            ids.push_str(&id.replace(['\n', '\r'], " "));
+            ids.push('\n');
+            count += 1;
+        }
+    }
+    let next = pack_dir.join("meaning.next");
+    let _ = std::fs::remove_dir_all(&next);
+    std::fs::create_dir_all(&next).map_err(io)?;
+    std::fs::write(next.join("vectors.i8"), &data).map_err(io)?;
+    std::fs::write(next.join("ids.txt"), &ids).map_err(io)?;
+    std::fs::write(next.join("about.json"), json!({ "model": old.model, "dim": old.dim, "count": count, "built": today }).to_string()).map_err(io)?;
+    std::fs::remove_dir_all(&live).map_err(io)?;
+    std::fs::rename(&next, &live).map_err(io)?;
+    forget(&live);
+    Ok(())
+}
+
 /// A pack's vectors in memory.
 pub struct Vectors {
     pub model: String,
@@ -504,7 +568,8 @@ pub fn by_meaning(lib: &Path, cfg: &Value, query: &str, n: usize, e: &dyn Embedd
     // An index made elsewhere can hold the whole vectors.
     let whole = quantize(&qv);
     let mut out = Vec::new();
-    for p in crate::library::packs(lib).0.into_iter().filter(|p| crate::library::pack_on(cfg, &p.id)) {
+    // Pages looked up are searched apart (looked_up.rs).
+    for p in crate::library::packs(lib).0.into_iter().filter(|p| crate::library::pack_on(cfg, &p.id) && p.kind != crate::looked_up::KIND) {
         let Some(v) = load(&lib.join(&p.id)) else { continue };
         if !same_model(&v.model, &model) {
             continue;
@@ -514,6 +579,15 @@ pub fn by_meaning(lib: &Path, cfg: &Value, query: &str, n: usize, e: &dyn Embedd
     out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
     out.truncate(n);
     out
+}
+
+/// The pieces of one pack nearest `query`, best first; none when its vectors are another model's.
+pub fn nearest_in(lib: &Path, p: &crate::library::Pack, query: &str, n: usize, e: &dyn Embedder) -> Vec<Hit> {
+    let model = e.model();
+    let Some(v) = load(&lib.join(&p.id)).filter(|v| same_model(&v.model, &model)) else { return Vec::new() };
+    let Some(qv) = e.embed(&[as_query(&model, query)]).ok().and_then(|mut q| q.pop()) else { return Vec::new() };
+    let kept = stored(&model, &qv);
+    crate::library::hits_by_id(lib, p, &nearest(&v, &quantize(if v.dim == kept.len() { kept } else { &qv }), n))
 }
 
 /// A lookup: keyword search, blended with meaning search when `e` is given (reciprocal rank fusion). The best `n`
@@ -533,7 +607,7 @@ pub fn search_with(lib: &Path, cfg: &Value, query: &str, n: usize, e: Option<&dy
 /// The lookup every caller uses: keywords only, unless Search by meaning names a model and some pack that is on has
 /// vectors from it.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
-    let wanted = model_of(cfg).is_some_and(|m| crate::library::packs(lib).0.iter().any(|p| crate::library::pack_on(cfg, &p.id) && about(&lib.join(&p.id))["model"].as_str().is_some_and(|x| same_model(x, &m))));
+    let wanted = model_of(cfg).is_some_and(|m| crate::library::packs(lib).0.iter().any(|p| crate::library::pack_on(cfg, &p.id) && p.kind != crate::looked_up::KIND && about(&lib.join(&p.id))["model"].as_str().is_some_and(|x| same_model(x, &m))));
     match wanted.then(|| live(cfg)).flatten() {
         Some(e) => search_with(lib, cfg, query, n, Some(&e)),
         None => crate::library::search(lib, cfg, query, n),
@@ -616,7 +690,7 @@ mod tests {
     }
 
     fn hit(pack: &str, id: &str) -> Hit {
-        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
+        Hit { fact: Fact { plugin: pack.into(), id: id.into(), topic: String::new(), title: id.into(), text: String::new(), patch: String::new(), source: String::new(), date: String::new(), licence: String::new(), ..Fact::default() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 0.0 }
     }
 
     #[test]
