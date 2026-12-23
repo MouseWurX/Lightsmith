@@ -50,6 +50,17 @@ fn main() {
     setup.card = 4;
     setup.hw = screens::Hardware { gpu: "Example GPU".into(), vram_gb: 16.0, ram_gb: 32.0 };
     shot(&mut r, &ctx, Vec2::new(760.0, 560.0), scale, |c| { setup.show(c); }).save_png(out.join("setup.png")).unwrap();
+    // The default model is on this computer already: the model card and the review.
+    setup.choices = vec![("a".into(), "Example 35B".into(), 0.0), ("b".into(), "Example 9B".into(), 6.6)];
+    setup.here = vec!["a".into()];
+    setup.choose("a");
+    setup.folder = "/data/Lightsmith".into();
+    for (card, searching, name) in [(5, false, "setup-model.png"), (8, false, "setup-review.png"), (5, true, "setup-search.png")] {
+        setup.card = card;
+        setup.searching = searching;
+        if searching { setup.here.clear(); }
+        shot(&mut r, &ctx, Vec2::new(760.0, 560.0), scale, |c| { setup.show(c); }).save_png(out.join(name)).unwrap();
+    }
     // The settings forms, over the section they open from, with sample values.
     let forms: serde_json::Value = serde_json::from_str(include_str!("../../../pages/settings/forms.json")).unwrap();
     let samples = [

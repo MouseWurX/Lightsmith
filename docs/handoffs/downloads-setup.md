@@ -23,6 +23,12 @@ Set it up cards with one of those.
 - Models page: a Programs tab (install, get newest, finish an update, go back, remove), Find on my drives and Rescan
   folders under On this computer.
 
+- First-run setup (Dec 23, after the first real run offered a 29 GB download of a model that was already there): it
+  runs the drive search first, puts models on this computer at the top (also files the catalog doesn't know), counts
+  only what is missing, copies in a Lamplight found in another home, and has "Skip setup and download nothing" on every
+  card. The hardware card reads the graphics card's name from `gpu.name`.
+- The note of where the home folder is goes in appData/Lightsmith, no longer in Bob's folder (still read from there).
+
 ## Different from Bob on purpose
 
 - Bob leaves downloads waiting after a restart until something else starts one; here they carry on.
@@ -33,5 +39,5 @@ Set it up cards with one of those.
 Not yet checked in the app. A person should install and remove a program, press Find on my drives, and restart with
 a download waiting.
 
-Unproven in our lab, as we have yet to test: the drive search on real Windows and Mac drives (with and without
-Everything), hard links across drives, engine installs from the Programs tab, and the 20 added models running.
+Unproven in our lab, as we have yet to test: the drive search on a Mac and with Everything (it ran on a real
+Windows PC on Dec 23: 138 files in 3 minutes, 94 linked), hard links across drives, engine installs from the Programs tab, and the 20 added models running.

@@ -73,6 +73,9 @@ pub fn drive_roots(m: &Machine) -> Vec<PathBuf> {
     ('C'..='Z').map(|c| PathBuf::from(format!("{c}:\\"))).filter(|p| p.is_dir()).collect()
 }
 
+/// Where Everything's command line may be.
+const ES: [&str; 3] = ["es.exe", "C:\\Program Files\\Everything\\es.exe", "C:\\Program Files (x86)\\Everything\\es.exe"];
+
 /// Everything's es.exe: every .gguf and .safetensors over 20 MB from its index. None when it isn't there or
 /// Everything isn't running (es.exe fails then).
 pub fn ask_everything(m: &Machine, o: &dyn Outside) -> Option<Vec<PathBuf>> {
@@ -80,10 +83,18 @@ pub fn ask_everything(m: &Machine, o: &dyn Outside) -> Option<Vec<PathBuf>> {
         return None;
     }
     let args: Vec<String> = ["-n", "20000", "ext:gguf;safetensors", "size:>20mb"].iter().map(|s| s.to_string()).collect();
-    ["es.exe", "C:\\Program Files\\Everything\\es.exe", "C:\\Program Files (x86)\\Everything\\es.exe"]
-        .iter()
+    ES.iter()
         .find_map(|es| o.run(es, &args, Duration::from_secs(60)))
         .map(|out| out.lines().map(str::trim).filter(|l| is_model(l)).map(PathBuf::from).collect())
+}
+
+/// Everything's list of installed Lamplights (their notes), for `adopt_engine`; empty without it.
+fn everything_engines(m: &Machine, o: &dyn Outside) -> Vec<PathBuf> {
+    if m.platform != "win32" {
+        return Vec::new();
+    }
+    let args: Vec<String> = ["-n", "50", ENGINE_NOTE].iter().map(|s| s.to_string()).collect();
+    ES.iter().find_map(|es| o.run(es, &args, Duration::from_secs(60))).map(|out| out.lines().map(|l| PathBuf::from(l.trim())).filter(|p| p.file_name().is_some_and(|n| n == ENGINE_NOTE)).collect()).unwrap_or_default()
 }
 
 /// Whether a path is a folder or inside it, compared as Windows does (case left out).
@@ -114,7 +125,7 @@ pub fn walk_drives(roots: &[PathBuf], mine: &Path, budget: Duration, stop: &dyn 
                 if !skip && depth < MAX_DEPTH {
                     todo.push((p, depth + 1));
                 }
-            } else if is_model(&name) && std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() >= MIN_BYTES) {
+            } else if name == ENGINE_NOTE || is_model(&name) && std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() >= MIN_BYTES) {
                 files.push(p);
             }
         }
@@ -208,8 +219,9 @@ pub fn find_and_link(cfg: &Value, listed: Option<Vec<PathBuf>>, roots: &[PathBuf
             (files, "walk", cut)
         }
     };
+    let (engines, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| p.file_name().is_some_and(|n| n == ENGINE_NOTE));
     let links = link_files(&files, &into, &mine, &LINKS);
-    let done = json!({ "at": js::iso_time(js::now_ms()), "started": started, "via": via, "cut": cut, "found": files.len(), "links": links });
+    let done = json!({ "at": js::iso_time(js::now_ms()), "started": started, "via": via, "cut": cut, "found": files.len(), "links": links, "engines": engines.iter().map(|p| js::ps(p)).collect::<Vec<_>>() });
     let _ = crate::saving::save_file(&into.join("links.json"), &crate::saving::spaced(&done, 1));
     done
 }
@@ -259,6 +271,13 @@ fn look(b: &Brain) -> Value {
     }
     let r = find_and_link(&cfg, ask_everything(&b.machine, b.outside.as_ref()), &drive_roots(&b.machine), BUDGET, &|| b.loops.quitting());
     LOOKS.fetch_add(1, Ordering::SeqCst);
+    let mut notes: Vec<PathBuf> = r["engines"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect();
+    if text(&r, "via") == "everything" {
+        notes.extend(everything_engines(&b.machine, b.outside.as_ref()));
+    }
+    if adopt_engine(&cfg, &b.machine, &notes) {
+        crate::logbook::log(&cfg, "engines", "Lamplight was already on this computer and was copied into this home.");
+    }
     crate::models::rescan(&cfg);
     crate::logbook::log(&cfg, "models", &summary(&r));
     r
@@ -269,8 +288,74 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Models can only be searched for on this computer itself.");
     }
-    let r = look(b);
-    Reply::ok(json!({ "found": r["found"], "text": summary(&r) }))
+    let cfg = b.cfg();
+    // First-run setup takes a finished look as it is; a look from before engines were noted is run again.
+    let once = c.body.as_ref().is_some_and(|v| v["once"] == json!(true));
+    let r = read_links(&cfg).filter(|l| once && l["engines"].is_array() && l["cut"] != json!(true)).unwrap_or_else(|| look(b));
+    Reply::ok(json!({ "found": r["found"], "text": summary(&r), "left": left_gb(&cfg) }))
+}
+
+/// Per catalogue model that is only partly here, the GB its other files still take (first-run setup's totals).
+fn left_gb(cfg: &Value) -> Value {
+    let scan = crate::models::found(cfg);
+    let mut out = serde_json::Map::new();
+    for e in crate::catalog::current(cfg)["models"].as_array().into_iter().flatten() {
+        let have = crate::models::locate(cfg, &scan, e);
+        let files = js::concat_list(get(e, "files"));
+        if have.is_empty() || have.len() >= files.len() {
+            continue;
+        }
+        let left: f64 = files.iter().filter(|f| !have.contains_key(text(f, "role"))).map(|f| f["bytes"].as_f64().unwrap_or(0.0)).sum();
+        out.insert(text(e, "id").into(), json!(left / 1e9));
+    }
+    Value::Object(out)
+}
+
+/// The note Lightsmith and Bob leave beside an installed Lamplight.
+const ENGINE_NOTE: &str = "bob-brainengine.json";
+
+/// An installed Lamplight elsewhere on the drives (another home's), copied into this home when it has none, so it isn't
+/// downloaded again. The newest is taken; a kept previous version or a half-finished update is not. The one found is
+/// only read. True when one was put in.
+pub fn adopt_engine(cfg: &Value, m: &Machine, notes: &[PathBuf]) -> bool {
+    let Some(e) = crate::setup::engines_for(m).into_iter().find(|e| text(e, "id") == "brainengine") else { return false };
+    let home = PathBuf::from(text(cfg, "agentDir"));
+    let to = home.join(text(&e, "dir"));
+    if text(cfg, "agentDir").is_empty() || to.exists() {
+        return false;
+    }
+    let number = |dir: &Path| js::read_json(&dir.join(ENGINE_NOTE)).map_or(0, |n| crate::engine::args::be_number(text(&n, "version")));
+    let best = notes
+        .iter()
+        .filter_map(|n| n.parent())
+        .filter(|d| !d.extension().is_some_and(|x| ["previous", "incomplete", "copying"].iter().any(|k| x == *k)))
+        .filter(|d| ["", "bin", "Release"].iter().any(|s| d.join(s).join(text(&e, "exe")).is_file()))
+        .map(|d| (number(d), d))
+        .filter(|(n, _)| *n > 0)
+        .max_by_key(|(n, _)| *n);
+    let Some((_, from)) = best else { return false };
+    // Copied under another name first, so a copy cut short is never taken for an engine.
+    let part = home.join(format!("{}.copying", text(&e, "dir")));
+    let _ = std::fs::remove_dir_all(&part);
+    let ok = copy_dir(from, &part).and_then(|_| std::fs::rename(&part, &to)).is_ok();
+    if !ok {
+        let _ = std::fs::remove_dir_all(&part);
+    }
+    ok
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let (t, dest) = (e.file_type()?, to.join(e.file_name()));
+        if t.is_dir() {
+            copy_dir(&e.path(), &dest)?;
+        } else {
+            std::fs::copy(e.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether the first look runs by itself: no look yet, not switched off, and never in a test or a temporary home.
@@ -386,6 +471,32 @@ mod tests {
         big(&into.join("far.gguf"), 22);
         assert_eq!(link_files(&[far], &into, &mine, &LINKS)[0]["how"], "name-taken");
         assert_eq!(std::fs::metadata(into.join("far.gguf")).unwrap().len(), 22_000_000);
+    }
+
+    /// A Lamplight in another home is copied in once; a kept previous version is not taken, nor one over an engine here.
+    #[test]
+    fn an_engine_in_another_home_is_used() {
+        let t = tmp("engine");
+        let drive = t.0.join("drive");
+        let mut m = Machine::test();
+        m.platform = "win32".into();
+        m.arch = "x64".into();
+        for (d, v) in [("Old/brain-engine", "brain-engine-30b12359"), ("Bob/brain-engine", "lamplight-51b12359"), ("Bob/brain-engine.previous", "lamplight-60b12359")] {
+            std::fs::create_dir_all(drive.join(d).join("lib")).unwrap();
+            std::fs::write(drive.join(d).join("llama-server.exe"), v).unwrap();
+            std::fs::write(drive.join(d).join("lib/x.dll"), "x").unwrap();
+            std::fs::write(drive.join(d).join(ENGINE_NOTE), json!({ "version": v }).to_string()).unwrap();
+        }
+        let c = cfg(&t.0);
+        let r = find_and_link(&c, None, &[drive.clone()], BUDGET, &|| false);
+        assert_eq!(r["found"], 0, "an engine is not a model");
+        let notes: Vec<PathBuf> = r["engines"].as_array().unwrap().iter().map(|p| PathBuf::from(p.as_str().unwrap())).collect();
+        assert_eq!(notes.len(), 3);
+        assert!(adopt_engine(&c, &m, &notes));
+        let to = t.0.join("home/brain-engine");
+        assert_eq!(std::fs::read_to_string(to.join("llama-server.exe")).unwrap(), "lamplight-51b12359");
+        assert!(to.join("lib/x.dll").exists() && drive.join("Bob/brain-engine/llama-server.exe").exists());
+        assert!(!adopt_engine(&c, &m, &notes), "one is here now");
     }
 
     struct Es(Option<&'static str>);

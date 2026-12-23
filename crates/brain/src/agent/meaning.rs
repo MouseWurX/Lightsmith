@@ -129,14 +129,7 @@ pub fn live(cfg: &Value) -> Option<Box<Embed>> {
     let cfg = cfg.clone();
     Some(Box::new(move |texts: &[String]| {
         use crate::library_embed::Embedder;
-        let port = match crate::library_embed::engines().start_embed(&cfg, &file) {
-            Ok(p) => p,
-            Err(_) => {
-                *MISSED.lock().unwrap() = Some(Instant::now());
-                return None;
-            }
-        };
-        let e = crate::library_embed::Lamplight { port, model: model.clone() };
+        let e = crate::library_embed::Live { cfg: cfg.clone(), model: file.clone() };
         let cut: Vec<String> = texts.iter().map(|t| crate::js::slice(t, MAX_CHARS).to_string()).collect();
         match e.embed(&cut) {
             Ok(v) => Some(v.into_iter().map(|r| r.into_iter().map(f64::from).collect()).collect()),

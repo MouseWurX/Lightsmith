@@ -112,7 +112,7 @@ pub fn new_passcode() -> String {
 }
 
 fn port_of(cfg: &Value) -> u16 {
-    cfg["port"].as_u64().and_then(|p| u16::try_from(p).ok()).unwrap_or(7777)
+    cfg["port"].as_u64().and_then(|p| u16::try_from(p).ok()).unwrap_or(crate::home_find::PORT)
 }
 
 /// What Settings shows. The passcode itself never goes back, only whether one is set.

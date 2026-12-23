@@ -24,6 +24,8 @@ pub struct Info {
     pub mtp: u64,
     pub mtp_in_header: u64,
     pub experts: u64,
+    /// An embedding model's own way of making one vector from a text (`<arch>.pooling_type`), or None.
+    pub pooling: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -54,6 +56,7 @@ const SHAPE: &[&str] = &[
     ".rope.scaling.type",
     ".nextn_predict_layers",
     ".expert_count",
+    ".pooling_type",
 ];
 const MAX_HEADER: u64 = 256 * 1024 * 1024;
 
@@ -209,6 +212,7 @@ fn read(file: &Path) -> Result<Info, String> {
         mtp: n("nextn_predict_layers").map(|x| x as u64).unwrap_or(0),
         mtp_in_header: 0,
         experts: n("expert_count").map(|x| x as u64).unwrap_or(0),
+        pooling: n("pooling_type").map(|x| x as u64),
         arch,
     };
     if out.mtp > 0 {
