@@ -569,7 +569,7 @@ impl Pairing {
         }
         a.handed = true;
         let cfg = h.cfg();
-        let mine = if a.home { Self::home_mine(h, &cfg, &a.ip) } else { h.tailscale_ips().first().cloned().unwrap_or_default() };
+        let mine = if a.home { Self::home_mine(h, &cfg, &a.ip) } else { h.tailscale_ips().first().map(|ip| format!("{ip}:{}", port_of(&cfg))).unwrap_or_default() };
         let link = crate::mesh_seal::new_link_key();
         let kept = h.save_link_key(&a.ip, &link);
         let mut secret = json!({ "passcode": h.passcode() });
@@ -861,7 +861,8 @@ impl Pairing {
                 return Ok(Self::view(&address, cur));
             }
         }
-        let mine = if home { Self::home_mine(h.as_ref(), &cfg, address.split(':').next().unwrap_or("")) } else { h.tailscale_ips().first().cloned().unwrap_or_default() };
+        // With its own port, since Lightsmith's isn't Bob's 7777 (a bare address is read as a Bob's).
+        let mine = if home { Self::home_mine(h.as_ref(), &cfg, address.split(':').next().unwrap_or("")) } else { h.tailscale_ips().first().map(|ip| format!("{ip}:{}", port_of(&cfg))).unwrap_or_default() };
         if mine.is_empty() {
             return Err("This computer isn't on Tailscale right now. Open Tailscale and sign in, then try again.".into());
         }
