@@ -158,6 +158,11 @@ fn stored(s: &Spot) -> Option<(Vec<char>, bool)> {
                 one.push(if maps { '↦' } else { c });
             }
             (Some('←'), '-') | (Some('⇐'), '=') => {}
+            // TeX draws "is isomorphic to" as one sign over the other.
+            (Some('∼'), '=') => {
+                let k = before.expect("a sign");
+                one[k] = '≅';
+            }
             // Three dots in the middle of the line are "and so on", as three on it are.
             (Some('·'), '·') if one[..before.expect("a sign")].iter().rfind(|c| **c != ' ') == Some(&'·') => {
                 let k = one[..before.expect("a sign")].iter().rposition(|c| *c == '·').expect("the first of three");
@@ -523,6 +528,7 @@ mod tests {
         assert!(settle(&s, "x \\mapsto 2x", "x\\longmapsto 2x").is_ok());
         assert_eq!(settle(&s, "x \\to 2x", "x\\to 2x"), Err(Left::NotAsStored));
         assert!(settle(&spot(&[" A", " -", "-", "→", " B"]), "A \\longrightarrow B", "A\\rightarrow B").is_ok());
+        assert!(settle(&spot(&[" G", " ∼", " =", " H"]), "G \\cong H", "G\\cong H").is_ok());
         assert!(settle(&spot(&[" a", " +", " ·", "·", "·", " +", " b"]), "a+\\cdots+b", "a + \\cdots + b").is_ok());
         assert!(settle(&spot(&[" x", " t", " ↦→", " y"]), "x \\xmapsto{t} y", "x\\xmapsto{t}y").is_ok());
     }

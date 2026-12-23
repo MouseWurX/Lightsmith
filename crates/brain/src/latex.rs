@@ -440,6 +440,9 @@ fn tidy(v: Vec<Node>) -> Vec<Node> {
                 let mut rows: Vec<Vec<Vec<Node>>> = rows.into_iter().map(|r| r.into_iter().map(tidy).collect()).collect();
                 // Steps lined up at their equals signs: the columns are looks, not a matrix's.
                 let bracket = matches!(out.last(), Some(Sign('(' | '[' | '|' | '‖')));
+                while !bracket && rows.iter().all(|r| r.len() > 1 && r[0].is_empty()) {
+                    rows.iter_mut().for_each(|r| drop(r.remove(0)));
+                }
                 let lined = |r: &Vec<Vec<Node>>| r.len() < 2 || matches!(r[1].first(), Some(Sign('=' | '≠' | '<' | '>' | '≤' | '≥' | '≈' | '≡' | '≅' | '∼' | '→' | '⇒' | '⇔' | '⊂' | '⊆' | '∈')));
                 if !bracket && rows.iter().any(|r| r.len() > 1) && rows.iter().all(lined) {
                     rows = rows.into_iter().map(|r| vec![r.into_iter().flatten().collect()]).collect();
@@ -595,6 +598,7 @@ mod tests {
         assert!(!eq("x^2", "x2") && !eq("x_2", "x^2") && !eq("\\bar{x}", "x") && !eq("\\frac{a}{b}c", "\\frac{ac}{b}"));
         assert!(!eq("\\begin{matrix}1&&2\\end{matrix}", "\\begin{matrix}1&2\\end{matrix}"));
         assert!(!eq("\\|x\\|", "|x|"));
+        assert!(eq("\\begin{aligned} && = b \\\\ && + c \\end{aligned}", "\\begin{array}{l} = b \\\\ + c \\end{array}"));
         assert!(eq("\\begin{array}{rcl} a &=& b \\\\ &=& c \\end{array}", "\\begin{aligned} a &= b \\\\ &= c \\end{aligned}"));
     }
 

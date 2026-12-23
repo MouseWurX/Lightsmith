@@ -32,7 +32,33 @@ models are downloaded. `library_get::READER` is 4, so packs built before show as
 
 ## How it was checked
 
-RESULTS_HERE
+Nine maths books (Axler, Beezer, Brin, Hefferon, Roy, Judson, Stitz and Zeager, Sen and Powers, OpenStax Intermediate
+Algebra 2e), none of the pages the check was designed on. 22 equations with something stored behind them were picked at
+random from each, 198 in all. Every kept one was compared with its picture by one reader (Claude), in one pass, and its
+place in the text was looked at.
+
+| | Equations |
+|---|---|
+| Kept, and right | 103 (9 of them only an equation's number, such as (3.111)) |
+| Kept, and wrong | 0 |
+| Dropped, though a model had read it right | about 38 |
+| Dropped, no model had it right | about 30 |
+| Refused before any model read it | 27 |
+
+- The first version kept a wrong one: the line of an inference rule, read as a bar over a letter. The rule that now
+  refuses it was added after seeing it, and refused two more of the same kind. So "0 wrong" is on a set that was
+  partly used to improve the check, and 103 is too few to promise none in a whole book.
+- Smaller changes made on this set only let through other spellings: arrows, dots and "isomorphic to" drawn in pieces, and
+  steps lined up in columns.
+- Over the nine books the reader marks 17,759 equations. 10,061 have something stored to check against. At the rates
+  above about 5,000 of them, 28% of all marks, would be read (9% in Intermediate Algebra 2e, 58% in Beezer).
+- Speed on 4 processor cores with no graphics card: middle time 5 s an equation for GLM-OCR and 10 s for PaddleOCR-VL,
+  so a book with 1,000 usable equations takes hours.
+- With no models downloaded, four of the nine books read exactly as before and five changed only through the two
+  `doc_text.rs` fixes.
+- The app's own path was run on three pages of Hefferon with `examples/read_equations.rs`: it started each model in turn,
+  read 1 of 12 marks and stopped them. Most of the others were row operations with letters the PDF reader had lost, which
+  is how that fault was found.
 
 ## Where it stands, and the next step
 
