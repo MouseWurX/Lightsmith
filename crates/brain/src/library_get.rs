@@ -5,8 +5,8 @@
 // Readers (each hands pieces of about a paragraph or two, with the heading they sit under):
 //
 // - plain text, Markdown and reStructuredText (manuals, tldr pages, project docs, .txt books);
-// - HTML and XHTML, and OpenStax's CNXML (tags dropped, headings kept);
-// - EPUB books (their XHTML pages, read straight from the zip) and PDF books (pdf-extract);
+// - HTML and XHTML, and OpenStax's CNXML (page_html.rs: headings, equations, code and tables kept);
+// - EPUB books (their XHTML pages, read straight from the zip) and PDF books (pdf_layout.rs);
 // - Kiwix ZIM files (Wikipedia's topic sets): every HTML article, references and link lists left out;
 // - CODATA's constants table (NIST, one piece per constant) and PubChem's periodic table (one piece per element);
 // - benchmark sets (CSV, JSON lines or JSON): one piece per question with its answer, for the benchmark pack the owner
@@ -23,8 +23,6 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-/// Longest piece (characters); longer paragraphs are cut at a sentence end where one is near.
-pub const PIECE: usize = 1100;
 /// Largest single file a folder pack reads (a bigger PDF or text is skipped and named).
 const MAX_BOOK: u64 = 512 * 1024 * 1024;
 
@@ -36,166 +34,13 @@ pub fn sources() -> &'static Value {
 
 // ---------------------------------------------------------------- pieces
 
-/// Text cut into pieces under headings: (heading, text), each text at most PIECE characters, empty ones dropped.
-/// A line that starts with '#' (Markdown) or is underlined with = - ~ ^ * (reStructuredText, GNU manuals) starts a new
-/// heading; paragraphs are joined until the next would make the piece too long.
-pub fn pieces(text: &str) -> Vec<(String, String)> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut out = Vec::new();
-    let mut heading = String::new();
-    let mut cur = String::new();
-    let mut para = String::new();
-    let flush_para = |para: &mut String, cur: &mut String, out: &mut Vec<(String, String)>, heading: &str| {
-        let p = para.split_whitespace().collect::<Vec<_>>().join(" ");
-        para.clear();
-        if p.is_empty() {
-            return;
-        }
-        if cur.chars().count() + p.chars().count() + 1 > PIECE && !cur.is_empty() {
-            out.push((heading.to_string(), std::mem::take(cur)));
-        }
-        let mut rest = p;
-        while rest.chars().count() > PIECE {
-            let cut = cut_at(&rest, PIECE);
-            let (a, b) = rest.split_at(cut);
-            out.push((heading.to_string(), a.trim().to_string()));
-            rest = b.trim().to_string();
-        }
-        if !cur.is_empty() {
-            cur.push(' ');
-        }
-        cur.push_str(&rest);
-    };
-    let mut i = 0;
-    while i < lines.len() {
-        let l = lines[i].trim_end();
-        let next = lines.get(i + 1).map(|x| x.trim()).unwrap_or("");
-        let underline = !l.trim().is_empty() && next.len() >= 3 && next.len() + 2 >= l.trim().len() && next.chars().all(|c| "=-~^*".contains(c)) && next.chars().collect::<std::collections::HashSet<_>>().len() == 1;
-        let md = l.trim_start().starts_with('#') && l.trim_start().trim_start_matches('#').starts_with(' ');
-        if underline || md {
-            flush_para(&mut para, &mut cur, &mut out, &heading);
-            if !cur.is_empty() {
-                out.push((heading.clone(), std::mem::take(&mut cur)));
-            }
-            heading = l.trim().trim_start_matches('#').trim().to_string();
-            i += if underline { 2 } else { 1 };
-            continue;
-        }
-        if l.trim().is_empty() {
-            flush_para(&mut para, &mut cur, &mut out, &heading);
-        } else if !(l.trim().len() >= 3 && l.trim().chars().all(|c| "=-~^*".contains(c))) {
-            para.push_str(l.trim());
-            para.push(' ');
-        }
-        i += 1;
-    }
-    flush_para(&mut para, &mut cur, &mut out, &heading);
-    if !cur.is_empty() {
-        out.push((heading, cur));
-    }
-    out.into_iter().filter(|(_, t)| t.chars().any(char::is_alphanumeric)).collect()
-}
+pub use crate::page_html::{entities, html_text};
+pub use crate::page_pieces::{pieces, PIECE};
+pub use crate::pdf_layout::pdf_text;
 
-/// A byte index at most `n` characters in, at the last sentence end in the second half if there is one, else a space.
-fn cut_at(s: &str, n: usize) -> usize {
-    let end = s.char_indices().nth(n).map(|(i, _)| i).unwrap_or(s.len());
-    let head = &s[..end];
-    let half = s.char_indices().nth(n / 2).map(|(i, _)| i).unwrap_or(0);
-    if let Some(p) = head.rfind(". ").filter(|&p| p > half) {
-        return p + 1;
-    }
-    head.rfind(' ').filter(|&p| p > 0).unwrap_or(end)
-}
-
-/// HTML, XHTML or CNXML as plain text: scripts, styles, math annotations and tables of references dropped; headings
-/// (h1 to h4, CNXML's title) on lines of their own marked with '#', other block ends as blank lines; entities decoded.
-pub fn html_text(html: &str) -> String {
-    let mut out = String::with_capacity(html.len() / 2);
-    let lower = html.to_ascii_lowercase();
-    let b = html.as_bytes();
-    let mut i = 0;
-    let mut skip_until: Option<&'static str> = None;
-    while i < b.len() {
-        if let Some(end) = skip_until {
-            match lower[i..].find(end) {
-                Some(p) => {
-                    i += p + end.len();
-                    skip_until = None;
-                    continue;
-                }
-                None => break,
-            }
-        }
-        if b[i] == b'<' {
-            let Some(close) = html[i..].find('>') else { break };
-            let tag = &lower[i + 1..i + close];
-            let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ':').collect();
-            let closing = tag.starts_with('/');
-            i += close + 1;
-            match name.as_str() {
-                "script" | "style" | "annotation" | "m:annotation" | "noscript" if !closing => {
-                    skip_until = Some(match name.as_str() { "script" => "</script>", "style" => "</style>", "noscript" => "</noscript>", "m:annotation" => "</m:annotation>", _ => "</annotation>" });
-                }
-                "h1" | "h2" | "h3" | "h4" | "title" => out.push_str(if closing { "\n\n" } else { "\n\n# " }),
-                "p" | "div" | "section" | "li" | "br" | "tr" | "para" | "note" | "example" | "exercise" | "list" | "item" | "table" | "figure" | "blockquote" | "pre" | "dd" | "dt" => out.push_str("\n\n"),
-                "td" | "th" => out.push(' '),
-                _ => {}
-            }
-            continue;
-        }
-        let next = html[i..].find('<').map(|p| i + p).unwrap_or(b.len());
-        out.push_str(&entities(&html[i..next]));
-        i = next;
-    }
-    // "# " followed straight by a blank line (an empty heading) is dropped.
-    out.replace("# \n", "\n")
-}
-
-/// The common named entities and every numeric one.
-pub fn entities(s: &str) -> String {
-    if !s.contains('&') {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(p) = rest.find('&') {
-        out.push_str(&rest[..p]);
-        rest = &rest[p..];
-        // ';' within the next 12 bytes, found on bytes so the window never cuts a multi-byte character.
-        let Some(semi) = rest.as_bytes().iter().take(12).position(|&c| c == b';') else {
-            out.push('&');
-            rest = &rest[1..];
-            continue;
-        };
-        let name = &rest[1..semi];
-        let ch = match name {
-            "amp" => Some('&'),
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "quot" => Some('"'),
-            "apos" => Some('\''),
-            "nbsp" => Some(' '),
-            "minus" => Some('-'),
-            "times" => Some('x'),
-            "deg" => Some('°'),
-            _ if name.starts_with("#x") || name.starts_with("#X") => u32::from_str_radix(&name[2..], 16).ok().and_then(char::from_u32),
-            _ if name.starts_with('#') => name[1..].parse::<u32>().ok().and_then(char::from_u32),
-            _ => None,
-        };
-        match ch {
-            Some(c) => {
-                out.push(c);
-                rest = &rest[semi + 1..];
-            }
-            None => {
-                out.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
+/// The version of these readers. A pack built by an older one can hold broken equations and is shown as due a rebuild
+/// (`library::stale`). Raise it when a change here makes packs built before it wrong.
+pub const READER: u64 = 2;
 
 /// Builds the pieces of one document into facts: "<title>" or "<title>: <heading>", ids "<base>-<n>".
 pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &str, text: &str, add: &mut dyn FnMut(Fact)) -> usize {
@@ -208,15 +53,34 @@ pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &st
     n
 }
 
-/// Wikipedia articles end in lists of links and sources; those parts are left out.
+/// An article without its closing lists of notes, sources and links. Such a heading counts only where no other part
+/// of the article follows it, so "Notes" in an article on music and "Sources of radiation" stay.
 fn article_body(text: &str) -> &str {
-    let mut end = text.len();
-    for h in ["\n# References", "\n# See also", "\n# External links", "\n# Notes", "\n# Further reading", "\n# Bibliography", "\n# Sources"] {
-        if let Some(p) = text.find(h) {
-            end = end.min(p);
+    const END: &[&str] = &["references", "see also", "external links", "notes", "further reading", "bibliography", "sources", "notes and references", "citations", "footnotes", "general references", "works cited"];
+    let mut cut = text.len();
+    let mut at = 0;
+    let mut code = false;
+    // The level of the closing list being read, if one is.
+    let mut list: Option<usize> = None;
+    for l in text.split_inclusive('\n') {
+        if l.starts_with("```") {
+            code = !code;
         }
+        let level = l.chars().take_while(|c| *c == '#').count();
+        if !code && level > 0 && l[level..].starts_with(' ') {
+            if END.contains(&l[level..].trim().to_lowercase().as_str()) {
+                if list.is_none() {
+                    cut = at;
+                    list = Some(level);
+                }
+            } else if list.is_some_and(|n| level <= n) {
+                list = None;
+                cut = text.len();
+            }
+        }
+        at += l.len();
     }
-    &text[..end]
+    &text[..cut]
 }
 
 // ---------------------------------------------------------------- ZIM (Kiwix)
@@ -432,6 +296,9 @@ pub fn elements(text: &str, source: &str, add: &mut dyn FnMut(Fact)) -> usize {
 
 // ---------------------------------------------------------------- benchmark sets
 
+/// Longest question kept whole (characters).
+const MAX_QUESTION: usize = 6000;
+
 const Q_KEYS: &[&str] = &["question", "Question", "problem", "Problem", "prompt", "input", "query"];
 const A_KEYS: &[&str] = &["answer", "Answer", "Correct Answer", "final_answer", "solution", "target", "output", "label"];
 
@@ -448,10 +315,12 @@ pub fn question_fact(set: &str, n: usize, row: &serde_json::Map<String, Value>, 
     text.push_str(&format!("\nAnswer: {a}"));
     let id = ["id", "ID", "Record ID", "unique_id", "problem_id"].iter().map(|k| s(k)).find(|v| !v.is_empty()).unwrap_or_else(|| n.to_string());
     let topic = ["Subdomain", "subject", "category", "type", "High-level domain"].iter().map(|k| s(k)).find(|v| !v.is_empty()).unwrap_or_default();
-    if text.chars().count() > 1200 {
-        // Long questions keep their start and the answer, which the lookup must not lose.
-        let tail = format!(" ... Answer: {a}");
-        text = format!("{}{}", text.chars().take(1200usize.saturating_sub(tail.chars().count())).collect::<String>(), tail);
+    if text.chars().count() > MAX_QUESTION {
+        // A very long question keeps its start, cut between sentences and never inside an equation, and its answer.
+        let tail = format!("\n... (the question is longer)\nAnswer: {a}");
+        let room = MAX_QUESTION.saturating_sub(tail.chars().count()).max(400);
+        let cut = crate::page_pieces::cut_at(&text, room);
+        text = format!("{}{tail}", text[..cut].trim_end());
     }
     Some(Fact { plugin: String::new(), id: format!("{set}-{id}"), topic: format!("benchmark {set}{}", if topic.is_empty() { String::new() } else { format!(", {topic}") }), title: format!("{set} question {id}"), text, patch: String::new(), source: source.into(), date: String::new(), licence: licence.into() })
 }
@@ -509,12 +378,8 @@ pub fn folder_files(dir: &Path) -> (Vec<PathBuf>, Vec<String>) {
     (out, skipped)
 }
 
-/// The text of one book or document (EPUB pages in their zip order, PDF through pdf-extract, HTML without tags).
-/// The text of a PDF's bytes. pdf-extract can panic on a damaged file; one bad book must not stop the pack.
-pub fn pdf_text(bytes: &[u8]) -> Result<String, String> {
-    std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(bytes)).map_err(|_| "the PDF could not be read".to_string())?.map_err(|e| format!("the PDF could not be read ({e})"))
-}
-
+/// The text of one book or document (EPUB pages in their zip order, PDF through pdf_layout, HTML through page_html,
+/// reStructuredText with its equations and code marked).
 pub fn book_text(file: &Path) -> Result<String, String> {
     let ext = file.extension().map(|x| x.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     match ext.as_str() {
@@ -531,6 +396,7 @@ pub fn book_text(file: &Path) -> Result<String, String> {
             Ok(out)
         }
         "html" | "htm" | "xhtml" => Ok(html_text(&String::from_utf8_lossy(&std::fs::read(file).map_err(|e| e.to_string())?))),
+        "rst" => Ok(crate::page_pieces::rst_text(&String::from_utf8_lossy(&std::fs::read(file).map_err(|e| e.to_string())?))),
         _ => Ok(String::from_utf8_lossy(&std::fs::read(file).map_err(|e| e.to_string())?).into_owned()),
     }
 }
@@ -698,6 +564,8 @@ pub fn read_item(kind: &str, file: &Path, item: &Value, licence: &str, add: &mut
                     match pdf_text(&bytes) { Ok(t) => t, Err(_) => continue }
                 } else if markup {
                     html_text(&String::from_utf8_lossy(&bytes))
+                } else if e.name.ends_with(".rst") {
+                    crate::page_pieces::rst_text(&String::from_utf8_lossy(&bytes))
                 } else {
                     String::from_utf8_lossy(&bytes).into_owned()
                 };
@@ -920,7 +788,12 @@ mod tests {
     #[test]
     fn wikipedia_reference_lists_are_left_out() {
         let t = "# Entropy\n\nEntropy is a measure.\n\n# References\n\n1. A book.";
-        assert_eq!(article_body(t), "# Entropy\n\nEntropy is a measure.\n");
+        assert_eq!(article_body(t), "# Entropy\n\nEntropy is a measure.\n\n");
+        // A part of the article that only sounds like a closing list stays, with everything after it.
+        for t in ["# Music\n\n## Notes\n\nA note is a pitch.\n\n## Scales\n\nMany.", "# Radiation\n\n## Sources of radiation\n\nCosmic rays."] {
+            assert_eq!(article_body(t), t);
+        }
+        assert_eq!(article_body("# A\n\n## See also\n\nB\n\n### Books\n\nC\n\n## References\n\nD"), "# A\n\n");
     }
 
     #[test]
@@ -1074,7 +947,7 @@ mod tests {
             let s = format!("{}&{}", "x".repeat(n), "é日".repeat(8));
             assert_eq!(entities(&s), s);
         }
-        assert_eq!(html_text("<p>caf&eacute; &amp; 日本&#26085;</p>").trim(), "caf&eacute; & 日本日");
+        assert_eq!(html_text("<p>caf&eacute; &amp; 日本&#26085;</p>").trim(), "café & 日本日");
     }
 
     #[test]

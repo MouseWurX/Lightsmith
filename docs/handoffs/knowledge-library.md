@@ -42,7 +42,7 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
 ## What part 2 built
 
 - `crates/brain/src/library_get.rs`: readers for text, Markdown, reStructuredText, HTML/XHTML, OpenStax CNXML, EPUB, PDF
-  (pdf-extract), Kiwix ZIM (zstd via ruzstd, xz via lzma-rs), CODATA's table, PubChem's periodic table, and benchmark
+  (own reader since 23 Dec, see [lightwell-reader.md](lightwell-reader.md)), Kiwix ZIM (zstd via ruzstd, xz via lzma-rs), CODATA's table, PubChem's periodic table, and benchmark
   rows (GPQA CSV with wrong choices, JSON lines, JSON arrays, Hugging Face dataset-viewer JSON). Pieces of about
   1,100 characters under their headings; Wikipedia's reference and link sections left out.
 - `crates/brain/data/knowledge-sources.json`: one pack per subject (the owner's ask, Dec 7: "break it into sections", not all of

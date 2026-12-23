@@ -1,0 +1,19 @@
+# What fetch.py downloads: folder | file name | address. One line, one request, 20 seconds apart.
+# UniProt Swiss-Prot (CC BY 4.0): hand-reviewed proteins of people and the common lab species.
+uniprot | uniprot_human.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:9606
+uniprot | uniprot_mouse.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:10090
+uniprot | uniprot_rat.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:10116
+uniprot | uniprot_yeast.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:559292
+uniprot | uniprot_ecoli.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:83333
+uniprot | uniprot_fly.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:7227
+uniprot | uniprot_worm.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:6239
+uniprot | uniprot_zebrafish.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:7955
+uniprot | uniprot_arabidopsis.txt.gz | https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=txt&query=reviewed:true+AND+organism_id:3702
+# MeSH (U.S. National Library of Medicine, public domain). The 2027 file was listed on 23 Dec 2026 but not served yet.
+mesh | desc2026.xml.gz | https://nlmpubs.nlm.nih.gov/projects/mesh/2026/xmlmesh/desc2026.gz
+# ChEBI (CC BY 4.0): the importer keeps only the entries checked by hand (3 stars).
+chebi | chebi.obo.gz | https://ftp.ebi.ac.uk/pub/databases/chebi/ontology/chebi.obo.gz
+# USDA FoodData Central (CC0), without branded foods.
+usda | FoodData_Central_foundation_food_csv_2026-10-29.zip | https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_csv_2026-10-29.zip
+usda | FoodData_Central_sr_legacy_food_csv_2018-04.zip | https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+usda | FoodData_Central_survey_food_csv_2024-10-31.zip | https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_csv_2024-10-31.zip
