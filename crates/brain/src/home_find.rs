@@ -501,7 +501,9 @@ mod tests {
             &["/bobs/models/bob", "/big/models"],
         );
         let roots = with(&f, |d| bob_model_roots(&m, d));
-        assert_eq!(roots, vec!["/bobs/models".to_string(), "/bobs/models/bob".into(), "/big/models".into()]);
+        // Joined here as on the computer it runs on (a backslash on Windows).
+        let own = Path::new("/bobs").join("models").to_string_lossy().into_owned();
+        assert_eq!(roots, vec![own, "/bobs/models/bob".into(), "/big/models".into()]);
         assert_eq!(starting_config(&roots)["modelSearchRoots"][2], "/big/models");
         // No Bob on this computer: nothing to add.
         assert!(with(&Fake::new(&[], &[]), |d| bob_model_roots(&m, d)).is_empty());
