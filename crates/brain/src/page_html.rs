@@ -244,6 +244,12 @@ fn math_of(t: &[Token]) -> (String, bool) {
             }
         }
     }
+    // Wikipedia's own pages carry the LaTeX as it was typed beside the MathML.
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(attr(attrs, "data-mw")) {
+        if let Some(s) = v["body"]["extsrc"].as_str().filter(|s| !s.trim().is_empty()) {
+            return (tidy_tex(s), display);
+        }
+    }
     let alt = attr(attrs, "alttext");
     if !alt.trim().is_empty() && (alt.contains('\\') || alt.contains('^') || alt.contains('_') || alt.chars().count() < 4) {
         return (tidy_tex(alt), display);
@@ -256,6 +262,8 @@ struct Table {
     /// Cells a row above still fills (rowspan): (column, rows left, text).
     down: Vec<(usize, usize, String)>,
     caption: String,
+    /// arXiv's pages set numbered equations as a table: an equation's parts, then its number.
+    equation: bool,
 }
 
 struct Reader {
@@ -331,9 +339,34 @@ impl Reader {
         if !t.caption.trim().is_empty() {
             self.push(&format!("{}\n\n", one_line(&t.caption)));
         }
+        if t.equation {
+            let mut lines = Vec::new();
+            let mut words = Vec::new();
+            for row in &t.rows {
+                let mut line = Vec::new();
+                for c in row.iter().map(|c| one_line(c)).filter(|c| !c.is_empty()) {
+                    // A cell is one equation, or its number and words around it.
+                    match c.strip_prefix('$').and_then(|c| c.strip_suffix('$')).filter(|c| !c.contains('$')) {
+                        Some(m) => line.push(m.to_string()),
+                        None => words.push(c),
+                    }
+                }
+                if !line.is_empty() {
+                    lines.push(line.join(" "));
+                }
+            }
+            match lines.len() {
+                0 => {}
+                1 => self.push(&format!("$$\n{}\n$$\n", lines[0])),
+                _ => self.push(&format!("$$\n\\begin{{gathered}} {} \\end{{gathered}}\n$$\n", lines.join(" \\\\ "))),
+            }
+            self.push(&words.join(" "));
+            self.gap();
+            return;
+        }
         let wide = t.rows.iter().map(Vec::len).max().unwrap_or(0);
         // A table used to lay a page out (one column, or cells holding whole blocks) is its cells, one after another.
-        let layout = wide < 2 || t.rows.iter().flatten().any(|c| c.contains("```") || c.contains("\n| ") || c.contains("\n# ") || c.chars().count() > 700);
+        let layout = wide < 2 || t.rows.iter().flatten().any(|c| c.contains("```") || c.contains("\n| ") && c.chars().count() > 300 || c.contains("\n# ") || c.chars().count() > 700);
         if layout {
             for c in t.rows.iter().flatten().filter(|c| !c.trim().is_empty()) {
                 self.push(c.trim());
@@ -342,7 +375,11 @@ impl Reader {
             return;
         }
         for (i, r) in t.rows.iter().enumerate() {
-            let mut r: Vec<String> = r.iter().map(|c| one_line(c)).collect();
+            let mut r: Vec<String> = r.iter().map(|c| cell(c)).collect();
+            // One cell across the whole table is a title in it: said once.
+            if i > 0 && r.len() == wide && r.iter().all(|c| *c == r[0]) {
+                r[1..].iter_mut().for_each(String::clear);
+            }
             r.resize(wide, String::new());
             self.push(&format!("| {} |\n", r.join(" | ")));
             if i == 0 {
@@ -361,21 +398,49 @@ fn fill_down(row: &mut Vec<String>, down: &mut [(usize, usize, String)]) {
     }
 }
 
+/// A cell on one line; a table inside it becomes its cells, set apart by ";".
+fn cell(s: &str) -> String {
+    let inner = |l: &str| l.trim().strip_prefix("| ").and_then(|l| l.strip_suffix(" |")).map(|l| l.split(" | ").map(str::trim).filter(|c| !c.is_empty()).collect::<Vec<_>>().join("; "));
+    let lines: Vec<String> = s.lines().filter(|l| !l.trim().starts_with("|---|")).map(|l| inner(l).unwrap_or_else(|| l.to_string())).collect();
+    one_line(&lines.join("\n"))
+}
+
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Whether what a small number hangs on is a chemical symbol or a bracketed group ("H", "SO", "(OH)"): then H2O is
-/// written as chemists type it, which is also what people search for.
+const ELEMENTS: &str = " H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu ";
+
+/// Whether what a small number hangs on is a chemical formula ("H", "CaSO", "Ca(OH)"): then H2O is written as
+/// chemists type it, which is also what people search for. W_1 and f(x)_2 are maths and keep their index. One symbol
+/// alone counts only for the elements that come as molecules (H2, O3, S8).
 fn chemical(before: &str) -> bool {
-    let word: String = before.chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == ')').collect::<Vec<_>>().into_iter().rev().collect();
-    let c: Vec<char> = word.chars().collect();
-    match c.as_slice() {
-        [.., ')'] => true,
-        [.., a, b] if a.is_ascii_uppercase() && b.is_ascii_lowercase() => true,
-        [.., a] => a.is_ascii_uppercase(),
-        [] => false,
+    let mut c: Vec<char> = before.chars().rev().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '(' | ')')).collect();
+    c.reverse();
+    // "(H2O": a bracket opened before the formula isn't part of it.
+    while c.first() == Some(&'(') && c.iter().filter(|x| **x == '(').count() > c.iter().filter(|x| **x == ')').count() {
+        c.remove(0);
     }
+    let (mut i, mut depth, mut symbols) = (0, 0i32, 0);
+    while i < c.len() {
+        match c[i] {
+            '(' => depth += 1,
+            ')' if depth > 0 && c[i - 1] != '(' => depth -= 1,
+            x if x.is_ascii_digit() => {}
+            x if x.is_ascii_uppercase() => {
+                symbols += 1;
+                match c.get(i + 1).filter(|n| n.is_ascii_lowercase()) {
+                    Some(n) if ELEMENTS.contains(&format!(" {x}{n} ")) => i += 1,
+                    None if ELEMENTS.contains(&format!(" {x} ")) => {}
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        }
+        i += 1;
+    }
+    let word: String = c.iter().filter(|x| !x.is_ascii_digit()).collect();
+    depth == 0 && (symbols > 1 || ["H", "N", "O", "F", "Cl", "Br", "I", "S", "P"].contains(&word.as_str()))
 }
 
 /// A raised or lowered piece of text as it is written: 10^{-34}, x^2, v_0, H2O, 1st.
@@ -384,7 +449,7 @@ pub(crate) fn script(inside: &str, up: bool, before: &str) -> String {
     if t.is_empty() {
         return String::new();
     }
-    if !up && t.chars().all(|c| c.is_ascii_digit()) && chemical(before) {
+    if !up && t != "1" && t.chars().all(|c| c.is_ascii_digit()) && chemical(before) {
         return t;
     }
     if up && ["st", "nd", "rd", "th", "TM", "\u{2122}", "\u{ae}"].contains(&t.as_str()) {
@@ -528,7 +593,7 @@ fn walk(r: &mut Reader, t: &[Token]) {
                     }
                     "table" if !void => {
                         r.gap();
-                        r.tables.push(Table { rows: Vec::new(), down: Vec::new(), caption: String::new() });
+                        r.tables.push(Table { rows: Vec::new(), down: Vec::new(), caption: String::new(), equation: has("ltx_eqn_table") });
                     }
                     "tr" | "row" if !r.tables.is_empty() => r.new_row(),
                     "td" | "th" | "entry" if !r.tables.is_empty() => {
@@ -668,6 +733,24 @@ mod tests {
 
     fn flat(h: &str) -> String {
         html_text(h).split('\n').filter(|l| !l.trim().is_empty()).map(str::trim_end).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn indexes_in_maths_are_not_chemistry() {
+        for (before, chem) in [("H", true), ("CaSO", true), ("Ca(OH)", true), ("(C6H12O", true), ("a gas (CO", true), ("W", false), ("xW", false), ("1)W", false), ("f(x)", false), ("()", false), ("Q", false), ("", false)] {
+            assert_eq!(chemical(before), chem, "{before}");
+        }
+        assert_eq!(script("1", false, "N"), "_1");
+    }
+
+    #[test]
+    fn wikipedia_source_arxiv_equation_tables_and_nested_tables() {
+        let w = html_text(r#"<p><math display="block" data-mw='{"name":"math","body":{"extsrc":"\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}"}}'><mi>x</mi></math></p>"#);
+        assert_eq!(w.trim(), "$$\n\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n$$");
+        let a = html_text(r#"<p>So</p><table class="ltx_equationgroup ltx_eqn_table"><tr><td></td><td><math alttext="\displaystyle a_{1}"><mi>a</mi></math></td><td><math alttext="\displaystyle=b^{2}"><mi>b</mi></math></td><td rowspan="1">(4)</td></tr></table><p>holds.</p>"#);
+        assert_eq!(a.trim(), "So\n\n$$\na_{1} =b^{2}\n$$\n(4)\n\nholds.");
+        let n = html_text("<table><tr><th>Name</th><th>Water</th></tr><tr><td colspan=2>Identifiers</td></tr><tr><td>Parts</td><td><table><tr><td>O</td><td>1</td></tr><tr><td>H</td><td>2</td></tr></table></td></tr></table>");
+        assert_eq!(n.trim(), "| Name | Water |\n|---|---|\n| Identifiers |  |\n| Parts | O; 1 H; 2 |");
     }
 
     #[test]

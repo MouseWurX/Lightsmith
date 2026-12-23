@@ -29,7 +29,8 @@ Library page (`crates/ui/src/panels.rs`).
 8. **Old progress brought back old facts** after a pack was built again: each line now carries a mark of its text.
 9. **Code comments became headings, and an article was cut at "Notes" or "Sources of ..."**: only closing lists go.
 10. **Lookup**: plurals match, a fact in two packs takes one line with both sources, two packs that disagree are flagged,
-    a list in one passage is not a disagreement, m⁻³ is not damage, facts from a benchmark pack say so and switch off
+    "what is X" leads with its definition, a list in one passage is not a
+    disagreement, m⁻³ is not damage, facts from a benchmark pack say so and switch off
     with it.
 
 ## Packs made before this need building again
@@ -39,11 +40,15 @@ facts read from them. Get the pack, or add its folder, again, then pull its fact
 
 ## Where it stands
 
-- Tests with fakes for every item. Real material read: two SciPy pages and three SciPy and SymPy manuals (239 LaTeX
-  equations, every one whole in some piece), three real papers as PDF, 240 damaged copies of PDFs without a crash.
-- Not yet checked in the app. Not tried on real Wikipedia, arXiv, MIT or OpenStax pages (the build machine can't reach
-  them). No brain has read passages with the new rules yet, so how many good facts the stricter check leaves out is
-  unproven in our lab, as we have yet to test: look at rejects.jsonl after the first run.
+- Tests with fakes for every item. Real pages read on 23 Dec 2026: three Wikipedia articles (347 of 348 equations matched
+  their source in some piece; the other differs only in a style command), an arXiv paper as HTML (693 of 693), two SciPy
+  pages and three SciPy and SymPy manuals, a Python manual page and an MIT course page. PDFs: "Attention Is All You
+  Need" and three other papers, locked copies, and 240 damaged copies without a crash.
+- Not yet checked in the app. Not tried on a real Kiwix ZIM or OpenStax book. No brain has read passages with the new
+  rules yet, so how many good facts the stricter check leaves out is unproven in our lab, as we have yet to test: look
+  at rejects.jsonl after the first run.
+- Meets draft PR 182 (outside knowledge bases) in `facts_for`, `search` and `build_from`. Whichever lands second merges the
+  other: the `reader` line goes in its `build_keeping`, and `both_numbers` wraps its filtered query.
 
 ## Next step
 

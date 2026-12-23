@@ -80,13 +80,15 @@ fn lines(page: &Drawn) -> Vec<Line> {
             let d = dy(l);
             let near = r.x > end - 1.2 * l.size && r.x < end + 40.0 * l.size;
             let beside = r.x > end - 1.2 * l.size && r.x < end + 0.9 * l.size;
-            if d.abs() < 0.12 * l.size.max(r.size) && near {
+            // An index can sit as little as a tenth of the letters' size below the line; small capitals sit on it.
+            let index = beside && r.size < 0.87 * l.size && d.abs() > 0.04 * l.size;
+            if !index && d.abs() < 0.12 * l.size.max(r.size) && near {
                 same = true;
                 // Bigger letters on the line: they set its size, unless this is one large initial.
                 if r.size > l.size * 1.15 && l.items.iter().all(|i| i.level == 0) && l.items.len() < 3 {
                     l.size = r.size;
                 }
-            } else if d.abs() < 0.12 * l.size.max(r.size) {
+            } else if !index && d.abs() < 0.12 * l.size.max(r.size) {
                 same = false;
             } else if beside && r.size < 0.87 * l.size && d.abs() < 0.75 * l.size {
                 same = true;
@@ -476,6 +478,8 @@ mod tests {
     fn powers_and_indexes_come_back() {
         let t = read(vec![run(0.0, 100.0, 10.0, "h is 6.626 × 10"), run(75.0, 103.6, 7.0, "\u{2212}34"), run(88.0, 100.0, 10.0, "J s and x"), run(132.0, 98.5, 7.0, "0"), run(140.0, 100.0, 10.0, "too.")], vec![]);
         assert_eq!(t, "h is 6.626 × 10^{-34} J s and x_0 too.");
+        let t = read(vec![run(0.0, 100.0, 9.0, "variance d"), run(45.0, 99.0, 6.0, "k"), run(48.0, 100.0, 9.0, ", and xW"), run(84.0, 99.0, 6.0, "1"), run(87.0, 100.0, 9.0, "+ b")], vec![]);
+        assert_eq!(t, "variance d_k, and xW_1+ b");
         let t = read(vec![run(0.0, 100.0, 10.0, "This was shown before."), run(110.0, 103.6, 7.0, "3"), run(118.0, 100.0, 10.0, "Then")], vec![]);
         assert_eq!(t, "This was shown before. Then");
     }

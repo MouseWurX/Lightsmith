@@ -593,11 +593,24 @@ pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, foun
     let mut seen: HashSet<i64> = HashSet::new();
     let mut exact: Vec<(Row, f32)> = Vec::new();
     let mut rest: Vec<(Row, f32)> = Vec::new();
-    for mut r in rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)) {
+    let named: Vec<Row> = rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)).collect();
+    let name_words: HashMap<String, HashSet<String>> = named.iter().map(|r| (r.thing_key.clone(), word_set(&r.thing))).collect();
+    // What the question asks beyond a thing's name: "what is X" asks nothing more. For values, a longer name that
+    // holds this one counts as the name too, so "myocardial infarction" doesn't match every value with "myocardial".
+    let beyond: HashMap<String, (HashSet<String>, HashSet<String>)> = name_words
+        .iter()
+        .map(|(k, own)| {
+            let longer: HashSet<&String> = name_words.values().filter(|w| own.is_subset(w)).flatten().collect();
+            (k.clone(), (q.difference(own).cloned().collect(), q.iter().filter(|w| !longer.contains(w)).cloned().collect()))
+        })
+        .collect();
+    for mut r in named {
         if seen.insert(r.id) {
             r.via = "exact".into();
             // Longer names are surer hits; a property the question names counts most.
-            let m = 4.0 * overlap(&r.property, &q) as f32 + overlap(&r.value, &q) as f32;
+            let (for_property, for_value) = &beyond[&r.thing_key];
+            let says_what = for_value.is_empty() && ["definition", "description", "function"].iter().any(|p| r.prop_key.starts_with(p));
+            let m = 4.0 * overlap(&r.property, for_property) as f32 + overlap(&r.value, for_value) as f32 + if says_what { 4.0 } else { 0.0 };
             let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
             if m > 0.0 {
                 exact.push((r, s));
@@ -980,6 +993,16 @@ mod tests {
         assert_eq!(r.len(), 2);
         assert!(lines(&r).iter().all(|l| l.contains("sources disagree")), "{:?}", lines(&r));
         assert_eq!(lines(&lookup(&c, &all, "forces on bodies", HOPS, MAX_FACTS).unwrap()), ["body: force = F = ma"]);
+    }
+
+    #[test]
+    fn what_a_thing_is_leads_with_its_definition() {
+        let mut v: Vec<Entry> = (0..12).map(|i| e("Myocardial infarction", "broader term", &format!("Myocardial Ischemia {i}"), "", "m")).collect();
+        v.push(e("Myocardial infarction", "definition", "Necrosis of heart muscle after its blood supply is cut off", "", "m"));
+        v.push(e("Infarction", "narrower term", "Myocardial something", "", "m"));
+        let c = db(&[("m-facts", v)]);
+        let r = lookup(&c, &all, "what is myocardial infarction", HOPS, MAX_FACTS).unwrap();
+        assert_eq!(r[0].0.property, "definition", "{:?}", lines(&r));
     }
 
     #[test]
