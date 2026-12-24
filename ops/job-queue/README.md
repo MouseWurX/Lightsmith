@@ -54,7 +54,7 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
   bumped first, then oldest first, and starts each one that fits:
   - GPU job: no other GPU job running, and the old lock file (`bob-test-lock.txt` beside the queue folder, or `lock_path`) does not exist. It then creates
     that file itself (`queue-runner (job ..., thread ...), step: ..., started ...`) and deletes it when the job ends.
-    Anything outside the queue keeps using the lock file the old way, and the runner waits for it.
+    Anything outside the queue keeps using the lock file the old way, and the runner waits for it. A lock the runner wrote itself is freed on any pass where none of its GPU jobs runs, so it can't go stale.
   - RAM: `ram_gb` fits in free RAM, and all running jobs' `ram_gb` together fit in total RAM, keeping 3 GB free (the floor). RAM means Available RAM, the Task Manager figure.
   - Disk: `disk_gb` plus what running jobs on the same drive asked for fits, keeping 10 GB free.
   - CPU jobs run beside a GPU job when they fit.

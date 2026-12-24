@@ -18,7 +18,9 @@ every job polls on its own, so jobs got killed or stalled.
   race) and deletes it after. Anything outside the queue keeps using the lock file as before.
 - Each job runs in a Windows job object (kill on close): its whole process tree dies when it ends, is stopped at
   `max_minutes`, is cancelled (`cancel\<id>`), or when the runner dies. Jobs left in `running\` by a dead runner are
-  marked failed at the next start, and a stale runner-held lock is freed.
+  marked failed at the next start, and a stale runner-held lock is freed. Since Dec 23 (Models, handoffs 123: a
+  runner-written lock outlived its job and held the queue for hours) the runner also frees its own lock on every pass
+  in which none of its GPU jobs is running. A lock written by anything else is never touched.
 - Status: `status.txt` (phone) and `status.json` (scripts): running, next with why each waits, done with timings.
 - Bump (`bump\<id>`) moves a waiting job to the front. Optional `est_minutes` shows in the status file. Optional
   `heartbeat_minutes`: the job touches the file in `NPC_QUEUE_HEARTBEAT`, or the runner stops it and frees the lock.
