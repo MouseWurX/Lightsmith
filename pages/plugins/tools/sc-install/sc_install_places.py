@@ -1,6 +1,6 @@
 """Where the places are: a read-only look at the object containers in the local Star Citizen install, for TACCO GPS.
 
-Output (next to this file): places.json
+Output (next to this file): places.json.gz
   socpaks   every object container pack under Data/ObjectContainers/PU (path, size)
   systems   for each pack under .../PU/system/: its files, and every element in its main XML that carries a
             position (tag, name, label, class, pos, rot, and any attribute naming a radius or rotation)
@@ -25,7 +25,9 @@ import sc_install_rows as rows  # noqa: E402
 
 HERE = Path(__file__).parent
 KEEP = re.compile(r"radius|rotation|rotspeed|orbit|daylength|^pos$|^rot$|^name$|^label$|^class$|^entityclass$|guid", re.I)
-MAX_ELEMENTS = 4000  # per pack
+# Building pieces placed by the base builder (cover, walls, turrets): thousands per planet and no names. Skipped, and
+# counted, so the named places (outposts, stations, sites) all fit.
+PIECE = re.compile(r"/starchitect/tile/", re.I)
 
 
 def xml_root(data):
@@ -41,15 +43,17 @@ def xml_root(data):
 
 
 def positioned(root):
-    out = []
+    """Every element with a position, less builder pieces; and how many pieces were skipped."""
+    out, pieces = [], 0
     for el in root.iter():
         a = el.attrib
         if "pos" not in {k.lower() for k in a}:
             continue
+        if PIECE.search(a.get("name", "")):
+            pieces += 1
+            continue
         out.append({"tag": el.tag, **{k: v for k, v in a.items() if KEEP.search(k)}})
-        if len(out) >= MAX_ELEMENTS:
-            break
-    return out
+    return out, pieces
 
 
 def main():
@@ -63,8 +67,8 @@ def main():
     systems, problems = [], []
     for name, size in packs:
         low = name.lower()
-        # The system and planet level packs: .../pu/system/<system>/<...>.socpak, at most three folders deep.
-        if "/pu/system/" not in low or low.count("/") > 7:
+        # Every pack under .../pu/: systems and planets, and the outposts, stations and sites placed on them.
+        if PIECE.search(low):
             continue
         try:
             raw = rows.read_member(p4k, name)
@@ -72,13 +76,15 @@ def main():
             files = [(i.filename, i.file_size) for i in z.infolist()]
             main_xml = [f for f, _ in files if f.lower().endswith(".xml") and "/" not in f.strip("/")] or \
                        [f for f, _ in files if f.lower().endswith(".xml")]
-            els = positioned(xml_root(z.read(main_xml[0]))) if main_xml else []
-            systems.append({"pack": name, "size": size, "files": files[:60], "main": main_xml[:1], "elements": els})
+            els, pieces = positioned(xml_root(z.read(main_xml[0]))) if main_xml else ([], 0)
+            systems.append({"pack": name, "size": size, "files": files[:20], "main": main_xml[:1], "elements": els, "pieces_skipped": pieces})
         except Exception as e:  # noqa: BLE001 - one bad pack shouldn't stop the read
             problems.append(f"{name}: {type(e).__name__}: {e}")
     out = {"version": f'{manifest.get("Version")} ({manifest.get("Branch")}, change {manifest.get("RequestedP4ChangeNum")})',
            "socpaks": packs, "systems": systems, "problems": problems[:200], "run_seconds": round(time.time() - t0, 1)}
-    (HERE / "places.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    import gzip
+    with gzip.open(HERE / "places.json.gz", "wt", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False)
     p4k.close()
     print(json.dumps({"packs": len(packs), "system_packs": len(systems), "elements": sum(len(s["elements"]) for s in systems),
                       "problems": len(problems), "run_seconds": out["run_seconds"]}))
