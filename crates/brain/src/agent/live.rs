@@ -5923,7 +5923,7 @@ impl Live<'_> {
                     // The web had nothing: what was read before stands in, whatever its age. Else what is kept on the
                     // same thing goes under the results.
                     let none = ["No results", "The search pages are blocking"].iter().any(|n| t.starts_with(n));
-                    more = if none { crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) } else { crate::looked_up::beside_web(&lib, &env.cfg, &q, &since, &today, &mut self.kept_for) };
+                    more = if none { crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) } else { crate::looked_up::beside_web(&lib, &env.cfg, &q, &t, &since, &today, &mut self.kept_for) };
                     self.looked.asks.push(q);
                     self.looked.results.push(t.clone());
                 } else if js::truthy(args.get("find")) {

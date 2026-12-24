@@ -2607,7 +2607,7 @@ fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
         let sent = rig.m.log.lock().unwrap().len();
         rig.say("third", "Look up what I need for my talk.");
         let log = rig.m.log.lock().unwrap()[sent..].join("\n");
-        assert_eq!(log.matches("Read before, so the web was not searched").count(), 2, "in the two requests after it: {log}");
+        assert_eq!(log.matches("This was read before, so the web was not searched").count(), 2, "in the two requests after it: {log}");
         assert!(web.asked.lock().unwrap().iter().skip(asked).any(|a| a.to_string().contains("tall%20Eiffel")), "{:?}", web.asked.lock().unwrap());
         // The Looked-up pages list, and Delete.
         let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();

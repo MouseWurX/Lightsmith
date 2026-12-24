@@ -529,19 +529,20 @@ pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::
     });
     let left = || until.saturating_duration_since(std::time::Instant::now());
     let hits = packs.and_then(|rx| rx.recv_timeout(left()).ok()).unwrap_or_default();
-    let (read, ids) = kept.recv_timeout(left()).unwrap_or_default();
-    if hits.is_empty() && ids.is_empty() {
+    let kept = kept.recv_timeout(left()).unwrap_or_default();
+    if hits.is_empty() && kept.ids.is_empty() {
         return None;
     }
     let none = Shelf::default();
-    let mut note = GIVEN_NOTE.to_string();
+    // With nothing but old pages, "use what answers it" would say the opposite of their own heading.
+    let mut note = if hits.is_empty() && kept.old { GIVEN_START } else { GIVEN_NOTE }.to_string();
     if !hits.is_empty() {
         note = format!("{note}\n{}", tool_answer(&none, &none, &hits, ""));
     }
-    if !read.is_empty() {
-        note = format!("{note}\n{read}");
+    if !kept.text.is_empty() {
+        note = format!("{note}\n{}", kept.text);
     }
-    Some((note, hits.len() + ids.len(), ids))
+    Some((note, hits.len() + kept.ids.len(), kept.ids))
 }
 
 /// How the note `given` makes starts, by which examples/lookup_trial.rs finds it.
