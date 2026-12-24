@@ -763,8 +763,10 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         }
         h
     };
+    let mut held: HashMap<String, bool> = HashMap::new();
+    let mut passage = |h: &Hit| !*held.entry(h.pack.clone()).or_insert_with(|| crate::library::holds_facts(lib, &h.pack));
     match facts {
-        Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| !h.pack.ends_with("-facts")).take(n)).collect(),
+        Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| passage(h)).take(n)).collect(),
         // The database can't be read: search alone still answers.
         Err(_) => words.into_iter().take(n).collect(),
     }
@@ -865,6 +867,19 @@ mod tests {
         let c = db(&[("m-facts", vec![e("Study 0", "about", "infarct size and outcome", "", "s")])]);
         let found = [hit("m-facts", "Study 0", "Study 0: about = infarct size and outcome")];
         assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_pack_of_passages_named_facts_is_searched() {
+        let lib = std::env::temp_dir().join(format!("ls-named-facts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        std::fs::create_dir_all(&lib).unwrap();
+        let meta = crate::library::Pack::from_json(&serde_json::json!({ "id": "dog-facts", "name": "Dog facts", "kind": "yours" })).unwrap();
+        let line = serde_json::json!({ "id": "a", "title": "Osk hound", "text": "The Osk hound weighs 31 kg.", "source": "notes" }).to_string();
+        crate::library::build(&lib, &meta, [line].into_iter(), "2026-12-23").unwrap();
+        let found = search(&lib, &serde_json::json!({}), "Osk hound weighs", 5);
+        assert_eq!(found.iter().map(|h| h.fact.title.as_str()).collect::<Vec<_>>(), ["Osk hound"]);
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

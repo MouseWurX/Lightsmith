@@ -1904,6 +1904,12 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, na
                     call["function"]["name"] = json!(n);
                     trimmed = n.to_string();
                 }
+                // One of the app's own tools that can't be used now: naming it again as a suggestion would send the model round.
+                Some(n) if n == trimmed => {
+                    let why = if n == "lookup" { "there is nothing in the library to look up yet".to_string() } else { format!("{n} isn't available here") };
+                    call["bounce"] = json!(format!("(Not run: {why}. Use one of the tools you were given.)"));
+                    continue;
+                }
                 _ => {
                     let shown = if trimmed.is_empty() { "(no name)" } else { trimmed.as_str() };
                     call["bounce"] = json!(format!("(Not run: there's no tool called {shown}.{} Use one of the tools you were given.)", near.map(|n| format!(" Did you mean {n}?")).unwrap_or_default()));
@@ -2137,6 +2143,12 @@ mod tests {
         assert_eq!(calls[2]["bounce"], "(Not run: there's no tool called bake_cake. Use one of the tools you were given.)");
         assert!(calls[3]["bounce"].as_str().unwrap().contains("hit the length limit"));
         assert!(calls[3].get("cut").is_none());
+        // A real tool that can't be used now isn't suggested in its own place.
+        let known: Vec<String> = names.iter().cloned().chain(["lookup".to_string(), "run_code".to_string()]).collect();
+        let mut calls: Vec<Value> = ["lookup", "run_code"].iter().map(|n| json!({ "id": n, "function": { "name": n, "arguments": {} } })).collect();
+        fix_calls(&mut calls, &schema, &known, &mut HashMap::new()).unwrap();
+        assert_eq!(calls[0]["bounce"], "(Not run: there is nothing in the library to look up yet. Use one of the tools you were given.)");
+        assert_eq!(calls[1]["bounce"], "(Not run: run_code isn't available here. Use one of the tools you were given.)");
     }
 
     #[test]

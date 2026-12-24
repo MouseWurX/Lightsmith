@@ -340,11 +340,17 @@ pub fn stale(lib: &Path, p: &Pack) -> bool {
     if p.kind == "benchmark" {
         return false;
     }
-    match p.id.strip_suffix("-facts") {
+    match p.id.strip_suffix("-facts").filter(|_| holds_facts(lib, &p.id)) {
         // Facts filed by Sort, or made elsewhere, name no pack here; nothing says their pages were misread.
         Some(base) => about(lib, base).is_some_and(|b| of_pages(base, b["kind"].as_str().unwrap_or(""))) && p.source.starts_with("Facts read from "),
         None => of_pages(&p.id, &p.kind),
     }
+}
+
+/// Whether a pack is one of facts, which Lightwell's table serves as fact lines: `<name>-facts` with its facts.jsonl. The
+/// name alone doesn't say: a folder digested as "Dog facts" is the pack dog-facts, and holds passages.
+pub fn holds_facts(lib: &Path, id: &str) -> bool {
+    id.ends_with("-facts") && lib.join(id).join("facts.jsonl").is_file()
 }
 
 /// Removes an installed pack (only a folder inside the library, named by a valid id).
@@ -728,6 +734,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
             let mut v = p.to_json();
             v["on"] = json!(pack_on(&cfg, &p.id));
             v["stale"] = json!(stale(&lib, p));
+            v["holdsFacts"] = json!(holds_facts(&lib, &p.id));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
             // Under the name Settings has for it, which is what the panel compares.
             if let Some(m) = model.as_deref().filter(|m| v["meaning"]["model"].as_str().is_some_and(|x| crate::library_embed::same_model(x, m))) {

@@ -414,7 +414,7 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
         looked_up::put(&lib, &case.entries, &today(case.turns[0].at))?;
     }
     if !case.facts.is_empty() {
-        let meta = library::Pack::from_json(&json!({ "id": "case-facts", "name": "Reference facts", "kind": "reference" })).expect("a valid id");
+        let meta = library::Pack::from_json(&json!({ "id": "case-reference", "name": "Reference facts", "kind": "reference" })).expect("a valid id");
         let lines = case.facts.iter().enumerate().map(|(i, f)| {
             let mut f = f.clone();
             f["id"] = json!(format!("fact-{i}"));

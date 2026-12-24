@@ -544,7 +544,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !crate::library::valid_id(&id) || !lib.join(&id).join("pack.json").is_file() {
         return crate::Reply::err(400, "no such pack");
     }
-    if id.ends_with("-facts") {
+    if crate::library::holds_facts(&lib, &id) {
         return crate::Reply::ok(json!({ "ok": false, "problems": ["This pack already holds facts."] }));
     }
     let Some(src) = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id) else { return crate::Reply::err(400, "no such pack") };
@@ -722,6 +722,16 @@ pub fn id_from(name: &str) -> String {
     if k.is_empty() { "digest".into() } else { k }
 }
 
+/// The pack a digested folder goes in. "Dog facts" becomes dog-files: `<name>-facts` is where the facts read from the
+/// pack `<name>` go, and one would replace the other. A pack digested under such a name before keeps it.
+fn digest_id(lib: &Path, name: &str) -> String {
+    let id = id_from(name);
+    match id.strip_suffix("-facts") {
+        Some(base) if crate::library::holds_facts(lib, &id) || !lib.join(&id).join("pack.json").is_file() => format!("{base}-files"),
+        _ => id,
+    }
+}
+
 /// POST /api/knowledge/digest {path, name, model, slots}: Digest into knowledge. Reads a folder of your files into a
 /// pack (once; the pack is kept), then pulls the facts out of every passage with a brain on this computer, resuming
 /// where an earlier run stopped, into Lightwell. Stop with /api/knowledge/packs/facts/stop; Start again resumes.
@@ -736,7 +746,8 @@ pub fn post_digest(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         return crate::Reply::ok(json!({ "ok": false, "problems": ["That folder isn't there."] }));
     }
     let name = if s("name").is_empty() { dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Digested".into()) } else { s("name") };
-    let id = id_from(&name);
+    let lib = crate::library::dir(&b.home);
+    let id = digest_id(&lib, &name);
     let model = Some(s("model")).filter(|m| !m.is_empty());
     let slots = body.get("slots").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(SLOTS).clamp(1, MAX_SLOTS);
     let h = match here_of(b, model.as_deref()) {
@@ -746,7 +757,6 @@ pub fn post_digest(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if crate::library_get::busy(&id) {
         return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
     }
-    let lib = crate::library::dir(&b.home);
     let licence = "Your own files; kept on this computer".to_string();
     let meta = Pack { id: id.clone(), name: name.clone(), kind: "yours".into(), licence: licence.clone(), source: "your files".into(), facts: 0, built: String::new() };
     // A pack an older reader made is read from the folder again: its equations and tables may be broken.
@@ -887,6 +897,15 @@ mod tests {
         assert_eq!(id_from("Techniques papers"), "techniques-papers");
         assert_eq!(id_from("  MIT: 8.01 Mechanics!"), "mit-8-01-mechanics");
         assert_eq!(id_from("???"), "digest");
+        let lib = std::env::temp_dir().join(format!("ls-digest-id-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        assert_eq!((digest_id(&lib, "Dog facts").as_str(), digest_id(&lib, "Dogs").as_str(), digest_id(&lib, "Facts").as_str()), ("dog-files", "dogs", "facts"));
+        std::fs::create_dir_all(lib.join("dog-facts")).unwrap();
+        std::fs::write(lib.join("dog-facts/pack.json"), "{}").unwrap();
+        assert_eq!(digest_id(&lib, "Dog facts"), "dog-facts", "digested before");
+        std::fs::write(lib.join("dog-facts/facts.jsonl"), "").unwrap();
+        assert_eq!(digest_id(&lib, "Dog facts"), "dog-files", "the facts read from the pack dog");
+        let _ = std::fs::remove_dir_all(&lib);
         let mine = Pack { id: "x".into(), name: "X".into(), kind: "yours".into(), licence: String::new(), source: "your files".into(), facts: 0, built: String::new() };
         assert_eq!(source_of(&mine, "moe-cut/2510.13999: Method"), "moe-cut/2510.13999: Method");
         let wp = Pack { kind: "reference".into(), source: "Wikipedia".into(), ..mine };

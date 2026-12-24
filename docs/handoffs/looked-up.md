@@ -80,6 +80,12 @@ signed in. The user's question is never written down. Benchmark and held-out run
 - On a computer with no packs, `lookup` joins the tool list once the first page is saved, so the prompt is read again in
   full that once.
 
+- Models' dry run of `lookup_trial` with 75 questions (b99da12f) found two older faults, fixed here: passages of any pack
+  named `...-facts` were dropped from lookup, also a folder digested as "Dog facts" (`library::holds_facts` now looks
+  for the facts, and such a folder becomes dog-files), and a call to `lookup` with nothing in the library was answered
+  "Did you mean lookup?". It also found that a passage titled with the thing asked about can miss the `SHARE` rule in
+  `library.rs`; that is separate work, not in this change.
+
 ## Next step
 
 Models runs its 60 held-back questions on a real model with `lookup_trial`. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
