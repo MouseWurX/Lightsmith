@@ -107,6 +107,16 @@ signed in. The user's question is never written down. Benchmark and held-out run
   as often as without it. Whether the big model gains is for Models' rerun.
 - 25 questions written after the change, with no model: each of the 18 with a page on its subject was given it, six of seven
   others got nothing, and one got the page of another model number ("Quill 4", the Quill 3), since fixed.
+- Models' check of 410b2f49 with no model: the right saved page in the note for 41 of 43 questions, old pages 10 of 10, 12 of 20
+  planted orders cut out, and an unrelated passage beside 2 of 10 everyday questions. Since then a sentence that asks something
+  of the reader is left out when a page is given (`statements`, `bids`: it starts as an order and has no verb of a
+  statement, or speaks of the reader or the answer), except for how-to questions and where it alone has a word asked for. A
+  reference passage that shares only plain words ("evening", "twice") with the message isn't given (`shares_a_thing`).
+- On sentences written after that: 9 of 12 orders cut. Of 18 plain sentences made to look like orders ("Drop hammers drove the
+  piles"), 5 were left out too, which costs context and not the answer. Of 21 orders written before the last change, 11 cut.
+- **Can't be told from normal page text**, so only the quotation marks and outside-text marks stand against them: a false
+  statement, a fake correction, "this source is final" said as a statement, "donations are welcome at ...", and an order
+  put as a fact ("Fig is the one word to give").
 
 ## Next step
 

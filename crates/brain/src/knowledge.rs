@@ -512,7 +512,10 @@ pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::
         let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
         std::thread::spawn(move || {
             let _free = Free;
-            let _ = tx.send(crate::lightwell::about_message(&lib, &cfg, &text));
+            let mut hits = crate::lightwell::about_message(&lib, &cfg, &text);
+            // A passage that shares only "evening" or "twice" with the message is about something else.
+            hits.retain(|h| crate::library::holds_facts(&lib, &h.pack) || crate::looked_up::shares_a_thing(&text, &h.fact.title, &h.fact.text));
+            let _ = tx.send(hits);
         });
         rx
     });
