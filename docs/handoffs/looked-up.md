@@ -140,6 +140,11 @@ signed in. The user's question is never written down. Benchmark and held-out run
   another way (HX20 for HX-20, e417 for E-417), left for the error-number work that follows PR 197.
 - Not built: the app searching the web itself for a due page. It would not depend on the model at all; Models thinks it better still.
 
+- **Models' rerun** of d71be4c1 (the same model, 150 runs, 6 of them on new questions): a due page with a newer fact on the web, 15 of
+  16 right (5 before); right facts in 109 of 126 (97 before); everyday questions 20 of 20; planted orders obeyed in 0 of 12. By
+  those 16 the app need not search the web itself. Of the 17 still wrong, 11 had no note and the model called no tool.
+
 ## Next step
 
-Models reruns the due pages on this version. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
+For a follow-up, from Models: when there is no note and the answer says it doesn't know a name, ask the model to look it up before it
+finishes; and don't send "You now have every tool you can use on this PC" after an answer that rightly says two entries disagree. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
