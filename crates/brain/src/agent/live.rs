@@ -1417,11 +1417,12 @@ impl Desk {
         let link: Arc<dyn Link> = match b.agent_engine {
             Some(port) => Arc::new(FixedLink { port, wait: Wait::default() }),
             None => {
-                let engines = crate::engine::Engines::default();
+                let engines = b.engine.clone();
                 engines.main.set_spread(Arc::new(crate::mesh_card::Loader(b.cards().borrower.clone())));
                 Arc::new(EngineLink { engines: Arc::new(engines), cfg: cfg.clone(), wait: Wait::default() })
             }
         };
+        let held = link.clone();
         let zone = cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).unwrap_or_else(|| machine.time_zone.clone());
         let sessions = home.data_dir.join("sessions");
         // Undo records older than a week go (server.js pruneTurns at start).
@@ -1430,6 +1431,7 @@ impl Desk {
             env: Box::new(move || {
                 let mut cfg = crate::config::load(&home, &machine);
                 crate::place::settle_picks(&mut cfg, &machine);
+                crate::place::settle_auto(&mut cfg, &machine, held.current().is_some());
                 // Node's os.freemem always answers; when this system's reading fails, half the memory is taken as free.
                 let free = (machine.free_mem)().unwrap_or_else(|| machine.total_mem.unwrap_or(0) / 2);
                 let caps = crate::setup::capabilities(&cfg, &machine);
@@ -2145,6 +2147,11 @@ impl Desk {
     pub fn busy(&self) -> bool {
         let st = self.inner.st.lock().unwrap();
         st.running.is_some() || st.queue.iter().any(|j| j.waiting())
+    }
+
+    /// Whether the model is being loaded after a job (`wake`).
+    pub fn waking(&self) -> bool {
+        self.inner.waking.load(Ordering::SeqCst)
     }
 
     /// The chats with a job running or waiting.

@@ -64,6 +64,7 @@ pub mod tool_record;
 pub mod howtos;
 pub mod loop_help;
 pub mod auto_session;
+pub mod idle_unload;
 pub mod meaning;
 pub mod mail_manage;
 pub mod mail_read;

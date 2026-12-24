@@ -708,6 +708,15 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6-35b-a3b-q3"), 131072);
     assert_eq!(flow::low_ctx_for(&serde_json::json!({ "sessionCtx": { "normal": 65536 } }), "qwen3.6-35b-a3b"), 65536);
     assert_eq!(flow::low_ctx_for(&serde_json::json!({}), "qwen3.6:27b"), 32768);
+    // A Medium step that loads the model first uses the size the load after the job asks for, so it loads once.
+    let coder = serde_json::json!({ "models": { "bob": "qwen3.6-35b-a3b" } });
+    assert_eq!(flow::first_ctx(&coder, "qwen3.6-35b-a3b", false), flow::session_low_ctx(&coder, "qwen3.6-35b-a3b"));
+    assert_eq!(flow::first_ctx(&coder, "qwen3.6-35b-a3b", true), None);
+    assert_eq!(flow::first_ctx(&coder, "another", false), None);
+    let mut set = coder.clone();
+    set["llamacpp"] = serde_json::json!({ "ctx": 16384 });
+    assert_eq!(flow::first_ctx(&set, "qwen3.6-35b-a3b", false), None);
+    assert_eq!(flow::first_ctx(&serde_json::json!({ "models": { "bob": "qwen3.6:27b" } }), "qwen3.6:27b", false), None);
     // Tool groups matched by meaning (meaning.rs) are added to the turn's groups, no longer refused.
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
