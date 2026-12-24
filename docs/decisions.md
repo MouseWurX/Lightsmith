@@ -126,6 +126,7 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-24. The app looks every message up; the model doesn't have to choose to.** The owner: "why do you have to
   prompt him to look up knowledge?" Facts that fit ride in the note beside the message, on by default under Look up
   knowledge. Whether answers get better is unproven in our lab, as we have yet to test.
-- **2026-12-24. The chat list stays tucked away until it is opened.** The owner disliked "the second pane that doesnt
-  pop out, but is always out" beside the main menu, read as the chat list on the Chat page. It was a fixed 248-point
-  column with no recorded reason. Chats in the header opens it over the conversation, which keeps its width.
+- **2026-12-24. The chat list tucks behind the main menu and comes out on mouseover.** The owner disliked the chat
+  list always being out beside the main menu, and asked for it to hide behind the menu, "revealing it on mouseover",
+  with some of it left exposed to point at. It slides over the conversation, which keeps its width. A short rest
+  opens it, so crossing the edge doesn't; a search, a selection or a delete under way keeps it out.

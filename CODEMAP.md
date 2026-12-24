@@ -70,7 +70,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
-- [chat-list-tucked.md](docs/handoffs/chat-list-tucked.md): the chat list, tucked away until Chats is pressed.
+- [chat-list-tucked.md](docs/handoffs/chat-list-tucked.md): the chat list, tucked behind the main menu until the pointer rests on its edge.
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [chat-memory-routes.md](docs/handoffs/chat-memory-routes.md): chat and memory write routes in the Rust brain (slice 9).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.

@@ -86,7 +86,7 @@ See also: #find
 words: conversation message ask new chat list history search chats pinned
 Type a question or describe a task and press Enter. The reply is written as it arrives; Stop ends it early.
 
-- **Chats**: opens the chat list over the conversation: your chats, pinned first, then the most recent. Search chats filters it by title. Pick a chat, press Esc or click outside the list to close it.
+- **Chats**: the edge beside the main menu. Rest the pointer on it, or click it, and your chats slide out: pinned first, then the most recent. Search chats filters them by title. The list goes back when the pointer leaves, when you pick a chat, or on Esc.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
 - **Incognito**: starts a chat that is never saved. See Incognito chats.
 - **Effort**: how much work the assistant does before it answers.

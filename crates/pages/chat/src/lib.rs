@@ -37,9 +37,13 @@ pub struct ChatPage {
     pub heads: Vec<HeadInfo>,
     pub working: Vec<String>,
     pub search: String,
-    /// The chat list is out, over the conversation. It opens with Chats in the header and goes away once a chat is
-    /// picked, on Esc, or on a click outside it.
+    /// The chat list is out, over the conversation. Otherwise only its edge shows, beside the main menu; the pointer
+    /// on the edge brings it out.
     pub list_open: bool,
+    /// When the pointer came to the edge, or left the list; and that the edge may bring it out (not straight after it
+    /// went back under the pointer).
+    list_since: Option<f64>,
+    list_ready: bool,
     pub input: String,
     pub effort: Effort,
     /// "Effort on one model" (soloEffort): changes what each level's hint says.
@@ -87,7 +91,7 @@ impl Default for ChatPage { fn default() -> Self { Self::new() } }
 impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
-            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), list_open: false, input: String::new(), effort: Effort::Low,
+            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), list_open: false, list_since: None, list_ready: false, input: String::new(), effort: Effort::Low,
             solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
@@ -101,7 +105,7 @@ impl ChatPage {
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
 
     /// Puts the chat list away; the next time it opens it shows every chat again.
-    pub fn close_list(&mut self) { self.list_open = false; self.search.clear(); self.remove = Default::default(); }
+    pub fn close_list(&mut self) { self.list_open = false; self.list_since = None; self.list_ready = false; self.search.clear(); self.remove = Default::default(); }
 
     fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
 

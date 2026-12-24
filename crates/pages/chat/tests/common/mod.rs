@@ -62,6 +62,17 @@ impl Window {
     /// Every piece of text on the page.
     pub fn words(&mut self) -> String { self.pointed(vec![]).into_iter().map(|t| t.0).collect::<Vec<_>>().join("\n") }
 
+    /// Frames enough for the list's waits and slide (each is a 60th of a second to egui).
+    pub fn rest(&mut self) { for _ in 0..45 { self.pointed(vec![]); } }
+
+    /// The pointer on the edge of the chat list, until it is out.
+    pub fn list_out(&mut self) {
+        self.hover(egui::pos2(500.0, 300.0));
+        self.hover(egui::pos2(10.0, 300.0));
+        self.rest();
+        assert!(self.page.list_open);
+    }
+
     pub fn press(&mut self, events: Vec<egui::Event>) { self.pointed(events); }
 
     pub fn click_at(&mut self, at: egui::Pos2) {

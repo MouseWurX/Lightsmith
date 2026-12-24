@@ -413,7 +413,7 @@ fn chats_are_deleted_from_the_list_one_or_several() {
     w.until("the list", |p| p.chats.len() == 5 && p.conv.session() == "chat-2");
 
     // The list comes out over the conversation, and nothing below but picking a chat puts it away.
-    w.click("Chats");
+    w.list_out();
     // Delete shows on the row under the pointer; it asks in the row, and Cancel keeps the chat.
     // (The open chat's row has its own Delete, so the search leaves only the one meant.)
     w.page.search = "old notes".into();
@@ -502,36 +502,57 @@ fn pictures_of_incognito_and_sum_up() {
 }
 
 #[test]
-fn the_chat_list_stays_away_until_chats_is_pressed() {
+fn the_chat_list_comes_out_under_the_pointer_and_goes_back() {
     let fake = start();
     let mut w = Window::new(fake.port);
     w.until("the chats", |p| p.chats.len() == 2 && p.conv.session() == "chat-2");
+    let (edge, inside, away) = (egui::pos2(10.0, 300.0), egui::pos2(200.0, 600.0), egui::pos2(800.0, 300.0));
+    assert!(!w.page.list_open && !w.words().contains("Search chats"), "only the edge shows");
+    // Crossing the edge does nothing; resting on it brings the list out.
+    w.hover(away);
+    w.hover(edge);
+    w.hover(away);
+    w.rest();
     assert!(!w.page.list_open);
-    assert!(!w.words().contains("Search chats"), "the list is away at the start");
-    // Chats in the header brings it out; the same button puts it away.
-    w.click("Chats");
-    assert!(w.page.list_open);
+    w.list_out();
     assert!(w.words().contains("Search chats"));
-    w.click("Chats");
-    assert!(!w.page.list_open);
-    // Picking a chat opens it and puts the list away.
-    w.click("Chats");
-    let title = w.page.chats.iter().find(|c| c.id == "main").unwrap().title.clone();
-    w.page.search = title.clone();
-    w.click(&title);
-    assert_eq!(w.page.conv.session(), "main");
+    // It stays under the pointer, and goes back once the pointer leaves.
+    w.hover(inside);
+    w.rest();
+    assert!(w.page.list_open);
+    w.hover(away);
+    assert!(w.page.list_open, "a slip off the edge isn't enough");
+    w.rest();
+    assert!(!w.page.list_open && !w.words().contains("Search chats"));
+    // A search or a selection under way keeps it out; a click outside puts it away.
+    w.list_out();
+    w.page.search = "every".into();
+    w.hover(away);
+    w.rest();
+    assert!(w.page.list_open);
+    w.click_at(away);
     assert!(!w.page.list_open && w.page.search.is_empty());
-    // Esc, a click on the conversation, and coming back to the page all put it away.
-    w.click("Chats");
+    w.list_out();
+    w.click("Select");
+    w.hover(away);
+    w.rest();
+    assert!(w.page.list_open && w.page.remove.picking);
     w.press(vec![egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }]);
+    assert!(!w.page.list_open && !w.page.remove.picking);
+    // Picking a chat opens it and puts the list away, even with the pointer still on the edge.
+    w.list_out();
+    w.click("Everyday questions");
+    assert_eq!(w.page.conv.session(), "main");
     assert!(!w.page.list_open);
-    w.click("Chats");
-    w.click_at(egui::pos2(800.0, 300.0));
-    assert!(!w.page.list_open);
-    w.click("Chats");
+    // A click on the edge works too, and coming back to the page finds it tucked away.
+    w.hover(away);
+    w.rest();
+    w.click_at(edge);
+    assert!(w.page.list_open);
     use lightsmith_shell::Page;
     w.page.on_front(&mut w.cx);
-    assert!(!w.page.list_open);
+    w.rest();
+    assert!(!w.page.list_open, "the pointer was on the edge already");
 }
 
 #[test]
