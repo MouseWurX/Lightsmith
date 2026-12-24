@@ -116,6 +116,10 @@ pub trait Link: Send + Sync {
     fn current(&self) -> Option<(String, Option<u64>)> {
         None
     }
+    /// Whether the engine picked the context size itself, whatever was asked for (Lamplight's GUPPI).
+    fn sizes_itself(&self) -> bool {
+        false
+    }
     /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
     fn unload_all(&self) {}
     /// About how many seconds loading `model` on the main server takes (llamacpp.js estimateLoad), when known.
@@ -221,6 +225,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn sizes_itself(&self) -> bool {
+        self.engines.main.sizes_itself()
     }
     fn engine_notes(&self) -> Vec<String> {
         self.engines.main.take_notes()
@@ -2150,6 +2157,14 @@ impl Desk {
         self.inner.waking.load(Ordering::SeqCst)
     }
 
+    /// The chat model's context size: the one the engine picked itself while it holds the model, else the setting's.
+    fn chat_size(&self, cfg: &Value) -> Option<i64> {
+        let (model, _, size) = crate::status::model_for(cfg, "bob");
+        let link = &self.inner.setup.link;
+        let own = link.current().filter(|(m, _)| *m == model && link.sizes_itself()).and_then(|(_, c)| c);
+        own.map(|c| c as i64).or(size)
+    }
+
     /// The chats with a job running or waiting.
     pub fn busy_sessions(&self) -> std::collections::HashSet<String> {
         let st = self.inner.st.lock().unwrap();
@@ -2569,7 +2584,7 @@ impl Desk {
         });
         // The chat brain's memory (the Size setting), for the trim when the chat is saved (chats::Fit). The count kept
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
-        let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2) };
+        let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| self.chat_size(&e.cfg)) };
         let keep = chats::history_keep(size.unwrap_or(0));
         let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
@@ -4918,7 +4933,7 @@ impl Driver for Live<'_> {
         // llamacpp.js post: max_tokens is the memory the engine holds this brain with (currentCtx). A step that asks
         // for none uses the brain as it is loaded (isLoaded); one that asks for another size loads it again first.
         match self.link.current() {
-            Some((m, c)) if m == model && (asked.is_none() || c == asked) => c,
+            Some((m, c)) if m == model && (asked.is_none() || c == asked || self.link.sizes_itself()) => c,
             _ => asked,
         }
     }

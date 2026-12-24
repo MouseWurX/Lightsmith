@@ -53,3 +53,9 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - Not changed: RunPod worker image stays on 50 until a 51 worker image is published.
 - Needs a person: install on npc through Settings, Engines, load Qwen3.8 27B at 32K, and check the load log shows no
   "spilled ... into shared memory" line.
+
+## After Lamplight 51
+
+- The `LLAMA_GUPPI_MARGIN_MIB` key is set only for releases before 52, which set it themselves.
+- From 51 the engine plans its own memory (docs/handoffs/model-memory.md, "Lamplight picks the context itself"), so a
+  newer pin needs no new launcher settings.

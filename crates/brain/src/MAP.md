@@ -222,6 +222,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../../docs/handoffs/no-data-out.md).
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 | `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
+| `engine/extras.rs` `GUPPI_FROM_BE`, `mtp_slower`; `engine/server.rs` `sizes_itself`, `guppi_ctx` | From Lamplight 51 the engine plans its own memory: the launcher's Conductor is no longer the default, the real context size is read back after a load, and another size is no reason to load again. NemoChonk's MTP stays off unless asked for. |
 | `engine/apu_fit.rs`; `engine/args.rs` `apu_place`, `apu_need`, `hand_placed`; `engine/server.rs` `apu_step_down` | Built-in graphics (`sharedGraphics`, the Legion Go), Bob's apu-fit.js: the brain wholly on the graphics, split, or on the processor by the memory free now; after running out of memory, half the graphics, then the processor, then half the chat memory, kept in `engine-care.json` `apuFit`. The Conductor reads at most step 2048 there, with no fill. Handoff docs/handoffs/turn-setup-refusals.md |
 
 ## Models and engine leftovers (slice 12)

@@ -30,7 +30,20 @@ committed memory and left about 0.9 GB of RAM free.
   model held 20.6 GB of RAM with 14.8 GB of the card in use as well. There the model itself, not the context, takes
   most of the RAM, so a smaller context alone frees little.
 
+- **Lamplight picks the context itself.** From 51 on, GUPPI in the engine is on by default. It plans the context, the
+  chat memory type, the experts and the reading steps, and overrides `-c`, `-ctk`, `-ub`, `--fit-target` and
+  `--moe-cache-mib`. So on Lamplight 51 and newer the fitted size above is only a request, the 32K and 256K loads
+  seen on Dec 23 differed only in what Lightsmith believed, and a size picked by hand in Settings changes nothing in
+  the engine. The fitted size counts on older Lamplight, on plain llama.cpp, and with `LLAMA_GUPPI=0`.
+- After a load the launcher asks the engine what it planned (`POST /context {"guppi": true}`) and uses that size
+  everywhere (`Engine::sizes_itself`). Asking for another size no longer loads the model again.
+- The launcher's own Conductor is the default only for Lamplight 43 to 50. NemoChonk's MTP head is not used by
+  itself (slower with experts in RAM, by Lamplight's tests).
+
 ## Next step
+
+Open: a way to have the engine honour a context size picked by hand (needs a key from Lamplight), and Settings showing
+the engine's own size as Automatic.
 
 Not yet checked in the app. Check the rule against measured memory at 32K, 64K and 128K (queued on the real PC, with
 another model) and correct `ram_need` if it is off. Sizes on computers other than that one are unproven in our lab, as
