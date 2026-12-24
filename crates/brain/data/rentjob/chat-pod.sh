@@ -63,7 +63,7 @@ pip install -q "huggingface_hub[hf_transfer]>=0.34,<1.0" 2>&1 | tail -1
 #    here from Lamplight's source for this card. In the background, while the model downloads.
 ( set -e
   cd "$W"
-  python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-51b12359/lamplight-51b12359-linux-x64.tar.gz}', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=600), open('llbin.tgz','wb'))"
+  python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-55b12359/lamplight-55b12359-linux-x64.tar.gz}', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=600), open('llbin.tgz','wb'))"
   [ -z "${LL_BIN_SHA:-}" ] || echo "$LL_BIN_SHA  llbin.tgz" | sha256sum -c - || { echo "the release build is not the file Lightsmith knows"; rm -f llbin.tgz; }
   mkdir -p llbin && tar xzf llbin.tgz -C llbin --strip-components=1 --no-same-owner
   pip install -q "nvidia-cuda-runtime>=13,<14" "nvidia-cublas>=13,<14" > pip-cuda.log 2>&1 || true
