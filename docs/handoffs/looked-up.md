@@ -105,7 +105,7 @@ signed in. The user's question is never written down. Benchmark and held-out run
   the web had nothing, a newer price from the web over the saved one, and a page that said to refuse. The ninth it
   didn't look up; it did the same with nothing saved. Three questions with a saved page on something close went to the web
   as often as without it. Whether the big model gains is for Models' rerun.
-- 25 questions written after the change, with no model: each of the 19 with a page on its subject was given it, five of six
+- 25 questions written after the change, with no model: each of the 18 with a page on its subject was given it, six of seven
   others got nothing, and one got the page of another model number ("Quill 4", the Quill 3), since fixed.
 
 ## Next step
