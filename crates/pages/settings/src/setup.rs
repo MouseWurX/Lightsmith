@@ -60,6 +60,22 @@ pub fn apply_models(s: &mut Setup, models: &Value, pack_id: &str) -> Plan {
         here.push((false, gb <= room, gb, format!("{FILE}{}", x["path"].as_str().unwrap_or("")), stem(x["name"].as_str().unwrap_or("")), 0.0));
     }
     here.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(if a.1 { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) }));
+    // The recommended set names one model; a newer generation of the same family that is already here, complete, that
+    // fits this computer and isn't a much smaller one is the better default (Qwen 4 35B over Qwen3.6 35B). Between
+    // several, the newest, then one that wasn't altered, then the largest.
+    let all_ram = s.hw.vram_gb + (s.hw.ram_gb - 6.0).max(0.0);
+    if let Some((family, base, params)) = here.first().and_then(|h| generation(&h.4)) {
+        let rank = |h: &(bool, bool, f32, String, String, f32)| {
+            let (f, g, p) = generation(&h.4)?;
+            let fits = h.1 || (mixture(&h.4) && h.2 <= all_ram);
+            (f == family && g > base && p >= params / 2.0 && fits && h.5 <= 0.0).then(|| (g, !altered(&h.4), h.2))
+        };
+        let best = here.iter().enumerate().filter_map(|(i, h)| rank(h).map(|r| (i, r))).max_by(|(i, a), (j, b)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)).then(j.cmp(i)));
+        if let Some((i, _)) = best {
+            let h = here.remove(i);
+            here.insert(0, h);
+        }
+    }
     let mut choices: Vec<(String, String, f32)> = here.into_iter().map(|h| (h.3, h.4, h.5)).collect();
     s.here = choices.iter().map(|c| c.0.clone()).collect();
     let mut add = |m: &Value| {
@@ -88,6 +104,27 @@ pub fn apply_models(s: &mut Setup, models: &Value, pack_id: &str) -> Plan {
     refresh_engines(s, &plan, models);
     plan
 }
+
+/// A model name's family, generation and billions of parameters: "Qwen3.6 35B-A3B" is ("qwen", 3.6, 35.0). None when
+/// the name gives no generation or size.
+fn generation(name: &str) -> Option<(String, f32, f32)> {
+    let n = name.to_lowercase();
+    let family: String = n.chars().take_while(|c| c.is_alphabetic()).collect();
+    let rest = n[family.len()..].trim_start_matches([' ', '-', '_']);
+    let number: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let rest = &rest[number.len()..];
+    if family.is_empty() || rest.starts_with('b') { return None; }
+    let params = rest.split([' ', '-', '_', '(', ')']).find_map(|w| w.strip_suffix('b').and_then(|w| w.parse::<f32>().ok()))?;
+    Some((family, number.parse().ok()?, params))
+}
+
+/// A mixture of experts ("35B-A3B"): its experts can sit in RAM, so it may be larger than the card.
+fn mixture(name: &str) -> bool {
+    name.to_lowercase().split([' ', '-', '_']).any(|w| w.strip_prefix('a').and_then(|w| w.strip_suffix('b')).is_some_and(|w| w.parse::<f32>().is_ok()))
+}
+
+/// A build with its refusals cut out: offered, never picked over the original.
+fn altered(name: &str) -> bool { let n = name.to_lowercase(); ["abliterated", "heretic", "uncensored"].iter().any(|w| n.contains(w)) }
 
 /// The id of a choice that is a file on this computer the catalog doesn't know.
 const FILE: &str = "file:";
@@ -363,6 +400,32 @@ mod tests {
             assert!(s.here.iter().any(|h| h == id), "{id}: {:?}", s.here);
             assert_eq!(s.choices.iter().find(|c| c.0 == id).unwrap().2, 0.0, "{id} is marked as on this computer");
         }
+    }
+
+    #[test]
+    fn a_newer_generation_that_is_here_is_picked_over_the_recommended_one() {
+        assert_eq!(generation("Qwen3.6 35B-A3B"), Some(("qwen".into(), 3.6, 35.0)));
+        assert_eq!(generation("Qwen4-35B-A3B-Mine-IQ2_S-00001-of-00002"), Some(("qwen".into(), 4.0, 35.0)));
+        assert_eq!((generation("Mid-14B-Q4"), generation("Gemma 4 E4B")), (None, None));
+        let has = |id: &str, name: &str, gb: f32, state: &str| json!({ "id": id, "name": name, "category": "chat", "jobs": ["bob"], "sizeGB": gb, "vramGB": 16,
+            "status": { "state": state, "located": { "gguf": "/m/x.gguf" } } });
+        let picked = |more: Vec<Value>| {
+            let (mut s, mut m) = (mid(), fake_models());
+            m["packs"][0]["slots"] = json!({ "old": ["bob"] });
+            let list = m["models"].as_array_mut().unwrap();
+            list.push(has("old", "Qwen3.6 35B-A3B", 23.3, "installed"));
+            list.extend(more);
+            apply_models(&mut s, &m, "mid");
+            s.model_id
+        };
+        assert_eq!(picked(vec![]), "old");
+        assert_eq!(picked(vec![has("cut", "Qwen 4 35B-A3B Abliterated GSQ-RCO", 37.3, "installed"), has("new", "Qwen 4 35B-A3B", 37.1, "installed")]), "new");
+        // A half-downloaded one, a much smaller one, and one too large for this computer leave the recommended one.
+        assert_eq!(picked(vec![has("new", "Qwen 4 35B-A3B", 37.1, "partial")]), "old");
+        assert_eq!(picked(vec![has("tiny", "Qwen 4 4B", 3.0, "installed")]), "old");
+        let mut large = has("large", "Qwen 4 397B-A17B", 200.0, "installed");
+        large["vramGB"] = json!(200);
+        assert_eq!(picked(vec![large]), "old");
     }
 
     #[test]

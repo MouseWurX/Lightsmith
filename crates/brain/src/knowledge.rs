@@ -468,6 +468,37 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     out.trim_end().to_string()
 }
 
+/// What the knowledge library has on a message, as a note for the model, and how many entries: found by the app before
+/// the model answers. None when nothing fits, or when the library isn't ready within `wait` (it goes on getting ready).
+pub fn given(lib: &Path, cfg: &Value, text: &str, wait: std::time::Duration) -> Option<(String, usize)> {
+    if !lib.is_dir() {
+        return None;
+    }
+    // One at a time: while a big pack is being indexed, messages don't pile up behind it.
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::SeqCst;
+    if BUSY.swap(true, SeqCst) {
+        return None;
+    }
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            BUSY.store(false, SeqCst);
+        }
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
+    std::thread::spawn(move || {
+        let _free = Free;
+        let _ = tx.send(crate::lightwell::about_message(&lib, &cfg, &text));
+    });
+    let hits = rx.recv_timeout(wait).ok().filter(|h| !h.is_empty())?;
+    let none = Shelf::default();
+    Some((format!("{GIVEN_NOTE}\n{}", tool_answer(&none, &none, &hits, "")), hits.len()))
+}
+
+const GIVEN_NOTE: &str = "The app looked this message up in the user's knowledge library. Use what answers it, in place of what you remember, and name the source. Leave out anything that is about something else, without mentioning it. For more, call lookup.";
+
 /// GET /api/knowledge?q=...&plugin=...&n=...: the best facts for a query, and what could not be read.
 pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let q: String = c.q("q").unwrap_or("").chars().take(300).collect();

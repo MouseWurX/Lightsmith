@@ -53,7 +53,7 @@ pub fn low_ctx(cfg: &Value) -> u64 {
 pub fn low_ctx_for(cfg: &Value, model: &str) -> u64 {
     let picked = cfg.pointer("/sessionCtx/normal").and_then(Value::as_i64).is_some_and(|n| crate::status::CTX_CHOICES.contains(&n));
     if !picked && long_coder(model) {
-        return if jsre::test(r"[-_]q3\b", "i", model) { 131072 } else { 262144 };
+        return crate::place::auto_cap(cfg, model, if jsre::test(r"[-_]q3\b", "i", model) { 131072 } else { 262144 });
     }
     low_ctx(cfg)
 }
@@ -65,6 +65,17 @@ pub fn session_low_ctx(cfg: &Value, model: &str) -> Option<u64> {
         return Some(low_ctx_for(cfg, model));
     }
     crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok())
+}
+
+/// The size a Medium or higher step loads the chat model with when it isn't loaded yet: the one a Low step and the
+/// load after a job use, so the first answer isn't followed by a second load at another size (seen on a real PC:
+/// 32K for the answer, then 256K seconds later). None leaves it to the engine's default: the model is loaded already,
+/// it isn't the chat's model, a size was set by hand for the engine, or the two sizes are the same.
+pub fn first_ctx(cfg: &Value, model: &str, held: bool) -> Option<u64> {
+    if held || js::truthy(cfg.pointer("/llamacpp/ctx")) || crate::status::model_for(cfg, "bob").0 != model {
+        return None;
+    }
+    session_low_ctx(cfg, model).filter(|c| *c != LOW_CTX)
 }
 
 /// The chat brain's size: a size picked for it by hand (picked_ctx), else what `status::model_for` gives the main
@@ -1277,7 +1288,7 @@ impl Turn<'_> {
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
-        let asked_ctx = if self.effort == Effort::Low { session_low_ctx(&env.cfg, &model) } else { None };
+        let asked_ctx = if self.effort == Effort::Low { session_low_ctx(&env.cfg, &model) } else { first_ctx(&env.cfg, &model, self.driver.holds(&model)) };
         // A retry that thinks it through keeps the brain's own thinking for the rest of the run (below).
         let mut own_think = false;
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);

@@ -98,6 +98,88 @@ pub fn room_bytes(ram: f64, card: f64) -> f64 {
     (ram - keep).max(0.0) + card.max(0.0)
 }
 
+// ---------------------------------------------------------------- the automatic size, fitted to this computer
+
+/// What the automatic context size is worked out from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fit {
+    /// The model's file, every part of it that is held in memory.
+    pub file: f64,
+    /// Chat memory for one token, as the shape gives it (Shape::per_token).
+    pub per_token: u64,
+    /// A mixture of experts.
+    pub experts: bool,
+    /// The graphics card's memory; 0 without a card, or when the graphics share the RAM.
+    pub card: f64,
+    /// RAM the model may take: what is free less the margin.
+    pub ram: f64,
+    /// The engine reads long prompts in large steps (extras::conductor_on).
+    pub big_steps: bool,
+}
+
+/// The smallest size picked automatically: less doesn't hold the instructions, the tools and a chat.
+pub const AUTO_MIN: u64 = 32768;
+
+/// The RAM a model needs at a context size. The attention mask (4 bytes for each token of context and of the reading
+/// step) is in RAM. A mixture of experts that is larger than the card is counted whole: on the one computer measured
+/// (32 GB of RAM, a 16 GB card, a 20.8 GB model) the engine held 20.6 GB of RAM while the card was full as well. Any
+/// other model takes RAM only for what the card has no room for.
+fn ram_need(f: &Fit, ctx: u64, kv: f64) -> f64 {
+    let split = extras::cond_cache_wanted(f.experts as u64, f.file, f.card);
+    let step = if f.big_steps && split { extras::read_step_for(ctx) } else { 2048 };
+    let mask = ctx as f64 * step as f64 * 4.0;
+    // The experts kept on the card (COND_CACHE_MIB) share it with the chat memory and the working room.
+    let on_card = kv + WORK_BYTES + if split { extras::COND_CACHE_MIB as f64 * 1048576.0 } else { f.file };
+    mask + (on_card - f.card).max(0.0) + if split { f.file } else { 0.0 }
+}
+
+/// The largest size up to `most` that fits, never under AUTO_MIN. `kv` gives the chat memory's bytes at a size.
+pub fn auto_ctx(f: &Fit, most: u64, kv: &dyn Fn(u64) -> f64) -> u64 {
+    CTX_CHOICES.into_iter().rev().filter(|c| *c <= most && *c > AUTO_MIN).find(|c| ram_need(f, *c, kv(*c)) <= f.ram).unwrap_or(AUTO_MIN.min(most))
+}
+
+/// Free RAM left for the system and other programs: 9% of the RAM, 1.5 to 4 GB (the memory ladder's own line).
+fn free_margin(total: f64) -> f64 {
+    crate::engine::memory_ladder::Limits::for_total(total / 1048576.0).shed_mib * 1048576.0
+}
+
+/// Every part of a split model file, or the file itself.
+fn file_parts(f: &Path) -> Vec<PathBuf> {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"(?i)^(.*-)00001(-of-(\d{5})\.gguf)$").unwrap());
+    let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let Some(c) = re.captures(&name) else { return vec![f.to_path_buf()] };
+    let n: u32 = c[3].parse().unwrap_or(1);
+    (1..=n.clamp(1, 999)).map(|i| f.with_file_name(format!("{}{i:05}{}", &c[1], &c[2]))).collect()
+}
+
+/// The sizes worked out, kept while a model is loaded: free RAM read then says nothing about where it could go.
+static AUTO: Mutex<Option<HashMap<PathBuf, u64>>> = Mutex::new(None);
+
+/// Lightsmith's own (Dec 24): the most context each model of the settings gets by itself on this computer, kept in the
+/// job's copy of the settings (`autoCtx`, never saved) for the sizes status.rs and flow.rs pick. A size picked by hand
+/// is not touched. `loaded`: a model is in memory now.
+pub fn settle_auto(cfg: &mut Value, machine: &Machine, loaded: bool) {
+    let mut names: Vec<String> = obj_entries(&cfg["models"]).into_iter().map(|(_, v)| v).chain(crate::status::session_brains(cfg).into_iter().map(|(_, v)| v)).filter_map(|v| v.as_str().map(String::from)).filter(|m| !m.is_empty()).collect();
+    names.sort();
+    names.dedup();
+    let mut out = Map::new();
+    {
+        let look = Look::with_caps(cfg, machine, Caps::default());
+        for m in names {
+            if let Some(c) = look.auto_most(&m, loaded) {
+                out.insert(m, json!(c));
+            }
+        }
+    }
+    cfg["autoCtx"] = Value::Object(out);
+}
+
+/// `ctx`, or less when this computer has no room for it (settle_auto).
+pub fn auto_cap(cfg: &Value, model: &str, ctx: u64) -> u64 {
+    cfg["autoCtx"][model].as_u64().map_or(ctx, |c| c.min(ctx))
+}
+
 pub fn ctx_label(v: u64) -> String {
     if v >= 1048576 && v.is_multiple_of(1048576) {
         format!("{}M", v / 1048576)
@@ -333,6 +415,35 @@ impl<'a> Look<'a> {
         let t = extras::tiers_env(self.cfg, model, ctx as f64, self.caps, &hand).get("LLAMA_KV_TIERS").cloned().unwrap_or_default();
         let s = extras::sink_env(self.cfg, model, ctx as f64, self.caps, &hand).get("LLAMA_KV_SINK").map(|s| format!("sink:{s}")).unwrap_or_default();
         [t, s].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(",")
+    }
+
+    /// The most context this model gets by itself here, or None when the file or the memory can't be read.
+    fn auto_most(&self, model: &str, loaded: bool) -> Option<u64> {
+        if !self.llama {
+            return None;
+        }
+        let path = self.gguf_of(model)?;
+        if loaded {
+            if let Some(c) = AUTO.lock().unwrap().as_ref().and_then(|m| m.get(&path)) {
+                return Some(*c);
+            }
+        }
+        let info = gguf::info(&path)?;
+        let shape = info.shape.as_ref()?;
+        // Qwen 4's lookup table is read from the drive as needed; its builds keep it in the later parts.
+        let parts = if extras::has_lookup_table(Some(&info)) { vec![path.clone()] } else { file_parts(&path) };
+        let file: f64 = parts.iter().filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len() as f64).sum();
+        let total = self.machine.total_mem? as f64;
+        let keep = room_bytes(total, 0.0);
+        // With a model in memory, free RAM says too little: the system's usual share is left out instead.
+        let free = if loaded { keep } else { (self.machine.free_mem)().map_or(keep, |b| b as f64 - free_margin(total)) };
+        let shared = self.cfg["sharedGraphics"] == Value::Bool(true);
+        let fit = Fit { file, per_token: shape.per_token, experts: info.experts > 0, card: if shared { 0.0 } else { extras::card_gb(self.cfg) * GIB }, ram: free, big_steps: extras::conductor_on(self.cfg) };
+        let args = self.mem_args(model);
+        let most = bobs_pick(model).max(65536);
+        let c = auto_ctx(&fit, most, &|c| kv_bytes(Some(fit.per_token), c as f64, &args, &self.tiers_for(model, c), 4096.0).unwrap_or(0.0));
+        AUTO.lock().unwrap().get_or_insert_with(HashMap::new).insert(path, c);
+        Some(c)
     }
 
     /// roomFor: whether a context fits this computer (the card plus RAM, less the system's share) before loading it.
@@ -630,7 +741,7 @@ pub fn ctx_view(cfg: &Value, look: &Look) -> Value {
     }
     for (model, labels) in &jobs {
         let max = look.max_ctx(model);
-        let pick = bobs_pick(model);
+        let pick = auto_cap(cfg, model, bobs_pick(model));
         let could = look.stretch_max(model);
         if could.is_some() {
             any_stretch = true;
@@ -666,7 +777,8 @@ pub fn ctx_view(cfg: &Value, look: &Look) -> Value {
 
 /// GET /api/brain-ctx.
 pub fn brain_ctx(b: &Brain, _c: &Call) -> Reply {
-    let cfg = b.cfg();
+    let mut cfg = b.cfg();
+    settle_auto(&mut cfg, &b.machine, b.engine.main.current().is_some());
     let look = Look::new(&cfg, &b.machine);
     Reply::ok(ctx_view(&cfg, &look))
 }
@@ -827,6 +939,45 @@ mod tests {
         assert_eq!(slug_of("..."), "lab-brain");
         assert!(ctx_guide(None, 32768, true, None).starts_with("The trained length"));
         assert!(ctx_guide(Some(262144), 262144, false, Some(1048576)).contains("reaches 1M"));
+    }
+
+    #[test]
+    fn the_automatic_size_fits_the_card_and_the_free_ram() {
+        // Qwen3.6 35B at Q4 and its chat memory at 8 bits.
+        let f = |file: f64, experts: bool, card: f64, ram: f64| Fit { file: file * GIB, per_token: 10240, experts, card: card * GIB, ram: ram * GIB, big_steps: true };
+        let kv = |c: u64| c as f64 * 10240.0 * 34.0 / 32.0;
+        let auto = |x: Fit| auto_ctx(&x, 262144, &kv);
+        // The PC it was measured on: about 21.5 GB free before the load, less the 2.9 GB margin.
+        assert_eq!(auto(f(20.8, true, 16.0, 18.6)), 32768);
+        // 64 GB of RAM has room for all of it, and a size in between gets a size in between.
+        assert_eq!(auto(f(20.8, true, 16.0, 50.0)), 262144);
+        assert_eq!(auto(f(20.8, true, 16.0, 24.0)), 131072);
+        // A model that is whole on the card takes RAM only for the mask.
+        assert_eq!(auto(f(5.0, false, 16.0, 8.0)), 262144);
+        // No card: everything is in RAM.
+        assert_eq!(auto(f(5.0, false, 0.0, 8.0)), 65536);
+        // Never more than asked, and never under the floor.
+        assert_eq!(auto_ctx(&f(5.0, false, 16.0, 50.0), 65536, &kv), 65536);
+        assert_eq!(auto(f(60.0, true, 8.0, -3.0)), AUTO_MIN);
+    }
+
+    #[test]
+    fn an_automatic_size_is_capped_and_a_picked_one_is_not() {
+        let m = "qwen3.6-35b-a3b";
+        let mut cfg = json!({ "session": "normal", "models": { "bob": m }, "autoCtx": { m: 65536 } });
+        assert_eq!(crate::status::model_for(&cfg, "bob").2, Some(65536));
+        assert_eq!(crate::agent::flow::low_ctx_for(&cfg, m), 65536);
+        cfg["sessionCtx"] = json!({ "normal": 131072 });
+        assert_eq!(crate::status::model_for(&cfg, "bob").2, Some(131072));
+        assert_eq!(crate::agent::flow::low_ctx_for(&cfg, m), 131072);
+        assert_eq!(auto_cap(&cfg, "another", 262144), 262144);
+    }
+
+    #[test]
+    fn a_split_file_counts_every_part() {
+        let names = |f: &str| file_parts(Path::new(f)).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>();
+        assert_eq!(names("/m/A-00001-of-00003.gguf"), ["A-00001-of-00003.gguf", "A-00002-of-00003.gguf", "A-00003-of-00003.gguf"]);
+        assert_eq!(names("/m/A.gguf"), ["A.gguf"]);
     }
 
     #[test]
