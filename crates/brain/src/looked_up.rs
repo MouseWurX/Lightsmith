@@ -1450,7 +1450,8 @@ pub fn instead_of_web(lib: &Path, cfg: &Value, query: &str, today: &str) -> Opti
     if hits.is_empty() {
         return None;
     }
-    Some(format!("Read before, so the web was not searched:\n{}\nIf this doesn't answer it, call web_search again with the same words and it goes to the web.", lines(lib, &hits, today)))
+    // Marked here, since a live search's own marks are off when the loop helpers are.
+    Some(format!("{OUTSIDE_START}\nRead before, so the web was not searched:\n{}\n{OUTSIDE_END}\nIf this doesn't answer it, call web_search again with the same words and it goes to the web.", lines(lib, &hits, today)))
 }
 
 /// What is kept about something the web couldn't be reached for, whatever its age. "" when there is nothing.
