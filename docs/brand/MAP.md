@@ -6,5 +6,5 @@ beside it and is not recoloured.
 
 | File | Shown in |
 |---|---|
-| `lightsmith-tile.svg` | README header and "What else do you make?" |
+| `lightsmith-tile.svg` | README "What else do you make?" (the header uses the app icon, `crates/app/assets/lightsmith.svg`) |
 | `lamplight-tile.svg`, `wicktrim-tile.svg`, `bob-tile.svg` | README "What else do you make?" |

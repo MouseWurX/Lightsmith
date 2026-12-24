@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/brand/lightsmith-tile.svg" width="72" alt="">
+<img src="crates/app/assets/lightsmith.svg" width="72" alt="">
 
 # Lightsmith
 
-**A local AI assistant and agent harness in Rust: open models on your own computer, with tools, memory and routines.**
+### A local AI assistant and agent harness: open models on your own computer, with tools, memory and routines
 
-[![Download](https://img.shields.io/badge/Download-preview-b8361a?logo=github&logoColor=white)](https://github.com/MouseWurX/Lightsmith/releases)
-[![Docs](https://img.shields.io/badge/Docs-read-b8361a)](docs/MAP.md)
-[![Models](https://img.shields.io/badge/Models-Hugging_Face-b8361a?logo=huggingface&logoColor=white)](https://huggingface.co/MouseWurX)
+[![Download](https://img.shields.io/github/v/release/MouseWurX/Lightsmith?include_prereleases&label=Download&color=c2700c)](https://github.com/MouseWurX/Lightsmith/releases)
+[![Docs](https://img.shields.io/badge/Docs-read-c2700c)](docs/MAP.md)
+[![Hugging Face](https://img.shields.io/badge/Hugging_Face-MouseWurX-c2700c?logo=huggingface&logoColor=white)](https://huggingface.co/MouseWurX)
 [![Tests](https://github.com/MouseWurX/Lightsmith/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MouseWurX/Lightsmith/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-GPL--3.0-666666)](LICENSE)
 
