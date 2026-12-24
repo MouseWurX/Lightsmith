@@ -82,8 +82,44 @@ pub struct Shelf {
 const STOP: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "in", "is", "it",
     "its", "me", "much", "my", "of", "on", "or", "the", "this", "to", "what", "when", "where", "which", "who", "why",
-    "with", "you",
+    "with", "without", "you",
 ];
+
+/// Words that end in s but are not plurals.
+const KEEP: &[&str] = &["gas", "bias", "lens", "series", "species", "physics", "mathematics", "always", "alias", "atlas", "canvas", "pancreas", "kudos", "chaos"];
+
+/// A word in the singular, by English's regular endings ("masses" mass, "bodies" body, "neutrons" neutron); a word
+/// that isn't a plural, or an irregular one, comes back as it is.
+pub fn singular(w: &str) -> String {
+    let cut = |n: usize| w[..w.len() - n].to_string();
+    if w.len() < 4 || !w.is_ascii() || !w.ends_with('s') || ["ss", "us", "is"].iter().any(|e| w.ends_with(e)) || KEEP.contains(&w) || w.chars().any(|c| c.is_ascii_digit()) {
+        w.to_string()
+    } else if w.len() > 4 && w.ends_with("ies") {
+        cut(3) + "y"
+    } else if ["sses", "shes", "ches", "xes", "zzes"].iter().any(|e| w.ends_with(e)) {
+        cut(2)
+    } else {
+        cut(1)
+    }
+}
+
+/// The other forms a word may be written in: its singular, or its plural.
+pub fn other_numbers(w: &str) -> Vec<String> {
+    let one = singular(w);
+    if one != w {
+        return vec![one];
+    }
+    if w.len() < 3 || !w.chars().all(|c| c.is_ascii_alphabetic()) || (w.ends_with('s') && !w.ends_with("ss")) {
+        return Vec::new();
+    }
+    vec![if ["ss", "sh", "ch", "x", "z"].iter().any(|e| w.ends_with(e)) {
+        format!("{w}es")
+    } else if w.ends_with('y') && !["ay", "ey", "oy", "uy"].iter().any(|e| w.ends_with(e)) {
+        format!("{}ies", &w[..w.len() - 1])
+    } else {
+        format!("{w}s")
+    }]
+}
 
 /// Lower-case words of letters and digits; a word joined by '-' or '.' between letters or digits (P-52, 4.3) is kept
 /// whole as well as in parts, so "p-52" and "p52" both find the P-52 Merlin.
@@ -111,19 +147,26 @@ fn text_of(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).map(str::trim).unwrap_or("").to_string()
 }
 
-/// One fact line, checked.
+/// One plugin fact line, checked. A plugin's facts are short, so a long text is cut.
 pub fn parse_fact(plugin: &str, line: &str) -> Result<Fact, String> {
+    let mut f = parse_piece(plugin, line)?;
+    if f.text.chars().count() > MAX_TEXT {
+        f.text = f.text.chars().take(MAX_TEXT).collect();
+    }
+    Ok(f)
+}
+
+/// One line of a library pack, checked, with its text whole: a pack's maker has already cut it into pieces, and a
+/// second cut here would go through a program, a proof or a table.
+pub fn parse_piece(plugin: &str, line: &str) -> Result<Fact, String> {
     let v: Value = serde_json::from_str(line).map_err(|e| format!("not JSON ({e})"))?;
     if !v.is_object() {
         return Err("not a JSON object".into());
     }
     let (id, title) = (text_of(&v, "id"), text_of(&v, "title"));
-    let mut text = text_of(&v, "text");
+    let text = text_of(&v, "text");
     if id.is_empty() || title.is_empty() || text.is_empty() {
         return Err("needs id, title and text".into());
-    }
-    if text.chars().count() > MAX_TEXT {
-        text = text.chars().take(MAX_TEXT).collect();
     }
     Ok(Fact {
         plugin: plugin.to_string(),
@@ -398,14 +441,17 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     }
     // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
     let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    let facts_at = out.len();
     if !lines.is_empty() {
         out.push_str("From Lightwell (facts, best first):\n");
         for (i, h) in lines.iter().enumerate() {
             let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
-            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+            let kind = if h.kind == "benchmark" { " (benchmark pack)" } else { "" };
+            out.push_str(&format!("{}. {}{via}{kind}.{source}\n", i + 1, h.fact.text));
         }
     }
+    let passages_at = out.len();
     if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
         for (i, h) in passages.iter().enumerate() {
@@ -413,6 +459,12 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
         }
+    }
+    // The search puts a passage first when it has the very code name or version asked about.
+    if library.first().is_some_and(|h| !crate::lightwell::is_fact(h)) {
+        let before = out[facts_at..passages_at].to_string();
+        out.replace_range(facts_at..passages_at, "");
+        out.push_str(&before);
     }
     if !mine.is_empty() {
         out.push_str("From earlier chats and topics:\n");
@@ -423,6 +475,37 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     }
     out.trim_end().to_string()
 }
+
+/// What the knowledge library has on a message, as a note for the model, and how many entries: found by the app before
+/// the model answers. None when nothing fits, or when the library isn't ready within `wait` (it goes on getting ready).
+pub fn given(lib: &Path, cfg: &Value, text: &str, wait: std::time::Duration) -> Option<(String, usize)> {
+    if !lib.is_dir() {
+        return None;
+    }
+    // One at a time: while a big pack is being indexed, messages don't pile up behind it.
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::SeqCst;
+    if BUSY.swap(true, SeqCst) {
+        return None;
+    }
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            BUSY.store(false, SeqCst);
+        }
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
+    std::thread::spawn(move || {
+        let _free = Free;
+        let _ = tx.send(crate::lightwell::about_message(&lib, &cfg, &text));
+    });
+    let hits = rx.recv_timeout(wait).ok().filter(|h| !h.is_empty())?;
+    let none = Shelf::default();
+    Some((format!("{GIVEN_NOTE}\n{}", tool_answer(&none, &none, &hits, "")), hits.len()))
+}
+
+const GIVEN_NOTE: &str = "The app looked this message up in the user's knowledge library. Use what answers it, in place of what you remember, and name the source. Leave out anything that is about something else, without mentioning it. For more, call lookup.";
 
 /// GET /api/knowledge?q=...&plugin=...&n=...: the best facts for a query, and what could not be read.
 pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {

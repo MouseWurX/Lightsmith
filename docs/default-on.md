@@ -26,7 +26,7 @@ its own switch said.
 | Answer without refusing (per model, `<data>/refusal/state.json`) | crates/brain/src/refusal.rs | Stays off until you switch it on for a model, as Bob's does (owner, 22 Dec 2026: parity). The first time asks, then takes the graphics card for the set-up. |
 | Switch to Gaming when a game starts (`gameSwitch`) | crates/brain/src/agent/game_switch.rs | On. |
 | Skills (`skills`) | crates/brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
-| Look up knowledge (`knowledgeLookup`) | crates/brain/src/knowledge.rs | Stays off: waiting on a benchmark result, and needs a library pulled first. |
+| Look up knowledge (`knowledgeLookup`) | crates/brain/src/knowledge.rs | On (8 Dec 2026): 100 of 100 with lookup against 6 of 100 without. Since 24 Dec every message is looked up by the app itself. Nothing happens without a pack. |
 | Cloud brains (`cloudBrains`) | crates/brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |
 | Cloud helpers (`cloudHelpers.<service>.enabled`) | crates/brain/src/agent/cloud_helpers.rs | Stays off: each use sends the job to a company's servers and costs money. Each use also shows a card, even with Skip approvals on. |
 | Chat heads (`chatHeads.claude`, `.openai`, `.gemini`) | crates/brain/src/chat_heads.rs | Stays off: each reply costs money and sends the chat to that company. Adding a key turns one on, after its privacy card; a monthly limit of $20 holds until you change it. |

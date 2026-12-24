@@ -15,6 +15,9 @@ description: Reading a passage of a knowledge pack and writing down the facts it
 - Skip opinions, examples, exercises, history told as a story, and anything vague ("very large", "about the same").
 - Copy every number, symbol, formula, date and name exactly as the passage prints it, character for character. Never
   fill one in or correct one from memory. If the passage does not state it, do not write it.
+- A formula is copied whole, from its first symbol to its last, in the passage's own LaTeX. Never shorten it, solve it
+  for something else, swap its sides or take only part of it. Keep every minus sign, power and index.
+- Where the passage says "[equation not readable in this PDF]", write no fact that needs that equation.
 - But if a number, formula or symbol looks damaged, incomplete or mangled in the passage (half an equation, a formula
   the sentence talks about that isn't there, a symbol that is clearly a reading error, a number fused with letters, a
   run of stray superscripts), skip that fact entirely. Never guess what the text meant: a missing fact is harmless, a

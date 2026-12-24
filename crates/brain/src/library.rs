@@ -8,8 +8,8 @@
 //   pack.json   {"id", "name", "kind": "reference" | "benchmark" | "yours", "licence", "source", "facts", "built"}
 //   index/      a tantivy index of the pack's pieces (title counted twice, topic, text; BM25)
 //
-// A piece is the same JSON line as a plugin fact (knowledge.rs parse_fact): id, title and text required; topic, patch,
-// source and licence kept. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
+// A piece is the same JSON line as a plugin fact (knowledge.rs parse_piece): id, title and text required; topic, patch,
+// source and licence kept, and the text never cut. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
 // half-built pack is never searched and a rebuild never loses the old one until the new one is whole.
 //
 // The switch: everything here is searched only while "knowledgeLookup" is on (on unless settings.json says false) (one setting, Look up
@@ -19,7 +19,7 @@
 //
 // Nothing here goes off the computer: packs are read and built from local files only.
 
-use crate::knowledge::{parse_fact, Fact};
+use crate::knowledge::{parse_piece, Fact};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -58,7 +58,7 @@ pub struct Pack {
 }
 
 impl Pack {
-    fn from_json(v: &Value) -> Option<Pack> {
+    pub fn from_json(v: &Value) -> Option<Pack> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
         let id = s("id");
         if !valid_id(&id) {
@@ -75,6 +75,11 @@ impl Pack {
 /// Whether the pack is ticked on (settings.json "knowledgePacks": {"<id>": false} turns one off; on by default).
 pub fn pack_on(cfg: &Value, id: &str) -> bool {
     cfg.get("knowledgePacks").and_then(|m| m.get(id)) != Some(&Value::Bool(false))
+}
+
+/// Whether a pack keeps its facts as data (facts.jsonl), whatever it is called: Lightwell serves those as fact lines.
+pub fn holds_facts(lib: &Path, id: &str) -> bool {
+    lib.join(id).join("facts.jsonl").is_file()
 }
 
 /// Every installed pack (a folder with a readable pack.json and an index), sorted by id, and what could not be read.
@@ -148,7 +153,7 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
             if line.is_empty() {
                 continue;
             }
-            match parse_fact(&meta.id, &line) {
+            match parse_piece(&meta.id, &line) {
                 Ok(x) => add(x),
                 Err(why) => bad.push((n + 1, why)),
             }
@@ -163,6 +168,11 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
 /// Builds pack `meta.id` from whatever `fill` hands to `add` (one piece at a time, so a pack of gigabytes never sits
 /// in memory). Swapped in only when whole; an error or no pieces at all leaves the old pack as it was.
 pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
+    build_keeping(lib, meta, today, false, fill)
+}
+
+/// `build_from`, and with `keep` the old pack's own files (facts.jsonl, links.jsonl and the like) go into the new one.
+pub fn build_keeping(lib: &Path, meta: &Pack, today: &str, keep: bool, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
     if !valid_id(&meta.id) {
         return Err("a pack id is 1 to 64 lower-case letters, digits and dashes".into());
     }
@@ -210,9 +220,19 @@ pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mu
     let mut p = meta.clone();
     p.facts = done.facts;
     p.built = today.to_string();
-    std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&p.to_json()).unwrap_or_default()).map_err(|e| e.to_string())?;
+    let mut about = p.to_json();
+    about["reader"] = json!(crate::library_get::READER);
+    std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&about).unwrap_or_default()).map_err(|e| e.to_string())?;
     let live = lib.join(&meta.id);
     let old = lib.join(format!("{}.old", meta.id));
+    if keep {
+        for e in std::fs::read_dir(&live).into_iter().flatten().flatten().filter(|e| e.path().is_file() && e.file_name() != "pack.json") {
+            if let Err(why) = std::fs::copy(e.path(), work.join(e.file_name())) {
+                let _ = std::fs::remove_dir_all(&work);
+                return Err(format!("can't copy {}: {why}", e.path().display()));
+            }
+        }
+    }
     let _ = std::fs::remove_dir_all(&old);
     if live.exists() {
         // On Windows an open index holds its files: close ours first, and give a search still running a moment.
@@ -237,6 +257,36 @@ fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
         }
+    }
+}
+
+fn about(lib: &Path, id: &str) -> Option<Value> {
+    serde_json::from_str(std::fs::read_to_string(lib.join(id).join("pack.json")).ok()?.trim_start_matches('\u{feff}')).ok()
+}
+
+/// Gives pack `to` the reader version of pack `from`: facts are as good as the passages they came from.
+pub(crate) fn copy_reader(lib: &Path, from: &str, to: &str) {
+    let (Some(a), Some(mut b)) = (about(lib, from), about(lib, to)) else { return };
+    b["reader"] = a["reader"].clone();
+    let _ = std::fs::write(lib.join(to).join("pack.json"), serde_json::to_string_pretty(&b).unwrap_or_default());
+    forget(&lib.join(to));
+}
+
+/// Whether a pack's pages were read by a version of the page readers that broke equations, tables and code
+/// (`library_get::READER` is newer than what built it), so it is due to be got or read again. Only packs made from
+/// pages count: the app's own sources, your folders, and facts read from either. Packs of ready-made lines don't.
+pub fn stale(lib: &Path, p: &Pack) -> bool {
+    if about(lib, &p.id).and_then(|v| v["reader"].as_u64()).unwrap_or(0) >= crate::library_get::READER {
+        return false;
+    }
+    let of_pages = |id: &str, kind: &str| kind == "yours" || crate::library_get::sources()["sources"].as_array().into_iter().flatten().any(|s| s["id"] == json!(id) && s["items"].as_array().into_iter().flatten().any(|i| !matches!(i["read"].as_str(), Some("codata" | "elements"))));
+    if p.kind == "benchmark" {
+        return false;
+    }
+    match p.id.strip_suffix("-facts").filter(|_| holds_facts(lib, &p.id)) {
+        // Facts filed by Sort, or made elsewhere, name no pack here; nothing says their pages were misread.
+        Some(base) => about(lib, base).is_some_and(|b| of_pages(base, b["kind"].as_str().unwrap_or(""))) && p.source.starts_with("Facts read from "),
+        None => of_pages(&p.id, &p.kind),
     }
 }
 
@@ -312,21 +362,424 @@ fn plain_query(q: &str) -> String {
     t.split_whitespace().take(32).collect::<Vec<_>>().join(" ")
 }
 
-/// The best `n` pieces for `query` across the packs that are on, best first.
+/// The query with each word's other number added ("masses of neutrons" also finds "neutron: mass").
+fn both_numbers(q: &str) -> String {
+    let mut out = q.to_string();
+    for w in q.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()) {
+        for v in crate::knowledge::other_numbers(&w.to_lowercase()) {
+            out.push(' ');
+            out.push_str(&v);
+        }
+    }
+    out
+}
+
+/// Word counts over every pack searched, so a word is as rare in one pack's scores as in another's. With each pack's own
+/// counts, a word that is rare in a pack about something else ("cut" among theorems) outscored the pack that is about
+/// the question.
+struct AllPacks<'a>(&'a [(Pack, Arc<Open>, tantivy::Searcher)]);
+
+/// The packs that are on and can be searched.
+fn open_on(lib: &Path, cfg: &Value) -> Vec<(Pack, Arc<Open>, tantivy::Searcher)> {
+    let on = packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id));
+    on.filter_map(|p| {
+        let o = open(&lib.join(&p.id)).ok()?;
+        fields_of(&o.index.schema())?;
+        let s = o.reader.searcher();
+        Some((p, o, s))
+    })
+    .collect()
+}
+
+/// What a question asks about, weighed over the packs that are on.
+pub fn asked(lib: &Path, cfg: &Value, question: &str) -> Asked {
+    Asked::new(question, &AllPacks(&open_on(lib, cfg)))
+}
+
+impl AllPacks<'_> {
+    fn sum(&self, f: &dyn Fn(&tantivy::Searcher) -> tantivy::Result<u64>) -> tantivy::Result<u64> {
+        self.0.iter().map(|(_, _, s)| f(s)).sum()
+    }
+}
+
+impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
+    fn total_num_tokens(&self, field: Field) -> tantivy::Result<u64> {
+        self.sum(&|s| s.total_num_tokens(field))
+    }
+    fn total_num_docs(&self) -> tantivy::Result<u64> {
+        self.sum(&|s| s.total_num_docs())
+    }
+    fn doc_freq(&self, term: &tantivy::Term) -> tantivy::Result<u64> {
+        self.sum(&|s| s.doc_freq(term))
+    }
+}
+
+/// Words that say what kind of help is wanted, not what about: they don't count for how well a passage fits.
+const ASKING: &[&str] = &[
+    "about", "all", "am", "answer", "any", "anyone", "because", "been", "best", "better", "but", "cause", "caused",
+    "could", "describe", "did", "didn", "does", "doesn", "don", "every", "example", "explain", "find", "get", "give",
+    "good", "had", "has", "have", "he", "hello", "help", "her", "hi", "him", "his", "if", "into", "isn", "just",
+    "know", "last", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
+    "more", "most", "must", "need", "new", "no", "not", "now", "off", "one", "only", "other", "our", "out", "over",
+    "please", "re", "s", "said", "say", "says", "she", "should", "show", "since", "so", "some", "such", "symptom",
+    "symptoms", "t", "take", "taken", "tell", "than", "thanks", "that", "their", "them", "then", "there", "these",
+    "they", "thing", "too", "under", "up", "us", "use", "used", "ve", "very", "want", "was", "way", "we", "were",
+    "while", "whose", "will", "without", "work", "would", "write", "yes", "yet", "your",
+];
+
+/// Whether a word only asks ("tell", "please") and says nothing of what about.
+pub fn is_asking(w: &str) -> bool {
+    ASKING.contains(&w)
+}
+
+/// A passage's length in words that counts as usual when its words are weighed.
+const USUAL_WORDS: f32 = 200.0;
+
+/// The least share of a question's rarity a passage must cover to be shown (`Asked::covered`), and the amount that is
+/// enough whatever the share: a long message about a mixture-of-experts model holds many words no passage has. Set by
+/// 66 questions about nothing in the library and 879 about something in it (docs/handoffs/meaning-search.md).
+const SHARE: f32 = 0.6;
+const PLENTY: f32 = 28.0;
+/// The least share of a question a one-word name must be for its facts to be shown (`Asked::names`).
+const NAMED: f32 = 0.36;
+
+/// The same for a passage's one-word title (`Asked::titled`): higher, since headings are often everyday words ("Install").
+const TITLED: f32 = 0.42;
+
+/// The question's words, each with how rare it is over every pack.
+pub struct Asked {
+    words: Vec<(String, f32)>,
+    /// The ones written like a code or a gene (TP53, CFTR), which name one thing even in a long message.
+    codes: Vec<String>,
+    whole: Whole,
+}
+
+/// What a question names that means something only as a whole: SQLITE_MAX_COLUMN, 3.45.0, 15 April 2024, error 517. The
+/// index has their parts, so that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX
+/// nearer than the name. Asked for by the Models project.
+#[derive(Default)]
+pub struct Whole(Vec<Exact>);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// A name with an underscore. It names one thing in every pack, where many programs have a 1.2.0.
+    Code,
+    Version,
+    Date,
+    Number,
+}
+
+struct Exact {
+    kind: Kind,
+    /// The ways it may be written, lower case, the first as phrases to search for.
+    forms: Vec<String>,
+    /// Its words as the index has them.
+    parts: Vec<String>,
+}
+
+const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/// Words before a number that names an error ("error 517"), and what a passage may have there.
+const NUMBERED: [&str; 6] = ["error", "code", "errno", "status", "signal", "http"];
+/// Words that come with a version, a date or an error number and don't say whose it is.
+const WHOSE: &[&str] = &["version", "release", "released", "releasing", "date", "error", "code", "result", "number", "status", "came", "come", "changed", "change", "mean", "program"];
+
+fn is_number(w: &str) -> bool {
+    !w.is_empty() && w.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The dates in a question, each in the ways a text may write it.
+fn dates_in(q: &str) -> Vec<Vec<String>> {
+    let words: Vec<String> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    let month = |w: &str| (w.len() >= 3).then(|| MONTHS.iter().position(|m| *m == w || m[..3] == *w || (w == "sept" && *m == "september"))).flatten().map(|m| m + 1);
+    let day = |w: &str| {
+        let w = ["st", "nd", "rd", "th"].iter().find_map(|e| w.strip_suffix(e)).unwrap_or(w);
+        w.parse::<usize>().ok().filter(|d| is_number(w) && (1..=31).contains(d))
+    };
+    let year = |w: &str| w.parse::<usize>().ok().filter(|y| w.len() == 4 && is_number(w) && *y >= 1000);
+    let iso_month = |w: &str| w.parse::<usize>().ok().filter(|m| w.len() == 2 && (1..=12).contains(m));
+    words
+        .windows(3)
+        .filter_map(|w| {
+            let (d, m, y) = if let (Some(d), Some(m), Some(y)) = (day(&w[0]), month(&w[1]), year(&w[2])) {
+                (d, m, y)
+            } else if let (Some(m), Some(d), Some(y)) = (month(&w[0]), day(&w[1]), year(&w[2])) {
+                (d, m, y)
+            } else {
+                (day(&w[2])?, iso_month(&w[1])?, year(&w[0])?)
+            };
+            let long = MONTHS[m - 1];
+            let mut forms = vec![format!("{y}-{m:02}-{d:02}")];
+            for name in [long, &long[..3]] {
+                forms.extend([format!("{d} {name} {y}"), format!("{name} {d}, {y}"), format!("{name} {d} {y}")]);
+            }
+            Some(forms)
+        })
+        .collect()
+}
+
+impl Whole {
+    pub fn new(q: &str) -> Whole {
+        let mut all: Vec<Exact> = Vec::new();
+        let mut add = |kind: Kind, forms: Vec<String>, said: &str| {
+            if !all.iter().any(|e| e.forms == forms) {
+                let mut parts: Vec<String> = index_words(said).collect();
+                parts.extend(index_words(&forms[0]));
+                all.push(Exact { kind, forms, parts });
+            }
+        };
+        for forms in dates_in(q) {
+            let said = forms.join(" ");
+            add(Kind::Date, forms, &said);
+        }
+        let mut before = "";
+        for raw in q.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')) {
+            let w = raw.trim_matches('.');
+            if w.is_empty() {
+                continue;
+            }
+            let (low, named) = (w.to_lowercase(), before.to_lowercase());
+            let digits = |p: &str| p.chars().next().is_some_and(|c| c.is_ascii_digit());
+            if w.contains('_') && w.chars().filter(|c| c.is_alphanumeric()).count() >= 3 {
+                add(Kind::Code, vec![low], w);
+            } else if w.contains('.') && w.split('.').skip(1).all(digits) {
+                // "2.5 atm" is an amount. A number with one dot is a version after the name of what has versions
+                // ("Python 3.14", "version 3.14", "gpt-4.1") or joined to it ("qwen3.5", "v3.14").
+                let of = ["version", "release", "v"].contains(&named.as_str()) || (before.starts_with(|c: char| c.is_ascii_uppercase()) && !is_asking(&named) && !crate::knowledge::words(&named).is_empty());
+                let joined = q[..raw.as_ptr() as usize - q.as_ptr() as usize].ends_with('-') && !before.is_empty();
+                if !digits(w) || w.split('.').count() > 2 || of || joined {
+                    add(Kind::Version, vec![low.strip_prefix('v').filter(|v| digits(v)).unwrap_or(&low).to_string()], w);
+                }
+            } else if is_number(w) && NUMBERED.contains(&named.as_str()) {
+                add(Kind::Number, NUMBERED.iter().map(|n| format!("{n} {w}")).chain([format!("({w})")]).collect(), w);
+            }
+            before = w;
+        }
+        Whole(all)
+    }
+
+    /// How many of them a passage holds, one in its title counting twice.
+    pub fn held(&self, title: &str, text: &str) -> usize {
+        self.holds(title, text).iter().sum()
+    }
+
+    /// For each: 2 when the title has it, 1 when the text does.
+    fn holds(&self, title: &str, text: &str) -> Vec<usize> {
+        if self.0.is_empty() {
+            return Vec::new();
+        }
+        let (title, text) = (title.to_lowercase(), text.to_lowercase());
+        let within = |t: &str, e: &Exact| e.forms.iter().any(|f| holds_whole(t, f));
+        self.0.iter().map(|e| if within(&title, e) { 2 } else { usize::from(within(&text, e)) }).collect()
+    }
+
+    /// Whether a passage is titled with another of the kind asked about, and holds none that was asked for: 3.32.1 when
+    /// the question says 3.32.0. It is about something else, however much of the rest matches.
+    fn another(&self, title: &str, text: &str) -> bool {
+        if self.0.is_empty() {
+            return false;
+        }
+        let holds = self.holds(title, text);
+        let has = |k: Kind| self.0.iter().zip(&holds).any(|(e, h)| e.kind == k && *h > 0);
+        Whole::new(title).0.iter().any(|t| self.0.iter().any(|e| e.kind == t.kind) && !has(t.kind))
+    }
+
+    /// The passages that hold them first, the order otherwise kept.
+    pub fn first(&self, hits: &mut [Hit]) {
+        hits.sort_by_cached_key(|h| std::cmp::Reverse(self.held(&h.fact.title, &h.fact.text)));
+    }
+}
+
+/// Whether `w` stands in `text` whole: 3.45.0 isn't in "3.45.0.1" or "13.45.0", and is in "v3.45.0" and "3.45.0.".
+fn holds_whole(text: &str, w: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(w).any(|(i, _)| {
+        let (a, z) = (&text[..i], &text[i + w.len()..]);
+        let a = a.strip_suffix('v').filter(|b| w.starts_with(|c: char| c.is_ascii_digit()) && !b.ends_with(part)).unwrap_or(a);
+        let mut z = z.chars();
+        let ends = match z.next() {
+            Some('.') => !z.next().is_some_and(part) || !w.contains('.'),
+            c => !c.is_some_and(part),
+        };
+        ends && !a.ends_with(part) && !(w.contains('.') && a.ends_with('.'))
+    })
+}
+
+/// Words as the index has them (letters and digits, lower case), each in the singular.
+fn index_words(t: &str) -> impl Iterator<Item = String> + '_ {
+    t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| crate::knowledge::singular(&w.to_lowercase()))
+}
+
+impl Asked {
+    fn new(q: &str, counts: &AllPacks) -> Asked {
+        use tantivy::query::Bm25StatisticsProvider as _;
+        let all = counts.total_num_docs().unwrap_or(0) as f32;
+        let mut words: Vec<String> = Vec::new();
+        let plain = |w: &str| !crate::knowledge::words(w).is_empty() && !ASKING.contains(&w);
+        for w in q.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).filter(|w| plain(w)).map(|w| crate::knowledge::singular(&w)) {
+            if !words.contains(&w) {
+                words.push(w);
+            }
+        }
+        let rare = |w: &String| {
+            let forms = std::iter::once(w.clone()).chain(crate::knowledge::other_numbers(w));
+            let of = |form: &str| {
+                let Some((_, o, _)) = counts.0.first() else { return 0 };
+                let Some(f) = fields_of(&o.index.schema()) else { return 0 };
+                [f.title, f.text, f.topic].iter().filter_map(|f| counts.doc_freq(&tantivy::Term::from_field_text(*f, form)).ok()).max().unwrap_or(0)
+            };
+            let have = (forms.map(|x| of(&x)).sum::<u64>() as f32).min(all);
+            (1.0 + (all - have + 0.5) / (have + 0.5)).ln()
+        };
+        let code = |w: &str| {
+            let has = |f: fn(char) -> bool| w.chars().any(f);
+            w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
+        };
+        let codes = q.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.contains('_')).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
+        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q) }
+    }
+
+    /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
+    /// best one is still about something else. A question that names the pack ("rattle", "docs") wants it.
+    fn enough(&self, h: &Hit) -> bool {
+        if self.whole.another(&h.fact.title, &h.fact.text) {
+            return false;
+        }
+        let pack = crate::knowledge::singular(&h.pack);
+        let named = self.words.iter().any(|(w, _)| *w == pack);
+        named || self.titled(&h.fact.title) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+    }
+
+    /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
+    /// tervane" wants the passage titled Tervane, which says "it boils at".
+    fn titled(&self, title: &str) -> bool {
+        // "Thodaen Museum (Survey report)" is about the Thodaen Museum.
+        let bare = title.rsplit_once(" (").filter(|(t, k)| k.ends_with(')') && index_words(t).nth(1).is_some()).map(|(t, _)| t);
+        bare.is_some_and(|t| self.titled_whole(t)) || self.titled_whole(title)
+    }
+
+    fn titled_whole(&self, title: &str) -> bool {
+        let mut own = index_words(title).filter(|w| !crate::knowledge::words(w).is_empty()).peekable();
+        own.peek().is_some() && own.all(|w| self.words.iter().any(|(a, _)| *a == w)) && (self.covered(title, "").0 >= TITLED || self.coded(title) || index_words(title).filter(|w| self.words.iter().any(|(a, _)| a == w)).nth(1).is_some())
+    }
+
+    /// `enough`, for a text and its title.
+    pub fn fits(&self, title: &str, text: &str) -> bool {
+        if self.whole.another(title, text) {
+            return false;
+        }
+        let (share, amount) = self.covered(title, text);
+        let holds = self.whole.holds(title, text);
+        share >= SHARE || amount >= PLENTY || self.coded(title) || self.wholly(title, text, &holds) || (share >= NAMED && (self.coded(text) || holds.iter().any(|h| *h > 0)))
+    }
+
+    /// Whether a passage has the very code name asked about, or its title the version, date or error number. Many
+    /// programs have a 1.2.0, so past a code name it must also share a word that says whose it is, if there is one.
+    fn wholly(&self, title: &str, text: &str, holds: &[usize]) -> bool {
+        let mut held = self.whole.0.iter().zip(holds).filter(|(e, h)| **h == 2 || (**h == 1 && e.kind == Kind::Code)).map(|(e, _)| e).peekable();
+        if held.peek().is_none() {
+            return false;
+        }
+        let whose: Vec<&String> = self.words.iter().map(|(w, _)| w).filter(|w| !WHOSE.contains(&String::as_str(w)) && !self.whole.0.iter().any(|e| e.parts.contains(w))).collect();
+        held.any(|e| e.kind == Kind::Code) || whose.is_empty() || index_words(title).chain(index_words(text)).any(|w| whose.contains(&&w))
+    }
+
+    /// The question's words that a passage has only by accident: parts of a whole name it doesn't hold.
+    fn stray(&self, holds: &[usize]) -> Vec<&String> {
+        let (held, not): (Vec<_>, Vec<_>) = self.whole.0.iter().zip(holds).partition(|(_, h)| **h > 0);
+        not.iter().flat_map(|(e, _)| &e.parts).filter(|p| !held.iter().any(|(e, _)| e.parts.contains(p))).collect()
+    }
+
+    /// Whether a text holds one of the question's codes.
+    fn coded(&self, name: &str) -> bool {
+        index_words(name).any(|w| self.codes.contains(&w))
+    }
+
+    /// Whether a name the question holds is what it asks about, so that what is known of it belongs in the answer even
+    /// where the other words don't match ("what does haemoglobin attach to"). A name of two words or more is; one word
+    /// must be a fair part of the question, or "how do I train my dog to sit" gets facts about Dogs.
+    pub fn names(&self, name: &str) -> bool {
+        let own: Vec<String> = index_words(name).collect();
+        self.words.iter().filter(|(w, _)| own.contains(w)).count() >= 2 || self.covered(name, "").0 >= NAMED || self.coded(name)
+    }
+
+    /// How much of the question a passage is about: the share of its words' rarity the passage covers (0 to 1), and the
+    /// amount. A word in the title counts whole; one in the text counts more the more often it comes, for the passage's
+    /// length, so a long program that has every word somewhere is not about them all.
+    fn covered(&self, title: &str, text: &str) -> (f32, f32) {
+        let total: f32 = self.words.iter().map(|(_, r)| r).sum();
+        if total <= 0.0 {
+            return (1.0, 0.0);
+        }
+        let holds = self.whole.holds(title, text);
+        let stray = self.stray(&holds);
+        let whole: Vec<&String> = self.whole.0.iter().zip(&holds).filter(|(_, h)| **h > 0).flat_map(|(e, _)| &e.parts).collect();
+        let title: std::collections::HashSet<String> = index_words(title).collect();
+        // A question asks for what a fact states: "how are cocoa beans best stored" is covered by "Storing cocoa
+        // beans", so a word counts when its doing form is there instead.
+        let forms = |w: &String| {
+            let mut f = vec![w.clone()];
+            f.extend(crate::lightwell::ing_form(w));
+            f
+        };
+        let (mut n, mut times) = (0u32, HashMap::<String, u32>::new());
+        for w in index_words(text) {
+            n += 1;
+            if let Some((a, _)) = self.words.iter().find(|(a, _)| forms(a).contains(&w)) {
+                *times.entry(a.clone()).or_default() += 1;
+            }
+        }
+        let long = 0.5 * (0.25 + 0.75 * n as f32 / USUAL_WORDS);
+        let got: f32 = self
+            .words
+            .iter()
+            .filter(|(w, _)| !stray.contains(&w))
+            .map(|(w, r)| if whole.contains(&w) || forms(w).iter().any(|f| title.contains(f)) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) })
+            .sum();
+        (got / total, got)
+    }
+}
+
+/// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
+/// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
+/// (`Asked::enough`).
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
-    let q = plain_query(query);
+    search_about(lib, cfg, query, query, n)
+}
+
+/// The same, where `query` is the words to match on and `about` is the question they came from. A caller that adds
+/// word forms of its own ("storing" for "stored") matches on those, while the fit check stays on what was asked.
+pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize) -> Vec<Hit> {
+    // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
+    // question has nothing else.
+    let all = plain_query(query);
+    let asked_about = plain_query(about);
+    let whole = Whole::new(about);
+    let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
+    let q = both_numbers(if content.is_empty() { &all } else { &content });
     if q.is_empty() || n == 0 {
         return Vec::new();
     }
     let mut hits = Vec::new();
-    for p in packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id)) {
-        let Ok(o) = open(&lib.join(&p.id)) else { continue };
+    let open_packs = open_on(lib, cfg);
+    let counts = AllPacks(&open_packs);
+    for (p, o, searcher) in &open_packs {
         let Some(f) = fields_of(&o.index.schema()) else { continue };
         let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
         qp.set_field_boost(f.title, 2.0);
         let (query, _) = qp.parse_query_lenient(&q);
-        let searcher = o.reader.searcher();
-        let Ok(top) = searcher.search(&query, &TopDocs::with_limit(n).order_by_score()) else { continue };
+        let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
+        // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
+        for w in whole.0.iter().flat_map(|e| &e.forms) {
+            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(w)));
+            let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
+            let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
+            let Ok(more) = searcher.search_with_statistics_provider(&both, &TopDocs::with_limit(4 * n).order_by_score(), &counts) else { continue };
+            for m in more {
+                if !top.iter().any(|(_, a)| *a == m.1) {
+                    top.push(m);
+                }
+            }
+        }
         for (score, addr) in top {
             let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
             let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -339,7 +792,18 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
             });
         }
     }
+    let fits = Asked::new(&about.split_whitespace().take(32).collect::<Vec<_>>().join(" "), &counts);
+    hits.retain(|h| fits.enough(h));
+    let asked = crate::lightwell::word_set(&asked_about);
+    if asked.len() >= 3 {
+        let two = |h: &Hit| crate::lightwell::word_set(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text)).intersection(&asked).nth(1).is_some();
+        let good: Vec<Hit> = hits.iter().filter(|h| two(h)).cloned().collect();
+        if !good.is_empty() {
+            hits = good;
+        }
+    }
     hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    whole.first(&mut hits);
     hits.truncate(n);
     hits
 }
@@ -396,7 +860,7 @@ pub fn names_on(lib: &Path, cfg: &Value) -> Vec<String> {
 
 // ---------------------------------------------------------------- routes (group "knowledge")
 
-fn today() -> String {
+pub(crate) fn today() -> String {
     crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0))
 }
 
@@ -406,17 +870,24 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
     let lib = dir(&b.home);
     let (list, problems) = packs(&lib);
     let jobs = crate::library_get::jobs().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let model = crate::library_embed::model_of(&cfg);
     let rows: Vec<Value> = list
         .iter()
         .map(|p| {
             let mut v = p.to_json();
             v["on"] = json!(pack_on(&cfg, &p.id));
+            v["stale"] = json!(stale(&lib, p));
+            v["holdsFacts"] = json!(holds_facts(&lib, &p.id));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
+            // Under the name Settings has for it, which is what the panel compares.
+            if let Some(m) = model.as_deref().filter(|m| v["meaning"]["model"].as_str().is_some_and(|x| crate::library_embed::same_model(x, m))) {
+                v["meaning"]["model"] = json!(m);
+            }
+            v["meaningStopped"] = crate::library_embed::stopped_at(&lib.join(&p.id));
             v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
             v
         })
         .collect();
-    let model = crate::library_embed::model_of(&cfg);
     crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "rented": crate::serverless::job_view(b), "brains": crate::library_facts::brains_here(&cfg, &b.machine), "folder": lib.to_string_lossy(), "problems": problems }))
 }
 
@@ -441,7 +912,23 @@ pub fn post_import(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
 }
 
-/// POST /api/knowledge/packs/switch {id, on}: ticks one pack on or off (settings.json "knowledgePacks").
+/// Ticks pack `id` on or off in the "knowledgePacks" setting; a benchmark pack takes the facts read from it along.
+fn switched(lib: &Path, map: &mut serde_json::Map<String, Value>, id: &str, on: bool) {
+    let mut ids = vec![id.to_string()];
+    if about(lib, id).is_some_and(|v| v["kind"] == "benchmark") {
+        ids.extend(["facts", "trial-facts"].map(|x| format!("{id}-{x}")).into_iter().filter(|x| lib.join(x).is_dir()));
+    }
+    for id in ids {
+        if on {
+            map.remove(&id);
+        } else {
+            map.insert(id, Value::Bool(false));
+        }
+    }
+}
+
+/// POST /api/knowledge/packs/switch {id, on}: ticks one pack on or off (settings.json "knowledgePacks"). A benchmark
+/// pack takes the facts read from it along, so a run with it off really is without its answers.
 pub fn post_switch(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let body = c.body.clone().unwrap_or(Value::Null);
     let id = body.get("id").and_then(Value::as_str).unwrap_or("");
@@ -450,11 +937,7 @@ pub fn post_switch(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
     let on = body.get("on") == Some(&Value::Bool(true));
     let mut map = b.cfg().get("knowledgePacks").and_then(Value::as_object).cloned().unwrap_or_default();
-    if on {
-        map.remove(id);
-    } else {
-        map.insert(id.into(), Value::Bool(false));
-    }
+    switched(&dir(&b.home), &mut map, id, on);
     match crate::config::Settings::open(&b.home, &b.machine).replace(&json!({ "knowledgePacks": map })) {
         Ok(()) => crate::Reply::ok(json!({ "ok": true, "id": id, "on": on })),
         Err(e) => crate::Reply::err(500, &e.to_string()),
@@ -490,6 +973,118 @@ mod tests {
 
     fn line(id: &str, title: &str, text: &str) -> String {
         json!({ "id": id, "title": title, "text": text, "topic": "physics" }).to_string()
+    }
+
+    #[test]
+    fn a_long_program_goes_in_and_comes_back_whole() {
+        let lib = tmp("whole");
+        let program = format!("fn main() {{\n{}}}", "    let total = add(total, 1);\n".repeat(300));
+        let line = json!({ "id": "p", "title": "Rattle program: adder", "text": program }).to_string();
+        let meta = Pack::from_json(&json!({ "id": "rattle", "name": "Rattle", "kind": "reference" })).unwrap();
+        build(&lib, &meta, [line].into_iter(), "2026-12-23").unwrap();
+        let found = crate::lightwell::search(&lib, &json!({}), "rattle adder program", 5);
+        assert_eq!(found[0].fact.text, program);
+        let none = crate::knowledge::Shelf::default();
+        assert!(crate::knowledge::tool_answer(&none, &none, &found, "rattle adder program").contains(&program));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    /// Two packs of ten passages each, so everyday words are common and names are rare.
+    fn two_packs(lib: &Path) {
+        let ship = |i: u32| line(&format!("s{i}"), &format!("Harbour {i}"), &format!("Ships wait at quay {i} while the crew loads cargo and the captain signs papers."));
+        let long = format!("{} person moon first walk {}", "let x = step(x); ".repeat(400), "let y = step(y); ".repeat(400));
+        build(lib, &meta("ships", "reference"), (0..9).map(ship).chain([line("p", "Program", &long)]), "2026-12-23").unwrap();
+        let body = |i: u32| line(&format!("b{i}"), &format!("Organ {i}"), &format!("Organ {i} is part of the body and does its work with blood from the heart."));
+        let gene = line("g", "Cell guardian protein", "The gene TP53 makes this protein, found in the nucleus of the cell.");
+        build(lib, &meta("bodies", "reference"), (0..9).map(body).chain([gene]), "2026-12-23").unwrap();
+    }
+
+    #[test]
+    fn a_passage_titled_with_the_thing_asked_about_is_found() {
+        let lib = tmp("titled");
+        let mut lines: Vec<String> = (0..200).map(|i| line(&format!("p{i}"), &format!("Topic {i}"), ["The boiling water reached the point.", "A cat slept by the door."][i % 2])).collect();
+        lines.push(line("t", "Tervane", "It boils at 131.4 degrees."));
+        lines.push(line("i", "Install", "Run the file and follow the steps."));
+        build(&lib, &meta("a", "reference"), lines.into_iter(), "2026-12-24").unwrap();
+        let first = |q: &str| search(&lib, &json!({}), q, 3).first().map(|h| h.fact.id.clone());
+        assert_eq!(first("What is the boiling point of tervane?").as_deref(), Some("t"));
+        assert_eq!(first("how do I train my hamster and install a big wooden wheel for tervane").as_deref(), None, "one word of many");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_question_about_nothing_in_the_packs_gets_nothing() {
+        let lib = tmp("nothing");
+        two_packs(&lib);
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        for q in ["how do I train my dog to do its work", "recommend a good book about the Roman Empire", "who was the first person to walk on the moon"] {
+            assert_eq!(ids(q), Vec::<String>::new(), "{q}");
+        }
+        assert_eq!(ids("what does the captain sign").len(), 5);
+        assert_eq!(ids("cargo").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_code_or_the_packs_own_name_is_enough() {
+        let lib = tmp("codes");
+        two_packs(&lib);
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        assert_eq!(ids("what illnesses does TP53 cause"), ["g"]);
+        assert_eq!(ids("tell me about wooden sailing cargo boats"), Vec::<String>::new());
+        assert_eq!(ids("tell me about wooden sailing cargo ships").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn code_names_and_versions_are_whole() {
+        let of = |q: &str| Whole::new(q).0.into_iter().map(|mut e| e.forms.remove(0)).collect::<Vec<_>>();
+        assert_eq!(of("What is SQLITE_MAX_COLUMN, and sqlite3_get_table()?"), ["sqlite_max_column", "sqlite3_get_table"]);
+        assert_eq!(of("When was SQLite 3.45.0 released? And v3.46, Python 3.14, gpt-4.1 or qwen3.5?"), ["3.45.0", "3.46", "3.14", "4.1", "qwen3.5"]);
+        assert_eq!(of("What came out on 15 April 2024, May 1st, 2023 and 2022-01-09? I got error 517, not 12 apples."), ["2024-04-15", "2023-05-01", "2022-01-09", "error 517"]);
+        for text in ["released 2024-04-15", "on 15 April 2024.", "Apr 15, 2024"] {
+            assert_eq!(Whole::new("out on April 15, 2024").held("", text), 1, "{text}");
+        }
+        assert_eq!(of("At 2.5 atm, how much is 3.7 grams of node.js, e.g. TP53 or x_1?"), Vec::<String>::new());
+        for (text, w, yes) in [("the sqlite_max_column limit", "sqlite_max_column", true), ("sqlite_max_columns", "sqlite_max_column", false), ("version 3.45.0.", "3.45.0", true), ("v3.45.0", "3.45.0", true), ("3.45.0.1", "3.45.0", false), ("13.45.0", "3.45.0", false), ("1.3.45.0", "3.45.0", false), ("dev3.45.0", "3.45.0", false), ("use sqlite_max_column.x", "sqlite_max_column", true)] {
+            assert_eq!(holds_whole(text, w), yes, "{w} in {text}");
+        }
+    }
+
+    #[test]
+    fn a_whole_code_name_or_version_comes_first() {
+        let lib = tmp("whole");
+        let release = |i: u32| line(&format!("r{i}"), &format!("Tervane version 3.45.{i}, released 2024-01-{:02}", i + 10), &format!("Tervane release notes. Tervane 3.45.{i} was released with fixes to the 3.45 series, version 3."));
+        let near = |i: u32| line(&format!("n{i}"), "Max and min of a column", &format!("The max() of a column, tervane's column max: the max column value {i}."));
+        let limit = line("limit", "Limits", "The default is 2000 columns. TERVANE_MAX_COLUMN can be lowered when it is built, and many other limits are set in the same way, each with its own name and its own default.");
+        build(&lib, &meta("manual", "reference"), (0..12).map(release).chain((0..12).map(near)).chain([limit]), "2026-12-24").unwrap();
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        for i in 0..12 {
+            assert_eq!(ids(&format!("When was Tervane 3.45.{i} released?"))[0], format!("r{i}"));
+        }
+        assert_eq!(ids("What is TERVANE_MAX_COLUMN?")[0], "limit");
+        assert_eq!(ids("tervane_max_column")[0], "limit");
+        assert_eq!(ids("Which Tervane version came out on 15 January 2024?"), ["r5"]);
+        assert!(ids("When was Tervane 3.99.0 released?").is_empty(), "another release is no answer");
+        assert!(ids("What is TERVANE_MAX_DEPTH?").is_empty());
+        assert!(ids("How is butter 3.45.1 churned on a farm in winter?").is_empty());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn error_numbers_and_two_sources_on_one_thing_are_found() {
+        let lib = tmp("numbers");
+        let code = |i: u32| line(&format!("c{i}"), &format!("Tervane: TERVANE_FAULT_{i} (result code {})", 500 + i), &format!("An extended code for a fault of kind {i}."));
+        let two = ["Reader's guide", "Survey report"].map(|s| line(&s[..1].to_lowercase(), &format!("Thodaen Museum ({s})"), "It was opened to the public on 3 May 1911 by the town."));
+        build(&lib, &meta("manual", "reference"), (0..12).map(code).chain(two), "2026-12-24").unwrap();
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        assert_eq!(ids("My program got error 507 from Tervane"), ["c7"]);
+        assert!(ids("My program got error 599 from Tervane").is_empty());
+        assert!(ids("My program got error 507 from Postgres").is_empty(), "another program's 507");
+        let mut both = ids("On what date did the Thodaen Museum open?");
+        both.sort();
+        assert_eq!(both, ["r", "s"]);
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]
@@ -540,6 +1135,47 @@ mod tests {
     }
 
     #[test]
+    fn packs_from_an_older_reader_are_marked_and_a_benchmarks_facts_switch_with_it() {
+        let lib = tmp("stale");
+        let make = |id: &str, kind: &str, source: &str| build(&lib, &Pack { source: source.into(), ..meta(id, kind) }, vec![line("a", "A", "about argon")].into_iter(), "d").unwrap();
+        make("your-books", "yours", "books");
+        make("your-books-facts", "yours", "Facts read from Your books by a brain");
+        make("made-facts", "reference", "by hand");
+        make("lines", "reference", "a fact file");
+        make("sets", "benchmark", "sets");
+        make("sets-facts", "benchmark", "Facts read from sets by a brain");
+        let marked = || packs(&lib).0.iter().filter(|p| stale(&lib, p)).map(|p| p.id.clone()).collect::<Vec<_>>();
+        assert!(marked().is_empty(), "built now");
+        // As packs from before the reader had a version.
+        for p in packs(&lib).0 {
+            std::fs::write(lib.join(&p.id).join("pack.json"), p.to_json().to_string()).unwrap();
+        }
+        assert_eq!(marked(), ["your-books", "your-books-facts"]);
+        // Facts read now from a pack read then are no better than it.
+        make("your-books-facts", "yours", "Facts read from Your books by a brain");
+        copy_reader(&lib, "your-books", "your-books-facts");
+        assert_eq!(marked(), ["your-books", "your-books-facts"]);
+        let mut m = serde_json::Map::new();
+        switched(&lib, &mut m, "sets", false);
+        switched(&lib, &mut m, "your-books", false);
+        assert_eq!(m.keys().collect::<Vec<_>>(), ["sets", "sets-facts", "your-books"]);
+        switched(&lib, &mut m, "sets", true);
+        assert_eq!(m.keys().collect::<Vec<_>>(), ["your-books"]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn plurals_are_searched_too() {
+        let lib = tmp("plural");
+        build(&lib, &meta("p", "reference"), vec![line("a", "Neutron", "The neutron has a mass of 939.565 MeV.")].into_iter(), "d").unwrap();
+        assert_eq!(search(&lib, &json!({ "knowledgeLookup": true }), "neutrons", 5).len(), 1);
+        for (many, one) in [("masses", "mass"), ("bodies", "body"), ("boxes", "box"), ("gas", "gas"), ("axis", "axis"), ("status", "status"), ("neutrons", "neutron")] {
+            assert_eq!(crate::knowledge::singular(many), one);
+        }
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
     fn a_rebuild_replaces_the_pack_and_an_empty_file_keeps_the_old_one() {
         let lib = tmp("rebuild");
         build(&lib, &meta("p", "reference"), vec![line("a", "Old fact", "argon is a noble gas")].into_iter(), "d1").unwrap();
@@ -563,6 +1199,25 @@ mod tests {
         let books_only = search(&lib, &json!({ "knowledgePacks": { "bench": false } }), "entropy", 5);
         assert_eq!(books_only.len(), 1);
         assert_eq!(names_on(&lib, &json!({})), vec!["bench pack".to_string(), "books pack".to_string()]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_word_rare_in_one_pack_does_not_outscore_the_pack_about_the_question() {
+        let lib = tmp("pooled");
+        // As with a pack of theorems beside a few papers: "cut" is rare among the theorems and common in the papers.
+        let mut maths: Vec<String> = (0..400).map(|i| line(&format!("t{i}"), &format!("Theorem {i}"), "Every bounded linear map between normed spaces is continuous.")).collect();
+        maths.push(line("cut1", "Dedekind cut", "A cut."));
+        maths.push(line("cut2", "Cut elimination", "The cut rule."));
+        build(&lib, &meta("maths", "reference"), maths.into_iter(), "d").unwrap();
+        let papers = (0..6).map(|i| line(&format!("e{i}"), &format!("Paper {i}"), "To cut experts from a mixture model, rank the experts by how often the router picks them and cut the least used, then measure what the smaller model lost."));
+        build(&lib, &meta("papers", "reference"), papers, "d").unwrap();
+        let of = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.pack).collect::<Vec<_>>();
+        assert_eq!(of("how do I cut experts from a model"), ["papers"; 5]);
+        // The theorems about cuts are still there for a question about them. One shared word of three isn't enough.
+        assert_eq!(of("dedekind cut")[0], "maths");
+        assert_eq!(of("cut elimination")[0], "maths");
+        assert_eq!(of("elimination of ordinary quantifiers"), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&lib);
     }
 

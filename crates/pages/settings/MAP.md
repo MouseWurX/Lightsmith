@@ -15,7 +15,7 @@ Lightsmith's Settings window and first-run setup (`lightsmith-page-settings`). E
 | Plain JSON editor (settings with no form yet: Models and Performance rows) | `src/lib.rs`: `Editor`, `Wiring::editor_done`, `SettingsPage::editor` |
 | Turning calls into brain requests, routing answers | `src/lib.rs`: `SettingsPage::run`, `on_reply` (tags `get:`, `form:`, `panel:`, `action:`, save JSON) |
 | HTTP to the brain | `src/client.rs` (`call`, `refusal`) |
-| First-run setup (8 cards) | `src/setup.rs`; screen in `crates/ui/src/screens.rs` (`Setup`) |
+| First-run setup (8 cards): waits for the drive search, offers models already here first (a newer generation of the recommended one wins), downloads only what is missing, can be skipped | `src/setup.rs` (`apply_models`, `finish_calls`, `run`); screen in `crates/ui/src/screens.rs` (`Setup`) |
 | Settings kept by Lightsmith itself | `src/lib.rs`: `LocalPrefs` (prefs.json) |
 | Tests | `src/tests.rs` (wiring, forms), `tests/live.rs` (against a running brain, skipped unless `LIGHTSMITH_LIVE_BRAIN`) |
 | Round-trip check of every key against a running brain | `tools/roundtrip.py`, `tools/fresh-check.sh` |

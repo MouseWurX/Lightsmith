@@ -49,19 +49,32 @@ fn nomic(model: &str) -> bool {
     model.to_lowercase().contains("nomic")
 }
 
-/// embed-prefix.js asDoc: "search_document: " before a text to be found (nomic only).
-pub fn as_doc(model: &str, t: &str) -> String {
-    if nomic(model) { format!("search_document: {t}") } else { t.to_string() }
+/// Google's EmbeddingGemma, both releases: their model cards ask for the same openings.
+pub fn gemma(model: &str) -> bool {
+    model.to_lowercase().contains("embeddinggemma")
 }
 
-/// embed-prefix.js asQuery: "search_query: " before a question (nomic only).
+/// embed-prefix.js asDoc: what goes before a text to be found ("search_document: " for nomic), and EmbeddingGemma's.
+pub fn as_doc(model: &str, t: &str) -> String {
+    if gemma(model) { as_titled(model, "", t) } else if nomic(model) { format!("search_document: {t}") } else { t.to_string() }
+}
+
+/// `as_doc` for a text with a title. EmbeddingGemma has a place for it; for others it is the first line.
+pub fn as_titled(model: &str, title: &str, t: &str) -> String {
+    if gemma(model) {
+        return format!("title: {} | text: {t}", if title.trim().is_empty() { "none" } else { title.trim() });
+    }
+    as_doc(model, &format!("{title}\n{t}"))
+}
+
+/// embed-prefix.js asQuery: what goes before a question ("search_query: " for nomic), and EmbeddingGemma's.
 pub fn as_query(model: &str, t: &str) -> String {
-    if nomic(model) { format!("search_query: {t}") } else { t.to_string() }
+    if gemma(model) { format!("task: search result | query: {t}") } else if nomic(model) { format!("search_query: {t}") } else { t.to_string() }
 }
 
 /// embed-prefix.js vecKey: the memory vectors file starts again under a new key.
 pub fn vec_key(model: &str) -> String {
-    if nomic(model) { format!("{model}#p{PREFIX_V}") } else { model.to_string() }
+    if nomic(model) || gemma(model) { format!("{model}#p{PREFIX_V}") } else { model.to_string() }
 }
 
 /// embed-prefix.js freshVec: a record's vector, when it was made with the search openings.
@@ -129,14 +142,7 @@ pub fn live(cfg: &Value) -> Option<Box<Embed>> {
     let cfg = cfg.clone();
     Some(Box::new(move |texts: &[String]| {
         use crate::library_embed::Embedder;
-        let port = match crate::library_embed::engines().start_embed(&cfg, &file) {
-            Ok(p) => p,
-            Err(_) => {
-                *MISSED.lock().unwrap() = Some(Instant::now());
-                return None;
-            }
-        };
-        let e = crate::library_embed::Lamplight { port, model: model.clone() };
+        let e = crate::library_embed::Live { cfg: cfg.clone(), model: file.clone() };
         let cut: Vec<String> = texts.iter().map(|t| crate::js::slice(t, MAX_CHARS).to_string()).collect();
         match e.embed(&cut) {
             Ok(v) => Some(v.into_iter().map(|r| r.into_iter().map(f64::from).collect()).collect()),
@@ -337,6 +343,19 @@ mod tests {
             calls.fetch_add(1, Ordering::SeqCst);
             Some(texts.iter().map(|t| ['a', 'e', 'o', 's', 'p'].iter().map(|c| t.matches(*c).count() as f64 + 0.01).collect()).collect())
         })
+    }
+
+    #[test]
+    fn embeddinggemma_gets_its_cards_openings() {
+        for m in ["embeddinggemma-2", "C:\\models\\EmbeddingGemma-2-Q8_0.gguf", "google/embeddinggemma-300m"] {
+            assert_eq!(as_query(m, "hi"), "task: search result | query: hi");
+            assert_eq!(as_titled(m, "Sun", "A star."), "title: Sun | text: A star.");
+            assert_eq!(as_titled(m, " ", "A star."), "title: none | text: A star.");
+            assert_eq!(as_doc(m, "A star."), "title: none | text: A star.");
+        }
+        assert_eq!(as_titled("nomic-embed-text", "Sun", "A star."), "search_document: Sun\nA star.");
+        assert_eq!(as_titled("bge-small", "Sun", "A star."), "Sun\nA star.");
+        assert_eq!(vec_key("embeddinggemma-2"), "embeddinggemma-2#p1");
     }
 
     #[test]

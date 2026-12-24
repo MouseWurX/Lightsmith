@@ -469,7 +469,8 @@ fn listens(v: &Value) -> Vec<Listen> {
 
 fn known_port(os: &str, port: u32) -> Option<&'static str> {
     Some(match (os, port) {
-        (_, 7777) => "Lightsmith itself",
+        (_, 7787) => "Lightsmith itself",
+        (_, 7777) => "Bob",
         (_, 11434) => "Ollama",
         (_, 3000) => "a local web app",
         (_, 8188) => "ComfyUI",
@@ -978,8 +979,8 @@ mod tests {
 
     #[test]
     fn network_lists_by_system() {
-        let l = parse_ss("LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:((\"sshd\",pid=812,fd=3))\nLISTEN 0 128 127.0.0.1:7777 0.0.0.0:*\n");
-        assert_eq!(say_network("linux", &l), "1 listening to other computers on your network (a firewall, if one is on, still decides who gets in): 22 sshd (SSH remote sign-in).\n1 only reachable from this computer: 7777 (a system program) (Lightsmith itself).\nWarning: Remote sign-in is open: 22 sshd (SSH remote sign-in). If you don't use it, switch it off.\nOnly programs you recognise should be on the first list.");
+        let l = parse_ss("LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:((\"sshd\",pid=812,fd=3))\nLISTEN 0 128 127.0.0.1:7787 0.0.0.0:*\n");
+        assert_eq!(say_network("linux", &l), "1 listening to other computers on your network (a firewall, if one is on, still decides who gets in): 22 sshd (SSH remote sign-in).\n1 only reachable from this computer: 7787 (a system program) (Lightsmith itself).\nWarning: Remote sign-in is open: 22 sshd (SSH remote sign-in). If you don't use it, switch it off.\nOnly programs you recognise should be on the first list.");
         let m = parse_lsof("COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME\nControlCe 512 sam 9u IPv4 0x1 0t0 TCP *:5000 (LISTEN)\n");
         assert_eq!(m, vec![Listen { proc_: "ControlCe".into(), pid: 512, addr: "0.0.0.0".into(), port: 5000 }]);
     }

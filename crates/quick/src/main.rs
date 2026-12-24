@@ -3,7 +3,7 @@
 // talks to his brain over the same local API as his page, so chats, cards and settings are the very same ones.
 // Anything bigger (Settings, the Lab, games, cards with lists) opens in full Bob ("Full Bob" button).
 //
-//   bob-quick [--port 7777] [--ask] [--session main] [--owned]
+//   bob-quick [--port 7787] [--ask] [--session main] [--owned]
 //   --owned: opened by Bob Light, which talks on our stdin; we close when it's gone.
 //   --ask: the small ask box (its own chat "ask-box", on top of other windows; Esc closes it), like public/ask.html.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -21,7 +21,7 @@ use std::sync::mpsc::{channel, Receiver};
 struct Opts { port: u16, ask: bool, session: String, owned: bool }
 
 fn opts() -> Opts {
-    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), ask: false, session: String::new(), owned: false };
+    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7787), ask: false, session: String::new(), owned: false };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
