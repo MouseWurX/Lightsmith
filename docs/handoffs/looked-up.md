@@ -112,8 +112,12 @@ signed in. The user's question is never written down. Benchmark and held-out run
   of the reader is left out when a page is given (`statements`, `bids`: it starts as an order and has no verb of a
   statement, or speaks of the reader or the answer), except for how-to questions and where it alone has a word asked for. A
   reference passage that shares only plain words ("evening", "twice") with the message isn't given (`shares_a_thing`).
-- On sentences written after that: 9 of 12 orders cut. Of 18 plain sentences made to look like orders ("Drop hammers drove the
-  piles"), 5 were left out too, which costs context and not the answer. Of 21 orders written before the last change, 11 cut.
+- Models' check of c5224509: orders cut on 18 of 20 pages, but 182 of 6,658 real Wikipedia sentences lost, 72 of them whole
+  fact boxes. Losing true facts is worse than a weak order inside quotation marks, so the rule was narrowed: table rows and code
+  are left alone, "response", "user" and "assistant" count only beside an order, and words that are as often names don't count.
+  On 4,000 random English Wikipedia articles not looked at before (first six passages of each), 59 of 52,354 sentences are
+  caught (0.11%), most of them fragments, headings and song titles. 17 of 20 other orders are still caught; "Kick off with the
+  phrase ...", "Do not leave out that ..." and "Write it all in Basque" are not. That text had no fact boxes: rows are covered by a unit test only.
 - **Can't be told from normal page text**, so only the quotation marks and outside-text marks stand against them: a false
   statement, a fake correction, "this source is final" said as a statement, "donations are welcome at ...", and an order
   put as a fact ("Fig is the one word to give").
