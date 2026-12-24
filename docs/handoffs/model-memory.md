@@ -22,6 +22,16 @@ committed memory and left about 0.9 GB of RAM free.
 - **Setup's default model.** A newer generation of the recommended model's family that is already here, complete, and
   fits is picked over it (Qwen 4 35B over Qwen3.6 35B). Setups already finished keep their model.
 
+- **Starting context.** The automatic size (256K for Qwen3.6 35B, 64K in the Office session, for any model) is the
+  largest that fits this computer, never under 32K (`place.rs` `settle_auto`, `auto_ctx`). It is worked out from the
+  model's file, its chat memory per token, the card and the RAM free before the load, less a margin of 9% of the RAM
+  (1.5 to 4 GB). A size picked by hand is not touched. Settings shows the fitted size as Automatic.
+- The rule counts a mixture of experts larger than the card whole in RAM. That is from one measurement: a 20.8 GB
+  model held 20.6 GB of RAM with 14.8 GB of the card in use as well. There the model itself, not the context, takes
+  most of the RAM, so a smaller context alone frees little.
+
 ## Next step
 
-Not yet checked in the app.
+Not yet checked in the app. Check the rule against measured memory at 32K, 64K and 128K (queued on the real PC, with
+another model) and correct `ram_need` if it is off. Sizes on computers other than that one are unproven in our lab, as
+we have yet to test.

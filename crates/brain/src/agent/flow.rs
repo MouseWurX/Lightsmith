@@ -53,7 +53,7 @@ pub fn low_ctx(cfg: &Value) -> u64 {
 pub fn low_ctx_for(cfg: &Value, model: &str) -> u64 {
     let picked = cfg.pointer("/sessionCtx/normal").and_then(Value::as_i64).is_some_and(|n| crate::status::CTX_CHOICES.contains(&n));
     if !picked && long_coder(model) {
-        return if jsre::test(r"[-_]q3\b", "i", model) { 131072 } else { 262144 };
+        return crate::place::auto_cap(cfg, model, if jsre::test(r"[-_]q3\b", "i", model) { 131072 } else { 262144 });
     }
     low_ctx(cfg)
 }
