@@ -975,6 +975,10 @@ pub struct GuestChat {
 /// redo.js: the hidden notes for Try again and Edit.
 const REDO_NOTE: &str = "The user pressed Try again: answer their message above afresh. Don't mention an earlier answer unless they ask.";
 const EDIT_NOTE: &str = "The user edited their message above and sent it again: answer it as it reads now.";
+/// The longest a message waits for the knowledge library. A search takes a few hundredths of a second; a new pack's
+/// first indexing takes minutes, and goes on without the message.
+const KNOWLEDGE_WAIT: Duration = Duration::from_secs(3);
+
 /// guest-chat.js GUEST_BLOCKED and GUEST_NO_MEMORY: the tools that would keep something from a guest chat.
 const GUEST_BLOCKED: &[&str] = &["remember", "take_note", "save_howto", "forget_topic", "notice_board"];
 const GUEST_NO_MEMORY: &str = "Not in a guest chat: nothing from it is remembered or noted. Tell the user to ask in an ordinary chat if they want it kept.";
@@ -1421,11 +1425,12 @@ impl Desk {
         let link: Arc<dyn Link> = match b.agent_engine {
             Some(port) => Arc::new(FixedLink { port, wait: Wait::default() }),
             None => {
-                let engines = crate::engine::Engines::default();
+                let engines = b.engine.clone();
                 engines.main.set_spread(Arc::new(crate::mesh_card::Loader(b.cards().borrower.clone())));
                 Arc::new(EngineLink { engines: Arc::new(engines), cfg: cfg.clone(), wait: Wait::default() })
             }
         };
+        let held = link.clone();
         let zone = cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).unwrap_or_else(|| machine.time_zone.clone());
         let sessions = home.data_dir.join("sessions");
         // Undo records older than a week go (server.js pruneTurns at start).
@@ -1434,6 +1439,7 @@ impl Desk {
             env: Box::new(move || {
                 let mut cfg = crate::config::load(&home, &machine);
                 crate::place::settle_picks(&mut cfg, &machine);
+                crate::place::settle_auto(&mut cfg, &machine, held.current().is_some());
                 // Node's os.freemem always answers; when this system's reading fails, half the memory is taken as free.
                 let free = (machine.free_mem)().unwrap_or_else(|| machine.total_mem.unwrap_or(0) / 2);
                 let caps = crate::setup::capabilities(&cfg, &machine);
@@ -2151,6 +2157,11 @@ impl Desk {
         st.running.is_some() || st.queue.iter().any(|j| j.waiting())
     }
 
+    /// Whether the model is being loaded after a job (`wake`).
+    pub fn waking(&self) -> bool {
+        self.inner.waking.load(Ordering::SeqCst)
+    }
+
     /// The chats with a job running or waiting.
     pub fn busy_sessions(&self) -> std::collections::HashSet<String> {
         let st = self.inner.st.lock().unwrap();
@@ -2624,6 +2635,20 @@ impl Desk {
                     let note = super::howtos::prompt(&h, &super::who(&env.cfg));
                     env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
                     live.howto_used = Some(h);
+                }
+            }
+            // What the knowledge library has on the message rides in the turn note, so nobody has to say "look it up".
+            // Not for another device's job: the library is this one's.
+            if crate::knowledge::tool_on(&env.cfg) && !job.extra.contains_key("guest") {
+                let began = Instant::now();
+                let today = run_tools::ymd((s.now)());
+                if let Some((note, n, kept)) = crate::knowledge::given(&crate::library::dir(&env.home), &env.cfg, &job.text, &today, KNOWLEDGE_WAIT) {
+                    live.outside_read |= !kept.is_empty();
+                    live.kept_for.extend(kept);
+                    let what = format!("Found {n} {} in the knowledge library", if n == 1 { "entry" } else { "entries" });
+                    emit(json!({ "type": "tool", "name": "lookup", "summary": what }));
+                    live.trace.push(json!({ "tool": "lookup", "what": what, "ok": true, "ms": began.elapsed().as_millis() as i64, "chars": js::len16(&note), "result": js::slice(&note, 1000) }));
+                    env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
                 }
             }
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
@@ -3607,6 +3632,7 @@ struct Live<'a> {
     /// the searches already answered from what was kept.
     pages: Arc<Mutex<Vec<super::web::Seen>>>,
     looked: crate::looked_up::Looked,
+    /// The looked-up parts the model has been given this turn, by their ids.
     kept_for: std::collections::HashSet<String>,
     /// The chat holds e-mail (mail-guard.js mailInChat): the mail lock is on for the rest of the job.
     mail_read: bool,
@@ -5885,24 +5911,29 @@ impl Live<'_> {
         };
         let since = days.map(|d| run_tools::ymd((self.now)() - d * 86_400_000)).unwrap_or_default();
         if name == "web_search" {
-            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &since, &today).filter(|k| self.kept_for.insert(k.clone())) {
+            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &since, &today, &mut self.kept_for) {
                 return Ok(Ok(kept));
             }
         }
         let r = self.web(env, name, args)?;
         Ok(match r {
             Ok(t) => {
+                let mut more = String::new();
                 if name == "web_search" {
+                    // The web had nothing: what was read before stands in, whatever its age. Else what is kept on the
+                    // same thing goes under the results.
+                    let none = ["No results", "The search pages are blocking"].iter().any(|n| t.starts_with(n));
+                    more = if none { crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) } else { crate::looked_up::beside_web(&lib, &env.cfg, &q, &since, &today, &mut self.kept_for) };
                     self.looked.asks.push(q);
                     self.looked.results.push(t.clone());
                 } else if js::truthy(args.get("find")) {
                     self.looked.asks.push(js::string(args.get("find")));
                 }
-                Ok(t)
+                Ok(beside(name, &t, &more, &env.cfg))
             }
-            Err(m) => match crate::looked_up::offline(&lib, &env.cfg, name, args, &today) {
+            Err(m) => match crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) {
                 s if s.is_empty() || self.stop.load(Ordering::SeqCst) => Err(m),
-                s => Ok(format!("The web gave an error: {m}{s}")),
+                s => Ok(beside(name, &format!("The web gave an error: {m}"), &s, &env.cfg)),
             },
         })
     }
@@ -6724,6 +6755,12 @@ const GAMING_TAG: &str = "Waiting: Gaming is on";
 const GAMING_HINT: &str = "Switch the session to Normal to run it now.";
 /// What a reply cut off for a game says (brain-loading.js parkJob).
 const ASIDE_LINE: &str = "Put aside for Gaming. It waits in Tasks and carries on when Gaming ends.";
+
+/// A web tool's text with what was read before under it: two quotes, one after the other, since a quote inside a quote
+/// would end the outer one early. The web's own part goes unmarked when outside text is (plainLoop).
+fn beside(name: &str, web: &str, kept: &str, cfg: &Value) -> String {
+    if kept.is_empty() || super::loop_help::plain(cfg) { format!("{web}{kept}") } else { format!("{}{kept}", run_tools::mark_outside(name, web)) }
+}
 
 /// A job put aside for a game waits while Gaming is on or locked.
 fn held_for_gaming(cfg: &Value) -> bool {

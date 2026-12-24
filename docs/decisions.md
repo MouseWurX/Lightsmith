@@ -131,3 +131,6 @@ which one it replaces. Format: date, decision, why.
   Agreement is judged by comparing numbers with their units and names, and anything less plain stays unverified,
   because a wrong "confirmed" does more harm than a missing one. The passage is outside text each time it is used.
   Whether this improves answers is unproven in our lab, as we have yet to test.
+- **2026-12-24. The app looks every message up; the model doesn't have to choose to.** The owner: "why do you have to
+  prompt him to look up knowledge?" Facts that fit ride in the note beside the message, on by default under Look up
+  knowledge. Whether answers get better is unproven in our lab, as we have yet to test.

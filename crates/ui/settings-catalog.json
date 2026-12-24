@@ -2395,7 +2395,7 @@
       "section": "tools",
       "advanced": false,
       "label": "Look up knowledge",
-      "description": "Lets the model search your knowledge library and older chats before it answers. Facts that come with a plugin, such as TACCO's ships, are always searched while the plugin is installed. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
+      "description": "Searches your knowledge library for every message and gives the model the facts that fit, and lets it look up more there and in older chats. Facts that come with a plugin, such as TACCO's ships, are always searched while the plugin is installed. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
       "type": "switch",
       "default": true,
       "was": "New in Lightsmith"

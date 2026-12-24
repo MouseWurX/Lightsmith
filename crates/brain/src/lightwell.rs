@@ -14,7 +14,7 @@
 //! links, one hop by default and two at most, each hop's fact still matching the question or dropped; the named
 //! things' other facts come last. Passages from the other packs follow the fact lines.
 //!
-//! The database is rebuilt from each `<pack>-facts/facts.jsonl` whenever that file changes, so the jsonl files stay
+//! The database is rebuilt from each pack's facts.jsonl whenever that file changes, so the jsonl files stay
 //! the plain, portable record and the database is only an index over them.
 
 use std::collections::{HashMap, HashSet};
@@ -97,7 +97,7 @@ fn open(lib: &Path) -> Result<Connection, String> {
     Ok(c)
 }
 
-fn stamp(file: &Path) -> Option<String> {
+pub(crate) fn stamp(file: &Path) -> Option<String> {
     let m = std::fs::metadata(file).ok()?;
     let t = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     Some(format!("{}:{t}", m.len()))
@@ -129,7 +129,7 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
     tx.commit().map_err(|e| e.to_string())
 }
 
-/// Brings the database in line with the library: each `<id>-facts/facts.jsonl` that changed is read again, packs
+/// Brings the database in line with the library: each pack's facts.jsonl that changed is read again, packs
 /// that are gone are dropped. One at a time across the program.
 pub fn sync(lib: &Path) -> Result<Connection, String> {
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -145,7 +145,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     }
     let (packs, _) = crate::library::packs(lib);
     let mut seen = HashSet::new();
-    for p in packs.iter().filter(|p| p.id.ends_with("-facts")) {
+    for p in &packs {
         let file = lib.join(&p.id).join("facts.jsonl");
         let Some(st) = stamp(&file) else { continue };
         seen.insert(p.id.clone());
@@ -305,6 +305,142 @@ pub(crate) fn word_set(text: &str) -> HashSet<String> {
 /// The words a text shares with the question's `word_set`.
 fn overlap(text: &str, q: &HashSet<String>) -> usize {
     word_set(text).intersection(q).count()
+}
+
+/// A question's words without its one and two digit numbers. "Slope of the line through (2,3) and (7,6)" is about slope
+/// and lines, and in a maths pack hundreds of worked examples hold a 2 or a 3. Longer numbers (404, 1738) name things.
+fn without_small_numbers(q: &HashSet<String>) -> HashSet<String> {
+    q.iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).cloned().collect()
+}
+
+/// The words for what a question writes in symbols: "2/3 + 1/4" is about adding fractions, "x^5" about powers, "3 + 2i"
+/// about complex numbers. Facts name the rule in words, so without these a question all in symbols finds nothing.
+fn symbol_words(question: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    let mut higher = false;
+    for t in question.split(|c: char| c.is_whitespace() || "()[]{},;?!=+*".contains(c)) {
+        let t = t.trim_matches(|c: char| ".:-\u{2212}".contains(c));
+        // One slash between two numbers; "12/23/2026" is a date.
+        if t.split_once('/').is_some_and(|(a, b)| digits(a) && digits(b)) {
+            out.push("fraction");
+        }
+        if t.contains('\u{221a}') || t.contains("sqrt") {
+            out.push("square root");
+        }
+        if t.ends_with('%') {
+            out.push("percent");
+        }
+        if t.strip_suffix('i').is_some_and(digits) {
+            out.push("complex number");
+        }
+        if ["ln", "log", "logs"].contains(&t) || t.starts_with("log_") {
+            out.push("logarithm");
+        }
+    }
+    // Two bars around something: |x - 3|. "a || b" and a single bar are not.
+    if question.split('|').count() == 3 && !question.contains("||") {
+        out.push("absolute value");
+    }
+    if question.split_whitespace().any(|w| ["<", ">", "<=", ">=", "\u{2264}", "\u{2265}"].contains(&w)) {
+        out.push("inequality");
+    }
+    if question.contains(")(") {
+        out.push("product");
+    }
+    // y' = ..., y'' + ... = 0 and dy/dx = ...: a differential equation; f'(x) a derivative. The letter stands alone, so
+    // "it's", "students'" and a quoted 'a' are not.
+    let c: Vec<char> = question.chars().collect();
+    let mark = |i: usize| c.get(i).is_some_and(|c| ['\'', '\u{2019}', '\u{2032}'].contains(c));
+    let primed: Vec<char> = (1..c.len())
+        .filter(|&i| {
+            let alone = i < 2 || !c[i - 2].is_alphanumeric() && !mark(i - 2);
+            mark(i) && c[i - 1].is_ascii_alphabetic() && alone && !c.get(i + 1).is_some_and(|c| c.is_alphanumeric())
+        })
+        .map(|i| c[i - 1])
+        .collect();
+    let differential = question.contains('=') && (primed.contains(&'y') || question.contains("dy/dx"));
+    if differential {
+        out.push("differential equation");
+    } else if !primed.is_empty() || question.contains("dy/dx") {
+        out.push("derivative");
+    }
+    let signs = [('\u{222b}', "integral"), ('\u{2218}', "composition"), ('\u{2229}', "intersection"), ('\u{222a}', "union")];
+    out.extend(signs.iter().filter(|(c, _)| question.contains(*c)).map(|(_, w)| *w));
+    if question.contains("det(") {
+        out.push("determinant");
+    }
+    let low = question.to_lowercase();
+    if low.contains("if ") && low.contains(" then ") {
+        out.push("implication");
+    }
+    // What stands after each "^": 2 alone is about squares, anything higher (or a letter) about powers.
+    // "A^T" is a transpose, and "1^3 + 2^3 + ... + 9^3" a sum of cubes: neither asks about the rules for powers.
+    let whole = |after: &str, exp: &str| after.strip_prefix(exp).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));
+    let mut transposed = false;
+    let series = question.contains("... +") || question.contains("\u{2026} +");
+    let every = |exp: &str| question.split('^').skip(1).all(|after| whole(after, exp));
+    let summed = if series && every("3") { Some("sum cubes") } else if series && every("2") { Some("sum squares") } else { None };
+    for after in question.split('^').skip(1) {
+        if whole(after, "T") || whole(after, "{T}") {
+            transposed = true;
+            continue;
+        }
+        let two = after.strip_prefix("{2}").or_else(|| after.strip_prefix('2')).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()));
+        higher |= !two;
+    }
+    if transposed {
+        out.push("transpose");
+    }
+    if let Some(words) = summed.filter(|_| question.contains('^')) {
+        out.push(words);
+    } else if question.contains('^') && (higher || !transposed) {
+        out.push(if higher { "power exponent" } else { "square" });
+        if question.contains("^-") || question.contains("^{-") {
+            out.push("negative");
+        }
+    } else if !differential && !out.contains(&"complex number") {
+        // "5/8 minus 1/6": a word or a sign standing alone before a number. In a formula with powers or i, "-" is part of the formula.
+        let t: Vec<&str> = question.split_whitespace().collect();
+        for w in t.windows(2).filter(|w| w[1].contains(|c: char| c.is_ascii_digit())) {
+            match w[0].to_lowercase().as_str() {
+                "plus" | "+" => out.push("adding"),
+                "minus" | "-" | "\u{2212}" => out.push("subtracting"),
+                "times" | "*" | "\u{d7}" => out.push("multiplying"),
+                "\u{f7}" => out.push("dividing"),
+                _ => {}
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out.join(" ")
+}
+
+/// The "-ing" form of each word a question may use as a verb: facts are named for what is done ("Dividing fractions"),
+/// questions ask to do it ("Divide 4/5 by 2/3"). A form that is no word finds nothing and does no harm.
+fn doing_words(question: &str) -> Vec<(String, String)> {
+    crate::knowledge::words(question)
+        .into_iter()
+        .filter_map(|w| ing_form(&w).map(|ing| (w, ing)))
+        .collect()
+}
+
+/// The "-ing" form of a word that could be a doing word, so that "stored" also looks for "Storing": "stopped" for
+/// Stopping (the doubled consonant is already there), "divide" for Dividing. None for a word that is one already, or
+/// a plural. A form that is no word finds nothing and does no harm.
+pub fn ing_form(w: &str) -> Option<String> {
+    if w.len() < 3 || !w.chars().all(|c| c.is_ascii_lowercase()) || w.ends_with("ing") || w.ends_with('s') {
+        return None;
+    }
+    let stem = if w.ends_with("ed") && w.len() > 4 {
+        &w[..w.len() - 2]
+    } else if w.ends_with('e') && !w.ends_with("ee") {
+        &w[..w.len() - 1]
+    } else {
+        w
+    };
+    Some(format!("{stem}ing"))
 }
 
 /// How well a fact matches the question: its property and value words that the question also uses (the name that
@@ -524,16 +660,53 @@ fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
     v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Integer).collect()
 }
 
+/// The packs that are rows in the database: every pack that keeps its facts as data (`library::holds_facts`).
+fn fact_packs(c: &Connection) -> HashSet<String> {
+    c.prepare("SELECT id FROM packs").and_then(|mut q| q.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect())).unwrap_or_default()
+}
+
 /// The facts behind word and meaning search hits from facts packs (their pieces are a fact's line, titled by thing).
 /// A fact must share two of the question's words with it when the question has three or more, so that "best ship for
 /// cargo" doesn't fetch the protein bestrophin once a big pack is installed. Facts sharing more of the question's words
 /// come first ("protein in whole milk" is after "Milk, whole: nutrition: protein", not "Milk Proteins"), and one thing's
-/// third fact waits until every other thing has had its two.
-fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>) -> Result<Vec<Row>, String> {
-    let mine: Vec<&Hit> = hits.iter().filter(|h| h.pack.ends_with("-facts")).collect();
+/// third fact waits until every other thing has had its two. Small numbers only settle ties, and a fact that shares
+/// nothing else with a question in words is dropped.
+fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, doing: &[(String, String)]) -> Result<Vec<Row>, String> {
+    let packs = fact_packs(c);
+    let mine: Vec<&Hit> = hits.iter().filter(|h| packs.contains(&h.pack)).collect();
     let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
-    let mut got: Vec<(usize, &Hit)> = mine.into_iter().map(|h| (overlap(&format!("{} {}", h.fact.topic, h.fact.text), q), h)).filter(|(m, _)| q.len() < 3 || *m >= 2).collect();
-    got.sort_by_key(|(m, _)| std::cmp::Reverse(*m));
+    let said = without_small_numbers(q);
+    // "Dividing" in a fact counts as the question's "divide".
+    let as_asked = |text: &str| {
+        let mut w = word_set(text);
+        w.extend(doing.iter().filter(|(_, ing)| w.contains(ing)).map(|(plain, _)| crate::knowledge::singular(plain)).collect::<Vec<_>>());
+        w
+    };
+    let have: Vec<HashSet<String>> = mine.iter().map(|h| as_asked(&format!("{} {}", h.fact.topic, h.fact.text))).collect();
+    // A word few of the hits hold ("contrapositive") says more about the question than one most of them hold ("if").
+    let weight: HashMap<&String, f32> = said
+        .iter()
+        .map(|w| (w, (1.0 + have.len() as f32 / (1.0 + have.iter().filter(|t| t.contains(w)).count() as f32)).ln()))
+        .collect();
+    let mut got: Vec<((bool, f32, usize), &Hit)> = mine
+        .into_iter()
+        .zip(&have)
+        .filter_map(|(h, text)| {
+            let m = text.intersection(&said).count();
+            let small = text.intersection(q).count() - m;
+            let title = as_asked(&h.fact.title);
+            // The question names the whole thing, its symbols aside ("Contrapositive of P\u{2192}Q", "Vertex (h, k)"): that comes first.
+            let mut long = title.iter().filter(|w| w.len() > 2 && w.chars().all(char::is_alphabetic)).peekable();
+            let named = long.peek().is_some() && long.all(|w| said.contains(w) || doing.iter().any(|(_, ing)| ing == w));
+            let fits = if said.len() < 3 { m > 0 || small == 0 || said.is_empty() } else { m >= 2 || named };
+            // A word of the thing's name counts half as much again.
+            let score: f32 = text.intersection(&said).map(|w| weight[w] * if title.contains(w) { 1.5 } else { 1.0 }).sum();
+            fits.then_some(((named, score, small), h))
+        })
+        .collect();
+    // "TP53 gene" before "Tp53 gene (mouse)" when the question says nothing of mice.
+    let other_kind = |h: &Hit| h.fact.title.rsplit_once(" (").and_then(|(_, k)| k.strip_suffix(')')).is_some_and(|k| overlap(k, q) == 0);
+    got.sort_by(|(a, x), (b, y)| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(other_kind(x).cmp(&other_kind(y))).then(b.2.cmp(&a.2)));
     let (mut out, mut later) = (Vec::new(), Vec::new());
     let mut per: HashMap<&str, usize> = HashMap::new();
     for (_, h) in got {
@@ -634,8 +807,14 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     let mut seen: HashSet<i64> = HashSet::new();
     let mut exact: Vec<(Row, f32)> = Vec::new();
     let mut rest: Vec<(Row, f32)> = Vec::new();
-    let named: Vec<Row> = rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)).collect();
-    let name_words: HashMap<String, HashSet<String>> = named.iter().map(|r| (r.thing_key.clone(), word_set(&r.thing))).collect();
+    let mut named: Vec<Row> = rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)).collect();
+    let mut name_words: HashMap<String, HashSet<String>> = named.iter().map(|r| (r.thing_key.clone(), word_set(&r.thing))).collect();
+    // The longest name is what the question means: "cystic fibrosis" isn't asking about Fibrosis.
+    let searched_names = found.iter().map(|h| word_set(&h.fact.title)).filter(|w| w.is_subset(&q));
+    let longer: Vec<HashSet<String>> = name_words.values().cloned().chain(searched_names).filter(|w| w.len() >= 2).collect();
+    let inside = |own: &HashSet<String>| longer.iter().any(|w| own.len() < w.len() && own.is_subset(w));
+    name_words.retain(|_, own| !inside(own));
+    named.retain(|r| name_words.contains_key(&r.thing_key));
     // What the question asks beyond a thing's name: "what is X" asks nothing more. For values, a longer name that
     // holds this one counts as the name too, so "myocardial infarction" doesn't match every value with "myocardial".
     let beyond: HashMap<String, (HashSet<String>, HashSet<String>)> = name_words
@@ -663,15 +842,28 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
         }
     }
     let mut searched: Vec<(Row, f32)> = Vec::new();
-    for (i, mut r) in rows_of_hits(c, found, &q)?.into_iter().enumerate() {
-        if on(&r.pack) && seen.insert(r.id) {
+    for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &doing_words(question))?.into_iter().enumerate() {
+        if on(&r.pack) && !inside(&word_set(&r.thing)) && seen.insert(r.id) {
             r.via = "found".into();
             searched.push((r, 9.0 - i as f32 * 0.01));
         }
     }
+    // A thing the question names in two words or more is what it asks about, even where no other word matches ("what is
+    // the quadratic formula" and the fact "Quadratic Formula: x = ..."): its first few facts go before what search found.
+    let said: HashSet<String> = exact.iter().map(|(r, _)| r.thing_key.clone()).collect();
+    let mut own: Vec<(Row, f32)> = Vec::new();
+    rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
+    rest.retain(|(r, s)| {
+        let first = own.len() < NAMED_LINES && name_words[&r.thing_key].len() >= 2 && !said.contains(&r.thing_key);
+        if first {
+            own.push((r.clone(), *s));
+        }
+        !first
+    });
+    exact.append(&mut own);
     // Links start from everything the question reached directly.
     let seeds: Vec<Row> = exact.iter().chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
-    let mut linked = follow(c, on, &q, &seeds, &mut seen, hops)?;
+    let mut linked = follow(c, on, &without_small_numbers(&q), &seeds, &mut seen, hops)?;
     let by_score = |a: &(Row, f32), b: &(Row, f32)| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id));
     if let Some(fit) = fit {
         let about = |r: &Row| fit.fits(&r.thing, &r.line());
@@ -748,10 +940,35 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     if !lib.is_dir() {
         return crate::library_embed::search(lib, cfg, query, n);
     }
+    // First, so that a pack just put in the library has its index before it is searched.
+    let db = sync(lib);
     // Enough search hits that facts packs and passages both get their share.
-    let words = crate::library_embed::search(lib, cfg, query, n + 4 * MAX_FACTS);
-    let facts = match sync(lib) {
-        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
+    let words = crate::library_embed::search(lib, cfg, &with_symbols(query), n + 4 * MAX_FACTS);
+    serve(lib, cfg, query, db, words, n)
+}
+
+/// A question with its symbols also in words.
+fn with_symbols(query: &str) -> String {
+    format!("{query} {}", symbol_words(query)).trim_end().to_string()
+}
+
+fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, words: Vec<Hit>, n: usize) -> Vec<Hit> {
+    let packs = db.as_ref().map(fact_packs).unwrap_or_default();
+    // Facts are also searched for without the small numbers and by what is done: "11/12 minus 3/8" otherwise finds only
+    // worked examples that hold an 11, a 12, a 3 or an 8.
+    let doing: Vec<String> = doing_words(query).into_iter().map(|(_, ing)| ing).collect();
+    let about = with_symbols(query);
+    let plain: Vec<String> = crate::knowledge::words(&about).into_iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).chain(doing).collect();
+    let mut found = words.clone();
+    // The made-up word forms are matched on but kept out of the fit check: "cocoaing" is in no fact and would count
+    // against every one of them.
+    for h in crate::library::search_about(lib, cfg, &plain.join(" "), &about, 4 * MAX_FACTS) {
+        if packs.contains(&h.pack) && !found.iter().any(|f| f.pack == h.pack && f.fact.id == h.fact.id) {
+            found.push(h);
+        }
+    }
+    let facts = match db {
+        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &found, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
         Err(e) => Err(e),
     };
     // A fact read from a benchmark pack says so, like that pack's own passages.
@@ -763,86 +980,219 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
         }
         h
     };
-    let mut held: HashMap<String, bool> = HashMap::new();
-    let mut passage = |h: &Hit| !*held.entry(h.pack.clone()).or_insert_with(|| crate::library::holds_facts(lib, &h.pack));
     match facts {
-        Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| passage(h)).take(n)).collect(),
+        Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| !packs.contains(&h.pack)).take(n)).collect(),
         // The database can't be read: search alone still answers.
         Err(_) => words.into_iter().take(n).collect(),
     }
 }
 
-/// Links that wake now (both ends' packs installed and on), how many of them cross from one pack into another, and the
-/// busiest links between topic tree nodes (two levels deep) that differ, most first: the tree's cross-links.
-pub fn link_counts(c: &Connection, on: &dyn Fn(&str) -> bool) -> (i64, i64, Vec<((String, String), i64)>) {
-    let sql = "SELECT l.rowid, f.pack, f.path, t.pack, t.path FROM links l
-               JOIN facts f ON (l.from_id IS NOT NULL AND f.rowid = l.from_id) OR (l.from_id IS NULL AND f.thing_key = l.from_key)
-               JOIN facts t ON t.thing_key = l.to_key";
-    let (mut links, mut across) = (0i64, 0i64);
-    let mut nodes: HashMap<(String, String), i64> = HashMap::new();
-    // A link counts once, by its first pair of ends that are both on (a thing can sit in several packs).
-    let mut seen: HashSet<i64> = HashSet::new();
-    if let Ok(mut q) = c.prepare(sql) {
-        if let Ok(rows) = q.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?))) {
-            for (id, fp, fpath, tp, tpath) in rows.flatten() {
-                if !on(&fp) || !on(&tp) || !seen.insert(id) {
-                    continue;
+/// Words of small talk: a message of nothing else ("thanks, that worked", "what time is it") asks for no fact.
+const SMALL_TALK: &[&str] = &[
+    "afternoon", "again", "alright", "back", "bye", "chat", "check", "continue", "cool", "correct", "date", "day", "done", "evening", "everything",
+    "fine", "go", "great", "hey", "job", "later", "message", "moment", "morning", "name", "next", "nice", "night", "nothing", "ok", "okay",
+    "problem", "question", "ready", "really", "right", "sorry", "start", "stop", "sure", "thank", "time", "today", "tomorrow", "tonight", "try",
+    "wait", "week", "well", "worked", "working", "wow", "wrong", "yesterday",
+];
+/// Passages given with a message nobody asked to look up, and each one's most characters. `lookup` gives them whole.
+const GIVEN_PASSAGES: usize = 2;
+const GIVEN_CHARS: usize = 1500;
+/// Questions of one message that are looked up.
+const QUESTIONS: usize = 3;
+
+/// What of a message is looked up: its questions (`QUESTIONS` at most), or, with none, a short message whole and the
+/// first and last sentence of a long one. Code is left out.
+pub(crate) fn questions_in(text: &str) -> Vec<String> {
+    let prose: String = text.split("```").step_by(2).collect::<Vec<_>>().join("\n");
+    let mut parts: Vec<String> = Vec::new();
+    let mut now = String::new();
+    let mut chars = prose.chars().peekable();
+    while let Some(c) = chars.next() {
+        now.push(c);
+        if c == '\n' || (matches!(c, '.' | '?' | '!') && chars.peek().is_none_or(|n| n.is_whitespace())) {
+            parts.push(std::mem::take(&mut now));
+        }
+    }
+    parts.push(now);
+    let mut parts: Vec<String> = parts.iter().map(|p| p.trim().chars().take(400).collect::<String>()).filter(|p| !p.is_empty()).collect();
+    if parts.iter().any(|p| p.ends_with('?')) {
+        parts.retain(|p| p.ends_with('?'));
+        parts.truncate(QUESTIONS);
+    } else if parts.len() > 2 {
+        let last = parts.pop().unwrap_or_default();
+        parts = vec![parts.swap_remove(0), last];
+    }
+    let chat = |p: &str| crate::knowledge::words(p).iter().all(|w| crate::library::is_asking(w) || SMALL_TALK.contains(&w.as_str()));
+    parts.retain(|p| !chat(p));
+    parts
+}
+
+/// What the library knows about a message, found without the model asking for it (owner, 23 Dec 2026: he shouldn't have
+/// to say "look it up"). Words only: a search by meaning always finds something nearest, about the question or not.
+pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
+    if !lib.is_dir() {
+        return Vec::new();
+    }
+    let mut seen = HashSet::new();
+    let (mut facts, mut passages) = (Vec::new(), Vec::new());
+    for q in questions_in(text) {
+        let db = sync(lib);
+        let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_PASSAGES + 4 * MAX_FACTS);
+        for mut h in serve(lib, cfg, &q, db, words, GIVEN_PASSAGES) {
+            if !seen.insert((h.pack.clone(), h.fact.id.clone())) {
+                continue;
+            }
+            if is_fact(&h) {
+                facts.push(h);
+            } else {
+                if h.fact.text.chars().count() > GIVEN_CHARS {
+                    h.fact.text = format!("{} ... (cut here; lookup gives the rest)", h.fact.text.chars().take(GIVEN_CHARS).collect::<String>());
                 }
-                let top = |p: &str| p.split(" > ").take(2).collect::<Vec<_>>().join(" > ");
-                let (a, z) = (top(&fpath), top(&tpath));
-                links += 1;
-                if fp != tp {
-                    across += 1;
-                }
-                if a != z {
-                    *nodes.entry((a, z)).or_default() += 1;
-                }
+                passages.push(h);
             }
         }
     }
-    let mut nodes: Vec<((String, String), i64)> = nodes.into_iter().collect();
+    facts.truncate(MAX_FACTS);
+    // Facts answer it: then a passage comes along only from a pack the message names ("in Rattle"), or the quadratic
+    // formula brings two whole programs with it.
+    if facts.len() >= NAMED_LINES {
+        let said = word_set(text);
+        passages.retain(|h| !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
+    }
+    passages.truncate(GIVEN_PASSAGES);
+    facts.append(&mut passages);
+    facts
+}
+
+/// Links that wake now (both ends' packs installed and on), how many of them cross from one pack into another, and the
+/// busiest links between topic tree nodes (two levels deep) that differ, most first: the tree's cross-links. A link
+/// counts once, by the first fact of each end that is on (a thing can sit in several packs). The facts and the links
+/// are each read once: joined in SQL, the outside knowledge bases (1.15 million facts, 0.7 million links) took minutes.
+pub fn link_counts(c: &Connection, on: &dyn Fn(&str) -> bool) -> (i64, i64, Vec<((String, String), i64)>) {
+    use std::hash::{Hash, Hasher};
+    let hash = |s: &str| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        s.hash(&mut h);
+        h.finish()
+    };
+    // Each fact that is on, by its id, and the first of each thing: its pack and its place, as numbers.
+    let mut names: Vec<String> = Vec::new();
+    let mut numbers: HashMap<String, u32> = HashMap::new();
+    let mut packs: HashMap<String, Option<u32>> = HashMap::new();
+    let mut by_id: Vec<(i64, (u32, u32))> = Vec::new();
+    let mut by_thing: HashMap<u64, (u32, u32)> = HashMap::new();
+    let mut read = || -> rusqlite::Result<(i64, i64, HashMap<(u32, u32), i64>)> {
+        let mut number = |s: &str| match numbers.get(s) {
+            Some(n) => *n,
+            None => {
+                names.push(s.to_string());
+                numbers.insert(s.to_string(), names.len() as u32 - 1);
+                names.len() as u32 - 1
+            }
+        };
+        let mut q = c.prepare("SELECT rowid, pack, path, thing_key FROM facts ORDER BY rowid")?;
+        let mut rows = q.query([])?;
+        while let Some(r) = rows.next()? {
+            let pack = r.get_ref(1)?.as_str()?;
+            let p = match packs.get(pack) {
+                Some(p) => *p,
+                None => {
+                    let p = on(pack).then(|| number(pack));
+                    packs.insert(pack.to_string(), p);
+                    p
+                }
+            };
+            let Some(p) = p else { continue };
+            let end = (p, number(top(r.get_ref(2)?.as_str()?)));
+            by_id.push((r.get(0)?, end));
+            by_thing.entry(hash(r.get_ref(3)?.as_str()?)).or_insert(end);
+        }
+        let (mut links, mut across) = (0i64, 0i64);
+        let mut nodes: HashMap<(u32, u32), i64> = HashMap::new();
+        let mut q = c.prepare("SELECT from_id, from_key, to_key FROM links")?;
+        let mut rows = q.query([])?;
+        while let Some(r) = rows.next()? {
+            let from = match r.get::<_, Option<i64>>(0)? {
+                Some(id) => by_id.binary_search_by_key(&id, |x| x.0).ok().map(|i| by_id[i].1),
+                None => by_thing.get(&hash(r.get_ref(1)?.as_str()?)).copied(),
+            };
+            let (Some(f), Some(t)) = (from, by_thing.get(&hash(r.get_ref(2)?.as_str()?)).copied()) else { continue };
+            links += 1;
+            across += i64::from(f.0 != t.0);
+            if f.1 != t.1 {
+                *nodes.entry((f.1, t.1)).or_default() += 1;
+            }
+        }
+        Ok((links, across, nodes))
+    };
+    let (links, across, nodes) = read().unwrap_or_default();
+    let mut nodes: Vec<((String, String), i64)> = nodes.into_iter().map(|((a, z), n)| ((names[a as usize].clone(), names[z as usize].clone()), n)).collect();
     nodes.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
     nodes.truncate(20);
     (links, across, nodes)
 }
 
+/// The first two levels of a place in the tree.
+fn top(path: &str) -> &str {
+    path.match_indices(" > ").nth(1).map_or(path, |(i, _)| &path[..i])
+}
+
+/// What GET /api/knowledge/lightwell says of the whole database. Kept until a pack changes or is switched, since it
+/// reads every fact and link.
+fn overview(lib: &Path, cfg: &Value, c: &Connection) -> Value {
+    static KEPT: std::sync::Mutex<Option<(String, Value)>> = std::sync::Mutex::new(None);
+    let ids: Vec<String> = c.prepare("SELECT id FROM packs ORDER BY id").and_then(|mut q| q.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect())).unwrap_or_default();
+    let off: Vec<&str> = ids.iter().map(String::as_str).filter(|p| !crate::library::pack_on(cfg, p)).collect();
+    let key = format!("{}|{}|{}", lib.display(), link_stamp(c, lib), off.join(","));
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, v)) = kept.as_ref().filter(|(k, _)| *k == key) {
+        return v.clone();
+    }
+    let packs: Vec<Value> = c
+        .prepare("SELECT p.id, p.topic, COUNT(f.rowid), COUNT(DISTINCT f.thing_key) FROM packs p LEFT JOIN facts f ON f.pack = p.id GROUP BY p.id ORDER BY p.id")
+        .and_then(|mut q| q.query_map([], |r| Ok(serde_json::json!({ "id": r.get::<_, String>(0)?, "topic": r.get::<_, String>(1)?, "facts": r.get::<_, i64>(2)?, "things": r.get::<_, i64>(3)? }))).map(|rows| rows.flatten().collect()))
+        .unwrap_or_default();
+    let (links, across, nodes) = link_counts(c, &|p| !off.contains(&p));
+    let nodes: Vec<Value> = nodes.into_iter().map(|((a, z), n)| serde_json::json!({ "from": a, "to": z, "links": n })).collect();
+    let mut tree: std::collections::BTreeMap<String, i64> = Default::default();
+    if let Ok(mut q) = c.prepare("SELECT path, COUNT(*) FROM facts GROUP BY path") {
+        if let Ok(rows) = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))) {
+            for (p, n) in rows.flatten() {
+                *tree.entry(top(&p).to_string()).or_default() += n;
+            }
+        }
+    }
+    let tree: Vec<Value> = tree.into_iter().map(|(k, v)| serde_json::json!({ "path": k, "facts": v })).collect();
+    let v = serde_json::json!({ "packs": packs, "links": links, "crossPack": across, "nodeLinks": nodes, "tree": tree });
+    *kept = Some((key, v.clone()));
+    v
+}
+
 /// GET /api/knowledge/lightwell[?thing=...]: what the database holds, per pack (facts, things), its links (all that
 /// wake now, those across packs, the busiest between tree nodes), the topic tree's top two levels with fact counts,
 /// and with `thing`, that thing's facts and links.
-pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
+pub fn get_status(b: &crate::Brain, call: &crate::Call) -> crate::Reply {
     let lib = crate::library::dir(&b.home);
     let c = match sync(&lib) {
         Ok(c) => c,
         Err(e) => return crate::Reply::ok(serde_json::json!({ "ok": false, "problems": [e] })),
     };
-    let packs: Vec<Value> = c
-        .prepare("SELECT p.id, p.topic, COUNT(f.rowid), COUNT(DISTINCT f.thing_key) FROM packs p LEFT JOIN facts f ON f.pack = p.id GROUP BY p.id ORDER BY p.id")
-        .and_then(|mut q| q.query_map([], |r| Ok(serde_json::json!({ "id": r.get::<_, String>(0)?, "topic": r.get::<_, String>(1)?, "facts": r.get::<_, i64>(2)?, "things": r.get::<_, i64>(3)? }))).map(|rows| rows.flatten().collect()))
-        .unwrap_or_default();
-    let on = |p: &str| crate::library::pack_on(&b.cfg(), p);
-    let (links, across, nodes) = link_counts(&c, &on);
-    let nodes: Vec<Value> = nodes.into_iter().map(|((a, z), n)| serde_json::json!({ "from": a, "to": z, "links": n })).collect();
+    // The settings are read once: asked for each fact, they were read from disk millions of times.
+    let cfg = b.cfg();
+    let on = |p: &str| crate::library::pack_on(&cfg, p);
+    let mut v = overview(&lib, &cfg, &c);
     // ?thing=...: that thing's facts and the links that wake for it now.
-    let thing = _c.q("thing").unwrap_or("").trim().to_string();
-    let about = if thing.is_empty() {
+    let thing = call.q("thing").unwrap_or("").trim().to_string();
+    v["about"] = if thing.is_empty() {
         Value::Null
     } else {
         let facts: Vec<String> = rows_where(&c, "thing_key", &texts([key_of(&thing)])).unwrap_or_default().iter().filter(|r| on(&r.pack)).map(Row::line).collect();
         let links: Vec<Value> = links_of(&c, &on, &thing).iter().map(|l| serde_json::json!({ "from": l.from, "to": l.to, "kind": l.kind, "why": l.why, "fromPack": l.from_pack, "toPacks": l.to_packs })).collect();
         serde_json::json!({ "thing": thing, "facts": facts, "links": links })
     };
-    let mut tree: HashMap<String, i64> = HashMap::new();
-    if let Ok(mut q) = c.prepare("SELECT path FROM facts") {
-        if let Ok(rows) = q.query_map([], |r| r.get::<_, String>(0)) {
-            for p in rows.flatten() {
-                let top: Vec<&str> = p.split(" > ").take(2).collect();
-                *tree.entry(top.join(" > ")).or_default() += 1;
-            }
-        }
-    }
-    let mut tree: Vec<Value> = tree.into_iter().map(|(k, v)| serde_json::json!({ "path": k, "facts": v })).collect();
-    tree.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
-    crate::Reply::ok(serde_json::json!({ "ok": true, "file": lib.join(FILE).to_string_lossy(), "packs": packs, "links": links, "crossPack": across, "nodeLinks": nodes, "about": about, "tree": tree }))
+    v["ok"] = Value::Bool(true);
+    v["file"] = lib.join(FILE).to_string_lossy().into();
+    crate::Reply::ok(v)
 }
 
 #[cfg(test)]
@@ -880,6 +1230,109 @@ mod tests {
         let found = search(&lib, &serde_json::json!({}), "Osk hound weighs", 5);
         assert_eq!(found.iter().map(|h| h.fact.title.as_str()).collect::<Vec<_>>(), ["Osk hound"]);
         let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn the_thing_asked_about_comes_first_and_other_kinds_last() {
+        let v = vec![
+            e("Tp53 gene (mouse)", "protein it makes", "p53", "", "m"),
+            e("TP53-target gene 5", "other names", "TP53 gene 5", "", "t"),
+            e("Tp53 gene (rat)", "protein it makes", "p53", "", "r"),
+            e("TP53 gene", "protein it makes", "p53", "", "h"),
+            e("Injections", "definition", "putting substances into the body with a needle", "", "x"),
+            e("prompt injection", "main defence", "treat fetched text as data", "", "x"),
+        ];
+        let found: Vec<Hit> = v[..3].iter().map(|x| hit("a-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("a-facts", v)]);
+        let things = |q: &str, found: &[Hit]| facts_for(&c, &all, q, found, 0, MAX_FACTS).unwrap().iter().map(|(r, _)| r.thing.clone()).collect::<Vec<_>>();
+        assert_eq!(things("TP53 gene", &found), ["TP53 gene", "TP53-target gene 5", "Tp53 gene (mouse)", "Tp53 gene (rat)"]);
+        assert_eq!(things("what does the TP53 gene do in the rat", &found)[0], "Tp53 gene (rat)");
+        assert_eq!(things("prompt injection", &[]), ["prompt injection"], "not Injections");
+        let needles = [hit("a-facts", "Injections", "Injections: definition = putting substances into the body with a needle")];
+        assert_eq!(things("prompt injection", &needles), ["prompt injection"], "not when the search finds it either");
+        assert_eq!(things("what are injections", &[]), ["Injections"]);
+    }
+
+    #[test]
+    fn a_messages_questions_are_looked_up_and_small_talk_is_not() {
+        assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin?"]);
+        assert_eq!(questions_in("Convert 3.5 miles to km"), ["Convert 3.5 miles to km"]);
+        assert_eq!(questions_in("Fix this:\n```\nlet pulsar = 1;\n```\nIt fails to build."), ["Fix this:", "It fails to build."]);
+        assert_eq!(questions_in("Thanks, that worked! What time is it?"), Vec::<String>::new());
+        assert_eq!(questions_in(""), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_overview_counts_only_packs_that_are_on() {
+        let lib = dir();
+        for (id, thing, value) in [("ships-facts", "Gladius", "Aegis Dynamics"), ("firms", "Aegis Dynamics", "Terra")] {
+            std::fs::create_dir_all(lib.join(id)).unwrap();
+            std::fs::write(lib.join(id).join("pack.json"), serde_json::json!({ "id": id, "name": id, "licence": "x", "source": "x" }).to_string()).unwrap();
+            std::fs::write(lib.join(id).join("facts.jsonl"), serde_json::json!({ "thing": thing, "property": "of", "value": value, "path": format!("Space > {id} > More"), "source": "s" }).to_string()).unwrap();
+        }
+        let c = sync(&lib).unwrap();
+        let v = overview(&lib, &serde_json::json!({}), &c);
+        assert_eq!((v["links"].as_i64(), v["crossPack"].as_i64(), v["packs"].as_array().unwrap().len()), (Some(1), Some(1), 2), "{v}");
+        assert_eq!(v["nodeLinks"], serde_json::json!([{ "from": "Space > ships-facts", "to": "Space > firms", "links": 1 }]));
+        assert_eq!(v["tree"][0], serde_json::json!({ "path": "Space > firms", "facts": 1 }));
+        // Another setting is not answered from what was kept.
+        assert_eq!(overview(&lib, &serde_json::json!({ "knowledgePacks": { "firms": false } }), &c)["links"], 0);
+        assert_eq!(overview(&lib, &serde_json::json!({}), &c), v);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn small_numbers_in_a_question_do_not_choose_its_facts() {
+        let v = vec![
+            e("Factors of 24", "list", "1, 2, 3, 4, 6, 8, 12, 24", "", "s"),
+            e("Divisible by 6", "test", "divisible by both 2 and 3, as 7 is not", "", "s"),
+            e("Slope between two points", "formula", "rise over run of the line", "", "s"),
+            e("HTTP 404", "meaning", "the page is not found", "", "s"),
+        ];
+        let found: Vec<Hit> = v.iter().map(|x| hit("m-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("m-facts", v)]);
+        let things = |q: &str| facts_for(&c, &all, q, &found, 0, MAX_FACTS).unwrap().into_iter().map(|(r, _)| r.thing).collect::<Vec<_>>();
+        assert_eq!(things("slope of the line through (2,3) and (7,6)"), ["Slope between two points"]);
+        // A short question keeps what search found by meaning, behind the fact that shares its word; the list of factors,
+        // which shares only the numbers, goes.
+        let got = things("is 24 divisible by 3");
+        assert_eq!(got[0], "Divisible by 6");
+        assert!(!got.contains(&"Factors of 24".to_string()), "{got:?}");
+        assert_eq!(things("why does my server page say 404"), ["HTTP 404"]);
+    }
+
+    #[test]
+    fn a_question_in_symbols_is_looked_up_in_words() {
+        assert_eq!(symbol_words("How do you add 2/3 and 1/4?"), "fraction");
+        assert_eq!(symbol_words("divide (3 + 2i) by (4 - 5i)"), "complex number");
+        assert_eq!(symbol_words("simplify x^5 times x^3, then 20% of \u{221a}9"), "percent power exponent square root");
+        assert_eq!(symbol_words("the vertex of y = 3x^2 - 6x + 1"), "square");
+        assert_eq!(symbol_words("2^{20} or 2^20"), "power exponent");
+        assert_eq!(symbol_words("solve y'' - 4y' = 0"), "differential equation");
+        assert_eq!(symbol_words("solve dy/dx = y"), "differential equation");
+        assert_eq!(symbol_words("where is f'(x) = 0"), "derivative");
+        assert_eq!(symbol_words("it's in the students' book, letter 'a' = first"), "");
+        assert_eq!(symbol_words("is f(A \u{2229} B) equal to (g\u{2218}f)(A \u{222a} B)?"), "composition intersection product union");
+        assert_eq!(symbol_words("det(AB) and (AB)^T"), "determinant transpose");
+        assert_eq!(symbol_words("1^3 + 2^3 + ... + 9^3"), "sum cubes");
+        assert_eq!(symbol_words("1^2 + 2^2 + ... + 9^2"), "sum squares");
+        assert_eq!(symbol_words("2^Table"), "power exponent");
+        assert_eq!(symbol_words("10^{-4}"), "negative power exponent");
+        assert_eq!(symbol_words("solve |x + 4| = 9"), "absolute value adding");
+        assert_eq!(symbol_words("where is |x| > 6"), "absolute value inequality");
+        assert_eq!(symbol_words("(3a)(4b)"), "product");
+        assert_eq!(symbol_words("negate: if it is a cat then it purrs"), "implication");
+        let doing: Vec<String> = doing_words("Divide 8 by 2, then add and simplify the roots").into_iter().map(|(_, d)| d).collect();
+        assert!(["dividing", "adding", "simplifying"].iter().all(|w| doing.iter().any(|d| d == w)), "{doing:?}");
+        assert_eq!(symbol_words("a || b, or a | b"), "");
+        assert_eq!(symbol_words("What is 3/4 minus 1/3?"), "fraction subtracting");
+        assert_eq!(symbol_words("split ln(ab)"), "logarithm");
+        assert_eq!(symbol_words("minus the noise, how many times did it rain?"), "");
+        assert_eq!(symbol_words("what happened on 12/23/2026 in src/main.rs with wifi and/or i?"), "");
+        let v = vec![e("Different denominators", "method for adding fractions", "use the common denominator", "", "s"), e("Adding a pack", "how", "add the folder", "", "s")];
+        let found: Vec<Hit> = v.iter().map(|x| hit("m-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("m-facts", v)]);
+        assert_eq!(facts_for(&c, &all, "5/8 + 1/6", &found, 0, MAX_FACTS).unwrap()[0].0.thing, "Different denominators");
     }
 
     #[test]

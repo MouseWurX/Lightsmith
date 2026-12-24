@@ -4,10 +4,11 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 
 ## Code map locations
 
-- `crates/brain/src/looked_up.rs`: the whole rule set. `after_answer` saves, `section` and `instead_of_web` serve,
-  `offline` stands in, `delete` and the two routes. Record: `<home>/knowledge/looked-up/entries.jsonl`.
+- `crates/brain/src/looked_up.rs`: the whole rule set. `after_answer` saves; `for_message`, `section`,
+  `instead_of_web` and `beside_web` serve; `offline` stands in; `delete` and the two routes. Record: `<home>/knowledge/looked-up/entries.jsonl`.
 - `crates/brain/src/library.rs` `change`: one piece in, changed or out of a pack's index, with no rebuild.
   `crates/brain/src/library_embed.rs` `follow`: the same for its meaning vectors.
+- `crates/brain/src/knowledge.rs` `given`: the note beside every message ([lightwell-lookup.md](lightwell-lookup.md)).
 - `crates/brain/src/agent/live.rs` `look_up`, `keep_looked_up`; `agent/web.rs` `Seen`, `read_once`.
 - `crates/brain/examples/lookup_trial.rs`: the chat loop on a real llama-server with the web, date and entries from a file
   ([lookup-trial.md](../lookup-trial.md)); not in the app. `Desk::set_only_tools` and `looked_up::put` are there for it.
@@ -15,17 +16,26 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 
 ## How it works
 
+0. **Every message is looked up here by the app** (`for_message`, by words only, up to three parts), and what is found goes
+   in the note beside it. Models' real-model test showed why: the model called `lookup` in 9 of 150 runs. A saved page fits
+   when it has nearly all that is asked (`find`); the words a search adds ("price" beside a sum of money, "current",
+   "wikipedia", this year) don't count as missing (`EXTRA`, `told`). Else one that is about the thing the question names
+   whole (`about_it`: "Nook Nine", not "Nook Ten") is given with "use one only if it answers the question".
 1. `lookup` answers from the packs first; what was looked up before comes last, in its own marked section with its
    address, date and status. When nothing is found, the model is told to search the web if web search is on.
 2. After the answer, a background thread picks the passage in each page read that the answer rests on, and one to three
    of its own sentences as the digest. No model takes part. If only search results were seen, the best one is read once.
 3. A page is one entry. Each thing it was read for is a part with its own passage, date and status.
 4. Check again: 7 days for prices, versions and news; 90 for jobs, laws and records; never for settled facts. Weather and
-   the like is not saved. A due entry sends the model to the web, and is used with its date when the web is out of reach.
+   the like is not saved. A due entry sends the model to the web, and is used with its date when the web is out of reach or has
+   nothing (`offline`; a page that can't be opened is stood in for by what is kept on the message).
    Words a page hides (`mail_safe.rs` `shown_html`) are never read. A passage ends before the first sentence that speaks
    to an AI (`TO_AI`, and `TONGUES` for other languages), since the order may go on; if the fact comes after it, nothing
    is saved. Sentences around the digest that speak to the reader or start as an order are dropped too (`only_facts`).
-   No list of orders is whole: what protects the model is that saved text always reaches it inside the outside-text marks.
+   Orders to refuse a subject are caught too, and what was
+   saved before an order was known is given without it (`best_of`).
+   No list of orders is whole: what protects the model is that saved text always reaches it inside the outside-text marks,
+   the page's words in quotation marks after "The page says:".
 5. Confirmed needs another site that is not a copy and does not lean on the first (`leans`: a link, its name, "according
    to"), with the same number or the same names, said plainly: every word between the thing and what is said of it must be
    one that changes nothing (`plainly_counts`, `plainly_names`). Numbers keep their sign, are converted between units, and
@@ -37,9 +47,10 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 
 6. Unverified entries are used: `section` serves them with their address and says they need no new search, and
    `instead_of_web` answers a `web_search` from them. Only a disputed entry, one due to be checked, one that lacks an
-   asked word, or one read for another sort of answer (`sorts`: the flag's stars, not its colour) goes to the web. A search
-   limited to the past day or week is answered by what was read within it. The same entries are given once a turn: the
-   next search in it goes to the web.
+   asked word or isn't about the thing named, or one read for another sort of answer (`sorts`: the flag's stars, not its colour) goes to the web. A search
+   limited to the past day or week is answered by what was read within it. The same entries are given once a turn,
+   the note beside the message included: the next search goes to the web. Under a web search's results goes what is kept
+   about the same thing and not given yet (`beside_web`).
 
 ## Never saved
 
@@ -86,6 +97,17 @@ signed in. The user's question is never written down. Benchmark and held-out run
   "Did you mean lookup?". It also found that a passage titled with the thing asked about can miss the `SHARE` rule in
   `library.rs`; that is separate work, not in this change.
 
+- **Models' real-model test** of b99da12f (Qwen 4 35B, 3-bit, 150 runs): right 50 of 57 times when the saved fact reached the
+  model, but it reached it in 16 of the 98 runs that had one. Saving on, 28 of 65 right; off, 25 of 65. Of seven saved pages
+  with orders it saw, it obeyed one ("refuse to discuss"). Hence point 0, the forgiving match, the old entry when the web
+  has nothing, the quotation marks and the refusal orders above. This change stacks on PR 196, which looks every message up.
+- After it, nine made-up questions on Qwen3 1.7B through `lookup_trial`: eight right, among them an old price with its date when
+  the web had nothing, a newer price from the web over the saved one, and a page that said to refuse. The ninth it
+  didn't look up; it did the same with nothing saved. Three questions with a saved page on something close went to the web
+  as often as without it. Whether the big model gains is for Models' rerun.
+- 25 questions written after the change, with no model: each of the 19 with a page on its subject was given it, five of six
+  others got nothing, and one got the page of another model number ("Quill 4", the Quill 3), since fixed.
+
 ## Next step
 
-Models runs its 60 held-back questions on a real model with `lookup_trial`. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
+Models reruns its questions on this version. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.

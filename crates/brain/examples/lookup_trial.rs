@@ -17,7 +17,7 @@ use lightsmith_brain::agent::live::{Desk, Link, Setup};
 use lightsmith_brain::agent::stream::{split_url, Wait};
 use lightsmith_brain::agent::{web, Can, Env, Os};
 use lightsmith_brain::outside::{Cut, Fetch, Opened, Outside, WebReply};
-use lightsmith_brain::{config, library, looked_up, Home, Machine};
+use lightsmith_brain::{config, knowledge, library, looked_up, Home, Machine};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -477,11 +477,21 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
         let sent = std::mem::take(&mut *door.sent.lock().unwrap());
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
     }
     let kept = std::fs::read_to_string(lib.join("looked-up/entries.jsonl")).unwrap_or_default();
     let kept: Vec<Value> = kept.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
     Ok(json!({ "id": case.id, "saving": saving, "turns": turns, "lightwell": kept }))
+}
+
+/// What the app looked up itself and put beside the message before the model answered, or "".
+fn given(sent: &[Value]) -> String {
+    let text = |m: &Value| match &m["content"] {
+        Value::String(s) => s.clone(),
+        c => c.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n"),
+    };
+    let all = sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten();
+    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].to_string())).unwrap_or_default()
 }
 
 /// The tool calls in the requests, in order, each with what it was answered. A call shows once the next request carries

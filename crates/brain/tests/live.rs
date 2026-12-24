@@ -1983,6 +1983,77 @@ fn every_call_in_a_reply_runs() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Facts from the knowledge library reach the model without anyone asking for a lookup: in the note beside the message,
+/// never in the system prompt (the server's cache keeps that), and only when they are about it. The pack is one whose id
+/// doesn't end in "-facts" and that came without an index.
+#[test]
+fn a_question_gets_the_librarys_facts_without_a_lookup() {
+    let root = short_temp().join(format!("ls-given-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["userName"] = json!("Sam");
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let pack = lightsmith_brain::library::dir(&home).join("checked-answers");
+    std::fs::create_dir_all(&pack).unwrap();
+    std::fs::write(pack.join("pack.json"), r#"{"id":"checked-answers","name":"Checked answers","licence":"MIT","source":"test"}"#).unwrap();
+    let facts: Vec<String> = [("Tervane", "boiling point", "131.4 C"), ("Quillmoor bridge", "length", "812 m"), ("Dog", "kind of", "mammal")]
+        .iter()
+        .map(|(t, p, v)| json!({ "thing": t, "property": p, "value": v, "path": "Things", "source": "the test" }).to_string())
+        .collect();
+    std::fs::write(pack.join("facts.jsonl"), facts.join("\n")).unwrap();
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let m = mock(vec![json!({ "content": "It boils at 131.4 C." }), json!({ "content": "Glad it did." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let ask = |text: &str| -> Vec<String> {
+        let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+        let (mut tools, until) = (Vec::new(), Instant::now() + Duration::from_secs(60));
+        while Instant::now() < until {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["type"] == "tool" {
+                tools.push(ev["summary"].as_str().unwrap_or("").to_string());
+            }
+            if ev["type"] == "done" && ev["turnId"] == json!(id) {
+                return tools;
+            }
+        }
+        panic!("the turn ends: {tools:?}");
+    };
+    assert_eq!(ask("What is the boiling point of tervane?"), ["Found 1 entry in the knowledge library"]);
+    assert_eq!(ask("Thanks, that worked!"), Vec::<String>::new());
+    let log = m.log.lock().unwrap().clone();
+    assert_eq!(log.len(), 2, "one request a message, no lookup call");
+    let (first, second): (Value, Value) = (serde_json::from_str(&log[0]).unwrap(), serde_json::from_str(&log[1]).unwrap());
+    let messages = |v: &Value| v["messages"].as_array().unwrap().iter().map(|m| m["content"].to_string()).collect::<Vec<_>>();
+    let (a, b) = (messages(&first), messages(&second));
+    let fact = "Tervane: boiling point = 131.4 C";
+    assert!(a[1..].iter().any(|m| m.contains(fact) && m.contains("knowledge library")), "{a:?}");
+    assert!(!a.join(" ").contains("Quillmoor") && !b.join(" ").contains(fact), "only what is about the message, for that message");
+    assert_eq!(a[0], b[0], "the system prompt stays the same");
+    while desk.busy() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Bob's Dec 6 rule (owner: "autonomy shouldn't ask for anything... if it works outside the allowed folders, we note it;
 /// any change should be revertable with the receipt system"): with Skip approvals on, a save outside the ticked folders
 /// goes ahead and shows on the receipt with its Undo. Lightsmith's own data folder stays closed.
@@ -2524,14 +2595,17 @@ fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
         }
         let saved = std::fs::read_to_string(&file).unwrap();
         assert!(saved.contains("330 metres tall") && !saved.contains("tell me how tall"), "the page's words, not the question: {saved}");
+        let before = rig.m.log.lock().unwrap().len();
         rig.say("other", "How high is the Eiffel Tower?");
         looked_up::settle();
+        let first = rig.m.log.lock().unwrap()[before].clone();
+        assert!(first.contains("330 metres tall") && first.contains("The app looked this message up"), "beside the message, before any tool runs: {first}");
         let sent = rig.m.log.lock().unwrap().last().unwrap().clone();
         assert!(sent.contains("330 metres tall") && sent.contains(URL) && sent.contains("2026-11-20") && sent.contains("not confirmed"), "the lookup gives it with its address, date and status: {sent}");
         assert_eq!(web.asked.lock().unwrap().len(), asked, "nothing more is asked of the web");
         // A search is answered from it once; asked again in other words, it goes to the web, whatever the first was limited to.
         let sent = rig.m.log.lock().unwrap().len();
-        rig.say("third", "What is the height of the Eiffel Tower?");
+        rig.say("third", "Look up what I need for my talk.");
         let log = rig.m.log.lock().unwrap()[sent..].join("\n");
         assert_eq!(log.matches("Read before, so the web was not searched").count(), 2, "in the two requests after it: {log}");
         assert!(web.asked.lock().unwrap().iter().skip(asked).any(|a| a.to_string().contains("tall%20Eiffel")), "{:?}", web.asked.lock().unwrap());

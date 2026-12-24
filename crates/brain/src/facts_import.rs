@@ -1,4 +1,4 @@
-//! Facts packs made outside the app: a `<id>-facts/` folder with facts.jsonl and pack.json but no search index, as
+//! Facts packs made outside the app: a pack folder with facts.jsonl and pack.json but no search index, as
 //! Bob's digest and tools/knowledge-bases write them. They are indexed when the library is next read.
 
 use crate::knowledge::Fact;
@@ -6,15 +6,27 @@ use crate::library::Pack;
 use serde_json::Value;
 use std::path::Path;
 
-/// Indexes facts packs that came without an index (`<id>-facts/` with facts.jsonl and pack.json, as Bob's digest and
-/// tools/knowledge-bases write them), once each: until then neither search nor Lightwell sees them. The facts are
+/// Beside an index made here: the size and time of the facts.jsonl it was made from.
+const MADE_FROM: &str = "made-from.txt";
+
+/// Whether a pack's index is missing, or was made here from another facts.jsonl: a newer pack unpacked over the old
+/// folder brings new facts and leaves the old index, which would go on finding the old ones. An index the app's own
+/// digest made has no note of what it was made from and is left alone.
+fn needs_index(d: &Path) -> bool {
+    let Some(facts) = crate::lightwell::stamp(&d.join("facts.jsonl")) else { return false };
+    let index = d.join("index");
+    !index.join("meta.json").is_file() || std::fs::read_to_string(index.join(MADE_FROM)).is_ok_and(|was| was != facts)
+}
+
+/// Indexes facts packs that came without an index (a pack folder with facts.jsonl and pack.json, as Bob's digest and
+/// tools/knowledge-bases write them), once for each facts.jsonl: until then neither search nor Lightwell sees them. The facts are
 /// streamed, so a pack of several hundred thousand never sits in memory. Gives back what could not be indexed.
 pub fn index_new(lib: &Path, today: &str) -> Vec<String> {
     use std::io::BufRead;
     let mut problems = Vec::new();
     for d in std::fs::read_dir(lib).into_iter().flatten().flatten().map(|e| e.path()) {
         let id = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        if !id.ends_with("-facts") || !crate::library::valid_id(&id) || d.join("index").join("meta.json").is_file() || !d.join("facts.jsonl").is_file() {
+        if !crate::library::valid_id(&id) || !needs_index(&d) {
             continue;
         }
         let Some(meta) = std::fs::read_to_string(d.join("pack.json")).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok()).and_then(|v| Pack::from_json(&v)).filter(|p| p.id == id) else { continue };
@@ -29,7 +41,11 @@ pub fn index_new(lib: &Path, today: &str) -> Vec<String> {
             }
             Ok(())
         });
-        if let Err(e) = done {
+        let noted = done.and_then(|_| {
+            let from = crate::lightwell::stamp(&d.join("facts.jsonl")).unwrap_or_default();
+            std::fs::write(d.join("index").join(MADE_FROM), from).map_err(|e| e.to_string())
+        });
+        if let Err(e) = noted {
             problems.push(format!("{id}: {e}"));
         }
     }
@@ -58,6 +74,14 @@ mod tests {
         assert!(d.join("links.jsonl").is_file() && d.join("index").join("meta.json").is_file());
         assert_eq!(crate::library::packs(&lib).0[0].facts, 1);
         assert!(index_new(&lib, "2026-12-23").is_empty(), "once each");
+        // A newer version unpacked over it is indexed again.
+        std::fs::write(d.join("facts.jsonl"), "{\"thing\":\"theobromine\",\"property\":\"formula\",\"value\":\"C7H8N4O2\"}\n{\"thing\":\"Storing cocoa beans\",\"property\":\"method\",\"value\":\"dry and dark\"}\n").unwrap();
+        // The very first question finds a fact only search can find (its name is not in the question).
+        let hits = crate::lightwell::search(&lib, &json!({}), "how are cocoa beans best stored", 5);
+        assert_eq!(hits.first().map(|h| h.fact.text.as_str()), Some("Storing cocoa beans: method = dry and dark"));
+        let hits = crate::lightwell::search(&lib, &json!({}), "theobromine formula", 5);
+        assert_eq!(hits[0].fact.text, "theobromine: formula = C7H8N4O2");
+        assert!(crate::library_embed::search(&lib, &json!({}), "caffeine", 5).is_empty(), "the old facts are gone from the index");
         let _ = std::fs::remove_dir_all(&lib);
     }
 }

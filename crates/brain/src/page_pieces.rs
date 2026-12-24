@@ -79,8 +79,18 @@ pub fn pieces(text: &str) -> Vec<(String, String)> {
         let md = t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') && indent(l) < margin + 4;
         if underline || md {
             end_para(&mut para, &mut units, margin);
+            // A heading straight under another keeps it: words set as a heading are never dropped.
+            let above = if units.is_empty() { std::mem::take(&mut heading) } else { String::new() };
             assemble(&mut units, &heading, &mut out);
-            heading = t.trim_matches('#').trim().to_string();
+            let own = t.trim_matches('#').trim();
+            heading = if above.is_empty() || above == own || above.ends_with(&format!(": {own}")) || own.is_empty() {
+                if own.is_empty() { above } else { own.to_string() }
+            } else if len(&above) + len(own) < 160 {
+                format!("{above}: {own}")
+            } else {
+                out.push((String::new(), above));
+                own.to_string()
+            };
             i += if underline { 2 } else { 1 };
             continue;
         }
@@ -93,7 +103,11 @@ pub fn pieces(text: &str) -> Vec<(String, String)> {
         i += 1;
     }
     end_para(&mut para, &mut units, margin);
-    assemble(&mut units, &heading, &mut out);
+    if units.is_empty() && !heading.is_empty() {
+        out.push((String::new(), heading));
+    } else {
+        assemble(&mut units, &heading, &mut out);
+    }
     out.into_iter().filter(|(_, t)| t.chars().any(char::is_alphanumeric)).collect()
 }
 
@@ -636,6 +650,14 @@ mod tests {
         assert!(p.len() > 2);
         assert!(p.iter().all(|x| x.1.starts_with("| Metal | Melts |\n|---|---|\n| Metal number") && x.1.ends_with('|')));
         assert_eq!(p.iter().map(|x| x.1.lines().count() - 2).sum::<usize>(), 150);
+    }
+
+    #[test]
+    fn a_heading_right_under_another_is_kept() {
+        let p = pieces("# Chapter 2\n\n# Areas\n\nA square of side a has area a^2.\n\n# Areas\n\n# Areas\n\nAs above.\n\n# The end");
+        let heads: Vec<&str> = p.iter().map(|x| x.0.as_str()).collect();
+        assert_eq!(heads, ["Chapter 2: Areas", "Areas", ""]);
+        assert_eq!(p[2].1, "The end");
     }
 
     #[test]

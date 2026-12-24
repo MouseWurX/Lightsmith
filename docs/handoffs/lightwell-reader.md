@@ -35,7 +35,7 @@ Library page (`crates/ui/src/panels.rs`).
 
 ## Packs made before this need building again
 
-`pack.json` carries `reader` (`library_get::READER`, now 2). The Library page marks packs from pages that lack it, and
+`pack.json` carries `reader` (`library_get::READER`, now 3 since the PDF maths work, [pdf-maths.md](pdf-maths.md)). The Library page marks packs from pages that lack it, and
 facts read from them. Get the pack, or add its folder, again, then pull its facts out again. Digest does so by itself.
 
 ## Where it stands
@@ -56,5 +56,5 @@ Build one subject pack again, run the 200-passage trial, and read its facts besi
 
 ## Known limits
 
-- PDF fractions, sums and matrices are marked, not read. Use the LaTeX or HTML version of a paper where there is one.
+- PDF fractions and roots are read since [pdf-maths.md](pdf-maths.md); sums with limits and matrices are still marked. Use the LaTeX or HTML version of a paper where there is one.
 - The same quantity in two units (100 C and 212 F) still shows as a disagreement.

@@ -481,6 +481,62 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     out.trim_end().to_string()
 }
 
+/// What the knowledge library has on a message, as a note for the model, how many entries, and which looked-up parts
+/// (looked_up.rs) are among them: found by the app before the model answers. None when nothing fits, or when the library
+/// isn't ready within `wait` (it goes on getting ready).
+pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::Duration) -> Option<(String, usize, Vec<String>)> {
+    if !lib.is_dir() {
+        return None;
+    }
+    let until = std::time::Instant::now() + wait;
+    // Pages read before are searched beside the packs, so a big pack being indexed doesn't hold them up.
+    let kept = {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (lib, cfg, text, today) = (lib.to_path_buf(), cfg.clone(), text.to_string(), today.to_string());
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::looked_up::for_message(&lib, &cfg, &text, &today));
+        });
+        rx
+    };
+    // One at a time: while a big pack is being indexed, messages don't pile up behind it.
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::SeqCst;
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            BUSY.store(false, SeqCst);
+        }
+    }
+    let packs = (!BUSY.swap(true, SeqCst)).then(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
+        std::thread::spawn(move || {
+            let _free = Free;
+            let _ = tx.send(crate::lightwell::about_message(&lib, &cfg, &text));
+        });
+        rx
+    });
+    let left = || until.saturating_duration_since(std::time::Instant::now());
+    let hits = packs.and_then(|rx| rx.recv_timeout(left()).ok()).unwrap_or_default();
+    let (read, ids) = kept.recv_timeout(left()).unwrap_or_default();
+    if hits.is_empty() && ids.is_empty() {
+        return None;
+    }
+    let none = Shelf::default();
+    let mut note = GIVEN_NOTE.to_string();
+    if !hits.is_empty() {
+        note = format!("{note}\n{}", tool_answer(&none, &none, &hits, ""));
+    }
+    if !read.is_empty() {
+        note = format!("{note}\n{read}");
+    }
+    Some((note, hits.len() + ids.len(), ids))
+}
+
+/// How the note `given` makes starts, by which examples/lookup_trial.rs finds it.
+pub const GIVEN_START: &str = "The app looked this message up in the user's knowledge library.";
+const GIVEN_NOTE: &str = "The app looked this message up in the user's knowledge library. Use what answers it, in place of what you remember, and name the source. Leave out anything that is about something else, without mentioning it. For more, call lookup.";
+
 /// GET /api/knowledge?q=...&plugin=...&n=...: the best facts for a query, and what could not be read.
 pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let q: String = c.q("q").unwrap_or("").chars().take(300).collect();

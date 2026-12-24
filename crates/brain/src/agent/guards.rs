@@ -1905,7 +1905,7 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, na
                     trimmed = n.to_string();
                 }
                 // One of the app's own tools that can't be used now: naming it again as a suggestion would send the model round.
-                Some(n) if n == trimmed => {
+                Some(n) if squash_key(n) == squash_key(&trimmed) => {
                     let why = if n == "lookup" { "there is nothing in the library to look up yet".to_string() } else { format!("{n} isn't available here") };
                     call["bounce"] = json!(format!("(Not run: {why}. Use one of the tools you were given.)"));
                     continue;

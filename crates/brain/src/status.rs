@@ -129,13 +129,17 @@ pub fn model_for(cfg: &Value, hat: &str) -> (String, bool, Option<i64>) {
         let picked = cfg["sessionCtx"]["normal"].as_i64().is_some_and(|v| CTX_CHOICES.contains(&v));
         let long = !picked && contains_ci_qwen36_35b(&model);
         let d = if long { Some(if ends_q3(&model) { 131072 } else { 262144 }) } else { None };
-        return (model, false, d.or(ctx));
+        // An automatic size is never more than this computer has room for (place.rs settle_auto).
+        let c = if picked { ctx } else { d.or(ctx).map(|c| crate::place::auto_cap(cfg, &model, c as u64) as i64) };
+        return (model, false, c);
     }
     if id == "light" && js_str(&sb["gaming"]).is_empty() {
         return (String::new(), true, ctx);
     }
     let brain = s(&sess["brain"]).to_string();
     let model = if truthy(&sb[brain.as_str()]) { js_str(&sb[brain.as_str()]) } else { js_str(&cfg["models"]["bob"]) };
+    let picked = cfg["sessionCtx"][id.as_str()].as_i64().is_some_and(|v| CTX_CHOICES.contains(&v));
+    let ctx = if picked { ctx } else { ctx.map(|c| crate::place::auto_cap(cfg, &model, c as u64) as i64) };
     (model, is_true(&sess["cpu"]), ctx)
 }
 // LONG_CODER = /qwen3\.6[-_ ]?35b/i

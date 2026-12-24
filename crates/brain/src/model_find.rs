@@ -25,6 +25,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+/// Raised when a look finds or links more than before, so a kept look from an older version is run again by itself.
+/// 2: shared parts of split models, engines.
+const LOOK: u64 = 2;
 const MIN_BYTES: u64 = 20_000_000;
 const MAX_FILES: usize = 5000;
 const MAX_DEPTH: u32 = 14;
@@ -41,6 +44,10 @@ pub fn found_dir(cfg: &Value) -> PathBuf {
 /// found/links.json: the last look, or None before the first.
 pub fn read_links(cfg: &Value) -> Option<Value> {
     js::read_json(&found_dir(cfg).join("links.json")).filter(|v| v.get("links").is_some_and(Value::is_array))
+}
+
+fn current(look: &Value) -> bool {
+    look["look"].as_u64().unwrap_or(0) >= LOOK
 }
 
 fn text<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -173,22 +180,31 @@ pub struct Links {
 
 pub const LINKS: Links = Links { hard: |a, b| std::fs::hard_link(a, b), soft: soft_link };
 
+/// Whether a file is one part of a split model ("...-00002-of-00002.gguf").
+fn is_part(name: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(r"(?i)-\d{5}-of-\d{5}\.gguf$").unwrap()).is_match(name)
+}
+
 /// Links the files into `into`, one line each: { from, link, how } with how "hard", "symlink", "already", "place" (read
 /// where it is) or "name-taken" (another file has that name; it is left alone).
 pub fn link_files(files: &[PathBuf], into: &Path, mine: &Path, with: &Links) -> Vec<Value> {
     let _ = std::fs::create_dir_all(into);
     let mut out = Vec::new();
-    let mut seen: HashSet<FileId> = HashSet::new();
+    // One file with several names is linked once, except a part of a split model: builds that share a part each keep it
+    // under their own name, and the engine opens it by that name.
+    let mut seen: HashSet<(FileId, String)> = HashSet::new();
     for f in files {
         let from = js::resolve(f);
         if under(&from, mine) {
             continue;
         }
         let Some(id) = file_id(&from) else { continue };
-        if !seen.insert(id) {
+        let Some(name) = from.file_name() else { continue };
+        let low = name.to_string_lossy().to_lowercase();
+        if !seen.insert((id, if is_part(&low) { low } else { String::new() })) {
             continue;
         }
-        let Some(name) = from.file_name() else { continue };
         let link = into.join(name);
         // Hugging Face's cache lists its files as links with a relative target: the file itself is linked, or the new
         // link would point nowhere.
@@ -221,7 +237,7 @@ pub fn find_and_link(cfg: &Value, listed: Option<Vec<PathBuf>>, roots: &[PathBuf
     };
     let (engines, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| p.file_name().is_some_and(|n| n == ENGINE_NOTE));
     let links = link_files(&files, &into, &mine, &LINKS);
-    let done = json!({ "at": js::iso_time(js::now_ms()), "started": started, "via": via, "cut": cut, "found": files.len(), "links": links, "engines": engines.iter().map(|p| js::ps(p)).collect::<Vec<_>>() });
+    let done = json!({ "look": LOOK, "at": js::iso_time(js::now_ms()), "started": started, "via": via, "cut": cut, "found": files.len(), "links": links, "engines": engines.iter().map(|p| js::ps(p)).collect::<Vec<_>>() });
     let _ = crate::saving::save_file(&into.join("links.json"), &crate::saving::spaced(&done, 1));
     done
 }
@@ -289,9 +305,9 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
         return Reply::err(403, "Models can only be searched for on this computer itself.");
     }
     let cfg = b.cfg();
-    // First-run setup takes a finished look as it is; a look from before engines were noted is run again.
+    // First-run setup takes a finished look as it is; a look by an older version is run again.
     let once = c.body.as_ref().is_some_and(|v| v["once"] == json!(true));
-    let r = read_links(&cfg).filter(|l| once && l["engines"].is_array() && l["cut"] != json!(true)).unwrap_or_else(|| look(b));
+    let r = read_links(&cfg).filter(|l| once && current(l) && l["cut"] != json!(true)).unwrap_or_else(|| look(b));
     Reply::ok(json!({ "found": r["found"], "text": summary(&r), "left": left_gb(&cfg) }))
 }
 
@@ -315,7 +331,7 @@ fn left_gb(cfg: &Value) -> Value {
 const ENGINE_NOTE: &str = "bob-brainengine.json";
 
 /// An installed Lamplight elsewhere on the drives (another home's), copied into this home when it has none, so it isn't
-/// downloaded again. The newest is taken; a kept previous version or a half-finished update is not. The one found is
+/// downloaded again. The newest is taken, when it is at least the version this Lightsmith names; a kept previous version or a half-finished update is not. The one found is
 /// only read. True when one was put in.
 pub fn adopt_engine(cfg: &Value, m: &Machine, notes: &[PathBuf]) -> bool {
     let Some(e) = crate::setup::engines_for(m).into_iter().find(|e| text(e, "id") == "brainengine") else { return false };
@@ -324,6 +340,8 @@ pub fn adopt_engine(cfg: &Value, m: &Machine, notes: &[PathBuf]) -> bool {
     if text(cfg, "agentDir").is_empty() || to.exists() {
         return false;
     }
+    // An older one than this Lightsmith names lacks what its models need: that one is downloaded instead.
+    let oldest = crate::releases::brain_engine_pin(m).map_or(0, |(tag, _)| crate::engine::args::be_number(&tag));
     let number = |dir: &Path| js::read_json(&dir.join(ENGINE_NOTE)).map_or(0, |n| crate::engine::args::be_number(text(&n, "version")));
     let best = notes
         .iter()
@@ -331,7 +349,7 @@ pub fn adopt_engine(cfg: &Value, m: &Machine, notes: &[PathBuf]) -> bool {
         .filter(|d| !d.extension().is_some_and(|x| ["previous", "incomplete", "copying"].iter().any(|k| x == *k)))
         .filter(|d| ["", "bin", "Release"].iter().any(|s| d.join(s).join(text(&e, "exe")).is_file()))
         .map(|d| (number(d), d))
-        .filter(|(n, _)| *n > 0)
+        .filter(|(n, _)| *n > 0 && *n >= oldest)
         .max_by_key(|(n, _)| *n);
     let Some((_, from)) = best else { return false };
     // Copied under another name first, so a copy cut short is never taken for an engine.
@@ -358,9 +376,9 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Whether the first look runs by itself: no look yet, not switched off, and never in a test or a temporary home.
+/// Whether the first look runs by itself: no look yet (or only one by an older version), not switched off, and never in a test or a temporary home.
 pub fn first_look_due(b: &Brain, cfg: &Value) -> bool {
-    !crate::models::trial_home(b, cfg) && get(cfg, "findModelsAtStart") != Some(&json!(false)) && read_links(cfg).is_none()
+    !crate::models::trial_home(b, cfg) && get(cfg, "findModelsAtStart") != Some(&json!(false)) && !read_links(cfg).is_some_and(|l| current(&l))
 }
 
 /// The first look, in the background. A look cut short because Lightsmith closed runs again at the next start.
@@ -473,6 +491,24 @@ mod tests {
         assert_eq!(std::fs::metadata(into.join("far.gguf")).unwrap().len(), 22_000_000);
     }
 
+    /// Two builds of a model share their second part (one file, a name in each folder): each gets its own link.
+    #[test]
+    fn a_shared_part_is_linked_under_every_name() {
+        let t = tmp("parts");
+        let c = cfg(&t.0);
+        let d = t.0.join("drive");
+        big(&d.join("a/M-A-00002-of-00002.gguf"), 21);
+        std::fs::create_dir_all(d.join("b")).unwrap();
+        std::fs::hard_link(d.join("a/M-A-00002-of-00002.gguf"), d.join("b/M-B-00002-of-00002.gguf")).unwrap();
+        big(&d.join("a/whole.gguf"), 21);
+        std::fs::hard_link(d.join("a/whole.gguf"), d.join("b/whole-again.gguf")).unwrap();
+        let r = find_and_link(&c, None, &[d], BUDGET, &|| false);
+        let into = found_dir(&c);
+        assert!(into.join("M-A-00002-of-00002.gguf").exists() && into.join("M-B-00002-of-00002.gguf").exists());
+        assert!(current(&r) && !current(&json!({ "links": [] })), "an older version's look is run again");
+        assert_eq!(r["links"].as_array().unwrap().len(), 3, "a whole model with two names is linked once");
+    }
+
     /// A Lamplight in another home is copied in once; a kept previous version is not taken, nor one over an engine here.
     #[test]
     fn an_engine_in_another_home_is_used() {
@@ -481,7 +517,7 @@ mod tests {
         let mut m = Machine::test();
         m.platform = "win32".into();
         m.arch = "x64".into();
-        for (d, v) in [("Old/brain-engine", "brain-engine-30b12359"), ("Bob/brain-engine", "lamplight-51b12359"), ("Bob/brain-engine.previous", "lamplight-60b12359")] {
+        for (d, v) in [("Old/brain-engine", "brain-engine-30b12359"), ("Bob/brain-engine", "lamplight-951b12359"), ("Bob/brain-engine.previous", "lamplight-960b12359")] {
             std::fs::create_dir_all(drive.join(d).join("lib")).unwrap();
             std::fs::write(drive.join(d).join("llama-server.exe"), v).unwrap();
             std::fs::write(drive.join(d).join("lib/x.dll"), "x").unwrap();
@@ -492,9 +528,11 @@ mod tests {
         assert_eq!(r["found"], 0, "an engine is not a model");
         let notes: Vec<PathBuf> = r["engines"].as_array().unwrap().iter().map(|p| PathBuf::from(p.as_str().unwrap())).collect();
         assert_eq!(notes.len(), 3);
+        let old: Vec<PathBuf> = notes.iter().filter(|n| n.to_string_lossy().contains("Old")).cloned().collect();
+        assert!(!adopt_engine(&c, &m, &old), "too old for the models of today");
         assert!(adopt_engine(&c, &m, &notes));
         let to = t.0.join("home/brain-engine");
-        assert_eq!(std::fs::read_to_string(to.join("llama-server.exe")).unwrap(), "lamplight-51b12359");
+        assert_eq!(std::fs::read_to_string(to.join("llama-server.exe")).unwrap(), "lamplight-951b12359");
         assert!(to.join("lib/x.dll").exists() && drive.join("Bob/brain-engine/llama-server.exe").exists());
         assert!(!adopt_engine(&c, &m, &notes), "one is here now");
     }

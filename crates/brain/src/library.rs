@@ -83,6 +83,11 @@ pub fn pack_on(cfg: &Value, id: &str) -> bool {
     cfg.get("knowledgePacks").and_then(|m| m.get(id)) != Some(&Value::Bool(false))
 }
 
+/// Whether a pack keeps its facts as data (facts.jsonl), whatever it is called: Lightwell serves those as fact lines.
+pub fn holds_facts(lib: &Path, id: &str) -> bool {
+    lib.join(id).join("facts.jsonl").is_file()
+}
+
 /// Every installed pack (a folder with a readable pack.json and an index), sorted by id, and what could not be read.
 pub fn packs(lib: &Path) -> (Vec<Pack>, Vec<String>) {
     let mut out = Vec::new();
@@ -347,12 +352,6 @@ pub fn stale(lib: &Path, p: &Pack) -> bool {
     }
 }
 
-/// Whether a pack is one of facts, which Lightwell's table serves as fact lines: `<name>-facts` with its facts.jsonl. The
-/// name alone doesn't say: a folder digested as "Dog facts" is the pack dog-facts, and holds passages.
-pub fn holds_facts(lib: &Path, id: &str) -> bool {
-    id.ends_with("-facts") && lib.join(id).join("facts.jsonl").is_file()
-}
-
 /// Removes an installed pack (only a folder inside the library, named by a valid id).
 pub fn remove(lib: &Path, id: &str) -> Result<(), String> {
     if !valid_id(id) {
@@ -494,8 +493,8 @@ const ASKING: &[&str] = &[
     "while", "whose", "will", "without", "work", "would", "write", "yes", "yet", "your",
 ];
 
-/// Whether a word only says what kind of help is wanted.
-pub(crate) fn only_asks(w: &str) -> bool {
+/// Whether a word only asks ("tell", "please") and says nothing of what about.
+pub fn is_asking(w: &str) -> bool {
     ASKING.contains(&w)
 }
 
@@ -509,6 +508,9 @@ const SHARE: f32 = 0.6;
 const PLENTY: f32 = 28.0;
 /// The least share of a question a one-word name must be for its facts to be shown (`Asked::names`).
 const NAMED: f32 = 0.36;
+
+/// The same for a passage's one-word title (`Asked::titled`): higher, since headings are often everyday words ("Install").
+const TITLED: f32 = 0.42;
 
 /// The question's words, each with how rare it is over every pack.
 pub struct Asked {
@@ -556,7 +558,14 @@ impl Asked {
     fn enough(&self, h: &Hit) -> bool {
         let pack = crate::knowledge::singular(&h.pack);
         let named = self.words.iter().any(|(w, _)| *w == pack);
-        named || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+        named || self.titled(&h.fact.title) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+    }
+
+    /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
+    /// tervane" wants the passage titled Tervane, which says "it boils at".
+    fn titled(&self, title: &str) -> bool {
+        let mut own = index_words(title).filter(|w| !crate::knowledge::words(w).is_empty()).peekable();
+        own.peek().is_some() && own.all(|w| self.words.iter().any(|(a, _)| *a == w)) && (self.covered(title, "").0 >= TITLED || self.coded(title) || index_words(title).filter(|w| self.words.iter().any(|(a, _)| a == w)).nth(1).is_some())
     }
 
     /// `enough`, for a text and its title.
@@ -587,15 +596,26 @@ impl Asked {
             return (1.0, 0.0);
         }
         let title: std::collections::HashSet<String> = index_words(title).collect();
+        // A question asks for what a fact states: "how are cocoa beans best stored" is covered by "Storing cocoa
+        // beans", so a word counts when its doing form is there instead.
+        let forms = |w: &String| {
+            let mut f = vec![w.clone()];
+            f.extend(crate::lightwell::ing_form(w));
+            f
+        };
         let (mut n, mut times) = (0u32, HashMap::<String, u32>::new());
         for w in index_words(text) {
             n += 1;
-            if self.words.iter().any(|(a, _)| *a == w) {
-                *times.entry(w).or_default() += 1;
+            if let Some((a, _)) = self.words.iter().find(|(a, _)| forms(a).contains(&w)) {
+                *times.entry(a.clone()).or_default() += 1;
             }
         }
         let long = 0.5 * (0.25 + 0.75 * n as f32 / USUAL_WORDS);
-        let got: f32 = self.words.iter().map(|(w, r)| if title.contains(w) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) }).sum();
+        let got: f32 = self
+            .words
+            .iter()
+            .map(|(w, r)| if forms(w).iter().any(|f| title.contains(f)) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) })
+            .sum();
         (got / total, got)
     }
 }
@@ -640,9 +660,16 @@ pub fn search_one(lib: &Path, cfg: &Value, id: &str, query: &str, n: usize) -> V
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    search_about(lib, cfg, query, query, n)
+}
+
+/// The same, where `query` is the words to match on and `about` is the question they came from. A caller that adds
+/// word forms of its own ("storing" for "stored") matches on those, while the fit check stays on what was asked.
+pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize) -> Vec<Hit> {
     // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
     // question has nothing else.
     let all = plain_query(query);
+    let asked_about = plain_query(about);
     let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
     let q = both_numbers(if content.is_empty() { &all } else { &content });
     if q.is_empty() || n == 0 {
@@ -650,10 +677,10 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     }
     let open_packs = open_on(lib, cfg);
     let counts = AllPacks(&open_packs);
-    let fits = Asked::new(&all, &counts);
+    let fits = Asked::new(&asked_about, &counts);
     let mut hits = words_in(&open_packs, &counts, &q, n);
     hits.retain(|h| fits.enough(h));
-    let asked = crate::lightwell::word_set(&all);
+    let asked = crate::lightwell::word_set(&asked_about);
     if asked.len() >= 3 {
         let two = |h: &Hit| crate::lightwell::word_set(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text)).intersection(&asked).nth(1).is_some();
         let good: Vec<Hit> = hits.iter().filter(|h| two(h)).cloned().collect();
@@ -854,6 +881,19 @@ mod tests {
         let body = |i: u32| line(&format!("b{i}"), &format!("Organ {i}"), &format!("Organ {i} is part of the body and does its work with blood from the heart."));
         let gene = line("g", "Cell guardian protein", "The gene TP53 makes this protein, found in the nucleus of the cell.");
         build(lib, &meta("bodies", "reference"), (0..9).map(body).chain([gene]), "2026-12-23").unwrap();
+    }
+
+    #[test]
+    fn a_passage_titled_with_the_thing_asked_about_is_found() {
+        let lib = tmp("titled");
+        let mut lines: Vec<String> = (0..200).map(|i| line(&format!("p{i}"), &format!("Topic {i}"), ["The boiling water reached the point.", "A cat slept by the door."][i % 2])).collect();
+        lines.push(line("t", "Tervane", "It boils at 131.4 degrees."));
+        lines.push(line("i", "Install", "Run the file and follow the steps."));
+        build(&lib, &meta("a", "reference"), lines.into_iter(), "2026-12-24").unwrap();
+        let first = |q: &str| search(&lib, &json!({}), q, 3).first().map(|h| h.fact.id.clone());
+        assert_eq!(first("What is the boiling point of tervane?").as_deref(), Some("t"));
+        assert_eq!(first("how do I train my hamster and install a big wooden wheel for tervane").as_deref(), None, "one word of many");
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

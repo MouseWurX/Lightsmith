@@ -53,9 +53,10 @@ One JSON object a line. A key it doesn't know is an error.
 
 One JSON object a line for each case and saving setting, written as each ends:
 
-    {"id", "saving", "turns": [{"question", "date", "offered": [tool names in the first request],
+    {"id", "saving", "turns": [{"question", "date", "offered": [tool names in the first request], "given",
       "tools": [{"name", "arguments", "result"}], "answer", "error", "web": [addresses asked for], "requests", "seconds"}],
      "lightwell": [the looked-up record at the end], "model", "effort"}
 
-`tools` is what the model asked for and exactly what it got back. `error` is null, or why there is no answer. `web` counts
+`given` is the note the app put beside the message from Lightwell before the model answered ("" for none): a saved page can
+reach the model there with no tool call. `tools` is what the model asked for and exactly what it got back. `error` is null, or why there is no answer. `web` counts
 the app's own reads too: with saving on, when the model answers from search results alone, the app reads the best page once.

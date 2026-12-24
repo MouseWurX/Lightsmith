@@ -28,7 +28,9 @@ pub use server::{Engine, Loaded, Opts, Report, Setup};
 /// Reads an environment key (the real process's, or a test's own).
 pub type EnvFn = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
-/// The brain's engines and what they need to know about the computer.
+/// The brain's engines and what they need to know about the computer. A clone is the same engines: the desk, the
+/// status pages and the timers all see, and stop, the one server that runs.
+#[derive(Clone)]
 pub struct Engines {
     pub main: Engine,
     /// The second server beside the main one (llamacpp.js besideServer), for a small brain on the processor (the
