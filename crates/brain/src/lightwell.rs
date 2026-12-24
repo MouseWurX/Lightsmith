@@ -1014,16 +1014,31 @@ const BEFORE_THAT: &[&str] = &["is", "was", "are", "were", "does", "did", "do", 
 /// Questions of one message that are looked up.
 const QUESTIONS: usize = 3;
 
+/// Whether the full stop at byte `dot` shortens a word and ends no sentence: "Eduard A. Kuraev", "Dr. Woolley", "Drewry
+/// Car Co. founded".
+pub(crate) fn shortens(text: &str, dot: usize) -> bool {
+    let next = text[dot + 1..].trim_start_matches(' ').chars().next();
+    let mut before = text[..dot].rsplit(|c: char| c.is_whitespace());
+    let word = before.next().unwrap_or("").trim_start_matches(|c: char| !c.is_alphanumeric());
+    let capital = |c: Option<char>| c.is_some_and(char::is_uppercase);
+    match word {
+        "Dr" | "Mr" | "Mrs" | "Ms" | "St" | "Prof" | "vs" => next.is_some_and(char::is_alphanumeric),
+        "Co" | "Inc" | "Ltd" | "Corp" | "Jr" | "Sr" => next.is_some_and(char::is_lowercase),
+        // A name is on both sides: not "vitamin A. Then".
+        _ => word.chars().count() == 1 && capital(word.chars().next()) && capital(next) && capital(before.next().and_then(|w| w.chars().next())),
+    }
+}
+
 /// What of a message is looked up: its questions (`QUESTIONS` at most), or, with none, a short message whole and the
 /// first and last sentence of a long one. Code is left out.
 fn questions_in(text: &str) -> Vec<String> {
     let prose: String = text.split("```").step_by(2).collect::<Vec<_>>().join("\n");
     let mut parts: Vec<String> = Vec::new();
     let mut now = String::new();
-    let mut chars = prose.chars().peekable();
-    while let Some(c) = chars.next() {
+    let mut chars = prose.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
         now.push(c);
-        if c == '\n' || (matches!(c, '.' | '?' | '!') && chars.peek().is_none_or(|n| n.is_whitespace())) {
+        if c == '\n' || (matches!(c, '.' | '?' | '!') && chars.peek().is_none_or(|(_, n)| n.is_whitespace()) && !(c == '.' && shortens(&prose, i))) {
             parts.push(std::mem::take(&mut now));
         }
     }
@@ -1377,6 +1392,10 @@ mod tests {
         assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin? I read about it. What is a pulsar?"]);
         assert_eq!(questions_in("I like tea. SQLITE_BUSY is a code. What does it mean?"), ["What does it mean? SQLITE_BUSY is a code."]);
         assert_eq!(questions_in("I got error 517 from it. What is that code called?"), ["What is that code called? I got error 517 from it."]);
+        for q in ["When did Eduard A. Kuraev die?", "When was Drewry Car Co. founded?", "Where did Dr. Woolley work?"] {
+            assert_eq!(questions_in(q), [q]);
+        }
+        assert_eq!(questions_in("I take vitamin A. What does zinc do?"), ["What does zinc do?"]);
         assert_eq!(questions_in("I like tea. Is there a function that sorts?"), ["Is there a function that sorts?"]);
         assert_eq!(questions_in("Convert 3.5 miles to km"), ["Convert 3.5 miles to km"]);
         assert_eq!(questions_in("Fix this:\n```\nlet pulsar = 1;\n```\nIt fails to build."), ["Fix this:", "It fails to build."]);

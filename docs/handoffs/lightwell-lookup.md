@@ -89,6 +89,13 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   of 80. The 945 older questions score the same. With endings ignored in the fit check too, 4 more of the 66 unrelated
   questions got something, so it keeps its own rule. Leaving out passages that don't mention the thing asked about was tried to
   shorten notes: it lost 25 of 307 programs and saved under 1%.
+- **Another of the family is not the one asked about** (24 Dec 2026, from the Models project's fourth check): asked about
+  "Sogith 60", a passage titled "Sogith 62" is left out (`Asked::twin`), and so is a fact about it, unless it speaks of
+  Sogith 60 too or the question has 62 as well. The word before the number must be a name: with a capital past a sentence's
+  start, or one that next to nothing in the library has. 3 and 3.14 are one. On 200 questions about alloys, probes, cups
+  by year, tractor models and isotopes with only siblings in the pack, notes given fell from 127 to 0; with the right
+  entry there, 200 of 200 still find it. Names with an initial or "Co." are no longer cut in two (`shortens`: 0 to 30 and 4
+  to 30 of 30), and a title of four words or more said word for word is a match ("I Do Not Come to You By Chance").
 
 ## Next step
 

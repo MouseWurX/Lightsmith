@@ -458,6 +458,11 @@ pub struct Asked {
     how: Option<String>,
     /// Names in the question with a capital, a word at its start aside, whose words next to nothing in the library has.
     names: Vec<Vec<String>>,
+    /// Names in it that end in a number, "Sogith 60", and every number it has (`twin`).
+    numbered: Vec<(String, String)>,
+    numbers: Vec<String>,
+    /// All its words in order, for a title said word for word.
+    said: Vec<String>,
 }
 
 const FEW: f32 = 8.0;
@@ -645,7 +650,7 @@ pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
             continue;
         }
         // One sentence's words only.
-        let run = at[i..].iter().take(TITLE_WORDS).take_while(|(b, w)| !text[*from..*b].contains(['.', '\n', ';', '|']) && w.to_lowercase().split('_').all(&in_title)).count();
+        let run = at[i..].iter().take(TITLE_WORDS).take_while(|(b, w)| !text[*from..*b].contains(['\n', ';', '|']) && !text[*from..*b].match_indices('.').any(|(d, _)| !crate::lightwell::shortens(text, from + d)) && w.to_lowercase().split('_').all(&in_title)).count();
         for n in (1..=run).rev() {
             let (b, last) = at[i + n - 1];
             let name = &text[*from..b + last.len()];
@@ -735,6 +740,19 @@ fn root(w: &str) -> String {
     same(&c).unwrap_or(c)
 }
 
+/// Each word of a text with the number that comes right after it, a version whole: ("sogith", "60"), ("python", "3.14").
+/// The word is as written.
+fn before_numbers(t: &str) -> Vec<(&str, &str)> {
+    let words: Vec<&str> = t.split(|c: char| !(c.is_alphanumeric() || c == '.')).map(|w| w.trim_matches('.')).filter(|w| !w.is_empty()).collect();
+    let number = |w: &str| w.split('.').all(is_number);
+    words.windows(2).filter(|w| number(w[1]) && !number(w[0])).map(|w| (w[0], w[1])).collect()
+}
+
+/// Whether two numbers can be one thing's: the same, or one says it more closely (3 and 3.14).
+fn same_number(a: &str, b: &str) -> bool {
+    a.split('.').zip(b.split('.')).all(|(a, b)| a.trim_start_matches('0') == b.trim_start_matches('0'))
+}
+
 impl Asked {
     fn new(q: &str, counts: &AllPacks) -> Asked {
         use tantivy::query::Bm25StatisticsProvider as _;
@@ -767,13 +785,36 @@ impl Asked {
         let unheard = rarity(FEW.min(all / 4.0));
         let known = |n: &[String]| n.iter().any(|w| words.iter().any(|(a, r)| a == w && *r >= unheard));
         let names = crate::lightwell::capitalised(q).iter().map(|n| index_words(n).collect::<Vec<_>>()).filter(|n| known(n)).collect();
-        Asked { words, codes, whole: Whole::new(q), unheard, how, names }
+        let rare_word = |w: &str| words.iter().any(|(a, r)| *a == crate::knowledge::singular(w) && *r >= unheard);
+        // "Print 5 rows" has no name in it: a capital counts past a sentence's first word, and a rare word anywhere.
+        let starts = |w: &str| q[..w.as_ptr() as usize - q.as_ptr() as usize].trim_end().chars().next_back().is_none_or(|c| matches!(c, '.' | '?' | '!' | ':'));
+        let pairs = before_numbers(q);
+        let numbered = pairs.iter().filter(|(w, _)| (w.starts_with(char::is_uppercase) && !starts(w)) || rare_word(&w.to_lowercase())).map(|(w, n)| (w.to_lowercase(), n.to_string())).collect();
+        let numbers = q.split(|c: char| !(c.is_alphanumeric() || c == '.')).map(|w| w.trim_matches('.')).filter(|w| !w.is_empty() && w.split('.').all(is_number)).map(str::to_string).collect();
+        Asked { words, codes, whole: Whole::new(q), unheard, how, names, numbered, numbers, said: index_words(q).collect() }
+    }
+
+    /// Whether a passage is on another of the family asked about: Sogith 62 when the question says Sogith 60. What it
+    /// says is true of the wrong one, which is worse than nothing. Not when it has the one asked about too, or when the
+    /// question has its number as well ("Windows 10 or 11").
+    fn twin(&self, title: &str, text: &str) -> bool {
+        if self.numbered.is_empty() {
+            return false;
+        }
+        let title = title.rsplit_once(" (").filter(|(_, k)| k.ends_with(')')).map_or(title, |(t, _)| t);
+        let on: Vec<(String, &str)> = before_numbers(title).into_iter().map(|(w, n)| (w.to_lowercase(), n)).collect();
+        self.numbered.iter().any(|(w, n)| {
+            let asked = |a: &str, m: &str| a.eq_ignore_ascii_case(w) && same_number(n, m);
+            on.iter().any(|(a, m)| a == w && !self.numbers.iter().any(|k| same_number(k, m)))
+                && !on.iter().any(|(a, m)| asked(a, m))
+                && !before_numbers(text).iter().any(|(a, m)| asked(a, m))
+        })
     }
 
     /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
     /// best one is still about something else. A question that names the pack ("rattle", "docs") wants it.
     fn enough(&self, h: &Hit) -> bool {
-        if self.whole.another(&h.fact.title, &h.fact.text) {
+        if self.whole.another(&h.fact.title, &h.fact.text) || self.twin(&h.fact.title, &h.fact.text) {
             return false;
         }
         let pack = crate::knowledge::singular(&h.pack);
@@ -785,11 +826,17 @@ impl Asked {
     /// tervane" wants the passage titled Tervane, which says "it boils at".
     fn titled(&self, title: &str) -> bool {
         let own = own_name(title);
-        self.unheard_of(own) || (index_words(own).nth(1).is_some() && self.titled_whole(own)) || self.titled_whole(title)
+        // "Who wrote I Do Not Come to You By Chance": common words, but word for word a title.
+        let all: Vec<String> = index_words(own).collect();
+        let quoted = all.len() >= 4 && self.said.windows(all.len()).any(|w| w == all);
+        quoted || self.unheard_of(own) || (index_words(own).nth(1).is_some() && self.titled_whole(own)) || self.titled_whole(title)
     }
 
     /// Whether the question names the thing a passage is on, by its whole name.
     pub fn is_on(&self, title: &str) -> bool {
+        if self.twin(title, "") {
+            return false;
+        }
         let whole = Whole::new(own_name(title));
         if !whole.is_empty() {
             return self.whole.held(own_name(title), "") > 0;
@@ -840,7 +887,7 @@ impl Asked {
 
     /// `enough`, for a text and its title.
     pub fn fits(&self, title: &str, text: &str) -> bool {
-        if self.whole.another(title, text) {
+        if self.whole.another(title, text) || self.twin(title, text) {
             return false;
         }
         let (share, amount) = self.covered(title, text);
@@ -874,6 +921,9 @@ impl Asked {
     /// where the other words don't match ("what does haemoglobin attach to"). A name of two words or more is; one word
     /// must be a fair part of the question, or "how do I train my dog to sit" gets facts about Dogs.
     pub fn names(&self, name: &str) -> bool {
+        if self.twin(name, "") {
+            return false;
+        }
         let own: Vec<String> = index_words(name).collect();
         self.words.iter().filter(|(w, _)| own.contains(w)).count() >= 2 || self.covered(name, "").0 >= NAMED || self.coded(name)
     }
@@ -1219,6 +1269,35 @@ mod tests {
         assert_eq!(ids("what illnesses does TP53 cause"), ["g"]);
         assert_eq!(ids("tell me about wooden sailing cargo boats"), Vec::<String>::new());
         assert_eq!(ids("tell me about wooden sailing cargo ships").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn another_of_the_family_is_not_the_one_asked_about() {
+        let lib = tmp("twins");
+        let alloys = [58, 62, 64].map(|n| line(&format!("a{n}"), &format!("Sogith {n}"), &format!("Sogith {n} is an alloy with a density of 7.{n} grams per cubic centimetre.")));
+        let probes = [8, 9].map(|n| line(&format!("p{n}"), &format!("Breistev {n} probe"), &format!("The Breistev {n} probe was launched on {n} May 1971.")));
+        let more = [
+            line("next", "Sogith 70", "Sogith 70 took the place of Sogith 60, and has twice its density."),
+            line("py", "Python 3.14", "Python 3.14 has template strings."),
+            line("book", "I Do Not Come to You By Chance", "A novel by Adaobi Tricia Nwaubani."),
+        ];
+        let filler = (0..40).map(|i| line(&format!("f{i}"), &format!("Meadow {i}a"), "Grass, clover and a stream, in print."));
+        build(&lib, &meta("things", "reference"), alloys.into_iter().chain(probes).chain(more).chain(filler), "2026-12-24").unwrap();
+        let ids = |q: &str| {
+            let mut v: Vec<String> = search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(ids("What is the density of the alloy Sogith 60?"), ["next"], "one that speaks of the one asked about stays");
+        assert_eq!(ids("When was the Breistev 5 probe launched?"), Vec::<String>::new());
+        assert_eq!(ids("when was the breistev 5 probe launched"), Vec::<String>::new());
+        assert_eq!(ids("When was the Breistev 8 probe launched?"), ["p8"]);
+        assert_eq!(ids("Which is denser, Sogith 58 or 62?"), ["a58", "a62"]);
+        assert_eq!(ids("What is the density of Sogith alloys?").len(), 4, "the family itself");
+        assert_eq!(ids("What are the template strings in Python 3?"), ["py"]);
+        assert!(!asked(&lib, &json!({}), "Print 5 rows of a table").twin("Print 10 rows", ""), "no name ends in this number");
+        assert_eq!(ids("Who wrote I Do Not Come to You By Chance?"), ["book"]);
         let _ = std::fs::remove_dir_all(&lib);
     }
 
