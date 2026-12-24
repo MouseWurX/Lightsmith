@@ -79,7 +79,7 @@ pub fn pack_on(cfg: &Value, id: &str) -> bool {
 
 /// Whether a pack keeps its facts as data (facts.jsonl), whatever it is called: Lightwell serves those as fact lines.
 pub fn holds_facts(lib: &Path, id: &str) -> bool {
-    id.ends_with("-facts") || lib.join(id).join("facts.jsonl").is_file()
+    lib.join(id).join("facts.jsonl").is_file()
 }
 
 /// Every installed pack (a folder with a readable pack.json and an index), sorted by id, and what could not be read.
@@ -283,7 +283,7 @@ pub fn stale(lib: &Path, p: &Pack) -> bool {
     if p.kind == "benchmark" {
         return false;
     }
-    match p.id.strip_suffix("-facts") {
+    match p.id.strip_suffix("-facts").filter(|_| holds_facts(lib, &p.id)) {
         // Facts filed by Sort, or made elsewhere, name no pack here; nothing says their pages were misread.
         Some(base) => about(lib, base).is_some_and(|b| of_pages(base, b["kind"].as_str().unwrap_or(""))) && p.source.starts_with("Facts read from "),
         None => of_pages(&p.id, &p.kind),
