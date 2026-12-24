@@ -19,15 +19,15 @@ use crate::models::models_dir;
 use crate::outside::Outside;
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Raised when a look finds or links more than before, so a kept look from an older version is run again by itself.
-/// 2: shared parts of split models, engines.
-const LOOK: u64 = 2;
+/// 2: shared parts of split models, engines. 3: a catalogue model's missing part under another name.
+const LOOK: u64 = 3;
 const MIN_BYTES: u64 = 20_000_000;
 const MAX_FILES: usize = 5000;
 const MAX_DEPTH: u32 = 14;
@@ -272,6 +272,56 @@ pub fn summary(r: &Value) -> String {
     bits.join(" ")
 }
 
+/// Finishes catalogue models that are only partly here when the missing file is on this computer under another name (two
+/// builds share their second part, and it was downloaded for one of them). Size alone is not proof, as altered builds
+/// have the original's size, so the file is read and its SHA-256 compared with the catalogue's. Only files of exactly
+/// the right size are read. Gives the names linked.
+fn link_missing_parts(cfg: &Value, models: &[Value], stop: &dyn Fn() -> bool) -> Vec<String> {
+    let scan = crate::models::found(cfg);
+    let mut sums: HashMap<PathBuf, Option<String>> = HashMap::new();
+    let mut out = Vec::new();
+    for e in models {
+        let have = crate::models::locate(cfg, &scan, e);
+        let files = js::concat_list(get(e, "files"));
+        if have.is_empty() || have.len() >= files.len() {
+            continue;
+        }
+        for f in files.iter().filter(|f| !have.contains_key(text(f, "role"))) {
+            let (Some(bytes), sum) = (f["bytes"].as_u64().filter(|b| *b >= MIN_BYTES), text(f, "sha256")) else { continue };
+            let link = found_dir(cfg).join(crate::models::save_name_of(f));
+            if sum.is_empty() || link.symlink_metadata().is_ok() {
+                continue;
+            }
+            let twin = scan["files"].as_array().into_iter().flatten().map(|x| PathBuf::from(text(x, "path"))).find(|p| {
+                std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == bytes) && sums.entry(p.clone()).or_insert_with(|| sha256_of(p, stop)).as_deref().is_some_and(|s| s.eq_ignore_ascii_case(sum))
+            });
+            let Some(twin) = twin else { continue };
+            let real = std::fs::canonicalize(&twin).unwrap_or(twin);
+            if (LINKS.hard)(&real, &link).is_ok() || (LINKS.soft)(&real, &link).is_ok() {
+                out.push(crate::models::save_name_of(f));
+            }
+        }
+    }
+    out
+}
+
+/// A file's SHA-256, read in pieces; None when it can't be read or `stop` says so.
+fn sha256_of(p: &Path, stop: &dyn Fn() -> bool) -> Option<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(p).ok()?;
+    let mut h = crate::hash::Sha256::default();
+    let mut buf = vec![0u8; 16 << 20];
+    loop {
+        if stop() {
+            return None;
+        }
+        match f.read(&mut buf).ok()? {
+            0 => return Some(h.hex()),
+            n => h.update(&buf[..n]),
+        }
+    }
+}
+
 /// One look at a time. A second caller waits for the one running and gets its answer.
 static LOOKING: Mutex<()> = Mutex::new(());
 static LOOKS: AtomicU64 = AtomicU64::new(0);
@@ -295,6 +345,11 @@ fn look(b: &Brain) -> Value {
         crate::logbook::log(&cfg, "engines", "Lamplight was already on this computer and was copied into this home.");
     }
     crate::models::rescan(&cfg);
+    let parts = link_missing_parts(&cfg, crate::catalog::current(&cfg)["models"].as_array().map_or(&[], Vec::as_slice), &|| b.loops.quitting());
+    if !parts.is_empty() {
+        crate::models::rescan(&cfg);
+        crate::logbook::log(&cfg, "models", &format!("Already here under another name, now linked: {}.", parts.join(", ")));
+    }
     crate::logbook::log(&cfg, "models", &summary(&r));
     r
 }
@@ -507,6 +562,30 @@ mod tests {
         assert!(into.join("M-A-00002-of-00002.gguf").exists() && into.join("M-B-00002-of-00002.gguf").exists());
         assert!(current(&r) && !current(&json!({ "links": [] })), "an older version's look is run again");
         assert_eq!(r["links"].as_array().unwrap().len(), 3, "a whole model with two names is linked once");
+    }
+
+    /// A catalogue model's missing part is found under another name by its checksum, never by its size alone.
+    #[test]
+    fn a_missing_part_under_another_name_is_linked_by_its_checksum() {
+        let t = tmp("twin");
+        let mut c = cfg(&t.0);
+        c["dataDir"] = json!(js::ps(&t.0));
+        let d = t.0.join("drive");
+        big(&d.join("A-00001-of-00002.gguf"), 21);
+        big(&d.join("Other-00002-of-00002.gguf"), 22);
+        find_and_link(&c, None, &[d.clone()], BUDGET, &|| false);
+        crate::models::rescan(&c);
+        let model = |sum: &str| json!({ "id": "a", "category": "chat", "files": [
+            { "role": "main", "saveAs": "A-00001-of-00002.gguf", "bytes": 21_000_000 },
+            { "role": "part2", "saveAs": "A-00002-of-00002.gguf", "bytes": 22_000_000, "sha256": sum }
+        ] });
+        let sum = sha256_of(&d.join("Other-00002-of-00002.gguf"), &|| false).unwrap();
+        let link = found_dir(&c).join("A-00002-of-00002.gguf");
+        assert!(link_missing_parts(&c, &[model(&"0".repeat(64))], &|| false).is_empty() && !link.exists(), "same size, other file");
+        assert_eq!(link_missing_parts(&c, &[model(&sum)], &|| false), ["A-00002-of-00002.gguf"]);
+        assert_eq!(file_id(&link), file_id(&d.join("Other-00002-of-00002.gguf")));
+        crate::models::rescan(&c);
+        assert_eq!(crate::models::locate(&c, &crate::models::found(&c), &model(&sum)).len(), 2, "the model is complete");
     }
 
     /// A Lamplight in another home is copied in once; a kept previous version is not taken, nor one over an engine here.

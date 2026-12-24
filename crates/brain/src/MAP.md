@@ -222,6 +222,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../../docs/handoffs/no-data-out.md).
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 | `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
+| `engine/extras.rs` `GUPPI_FROM_BE`, `mtp_slower`; `engine/server.rs` `sizes_itself`, `guppi_ctx` | From Lamplight 51 the engine plans its own memory: the launcher's Conductor is no longer the default, the real context size is read back after a load, and another size is no reason to load again. NemoChonk's MTP stays off unless asked for. |
 | `engine/apu_fit.rs`; `engine/args.rs` `apu_place`, `apu_need`, `hand_placed`; `engine/server.rs` `apu_step_down` | Built-in graphics (`sharedGraphics`, the Legion Go), Bob's apu-fit.js: the brain wholly on the graphics, split, or on the processor by the memory free now; after running out of memory, half the graphics, then the processor, then half the chat memory, kept in `engine-care.json` `apuFit`. The Conductor reads at most step 2048 there, with no fill. Handoff docs/handoffs/turn-setup-refusals.md |
 
 ## Models and engine leftovers (slice 12)
@@ -242,7 +243,7 @@ Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downlo
 
 | Where | What |
 |---|---|
-| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), the first look after the first start (`first_look`), and an installed Lamplight in another home copied into this one (`adopt_engine`) |
+| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), a catalogue model's missing part found under another name by its checksum (`link_missing_parts`), what was found (`read_links`, `summary`), the first look after the first start (`first_look`), and an installed Lamplight in another home copied into this one (`adopt_engine`) |
 | `models.rs` `start`, `rescan`, `freshen` | Start-up work of group "model-writes": waiting downloads carry on, the model folders are scanned, the first look at the drives, the daily model list check (`catalog.rs` `due`); GET /api/models scans again in the background when the scan is over ten minutes old |
 | `shop.rs` `describe`, `download` | Every refusal is a sentence (409), also for an entry with `notYet` |
 

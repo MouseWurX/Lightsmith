@@ -668,7 +668,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     // Lamplight 51 (Dec 17): on Vulkan the card's free-memory report runs low, so GUPPI keeps 2 GiB back when it fits
     // the brain to the card. Lamplight 52 (its PR 132) does this itself; until then the launcher sets the key. A value
     // already set wins.
-    if vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
+    if be < 52 && vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
         env.insert(VULKAN_MARGIN_KEY.into(), VULKAN_MARGIN_MIB.into());
     }
     let prof = mem.profile.clone();
@@ -866,7 +866,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     }
     {
         // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
-        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
+        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) || x::mtp_slower(info.as_ref()) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();

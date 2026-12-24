@@ -30,6 +30,9 @@ Set it up cards with one of those.
 - On the real PC (Dec 23) setup finished with a local model and downloaded nothing. Two Qwen 4 builds stayed
   "partial": they share their second part (one file, a name in each folder) and only one name was linked. Every name
   of a split model's part is linked now, and a look kept by an older version is run again at start (`LOOK`).
+  That did not help when the shared part is on the computer under one name only, which is the case on the real PC
+  (Dec 23). After a look, a catalogue model's missing part is now also searched for by size and SHA-256 and linked
+  under its own name (`link_missing_parts`). Not yet checked in the app.
 - A Lamplight from another home is used only when it is at least the pinned version; an older one is updated by the
   engine keeper at the next start.
 - The note of where the home folder is goes in appData/Lightsmith, no longer in Bob's folder (still read from there).

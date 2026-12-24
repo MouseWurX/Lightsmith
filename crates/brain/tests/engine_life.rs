@@ -35,6 +35,7 @@ fn fake() -> PathBuf {
 //   FAKE_FAIL       1: refuses a setting and stops at once, as an engine given a bad flag does
 //   FAKE_NO_RPC     1: can't reach the cards named with --rpc, and stops
 //   FAKE_CRASH_MS   stops by itself (code 3) this long after /health first said it had loaded
+//   FAKE_GUPPI      1: picks its own context size (65536), as Lamplight 51 and newer do
 //   FAKE_RECORD     a file it adds its arguments to, one start per line
 fn fake_server() {
     use std::io::{Read, Write};
@@ -112,6 +113,8 @@ fn fake_server() {
                 ("200 OK", r#"{"status":"ok"}"#)
             }
             "/health" => ("503 Service Unavailable", r#"{"error":{"code":503,"message":"Loading model"}}"#),
+            // Lamplight's GUPPI saying what it planned, whatever -c said.
+            "/context" if std::env::var_os("FAKE_GUPPI").is_some() => ("200 OK", r#"{"plan":{"n_ctx":65536},"live":{"on":true}}"#),
             _ => ("404 Not Found", "{}"),
         };
         let _ = write!(s, "HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
@@ -125,6 +128,8 @@ fn main() {
     let filter: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let tests: &[(&str, fn())] = &[
         ("starts_waits_through_loading_and_stops_cleanly", starts_waits_through_loading_and_stops_cleanly),
+        ("an_engine_that_picks_its_own_context_is_believed", an_engine_that_picks_its_own_context_is_believed),
+        ("the_default_size_by_name_is_the_same_load", the_default_size_by_name_is_the_same_load),
         ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
         ("an_engine_that_never_answers_fails_after_the_load_timeout", an_engine_that_never_answers_fails_after_the_load_timeout),
         ("an_engine_that_stops_while_loading_says_why", an_engine_that_stops_while_loading_says_why),
@@ -232,7 +237,7 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     assert!(e.report().progress.is_some(), "load progress is read from the engine's own lines; state {:?}; the engine said: {:?}", e.report().state, e.last_words());
     assert!(r.args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
     assert_eq!(health(r.port, Duration::from_millis(500)), Some(200));
-    assert!(e.is_loaded("tiny", &o));
+    assert!(e.is_loaded("tiny", &o) && !e.sizes_itself());
     assert!(!e.is_loaded("tiny", &Opts { ctx: Some(4096), cpu: false, embed: false }), "another chat memory size is another load");
     let l = e.loaded();
     assert_eq!((l.len(), l[0].name.as_str(), l[0].ctx, l[0].uses_card), (1, "tiny", 8192, true));
@@ -245,6 +250,33 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     assert_eq!(e.report().state, "stopped");
     assert!(e.loaded().is_empty());
     wait_until("the engine let go of its port", || health(r.port, Duration::from_millis(200)).is_none());
+}
+
+
+fn an_engine_that_picks_its_own_context_is_believed() {
+    let h = home("guppi", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50"), ("FAKE_GUPPI", "1")]);
+    let size = |c| Opts { ctx: Some(c), cpu: false, embed: false };
+    e.start(&h.cfg, "tiny", &size(8192)).unwrap();
+    assert!(e.sizes_itself());
+    assert_eq!(e.current(), Some(("tiny".into(), Some(65536))));
+    assert_eq!((e.loaded()[0].ctx, e.report().ctx), (65536, Some(65536)));
+    assert!(e.is_loaded("tiny", &size(262144)), "asking for another size is no reason to load again");
+    e.stop();
+    assert!(!e.sizes_itself());
+}
+
+
+fn the_default_size_by_name_is_the_same_load() {
+    let h = home("default", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50")]);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    let args = e.report().args;
+    let c: u64 = args[args.iter().position(|a| a == "-c").unwrap() + 1].parse().unwrap();
+    let size = |c| Opts { ctx: Some(c), cpu: false, embed: false };
+    assert!(e.is_loaded("tiny", &size(c)), "loaded with no size named, it runs at {c}");
+    assert!(!e.is_loaded("tiny", &size(c * 2)));
+    e.stop();
 }
 
 
