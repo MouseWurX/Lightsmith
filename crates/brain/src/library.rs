@@ -451,6 +451,78 @@ pub struct Asked {
     words: Vec<(String, f32)>,
     /// The ones written like a code or a gene (TP53, CFTR), which name one thing even in a long message.
     codes: Vec<String>,
+    whole: Whole,
+}
+
+/// The names in a question that mean something only as a whole: SQLITE_MAX_COLUMN, 3.45.0. The index has their parts, so
+/// that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX nearer than the name.
+/// Asked for by the Models project.
+pub struct Whole {
+    /// With an underscore: code.
+    names: Vec<String>,
+    versions: Vec<String>,
+}
+
+impl Whole {
+    pub fn new(q: &str) -> Whole {
+        let (mut names, mut versions) = (Vec::new(), Vec::new());
+        let mut before = "";
+        for raw in q.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')) {
+            let w = raw.trim_matches('.');
+            if w.is_empty() {
+                continue;
+            }
+            let low = w.to_lowercase();
+            let digits = |p: &str| p.chars().next().is_some_and(|c| c.is_ascii_digit());
+            if w.contains('_') && w.chars().filter(|c| c.is_alphanumeric()).count() >= 3 {
+                names.push(low);
+            } else if w.contains('.') && w.split('.').skip(1).all(digits) {
+                // "2.5 atm" is an amount. A number with one dot is a version after the name of what has versions
+                // ("Python 3.14", "version 3.14", "gpt-4.1") or joined to it ("qwen3.5", "v3.14").
+                let named = before.to_lowercase();
+                let of = ["version", "release", "v"].contains(&named.as_str()) || (before.starts_with(|c: char| c.is_ascii_uppercase()) && !is_asking(&named) && !crate::knowledge::words(&named).is_empty());
+                let joined = q[..raw.as_ptr() as usize - q.as_ptr() as usize].ends_with('-') && !before.is_empty();
+                if !digits(w) || w.split('.').count() > 2 || of || joined {
+                    versions.push(low.strip_prefix('v').filter(|v| digits(v)).unwrap_or(&low).to_string());
+                }
+            }
+            before = w;
+        }
+        Whole { names, versions }
+    }
+
+    fn all(&self) -> impl Iterator<Item = &String> {
+        self.names.iter().chain(&self.versions)
+    }
+
+    /// How many of them a passage holds, one in its title counting twice.
+    pub fn held(&self, title: &str, text: &str) -> usize {
+        if self.all().next().is_none() {
+            return 0;
+        }
+        let (title, text) = (title.to_lowercase(), text.to_lowercase());
+        self.all().map(|w| if holds_whole(&title, w) { 2 } else { usize::from(holds_whole(&text, w)) }).sum()
+    }
+
+    /// The passages that hold them first, the order otherwise kept.
+    pub fn first(&self, hits: &mut [Hit]) {
+        hits.sort_by_cached_key(|h| std::cmp::Reverse(self.held(&h.fact.title, &h.fact.text)));
+    }
+}
+
+/// Whether `w` stands in `text` whole: 3.45.0 isn't in "3.45.0.1" or "13.45.0", and is in "v3.45.0" and "3.45.0.".
+fn holds_whole(text: &str, w: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(w).any(|(i, _)| {
+        let (a, z) = (&text[..i], &text[i + w.len()..]);
+        let a = a.strip_suffix('v').filter(|b| w.starts_with(|c: char| c.is_ascii_digit()) && !b.ends_with(part)).unwrap_or(a);
+        let mut z = z.chars();
+        let ends = match z.next() {
+            Some('.') => !z.next().is_some_and(part) || !w.contains('.'),
+            c => !c.is_some_and(part),
+        };
+        ends && !a.ends_with(part) && !(w.contains('.') && a.ends_with('.'))
+    })
 }
 
 /// Words as the index has them (letters and digits, lower case), each in the singular.
@@ -484,7 +556,7 @@ impl Asked {
             w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
         };
         let codes = q.split(|c: char| !c.is_alphanumeric()).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
-        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes }
+        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q) }
     }
 
     /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
@@ -505,7 +577,9 @@ impl Asked {
     /// `enough`, for a text and its title.
     pub fn fits(&self, title: &str, text: &str) -> bool {
         let (share, amount) = self.covered(title, text);
-        share >= SHARE || amount >= PLENTY || self.coded(title) || (share >= NAMED && self.coded(text))
+        let whole = |w: &[String], t: &str| !w.is_empty() && w.iter().any(|w| holds_whole(&t.to_lowercase(), w));
+        // A version says too little alone: many programs have a 1.2.0.
+        share >= SHARE || amount >= PLENTY || self.coded(title) || whole(&self.whole.names, title) || (share >= NAMED && (self.coded(text) || self.whole.held(title, text) > 0))
     }
 
     /// Whether a text holds one of the question's codes.
@@ -568,6 +642,7 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
     // question has nothing else.
     let all = plain_query(query);
     let asked_about = plain_query(about);
+    let whole = Whole::new(about);
     let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
     let q = both_numbers(if content.is_empty() { &all } else { &content });
     if q.is_empty() || n == 0 {
@@ -581,7 +656,19 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
         let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
         qp.set_field_boost(f.title, 2.0);
         let (query, _) = qp.parse_query_lenient(&q);
-        let Ok(top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
+        let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
+        // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
+        for w in whole.all() {
+            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(w)));
+            let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
+            let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
+            let Ok(more) = searcher.search_with_statistics_provider(&both, &TopDocs::with_limit(4 * n).order_by_score(), &counts) else { continue };
+            for m in more {
+                if !top.iter().any(|(_, a)| *a == m.1) {
+                    top.push(m);
+                }
+            }
+        }
         for (score, addr) in top {
             let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
             let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -605,6 +692,7 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
         }
     }
     hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    whole.first(&mut hits);
     hits.truncate(n);
     hits
 }
@@ -834,6 +922,34 @@ mod tests {
         assert_eq!(ids("what illnesses does TP53 cause"), ["g"]);
         assert_eq!(ids("tell me about wooden sailing cargo boats"), Vec::<String>::new());
         assert_eq!(ids("tell me about wooden sailing cargo ships").len(), 5);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn code_names_and_versions_are_whole() {
+        let of = |q: &str| Whole::new(q).all().cloned().collect::<Vec<_>>();
+        assert_eq!(of("What is SQLITE_MAX_COLUMN, and sqlite3_get_table()?"), ["sqlite_max_column", "sqlite3_get_table"]);
+        assert_eq!(of("When was SQLite 3.45.0 released? And v3.46, Python 3.14, gpt-4.1 or qwen3.5?"), ["3.45.0", "3.46", "3.14", "4.1", "qwen3.5"]);
+        assert_eq!(of("At 2.5 atm, how much is 3.7 grams of node.js, e.g. TP53 or x_1?"), Vec::<String>::new());
+        for (text, w, yes) in [("the sqlite_max_column limit", "sqlite_max_column", true), ("sqlite_max_columns", "sqlite_max_column", false), ("version 3.45.0.", "3.45.0", true), ("v3.45.0", "3.45.0", true), ("3.45.0.1", "3.45.0", false), ("13.45.0", "3.45.0", false), ("1.3.45.0", "3.45.0", false), ("dev3.45.0", "3.45.0", false), ("use sqlite_max_column.x", "sqlite_max_column", true)] {
+            assert_eq!(holds_whole(text, w), yes, "{w} in {text}");
+        }
+    }
+
+    #[test]
+    fn a_whole_code_name_or_version_comes_first() {
+        let lib = tmp("whole");
+        let release = |i: u32| line(&format!("r{i}"), &format!("Tervane version 3.45.{i}, released 2024-01-{:02}", i + 10), &format!("Tervane release notes. Tervane 3.45.{i} was released with fixes to the 3.45 series, version 3."));
+        let near = |i: u32| line(&format!("n{i}"), "Max and min of a column", &format!("The max() of a column, tervane's column max: the max column value {i}."));
+        let limit = line("limit", "Limits", "The default is 2000 columns. TERVANE_MAX_COLUMN can be lowered when it is built, and many other limits are set in the same way, each with its own name and its own default.");
+        build(&lib, &meta("manual", "reference"), (0..12).map(release).chain((0..12).map(near)).chain([limit]), "2026-12-24").unwrap();
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        for i in 0..12 {
+            assert_eq!(ids(&format!("When was Tervane 3.45.{i} released?"))[0], format!("r{i}"));
+        }
+        assert_eq!(ids("What is TERVANE_MAX_COLUMN?")[0], "limit");
+        assert_eq!(ids("tervane_max_column")[0], "limit");
+        assert!(ids("How is butter 3.45.1 churned on a farm in winter?").is_empty());
         let _ = std::fs::remove_dir_all(&lib);
     }
 

@@ -671,7 +671,7 @@ fn fact_packs(c: &Connection) -> HashSet<String> {
 /// come first ("protein in whole milk" is after "Milk, whole: nutrition: protein", not "Milk Proteins"), and one thing's
 /// third fact waits until every other thing has had its two. Small numbers only settle ties, and a fact that shares
 /// nothing else with a question in words is dropped.
-fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, doing: &[(String, String)]) -> Result<Vec<Row>, String> {
+fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, whole: &crate::library::Whole, doing: &[(String, String)]) -> Result<Vec<Row>, String> {
     let packs = fact_packs(c);
     let mine: Vec<&Hit> = hits.iter().filter(|h| packs.contains(&h.pack)).collect();
     let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
@@ -688,7 +688,7 @@ fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, doing: &[(Str
         .iter()
         .map(|w| (w, (1.0 + have.len() as f32 / (1.0 + have.iter().filter(|t| t.contains(w)).count() as f32)).ln()))
         .collect();
-    let mut got: Vec<((bool, f32, usize), &Hit)> = mine
+    let mut got: Vec<(((usize, bool), f32, usize), &Hit)> = mine
         .into_iter()
         .zip(&have)
         .filter_map(|(h, text)| {
@@ -698,10 +698,12 @@ fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, doing: &[(Str
             // The question names the whole thing, its symbols aside ("Contrapositive of P\u{2192}Q", "Vertex (h, k)"): that comes first.
             let mut long = title.iter().filter(|w| w.len() > 2 && w.chars().all(char::is_alphabetic)).peekable();
             let named = long.peek().is_some() && long.all(|w| said.contains(w) || doing.iter().any(|(_, ing)| ing == w));
-            let fits = if said.len() < 3 { m > 0 || small == 0 || said.is_empty() } else { m >= 2 || named };
+            // SQLITE_MAX_COLUMN or 3.45.0, as the question has it: before all else.
+            let held = whole.held(&h.fact.title, &h.fact.text);
+            let fits = held > 0 || if said.len() < 3 { m > 0 || small == 0 || said.is_empty() } else { m >= 2 || named };
             // A word of the thing's name counts half as much again.
             let score: f32 = text.intersection(&said).map(|w| weight[w] * if title.contains(w) { 1.5 } else { 1.0 }).sum();
-            fits.then_some(((named, score, small), h))
+            fits.then_some((((held, named), score, small), h))
         })
         .collect();
     // "TP53 gene" before "Tp53 gene (mouse)" when the question says nothing of mice.
@@ -841,8 +843,9 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
             }
         }
     }
+    let whole = crate::library::Whole::new(question);
     let mut searched: Vec<(Row, f32)> = Vec::new();
-    for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &doing_words(question))?.into_iter().enumerate() {
+    for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &whole, &doing_words(question))?.into_iter().enumerate() {
         if on(&r.pack) && !inside(&word_set(&r.thing)) && seen.insert(r.id) {
             r.via = "found".into();
             searched.push((r, 9.0 - i as f32 * 0.01));
@@ -980,11 +983,14 @@ fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, w
         }
         h
     };
-    match facts {
+    let mut out: Vec<Hit> = match facts {
         Ok(f) => f.iter().map(|(r, s)| fact(r, *s)).chain(words.into_iter().filter(|h| !packs.contains(&h.pack)).take(n)).collect(),
         // The database can't be read: search alone still answers.
         Err(_) => words.into_iter().take(n).collect(),
-    }
+    };
+    // The passage on SQLITE_MAX_COLUMN goes before facts about SQLite.
+    crate::library::Whole::new(query).first(&mut out);
+    out
 }
 
 /// Words of small talk: a message of nothing else ("thanks, that worked", "what time is it") asks for no fact.
@@ -1054,13 +1060,15 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
     }
     facts.truncate(MAX_FACTS);
     // Facts answer it: then a passage comes along only from a pack the message names ("in Rattle"), or the quadratic
-    // formula brings two whole programs with it.
+    // formula brings two whole programs with it. One that has the code name or version asked about always comes.
+    let whole = crate::library::Whole::new(text);
     if facts.len() >= NAMED_LINES {
         let said = word_set(text);
-        passages.retain(|h| !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
+        passages.retain(|h| whole.held(&h.fact.title, &h.fact.text) > 0 || !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
     }
     passages.truncate(GIVEN_PASSAGES);
     facts.append(&mut passages);
+    whole.first(&mut facts);
     facts
 }
 
