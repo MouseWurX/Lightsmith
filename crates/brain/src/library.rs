@@ -510,15 +510,26 @@ impl Asked {
             return (1.0, 0.0);
         }
         let title: std::collections::HashSet<String> = index_words(title).collect();
+        // A question asks for what a fact states: "how are cocoa beans best stored" is covered by "Storing cocoa
+        // beans", so a word counts when its doing form is there instead.
+        let forms = |w: &String| {
+            let mut f = vec![w.clone()];
+            f.extend(crate::lightwell::ing_form(w));
+            f
+        };
         let (mut n, mut times) = (0u32, HashMap::<String, u32>::new());
         for w in index_words(text) {
             n += 1;
-            if self.words.iter().any(|(a, _)| *a == w) {
-                *times.entry(w).or_default() += 1;
+            if let Some((a, _)) = self.words.iter().find(|(a, _)| forms(a).contains(&w)) {
+                *times.entry(a.clone()).or_default() += 1;
             }
         }
         let long = 0.5 * (0.25 + 0.75 * n as f32 / USUAL_WORDS);
-        let got: f32 = self.words.iter().map(|(w, r)| if title.contains(w) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) }).sum();
+        let got: f32 = self
+            .words
+            .iter()
+            .map(|(w, r)| if forms(w).iter().any(|f| title.contains(f)) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) })
+            .sum();
         (got / total, got)
     }
 }
@@ -527,9 +538,16 @@ impl Asked {
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    search_about(lib, cfg, query, query, n)
+}
+
+/// The same, where `query` is the words to match on and `about` is the question they came from. A caller that adds
+/// word forms of its own ("storing" for "stored") matches on those, while the fit check stays on what was asked.
+pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize) -> Vec<Hit> {
     // "in", "a" and "how" find a pig in a blanket when the question is about a banana: they count only when a
     // question has nothing else.
     let all = plain_query(query);
+    let asked_about = plain_query(about);
     let content = all.split(' ').filter(|w| !crate::knowledge::words(w).is_empty()).collect::<Vec<_>>().join(" ");
     let q = both_numbers(if content.is_empty() { &all } else { &content });
     if q.is_empty() || n == 0 {
@@ -556,9 +574,9 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
             });
         }
     }
-    let fits = Asked::new(&all, &counts);
+    let fits = Asked::new(&asked_about, &counts);
     hits.retain(|h| fits.enough(h));
-    let asked = crate::lightwell::word_set(&all);
+    let asked = crate::lightwell::word_set(&asked_about);
     if asked.len() >= 3 {
         let two = |h: &Hit| crate::lightwell::word_set(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text)).intersection(&asked).nth(1).is_some();
         let good: Vec<Hit> = hits.iter().filter(|h| two(h)).cloned().collect();

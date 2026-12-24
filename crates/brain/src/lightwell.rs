@@ -422,12 +422,25 @@ fn symbol_words(question: &str) -> String {
 fn doing_words(question: &str) -> Vec<(String, String)> {
     crate::knowledge::words(question)
         .into_iter()
-        .filter(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase()) && !["ing", "ed", "s"].iter().any(|e| w.ends_with(e)))
-        .map(|w| {
-            let stem = if w.ends_with('e') && !w.ends_with("ee") { &w[..w.len() - 1] } else { w.as_str() };
-            (w.clone(), format!("{stem}ing"))
-        })
+        .filter_map(|w| ing_form(&w).map(|ing| (w, ing)))
         .collect()
+}
+
+/// The "-ing" form of a word that could be a doing word, so that "stored" also looks for "Storing": "stopped" for
+/// Stopping (the doubled consonant is already there), "divide" for Dividing. None for a word that is one already, or
+/// a plural. A form that is no word finds nothing and does no harm.
+pub fn ing_form(w: &str) -> Option<String> {
+    if w.len() < 3 || !w.chars().all(|c| c.is_ascii_lowercase()) || w.ends_with("ing") || w.ends_with('s') {
+        return None;
+    }
+    let stem = if w.ends_with("ed") && w.len() > 4 {
+        &w[..w.len() - 2]
+    } else if w.ends_with('e') && !w.ends_with("ee") {
+        &w[..w.len() - 1]
+    } else {
+        w
+    };
+    Some(format!("{stem}ing"))
 }
 
 /// How well a fact matches the question: its property and value words that the question also uses (the name that
@@ -907,9 +920,12 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // Facts are also searched for without the small numbers and by what is done: "11/12 minus 3/8" otherwise finds only
     // worked examples that hold an 11, a 12, a 3 or an 8.
     let doing: Vec<String> = doing_words(query).into_iter().map(|(_, ing)| ing).collect();
-    let plain: Vec<String> = crate::knowledge::words(&format!("{query} {}", symbol_words(query))).into_iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).chain(doing).collect();
+    let about = format!("{query} {}", symbol_words(query));
+    let plain: Vec<String> = crate::knowledge::words(&about).into_iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).chain(doing).collect();
     let mut found = words.clone();
-    for h in crate::library::search(lib, cfg, &plain.join(" "), 4 * MAX_FACTS) {
+    // The made-up word forms are matched on but kept out of the fit check: "cocoaing" is in no fact and would count
+    // against every one of them.
+    for h in crate::library::search_about(lib, cfg, &plain.join(" "), about.trim_end(), 4 * MAX_FACTS) {
         if h.pack.ends_with("-facts") && !found.iter().any(|f| f.pack == h.pack && f.fact.id == h.fact.id) {
             found.push(h);
         }
