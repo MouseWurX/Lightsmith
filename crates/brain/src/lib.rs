@@ -642,9 +642,11 @@ pub type Handler = fn(&Brain, &Call) -> Reply;
 
 /// Whether a path's handler may wait on another device, a program starting or an answer from this same computer. The
 /// front door has one thread for every connection, so it runs these handlers beside it; the rest are quick and run
-/// one at a time.
+/// one at a time. The knowledge library's too, since they may index a pack of half a million facts or read every link;
+/// all but the tick box, which saves the settings.
 pub fn may_wait(path: &str) -> bool {
-    ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files", "/api/spares", "/api/lock/", "/api/email-account"].iter().any(|p| path.starts_with(p))
+    let knowledge = (path == "/api/knowledge" || path.starts_with("/api/knowledge/") || path.starts_with("/api/lab/sort")) && path != "/api/knowledge/packs/switch";
+    knowledge || ["/api/lend/", "/api/guest/", "/api/approve", "/api/pair/", "/api/bob-net/", "/api/share-brains", "/api/net-files", "/api/spares", "/api/lock/", "/api/email-account"].iter().any(|p| path.starts_with(p))
 }
 
 /// One row of the brain's route table.

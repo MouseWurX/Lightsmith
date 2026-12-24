@@ -975,6 +975,10 @@ pub struct GuestChat {
 /// redo.js: the hidden notes for Try again and Edit.
 const REDO_NOTE: &str = "The user pressed Try again: answer their message above afresh. Don't mention an earlier answer unless they ask.";
 const EDIT_NOTE: &str = "The user edited their message above and sent it again: answer it as it reads now.";
+/// The longest a message waits for the knowledge library. A search takes a few hundredths of a second; a new pack's
+/// first indexing takes minutes, and goes on without the message.
+const KNOWLEDGE_WAIT: Duration = Duration::from_secs(3);
+
 /// guest-chat.js GUEST_BLOCKED and GUEST_NO_MEMORY: the tools that would keep something from a guest chat.
 const GUEST_BLOCKED: &[&str] = &["remember", "take_note", "save_howto", "forget_topic", "notice_board"];
 const GUEST_NO_MEMORY: &str = "Not in a guest chat: nothing from it is remembered or noted. Tell the user to ask in an ordinary chat if they want it kept.";
@@ -2616,6 +2620,17 @@ impl Desk {
                     let note = super::howtos::prompt(&h, &super::who(&env.cfg));
                     env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
                     live.howto_used = Some(h);
+                }
+            }
+            // What the knowledge library has on the message rides in the turn note, so nobody has to say "look it up".
+            // Not for another device's job: the library is this one's.
+            if crate::knowledge::tool_on(&env.cfg) && !job.extra.contains_key("guest") {
+                let began = Instant::now();
+                if let Some((note, n)) = crate::knowledge::given(&crate::library::dir(&env.home), &env.cfg, &job.text, KNOWLEDGE_WAIT) {
+                    let what = format!("Found {n} {} in the knowledge library", if n == 1 { "entry" } else { "entries" });
+                    emit(json!({ "type": "tool", "name": "lookup", "summary": what }));
+                    live.trace.push(json!({ "tool": "lookup", "what": what, "ok": true, "ms": began.elapsed().as_millis() as i64, "chars": js::len16(&note), "result": js::slice(&note, 1000) }));
+                    env.recalled = if env.recalled.is_empty() { note } else { format!("{}\n\n{note}", env.recalled) };
                 }
             }
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)

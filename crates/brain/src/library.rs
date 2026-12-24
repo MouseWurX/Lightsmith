@@ -77,6 +77,11 @@ pub fn pack_on(cfg: &Value, id: &str) -> bool {
     cfg.get("knowledgePacks").and_then(|m| m.get(id)) != Some(&Value::Bool(false))
 }
 
+/// Whether a pack keeps its facts as data (facts.jsonl), whatever it is called: Lightwell serves those as fact lines.
+pub fn holds_facts(lib: &Path, id: &str) -> bool {
+    id.ends_with("-facts") || lib.join(id).join("facts.jsonl").is_file()
+}
+
 /// Every installed pack (a folder with a readable pack.json and an index), sorted by id, and what could not be read.
 pub fn packs(lib: &Path) -> (Vec<Pack>, Vec<String>) {
     let mut out = Vec::new();
@@ -422,6 +427,11 @@ const ASKING: &[&str] = &[
     "while", "whose", "will", "without", "work", "would", "write", "yes", "yet", "your",
 ];
 
+/// Whether a word only asks ("tell", "please") and says nothing of what about.
+pub fn is_asking(w: &str) -> bool {
+    ASKING.contains(&w)
+}
+
 /// A passage's length in words that counts as usual when its words are weighed.
 const USUAL_WORDS: f32 = 200.0;
 
@@ -432,6 +442,9 @@ const SHARE: f32 = 0.6;
 const PLENTY: f32 = 28.0;
 /// The least share of a question a one-word name must be for its facts to be shown (`Asked::names`).
 const NAMED: f32 = 0.36;
+
+/// The same for a passage's one-word title (`Asked::titled`): higher, since headings are often everyday words ("Install").
+const TITLED: f32 = 0.42;
 
 /// The question's words, each with how rare it is over every pack.
 pub struct Asked {
@@ -479,7 +492,14 @@ impl Asked {
     fn enough(&self, h: &Hit) -> bool {
         let pack = crate::knowledge::singular(&h.pack);
         let named = self.words.iter().any(|(w, _)| *w == pack);
-        named || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+        named || self.titled(&h.fact.title) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+    }
+
+    /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
+    /// tervane" wants the passage titled Tervane, which says "it boils at".
+    fn titled(&self, title: &str) -> bool {
+        let mut own = index_words(title).filter(|w| !crate::knowledge::words(w).is_empty()).peekable();
+        own.peek().is_some() && own.all(|w| self.words.iter().any(|(a, _)| *a == w)) && (self.covered(title, "").0 >= TITLED || self.coded(title) || index_words(title).filter(|w| self.words.iter().any(|(a, _)| a == w)).nth(1).is_some())
     }
 
     /// `enough`, for a text and its title.
@@ -640,6 +660,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
             let mut v = p.to_json();
             v["on"] = json!(pack_on(&cfg, &p.id));
             v["stale"] = json!(stale(&lib, p));
+            v["holdsFacts"] = json!(holds_facts(&lib, &p.id));
             v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
             // Under the name Settings has for it, which is what the panel compares.
             if let Some(m) = model.as_deref().filter(|m| v["meaning"]["model"].as_str().is_some_and(|x| crate::library_embed::same_model(x, m))) {
@@ -759,6 +780,19 @@ mod tests {
         let body = |i: u32| line(&format!("b{i}"), &format!("Organ {i}"), &format!("Organ {i} is part of the body and does its work with blood from the heart."));
         let gene = line("g", "Cell guardian protein", "The gene TP53 makes this protein, found in the nucleus of the cell.");
         build(lib, &meta("bodies", "reference"), (0..9).map(body).chain([gene]), "2026-12-23").unwrap();
+    }
+
+    #[test]
+    fn a_passage_titled_with_the_thing_asked_about_is_found() {
+        let lib = tmp("titled");
+        let mut lines: Vec<String> = (0..200).map(|i| line(&format!("p{i}"), &format!("Topic {i}"), ["The boiling water reached the point.", "A cat slept by the door."][i % 2])).collect();
+        lines.push(line("t", "Tervane", "It boils at 131.4 degrees."));
+        lines.push(line("i", "Install", "Run the file and follow the steps."));
+        build(&lib, &meta("a", "reference"), lines.into_iter(), "2026-12-24").unwrap();
+        let first = |q: &str| search(&lib, &json!({}), q, 3).first().map(|h| h.fact.id.clone());
+        assert_eq!(first("What is the boiling point of tervane?").as_deref(), Some("t"));
+        assert_eq!(first("how do I train my hamster and install a big wooden wheel for tervane").as_deref(), None, "one word of many");
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

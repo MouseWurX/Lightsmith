@@ -544,7 +544,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !crate::library::valid_id(&id) || !lib.join(&id).join("pack.json").is_file() {
         return crate::Reply::err(400, "no such pack");
     }
-    if id.ends_with("-facts") {
+    if crate::library::holds_facts(&lib, &id) {
         return crate::Reply::ok(json!({ "ok": false, "problems": ["This pack already holds facts."] }));
     }
     let Some(src) = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id) else { return crate::Reply::err(400, "no such pack") };

@@ -1,4 +1,4 @@
-//! Facts packs made outside the app: a `<id>-facts/` folder with facts.jsonl and pack.json but no search index, as
+//! Facts packs made outside the app: a pack folder with facts.jsonl and pack.json but no search index, as
 //! Bob's digest and tools/knowledge-bases write them. They are indexed when the library is next read.
 
 use crate::knowledge::Fact;
@@ -6,7 +6,7 @@ use crate::library::Pack;
 use serde_json::Value;
 use std::path::Path;
 
-/// Indexes facts packs that came without an index (`<id>-facts/` with facts.jsonl and pack.json, as Bob's digest and
+/// Indexes facts packs that came without an index (a pack folder with facts.jsonl and pack.json, as Bob's digest and
 /// tools/knowledge-bases write them), once each: until then neither search nor Lightwell sees them. The facts are
 /// streamed, so a pack of several hundred thousand never sits in memory. Gives back what could not be indexed.
 pub fn index_new(lib: &Path, today: &str) -> Vec<String> {
@@ -14,7 +14,7 @@ pub fn index_new(lib: &Path, today: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for d in std::fs::read_dir(lib).into_iter().flatten().flatten().map(|e| e.path()) {
         let id = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        if !id.ends_with("-facts") || !crate::library::valid_id(&id) || d.join("index").join("meta.json").is_file() || !d.join("facts.jsonl").is_file() {
+        if !crate::library::valid_id(&id) || d.join("index").join("meta.json").is_file() || !d.join("facts.jsonl").is_file() {
             continue;
         }
         let Some(meta) = std::fs::read_to_string(d.join("pack.json")).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok()).and_then(|v| Pack::from_json(&v)).filter(|p| p.id == id) else { continue };

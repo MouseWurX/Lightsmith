@@ -180,7 +180,7 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     // Cloud brains (cloud_brains.rs): Lightsmith's own switch. Turned off while a cloud brain is the main brain, the
     // chat says why at the next turn rather than switching brains for you.
     switches!(&[crate::cloud_brains::SWITCH]);
-    // Look up knowledge (knowledge.rs, library.rs): Lightsmith's own switch, off by default.
+    // Look up knowledge (knowledge.rs, library.rs): Lightsmith's own switch, on by default.
     switches!(&[crate::knowledge::SWITCH]);
     // Search by meaning (library_embed.rs): the embedding model; blank turns it off.
     if is_str(b, crate::library_embed::SETTING) {
