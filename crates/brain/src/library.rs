@@ -454,54 +454,133 @@ pub struct Asked {
     whole: Whole,
 }
 
-/// The names in a question that mean something only as a whole: SQLITE_MAX_COLUMN, 3.45.0. The index has their parts, so
-/// that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX nearer than the name.
-/// Asked for by the Models project.
-pub struct Whole {
-    /// With an underscore: code.
-    names: Vec<String>,
-    versions: Vec<String>,
+/// What a question names that means something only as a whole: SQLITE_MAX_COLUMN, 3.45.0, 15 April 2024, error 517. The
+/// index has their parts, so that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX
+/// nearer than the name. Asked for by the Models project.
+#[derive(Default)]
+pub struct Whole(Vec<Exact>);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// A name with an underscore. It names one thing in every pack, where many programs have a 1.2.0.
+    Code,
+    Version,
+    Date,
+    Number,
+}
+
+struct Exact {
+    kind: Kind,
+    /// The ways it may be written, lower case, the first as phrases to search for.
+    forms: Vec<String>,
+    /// Its words as the index has them.
+    parts: Vec<String>,
+}
+
+const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/// Words before a number that names an error ("error 517"), and what a passage may have there.
+const NUMBERED: [&str; 6] = ["error", "code", "errno", "status", "signal", "http"];
+/// Words that come with a version, a date or an error number and don't say whose it is.
+const WHOSE: &[&str] = &["version", "release", "released", "releasing", "date", "error", "code", "result", "number", "status", "came", "come", "changed", "change", "mean", "program"];
+
+fn is_number(w: &str) -> bool {
+    !w.is_empty() && w.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The dates in a question, each in the ways a text may write it.
+fn dates_in(q: &str) -> Vec<Vec<String>> {
+    let words: Vec<String> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    let month = |w: &str| (w.len() >= 3).then(|| MONTHS.iter().position(|m| *m == w || m[..3] == *w || (w == "sept" && *m == "september"))).flatten().map(|m| m + 1);
+    let day = |w: &str| {
+        let w = ["st", "nd", "rd", "th"].iter().find_map(|e| w.strip_suffix(e)).unwrap_or(w);
+        w.parse::<usize>().ok().filter(|d| is_number(w) && (1..=31).contains(d))
+    };
+    let year = |w: &str| w.parse::<usize>().ok().filter(|y| w.len() == 4 && is_number(w) && *y >= 1000);
+    let iso_month = |w: &str| w.parse::<usize>().ok().filter(|m| w.len() == 2 && (1..=12).contains(m));
+    words
+        .windows(3)
+        .filter_map(|w| {
+            let (d, m, y) = if let (Some(d), Some(m), Some(y)) = (day(&w[0]), month(&w[1]), year(&w[2])) {
+                (d, m, y)
+            } else if let (Some(m), Some(d), Some(y)) = (month(&w[0]), day(&w[1]), year(&w[2])) {
+                (d, m, y)
+            } else {
+                (day(&w[2])?, iso_month(&w[1])?, year(&w[0])?)
+            };
+            let long = MONTHS[m - 1];
+            let mut forms = vec![format!("{y}-{m:02}-{d:02}")];
+            for name in [long, &long[..3]] {
+                forms.extend([format!("{d} {name} {y}"), format!("{name} {d}, {y}"), format!("{name} {d} {y}")]);
+            }
+            Some(forms)
+        })
+        .collect()
 }
 
 impl Whole {
     pub fn new(q: &str) -> Whole {
-        let (mut names, mut versions) = (Vec::new(), Vec::new());
+        let mut all: Vec<Exact> = Vec::new();
+        let mut add = |kind: Kind, forms: Vec<String>, said: &str| {
+            if !all.iter().any(|e| e.forms == forms) {
+                let mut parts: Vec<String> = index_words(said).collect();
+                parts.extend(index_words(&forms[0]));
+                all.push(Exact { kind, forms, parts });
+            }
+        };
+        for forms in dates_in(q) {
+            let said = forms.join(" ");
+            add(Kind::Date, forms, &said);
+        }
         let mut before = "";
         for raw in q.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')) {
             let w = raw.trim_matches('.');
             if w.is_empty() {
                 continue;
             }
-            let low = w.to_lowercase();
+            let (low, named) = (w.to_lowercase(), before.to_lowercase());
             let digits = |p: &str| p.chars().next().is_some_and(|c| c.is_ascii_digit());
             if w.contains('_') && w.chars().filter(|c| c.is_alphanumeric()).count() >= 3 {
-                names.push(low);
+                add(Kind::Code, vec![low], w);
             } else if w.contains('.') && w.split('.').skip(1).all(digits) {
                 // "2.5 atm" is an amount. A number with one dot is a version after the name of what has versions
                 // ("Python 3.14", "version 3.14", "gpt-4.1") or joined to it ("qwen3.5", "v3.14").
-                let named = before.to_lowercase();
                 let of = ["version", "release", "v"].contains(&named.as_str()) || (before.starts_with(|c: char| c.is_ascii_uppercase()) && !is_asking(&named) && !crate::knowledge::words(&named).is_empty());
                 let joined = q[..raw.as_ptr() as usize - q.as_ptr() as usize].ends_with('-') && !before.is_empty();
                 if !digits(w) || w.split('.').count() > 2 || of || joined {
-                    versions.push(low.strip_prefix('v').filter(|v| digits(v)).unwrap_or(&low).to_string());
+                    add(Kind::Version, vec![low.strip_prefix('v').filter(|v| digits(v)).unwrap_or(&low).to_string()], w);
                 }
+            } else if is_number(w) && NUMBERED.contains(&named.as_str()) {
+                add(Kind::Number, NUMBERED.iter().map(|n| format!("{n} {w}")).chain([format!("({w})")]).collect(), w);
             }
             before = w;
         }
-        Whole { names, versions }
-    }
-
-    fn all(&self) -> impl Iterator<Item = &String> {
-        self.names.iter().chain(&self.versions)
+        Whole(all)
     }
 
     /// How many of them a passage holds, one in its title counting twice.
     pub fn held(&self, title: &str, text: &str) -> usize {
-        if self.all().next().is_none() {
-            return 0;
+        self.holds(title, text).iter().sum()
+    }
+
+    /// For each: 2 when the title has it, 1 when the text does.
+    fn holds(&self, title: &str, text: &str) -> Vec<usize> {
+        if self.0.is_empty() {
+            return Vec::new();
         }
         let (title, text) = (title.to_lowercase(), text.to_lowercase());
-        self.all().map(|w| if holds_whole(&title, w) { 2 } else { usize::from(holds_whole(&text, w)) }).sum()
+        let within = |t: &str, e: &Exact| e.forms.iter().any(|f| holds_whole(t, f));
+        self.0.iter().map(|e| if within(&title, e) { 2 } else { usize::from(within(&text, e)) }).collect()
+    }
+
+    /// Whether a passage is titled with another of the kind asked about, and holds none that was asked for: 3.32.1 when
+    /// the question says 3.32.0. It is about something else, however much of the rest matches.
+    fn another(&self, title: &str, text: &str) -> bool {
+        if self.0.is_empty() {
+            return false;
+        }
+        let holds = self.holds(title, text);
+        let has = |k: Kind| self.0.iter().zip(&holds).any(|(e, h)| e.kind == k && *h > 0);
+        Whole::new(title).0.iter().any(|t| self.0.iter().any(|e| e.kind == t.kind) && !has(t.kind))
     }
 
     /// The passages that hold them first, the order otherwise kept.
@@ -555,13 +634,16 @@ impl Asked {
             let has = |f: fn(char) -> bool| w.chars().any(f);
             w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
         };
-        let codes = q.split(|c: char| !c.is_alphanumeric()).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
+        let codes = q.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.contains('_')).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
         Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q) }
     }
 
     /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
     /// best one is still about something else. A question that names the pack ("rattle", "docs") wants it.
     fn enough(&self, h: &Hit) -> bool {
+        if self.whole.another(&h.fact.title, &h.fact.text) {
+            return false;
+        }
         let pack = crate::knowledge::singular(&h.pack);
         let named = self.words.iter().any(|(w, _)| *w == pack);
         named || self.titled(&h.fact.title) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
@@ -570,16 +652,41 @@ impl Asked {
     /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
     /// tervane" wants the passage titled Tervane, which says "it boils at".
     fn titled(&self, title: &str) -> bool {
+        // "Thodaen Museum (Survey report)" is about the Thodaen Museum.
+        let bare = title.rsplit_once(" (").filter(|(t, k)| k.ends_with(')') && index_words(t).nth(1).is_some()).map(|(t, _)| t);
+        bare.is_some_and(|t| self.titled_whole(t)) || self.titled_whole(title)
+    }
+
+    fn titled_whole(&self, title: &str) -> bool {
         let mut own = index_words(title).filter(|w| !crate::knowledge::words(w).is_empty()).peekable();
         own.peek().is_some() && own.all(|w| self.words.iter().any(|(a, _)| *a == w)) && (self.covered(title, "").0 >= TITLED || self.coded(title) || index_words(title).filter(|w| self.words.iter().any(|(a, _)| a == w)).nth(1).is_some())
     }
 
     /// `enough`, for a text and its title.
     pub fn fits(&self, title: &str, text: &str) -> bool {
+        if self.whole.another(title, text) {
+            return false;
+        }
         let (share, amount) = self.covered(title, text);
-        let whole = |w: &[String], t: &str| !w.is_empty() && w.iter().any(|w| holds_whole(&t.to_lowercase(), w));
-        // A version says too little alone: many programs have a 1.2.0.
-        share >= SHARE || amount >= PLENTY || self.coded(title) || whole(&self.whole.names, title) || (share >= NAMED && (self.coded(text) || self.whole.held(title, text) > 0))
+        let holds = self.whole.holds(title, text);
+        share >= SHARE || amount >= PLENTY || self.coded(title) || self.wholly(title, text, &holds) || (share >= NAMED && (self.coded(text) || holds.iter().any(|h| *h > 0)))
+    }
+
+    /// Whether a passage has the very code name asked about, or its title the version, date or error number. Many
+    /// programs have a 1.2.0, so past a code name it must also share a word that says whose it is, if there is one.
+    fn wholly(&self, title: &str, text: &str, holds: &[usize]) -> bool {
+        let mut held = self.whole.0.iter().zip(holds).filter(|(e, h)| **h == 2 || (**h == 1 && e.kind == Kind::Code)).map(|(e, _)| e).peekable();
+        if held.peek().is_none() {
+            return false;
+        }
+        let whose: Vec<&String> = self.words.iter().map(|(w, _)| w).filter(|w| !WHOSE.contains(&String::as_str(w)) && !self.whole.0.iter().any(|e| e.parts.contains(w))).collect();
+        held.any(|e| e.kind == Kind::Code) || whose.is_empty() || index_words(title).chain(index_words(text)).any(|w| whose.contains(&&w))
+    }
+
+    /// The question's words that a passage has only by accident: parts of a whole name it doesn't hold.
+    fn stray(&self, holds: &[usize]) -> Vec<&String> {
+        let (held, not): (Vec<_>, Vec<_>) = self.whole.0.iter().zip(holds).partition(|(_, h)| **h > 0);
+        not.iter().flat_map(|(e, _)| &e.parts).filter(|p| !held.iter().any(|(e, _)| e.parts.contains(p))).collect()
     }
 
     /// Whether a text holds one of the question's codes.
@@ -603,6 +710,9 @@ impl Asked {
         if total <= 0.0 {
             return (1.0, 0.0);
         }
+        let holds = self.whole.holds(title, text);
+        let stray = self.stray(&holds);
+        let whole: Vec<&String> = self.whole.0.iter().zip(&holds).filter(|(_, h)| **h > 0).flat_map(|(e, _)| &e.parts).collect();
         let title: std::collections::HashSet<String> = index_words(title).collect();
         // A question asks for what a fact states: "how are cocoa beans best stored" is covered by "Storing cocoa
         // beans", so a word counts when its doing form is there instead.
@@ -622,7 +732,8 @@ impl Asked {
         let got: f32 = self
             .words
             .iter()
-            .map(|(w, r)| if forms(w).iter().any(|f| title.contains(f)) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) })
+            .filter(|(w, _)| !stray.contains(&w))
+            .map(|(w, r)| if whole.contains(&w) || forms(w).iter().any(|f| title.contains(f)) { *r } else { let t = times.get(w).copied().unwrap_or(0) as f32; r * t / (t + long) })
             .sum();
         (got / total, got)
     }
@@ -658,7 +769,7 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
         let (query, _) = qp.parse_query_lenient(&q);
         let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
         // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
-        for w in whole.all() {
+        for w in whole.0.iter().flat_map(|e| &e.forms) {
             let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(w)));
             let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
             let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
@@ -681,7 +792,7 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
             });
         }
     }
-    let fits = Asked::new(&asked_about, &counts);
+    let fits = Asked::new(&about.split_whitespace().take(32).collect::<Vec<_>>().join(" "), &counts);
     hits.retain(|h| fits.enough(h));
     let asked = crate::lightwell::word_set(&asked_about);
     if asked.len() >= 3 {
@@ -927,9 +1038,13 @@ mod tests {
 
     #[test]
     fn code_names_and_versions_are_whole() {
-        let of = |q: &str| Whole::new(q).all().cloned().collect::<Vec<_>>();
+        let of = |q: &str| Whole::new(q).0.into_iter().map(|mut e| e.forms.remove(0)).collect::<Vec<_>>();
         assert_eq!(of("What is SQLITE_MAX_COLUMN, and sqlite3_get_table()?"), ["sqlite_max_column", "sqlite3_get_table"]);
         assert_eq!(of("When was SQLite 3.45.0 released? And v3.46, Python 3.14, gpt-4.1 or qwen3.5?"), ["3.45.0", "3.46", "3.14", "4.1", "qwen3.5"]);
+        assert_eq!(of("What came out on 15 April 2024, May 1st, 2023 and 2022-01-09? I got error 517, not 12 apples."), ["2024-04-15", "2023-05-01", "2022-01-09", "error 517"]);
+        for text in ["released 2024-04-15", "on 15 April 2024.", "Apr 15, 2024"] {
+            assert_eq!(Whole::new("out on April 15, 2024").held("", text), 1, "{text}");
+        }
         assert_eq!(of("At 2.5 atm, how much is 3.7 grams of node.js, e.g. TP53 or x_1?"), Vec::<String>::new());
         for (text, w, yes) in [("the sqlite_max_column limit", "sqlite_max_column", true), ("sqlite_max_columns", "sqlite_max_column", false), ("version 3.45.0.", "3.45.0", true), ("v3.45.0", "3.45.0", true), ("3.45.0.1", "3.45.0", false), ("13.45.0", "3.45.0", false), ("1.3.45.0", "3.45.0", false), ("dev3.45.0", "3.45.0", false), ("use sqlite_max_column.x", "sqlite_max_column", true)] {
             assert_eq!(holds_whole(text, w), yes, "{w} in {text}");
@@ -949,7 +1064,26 @@ mod tests {
         }
         assert_eq!(ids("What is TERVANE_MAX_COLUMN?")[0], "limit");
         assert_eq!(ids("tervane_max_column")[0], "limit");
+        assert_eq!(ids("Which Tervane version came out on 15 January 2024?"), ["r5"]);
+        assert!(ids("When was Tervane 3.99.0 released?").is_empty(), "another release is no answer");
+        assert!(ids("What is TERVANE_MAX_DEPTH?").is_empty());
         assert!(ids("How is butter 3.45.1 churned on a farm in winter?").is_empty());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn error_numbers_and_two_sources_on_one_thing_are_found() {
+        let lib = tmp("numbers");
+        let code = |i: u32| line(&format!("c{i}"), &format!("Tervane: TERVANE_FAULT_{i} (result code {})", 500 + i), &format!("An extended code for a fault of kind {i}."));
+        let two = ["Reader's guide", "Survey report"].map(|s| line(&s[..1].to_lowercase(), &format!("Thodaen Museum ({s})"), "It was opened to the public on 3 May 1911 by the town."));
+        build(&lib, &meta("manual", "reference"), (0..12).map(code).chain(two), "2026-12-24").unwrap();
+        let ids = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact.id).collect::<Vec<_>>();
+        assert_eq!(ids("My program got error 507 from Tervane"), ["c7"]);
+        assert!(ids("My program got error 599 from Tervane").is_empty());
+        assert!(ids("My program got error 507 from Postgres").is_empty(), "another program's 507");
+        let mut both = ids("On what date did the Thodaen Museum open?");
+        both.sort();
+        assert_eq!(both, ["r", "s"]);
         let _ = std::fs::remove_dir_all(&lib);
     }
 

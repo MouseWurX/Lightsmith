@@ -1003,6 +1003,8 @@ const SMALL_TALK: &[&str] = &[
 /// Passages given with a message nobody asked to look up, and each one's most characters. `lookup` gives them whole.
 const GIVEN_PASSAGES: usize = 2;
 const GIVEN_CHARS: usize = 1500;
+/// Words that point back to what an earlier sentence named.
+const BACK: &[&str] = &["it", "its", "they", "them", "their", "he", "him", "his", "she", "her", "this", "these", "those"];
 /// Questions of one message that are looked up.
 const QUESTIONS: usize = 3;
 
@@ -1021,9 +1023,19 @@ fn questions_in(text: &str) -> Vec<String> {
     }
     parts.push(now);
     let mut parts: Vec<String> = parts.iter().map(|p| p.trim().chars().take(400).collect::<String>()).filter(|p| !p.is_empty()).collect();
-    if parts.iter().any(|p| p.ends_with('?')) {
-        parts.retain(|p| p.ends_with('?'));
-        parts.truncate(QUESTIONS);
+    // "SQLITE_BUSY is a result code. What does it mean?": what a question points back to is in the sentence before.
+    let points = |p: &str| p.split(|c: char| !c.is_alphanumeric()).any(|w| BACK.contains(&w.to_lowercase().as_str()));
+    let asks: Vec<String> = (0..parts.len())
+        .filter(|&i| parts[i].ends_with('?'))
+        .map(|i| {
+            let back = if i == 0 || !points(&parts[i]) { 0 } else if points(&parts[i - 1]) { 2 } else { 1 };
+            // The question first: a search reads so many words.
+            parts[i.saturating_sub(back)..=i].iter().rev().cloned().collect::<Vec<_>>().join(" ")
+        })
+        .take(QUESTIONS)
+        .collect();
+    if !asks.is_empty() {
+        parts = asks;
     } else if parts.len() > 2 {
         let last = parts.pop().unwrap_or_default();
         parts = vec![parts.swap_remove(0), last];
@@ -1250,7 +1262,8 @@ mod tests {
 
     #[test]
     fn a_messages_questions_are_looked_up_and_small_talk_is_not() {
-        assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin?"]);
+        assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin? I read about it. What is a pulsar?"]);
+        assert_eq!(questions_in("I like tea. SQLITE_BUSY is a code. What does it mean?"), ["What does it mean? SQLITE_BUSY is a code."]);
         assert_eq!(questions_in("Convert 3.5 miles to km"), ["Convert 3.5 miles to km"]);
         assert_eq!(questions_in("Fix this:\n```\nlet pulsar = 1;\n```\nIt fails to build."), ["Fix this:", "It fails to build."]);
         assert_eq!(questions_in("Thanks, that worked! What time is it?"), Vec::<String>::new());

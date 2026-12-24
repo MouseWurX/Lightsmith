@@ -62,6 +62,15 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   X released" questions over the change logs of the crates we build with and 200 names from SQLite's source notes, beside
   15 packs, first five: versions 295 to 400, names 146 to 199; first of all: 151 to 390, 100 to 199. The 945 questions of
   [meaning-search.md](meaning-search.md) score as before. The rest are mostly `rand_core` above `rand` at the same version.
+- **Dates, error numbers and what a question points back to** (24 Dec 2026, from the Models project's 800 lesson questions):
+  `Whole` also holds dates ("15 April 2024" is "2024-04-15") and error numbers ("error 517" is "result code 517"). A title
+  with the very version, date or number fits when the passage shares a word that says whose it is; a passage titled with
+  another one never does; and the parts of a code name count for nothing in a passage without the name. "Thodaen Museum
+  (Survey report)" is about the Thodaen Museum. A question with "it" or "they" is looked up with the sentence before it.
+  Checked with a small pack for each question, 292 with the answer in it and the same 292 without. Right passage in the
+  note: subject a sentence earlier 4 to 70 of 70, by date 8 to 36 of 36, by version 5 to 36 of 36, by error number 13 to
+  30 of 30, both of two sources 21 to 40 of 40, by code name 39 of 40 as before. With no answer in the pack, the note is
+  empty for 273 of 292 (229 before); most of the rest are passages that mention the version or name asked about.
 
 ## Next step
 
