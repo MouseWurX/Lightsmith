@@ -441,6 +441,7 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     }
     // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
     let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    let facts_at = out.len();
     if !lines.is_empty() {
         out.push_str("From Lightwell (facts, best first):\n");
         for (i, h) in lines.iter().enumerate() {
@@ -450,6 +451,7 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             out.push_str(&format!("{}. {}{via}{kind}.{source}\n", i + 1, h.fact.text));
         }
     }
+    let passages_at = out.len();
     if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
         for (i, h) in passages.iter().enumerate() {
@@ -457,6 +459,12 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
         }
+    }
+    // The search puts a passage first when it has the very code name or version asked about.
+    if library.first().is_some_and(|h| !crate::lightwell::is_fact(h)) {
+        let before = out[facts_at..passages_at].to_string();
+        out.replace_range(facts_at..passages_at, "");
+        out.push_str(&before);
     }
     if !mine.is_empty() {
         out.push_str("From earlier chats and topics:\n");

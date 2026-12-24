@@ -32,6 +32,9 @@ Library page (`crates/ui/src/panels.rs`).
     "what is X" leads with its definition, a list in one passage is not a
     disagreement, m⁻³ is not damage, facts from a benchmark pack say so and switch off
     with it.
+11. **Tables** (24 Dec 2026, suggested by the Models project): a short cell is said in each column and row it spans, one
+    over 200 characters or holding a table once. One page's text has a limit (`page_html::WRITTEN`, `TIMES`), far above
+    what real pages need.
 
 ## Packs made before this need building again
 
