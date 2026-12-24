@@ -15,6 +15,7 @@ detail; this file links them all.
 - [crates/brain/src/MAP.md](crates/brain/src/MAP.md)
 - [crates/brain/src/agent/MAP.md](crates/brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
 - [crates/brain/src/shell/MAP.md](crates/brain/src/shell/MAP.md): The app shell's routes (window, open, save as, help bundle, updates, removal, coding agents).
+- [crates/brain/tools/bench-facts/MAP.md](crates/brain/tools/bench-facts/MAP.md): benchmark facts for Lightwell: write, check, build packs.
 - [crates/brain/tests/MAP.md](crates/brain/tests/MAP.md)
 - [ops/runpod-worker/MAP.md](ops/runpod-worker/MAP.md)
 - [forge/MAP.md](forge/MAP.md)
@@ -45,6 +46,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [mesh-cards-jobs.md](docs/handoffs/mesh-cards-jobs.md): sharing a graphics card and handing whole tasks between Mesh devices, Check links, Wi-Fi band, Mesh status.
 - [mesh-pair-lend.md](docs/handoffs/mesh-pair-lend.md): Mesh pairing (find, number check, Pair a computer) and lending or borrowing a brain for chat replies.
 - [mesh-files.md](docs/handoffs/mesh-files.md): sending files, folders and models between Mesh devices (brain, accept card, Settings panel).
+- [benchmark-facts.md](docs/handoffs/benchmark-facts.md): the benchmark and textbook facts in Lightwell: how they are made and checked, counts, corrections, lookup fixes, next step.
 - [rust-only.md](docs/handoffs/rust-only.md): Lightsmith on the Rust brain alone (the switch-over, slice 17; Node out of the kit, slice 18).
 - [bob-489-port.md](docs/handoffs/bob-489-port.md): Bob PR 489's harness fixes in the Rust brain (calls written as text first), and the unhobbling audit (issue 38).
 - [forge-console.md](docs/handoffs/forge-console.md): the Forge console (/api/lab/console/*) in the Rust brain.
@@ -84,6 +86,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
+- [pdf-maths.md](docs/handoffs/pdf-maths.md): maths in PDFs (fractions, roots, powers, drawn letters), how it was checked against publishers' own files, what is still marked unreadable.
 - [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).

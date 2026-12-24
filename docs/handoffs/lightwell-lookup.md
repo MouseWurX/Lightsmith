@@ -37,7 +37,27 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
 - Tested with fakes: 9 lightwell tests (mentions, given links waking only with both packs on, order and cap, tool
   answer, word search reaching a fact without its name). Not checked in the app.
 
+- **Every message is looked up by the app** (24 Dec 2026; the owner: "why do you have to prompt him to look up
+  knowledge?"). On npc the model answered three of five questions from memory while the facts sat in the library. Now
+  `lightwell::about_message` takes a message's questions (three at most, code and small talk left out), and what fits
+  goes into the note just before the message (`knowledge::given`, called in `agent/live.rs`): up to 8 fact lines, and
+  passages only with fewer than 3 facts or from a pack the message names. The system prompt doesn't change, so the
+  server's cache holds. It costs 10 to 20 ms with 1.15 million facts; a pack still being indexed is waited on for 3 s,
+  then the message goes on without it. The step shows as "Found N entries in the knowledge library". Words only: a
+  search by meaning always finds something. The `lookup` tool stays for more. Same setting, Look up knowledge.
+- **The overview** (GET /api/knowledge/lightwell) froze the whole app for 13 minutes on npc: its links were joined in SQL,
+  the settings were read from disk for each one, and it ran on the front door's only thread. Now 2 s the first time and
+  4 ms after, and every knowledge route but the tick box runs beside that thread (`may_wait`).
+- **Order**: the longest name in the question wins ("prompt injection" isn't about Injections), a thing named in two
+  words or more comes before what search found, and "TP53 gene" comes before "Tp53 gene (mouse)" unless mice are asked
+  about. On the questions in [meaning-search.md](meaning-search.md): 470 of 480 facts (468 before), 53 of 55 related
+  questions (51), 328 of 344 programs (same), 53 of 66 unrelated ones clean (54, with nine more packs installed).
+- **A passage titled with the thing asked about** is found though the other words differ ("boiling point of tervane",
+  "It boils at"; from the Models project's trial).
+
 ## Next step
+
+- On npc: ask the three questions again (cystic fibrosis, prompt injection, the quadratic formula) in new chats.
 
 - Check in the app with a real facts pack (techniques pack on npc, or TACCO's facts once the knowledge store thread
   imports plugin facts as `plugin-<id>` packs): ask a question that needs one hop and read the tool answer.

@@ -59,6 +59,8 @@ with questions written for this:
 "The right pack" is all that was checked for the 55, not whether the fact answers the question. The limits were set on
 these same questions, so expect somewhat worse on others.
 
+Later changes and their counts are in [lightwell-lookup.md](lightwell-lookup.md).
+
 Still wrong: a word with two meanings ("tie a tie" finds the TIE receptors; "good names for a cat" finds the names of
 the species), and a few questions whose everyday words are all in our notes. Lost: "what does hemoglobin attach to",
 "what diseases are caused by mutations in CFTR", and a long message about a smoothie's protein.

@@ -1896,7 +1896,8 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, na
             }
         }
         if schema(&trimmed).is_none() {
-            let near = near_name(&trimmed, names);
+            // Never the name just refused: a tool that is off is known, but not given.
+            let near = near_name(&trimmed, names).filter(|n| *n != trimmed);
             // A call that's only spelled wrong ("Read_File", "readfile") just runs; anything else gets the near name back.
             match near {
                 Some(n) if squash_key(n) == squash_key(&trimmed) && schema(n).is_some() => {

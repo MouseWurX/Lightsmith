@@ -72,23 +72,47 @@ pub fn private_use(unit: u16, symbol: bool) -> Option<&'static str> {
 }
 
 /// texMap: a TeX font's own layout, from its name (CMSY10, CMMI7, CMEX10, MSBM10, CMR10...), subset prefix or not.
-/// MSAM has no table of its own: an empty one, so its codes stay as they are.
+/// Fonts laid out the same way under other names (txfonts, pxfonts, MathTime, Euler, MathDesign) use the same tables.
 pub fn tex_table(base_font: &str) -> Option<&'static Table> {
-    static EMPTY: OnceLock<Table> = OnceLock::new();
     let b = base_font.as_bytes();
     let name = if b.len() > 7 && b[6] == b'+' && b[..6].iter().all(u8::is_ascii_uppercase) { &base_font[7..] } else { base_font };
     let name = name.to_uppercase();
     let has = |p: &str| name.starts_with(p);
     let id = if has("CMSY") || has("CMBSY") {
         "OMS"
+    } else if ["TXSY", "TXBSY", "PXSY", "PXBSY", "MTSY", "EUSM", "EUSB"].iter().any(|p| has(p)) && !["TXSYA", "TXSYB", "TXSYC", "PXSYA", "PXSYB", "PXSYC", "TXBSYA", "TXBSYB"].iter().any(|p| has(p)) || name.contains("-SYMBOL-") {
+        "OMS+"
     } else if has("CMMI") {
         "OML"
+    } else if ["RTXMI", "RTXBMI", "RPXMI", "TXMI", "PXMI", "MTMI", "EURM", "EURB"].iter().any(|p| has(p)) || name.contains("-MATHITALIC-") {
+        "OML+"
+    } else if has("MT2SYA") {
+        "MSAM"
+    } else if has("MT2SY") {
+        "MT2SY"
+    } else if has("TXSYC") || has("PXSYC") {
+        "TXSYC"
+    } else if has("TEX-MATHA") {
+        "MATHA"
+    } else if has("TEX-MATHB") {
+        "MATHB"
+    } else if has("MT2MI") || has("MT2MB") {
+        "MT2MI"
     } else if has("CMEX") {
         "CMEX"
+    } else if ["TXEX", "PXEX"].iter().any(|p| has(p)) || name.contains("-EXTENSION-") {
+        "CMEX+"
     } else if has("MSBM") {
         "MSBM"
-    } else if has("MSAM") {
-        return Some(EMPTY.get_or_init(Table::new));
+    } else if has("TXSYB") || has("PXSYB") {
+        "MSBM"
+    } else if has("TXSYA") || has("PXSYA") || has("MSAM") {
+        "MSAM"
+    } else if ["TEX-MATH", "EUEX", "LINE", "LCIRCLE", "MTEXTRA", "EUCLIDEXTRA", "MT2EX", "MARVOSYM", "WASY", "STMARY", "SKAK", "YHCMEX"].iter().any(|p| has(p)) || name.contains("MATHDESIGNSYMBOLA") {
+        // Signs in an order of their own that isn't in the tables: each reads as unknown, never as a wrong letter.
+        "LOST"
+    } else if ["RTXR", "RTXB", "RTXI", "RTXSC", "RPXR", "RPXB", "RPXI"].iter().any(|p| has(p)) {
+        "OT1"
     } else {
         let rest = name.strip_prefix("CM")?;
         let kinds = ["R", "BX", "SL", "TI", "SS", "CSC", "BXSL", "BXTI", "DUNH", "FIB", "U"];
@@ -126,7 +150,11 @@ mod tests {
         assert_eq!(tex_table("ABCDEF+CMSY10").unwrap()["31"], "\u{221E}");
         assert_eq!(tex_table("CMR10").unwrap()["7b"], "\u{2013}");
         assert_eq!(tex_table("MSBM10").unwrap()["52"], "\u{211D}");
-        assert!(tex_table("MSAM10").unwrap().is_empty());
+        assert_eq!(tex_table("MSAM10").unwrap()["3e"], "\u{2A7E}");
+        assert_eq!(tex_table("ABCDEF+MT2SYT").unwrap()["18"], "\u{223C}");
+        assert_eq!(tex_table("ABCDEF+MT2MIT").unwrap()["2e"], "(");
+        assert_eq!(tex_table("LINE10").unwrap()["31"], "\u{FFFD}");
+        assert_eq!(tex_table("TeX-matha10").unwrap()["10"], "=");
         assert!(tex_table("Helvetica").is_none() && tex_table("CMTT10").is_none());
         assert_eq!(encoding("WinAnsiEncoding").unwrap()["80"], "\u{20AC}");
         assert_eq!(private_use(0xF0B7, false), Some("\u{2022}"));

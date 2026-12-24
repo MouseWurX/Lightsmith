@@ -123,3 +123,6 @@ which one it replaces. Format: date, decision, why.
   appData/Lightsmith/home.json (or home.json beside a portable copy), listens on 7787 or the next free port (never
   7777), refuses Bob's home folder as its own, and reads Bob's pointer and config only to add his model folders to
   `modelSearchRoots`. A home made by an earlier Lightsmith moves itself off 7777 at the next start (`side_by_side`).
+- **2026-12-24. The app looks every message up; the model doesn't have to choose to.** The owner: "why do you have to
+  prompt him to look up knowledge?" Facts that fit ride in the note beside the message, on by default under Look up
+  knowledge. Whether answers get better is unproven in our lab, as we have yet to test.
