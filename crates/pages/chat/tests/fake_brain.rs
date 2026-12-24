@@ -408,6 +408,39 @@ fn pictures_of_incognito_and_sum_up() {
 }
 
 #[test]
+fn the_chat_list_stays_away_until_chats_is_pressed() {
+    let fake = start();
+    let mut w = Window::new(fake.port);
+    w.until("the chats", |p| p.chats.len() == 2 && p.conv.session() == "chat-2");
+    assert!(!w.page.list_open);
+    assert!(!w.words().contains("Search chats"), "the list is away at the start");
+    // Chats in the header brings it out; the same button puts it away.
+    w.click("Chats");
+    assert!(w.page.list_open);
+    assert!(w.words().contains("Search chats"));
+    w.click("Chats");
+    assert!(!w.page.list_open);
+    // Picking a chat opens it and puts the list away.
+    w.click("Chats");
+    let title = w.page.chats.iter().find(|c| c.id == "main").unwrap().title.clone();
+    w.page.search = title.clone();
+    w.click(&title);
+    assert_eq!(w.page.conv.session(), "main");
+    assert!(!w.page.list_open && w.page.search.is_empty());
+    // Esc, a click on the conversation, and coming back to the page all put it away.
+    w.click("Chats");
+    w.press(vec![egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }]);
+    assert!(!w.page.list_open);
+    w.click("Chats");
+    w.click_at(egui::pos2(800.0, 300.0));
+    assert!(!w.page.list_open);
+    w.click("Chats");
+    use lightsmith_shell::Page;
+    w.page.on_front(&mut w.cx);
+    assert!(!w.page.list_open);
+}
+
+#[test]
 fn pictures_of_the_page() {
     let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") else { return };
     for light in [false, true] {
@@ -437,6 +470,12 @@ fn pictures_of_the_page() {
         // What was decided alone.
         w.page.conv.decisions.insert(1, lightsmith_page_chat::model::parse_decisions(&json!([{ "pick": "Kept the build in release mode", "others": "debug", "why": "it is what the project uses", "change": "one flag" }])));
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
+        // The chat list out over it.
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2);
+        w.page.list_open = true;
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-list-light.png" } else { "chat-list-dark.png" }));
         // The rented GPU switch and the Hire it card (a new window: a picture uses up the window's textures).
         let fake = start();
         let mut w = Window::new(fake.port);

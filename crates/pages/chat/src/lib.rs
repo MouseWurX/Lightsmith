@@ -36,6 +36,9 @@ pub struct ChatPage {
     pub heads: Vec<HeadInfo>,
     pub working: Vec<String>,
     pub search: String,
+    /// The chat list is out, over the conversation. It opens with Chats in the header and goes away once a chat is
+    /// picked, on Esc, or on a click outside it.
+    pub list_open: bool,
     pub input: String,
     pub effort: Effort,
     /// "Effort on one model" (soloEffort): changes what each level's hint says.
@@ -82,7 +85,7 @@ impl Default for ChatPage { fn default() -> Self { Self::new() } }
 impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
-            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
+            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), list_open: false, input: String::new(), effort: Effort::Low,
             solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
@@ -94,6 +97,9 @@ impl ChatPage {
 
     /// The Effort that goes with the next message: Low while Gaming mode holds it there.
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
+
+    /// Puts the chat list away; the next time it opens it shows every chat again.
+    pub fn close_list(&mut self) { self.list_open = false; self.search.clear(); }
 
     fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
 
@@ -446,7 +452,7 @@ impl Page for ChatPage {
     fn finds(&self) -> Vec<Findable> {
         self.chats.iter().map(|c| Findable { label: c.title.clone(), kind: "Chat", words: if c.pinned { "pinned".into() } else { String::new() }, key: c.id.clone() }).collect()
     }
-    fn open_found(&mut self, key: &str, cx: &mut Ctx) { self.open_chat(key, cx); }
+    fn open_found(&mut self, key: &str, cx: &mut Ctx) { self.close_list(); self.open_chat(key, cx); }
     fn slot(&self) -> Slot { Slot::Main }
 
     fn start(&mut self, cx: &mut Ctx) {
@@ -459,6 +465,7 @@ impl Page for ChatPage {
     /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
     /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
     fn on_front(&mut self, cx: &mut Ctx) {
+        self.close_list();
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
         self.load_extras(cx);
         self.load_rented(cx);

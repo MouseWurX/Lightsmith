@@ -13,7 +13,12 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Incognito, SumUp, Rent, OpenFile(String), HideSecret(usize), Answers(String), WalkDone(String), WalkBack(String), WalkRun(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { List, Incognito, SumUp, Rent, OpenFile(String), HideSecret(usize), Answers(String), WalkDone(String), WalkBack(String), WalkRun(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+
+/// How wide the chat list is when it is out.
+const LIST_WIDTH: f32 = 340.0;
+/// The height of the header's row and the chat list's, so Chats sits at the same place in both.
+const HEAD_ROW: f32 = 32.0;
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -23,9 +28,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let dropped: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
     if !dropped.is_empty() { p.attach_paths(dropped, cx); }
 
-    egui::Panel::left("chat-list").resizable(false).exact_size(248.0)
-        .frame(Frame::new().inner_margin(Margin { left: 0, right: SPACE[3] as i8, top: 0, bottom: 0 }))
-        .show_inside(ui, |ui| chat_list(p, ui, &mut acts));
+    let page = ui.max_rect();
 
     egui::Panel::bottom("composer").resizable(false)
         .frame(Frame::new().inner_margin(Margin { left: 0, right: 0, top: SPACE[2] as i8, bottom: 0 }))
@@ -49,6 +52,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
         }
         messages(p, ui, &mut acts);
     });
+    if p.list_open { chat_list_over(p, ui, page, &mut acts); }
 
     // A reply being written: the panel's clock and work line move on.
     if p.conv.busy() { ui.ctx().request_repaint_after(Duration::from_millis(500)); }
@@ -65,9 +69,10 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::Dictate => p.dictate(cx),
             Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
             Act::StopReading => p.stop_reading(),
-            Act::Open(id) => p.open_chat(&id, cx),
-            Act::New => p.new_chat(cx),
-            Act::Incognito => p.new_incognito(cx),
+            Act::List => if p.list_open { p.close_list() } else { p.list_open = true },
+            Act::Open(id) => { p.close_list(); p.open_chat(&id, cx); }
+            Act::New => { p.close_list(); p.new_chat(cx); }
+            Act::Incognito => { p.close_list(); p.new_incognito(cx); }
             Act::SumUp => p.sum_up(cx),
             Act::Send => p.send(cx),
             Act::Stop => p.stop(cx),
@@ -113,11 +118,35 @@ fn menu_act(p: &mut ChatPage, i: usize, m: MenuAct, ctx: &egui::Context, cx: &mu
     }
 }
 
+/// The chat list, out over the conversation from the page's left edge to its full height. The conversation keeps its
+/// place and width underneath.
+fn chat_list_over(p: &mut ChatPage, ui: &mut Ui, page: egui::Rect, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    let pad = SPACE[4];
+    let rect = egui::Rect::from_min_size(page.min - Vec2::splat(pad), Vec2::new(LIST_WIDTH, page.height() + 2.0 * pad)).intersect(ui.ctx().content_rect());
+    let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let outside = ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|at| !rect.contains(at)));
+    if esc || outside { p.close_list(); return; }
+    // Middle: over the page, under menus, tips and the app's own cards.
+    egui::Area::new(egui::Id::new("chat-list")).order(egui::Order::Middle).fixed_pos(rect.min).show(ui.ctx(), |ui| {
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, t.surface);
+        ui.painter().vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0_f32, t.border));
+        // The whole panel takes the pointer, so nothing under it is pressed or scrolled.
+        ui.allocate_rect(rect, Sense::click_and_drag());
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect.shrink(pad)), |ui| chat_list(p, ui, acts));
+    });
+}
+
+/// The button that opens and closes the chat list, at the same place in the header and in the list.
+fn list_button(ui: &mut Ui, open: bool, acts: &mut Vec<Act>) {
+    if button(ui, Btn::Secondary, Some("list"), "Chats").on_hover_text(if open { "Close the chat list" } else { "Your chats, and search" }).clicked() { acts.push(Act::List); }
+}
+
 fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let t = theme(ui);
     ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
-    ui.horizontal(|ui| {
-        ui.label(strong("Chats", SUBTITLE).color(t.text));
+    ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), HEAD_ROW), Layout::left_to_right(Align::Center), |ui| {
+        list_button(ui, true, acts);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if button(ui, Btn::Secondary, Some("pen"), "New chat").on_hover_text("Start a new chat").clicked() { acts.push(Act::New); }
             if p.extras.incognito_on && button(ui, Btn::Ghost, None, "Incognito").on_hover_text("Start a chat that is never saved and doesn't use memory").clicked() { acts.push(Act::Incognito); }
@@ -178,7 +207,15 @@ fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let bw = ui.painter().layout_no_wrap(w.clone(), egui::FontId::proportional(CAPTION), t.text).size().x + 40.0;
     // The chat memory meter and Size sit left of the badge.
     let mw = MEMORY_WIDTH + SPACE[2] + if p.conv.speed.is_some() { SPEED_WIDTH + SPACE[2] } else { 0.0 };
-    ui.horizontal(|ui| {
+    // Chats working while the list is away, other than this one.
+    let working = p.working.iter().filter(|s| s.as_str() != p.conv.session()).count();
+    // An empty new chat has nothing to leave behind for another.
+    let fresh = p.conv.chat.msgs.is_empty() && !p.incognito() && p.head().is_none() && !p.chats.iter().any(|c| c.id == p.conv.session());
+    ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), HEAD_ROW), Layout::left_to_right(Align::Center), |ui| {
+        list_button(ui, false, acts);
+        if !fresh && button(ui, Btn::Ghost, Some("pen"), "New chat").on_hover_text("Start a new chat").clicked() { acts.push(Act::New); }
+        if working > 0 { badge(ui, Status::Busy, &format!("{working} working")).on_hover_text("Other chats with a job running. Open Chats to see which."); }
+        ui.add_space(SPACE[1]);
         ui.allocate_ui(Vec2::new((ui.available_width() - bw - mw - SPACE[2]).max(80.0), 32.0), |ui| {
             ui.add(egui::Label::new(strong(&title, TITLE).color(t.text)).truncate());
         });

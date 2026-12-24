@@ -31,6 +31,44 @@ impl Window {
         let _ = self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); });
     }
 
+    /// One frame with these events, and what it drew.
+    pub fn press(&mut self, events: Vec<egui::Event>) -> egui::FullOutput {
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Default::default(), egui::vec2(1000.0, 760.0))), events, ..Default::default() };
+        let (page, cx) = (&mut self.page, &mut self.cx);
+        self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); })
+    }
+
+    /// Every piece of text on the page and where it is, in drawing order.
+    fn texts(&mut self) -> Vec<(String, egui::Pos2)> {
+        fn walk(s: &egui::Shape, out: &mut Vec<(String, egui::Pos2)>) {
+            match s {
+                egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect().center())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        self.press(vec![]);
+        let mut out = vec![];
+        for s in &self.press(vec![]).shapes { walk(&s.shape, &mut out); }
+        out
+    }
+
+    pub fn words(&mut self) -> String { self.texts().into_iter().map(|t| t.0).collect::<Vec<_>>().join("\n") }
+
+    /// Clicks the topmost piece of text that says `words`.
+    pub fn click(&mut self, words: &str) {
+        let at = self.texts().into_iter().rev().find(|t| t.0 == words).unwrap_or_else(|| panic!("no {words} on the page")).1;
+        self.click_at(at);
+    }
+
+    pub fn click_at(&mut self, pos: egui::Pos2) {
+        let b = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        self.press(vec![egui::Event::PointerMoved(pos)]);
+        self.press(vec![b(true)]);
+        self.press(vec![b(false)]);
+        self.press(vec![]);
+    }
+
     pub fn until(&mut self, what: &str, ok: impl Fn(&ChatPage) -> bool) {
         let t = Instant::now();
         while !ok(&self.page) {
