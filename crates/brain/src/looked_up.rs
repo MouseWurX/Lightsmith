@@ -701,6 +701,10 @@ const PLAIN_WORDS: &[&str] = &[
 /// Whether a reference passage shares with a message a word that names something, for the note nobody asked for. A name
 /// counts when the message gives the whole of it, or the last word of one in the title: "Ben" isn't Ben Nevis.
 pub fn shares_a_thing(text: &str, title: &str, passage: &str) -> bool {
+    // "What came out on 13 May 2023" names its thing by the day.
+    if library::Whole::new(text).held(title, passage) > 0 {
+        return true;
+    }
     let plain: HashSet<String> = PLAIN_WORDS.iter().chain(SORTS).map(|w| root(w)).chain(SAME.iter().map(|r| r[0].to_string())).chain(UNITS.iter().flat_map(|(a, b)| [root(a), b.to_string()])).collect();
     let all = words(text);
     let (small, of_page) = (uncapped(passage), named_in(&format!("{title}. {passage}"), &uncapped(passage)));
@@ -2454,6 +2458,7 @@ mod tests {
             ("How old was Einstein when he died?", "Albert Einstein", "Albert Einstein died in 1955."),
             ("what is the boiling point of tervane", "Tervane", "It boils at 61 \u{b0}C."),
             ("how do plants store sugar", "Starch", "Plants store sugar as starch."),
+            ("What came out on May 13, 2023?", "Release log", "2023-05-13: Quill 4 was published."),
             ("How long is a day on Venus?", "Venus", "A day on Venus lasts 243 days."),
         ] {
             assert!(shares_a_thing(q, title, text), "{q}");

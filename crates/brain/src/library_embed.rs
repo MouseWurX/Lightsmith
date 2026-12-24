@@ -601,7 +601,11 @@ pub fn search_with(lib: &Path, cfg: &Value, query: &str, n: usize, e: Option<&dy
         w.truncate(n);
         return w;
     }
-    fuse(&[words, meaning], n)
+    let mut all = fuse(&[words, meaning], 4 * n);
+    // Meaning knows nothing of a code name or a version: the passage that has it still comes first.
+    crate::library::Whole::new(query).first(&mut all);
+    all.truncate(n);
+    all
 }
 
 /// The lookup every caller uses: keywords only, unless Search by meaning names a model and some pack that is on has

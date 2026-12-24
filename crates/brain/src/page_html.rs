@@ -266,6 +266,16 @@ struct Table {
     equation: bool,
 }
 
+/// A cell this long, or one holding a table, is written once however many columns and rows it spans.
+const SHORT_CELL: usize = 200;
+/// The places one page's cells may span, and the blank ones its uneven rows are filled up with. Past them a cell spans
+/// nothing and rows stay uneven: the words are kept, only their columns shift.
+const SPANNED: usize = 20_000;
+const FILLED: usize = 200_000;
+/// The most text one page gives, counted at each table it passes through: this much and so many times its length.
+const WRITTEN: usize = 4 << 20;
+const TIMES: usize = 40;
+
 struct Reader {
     /// The text being written: the page's own at the bottom, a cell's, heading's or index's on top.
     out: Vec<String>,
@@ -273,10 +283,27 @@ struct Reader {
     /// The cells open now: (table depth, colspan, rowspan).
     cells: Vec<(usize, usize, usize)>,
     last_math: String,
+    /// What is left of the page's limits: spanned places, blank ones, bytes.
+    left: (usize, usize, usize),
 }
 
 impl Reader {
+    fn new(cells: Vec<(usize, usize, usize)>, left: (usize, usize, usize)) -> Reader {
+        Reader { out: vec![String::new()], tables: Vec::new(), cells, last_math: String::new(), left }
+    }
+    /// The words of a heading, caption or index, read on their own but within the page's limits.
+    fn inside(&mut self, t: &[Token]) -> String {
+        let mut sub = Reader::new(vec![(0, 0, 0)], self.left);
+        walk(&mut sub, t);
+        self.left = sub.left;
+        sub.out.concat()
+    }
     fn push(&mut self, s: &str) {
+        let Some(left) = self.left.2.checked_sub(s.len()) else {
+            self.left.2 = 0;
+            return;
+        };
+        self.left.2 = left;
         self.out.last_mut().expect("the page's own text").push_str(s);
     }
     fn gap(&mut self) {
@@ -309,11 +336,22 @@ impl Reader {
         }
         let row = t.rows.last_mut().expect("a row");
         fill_down(row, &mut t.down);
+        // A short cell is said in each place it spans, so that each row reads on its own. A long one, or one
+        // holding a table, is said once: search finds it there, and a copy adds nothing (asked for by the Models project).
+        let (cols, rows) = match self.left.0.checked_sub(cols * rows - 1) {
+            Some(left) => {
+                self.left.0 = left;
+                (cols, rows)
+            }
+            None => (1, 1),
+        };
+        let again = if text.len() > SHORT_CELL || text.contains("|---|") { String::new() } else { text.clone() };
+        let mut first = Some(text);
         for _ in 0..cols {
             if rows > 1 {
-                t.down.push((row.len(), rows - 1, text.clone()));
+                t.down.push((row.len(), rows - 1, again.clone()));
             }
-            row.push(text.clone());
+            row.push(first.take().unwrap_or_else(|| again.clone()));
         }
     }
     fn new_row(&mut self) {
@@ -374,13 +412,17 @@ impl Reader {
             }
             return;
         }
+        let blank: usize = t.rows.iter().map(|r| wide - r.len()).sum();
+        let even = self.left.1.checked_sub(blank).inspect(|left| self.left.1 = *left).is_some();
         for (i, r) in t.rows.iter().enumerate() {
             let mut r: Vec<String> = r.iter().map(|c| cell(c)).collect();
             // One cell across the whole table is a title in it: said once.
             if i > 0 && r.len() == wide && r.iter().all(|c| *c == r[0]) {
                 r[1..].iter_mut().for_each(String::clear);
             }
-            r.resize(wide, String::new());
+            if even {
+                r.resize(wide, String::new());
+            }
             self.push(&format!("| {} |\n", r.join(" | ")));
             if i == 0 {
                 self.push(&format!("|{}\n", "---|".repeat(wide)));
@@ -461,8 +503,12 @@ pub(crate) fn script(inside: &str, up: bool, before: &str) -> String {
 
 /// HTML, XHTML or CNXML as the library's text (see the top of this file).
 pub fn html_text(html: &str) -> String {
+    text_within(html, (SPANNED, FILLED, WRITTEN + TIMES * html.len()))
+}
+
+fn text_within(html: &str, left: (usize, usize, usize)) -> String {
     let t = tokens(html);
-    let mut r = Reader { out: vec![String::new()], tables: Vec::new(), cells: Vec::new(), last_math: String::new() };
+    let mut r = Reader::new(Vec::new(), left);
     walk(&mut r, &t);
     while !r.tables.is_empty() {
         r.end_table();
@@ -541,9 +587,7 @@ fn walk(r: &mut Reader, t: &[Token]) {
                     "sup" | "sub" if !void => {
                         let end = end_of(t, i);
                         let inner = &t[i + 1..end];
-                        let mut sub = Reader { out: vec![String::new()], tables: Vec::new(), cells: vec![(0, 0, 0)], last_math: String::new() };
-                        walk(&mut sub, inner);
-                        let text = sub.out.concat();
+                        let text = r.inside(inner);
                         // A footnote mark is a link ("[3]", "a"), not a power.
                         let note = name == "sup" && (text.trim().starts_with('[') || (inner.iter().any(|x| matches!(x, Token::Open { name, .. } if name == "a")) && text.trim().chars().count() <= 3));
                         if !note {
@@ -575,10 +619,8 @@ fn walk(r: &mut Reader, t: &[Token]) {
                     "h1" | "h2" | "h3" | "h4" | "title" if !void => {
                         let end = end_of(t, i);
                         // A <title> in a page's head, or a title inside a title, is one heading, on one line.
-                        let mut sub = Reader { out: vec![String::new()], tables: Vec::new(), cells: vec![(0, 0, 0)], last_math: String::new() };
-                        walk(&mut sub, &t[i + 1..end]);
                         let level = match name.as_str() { "h2" => 2, "h3" => 3, "h4" => 4, "title" => 1 + titled.min(3), _ => 1 };
-                        let text = one_line(&sub.out.concat());
+                        let text = one_line(&r.inside(&t[i + 1..end]));
                         r.gap();
                         if !text.is_empty() {
                             if r.cells.is_empty() {
@@ -611,9 +653,7 @@ fn walk(r: &mut Reader, t: &[Token]) {
                     }
                     "caption" if !r.tables.is_empty() && !void => {
                         let end = end_of(t, i);
-                        let mut sub = Reader { out: vec![String::new()], tables: Vec::new(), cells: vec![(0, 0, 0)], last_math: String::new() };
-                        walk(&mut sub, &t[i + 1..end]);
-                        let c = sub.out.concat();
+                        let c = r.inside(&t[i + 1..end]);
                         if let Some(x) = r.tables.last_mut() {
                             x.caption = c;
                         }
@@ -780,6 +820,19 @@ mod tests {
         assert_eq!(flat(t), "Metals\n| Metal | Melts | Density |\n|---|---|---|\n| Tin | 232 |  |\n| Iron | 1538 | 7.87 |\n| Iron | x | x |");
         assert_eq!(flat("<table><tr><td><p>One.</p><p>Two.</p></td></tr></table>"), "One.\nTwo.");
         assert_eq!(flat("<table><tgroup><thead><row><entry>a</entry><entry>b</entry></row></thead><tbody><row><entry>1</entry><entry>2</entry></row></tbody></tgroup></table>"), "| a | b |\n|---|---|\n| 1 | 2 |");
+    }
+
+    #[test]
+    fn long_cells_are_said_once_and_a_page_keeps_to_its_limits() {
+        let long = "word ".repeat(60);
+        let t = html_text(&format!("<table><tr><td rowspan=2>{long}</td><td>a</td></tr><tr><td>b</td></tr><tr><td colspan=2>c</td></tr><tr><td>d</td><td>e</td></tr></table>"));
+        assert_eq!(t.matches("word").count(), 60, "{t}");
+        assert!(t.contains("|  | b |"), "{t}");
+        let page = "<table><tr><td>a</td><td>b</td><td>c</td></tr><tr><td colspan=2>d</td></tr><tr><td>e</td></tr></table>";
+        let within = |spans, blanks, bytes| text_within(page, (spans, blanks, bytes)).trim().to_string();
+        assert_eq!(within(1, 3, 999), "| a | b | c |\n|---|---|---|\n| d | d |  |\n| e |  |  |");
+        assert_eq!(within(0, 1, 999), "| a | b | c |\n|---|---|---|\n| d |\n| e |");
+        assert!(within(1, 3, 20).len() <= 20);
     }
 
     #[test]
