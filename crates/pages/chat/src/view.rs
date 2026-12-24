@@ -1,19 +1,19 @@
 // Draws the chat page from its state (lib.rs, model.rs). Built only from the ui crate's tokens and components: no
 // colour or size of its own, line icons only, no emoji.
 use crate::model::{self, CardKind, CardState, Effort, Item, MenuAct, MsgMeta, RowKind, Think};
-use crate::{extras, ChatPage};
+use crate::{extras, remove, ChatPage};
 use bob_talk::chat::Kind;
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, Ui, Vec2};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use lightsmith_shell::Ctx;
 use lightsmith_ui::icons::icon;
 use lightsmith_ui::tokens::*;
-use lightsmith_ui::widgets::{badge, button, divider, search, strong, theme, Kind as Btn, Status};
+use lightsmith_ui::widgets::{badge, button, divider, strong, theme, Kind as Btn, Status};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Incognito, SumUp, Rent, OpenFile(String), HideSecret(usize), Answers(String), WalkDone(String), WalkBack(String), WalkRun(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Remove(remove::Act), Incognito, SumUp, Rent, OpenFile(String), HideSecret(usize), Answers(String), WalkDone(String), WalkBack(String), WalkRun(String), UndoReceipt(String), StopAfter, Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -67,6 +67,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::StopReading => p.stop_reading(),
             Act::Open(id) => p.open_chat(&id, cx),
             Act::New => p.new_chat(cx),
+            Act::Remove(a) => p.remove_act(a, cx),
             Act::Incognito => p.new_incognito(cx),
             Act::SumUp => p.sum_up(cx),
             Act::Send => p.send(cx),
@@ -124,7 +125,7 @@ fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         });
     });
     ui.add_space(SPACE[0]);
-    search(ui, &mut p.search, "Search chats");
+    if let Some(a) = remove::search_row(p, ui) { acts.push(Act::Remove(a)); }
     ui.add_space(SPACE[1]);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
     let current = p.conv.session().to_string();
@@ -146,7 +147,14 @@ fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         }
         if list.is_empty() && heads.is_empty() && !p.search.trim().is_empty() { ui.label(RichText::new("No chats match.").size(SMALL).color(t.muted)); }
         for c in list {
-            if row(ui, &c.title, &model::ago(now, c.touched), c.id == current, c.pinned, p.working.contains(&c.id)).clicked() { acts.push(Act::Open(c.id.clone())); }
+            if p.remove.asking.as_deref() == Some(c.id.as_str()) { if let Some(a) = remove::ask(ui, c) { acts.push(Act::Remove(a)); } continue; }
+            let working = p.working.contains(&c.id);
+            let picking = p.remove.picking;
+            let on = if picking { p.remove.picked.contains(&c.id) } else { c.id == current };
+            let r = row(ui, &c.title, &model::ago(now, c.touched), on, c.pinned, working);
+            // A chat that is working stays: nothing to press on it but opening it.
+            if let Some(a) = (!working).then(|| remove::on_row(ui, &r, c, picking, on)).flatten() { acts.push(Act::Remove(a)); }
+            else if r.clicked() && !picking { acts.push(Act::Open(c.id.clone())); }
         }
     });
 }

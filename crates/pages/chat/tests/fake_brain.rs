@@ -35,7 +35,10 @@ fn history() -> Value {
     ])
 }
 
-fn start() -> Fake {
+fn start() -> Fake { start_with(false) }
+
+/// `many`: three old chats more, and no company heads or running jobs.
+fn start_with(many: bool) -> Fake {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     let seen = Arc::new(Mutex::new(Seen::default()));
@@ -43,12 +46,13 @@ fn start() -> Fake {
     let events = Arc::new(Mutex::new(events));
     // The saved chat "main": what the brain keeps, so a reload after a turn shows it with its message ids.
     let hist: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(history().as_array().unwrap().clone()));
+    let gone: Arc<Mutex<Vec<Value>>> = Default::default();
     let cards = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let (seen2, push2) = (seen.clone(), push.clone());
     std::thread::spawn(move || {
         for s in l.incoming() {
             let Ok(mut s) = s else { continue };
-            let (seen, push, events, hist, cards) = (seen2.clone(), push2.clone(), events.clone(), hist.clone(), cards.clone());
+            let (seen, push, events, hist, cards, gone) = (seen2.clone(), push2.clone(), events.clone(), hist.clone(), cards.clone(), gone.clone());
             std::thread::spawn(move || {
                 let mut r = BufReader::new(s.try_clone().unwrap());
                 let mut first = String::new();
@@ -71,10 +75,18 @@ fn start() -> Fake {
                 match (method, path) {
                     ("GET", "/api/settings") => reply(&mut s, 200, &json!({ "thinkBubble": true, "soloEffort": true, "statusJokes": true })),
                     ("GET", "/api/harness") => reply(&mut s, 200, &json!({ "guestChat": true })),
-                    ("GET", "/api/chats") => reply(&mut s, 200, &json!({ "chats": [
-                        { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
-                        { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
+                    ("GET", "/api/chats") => {
+                        let mut chats = vec![
+                            json!({ "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false }),
+                            json!({ "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true })];
+                        if many { for (i, t) in ["Old notes", "Trip ideas", "Printer trouble"].iter().enumerate() {
+                            chats.push(json!({ "id": format!("old-{i}"), "title": t, "messages": 5, "lastTouched": now_ms() - (20 + i as u64) * 86_400_000, "pinned": false }));
+                        } }
+                        chats.retain(|c| !gone.lock().unwrap().contains(&c["id"]));
+                        reply(&mut s, 200, &json!({ "chats": chats }))
+                    }
                     ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { Value::Array(hist.lock().unwrap().clone()) } else { json!([]) }),
+                    ("GET", "/api/chat-heads") if many => reply(&mut s, 200, &json!({ "heads": [], "services": [], "mine": [] })),
                     ("GET", "/api/chat-heads") => reply(&mut s, 200, &json!({
                         "heads": [
                             { "id": "claude", "name": "Claude", "service": "claude", "what": "Anthropic's model.", "model": "claude-opus-5-6", "session": "head-claude", "on": true, "ready": true, "busy": true },
@@ -144,6 +156,14 @@ fn start() -> Fake {
                                 let kept = h.len();
                                 drop(h);
                                 reply(&mut s, 200, &json!({ "moved": cut, "kept": kept, "summed": true }));
+                            }
+                            "/api/chats/delete" => {
+                                // One of them started working meanwhile: it stays.
+                                let (stay, went): (Vec<Value>, Vec<Value>) = v["ids"].as_array().unwrap().iter().cloned().partition(|id| id == "old-2");
+                                gone.lock().unwrap().extend(went.clone());
+                                let failed: Vec<Value> = stay.iter().map(|id| json!({ "id": id, "error": "It is still working." })).collect();
+                                reply(&mut s, 200, &json!({ "deleted": went, "failed": failed }));
+                                let _ = push.send(json!({ "type": "chats-deleted", "ids": went }));
                             }
                             "/api/chat/msg-edit" => {
                                 for m in hist.lock().unwrap().iter_mut() { if m["id"] == v["id"] { m["content"] = v["text"].clone(); m["edited"] = json!(1); } }
@@ -382,6 +402,71 @@ fn incognito_chats_and_sum_up_and_carry_on() {
     w.page.new_chat(&mut w.cx);
     w.frame();
     assert_eq!(posts("/api/guest").len(), 2, "leaving an ordinary chat ends nothing");
+}
+
+/// Delete on a chat's row and Select, with real clicks.
+#[test]
+fn chats_are_deleted_from_the_list_one_or_several() {
+    let fake = start_with(true);
+    let deletes = || -> Vec<Value> { fake.seen.lock().unwrap().posts.iter().filter(|(p, _)| p == "/api/chats/delete").map(|(_, b)| b.clone()).collect() };
+    let mut w = Window::new(fake.port);
+    w.until("the list", |p| p.chats.len() == 5 && p.conv.session() == "chat-2");
+
+    // Delete shows on the row under the pointer; it asks in the row, and Cancel keeps the chat.
+    // (The open chat's row has its own Delete, so the search leaves only the one meant.)
+    w.page.search = "old notes".into();
+    assert!(w.find("Delete").is_none(), "not on a row without the pointer");
+    let title = w.find("Old notes").unwrap().center();
+    w.hover(title);
+    w.click("Delete");
+    assert_eq!(w.page.remove.asking.as_deref(), Some("old-0"));
+    assert_eq!(w.page.conv.session(), "chat-2", "pressing Delete doesn't open the chat");
+    w.click("Cancel");
+    assert!(w.page.remove.asking.is_none() && deletes().is_empty());
+    let title = w.find("Old notes").unwrap().center();
+    w.hover(title);
+    w.click("Delete");
+    w.click("Delete");
+    w.until("the chat gone", |p| p.chats.len() == 4 && p.note.is_some());
+    assert_eq!(deletes(), vec![json!({ "ids": ["old-0"] })]);
+    assert_eq!(w.page.conv.session(), "chat-2", "the open chat stays open");
+    w.page.search.clear();
+
+    // Select: clicks pick, Select all leaves the pinned chat out, and the open chat makes way for the next one.
+    w.click("Select");
+    w.click("Trip ideas");
+    assert_eq!(w.page.remove.picked.iter().collect::<Vec<_>>(), vec!["old-1"]);
+    assert_eq!(w.page.conv.session(), "chat-2", "a click picks, it doesn't open");
+    w.click("Trip ideas");
+    assert!(w.page.remove.picked.is_empty());
+    w.click("Select all");
+    w.click("Delete 3 chats");
+    assert!(!w.page.remove.picking);
+    w.until("the chats gone", |p| p.chats.len() == 2 && p.conv.session() != "chat-2");
+    assert_eq!(deletes()[1], json!({ "ids": ["chat-2", "old-1", "old-2"] }));
+    assert_eq!(w.page.conv.session(), "main");
+    w.until("what stayed is said", |p| p.note.as_ref().is_some_and(|n| n.1 && n.0.contains("1 chat not deleted. It is still working.")));
+
+    // The last chats: an empty one takes their place.
+    fake.push.send(json!({ "type": "chats-deleted", "ids": ["main", "old-2"] })).unwrap();
+    w.until("a new chat", |p| p.conv.session().starts_with("chat-") && p.conv.chat.msgs.is_empty());
+}
+
+/// Pictures of deleting one chat and several.
+#[test]
+fn pictures_of_deleting_chats() {
+    let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") else { return };
+    for light in [false, true] {
+        for what in ["one", "several"] {
+            let fake = start_with(true);
+            let mut w = Window::new(fake.port);
+            lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+            w.until("the list", |p| p.chats.len() == 5 && p.conv.session() == "chat-2");
+            if what == "one" { w.page.remove.asking = Some("old-1".into()); }
+            else { w.page.remove.picking = true; w.page.remove.picked = ["old-0", "old-1"].map(String::from).into(); }
+            w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(format!("delete-{what}-{}.png", if light { "light" } else { "dark" })));
+        }
+    }
 }
 
 /// Pictures of an incognito chat and of the sum-up offer.
