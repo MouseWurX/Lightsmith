@@ -54,10 +54,28 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   questions (51), 328 of 344 programs (same), 53 of 66 unrelated ones clean (54, with nine more packs installed).
 - **A passage titled with the thing asked about** is found though the other words differ ("boiling point of tervane",
   "It boils at"; from the Models project's trial).
+- **Code names and versions are whole** (24 Dec 2026, asked for by the Models project): the index has their parts only, so
+  `SQLITE_MAX_COLUMN` found MIN/MAX pages and 3.45.1 stood above 3.45.0. `library::Whole` picks a question's names with an
+  underscore and its version numbers (a number with one dot only after "version" or a capitalised name, so "2.5 atm" is an
+  amount), searches for their parts in a row, and puts the passages and facts that hold them first, one in the title
+  before one in the text. A code name in a title is enough for a passage to fit; a version isn't. Measured on 400 "when was
+  X released" questions over the change logs of the crates we build with and 200 names from SQLite's source notes, beside
+  15 packs, first five: versions 295 to 400, names 146 to 199; first of all: 151 to 390, 100 to 199. The 945 questions of
+  [meaning-search.md](meaning-search.md) score as before. The rest are mostly `rand_core` above `rand` at the same version.
+- **Dates, error numbers and what a question points back to** (24 Dec 2026, from the Models project's 800 lesson questions):
+  `Whole` also holds dates ("15 April 2024" is "2024-04-15") and error numbers ("error 517" is "result code 517"). A title
+  with the very version, date or number fits when the passage shares a word that says whose it is; a passage titled with
+  another one never does; and the parts of a code name count for nothing in a passage without the name. "Thodaen Museum
+  (Survey report)" is about the Thodaen Museum. A question with "it" or "they" is looked up with the sentence before it.
+  Checked with a small pack for each question, 292 with the answer in it and the same 292 without. Right passage in the
+  note: subject a sentence earlier 4 to 70 of 70, by date 8 to 36 of 36, by version 5 to 36 of 36, by error number 13 to
+  30 of 30, both of two sources 21 to 40 of 40, by code name 39 of 40 as before. With no answer in the pack, the note is
+  empty for 273 of 292 (229 before); most of the rest are passages that mention the version or name asked about.
 
 ## Next step
 
-- On npc: ask the three questions again (cystic fibrosis, prompt injection, the quadratic formula) in new chats.
+- Checked on npc, 24 Dec 2026: four questions looked up unasked and answered right, none looked up for "thanks, that
+  worked". Not yet checked there: code names and versions.
 
 - Check in the app with a real facts pack (techniques pack on npc, or TACCO's facts once the knowledge store thread
   imports plugin facts as `plugin-<id>` packs): ask a question that needs one hop and read the tool answer.
