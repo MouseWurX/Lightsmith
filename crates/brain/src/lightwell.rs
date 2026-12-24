@@ -97,7 +97,7 @@ fn open(lib: &Path) -> Result<Connection, String> {
     Ok(c)
 }
 
-fn stamp(file: &Path) -> Option<String> {
+pub(crate) fn stamp(file: &Path) -> Option<String> {
     let m = std::fs::metadata(file).ok()?;
     let t = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     Some(format!("{}:{t}", m.len()))
@@ -305,6 +305,142 @@ pub(crate) fn word_set(text: &str) -> HashSet<String> {
 /// The words a text shares with the question's `word_set`.
 fn overlap(text: &str, q: &HashSet<String>) -> usize {
     word_set(text).intersection(q).count()
+}
+
+/// A question's words without its one and two digit numbers. "Slope of the line through (2,3) and (7,6)" is about slope
+/// and lines, and in a maths pack hundreds of worked examples hold a 2 or a 3. Longer numbers (404, 1738) name things.
+fn without_small_numbers(q: &HashSet<String>) -> HashSet<String> {
+    q.iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).cloned().collect()
+}
+
+/// The words for what a question writes in symbols: "2/3 + 1/4" is about adding fractions, "x^5" about powers, "3 + 2i"
+/// about complex numbers. Facts name the rule in words, so without these a question all in symbols finds nothing.
+fn symbol_words(question: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    let mut higher = false;
+    for t in question.split(|c: char| c.is_whitespace() || "()[]{},;?!=+*".contains(c)) {
+        let t = t.trim_matches(|c: char| ".:-\u{2212}".contains(c));
+        // One slash between two numbers; "12/23/2026" is a date.
+        if t.split_once('/').is_some_and(|(a, b)| digits(a) && digits(b)) {
+            out.push("fraction");
+        }
+        if t.contains('\u{221a}') || t.contains("sqrt") {
+            out.push("square root");
+        }
+        if t.ends_with('%') {
+            out.push("percent");
+        }
+        if t.strip_suffix('i').is_some_and(digits) {
+            out.push("complex number");
+        }
+        if ["ln", "log", "logs"].contains(&t) || t.starts_with("log_") {
+            out.push("logarithm");
+        }
+    }
+    // Two bars around something: |x - 3|. "a || b" and a single bar are not.
+    if question.split('|').count() == 3 && !question.contains("||") {
+        out.push("absolute value");
+    }
+    if question.split_whitespace().any(|w| ["<", ">", "<=", ">=", "\u{2264}", "\u{2265}"].contains(&w)) {
+        out.push("inequality");
+    }
+    if question.contains(")(") {
+        out.push("product");
+    }
+    // y' = ..., y'' + ... = 0 and dy/dx = ...: a differential equation; f'(x) a derivative. The letter stands alone, so
+    // "it's", "students'" and a quoted 'a' are not.
+    let c: Vec<char> = question.chars().collect();
+    let mark = |i: usize| c.get(i).is_some_and(|c| ['\'', '\u{2019}', '\u{2032}'].contains(c));
+    let primed: Vec<char> = (1..c.len())
+        .filter(|&i| {
+            let alone = i < 2 || !c[i - 2].is_alphanumeric() && !mark(i - 2);
+            mark(i) && c[i - 1].is_ascii_alphabetic() && alone && !c.get(i + 1).is_some_and(|c| c.is_alphanumeric())
+        })
+        .map(|i| c[i - 1])
+        .collect();
+    let differential = question.contains('=') && (primed.contains(&'y') || question.contains("dy/dx"));
+    if differential {
+        out.push("differential equation");
+    } else if !primed.is_empty() || question.contains("dy/dx") {
+        out.push("derivative");
+    }
+    let signs = [('\u{222b}', "integral"), ('\u{2218}', "composition"), ('\u{2229}', "intersection"), ('\u{222a}', "union")];
+    out.extend(signs.iter().filter(|(c, _)| question.contains(*c)).map(|(_, w)| *w));
+    if question.contains("det(") {
+        out.push("determinant");
+    }
+    let low = question.to_lowercase();
+    if low.contains("if ") && low.contains(" then ") {
+        out.push("implication");
+    }
+    // What stands after each "^": 2 alone is about squares, anything higher (or a letter) about powers.
+    // "A^T" is a transpose, and "1^3 + 2^3 + ... + 9^3" a sum of cubes: neither asks about the rules for powers.
+    let whole = |after: &str, exp: &str| after.strip_prefix(exp).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric()));
+    let mut transposed = false;
+    let series = question.contains("... +") || question.contains("\u{2026} +");
+    let every = |exp: &str| question.split('^').skip(1).all(|after| whole(after, exp));
+    let summed = if series && every("3") { Some("sum cubes") } else if series && every("2") { Some("sum squares") } else { None };
+    for after in question.split('^').skip(1) {
+        if whole(after, "T") || whole(after, "{T}") {
+            transposed = true;
+            continue;
+        }
+        let two = after.strip_prefix("{2}").or_else(|| after.strip_prefix('2')).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()));
+        higher |= !two;
+    }
+    if transposed {
+        out.push("transpose");
+    }
+    if let Some(words) = summed.filter(|_| question.contains('^')) {
+        out.push(words);
+    } else if question.contains('^') && (higher || !transposed) {
+        out.push(if higher { "power exponent" } else { "square" });
+        if question.contains("^-") || question.contains("^{-") {
+            out.push("negative");
+        }
+    } else if !differential && !out.contains(&"complex number") {
+        // "5/8 minus 1/6": a word or a sign standing alone before a number. In a formula with powers or i, "-" is part of the formula.
+        let t: Vec<&str> = question.split_whitespace().collect();
+        for w in t.windows(2).filter(|w| w[1].contains(|c: char| c.is_ascii_digit())) {
+            match w[0].to_lowercase().as_str() {
+                "plus" | "+" => out.push("adding"),
+                "minus" | "-" | "\u{2212}" => out.push("subtracting"),
+                "times" | "*" | "\u{d7}" => out.push("multiplying"),
+                "\u{f7}" => out.push("dividing"),
+                _ => {}
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out.join(" ")
+}
+
+/// The "-ing" form of each word a question may use as a verb: facts are named for what is done ("Dividing fractions"),
+/// questions ask to do it ("Divide 4/5 by 2/3"). A form that is no word finds nothing and does no harm.
+fn doing_words(question: &str) -> Vec<(String, String)> {
+    crate::knowledge::words(question)
+        .into_iter()
+        .filter_map(|w| ing_form(&w).map(|ing| (w, ing)))
+        .collect()
+}
+
+/// The "-ing" form of a word that could be a doing word, so that "stored" also looks for "Storing": "stopped" for
+/// Stopping (the doubled consonant is already there), "divide" for Dividing. None for a word that is one already, or
+/// a plural. A form that is no word finds nothing and does no harm.
+pub fn ing_form(w: &str) -> Option<String> {
+    if w.len() < 3 || !w.chars().all(|c| c.is_ascii_lowercase()) || w.ends_with("ing") || w.ends_with('s') {
+        return None;
+    }
+    let stem = if w.ends_with("ed") && w.len() > 4 {
+        &w[..w.len() - 2]
+    } else if w.ends_with('e') && !w.ends_with("ee") {
+        &w[..w.len() - 1]
+    } else {
+        w
+    };
+    Some(format!("{stem}ing"))
 }
 
 /// How well a fact matches the question: its property and value words that the question also uses (the name that
@@ -533,15 +669,44 @@ fn fact_packs(c: &Connection) -> HashSet<String> {
 /// A fact must share two of the question's words with it when the question has three or more, so that "best ship for
 /// cargo" doesn't fetch the protein bestrophin once a big pack is installed. Facts sharing more of the question's words
 /// come first ("protein in whole milk" is after "Milk, whole: nutrition: protein", not "Milk Proteins"), and one thing's
-/// third fact waits until every other thing has had its two.
-fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>) -> Result<Vec<Row>, String> {
+/// third fact waits until every other thing has had its two. Small numbers only settle ties, and a fact that shares
+/// nothing else with a question in words is dropped.
+fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, doing: &[(String, String)]) -> Result<Vec<Row>, String> {
     let packs = fact_packs(c);
     let mine: Vec<&Hit> = hits.iter().filter(|h| packs.contains(&h.pack)).collect();
     let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
-    let mut got: Vec<(usize, &Hit)> = mine.into_iter().map(|h| (overlap(&format!("{} {}", h.fact.topic, h.fact.text), q), h)).filter(|(m, _)| q.len() < 3 || *m >= 2).collect();
+    let said = without_small_numbers(q);
+    // "Dividing" in a fact counts as the question's "divide".
+    let as_asked = |text: &str| {
+        let mut w = word_set(text);
+        w.extend(doing.iter().filter(|(_, ing)| w.contains(ing)).map(|(plain, _)| crate::knowledge::singular(plain)).collect::<Vec<_>>());
+        w
+    };
+    let have: Vec<HashSet<String>> = mine.iter().map(|h| as_asked(&format!("{} {}", h.fact.topic, h.fact.text))).collect();
+    // A word few of the hits hold ("contrapositive") says more about the question than one most of them hold ("if").
+    let weight: HashMap<&String, f32> = said
+        .iter()
+        .map(|w| (w, (1.0 + have.len() as f32 / (1.0 + have.iter().filter(|t| t.contains(w)).count() as f32)).ln()))
+        .collect();
+    let mut got: Vec<((bool, f32, usize), &Hit)> = mine
+        .into_iter()
+        .zip(&have)
+        .filter_map(|(h, text)| {
+            let m = text.intersection(&said).count();
+            let small = text.intersection(q).count() - m;
+            let title = as_asked(&h.fact.title);
+            // The question names the whole thing, its symbols aside ("Contrapositive of P\u{2192}Q", "Vertex (h, k)"): that comes first.
+            let mut long = title.iter().filter(|w| w.len() > 2 && w.chars().all(char::is_alphabetic)).peekable();
+            let named = long.peek().is_some() && long.all(|w| said.contains(w) || doing.iter().any(|(_, ing)| ing == w));
+            let fits = if said.len() < 3 { m > 0 || small == 0 || said.is_empty() } else { m >= 2 || named };
+            // A word of the thing's name counts half as much again.
+            let score: f32 = text.intersection(&said).map(|w| weight[w] * if title.contains(w) { 1.5 } else { 1.0 }).sum();
+            fits.then_some(((named, score, small), h))
+        })
+        .collect();
     // "TP53 gene" before "Tp53 gene (mouse)" when the question says nothing of mice.
     let other_kind = |h: &Hit| h.fact.title.rsplit_once(" (").and_then(|(_, k)| k.strip_suffix(')')).is_some_and(|k| overlap(k, q) == 0);
-    got.sort_by_key(|(m, h)| (std::cmp::Reverse(*m), other_kind(h)));
+    got.sort_by(|(a, x), (b, y)| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(other_kind(x).cmp(&other_kind(y))).then(b.2.cmp(&a.2)));
     let (mut out, mut later) = (Vec::new(), Vec::new());
     let mut per: HashMap<&str, usize> = HashMap::new();
     for (_, h) in got {
@@ -647,7 +812,8 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     // The longest name is what the question means: "cystic fibrosis" isn't asking about Fibrosis.
     let searched_names = found.iter().map(|h| word_set(&h.fact.title)).filter(|w| w.is_subset(&q));
     let longer: Vec<HashSet<String>> = name_words.values().cloned().chain(searched_names).filter(|w| w.len() >= 2).collect();
-    name_words.retain(|_, own| !longer.iter().any(|w| own.len() < w.len() && own.is_subset(w)));
+    let inside = |own: &HashSet<String>| longer.iter().any(|w| own.len() < w.len() && own.is_subset(w));
+    name_words.retain(|_, own| !inside(own));
     named.retain(|r| name_words.contains_key(&r.thing_key));
     // What the question asks beyond a thing's name: "what is X" asks nothing more. For values, a longer name that
     // holds this one counts as the name too, so "myocardial infarction" doesn't match every value with "myocardial".
@@ -676,8 +842,8 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
         }
     }
     let mut searched: Vec<(Row, f32)> = Vec::new();
-    for (i, mut r) in rows_of_hits(c, found, &q)?.into_iter().enumerate() {
-        if on(&r.pack) && seen.insert(r.id) {
+    for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &doing_words(question))?.into_iter().enumerate() {
+        if on(&r.pack) && !inside(&word_set(&r.thing)) && seen.insert(r.id) {
             r.via = "found".into();
             searched.push((r, 9.0 - i as f32 * 0.01));
         }
@@ -697,7 +863,7 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     exact.append(&mut own);
     // Links start from everything the question reached directly.
     let seeds: Vec<Row> = exact.iter().chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
-    let mut linked = follow(c, on, &q, &seeds, &mut seen, hops)?;
+    let mut linked = follow(c, on, &without_small_numbers(&q), &seeds, &mut seen, hops)?;
     let by_score = |a: &(Row, f32), b: &(Row, f32)| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id));
     if let Some(fit) = fit {
         let about = |r: &Row| fit.fits(&r.thing, &r.line());
@@ -774,14 +940,35 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     if !lib.is_dir() {
         return crate::library_embed::search(lib, cfg, query, n);
     }
+    // First, so that a pack just put in the library has its index before it is searched.
+    let db = sync(lib);
     // Enough search hits that facts packs and passages both get their share.
-    serve(lib, cfg, query, crate::library_embed::search(lib, cfg, query, n + 4 * MAX_FACTS), n)
+    let words = crate::library_embed::search(lib, cfg, &with_symbols(query), n + 4 * MAX_FACTS);
+    serve(lib, cfg, query, db, words, n)
 }
 
-fn serve(lib: &Path, cfg: &Value, query: &str, words: Vec<Hit>, n: usize) -> Vec<Hit> {
-    let mut packs = HashSet::new();
-    let facts = match sync(lib) {
-        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))).inspect(|_| packs = fact_packs(&c)),
+/// A question with its symbols also in words.
+fn with_symbols(query: &str) -> String {
+    format!("{query} {}", symbol_words(query)).trim_end().to_string()
+}
+
+fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, words: Vec<Hit>, n: usize) -> Vec<Hit> {
+    let packs = db.as_ref().map(fact_packs).unwrap_or_default();
+    // Facts are also searched for without the small numbers and by what is done: "11/12 minus 3/8" otherwise finds only
+    // worked examples that hold an 11, a 12, a 3 or an 8.
+    let doing: Vec<String> = doing_words(query).into_iter().map(|(_, ing)| ing).collect();
+    let about = with_symbols(query);
+    let plain: Vec<String> = crate::knowledge::words(&about).into_iter().filter(|w| w.len() > 2 || !w.chars().all(|c| c.is_ascii_digit())).chain(doing).collect();
+    let mut found = words.clone();
+    // The made-up word forms are matched on but kept out of the fit check: "cocoaing" is in no fact and would count
+    // against every one of them.
+    for h in crate::library::search_about(lib, cfg, &plain.join(" "), &about, 4 * MAX_FACTS) {
+        if packs.contains(&h.pack) && !found.iter().any(|f| f.pack == h.pack && f.fact.id == h.fact.id) {
+            found.push(h);
+        }
+    }
+    let facts = match db {
+        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &found, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
         Err(e) => Err(e),
     };
     // A fact read from a benchmark pack says so, like that pack's own passages.
@@ -849,8 +1036,9 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
     let mut seen = HashSet::new();
     let (mut facts, mut passages) = (Vec::new(), Vec::new());
     for q in questions_in(text) {
-        let words = crate::library::search(lib, cfg, &q, GIVEN_PASSAGES + 4 * MAX_FACTS);
-        for mut h in serve(lib, cfg, &q, words, GIVEN_PASSAGES) {
+        let db = sync(lib);
+        let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_PASSAGES + 4 * MAX_FACTS);
+        for mut h in serve(lib, cfg, &q, db, words, GIVEN_PASSAGES) {
             if !seen.insert((h.pack.clone(), h.fact.id.clone())) {
                 continue;
             }
@@ -869,7 +1057,7 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
     // formula brings two whole programs with it.
     if facts.len() >= NAMED_LINES {
         let said = word_set(text);
-        passages.retain(|h| said.contains(&crate::knowledge::singular(&h.pack)));
+        passages.retain(|h| !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
     }
     passages.truncate(GIVEN_PASSAGES);
     facts.append(&mut passages);
@@ -1047,6 +1235,8 @@ mod tests {
         assert_eq!(things("TP53 gene", &found), ["TP53 gene", "TP53-target gene 5", "Tp53 gene (mouse)", "Tp53 gene (rat)"]);
         assert_eq!(things("what does the TP53 gene do in the rat", &found)[0], "Tp53 gene (rat)");
         assert_eq!(things("prompt injection", &[]), ["prompt injection"], "not Injections");
+        let needles = [hit("a-facts", "Injections", "Injections: definition = putting substances into the body with a needle")];
+        assert_eq!(things("prompt injection", &needles), ["prompt injection"], "not when the search finds it either");
         assert_eq!(things("what are injections", &[]), ["Injections"]);
     }
 
@@ -1076,6 +1266,60 @@ mod tests {
         assert_eq!(overview(&lib, &serde_json::json!({ "knowledgePacks": { "firms": false } }), &c)["links"], 0);
         assert_eq!(overview(&lib, &serde_json::json!({}), &c), v);
         let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn small_numbers_in_a_question_do_not_choose_its_facts() {
+        let v = vec![
+            e("Factors of 24", "list", "1, 2, 3, 4, 6, 8, 12, 24", "", "s"),
+            e("Divisible by 6", "test", "divisible by both 2 and 3, as 7 is not", "", "s"),
+            e("Slope between two points", "formula", "rise over run of the line", "", "s"),
+            e("HTTP 404", "meaning", "the page is not found", "", "s"),
+        ];
+        let found: Vec<Hit> = v.iter().map(|x| hit("m-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("m-facts", v)]);
+        let things = |q: &str| facts_for(&c, &all, q, &found, 0, MAX_FACTS).unwrap().into_iter().map(|(r, _)| r.thing).collect::<Vec<_>>();
+        assert_eq!(things("slope of the line through (2,3) and (7,6)"), ["Slope between two points"]);
+        // A short question keeps what search found by meaning, behind the fact that shares its word; the list of factors,
+        // which shares only the numbers, goes.
+        let got = things("is 24 divisible by 3");
+        assert_eq!(got[0], "Divisible by 6");
+        assert!(!got.contains(&"Factors of 24".to_string()), "{got:?}");
+        assert_eq!(things("why does my server page say 404"), ["HTTP 404"]);
+    }
+
+    #[test]
+    fn a_question_in_symbols_is_looked_up_in_words() {
+        assert_eq!(symbol_words("How do you add 2/3 and 1/4?"), "fraction");
+        assert_eq!(symbol_words("divide (3 + 2i) by (4 - 5i)"), "complex number");
+        assert_eq!(symbol_words("simplify x^5 times x^3, then 20% of \u{221a}9"), "percent power exponent square root");
+        assert_eq!(symbol_words("the vertex of y = 3x^2 - 6x + 1"), "square");
+        assert_eq!(symbol_words("2^{20} or 2^20"), "power exponent");
+        assert_eq!(symbol_words("solve y'' - 4y' = 0"), "differential equation");
+        assert_eq!(symbol_words("solve dy/dx = y"), "differential equation");
+        assert_eq!(symbol_words("where is f'(x) = 0"), "derivative");
+        assert_eq!(symbol_words("it's in the students' book, letter 'a' = first"), "");
+        assert_eq!(symbol_words("is f(A \u{2229} B) equal to (g\u{2218}f)(A \u{222a} B)?"), "composition intersection product union");
+        assert_eq!(symbol_words("det(AB) and (AB)^T"), "determinant transpose");
+        assert_eq!(symbol_words("1^3 + 2^3 + ... + 9^3"), "sum cubes");
+        assert_eq!(symbol_words("1^2 + 2^2 + ... + 9^2"), "sum squares");
+        assert_eq!(symbol_words("2^Table"), "power exponent");
+        assert_eq!(symbol_words("10^{-4}"), "negative power exponent");
+        assert_eq!(symbol_words("solve |x + 4| = 9"), "absolute value adding");
+        assert_eq!(symbol_words("where is |x| > 6"), "absolute value inequality");
+        assert_eq!(symbol_words("(3a)(4b)"), "product");
+        assert_eq!(symbol_words("negate: if it is a cat then it purrs"), "implication");
+        let doing: Vec<String> = doing_words("Divide 8 by 2, then add and simplify the roots").into_iter().map(|(_, d)| d).collect();
+        assert!(["dividing", "adding", "simplifying"].iter().all(|w| doing.iter().any(|d| d == w)), "{doing:?}");
+        assert_eq!(symbol_words("a || b, or a | b"), "");
+        assert_eq!(symbol_words("What is 3/4 minus 1/3?"), "fraction subtracting");
+        assert_eq!(symbol_words("split ln(ab)"), "logarithm");
+        assert_eq!(symbol_words("minus the noise, how many times did it rain?"), "");
+        assert_eq!(symbol_words("what happened on 12/23/2026 in src/main.rs with wifi and/or i?"), "");
+        let v = vec![e("Different denominators", "method for adding fractions", "use the common denominator", "", "s"), e("Adding a pack", "how", "add the folder", "", "s")];
+        let found: Vec<Hit> = v.iter().map(|x| hit("m-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("m-facts", v)]);
+        assert_eq!(facts_for(&c, &all, "5/8 + 1/6", &found, 0, MAX_FACTS).unwrap()[0].0.thing, "Different denominators");
     }
 
     #[test]
