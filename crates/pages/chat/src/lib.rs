@@ -13,9 +13,10 @@
 //! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it. Incognito chats and "Sum up
-//! and carry on" are in `extras`, with the calls they use.
+//! and carry on" are in `extras`, and deleting chats from the list in `remove`, with the calls they use.
 pub mod extras;
 pub mod model;
+pub mod remove;
 mod view;
 pub mod voice;
 
@@ -78,6 +79,7 @@ pub struct ChatPage {
     /// A chat was opened (at start: the most recent one, once the list is in).
     opened: bool,
     pub extras: extras::Extras,
+    pub remove: remove::Remove,
 }
 
 impl Default for ChatPage { fn default() -> Self { Self::new() } }
@@ -89,7 +91,7 @@ impl ChatPage {
             solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
-            extras: Default::default(),
+            extras: Default::default(), remove: Default::default(),
         }
     }
 
@@ -99,7 +101,7 @@ impl ChatPage {
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
 
     /// Puts the chat list away; the next time it opens it shows every chat again.
-    pub fn close_list(&mut self) { self.list_open = false; self.search.clear(); }
+    pub fn close_list(&mut self) { self.list_open = false; self.search.clear(); self.remove = Default::default(); }
 
     fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
 
@@ -488,6 +490,8 @@ impl Page for ChatPage {
             // Another chat asked this head: its chat has two new messages.
             "head-talk" => { self.load_chats(cx); if ev["sessionId"].as_str() == Some(self.conv.session()) && !self.conv.busy() { self.load_history(cx); } }
             "status" => self.status_from(ev),
+            // Deleted here or in another window.
+            "chats-deleted" => { let ids = remove::ids_in(ev, "ids"); self.chats_gone(&ids, cx); }
             _ => {}
         }
         // "Read replies aloud": the answer this chat's turn settled on.
@@ -502,6 +506,7 @@ impl Page for ChatPage {
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
         let Some(r) = self.extras_reply(r, cx) else { return };
+        let Some(r) = self.remove_reply(r, cx) else { return };
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),

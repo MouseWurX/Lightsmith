@@ -1183,6 +1183,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/chat/msg-delete", handle: chat_writes::msg_delete },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/redo", handle: chat_writes::redo },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/clear", handle: chat_writes::clear },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/delete", handle: chat_writes::delete_chats },
     Route { group: "chat-writes", method: "POST", path: "/api/pins", handle: chat_writes::pins },
     Route { group: "chat-writes", method: "POST", path: "/api/pin", handle: chat_writes::topics_post },
     Route { group: "chat-writes", method: "POST", path: "/api/topics/rename", handle: chat_writes::topics_post },

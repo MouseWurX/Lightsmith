@@ -31,42 +31,43 @@ impl Window {
         let _ = self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); });
     }
 
-    /// One frame with these events, and what it drew.
-    pub fn press(&mut self, events: Vec<egui::Event>) -> egui::FullOutput {
+    /// A frame with these pointer events, and where each piece of text was drawn.
+    fn pointed(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
         let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Default::default(), egui::vec2(1000.0, 760.0))), events, ..Default::default() };
         let (page, cx) = (&mut self.page, &mut self.cx);
-        self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); })
-    }
-
-    /// Every piece of text on the page and where it is, in drawing order.
-    fn texts(&mut self) -> Vec<(String, egui::Pos2)> {
-        fn walk(s: &egui::Shape, out: &mut Vec<(String, egui::Pos2)>) {
+        let out = self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); });
+        fn walk(s: &egui::Shape, to: &mut Vec<(String, egui::Rect)>) {
             match s {
-                egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect().center())),
-                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                egui::Shape::Text(t) => to.push((t.galley.text().to_string(), t.visual_bounding_rect())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, to)),
                 _ => {}
             }
         }
-        self.press(vec![]);
-        let mut out = vec![];
-        for s in &self.press(vec![]).shapes { walk(&s.shape, &mut out); }
-        out
+        let mut found = vec![];
+        out.shapes.iter().for_each(|s| walk(&s.shape, &mut found));
+        found
     }
 
-    pub fn words(&mut self) -> String { self.texts().into_iter().map(|t| t.0).collect::<Vec<_>>().join("\n") }
+    /// Where the topmost text that is exactly `text` is drawn, with the pointer left where it is.
+    pub fn find(&mut self, text: &str) -> Option<egui::Rect> { { self.frame(); self.pointed(vec![]).into_iter().rev().find(|(t, _)| t == text).map(|(_, r)| r) } }
 
-    /// Clicks the topmost piece of text that says `words`.
-    pub fn click(&mut self, words: &str) {
-        let at = self.texts().into_iter().rev().find(|t| t.0 == words).unwrap_or_else(|| panic!("no {words} on the page")).1;
+    pub fn hover(&mut self, at: egui::Pos2) { for _ in 0..2 { self.pointed(vec![egui::Event::PointerMoved(at)]); } }
+
+    /// A real click on that text.
+    pub fn click(&mut self, text: &str) {
+        let at = self.find(text).unwrap_or_else(|| panic!("{text} is not on the page")).center();
         self.click_at(at);
     }
 
-    pub fn click_at(&mut self, pos: egui::Pos2) {
-        let b = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-        self.press(vec![egui::Event::PointerMoved(pos)]);
-        self.press(vec![b(true)]);
-        self.press(vec![b(false)]);
-        self.press(vec![]);
+    /// Every piece of text on the page.
+    pub fn words(&mut self) -> String { self.pointed(vec![]).into_iter().map(|t| t.0).collect::<Vec<_>>().join("\n") }
+
+    pub fn press(&mut self, events: Vec<egui::Event>) { self.pointed(events); }
+
+    pub fn click_at(&mut self, at: egui::Pos2) {
+        self.hover(at);
+        for pressed in [true, false] { self.pointed(vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]); }
+        self.frame();
     }
 
     pub fn until(&mut self, what: &str, ok: impl Fn(&ChatPage) -> bool) {
