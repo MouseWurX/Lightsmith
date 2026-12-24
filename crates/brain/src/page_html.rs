@@ -108,7 +108,7 @@ pub fn tokens(html: &str) -> Vec<Token> {
 }
 
 /// Where `needle` (lower case, ASCII) starts in `hay`, whatever its case.
-fn find_ci(hay: &str, needle: &str) -> Option<usize> {
+pub(crate) fn find_ci(hay: &str, needle: &str) -> Option<usize> {
     hay.as_bytes().windows(needle.len()).position(|w| w.eq_ignore_ascii_case(needle.as_bytes()))
 }
 

@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 408, "no setting is dropped by mistake (Check in now, People, Passcode reset, Files between devices, gameSwitch, the three company status icon switches became one Chat heads row, labCouncil, the six account and bot panels, the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
+    assert_eq!(w.keys.len(), 410, "no setting is dropped by mistake (Remember what it looks up and Looked-up pages added Dec 23; Check in now, People, Passcode reset, Files between devices, gameSwitch, the three company status icon switches became one Chat heads row, labCouncil, the six account and bot panels, the word list download added Dec 22; the three Instant file search rows, cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library, Search by meaning and labChat added Dec 7; seven Bob flavour settings moved to internal Dec 8; Pair a computer, Mesh status and Review on another computer added Dec 22)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -153,7 +153,7 @@ fn about_55_switches_show_on_a_fresh_profile_and_every_other_setting_is_still_re
         w.screen.section = id.into();
         shown += w.screen.visible().iter().filter(|r| r["type"] == "switch" && !r["advanced"].as_bool().unwrap_or(false)).count();
     }
-    assert!((50..=58).contains(&shown), "{} switches show", shown);
+    assert!((50..=59).contains(&shown), "{} switches show", shown);
     // Every setting is found by search under its new or old name.
     for r in w.screen.catalog.clone().iter().filter(|r| r["type"] != "merge") {
         w.screen.query = r["label"].as_str().unwrap().to_string();

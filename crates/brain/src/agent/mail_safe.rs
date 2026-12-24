@@ -213,6 +213,93 @@ fn hidden_style(style: &str, bg: Option<&str>, a: &str) -> bool {
     false
 }
 
+/// Does a tag hide what is in it, by its own attributes?
+fn hides(a: &str, style: &str, bg: Option<&str>) -> bool {
+    let bare = jsre::replace(r#""[^"]*"|'[^']*'"#, "g", a, "");
+    attr(a, "hidden").is_some()
+        || jsre::test(r"\bhidden\b(?!\s*=)", "i", &bare)
+        || (jsre::test(r#"aria-hidden\s*=\s*["']?true"#, "i", a) && jsre::test(r"display|font-size|opacity", "i", style))
+        || hidden_style(style, bg, a)
+}
+
+/// The classes ("x") and ids ("#x") a web page's own <style> hides outright. A rule for some screens (@media) or some
+/// state (".open .x") may be about text that is shown, so only a plain ".x" or "#x" counts.
+fn hidden_on_page(html: &str) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for block in jsre::all(r"<style\b[^>]*>[\s\S]*?</style>", "gi", html) {
+        let block = block[0].as_ref().map(|x| x.1.clone()).unwrap_or_default();
+        let block = jsre::replace(r"<style\b[^>]*>|</style>|/\*[\s\S]*?\*/", "gi", &block, "");
+        let block = jsre::replace(r"@[\w-]+[^{};]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "g", &block, "");
+        for rule in jsre::all(r"([^{}]+)\{([^}]*)\}", "g", &block) {
+            if hidden_style(rule[2].as_ref().map(|x| x.1.as_str()).unwrap_or(""), None, "") {
+                let names = rule[1].as_ref().map(|x| x.1.as_str()).unwrap_or("");
+                out.extend(names.split(',').filter_map(|n| jsre::first(r"^[a-z]*(?:\.([\w-]+)|(#[\w-]+))$", "i", n.trim())).filter_map(|m| m[1].as_ref().or(m[2].as_ref()).map(|x| x.1.to_lowercase())));
+            }
+        }
+    }
+    out
+}
+
+/// A web page's HTML without what a reader isn't shown. Formulas stay: a page hides the form a machine can read and
+/// shows a picture of it.
+pub fn shown_html(html: &str) -> String {
+    let hidden = hidden_on_page(html);
+    let token = r#"<!--[\s\S]*?(?:-->|$)|<(script|style)\b[\s\S]*?</\1\s*>|</?([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|<"#;
+    let mut out = String::with_capacity(html.len());
+    let mut stack: Vec<El> = Vec::new();
+    // How many elements up the stack hide what is in them, and whether a formula is open.
+    let (mut off, mut math) = (0usize, false);
+    for m in jsre::all(token, "g", html) {
+        let Some((_, all)) = &m[0] else { continue };
+        let tag = m[2].as_ref().map(|x| x.1.to_lowercase()).unwrap_or_default();
+        if all.starts_with("<!--") {
+            continue;
+        }
+        if tag == "math" {
+            math = !all.starts_with("</");
+            out.push_str(all);
+            continue;
+        }
+        if math || tag.is_empty() {
+            if math || off == 0 {
+                out.push_str(all);
+            }
+            continue;
+        }
+        if all.starts_with("</") {
+            let shown = off == 0;
+            if let Some(i) = stack.iter().rposition(|e| e.tag == tag) {
+                off -= stack.drain(i..).filter(|e| e.hide).count();
+            }
+            if shown {
+                out.push_str(all);
+            }
+            continue;
+        }
+        let a = m[3].as_ref().map(|x| x.1.clone()).unwrap_or_default();
+        if !VOID.contains(&tag.as_str()) && !a.ends_with('/') {
+            let style = attr(&a, "style").unwrap_or_default();
+            let bg_now = stack.iter().rev().find_map(|e| e.bg.clone());
+            let own = |c: &str| hidden.contains(&c.to_lowercase());
+            let hide = ["template", "noscript", "dialog"].contains(&tag.as_str())
+                || hides(&a, &style, bg_now.as_deref())
+                || attr(&a, "class").unwrap_or_default().split_whitespace().any(own)
+                || attr(&a, "id").is_some_and(|i| own(&format!("#{i}")));
+            // A paragraph or list item is closed by the next one, whether or not the page says so.
+            if ["p", "li", "td", "tr"].contains(&tag.as_str()) && stack.last().is_some_and(|e| e.tag == tag) {
+                off -= usize::from(stack.pop().is_some_and(|e| e.hide));
+            }
+            let bg = css(&style, "background-color").or_else(|| css(&style, "background")).or_else(|| attr(&a, "bgcolor")).and_then(|b| b.trim().split_whitespace().next().map(str::to_string)).filter(|b| !b.is_empty());
+            stack.push(El { tag, hide, bg, link: None });
+            off += usize::from(hide);
+        }
+        if off == 0 {
+            out.push_str(all);
+        }
+    }
+    out
+}
+
 /// Classes a <style> block hides (".x{display:none}"), so <div class="x"> counts as hidden.
 fn hidden_classes(html: &str) -> HashSet<String> {
     let mut out = HashSet::new();
@@ -371,12 +458,7 @@ pub fn read_html(html: &str) -> Read {
         let style = attr(&a, "style").unwrap_or_default();
         let cls: Vec<String> = attr(&a, "class").unwrap_or_default().to_lowercase().split_whitespace().map(str::to_string).collect();
         let bg_now = stack.iter().rev().find_map(|e| e.bg.clone());
-        let bare = jsre::replace(r#""[^"]*"|'[^']*'"#, "g", &a, "");
-        let hide = attr(&a, "hidden").is_some()
-            || jsre::test(r"\bhidden\b(?!\s*=)", "i", &bare)
-            || (jsre::test(r#"aria-hidden\s*=\s*["']?true"#, "i", &a) && jsre::test(r"display|font-size|opacity", "i", &style))
-            || hidden_style(&style, bg_now.as_deref(), &a)
-            || cls.iter().any(|c| classes.contains(c));
+        let hide = hides(&a, &style, bg_now.as_deref()) || cls.iter().any(|c| classes.contains(c));
         if hide && !hidden_now {
             removed.hidden += 1;
         }

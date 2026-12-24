@@ -1189,7 +1189,7 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
         "type": "function",
         "function": {
             "name": "lookup",
-            "description": format!("Look up {}. Use it before answering about those subjects{}. Say which game patch a fact is for. If it finds nothing, say you don't know.", parts.join(", and "), if all { " or about past decisions" } else { "" }),
+            "description": format!("Look up {}. Use it before answering about those subjects{}. Say which game patch a fact is for. If it finds nothing, {}.", parts.join(", and "), if all { " or about past decisions" } else { "" }, if super::run_tools::web_on(&env.cfg) { "look it up with web_search" } else { "say you don't know" }),
             "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } }, "required": ["query"] }
         }
     })))

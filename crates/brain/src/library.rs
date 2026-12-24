@@ -5,12 +5,16 @@
 // Where it lives: <home>/knowledge/<pack id>/, beside plugins and outside the app's own folder, so app updates never
 // touch it. Each pack folder holds
 //
-//   pack.json   {"id", "name", "kind": "reference" | "benchmark" | "yours", "licence", "source", "facts", "built"}
+//   pack.json   {"id", "name", "kind": "reference" | "benchmark" | "yours" | "looked-up", "licence", "source", "facts", "built"}
 //   index/      a tantivy index of the pack's pieces (title counted twice, topic, text; BM25)
 //
 // A piece is the same JSON line as a plugin fact (knowledge.rs parse_piece): id, title and text required; topic, patch,
-// source and licence kept, and the text never cut. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
-// half-built pack is never searched and a rebuild never loses the old one until the new one is whole.
+// source, licence, date, status and checkAgain kept, and the text never cut. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
+// half-built pack is never searched and a rebuild never loses the old one until the new one is whole. Single pieces go in
+// and out of a pack in place (`change`), and `library_embed::follow` does the same for its meaning index.
+//
+// Pages the assistant looked up are a pack of their own (looked_up.rs). `search` leaves that pack out: only the chat's
+// lookup reads it, after every other pack, so no benchmark run ever sees it.
 //
 // The switch: everything here is searched only while "knowledgeLookup" is on (on unless settings.json says false) (one setting, Look up
 // knowledge, in Settings > Tools). Each installed pack is on unless settings.json "knowledgePacks" says {"<id>": false},
@@ -31,9 +35,11 @@ use tantivy::schema::{Field, Schema, Value as _, STORED, STRING, TEXT};
 use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument};
 
 /// The kinds a pack can be.
-pub const KINDS: &[&str] = &["reference", "benchmark", "yours"];
+pub const KINDS: &[&str] = &["reference", "benchmark", "yours", crate::looked_up::KIND];
 /// Memory the index writer may use while building (bytes).
 const WRITER_BYTES: usize = 128 * 1024 * 1024;
+/// And while it changes a few pieces: the least tantivy takes.
+const CHANGE_BYTES: usize = 15_000_000;
 
 /// The library folder: <home>/knowledge.
 pub fn dir(home: &crate::home::Home) -> PathBuf {
@@ -112,7 +118,11 @@ struct Fields {
     patch: Field,
     source: Field,
     licence: Field,
+    /// When the piece was read, how sure it is and when to check it again. An index made before these has none.
+    dated: Option<[Field; 3]>,
 }
+
+const DATED: [&str; 3] = ["date", "status", "checkAgain"];
 
 fn schema() -> (Schema, Fields) {
     let mut b = Schema::builder();
@@ -124,13 +134,33 @@ fn schema() -> (Schema, Fields) {
         patch: b.add_text_field("patch", STORED),
         source: b.add_text_field("source", STORED),
         licence: b.add_text_field("licence", STORED),
+        dated: Some(DATED.map(|n| b.add_text_field(n, STORED))),
     };
     (b.build(), f)
 }
 
 fn fields_of(s: &Schema) -> Option<Fields> {
     let g = |n: &str| s.get_field(n).ok();
-    Some(Fields { id: g("id")?, topic: g("topic")?, title: g("title")?, text: g("text")?, patch: g("patch")?, source: g("source")?, licence: g("licence")? })
+    Some(Fields { id: g("id")?, topic: g("topic")?, title: g("title")?, text: g("text")?, patch: g("patch")?, source: g("source")?, licence: g("licence")?, dated: DATED.iter().map(|n| g(n)).collect::<Option<Vec<_>>>().and_then(|v| v.try_into().ok()) })
+}
+
+/// A piece as the index stores it.
+fn doc_of(f: &Fields, x: &Fact) -> TantivyDocument {
+    let mut d = TantivyDocument::default();
+    for (field, text) in [(f.id, &x.id), (f.topic, &x.topic), (f.title, &x.title), (f.text, &x.text), (f.patch, &x.patch), (f.source, &x.source), (f.licence, &x.licence)] {
+        d.add_text(field, text);
+    }
+    for (field, text) in f.dated.iter().flatten().zip([&x.date, &x.status, &x.check_again]).filter(|(_, t)| !t.is_empty()) {
+        d.add_text(*field, text);
+    }
+    d
+}
+
+/// And back.
+fn piece_of(f: &Fields, pack: &str, d: &TantivyDocument) -> Fact {
+    let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let [date, status, check_again] = f.dated.map_or_else(Default::default, |x| x.map(g));
+    Fact { plugin: pack.into(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), date, licence: g(f.licence), status, check_again }
 }
 
 /// What a build did.
@@ -188,15 +218,7 @@ pub fn build_keeping(lib: &Path, meta: &Pack, today: &str, keep: bool, fill: &mu
         if failed.is_some() {
             return;
         }
-        let mut d = TantivyDocument::default();
-        d.add_text(f.id, &x.id);
-        d.add_text(f.topic, &x.topic);
-        d.add_text(f.title, &x.title);
-        d.add_text(f.text, &x.text);
-        d.add_text(f.patch, &x.patch);
-        d.add_text(f.source, &x.source);
-        d.add_text(f.licence, &x.licence);
-        match w.add_document(d) {
+        match w.add_document(doc_of(&f, &x)) {
             Ok(_) => done.facts += 1,
             Err(e) => failed = Some(e.to_string()),
         }
@@ -245,8 +267,48 @@ pub fn build_keeping(lib: &Path, meta: &Pack, today: &str, keep: bool, fill: &mu
     Ok(done)
 }
 
+/// Takes the pieces with the ids in `remove` out of pack `meta.id` and puts `add` in (a piece with an id the pack has
+/// takes its place), without building the pack again. The pack is made when it isn't there. Its meaning index is the
+/// caller's to bring along (`library_embed::follow`). An index made before the date fields drops those of a new piece.
+pub fn change(lib: &Path, meta: &Pack, remove: &[String], add: &[Fact], today: &str) -> Result<(), String> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = lib.join(&meta.id);
+    if !valid_id(&meta.id) || !dir.join("pack.json").is_file() {
+        return if add.is_empty() {
+            Ok(())
+        } else {
+            build_keeping(lib, meta, today, true, &mut |put| {
+                add.iter().cloned().for_each(put);
+                Ok(())
+            })
+            .map(|_| ())
+        };
+    }
+    let index = Index::open_in_dir(dir.join("index")).map_err(|e| e.to_string())?;
+    let f = fields_of(&index.schema()).ok_or("the pack's index is from another version")?;
+    let mut w: IndexWriter = index.writer_with_num_threads(1, CHANGE_BYTES).map_err(|e| e.to_string())?;
+    for id in remove.iter().chain(add.iter().map(|x| &x.id)) {
+        w.delete_term(tantivy::Term::from_field_text(f.id, id));
+    }
+    for x in add {
+        w.add_document(doc_of(&f, x)).map_err(|e| e.to_string())?;
+    }
+    w.commit().map_err(|e| e.to_string())?;
+    w.wait_merging_threads().map_err(|e| e.to_string())?;
+    let reader: IndexReader = index.reader_builder().reload_policy(ReloadPolicy::Manual).try_into().map_err(|e: tantivy::TantivyError| e.to_string())?;
+    let mut about = about(lib, &meta.id).unwrap_or_else(|| meta.to_json());
+    about["facts"] = json!(reader.searcher().num_docs());
+    about["built"] = json!(today);
+    let next = dir.join("pack.next");
+    std::fs::write(&next, serde_json::to_string_pretty(&about).unwrap_or_default()).and_then(|_| rename_soon(&next, &dir.join("pack.json"))).map_err(|e| e.to_string())?;
+    // Opened again at the next search, whatever the clock says of pack.json. The vectors didn't change.
+    opened().lock().unwrap_or_else(|e| e.into_inner()).remove(&dir);
+    Ok(())
+}
+
 /// A rename, tried again for up to two seconds while something (a search finishing, a virus scanner) holds a file.
-fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut tries = 0;
     loop {
         match std::fs::rename(from, to) {
@@ -379,10 +441,14 @@ fn both_numbers(q: &str) -> String {
 /// the question.
 struct AllPacks<'a>(&'a [(Pack, Arc<Open>, tantivy::Searcher)]);
 
-/// The packs that are on and can be searched.
+/// The packs that are on and can be searched, without the pages looked up (looked_up.rs), which are searched apart.
 fn open_on(lib: &Path, cfg: &Value) -> Vec<(Pack, Arc<Open>, tantivy::Searcher)> {
-    let on = packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id));
-    on.filter_map(|p| {
+    let on = packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id) && p.kind != crate::looked_up::KIND);
+    opened_of(lib, on)
+}
+
+fn opened_of(lib: &Path, packs: impl Iterator<Item = Pack>) -> Vec<(Pack, Arc<Open>, tantivy::Searcher)> {
+    packs.filter_map(|p| {
         let o = open(&lib.join(&p.id)).ok()?;
         fields_of(&o.index.schema())?;
         let s = o.reader.searcher();
@@ -965,6 +1031,56 @@ impl Asked {
     }
 }
 
+/// The best `n` pieces of each pack for the words `q`, unsorted.
+fn words_in(packs: &[(Pack, Arc<Open>, tantivy::Searcher)], counts: &AllPacks, q: &str, whole: &Whole, n: usize) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    for (p, o, searcher) in packs {
+        let Some(f) = fields_of(&o.index.schema()) else { continue };
+        let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
+        qp.set_field_boost(f.title, 2.0);
+        let (query, _) = qp.parse_query_lenient(q);
+        let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), counts) else { continue };
+        // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
+        // "sqlite delete" in a row is often prose, so a code name's definition is looked for by itself.
+        let defined = whole.codes().map(|c| format!("define {c}"));
+        for w in whole.0.iter().flat_map(|e| e.forms.clone()).chain(defined) {
+            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(&w)));
+            let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
+            let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
+            let Ok(more) = searcher.search_with_statistics_provider(&both, &TopDocs::with_limit(4 * n).order_by_score(), counts) else { continue };
+            for m in more {
+                if !top.iter().any(|(_, a)| *a == m.1) {
+                    top.push(m);
+                }
+            }
+        }
+        for (score, addr) in top {
+            let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
+            hits.push(Hit {
+                fact: piece_of(&f, &p.id, &d),
+                pack: p.id.clone(),
+                pack_name: p.name.clone(),
+                kind: p.kind.clone(),
+                score,
+            });
+        }
+    }
+    hits
+}
+
+/// The best `n` pieces of the one pack `id` for `query`, best first, its words weighed over this pack and all that are
+/// on: what looked_up.rs searches its own pack with, and judges itself.
+pub fn search_one(lib: &Path, cfg: &Value, id: &str, query: &str, n: usize) -> Vec<Hit> {
+    let all = plain_query(query);
+    let mut packs = opened_of(lib, packs(lib).0.into_iter().filter(|p| p.id == id));
+    let own = packs.len();
+    packs.extend(open_on(lib, cfg).into_iter().filter(|(p, _, _)| p.id != id));
+    let counts = AllPacks(&packs);
+    let mut hits = words_in(&packs[..own], &counts, &both_numbers(&all), &Whole::new(query), n);
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.fact.id.cmp(&b.fact.id)));
+    hits
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
@@ -985,42 +1101,10 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
     if q.is_empty() || n == 0 {
         return Vec::new();
     }
-    let mut hits = Vec::new();
     let open_packs = open_on(lib, cfg);
     let counts = AllPacks(&open_packs);
-    for (p, o, searcher) in &open_packs {
-        let Some(f) = fields_of(&o.index.schema()) else { continue };
-        let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
-        qp.set_field_boost(f.title, 2.0);
-        let (query, _) = qp.parse_query_lenient(&q);
-        let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
-        // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
-        // "sqlite delete" in a row is often prose, so a code name's definition is looked for by itself.
-        let defined = whole.codes().map(|c| format!("define {c}"));
-        for w in whole.0.iter().flat_map(|e| e.forms.clone()).chain(defined) {
-            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(&w)));
-            let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
-            let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
-            let Ok(more) = searcher.search_with_statistics_provider(&both, &TopDocs::with_limit(4 * n).order_by_score(), &counts) else { continue };
-            for m in more {
-                if !top.iter().any(|(_, a)| *a == m.1) {
-                    top.push(m);
-                }
-            }
-        }
-        for (score, addr) in top {
-            let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
-            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            hits.push(Hit {
-                fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), date: String::new(), licence: g(f.licence) },
-                pack: p.id.clone(),
-                pack_name: p.name.clone(),
-                kind: p.kind.clone(),
-                score,
-            });
-        }
-    }
     let fits = Asked::new(&about.split_whitespace().take(32).collect::<Vec<_>>().join(" "), &counts);
+    let mut hits = words_in(&open_packs, &counts, &q, &whole, n);
     hits.retain(|h| fits.enough(h));
     let asked = crate::lightwell::word_set(&asked_about);
     if asked.len() >= 3 {
@@ -1064,9 +1148,8 @@ pub fn hits_by_id(lib: &Path, p: &Pack, ids: &[(String, f32)]) -> Vec<Hit> {
         let Ok(top) = searcher.search(&q, &TopDocs::with_limit(1).order_by_score()) else { continue };
         let Some((_, addr)) = top.into_iter().next() else { continue };
         let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
-        let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
         out.push(Hit {
-            fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), date: String::new(), licence: g(f.licence) },
+            fact: piece_of(&f, &p.id, &d),
             pack: p.id.clone(),
             pack_name: p.name.clone(),
             kind: p.kind.clone(),
@@ -1450,6 +1533,32 @@ mod tests {
         build(&lib, &meta("p", "reference"), vec![line("b", "New fact", "xenon is a noble gas")].into_iter(), "d3").unwrap();
         assert!(search(&lib, &json!({}), "argon", 3).is_empty());
         assert_eq!(search(&lib, &json!({}), "xenon", 3)[0].fact.id, "b");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_piece_goes_in_changes_and_comes_out_without_a_rebuild() {
+        let lib = tmp("change");
+        let m = meta("p", "reference");
+        let fact = |id: &str, text: &str, date: &str| Fact { id: id.into(), title: format!("Gas {id}"), text: text.into(), date: date.into(), status: "confirmed".into(), check_again: "2027-01-01".into(), ..Fact::default() };
+        build(&lib, &m, vec![line("a", "Argon", "argon is a noble gas"), line("b", "Xenon", "xenon is a noble gas")].into_iter(), "d1").unwrap();
+        std::fs::write(lib.join("p/facts.jsonl"), "kept").unwrap();
+        let of = |q: &str| search(&lib, &json!({}), q, 5).into_iter().map(|h| h.fact).collect::<Vec<_>>();
+        assert_eq!(of("argon").len(), 1);
+        change(&lib, &m, &["a".into()], &[fact("c", "krypton glows white", "2026-12-23")], "d2").unwrap();
+        assert!(of("argon").is_empty());
+        assert_eq!(of("xenon").len(), 1);
+        let k = &of("krypton")[0];
+        assert_eq!((k.date.as_str(), k.status.as_str(), k.check_again.as_str()), ("2026-12-23", "confirmed", "2027-01-01"));
+        assert_eq!(k.to_json(1.0)["checkAgain"], "2027-01-01");
+        change(&lib, &m, &[], &[fact("c", "krypton glows green", "2026-12-24")], "d3").unwrap();
+        assert_eq!(of("krypton").iter().map(|f| f.text.as_str()).collect::<Vec<_>>(), ["krypton glows green"], "the same id takes its place");
+        let p = &packs(&lib).0[0];
+        assert_eq!((p.facts, p.built.as_str()), (2, "d3"));
+        assert!(lib.join("p/facts.jsonl").is_file());
+        // A pack that isn't there yet is made.
+        change(&lib, &meta("q", "reference"), &[], &[fact("z", "radon is heavy", "")], "d").unwrap();
+        assert_eq!(of("radon").len(), 1);
         let _ = std::fs::remove_dir_all(&lib);
     }
 

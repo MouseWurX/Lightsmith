@@ -1023,6 +1023,8 @@ struct Inner {
     door: Mutex<Option<Arc<dyn super::brain_door::BrainDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The only tools that run, where someone set them (`Desk::set_only_tools`); None lets every tool run.
+    only_tools: Mutex<Option<Vec<String>>>,
     /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
     locked: Mutex<Option<BoxFn>>,
     /// The way to a mail server (mail_read.rs real_connect); tests set a scripted one.
@@ -1076,7 +1078,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guests: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()), game_on: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guests: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), only_tools: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()), game_on: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1178,6 +1180,12 @@ impl Desk {
     /// The locked box the spending sheet is sealed with.
     pub fn set_box(&self, f: BoxFn) {
         *self.inner.locked.lock().unwrap() = Some(f);
+    }
+
+    /// Lets only these tools run; a call to any other is answered with an error. The model is still offered what the
+    /// settings offer. For a run that must not touch the computer or the network (examples/lookup_trial.rs).
+    pub fn set_only_tools(&self, names: &[&str]) {
+        *self.inner.only_tools.lock().unwrap() = Some(names.iter().map(|n| n.to_string()).collect());
     }
 
     /// The way read_email and manage_email reach a mail server (the real one is TLS on the network).
@@ -2575,7 +2583,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2) };
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
+        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, pages: Arc::default(), looked: Default::default(), kept_for: Default::default(), mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         // A job from another device runs with its own few tools and nothing of the owner's (mesh_jobs.rs guest_cfg); a
         // guest chat with no memory, about-me or how-tos.
@@ -2633,7 +2641,10 @@ impl Desk {
             // Not for another device's job: the library is this one's.
             if crate::knowledge::tool_on(&env.cfg) && !job.extra.contains_key("guest") {
                 let began = Instant::now();
-                if let Some((note, n)) = crate::knowledge::given(&crate::library::dir(&env.home), &env.cfg, &job.text, KNOWLEDGE_WAIT) {
+                let today = run_tools::ymd((s.now)());
+                if let Some((note, n, kept)) = crate::knowledge::given(&crate::library::dir(&env.home), &env.cfg, &job.text, &today, KNOWLEDGE_WAIT) {
+                    live.outside_read |= !kept.is_empty();
+                    live.kept_for.extend(kept);
                     let what = format!("Found {n} {} in the knowledge library", if n == 1 { "entry" } else { "entries" });
                     emit(json!({ "type": "tool", "name": "lookup", "summary": what }));
                     live.trace.push(json!({ "tool": "lookup", "what": what, "ok": true, "ms": began.elapsed().as_millis() as i64, "chars": js::len16(&note), "result": js::slice(&note, 1000) }));
@@ -2667,6 +2678,9 @@ impl Desk {
         if let Some(m) = fin_at.filter(|_| !live.guest).map(|i| &mut msgs[base + i]) {
             shown = super::plain_reply::plain(&shown);
             m["content"] = json!(shown);
+        }
+        if res.is_ok() && !stop.load(Ordering::SeqCst) && correction.is_none() {
+            live.keep_looked_up(&shown);
         }
         // Saved files and things shown with show_made go with the answer as cards (at most 24).
         if !live.media.is_empty() {
@@ -3614,6 +3628,12 @@ struct Live<'a> {
     cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
+    /// Remember what it looks up (looked_up.rs): the pages read this turn, the words searched for and the results, and
+    /// the searches already answered from what was kept.
+    pages: Arc<Mutex<Vec<super::web::Seen>>>,
+    looked: crate::looked_up::Looked,
+    /// The looked-up parts the model has been given this turn, by their ids.
+    kept_for: std::collections::HashSet<String>,
     /// The chat holds e-mail (mail-guard.js mailInChat): the mail lock is on for the rest of the job.
     mail_read: bool,
     /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
@@ -5875,12 +5895,78 @@ impl Live<'_> {
         })
     }
 
+    /// web_search and fetch_page, with what was looked up before (looked_up.rs): it answers a search it has everything
+    /// for, once, and stands in when the web can't be reached. What is read is kept for the turn's end.
+    fn look_up(&mut self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
+        let lib = crate::library::dir(&env.home);
+        let today = run_tools::ymd((self.now)());
+        let q = js::string_or_empty(args.get("query"));
+        // "Only the past week" is answered by what was read in the past week.
+        let days = match js::string_or_empty(args.get("when")).as_str() {
+            "day" => Some(1),
+            "week" => Some(7),
+            "month" => Some(31),
+            "year" => Some(366),
+            _ => None,
+        };
+        let since = days.map(|d| run_tools::ymd((self.now)() - d * 86_400_000)).unwrap_or_default();
+        if name == "web_search" {
+            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &since, &today, &mut self.kept_for) {
+                return Ok(Ok(kept));
+            }
+        }
+        let r = self.web(env, name, args)?;
+        Ok(match r {
+            Ok(t) => {
+                let mut more = String::new();
+                if name == "web_search" {
+                    // The web had nothing: what was read before stands in, whatever its age. Else what is kept on the
+                    // same thing goes under the results.
+                    let none = ["No results", "The search pages are blocking"].iter().any(|n| t.starts_with(n));
+                    more = if none { crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) } else { crate::looked_up::beside_web(&lib, &env.cfg, &q, &t, &since, &today, &mut self.kept_for) };
+                    self.looked.asks.push(q);
+                    self.looked.results.push(t.clone());
+                } else if js::truthy(args.get("find")) {
+                    self.looked.asks.push(js::string(args.get("find")));
+                }
+                Ok(beside(name, &t, &more, &env.cfg))
+            }
+            Err(m) => match crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) {
+                s if s.is_empty() || self.stop.load(Ordering::SeqCst) => Err(m),
+                s => Ok(beside(name, &format!("The web gave an error: {m}"), &s, &env.cfg)),
+            },
+        })
+    }
+
+    /// The turn has its answer: what it looked up is saved, unless the chat isn't kept, it holds e-mail, or saving is
+    /// off or held (looked_up.rs).
+    fn keep_looked_up(&mut self, answer: &str) {
+        let looked = std::mem::take(&mut self.looked);
+        let pages = std::mem::take(&mut *self.pages.lock().unwrap());
+        let Some(env) = &self.env else { return };
+        let cfg = &env.cfg;
+        let own = !self.guest && !crate::chats::is_guest_id(&self.session) && !crate::mesh_jobs::hushed(cfg) && crate::mesh_jobs::guest_of(cfg).is_none();
+        if (pages.is_empty() && looked.results.is_empty()) || !own || self.mail_read || js::trim(answer).is_empty() || !crate::looked_up::on(cfg) || crate::looked_up::held(cfg, &env.home.data_dir).is_some() {
+            return;
+        }
+        let mut asks = vec![self.turn_text.clone()];
+        asks.extend(looked.asks);
+        let web = self.desk.inner.web.lock().unwrap().clone().filter(|_| run_tools::web_on(cfg)).map(|(fetch, state)| {
+            let mut w = super::web::Web::real(fetch, crate::outside::Cut::new(), &self.job, None);
+            w.state = state;
+            w
+        });
+        let looked = crate::looked_up::Looked { asks, answer: answer.to_string(), pages, results: looked.results };
+        crate::looked_up::after_answer(crate::library::dir(&env.home), cfg.clone(), looked, web, (self.now)());
+    }
+
     /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
     fn web(&self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
         let Some((fetch, state)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported(format!("running the {name} tool without a way to the web")) };
         let cut = crate::outside::Cut::new();
         let mut w = super::web::Web::real(fetch, cut.clone(), &self.job, Some(self.free_searches.clone()));
         w.state = state;
+        w.seen = Some(self.pages.clone());
         if let Some(k) = self.desk.inner.web_keys.lock().unwrap().clone() {
             w.key = k;
         }
@@ -5993,6 +6079,9 @@ impl Live<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
+        if self.desk.inner.only_tools.lock().unwrap().as_ref().is_some_and(|o| !o.contains(&name)) {
+            return Ok(Ran { text: format!("Error: the {name} tool isn't available here."), ok: Some(false), ..Default::default() });
+        }
         // A guest chat keeps nothing.
         if GUEST_BLOCKED.contains(&name.as_str()) && crate::chats::is_guest_id(&self.session) {
             return Ok(Ran { text: GUEST_NO_MEMORY.into(), ok: None, hinted: true, ..Default::default() });
@@ -6460,7 +6549,7 @@ impl Live<'_> {
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => match &look_hit {
                 Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
-                None => self.web(&env, &name, &args)?,
+                None => self.look_up(&env, &name, &args)?,
             },
             "watch_page" => self.web(&env, &name, &args)?,
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
@@ -6516,6 +6605,10 @@ impl Live<'_> {
             if look_hit.is_none() {
                 text = run_tools::mark_outside(&name, &text);
             }
+            self.outside_read = true;
+        }
+        // Pages read before come back inside their marks, in an answer that is otherwise the library's.
+        if name == "lookup" && text.contains(run_tools::OUTSIDE_START) {
             self.outside_read = true;
         }
         if look_kept && look_hit.is_none() && ok {
@@ -6662,6 +6755,12 @@ const GAMING_TAG: &str = "Waiting: Gaming is on";
 const GAMING_HINT: &str = "Switch the session to Normal to run it now.";
 /// What a reply cut off for a game says (brain-loading.js parkJob).
 const ASIDE_LINE: &str = "Put aside for Gaming. It waits in Tasks and carries on when Gaming ends.";
+
+/// A web tool's text with what was read before under it: two quotes, one after the other, since a quote inside a quote
+/// would end the outer one early. The web's own part goes unmarked when outside text is (plainLoop).
+fn beside(name: &str, web: &str, kept: &str, cfg: &Value) -> String {
+    if kept.is_empty() || super::loop_help::plain(cfg) { format!("{web}{kept}") } else { format!("{}{kept}", run_tools::mark_outside(name, web)) }
+}
 
 /// A job put aside for a game waits while Gaming is on or locked.
 fn held_for_gaming(cfg: &Value) -> bool {

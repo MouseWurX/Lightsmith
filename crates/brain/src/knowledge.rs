@@ -40,10 +40,12 @@ pub const SWITCH: &str = "knowledgeLookup";
 pub const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// Longest fact text kept (characters); longer text is cut.
 const MAX_TEXT: usize = 1200;
+/// How a lookup that found nothing starts.
+pub const NOTHING: &str = "Nothing found for";
 /// Most facts one lookup returns.
 pub const MAX_RESULTS: usize = 10;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Fact {
     pub plugin: String,
     pub id: String,
@@ -55,12 +57,16 @@ pub struct Fact {
     /// The day the fact's numbers were read (YYYY-MM-DD), when the file says.
     pub date: String,
     pub licence: String,
+    /// How sure it is: "unverified", "confirmed" or "disputed"; blank where the file doesn't say.
+    pub status: String,
+    /// The day to check it again (YYYY-MM-DD); blank for never.
+    pub check_again: String,
 }
 
 impl Fact {
     pub fn to_json(&self, score: f64) -> Value {
         json!({ "plugin": self.plugin, "id": self.id, "topic": self.topic, "title": self.title, "text": self.text,
-                "patch": self.patch, "source": self.source, "date": self.date, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
+                "patch": self.patch, "source": self.source, "date": self.date, "status": self.status, "checkAgain": self.check_again, "licence": self.licence, "score": (score * 1000.0).round() / 1000.0 })
     }
 }
 
@@ -178,6 +184,8 @@ pub fn parse_piece(plugin: &str, line: &str) -> Result<Fact, String> {
         source: text_of(&v, "source"),
         date: text_of(&v, "date"),
         licence: text_of(&v, "licence"),
+        status: text_of(&v, "status"),
+        check_again: text_of(&v, "checkAgain"),
     })
 }
 
@@ -380,7 +388,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
                     continue;
                 }
                 let when = t.get("lastSeen").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
-                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, date: String::new(), licence: String::new() });
+                facts.push(Fact { plugin: "topics".into(), id: format!("topic-{}", g("id")), topic: "your topics".into(), title: format!("Topic: {title}"), text: cut(&body, MAX_TEXT), patch: String::new(), source: when, date: String::new(), licence: String::new(), ..Fact::default() });
             }
             continue;
         }
@@ -396,7 +404,7 @@ fn read_past(files: &[PathBuf]) -> Shelf {
             }
             let when = m.get("at").and_then(Value::as_i64).map(crate::agent::run_tools::ymd).unwrap_or_default();
             let who = if role == "user" { "The user" } else { "The assistant" };
-            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), date: String::new(), licence: String::new() });
+            facts.push(Fact { plugin: "chat".into(), id: format!("{chat}-{i}"), topic: "older chat".into(), title: format!("{who} said{}", if when.is_empty() { String::new() } else { format!(" on {when}") }), text: cut(&words, 400), patch: String::new(), source: String::new(), date: String::new(), licence: String::new(), ..Fact::default() });
         }
     }
     let mut s = Shelf::from_facts(facts);
@@ -424,7 +432,7 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     let facts: Vec<_> = shelf.lookup(query, None, 5).into_iter().filter(|(f, _)| !served.contains(&(format!("plugin-{}", f.plugin), crate::lightwell::key_of(&crate::lightwell::plugin_thing(&f.title).0)))).collect();
     let mine = past.lookup(query, None, 3);
     if facts.is_empty() && mine.is_empty() && library.is_empty() {
-        return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
+        return format!("{NOTHING} \"{}\". Say you don't know rather than guess.", query.trim());
     }
     let mut out = String::new();
     if !facts.is_empty() {
@@ -455,7 +463,12 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
         for (i, h) in passages.iter().enumerate() {
-            let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
+            let mut kind = if h.kind == "benchmark" { ", benchmark pack".to_string() } else { String::new() };
+            for (what, said) in [("", &h.fact.status), ("read ", &h.fact.date), ("check again from ", &h.fact.check_again)] {
+                if !said.is_empty() {
+                    kind.push_str(&format!(", {what}{said}"));
+                }
+            }
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
         }
@@ -476,35 +489,64 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     out.trim_end().to_string()
 }
 
-/// What the knowledge library has on a message, as a note for the model, and how many entries: found by the app before
-/// the model answers. None when nothing fits, or when the library isn't ready within `wait` (it goes on getting ready).
-pub fn given(lib: &Path, cfg: &Value, text: &str, wait: std::time::Duration) -> Option<(String, usize)> {
+/// What the knowledge library has on a message, as a note for the model, how many entries, and which looked-up parts
+/// (looked_up.rs) are among them: found by the app before the model answers. None when nothing fits, or when the library
+/// isn't ready within `wait` (it goes on getting ready).
+pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::Duration) -> Option<(String, usize, Vec<String>)> {
     if !lib.is_dir() {
         return None;
     }
+    let until = std::time::Instant::now() + wait;
+    // Pages read before are searched beside the packs, so a big pack being indexed doesn't hold them up.
+    let kept = {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (lib, cfg, text, today) = (lib.to_path_buf(), cfg.clone(), text.to_string(), today.to_string());
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::looked_up::for_message(&lib, &cfg, &text, &today));
+        });
+        rx
+    };
     // One at a time: while a big pack is being indexed, messages don't pile up behind it.
     static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering::SeqCst;
-    if BUSY.swap(true, SeqCst) {
-        return None;
-    }
     struct Free;
     impl Drop for Free {
         fn drop(&mut self) {
             BUSY.store(false, SeqCst);
         }
     }
-    let (tx, rx) = std::sync::mpsc::channel();
-    let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
-    std::thread::spawn(move || {
-        let _free = Free;
-        let _ = tx.send(crate::lightwell::about_message(&lib, &cfg, &text));
+    let packs = (!BUSY.swap(true, SeqCst)).then(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (lib, cfg, text) = (lib.to_path_buf(), cfg.clone(), text.to_string());
+        std::thread::spawn(move || {
+            let _free = Free;
+            let mut hits = crate::lightwell::about_message(&lib, &cfg, &text);
+            // A passage that shares only "evening" or "twice" with the message is about something else.
+            hits.retain(|h| crate::library::holds_facts(&lib, &h.pack) || crate::looked_up::shares_a_thing(&text, &h.fact.title, &h.fact.text));
+            let _ = tx.send(hits);
+        });
+        rx
     });
-    let hits = rx.recv_timeout(wait).ok().filter(|h| !h.is_empty())?;
+    let left = || until.saturating_duration_since(std::time::Instant::now());
+    let hits = packs.and_then(|rx| rx.recv_timeout(left()).ok()).unwrap_or_default();
+    let kept = kept.recv_timeout(left()).unwrap_or_default();
+    if hits.is_empty() && kept.ids.is_empty() {
+        return None;
+    }
     let none = Shelf::default();
-    Some((format!("{GIVEN_NOTE}\n{}", tool_answer(&none, &none, &hits, "")), hits.len()))
+    // With nothing but old pages, "use what answers it" would say the opposite of their own heading.
+    let mut note = if hits.is_empty() && kept.old { GIVEN_START } else { GIVEN_NOTE }.to_string();
+    if !hits.is_empty() {
+        note = format!("{note}\n{}", tool_answer(&none, &none, &hits, ""));
+    }
+    if !kept.text.is_empty() {
+        note = format!("{note}\n{}", kept.text);
+    }
+    Some((note, hits.len() + kept.ids.len(), kept.ids))
 }
 
+/// How the note `given` makes starts, by which examples/lookup_trial.rs finds it.
+pub const GIVEN_START: &str = "The app looked this message up in the user's knowledge library.";
 const GIVEN_NOTE: &str = "The app looked this message up in the user's knowledge library. Use what answers it, in place of what you remember, and name the source. Leave out anything that is about something else, without mentioning it. For more, call lookup.";
 
 /// GET /api/knowledge?q=...&plugin=...&n=...: the best facts for a query, and what could not be read.
@@ -517,7 +559,9 @@ pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     // The knowledge library's pieces come back apart ("library"), each with its pack and kind; a plugin filter
     // keeps the answer to that plugin's facts only.
     let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::lightwell::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
-    crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "problems": s.problems }))
+    // Pages looked up before come apart again, each with its date, status and day to check it again.
+    let looked: Vec<Value> = if c.q("plugin").is_some() || !crate::looked_up::searched(&b.cfg()) { Vec::new() } else { crate::looked_up::find(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS), None).iter().map(crate::library::Hit::to_json).collect() };
+    crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "lookedUp": looked, "problems": s.problems }))
 }
 
 #[cfg(test)]
@@ -525,7 +569,7 @@ mod tests {
     use super::*;
 
     fn fact(id: &str, title: &str, text: &str) -> Fact {
-        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), date: String::new(), licence: String::new() }
+        Fact { plugin: "star-citizen".into(), id: id.into(), topic: "ships".into(), title: title.into(), text: text.into(), patch: "4.3".into(), source: String::new(), date: String::new(), licence: String::new(), ..Fact::default() }
     }
 
     fn shelf_of() -> Shelf {

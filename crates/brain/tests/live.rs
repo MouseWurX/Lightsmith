@@ -1147,6 +1147,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         cfg[k.as_str()] = v.clone();
     }
     bob_more_tools(&mut cfg);
+    // New in Lightsmith: it reads a page after an answer and then offers `lookup`, neither in Bob's recordings.
+    // `what_a_turn_looked_up_is_found_in_lightwell_next_time` runs with it on.
+    cfg["rememberLookups"] = json!(false);
     let models = root.join("models");
     for (i, m) in cfg["models"].as_object().cloned().unwrap_or_default().values().filter_map(Value::as_str).filter(|s| !s.is_empty()).enumerate() {
         let (n, tag) = m.split_once(':').unwrap_or((m, "latest"));
@@ -2522,7 +2525,7 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-12-22T09:26:00Z")));
-    let m = mock(vec![json!({ "content": "One two three four five six seven eight." }), json!({ "content": "All done." })], clock.clone(), 0);
+    let m = mock(vec![json!({ "content": "One two three four five six seven eight.", "delayMs": 5000 }), json!({ "content": "All done." })], clock.clone(), 0);
     let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd, c2) = (home.clone(), machine.clone(), home_dir.display().to_string(), clock.clone());
     let desk = Desk::new(Setup {
@@ -2536,7 +2539,7 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     let job = || desk.queue_view()[0].clone();
     let rx = desk.subscribe();
     desk.chat(&json!({ "sessionId": "main", "text": "Tell me a story about a ship", "effort": "low" }));
-    // The game starts as the turn does, before the model answers.
+    // The game starts as the turn does, before the model answers: it takes its time, or a busy machine is too late.
     let until = Instant::now() + Duration::from_secs(30);
     while !rx.recv_timeout(Duration::from_millis(50)).is_ok_and(|ev| ev["type"] == "start") {
         assert!(Instant::now() < until, "the turn starts");
@@ -2560,4 +2563,58 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     assert_eq!(job()["state"], "done", "{}", job());
     drop(m);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Remember what it looks up: a page read for an answer is saved when the turn ends and answers the same question next
+/// time with no request to the web. A guest chat, and the setting off, save nothing.
+#[test]
+fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
+    use lightsmith_brain::looked_up;
+    const URL: &str = "https://www.example.org/eiffel";
+    let page = "<html><head><title>Eiffel Tower</title></head><body><h1>Eiffel Tower</h1><p>The Eiffel Tower is a lattice tower in Paris. It is 330 metres tall, about as high as an 81-storey building. It was completed in 1889 by the firm of Gustave Eiffel.</p><p>Visitors come from many countries and the queue can be long in summer.</p></body></html>";
+    let fetch = || json!({ "tool_calls": [{ "id": "f1", "name": "fetch_page", "arguments": { "url": URL } }] });
+    let answer = || json!({ "content": "The Eiffel Tower is 330 metres tall." });
+    for (tag, extra, session, kept) in [("kept", json!({}), "main", true), ("off", json!({ "rememberLookups": false }), "main", false), ("guest", json!({ "guestChat": true }), "guest-ab12", false)] {
+        let look = json!({ "tool_calls": [{ "id": "l1", "name": "lookup", "arguments": { "query": "Eiffel Tower height" } }] });
+        let search = |q: &str, when: &str| json!({ "tool_calls": [{ "id": format!("s-{q}"), "name": "web_search", "arguments": { "query": q, "when": when } }] });
+        let mut cfg = json!({ "webSearch": true });
+        for (k, v) in extra.as_object().unwrap() {
+            cfg[k] = v.clone();
+        }
+        let rig = Rig::new(&format!("looked-{tag}"), cfg, vec![fetch(), answer(), look, answer(), search("Eiffel Tower height", "day"), search("tall Eiffel Tower", "year"), answer()]);
+        let web = Arc::new(FakeWeb { pages: json!({ URL: { "status": 200, "headers": { "content-type": "text/html; charset=utf-8" }, "body": page } }), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
+        rig.desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+        assert_eq!(rig.say(session, &format!("Read {URL} and tell me how tall the Eiffel Tower is")), "The Eiffel Tower is 330 metres tall.");
+        looked_up::settle();
+        let asked = web.asked.lock().unwrap().len();
+        assert!(asked > 0, "{tag}: the page was read");
+        let file = lightsmith_brain::library::dir(&rig.home).join("looked-up/entries.jsonl");
+        assert_eq!(file.is_file(), kept, "{tag}");
+        if !kept {
+            continue;
+        }
+        let saved = std::fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("330 metres tall") && !saved.contains("tell me how tall"), "the page's words, not the question: {saved}");
+        let before = rig.m.log.lock().unwrap().len();
+        rig.say("other", "How high is the Eiffel Tower?");
+        looked_up::settle();
+        let first = rig.m.log.lock().unwrap()[before].clone();
+        assert!(first.contains("330 metres tall") && first.contains("The app looked this message up"), "beside the message, before any tool runs: {first}");
+        let sent = rig.m.log.lock().unwrap().last().unwrap().clone();
+        assert!(sent.contains("330 metres tall") && sent.contains(URL) && sent.contains("2026-11-20") && sent.contains("not confirmed"), "the lookup gives it with its address, date and status: {sent}");
+        assert_eq!(web.asked.lock().unwrap().len(), asked, "nothing more is asked of the web");
+        // A search is answered from it once; asked again in other words, it goes to the web, whatever the first was limited to.
+        let sent = rig.m.log.lock().unwrap().len();
+        rig.say("third", "Look up what I need for my talk.");
+        let log = rig.m.log.lock().unwrap()[sent..].join("\n");
+        assert_eq!(log.matches("This was read before, so the web was not searched").count(), 2, "in the two requests after it: {log}");
+        assert!(web.asked.lock().unwrap().iter().skip(asked).any(|a| a.to_string().contains("tall%20Eiffel")), "{:?}", web.asked.lock().unwrap());
+        // The Looked-up pages list, and Delete.
+        let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+        let list = (lightsmith_brain::find(&on, "GET", "/api/knowledge/looked-up").unwrap().handle)(&rig.brain, &Call::get("/api/knowledge/looked-up")).body;
+        let id = list["entries"][0]["id"].clone();
+        assert!(id.is_string(), "{list}");
+        assert_eq!(rig.post("/api/knowledge/looked-up/delete", json!({ "id": id })).status, 200);
+        assert!(!std::fs::read_to_string(&file).unwrap_or_default().contains("330 metres"));
+    }
 }
