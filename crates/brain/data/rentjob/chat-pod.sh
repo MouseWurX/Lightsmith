@@ -76,7 +76,8 @@ pip install -q "huggingface_hub[hf_transfer]>=0.34,<1.0" 2>&1 | tail -1
     python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('${LL_URL:-https://codeload.github.com/MouseWurX/Lamplight/tar.gz/$LL_REF}', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=300), open('ll.tgz','wb'))"
     mkdir -p ll && tar xzf ll.tgz -C ll --strip-components=1 --no-same-owner
     command -v cmake >/dev/null || pip install -q cmake
-    cmake -S ll -B ll/build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF > build.log 2>&1
+    LLS=ll; [ -f ll/llama.cpp/CMakeLists.txt ] && LLS=ll/llama.cpp   # Lamplight keeps llama.cpp in llama.cpp/ (Dec 2026)
+    cmake -S "$LLS" -B ll/build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF > build.log 2>&1
     cmake --build ll/build --target llama-server -j"$(nproc)" >> build.log 2>&1
     echo "$W/ll/build/bin" > "$W/server-dir.txt"
   fi
