@@ -1002,9 +1002,15 @@ const SMALL_TALK: &[&str] = &[
 ];
 /// Passages given with a message nobody asked to look up, and each one's most characters. `lookup` gives them whole.
 const GIVEN_PASSAGES: usize = 2;
+/// The most when the message names more things ("compare A, B and C"), or one passage leads to the next.
+const GIVEN_MOST: usize = 4;
+/// Names in a passage that are looked at for the next one.
+const NEXT_NAMES: usize = 24;
 const GIVEN_CHARS: usize = 1500;
 /// Words that point back to what an earlier sentence named.
 const BACK: &[&str] = &["it", "its", "they", "them", "their", "he", "him", "his", "she", "her", "this", "these", "those"];
+/// Words before a "that" which points back too.
+const BEFORE_THAT: &[&str] = &["is", "was", "are", "were", "does", "did", "do", "can", "has", "had", "in", "on", "at", "for", "of", "about", "with", "by", "from", "to", "than", "and", "fix", "use", "mean"];
 /// Questions of one message that are looked up.
 const QUESTIONS: usize = 3;
 
@@ -1024,7 +1030,12 @@ pub(crate) fn questions_in(text: &str) -> Vec<String> {
     parts.push(now);
     let mut parts: Vec<String> = parts.iter().map(|p| p.trim().chars().take(400).collect::<String>()).filter(|p| !p.is_empty()).collect();
     // "SQLITE_BUSY is a result code. What does it mean?": what a question points back to is in the sentence before.
-    let points = |p: &str| p.split(|c: char| !c.is_alphanumeric()).any(|w| BACK.contains(&w.to_lowercase().as_str()));
+    let points = |p: &str| {
+        let words: Vec<String> = p.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+        // "What is that code called", but not "a function that sorts".
+        let that = words.windows(2).any(|w| w[1] == "that" && BEFORE_THAT.contains(&w[0].as_str())) || words.first().is_some_and(|w| w == "that");
+        that || words.iter().any(|w| BACK.contains(&w.as_str()))
+    };
     let asks: Vec<String> = (0..parts.len())
         .filter(|&i| parts[i].ends_with('?'))
         .map(|i| {
@@ -1045,6 +1056,70 @@ pub(crate) fn questions_in(text: &str) -> Vec<String> {
     parts
 }
 
+/// A passage's text as given with a message: its start, or, where the code name asked about stands further on, the part
+/// around it.
+fn cut(text: &str, whole: &crate::library::Whole) -> String {
+    let long = text.chars().count();
+    if long <= GIVEN_CHARS {
+        return text.to_string();
+    }
+    let at = whole.at(text).map_or(0, |b| text[..b].chars().count());
+    let from = if at + 200 > GIVEN_CHARS { (at - GIVEN_CHARS / 2).min(long - GIVEN_CHARS) } else { 0 };
+    let part: String = text.chars().skip(from).take(GIVEN_CHARS).collect();
+    format!("{}{part} ... (cut here; lookup gives the rest)", if from > 0 { "... " } else { "" })
+}
+
+/// The passages that those found lead to: "in which county is the town that runs the Thodaen Museum" finds the museum,
+/// whose passage names the town, and the town's own passage has the county. One step, from passages on what the question
+/// names, to a passage titled with a name in them that has a word of the question the first hasn't. A single code name
+/// in it is followed anyway: an extended result code leads to its primary one.
+fn next_passages(lib: &Path, cfg: &Value, q: &str, asked: &crate::library::Asked, found: &[Hit]) -> Vec<Hit> {
+    let said = word_set(q);
+    let whole = crate::library::Whole::new(q);
+    let asks: Vec<&String> = whole.codes().collect();
+    let mut out: Vec<Hit> = Vec::new();
+    for h in found.iter().filter(|h| asked.is_on(&h.fact.title)).take(GIVEN_PASSAGES) {
+        let new = |n: &String| !word_set(n).is_subset(&said);
+        let codes: Vec<String> = crate::library::Whole::new(&h.fact.text).codes().filter(|c| !asks.contains(c)).cloned().collect();
+        let names: Vec<String> = codes.iter().cloned().chain(capitalised(&h.fact.text).into_iter().filter(new)).take(NEXT_NAMES).collect();
+        for next in crate::library::on_names(lib, cfg, &names) {
+            let one = codes.len() == 1 && next.fact.title.to_lowercase().contains(&codes[0]);
+            let known = found.iter().chain(&out).any(|k| k.pack == next.pack && k.fact.id == next.fact.id);
+            if !known && (one || asked.adds(h, &next)) {
+                out.push(next);
+            }
+        }
+    }
+    out.truncate(GIVEN_PASSAGES);
+    out
+}
+
+/// Runs of capitalised words, four at most ("Ostmor", "Thodaen Museum"), each once, in order; what only asks or joins
+/// ("The") names nothing, and one word alone at a sentence's start may be any word.
+fn capitalised(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut run: Vec<&str> = Vec::new();
+    let (mut starts, mut first) = (true, false);
+    for raw in text.split(char::is_whitespace).chain([""]) {
+        let w = raw.trim_matches(|c: char| !c.is_alphanumeric());
+        let names = w.starts_with(char::is_uppercase) && !w.contains('_') && !crate::knowledge::words(w).is_empty() && !crate::library::is_asking(&w.to_lowercase());
+        if names {
+            first |= run.is_empty() && starts;
+            run.push(w);
+        }
+        starts = raw.ends_with(['.', '?', '!', ':']);
+        if !names || raw.ends_with(|c: char| !c.is_alphanumeric()) {
+            let name = run.join(" ");
+            if (1..=4).contains(&run.len()) && !(first && run.len() == 1) && name.len() >= 3 && !out.contains(&name) {
+                out.push(name);
+            }
+            run.clear();
+            first = false;
+        }
+    }
+    out
+}
+
 /// What the library knows about a message, found without the model asking for it (owner, 23 Dec 2026: he shouldn't have
 /// to say "look it up"). Words only: a search by meaning always finds something nearest, about the question or not.
 pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
@@ -1055,20 +1130,18 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
     let (mut facts, mut passages) = (Vec::new(), Vec::new());
     for q in questions_in(text) {
         let db = sync(lib);
-        let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_PASSAGES + 4 * MAX_FACTS);
-        for mut h in serve(lib, cfg, &q, db, words, GIVEN_PASSAGES) {
-            if !seen.insert((h.pack.clone(), h.fact.id.clone())) {
-                continue;
-            }
-            if is_fact(&h) {
-                facts.push(h);
-            } else {
-                if h.fact.text.chars().count() > GIVEN_CHARS {
-                    h.fact.text = format!("{} ... (cut here; lookup gives the rest)", h.fact.text.chars().take(GIVEN_CHARS).collect::<String>());
-                }
-                passages.push(h);
-            }
-        }
+        let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_MOST + 4 * MAX_FACTS);
+        let (own, mut found): (Vec<Hit>, Vec<Hit>) = serve(lib, cfg, &q, db, words, GIVEN_MOST).into_iter().partition(is_fact);
+        facts.extend(own.into_iter().filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
+        // The best two, and any more on a thing the question names.
+        let asked = crate::library::asked(lib, cfg, &q);
+        let mut n = 0;
+        found.retain(|h| {
+            n += 1;
+            n <= GIVEN_PASSAGES || asked.is_on(&h.fact.title)
+        });
+        let next = next_passages(lib, cfg, &q, &asked, &found);
+        passages.extend(found.into_iter().chain(next).filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
     }
     facts.truncate(MAX_FACTS);
     // Facts answer it: then a passage comes along only from a pack the message names ("in Rattle"), or the quadratic
@@ -1078,7 +1151,10 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
         let said = word_set(text);
         passages.retain(|h| whole.held(&h.fact.title, &h.fact.text) > 0 || !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
     }
-    passages.truncate(GIVEN_PASSAGES);
+    passages.truncate(GIVEN_MOST);
+    for h in &mut passages {
+        h.fact.text = cut(&h.fact.text, &whole);
+    }
     facts.append(&mut passages);
     whole.first(&mut facts);
     facts
@@ -1274,9 +1350,44 @@ mod tests {
     }
 
     #[test]
+    fn a_message_gets_every_thing_it_compares_the_next_page_and_the_part_with_the_name() {
+        let lib = std::env::temp_dir().join(format!("lw-given-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let line = |id: &str, title: &str, text: &str| serde_json::json!({"id": id, "title": title, "text": text}).to_string();
+        let mut lines: Vec<String> = Vec::new();
+        for (i, (m, t)) in [("Thodaen", "Ostmor"), ("Varsil", "Fenlor"), ("Kelgul", "Brimor"), ("Rendae", "Thosil")].into_iter().enumerate() {
+            lines.push(line(&format!("m{i}"), &format!("{m} Museum"), &format!("The {m} Museum opened in 19{i}1. It is run by the town of {t}.")));
+            lines.push(line(&format!("t{i}"), t, &format!("A town in the county of Lorgul{i} with {i}200 people.")));
+        }
+        let flags: String = (0..60).map(|i| format!("#define TERVANE_FLAG_{i} {i} /* one of the flags */\n")).collect();
+        lines.push(line("db", "stechordb", "stechordb is built on LagrothStore."));
+        lines.push(line("store", "LagrothStore", "The default cache of LagrothStore is 3,170 MB."));
+        lines.push(line("flags", "Tervane: Constants", &flags));
+        lines.push(line("prose", "Tervane: flag 55", "A Tervane flag 55 is spoken of here, and Tervane flag 55 again. TERVANE_FLAG_55 is one."));
+        let meta = crate::library::Pack::from_json(&serde_json::json!({"id": "pack", "name": "Pack", "kind": "reference", "built": "2026-12-24"})).unwrap();
+        crate::library::build(&lib, &meta, lines.into_iter(), "2026-12-24").unwrap();
+        let given = |q: &str| about_message(&lib, &serde_json::json!({}), q);
+        let ids = |q: &str| {
+            let mut v: Vec<String> = given(q).into_iter().map(|h| h.fact.id).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(ids("Which opened first, the Thodaen Museum, the Varsil Museum or the Kelgul Museum?"), ["m0", "m1", "m2"]);
+        assert_eq!(ids("In which county is the town that runs the Thodaen Museum?")[..2], ["m0", "t0"]);
+        assert!(!ids("When did the Thodaen Museum open?").contains(&"t0".to_string()), "the town has nothing to add");
+        assert_eq!(ids("What is the default cache size of the storage engine that the software library stechordb is built on?"), ["db", "store"]);
+        let list = given("What is the value of TERVANE_FLAG_55?").into_iter().find(|h| h.fact.id == "flags").unwrap().fact.text;
+        assert!(list.contains("TERVANE_FLAG_55 55") && list.starts_with("... ") && list.len() < GIVEN_CHARS + 60, "{list}");
+        assert_eq!(capitalised("The town of Ostmor Vale, near Fenlor. Trade is good."), ["Ostmor Vale", "Fenlor"]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
     fn a_messages_questions_are_looked_up_and_small_talk_is_not() {
         assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin? I read about it. What is a pulsar?"]);
         assert_eq!(questions_in("I like tea. SQLITE_BUSY is a code. What does it mean?"), ["What does it mean? SQLITE_BUSY is a code."]);
+        assert_eq!(questions_in("I got error 517 from it. What is that code called?"), ["What is that code called? I got error 517 from it."]);
+        assert_eq!(questions_in("I like tea. Is there a function that sorts?"), ["Is there a function that sorts?"]);
         assert_eq!(questions_in("Convert 3.5 miles to km"), ["Convert 3.5 miles to km"]);
         assert_eq!(questions_in("Fix this:\n```\nlet pulsar = 1;\n```\nIt fails to build."), ["Fix this:", "It fails to build."]);
         assert_eq!(questions_in("Thanks, that worked! What time is it?"), Vec::<String>::new());

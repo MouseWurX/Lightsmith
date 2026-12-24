@@ -2525,7 +2525,7 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-12-22T09:26:00Z")));
-    let m = mock(vec![json!({ "content": "One two three four five six seven eight." }), json!({ "content": "All done." })], clock.clone(), 0);
+    let m = mock(vec![json!({ "content": "One two three four five six seven eight.", "delayMs": 5000 }), json!({ "content": "All done." })], clock.clone(), 0);
     let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd, c2) = (home.clone(), machine.clone(), home_dir.display().to_string(), clock.clone());
     let desk = Desk::new(Setup {
@@ -2539,7 +2539,7 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
     let job = || desk.queue_view()[0].clone();
     let rx = desk.subscribe();
     desk.chat(&json!({ "sessionId": "main", "text": "Tell me a story about a ship", "effort": "low" }));
-    // The game starts as the turn does, before the model answers.
+    // The game starts as the turn does, before the model answers: it takes its time, or a busy machine is too late.
     let until = Instant::now() + Duration::from_secs(30);
     while !rx.recv_timeout(Duration::from_millis(50)).is_ok_and(|ev| ev["type"] == "start") {
         assert!(Instant::now() < until, "the turn starts");

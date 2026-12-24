@@ -72,6 +72,16 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   note: subject a sentence earlier 4 to 70 of 70, by date 8 to 36 of 36, by version 5 to 36 of 36, by error number 13 to
   30 of 30, both of two sources 21 to 40 of 40, by code name 39 of 40 as before. With no answer in the pack, the note is
   empty for 273 of 292 (229 before); most of the rest are passages that mention the version or name asked about.
+- **More than two passages when the question needs them** (24 Dec 2026, from the Models project's second check): a note holds
+  up to four. The best two, any other on a thing the question names (`Asked::is_on`: "compare A, B and C"), and one step on
+  from a passage on such a thing to a passage titled with a name in it (`next_passages`), if that has a word of the question
+  the first lacks. "That" points back too ("What is that code called?"). A passage with `#define NAME` comes before others
+  that mention the name, and a long one is cut around it. On questions of the same kinds as theirs, before and now: error
+  number in the sentence before 0 and 30 of 30, a constant in a long list 0 and 20 of 20, all of three things compared 0 and
+  60 of 60, both pages of a two-step question 0 and 70 of 70. Six of the Models project's own such questions work too, one
+  after a one-word name spelled like a program's, which next to nothing in the library has ("stechordb"), came to count as
+  what a question is about. The 945 older questions score the same, with as many entries
+  given; a lookup takes about a tenth longer.
 
 ## Next step
 
