@@ -452,7 +452,11 @@ pub struct Asked {
     /// The ones written like a code or a gene (TP53, CFTR), which name one thing even in a long message.
     codes: Vec<String>,
     whole: Whole,
+    /// The rarity of a word that only `FEW` passages have.
+    unheard: f32,
 }
+
+const FEW: f32 = 3.0;
 
 /// What a question names that means something only as a whole: SQLITE_MAX_COLUMN, 3.45.0, 15 April 2024, error 517. The
 /// index has their parts, so that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX
@@ -583,10 +587,54 @@ impl Whole {
         Whole::new(title).0.iter().any(|t| self.0.iter().any(|e| e.kind == t.kind) && !has(t.kind))
     }
 
-    /// The passages that hold them first, the order otherwise kept.
+    /// The passages that hold them first, among those the ones that define a code name, the order otherwise kept.
     pub fn first(&self, hits: &mut [Hit]) {
-        hits.sort_by_cached_key(|h| std::cmp::Reverse(self.held(&h.fact.title, &h.fact.text)));
+        hits.sort_by_cached_key(|h| {
+            let text = h.fact.text.to_lowercase();
+            let defines = self.codes().any(|c| holds_whole(&text, &format!("define {c}")));
+            std::cmp::Reverse((self.held(&h.fact.title, &h.fact.text), defines))
+        });
     }
+
+    /// The code names, lower case.
+    pub fn codes(&self) -> impl Iterator<Item = &String> {
+        self.0.iter().filter(|e| e.kind == Kind::Code).map(|e| &e.forms[0])
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Where in a text the first of them stands, in bytes.
+    pub fn at(&self, text: &str) -> Option<usize> {
+        let low = text.to_lowercase();
+        // Lower case can be longer or shorter than the text it came from.
+        let found = self.0.iter().flat_map(|e| &e.forms).filter(|f| holds_whole(&low, f)).filter_map(|f| low.find(f.as_str())).min();
+        found.filter(|_| low.len() == text.len())
+    }
+}
+
+/// The name of what a passage is on, out of its title: "Thodaen Museum" for "Thodaen Museum (Survey report)", SQLITE_BUSY
+/// for "SQLite: SQLITE_BUSY (result code 5)".
+pub fn own_name(title: &str) -> &str {
+    let t = title.rsplit_once(" (").filter(|(_, k)| k.ends_with(')')).map_or(title, |(t, _)| t);
+    t.rsplit_once(": ").map_or(t, |(_, n)| n).trim()
+}
+
+/// The passages on these things, by their whole names (`own_name`), at most one each, in the names' order.
+pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
+    let packs = open_on(lib, cfg);
+    let same = |a: &str, b: &str| index_words(a).eq(index_words(b));
+    let find = |name: &String| {
+        packs.iter().find_map(|(p, o, searcher)| {
+            let f = fields_of(&o.index.schema())?;
+            let (q, _) = QueryParser::for_index(&o.index, vec![f.title]).parse_query_lenient(&format!("\"{}\"", plain_query(name)));
+            let top = searcher.search(&q, &TopDocs::with_limit(10).order_by_score()).ok()?;
+            let ids = top.into_iter().filter_map(|(s, a)| Some((searcher.doc::<TantivyDocument>(a).ok()?.get_first(f.id)?.as_str()?.to_string(), s))).collect::<Vec<_>>();
+            hits_by_id(lib, p, &ids).into_iter().find(|h| same(own_name(&h.fact.title), name))
+        })
+    };
+    names.iter().filter_map(find).collect()
 }
 
 /// Whether `w` stands in `text` whole: 3.45.0 isn't in "3.45.0.1" or "13.45.0", and is in "v3.45.0" and "3.45.0.".
@@ -620,6 +668,7 @@ impl Asked {
                 words.push(w);
             }
         }
+        let rarity = |have: f32| (1.0 + (all - have + 0.5) / (have + 0.5)).ln();
         let rare = |w: &String| {
             let forms = std::iter::once(w.clone()).chain(crate::knowledge::other_numbers(w));
             let of = |form: &str| {
@@ -628,14 +677,14 @@ impl Asked {
                 [f.title, f.text, f.topic].iter().filter_map(|f| counts.doc_freq(&tantivy::Term::from_field_text(*f, form)).ok()).max().unwrap_or(0)
             };
             let have = (forms.map(|x| of(&x)).sum::<u64>() as f32).min(all);
-            (1.0 + (all - have + 0.5) / (have + 0.5)).ln()
+            rarity(have)
         };
         let code = |w: &str| {
             let has = |f: fn(char) -> bool| w.chars().any(f);
             w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
         };
         let codes = q.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.contains('_')).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
-        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q) }
+        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q), unheard: rarity(FEW.min(all)) }
     }
 
     /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
@@ -652,9 +701,34 @@ impl Asked {
     /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
     /// tervane" wants the passage titled Tervane, which says "it boils at".
     fn titled(&self, title: &str) -> bool {
-        // "Thodaen Museum (Survey report)" is about the Thodaen Museum.
-        let bare = title.rsplit_once(" (").filter(|(t, k)| k.ends_with(')') && index_words(t).nth(1).is_some()).map(|(t, _)| t);
-        bare.is_some_and(|t| self.titled_whole(t)) || self.titled_whole(title)
+        let own = own_name(title);
+        self.unheard_of(own) || (index_words(own).nth(1).is_some() && self.titled_whole(own)) || self.titled_whole(title)
+    }
+
+    /// Whether the question names the thing a passage is on, by its whole name.
+    pub fn is_on(&self, title: &str) -> bool {
+        let whole = Whole::new(own_name(title));
+        if !whole.is_empty() {
+            return self.whole.held(own_name(title), "") > 0;
+        }
+        self.unheard_of(own_name(title)) || (index_words(own_name(title)).nth(1).is_some() && self.titled_whole(own_name(title)))
+    }
+
+    /// Whether a one-word name is spelled like a program's (stechordb, LagrothStore), the question has it, and next to
+    /// nothing in the library does: then it is what a long question is about, however small a part of it. A heading such
+    /// as "Install" is a plain word with a capital.
+    fn unheard_of(&self, name: &str) -> bool {
+        let mut own = index_words(name);
+        let (Some(w), None) = (own.next(), own.next()) else { return false };
+        let spelled = name.starts_with(char::is_lowercase) || name.chars().skip(1).any(char::is_uppercase);
+        spelled && w.len() >= 5 && self.words.iter().any(|(a, r)| *a == w && *r >= self.unheard)
+    }
+
+    /// Whether a second passage has a word of the question that the first hasn't.
+    pub fn adds(&self, first: &Hit, second: &Hit) -> bool {
+        let words = |h: &Hit| index_words(&format!("{} {}", h.fact.title, h.fact.text)).collect::<std::collections::HashSet<_>>();
+        let (first, second) = (words(first), words(second));
+        self.words.iter().any(|(w, _)| second.contains(w) && !first.contains(w))
     }
 
     fn titled_whole(&self, title: &str) -> bool {
@@ -769,8 +843,10 @@ pub fn search_about(lib: &Path, cfg: &Value, query: &str, about: &str, n: usize)
         let (query, _) = qp.parse_query_lenient(&q);
         let Ok(mut top) = searcher.search_with_statistics_provider(&query, &TopDocs::with_limit(n).order_by_score(), &counts) else { continue };
         // Passages with a whole name's parts in a row, which the pack's best `n` by parts alone may leave out.
-        for w in whole.0.iter().flat_map(|e| &e.forms) {
-            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(w)));
+        // "sqlite delete" in a row is often prose, so a code name's definition is looked for by itself.
+        let defined = whole.codes().map(|c| format!("define {c}"));
+        for w in whole.0.iter().flat_map(|e| e.forms.clone()).chain(defined) {
+            let (phrase, _) = qp.parse_query_lenient(&format!("\"{}\"", plain_query(&w)));
             let phrase = Box::new(tantivy::query::ConstScoreQuery::new(phrase, 0.0));
             let both = tantivy::query::BooleanQuery::new(vec![(tantivy::query::Occur::Must, phrase), (tantivy::query::Occur::Must, query.box_clone())]);
             let Ok(more) = searcher.search_with_statistics_provider(&both, &TopDocs::with_limit(4 * n).order_by_score(), &counts) else { continue };
