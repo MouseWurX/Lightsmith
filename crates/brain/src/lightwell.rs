@@ -1081,7 +1081,7 @@ fn next_passages(lib: &Path, cfg: &Value, q: &str, asked: &crate::library::Asked
     for h in found.iter().filter(|h| asked.is_on(&h.fact.title)).take(GIVEN_PASSAGES) {
         let new = |n: &String| !word_set(n).is_subset(&said);
         let codes: Vec<String> = crate::library::Whole::new(&h.fact.text).codes().filter(|c| !asks.contains(c)).cloned().collect();
-        let names: Vec<String> = codes.iter().cloned().chain(capitalised(&h.fact.text).into_iter().filter(new)).take(NEXT_NAMES).collect();
+        let names: Vec<String> = codes.iter().cloned().chain(crate::library::titles_in(lib, cfg, &h.fact.text).into_iter().filter(new)).take(NEXT_NAMES).collect();
         for next in crate::library::on_names(lib, cfg, &names) {
             let one = codes.len() == 1 && next.fact.title.to_lowercase().contains(&codes[0]);
             let known = found.iter().chain(&out).any(|k| k.pack == next.pack && k.fact.id == next.fact.id);
@@ -1096,7 +1096,7 @@ fn next_passages(lib: &Path, cfg: &Value, q: &str, asked: &crate::library::Asked
 
 /// Runs of capitalised words, four at most ("Ostmor", "Thodaen Museum"), each once, in order; what only asks or joins
 /// ("The") names nothing, and one word alone at a sentence's start may be any word.
-fn capitalised(text: &str) -> Vec<String> {
+pub(crate) fn capitalised(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<&str> = Vec::new();
     let (mut starts, mut first) = (true, false);
@@ -1347,6 +1347,8 @@ mod tests {
             lines.push(line(&format!("t{i}"), t, &format!("A town in the county of Lorgul{i} with {i}200 people.")));
         }
         let flags: String = (0..60).map(|i| format!("#define TERVANE_FLAG_{i} {i} /* one of the flags */\n")).collect();
+        lines.push(line("r", "Selvar reserve", "The Selvar reserve is known for Stizinda cureskii."));
+        lines.push(line("s", "Stizinda cureskii", "Stizinda cureskii stands with a height of 340 metres."));
         lines.push(line("db", "stechordb", "stechordb is built on LagrothStore."));
         lines.push(line("store", "LagrothStore", "The default cache of LagrothStore is 3,170 MB."));
         lines.push(line("flags", "Tervane: Constants", &flags));
@@ -1363,6 +1365,7 @@ mod tests {
         assert_eq!(ids("In which county is the town that runs the Thodaen Museum?")[..2], ["m0", "t0"]);
         assert!(!ids("When did the Thodaen Museum open?").contains(&"t0".to_string()), "the town has nothing to add");
         assert_eq!(ids("What is the default cache size of the storage engine that the software library stechordb is built on?"), ["db", "store"]);
+        assert_eq!(ids("How high is what the Selvar reserve is known for?"), ["r", "s"], "a name goes on past its capital");
         let list = given("What is the value of TERVANE_FLAG_55?").into_iter().find(|h| h.fact.id == "flags").unwrap().fact.text;
         assert!(list.contains("TERVANE_FLAG_55 55") && list.starts_with("... ") && list.len() < GIVEN_CHARS + 60, "{list}");
         assert_eq!(capitalised("The town of Ostmor Vale, near Fenlor. Trade is good."), ["Ostmor Vale", "Fenlor"]);

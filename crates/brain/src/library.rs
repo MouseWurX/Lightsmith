@@ -454,9 +454,13 @@ pub struct Asked {
     whole: Whole,
     /// The rarity of a word that only `FEW` passages have.
     unheard: f32,
+    /// What "how high" and the like ask for (`SAME`).
+    how: Option<String>,
+    /// Names in the question with a capital, a word at its start aside, whose words next to nothing in the library has.
+    names: Vec<Vec<String>>,
 }
 
-const FEW: f32 = 3.0;
+const FEW: f32 = 8.0;
 
 /// What a question names that means something only as a whole: SQLITE_MAX_COLUMN, 3.45.0, 15 April 2024, error 517. The
 /// index has their parts, so that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX
@@ -621,6 +625,47 @@ pub fn own_name(title: &str) -> &str {
     t.rsplit_once(": ").map_or(t, |(_, n)| n).trim()
 }
 
+/// The names in a text that some passage is titled with, as `own_name` has them, in the text's order: runs of up to
+/// `TITLE_WORDS` words from one with a capital, the longest at each. The library's own titles say where a name ends, since
+/// a capital doesn't ("Stizinda cureskii", "Cepar team").
+pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
+    const TITLE_WORDS: usize = 5;
+    const PLACES: usize = 60;
+    let packs = open_on(lib, cfg);
+    // Whether a title has the word: most runs are done with at their second word.
+    let seen = std::cell::RefCell::new(HashMap::<String, bool>::new());
+    let in_title = |w: &str| {
+        *seen.borrow_mut().entry(w.to_string()).or_insert_with(|| packs.iter().any(|(_, o, s)| fields_of(&o.index.schema()).is_some_and(|f| s.doc_freq(&tantivy::Term::from_field_text(f.title, w)).unwrap_or(0) > 0)))
+    };
+    let at: Vec<(usize, &str)> = text.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).map(|w| (w.as_ptr() as usize - text.as_ptr() as usize, w)).collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut after = 0;
+    for (i, (from, _)) in at.iter().enumerate().filter(|(_, (_, w))| w.starts_with(char::is_uppercase) && !w.contains('_')).take(PLACES) {
+        if i < after {
+            continue;
+        }
+        // One sentence's words only.
+        let run = at[i..].iter().take(TITLE_WORDS).take_while(|(b, w)| !text[*from..*b].contains(['.', '\n', ';', '|']) && w.to_lowercase().split('_').all(&in_title)).count();
+        for n in (1..=run).rev() {
+            let (b, last) = at[i + n - 1];
+            let name = &text[*from..b + last.len()];
+            if n == 1 && (name.len() < 3 || is_asking(&name.to_lowercase()) || crate::knowledge::words(name).is_empty()) {
+                continue;
+            }
+            if out.iter().any(|o| o == name) {
+                after = i + n;
+                break;
+            }
+            if !on_names(lib, cfg, &[name.to_string()]).is_empty() {
+                out.push(name.to_string());
+                after = i + n;
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// The passages on these things, by their whole names (`own_name`), at most one each, in the names' order.
 pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
     let packs = open_on(lib, cfg);
@@ -657,6 +702,39 @@ fn index_words(t: &str) -> impl Iterator<Item = String> + '_ {
     t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| crate::knowledge::singular(&w.to_lowercase()))
 }
 
+/// Words said of the same thing in different kinds of word, the first standing for all: "how high" is answered by a height.
+const SAME: &[&[&str]] = &[
+    &["high", "height", "tall"],
+    &["long", "length"],
+    &["deep", "depth"],
+    &["wide", "width"],
+    &["heavy", "weight", "weigh"],
+    &["old", "age"],
+    &["fast", "speed"],
+    &["build", "built", "builder"],
+    &["born", "birth"],
+    &["die", "death", "dead"],
+];
+
+/// A word without its ending, so that "open", "opened" and "opening" are one, and `SAME` words too.
+fn root(w: &str) -> String {
+    let same = |w: &str| SAME.iter().find(|s| s.contains(&w)).map(|s| s[0].to_string());
+    if let Some(s) = same(w) {
+        return s;
+    }
+    if w.len() < 5 || !w.chars().all(|c| c.is_ascii_lowercase()) {
+        return w.to_string();
+    }
+    let cut = w.strip_suffix("ing").or_else(|| w.strip_suffix("ed")).filter(|c| c.len() >= 3 && c.contains(['a', 'e', 'i', 'o', 'u', 'y']));
+    let mut c = cut.unwrap_or(w).to_string();
+    let b = c.as_bytes();
+    if cut.is_some() && b[b.len() - 1] == b[b.len() - 2] && !c.ends_with(['l', 's', 'e', 'o']) {
+        c.pop();
+    }
+    let c = c.strip_suffix('e').unwrap_or(&c).to_string();
+    same(&c).unwrap_or(c)
+}
+
 impl Asked {
     fn new(q: &str, counts: &AllPacks) -> Asked {
         use tantivy::query::Bm25StatisticsProvider as _;
@@ -683,8 +761,13 @@ impl Asked {
             let has = |f: fn(char) -> bool| w.chars().any(f);
             w.len() >= 3 && has(|c| c.is_ascii_uppercase()) && !has(|c| c.is_ascii_lowercase()) && (has(|c| c.is_ascii_digit()) || q.chars().any(|c| c.is_ascii_lowercase()))
         };
+        let how = q.to_lowercase().split_whitespace().collect::<Vec<_>>().windows(2).filter(|w| w[0] == "how").map(|w| w[1].to_string()).find(|w| SAME.iter().any(|s| s[0] == w));
         let codes = q.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.contains('_')).filter(|w| code(w)).map(|w| crate::knowledge::singular(&w.to_lowercase())).collect();
-        Asked { words: words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect(), codes, whole: Whole::new(q), unheard: rarity(FEW.min(all)) }
+        let words: Vec<(String, f32)> = words.into_iter().map(|w| { let r = rare(&w); (w, r) }).collect();
+        let unheard = rarity(FEW.min(all / 4.0));
+        let known = |n: &[String]| n.iter().any(|w| words.iter().any(|(a, r)| a == w && *r >= unheard));
+        let names = crate::lightwell::capitalised(q).iter().map(|n| index_words(n).collect::<Vec<_>>()).filter(|n| known(n)).collect();
+        Asked { words, codes, whole: Whole::new(q), unheard, how, names }
     }
 
     /// Whether a passage is about the question. A search always has a best passage; with no pack about the question, the
@@ -695,7 +778,7 @@ impl Asked {
         }
         let pack = crate::knowledge::singular(&h.pack);
         let named = self.words.iter().any(|(w, _)| *w == pack);
-        named || self.titled(&h.fact.title) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+        named || self.titled(&h.fact.title) || self.on_rare_name(&h.fact.title, &h.fact.text) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
     }
 
     /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
@@ -721,14 +804,33 @@ impl Asked {
         let mut own = index_words(name);
         let (Some(w), None) = (own.next(), own.next()) else { return false };
         let spelled = name.starts_with(char::is_lowercase) || name.chars().skip(1).any(char::is_uppercase);
-        spelled && w.len() >= 5 && self.words.iter().any(|(a, r)| *a == w && *r >= self.unheard)
+        (spelled || self.names.iter().any(|n| n[..] == [w.clone()])) && w.len() >= 5 && self.words.iter().any(|(a, r)| *a == w && *r >= self.unheard)
+    }
+
+    /// Whether a passage's title has the name the question is about, one next to nothing in the library has: "what is
+    /// the opening date of the old Cepar Lodge by the river" is answered by "Cepar Lodge: doors", whatever other words it
+    /// uses. One word alone must be how the title starts ("who wrote Hamlet" isn't about the gene "Transcription factor
+    /// hamlet"), and without a capital ("the solvent tervane used in paint") the whole title, of a passage that shares
+    /// something else with the question.
+    fn on_rare_name(&self, title: &str, text: &str) -> bool {
+        let own: Vec<String> = index_words(title).collect();
+        let has = |n: &[String]| if n.len() == 1 { own.first() == n.first() } else { own.windows(n.len()).any(|w| w == n) };
+        if self.names.iter().any(|n| has(n)) {
+            return true;
+        }
+        let one: Vec<String> = index_words(own_name(title)).collect();
+        let shares = || {
+            let text: std::collections::HashSet<String> = index_words(text).map(|w| root(&w)).collect();
+            self.words.iter().any(|(w, _)| *w != one[0] && text.contains(&root(w)))
+        };
+        one.len() == 1 && self.words.iter().any(|(a, r)| *a == one[0] && *r >= self.unheard) && shares()
     }
 
     /// Whether a second passage has a word of the question that the first hasn't.
     pub fn adds(&self, first: &Hit, second: &Hit) -> bool {
-        let words = |h: &Hit| index_words(&format!("{} {}", h.fact.title, h.fact.text)).collect::<std::collections::HashSet<_>>();
+        let words = |h: &Hit| index_words(&format!("{} {}", h.fact.title, h.fact.text)).map(|w| root(&w)).collect::<std::collections::HashSet<_>>();
         let (first, second) = (words(first), words(second));
-        self.words.iter().any(|(w, _)| second.contains(w) && !first.contains(w))
+        self.words.iter().map(|(w, _)| root(w)).chain(self.how.clone()).any(|w| second.contains(&w) && !first.contains(&w))
     }
 
     fn titled_whole(&self, title: &str) -> bool {
@@ -1080,12 +1182,20 @@ mod tests {
         let lib = tmp("titled");
         let mut lines: Vec<String> = (0..200).map(|i| line(&format!("p{i}"), &format!("Topic {i}"), ["The boiling water reached the point.", "A cat slept by the door."][i % 2])).collect();
         lines.push(line("t", "Tervane", "It boils at 131.4 degrees."));
+        lines.push(line("l", "Selvar Lodge: doors", "It first opened on 3 May 1911."));
+        lines.push(line("h", "Transcription factor hamlet", "A gene of the fruit fly."));
         lines.push(line("i", "Install", "Run the file and follow the steps."));
         build(&lib, &meta("a", "reference"), lines.into_iter(), "2026-12-24").unwrap();
         let first = |q: &str| search(&lib, &json!({}), q, 3).first().map(|h| h.fact.id.clone());
         assert_eq!(first("What is the boiling point of tervane?").as_deref(), Some("t"));
+        assert_eq!(first("What is the boiling point of the solvent tervane used in paint?").as_deref(), Some("t"), "boils");
         assert_eq!(first("how do I train my hamster and install a big wooden wheel for tervane").as_deref(), None, "one word of many");
+        assert_eq!(first("What is the opening date of the old Selvar Lodge by the river that my aunt likes?").as_deref(), Some("l"));
+        assert_eq!(first("who wrote Hamlet and when was the play printed for the crowd").as_deref(), None);
         let _ = std::fs::remove_dir_all(&lib);
+        let same = |a: &str, b: &str| root(a) == root(b);
+        assert!(same("open", "opened") && same("opening", "open") && same("stopped", "stop") && same("high", "height") && same("store", "storing") && same("weighed", "weight"));
+        assert!(!same("bed", "bee") && !same("ring", "red") && !same("string", "stred") && !same("built", "bolt"));
     }
 
     #[test]

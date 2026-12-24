@@ -81,6 +81,14 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   after a one-word name spelled like a program's, which next to nothing in the library has ("stechordb"), came to count as
   what a question is about. The 945 older questions score the same, with as many entries
   given; a lookup takes about a tenth longer.
+- **Names and word forms** (24 Dec 2026, from the Models project's third check): the next page's name is matched against
+  the library's own titles (`titles_in`), since a capital doesn't say where a name ends ("Stizinda cureskii"), and a word
+  it adds is compared without its ending ("open", "opened"; "how high", "height": `root`, `SAME`). A passage titled with the
+  name the question is about, one that `FEW` passages have, fits whatever other words it uses (`on_rare_name`). On packs of
+  one question each: two-step questions with such names 0 and 40 of 40, a short fact asked for in other words 0 and 80
+  of 80. The 945 older questions score the same. With endings ignored in the fit check too, 4 more of the 66 unrelated
+  questions got something, so it keeps its own rule. Leaving out passages that don't mention the thing asked about was tried to
+  shorten notes: it lost 25 of 307 programs and saved under 1%.
 
 ## Next step
 
