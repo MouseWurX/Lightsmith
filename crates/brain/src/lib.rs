@@ -499,6 +499,8 @@ impl Brain {
             hk_brain::start_timer(self);
             // Auto session's idle check: back to Normal (or into Gaming while the card is busy) once quiet.
             agent::auto_session::start_timer(self);
+            // The model leaves memory once it has been unused for the time set.
+            agent::idle_unload::start_timer(self);
             // Switch to Gaming when a game starts, and back when it closes.
             agent::game_switch::start_timer(self);
             // brain.js checkReminders: due reminders pop up (a `reminder` event), repeating ones move on.
@@ -611,7 +613,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone(), mesh_files: self.mesh_files.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: self.engine.clone(), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), mail: self.mail.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone(), groups: self.groups.clone(), bots: self.bots.clone(), door: self.door.clone(), mesh: self.mesh.clone(), cards: self.cards.clone(), net_links: self.net_links.clone(), pairing: self.pairing.clone(), lenders: self.lenders.clone(), mesh_files: self.mesh_files.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
