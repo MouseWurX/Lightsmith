@@ -14,8 +14,6 @@ serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 # Every downloaded file is checked against the catalog's sha256 before it is used.
 sha2 = "0.10"
-# Everyday saves the spending sheet where you pick (the same file dialog as Chat's attachments).
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # TACCO's live reader: Star Citizen serves its telemetry as gRPC over plain HTTP/2 on 127.0.0.1. h2 is the HTTP/2
 # client hyper itself uses; tokio runs it on one thread with only sockets and timers. The protobuf messages are read
 # by our own small decoder (views/copilot/live/pb.rs), so no code generator or protobuf library is needed.

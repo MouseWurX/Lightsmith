@@ -268,8 +268,8 @@ fi
 # --- benchmark on the card (build 18): the same brains, the same tests, a big card. The pod serves one brain at a time with a CUDA
 # llama-server on port 8001 (the PC runs its own test scripts over the URL, so home and rental numbers come from identical tests);
 # a brain can be rebuilt from the stock teacher + keep list + adapter (the owner's point, 8 Nov: no 17 GB upload from the PC).
-# plan.benchmark: {"models":[{"name":"28Bob","nickname":"Riker","file":"rebuild","keep_file":"hf:MouseWurX/28Bob-Riker:28Bob-keep.json",
-#   "adapter":"hf:MouseWurX/28Bob-Riker:28Bob-adapter.pt","cards":"hf:MouseWurX/28Bob-Riker","quant":"Q4_K_M","slots":1,"ctx":32768,"extra":""},
+# plan.benchmark: {"models":[{"name":"28Bob","nickname":"Riker","file":"rebuild","keep_file":"hf:<repo>:28Bob-keep.json",
+#   "adapter":"hf:<repo>:28Bob-adapter.pt","cards":"hf:<repo>","quant":"Q4_K_M","slots":1,"ctx":32768,"extra":""},
 #   {"name":"35Bob","file":"volume:bobs/35Bob/gguf/35Bob-Q4_K_M.gguf"}, {"name":"20Bob","file":"out:20Bob/20Bob-Q4_K_M.gguf"}], "hours_each":2}
 # file: rebuild | hf:<repo>:<path> | volume:<path on the drive> | out:<path in this run's out>. keep_file/adapter: hf:<repo>:<path> or a file the PC sent to in/.
 run_bench() {
@@ -698,8 +698,8 @@ fi
 # --- rebuild and publish (9 Nov): bring finished Bobs back from the stock teacher + keep list + adapter, make their GGUF files, and put
 # EVERYTHING on Hugging Face: the full-size weights, the adapter, the keep list, the GGUFs and their cards. No training and no teacher
 # pass (no lessons are needed), and NOTHING is copied to the volume: the owner wants the GGUFs off the drive now that Hugging Face hosts them.
-# plan.rebuild: {"models":[{"name":"28Bob","nickname":"Riker","keep_file":"hf:MouseWurX/28Bob-Riker:28Bob-keep.json","adapter":"hf:MouseWurX/28Bob-Riker:28Bob-adapter.pt",
-#   "cards":"hf:MouseWurX/28Bob-Riker","private":false}, {"name":"35Bob","nickname":"Bobert","adapter":"volume:bobs/35Bob/adapter.pt","private":true,"what":"..."}]}
+# plan.rebuild: {"models":[{"name":"28Bob","nickname":"Riker","keep_file":"hf:<repo>:28Bob-keep.json","adapter":"hf:<repo>:28Bob-adapter.pt",
+#   "cards":"hf:<repo>","private":false}, {"name":"35Bob","nickname":"Bobert","adapter":"volume:bobs/35Bob/adapter.pt","private":true,"what":"..."}]}
 # No keep_file = no cut (the adapter goes straight onto the stock teacher). keep_file/adapter: hf:<repo>:<path>, volume:<path on the drive>,
 # or a file the PC sent to in/; the drive's bobs/<name>/ is the fallback. private is per Bob (a tested Bob public, an untested one private);
 # publish.private is the fallback. The run ends here: a rebuild plan does nothing else.
@@ -783,7 +783,7 @@ PY
   # made up on the publish run (file: hf:<repo>:<path> | volume:<path> | out:<name>/<file> for a Bob rebuilt just above)
   if [ -n "$(plan ".get('benchmark')")" ]; then run_bench; fi
   # --- FNRI scans (10 Nov): plan.scan {"from":"<PC folder>","brains":["qwen","riker","bobert","bill"],"stock":"Qwen3.6-35B-A3B",
-  #   "keep":{"riker":"hf:MouseWurX/28Bob-Riker:28Bob-keep.json"}}. The PC sends the folder as in/scan.tgz (one sub-folder per brain, each
+  #   "keep":{"riker":"hf:<repo>:28Bob-keep.json"}}. The PC sends the folder as in/scan.tgz (one sub-folder per brain, each
   # with pod/aifeui.sh, its plan, the engine patches and the viewer); the pod unpacks it onto the drive, makes the stock brain's Q4_K_M from
   # the teacher if asked (stock/<name>-Q4_K_M.gguf, kept on the drive), runs each brain's scan in turn (the first builds the traced engine
   # in aifeui-engine on the drive, the rest reuse it), and lists everything under out/fnri/ in out/fnri/files.json for the PC to bring home.

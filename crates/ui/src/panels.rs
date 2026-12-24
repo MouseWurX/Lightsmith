@@ -2000,7 +2000,7 @@ impl Heads {
         match ask.as_str() {
             "remove" => self.remove_key(id),
             "add" => self.key = Some((id.into(), String::new())),
-            "file" => if let Some(f) = rfd::FileDialog::new().set_title("Choose the file that holds the key").pick_file() { self.key_file(id, &f.display().to_string()); },
+            "file" => if let Some(f) = crate::dialog::file().set_title("Choose the file that holds the key").pick_file() { self.key_file(id, &f.display().to_string()); },
             _ => {}
         }
         if self.key.as_ref().is_some_and(|k| k.0 == id) {

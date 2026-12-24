@@ -508,7 +508,7 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
 
 /// Catalogue entries Bob added after the recorded answers (tests/golden/BOB-COMMIT.txt): left out on both sides, so a
 /// recording from a newer Bob compares as well.
-const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "bobert-35bob-q3-k-m", "bobert-35bob-q4-k-m", "riker-28bob-q3-k-m", "riker-28bob-q4-k-m", "bill-20bob-q3-k-m", "bill-20bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
+const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
 
 /// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
 fn lightsmith_model_ids() -> Vec<String> {

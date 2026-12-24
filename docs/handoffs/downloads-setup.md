@@ -37,6 +37,17 @@ Set it up cards with one of those.
   engine keeper at the next start.
 - The note of where the home folder is goes in appData/Lightsmith, no longer in Bob's folder (still read from there).
 
+- Fixes from the first model file added on the real PC (Dec 24):
+  - Copy and paste reach other apps. The window's backend leaves out the clipboard, so `crates/app/Cargo.toml` turns
+    egui-winit's `clipboard` feature on. Before that, text copied elsewhere could not be pasted anywhere in the window.
+  - Make default works for a file you added (`model_writes.rs` `use_model`), and a converter's leftover name such as
+    "hf 256x23B" gives way to the file's name (`models.rs` `says_nothing`).
+  - File pickers belong to the window on Windows (`crates/ui/src/dialog.rs`), so they can't open behind it. That is the
+    likely reason Add a model file did nothing there; not confirmed on that PC.
+  - The model, role and hardware lists are read beside the front door (`core/src/routes.rs` `SLOW_LISTS`), so other
+    requests go on meanwhile.
+  - Copy, paste, Make default and the Roles list were tried in the running app on Linux (debug build, no real model).
+
 ## Different from Bob on purpose
 
 - Bob leaves downloads waiting after a restart until something else starts one; here they carry on.

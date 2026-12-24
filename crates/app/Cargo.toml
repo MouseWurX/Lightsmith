@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
 egui_software_backend = "=0.0.3"
+# Only for its `clipboard` feature, which the backend leaves off: without it, copy and paste stay inside the window.
+egui-winit = { version = "0.34", default-features = false, features = ["clipboard"] }
 serde_json = "1"
 open = "5"
 png = "0.18"

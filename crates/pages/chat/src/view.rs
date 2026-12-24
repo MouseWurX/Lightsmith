@@ -77,7 +77,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             Act::WalkBack(id) => { if let Some(c) = p.conv.cards.get_mut(&id) { c.walk_back(); } }
             Act::WalkRun(id) => p.walk_run(&id, cx),
             Act::Attach => {
-                if let Some(files) = rfd::FileDialog::new().set_title("Attach images").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_files() {
+                if let Some(files) = lightsmith_ui::dialog::file().set_title("Attach images").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_files() {
                     p.attach_paths(files, cx);
                 }
             }

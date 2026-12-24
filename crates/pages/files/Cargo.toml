@@ -17,8 +17,6 @@ ureq = { version = "3", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 # Open a file with its own app, and show it in the system's file manager.
 open = "5"
-# The system's own file picker for Add pictures. Linux uses the desktop portal (no GTK needed).
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
 [dev-dependencies]
 # Pictures of the page with no window (tests/fake_brain.rs), drawn by the same CPU renderer as the app.

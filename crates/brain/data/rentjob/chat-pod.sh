@@ -59,11 +59,13 @@ export HF_TOKEN=${HF_TOKEN:-} HF_HUB_ENABLE_HF_TRANSFER=1 HF_HUB_DISABLE_PROGRES
 say "job: $(tr -d '\n' < "$W/job.json" | head -c 400)"
 pip install -q "huggingface_hub[hf_transfer]>=0.34,<1.0" 2>&1 | tail -1
 
+LL_BIN_URL=${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-55b12359/lamplight-55b12359-linux-x64.tar.gz}
+
 # 1. Lamplight's llama-server: the release build (CUDA 13, with its libraries from pip) if the card runs it, else built
 #    here from Lamplight's source for this card. In the background, while the model downloads.
 ( set -e
   cd "$W"
-  python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-55b12359/lamplight-55b12359-linux-x64.tar.gz}', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=600), open('llbin.tgz','wb'))"
+  python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('$LL_BIN_URL', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=600), open('llbin.tgz','wb'))"
   [ -z "${LL_BIN_SHA:-}" ] || echo "$LL_BIN_SHA  llbin.tgz" | sha256sum -c - || { echo "the release build is not the file Lightsmith knows"; rm -f llbin.tgz; }
   mkdir -p llbin && tar xzf llbin.tgz -C llbin --strip-components=1 --no-same-owner
   pip install -q "nvidia-cuda-runtime>=13,<14" "nvidia-cublas>=13,<14" > pip-cuda.log 2>&1 || true
@@ -123,6 +125,8 @@ cat "$W/devices.txt" >> "$OUT/job.log" 2>/dev/null; kc_job_saved "$OUT" server
 
 # 3. Start the chat: the whole model on the card, lossless speed settings only.
 SPEC=(); [ "$GUESS" = "off" ] || SPEC=(--spec-type ngram-mod)
+# Lamplight 55 can write broken text with Gemma 4 on CUDA; this key avoids it (engine/args.rs GEMMA4_KEY). 56 has the fix.
+case "$LL_BIN_URL $(basename "$FILE" | tr '[:upper:]' '[:lower:]')" in *lamplight-55b*\ *gemma[-_]4*|*lamplight-55b*\ *gemma4*) export LLAMA_KQ_MASK_POS=0 ;; esac
 status phase=loading step="Loading the model onto the card"
 "$D/llama-server" -m "$M" -ngl 999 -fa on -c "$CTX" -np 1 --no-mmap --jinja --metrics "${SPEC[@]}" \
   --host 0.0.0.0 --port 8766 --api-key "$CHAT_KEY" > "$OUT/server.log" 2>&1 &

@@ -723,7 +723,7 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
     let stem = Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let or_s = |a: String, b: String| if a.is_empty() { b } else { a };
     let card_name = card.as_ref().map(|c| st(c, "name").to_string()).unwrap_or_default();
-    let name = or_s(card_name, or_s(clean_name(Some(&json!(i.name))), stem));
+    let name = or_s(card_name, or_s(if says_nothing(&i.name) { String::new() } else { clean_name(Some(&json!(i.name))) }, stem));
     let card_params = card.as_ref().and_then(|c| c.get("params")).filter(|v| truthy(Some(v))).cloned();
     let mut out = json!({
         "file": p, "name": name, "arch": i.arch, "params": card_params.unwrap_or_else(|| params.map_or(Value::Null, js::num)),
@@ -739,6 +739,16 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
         }
     }
     Ok(out)
+}
+
+/// Whether a file's own name is only a converter's leftovers ("hf 256x23B"): a folder word and sizes, so the file
+/// name says more.
+fn says_nothing(name: &str) -> bool {
+    const LEFTOVERS: &[&str] = &["hf", "gguf", "model", "models", "merged", "output", "out", "checkpoint", "ckpt", "snapshot", "final", "tmp", "temp", "export", "converted"];
+    name.to_lowercase().split(|c: char| c.is_whitespace() || "-_./".contains(c)).filter(|w| !w.is_empty()).all(|w| {
+        let size = w.starts_with(|c: char| c.is_ascii_digit()) && w.chars().all(|c| c.is_ascii_digit() || "xbmk".contains(c));
+        size || LEFTOVERS.contains(&w)
+    })
 }
 
 /// own-models.js ownId: own-<the name in small letters>, with -2, -3 ... when taken.
