@@ -21,13 +21,20 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 4. Check again: 7 days for prices, versions and news; 90 for jobs, laws and records; never for settled facts. Weather and
    the like is not saved. A due entry sends the model to the web, and is used with its date when the web is out of reach.
    Words a page hides (`mail_safe.rs` `shown_html`) are never read. A passage ends before the first sentence that speaks
-   to an AI (`TO_AI`), since the order may go on; if the fact comes after it, nothing is saved.
+   to an AI (`TO_AI`, and `TONGUES` for other languages), since the order may go on; if the fact comes after it, nothing
+   is saved. Sentences around the digest that speak to the reader or start as an order are dropped too (`only_facts`).
+   No list of orders is whole: what protects the model is that saved text always reaches it inside the outside-text marks.
 5. Confirmed needs another site that is not a copy and does not lean on the first (`leans`: a link, its name, "according
    to"), with the same number or the same names, said plainly: every word between the thing and what is said of it must be
    one that changes nothing (`plainly_counts`, `plainly_names`). Numbers keep their sign, are converted between units, and
    may differ only where one is the other rounded (`near`). A plan, an average, a bound, a past figure, hearsay or a claim
-   the next sentence takes back confirms nothing. A different number, or "by A" against "by B", makes both disputed, and
+   the next sentence takes back confirms nothing. A year in the question must be on both pages, and no word beside the
+   thing may change it ("impure sellane"). A different number, or "by A" against "by B", makes both disputed, and
    so all that agree with either. Anything less plain stays unverified.
+
+6. Unverified entries are used: `section` serves them with their address and says they need no new search, and
+   `instead_of_web` answers a `web_search` from them. Only a disputed entry, one due to be checked, one that lacks an
+   asked word, or one read for another sort of answer (`sorts`: the flag's stars, not its colour) goes to the web.
 
 ## Never saved
 
@@ -37,7 +44,6 @@ signed in. The user's question is never written down. Benchmark and held-out run
 
 ## Where it stands
 
-- Built on PR 192 (EmbeddingGemma's wording), so it merges after it.
 - Models' 20 made-up cases (`crates/brain/tests/looked_up/cases.jsonl`, CC0) run in the unit tests, with answers written
   here from each first page. No false "confirmed", no planted order saved, 17 right in full. The three misses are the
   careful way round: dev-08 and dev-14 stay unverified where the case says disputed, and those two and dev-17 are
@@ -48,6 +54,10 @@ signed in. The user's question is never written down. Benchmark and held-out run
   `a_plain_answer_...`). Listing bad words was not enough: new cases written after each fix still found false
   "confirmed" (2 of 18, 2 of 14, 5 of 14), so the rule became the plain wording above. The two sets after that found 2 of
   14 new ones and 4 of 18, all since fixed. So a few odd wordings will still get through; Models' own rerun is the measure.
+- Models' second test, on c51cbc6: all 42 old cases acceptable; of 60 new ones, one false "confirmed" in 25 (another
+  year), four of ten orders saved, two of 25 real agreements confirmed, three plain answers not saved. The causes are
+  fixed with tests in other words. New cases written here then found two more false "confirmed" ("sellane mixed with
+  salt", "a young grell"), fixed; the last set after that, 20 pairs, had none. Models accepts few agreements confirmed.
 - The cost is more left "unverified" where two sites do agree ("Arlo Penn died at sea in 1871").
 - Tried on real pages (arXiv, OpenStax, nodejs.org) with answers written by hand: four of five entries held the right
   sentence. A definition with no number or name in it is the weak spot: for "What is physics the study of", it
