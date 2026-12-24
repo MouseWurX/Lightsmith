@@ -45,6 +45,9 @@ committed memory and left about 0.9 GB of RAM free.
   followed by one more load with the same settings: the first named no size and the second named the default (32K).
   `is_loaded` now sees those as one load. NemoChonk 2-bit, set by hand, wrote 59 to 60 tokens a second at 32K, 64K
   and 128K.
+- NemoChonk 2-bit's free RAM in the same runs (a download was running): about 21.7 GB before, 1.2 to 1.4 GB at the
+  lowest, whether at 32K, 64K or 128K, with the card full (15.2 GB). So the context hardly moves the RAM; the experts
+  kept in RAM do. This fits `ram_need` counting a mixture of experts larger than the card whole in RAM.
 
 ## Next step
 
