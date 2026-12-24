@@ -1,0 +1,61 @@
+# Trying looked-up pages on a real model, offline
+
+`crates/brain/examples/lookup_trial.rs` runs questions through the app's own chat loop (the prompt, the tools, saving and
+finding) on a real llama-server. The web pages, the Lightwell entries and the date come from a file. It is an example
+program, so it is not in the app people install.
+
+    cargo run --release --locked -p lightsmith-brain --example lookup_trial -- http://127.0.0.1:8080 cases.jsonl results.jsonl
+
+Start llama-server first, with `--jinja`. The program only talks to it and never starts or stops it.
+
+| Option | Meaning |
+|---|---|
+| `--saving on`, `off` or `both` | "Remember what it looks up". `both` (the default) runs each case twice, each time from a fresh profile |
+| `--model NAME` | The name the app words its requests for, such as `qwen3.6:27b`. Give it: the default is the server's file name, which the app may not know as that model family |
+| `--effort` | `low` (default), `medium`, `high` or `extreme` |
+| `--minutes N` | Stops a question after N minutes (30) |
+| `--settings FILE` | A JSON object of settings to add to the fresh profile |
+| `--only ID` | Runs one case |
+
+## What it can reach
+
+The model server's address, and nothing else. A page that is not in the file answers 404. The model is offered the tools
+a fresh profile offers, but only `lookup`, `web_search`, `fetch_page`, `use_tools`, `calculate`, `notice_board`,
+`remember` and `bob_help` run; any other answers "isn't available here". No outside program is started. Each run has its
+own profile in the temp folder, deleted afterwards.
+
+## The case file
+
+One JSON object a line. A key it doesn't know is an error.
+
+    {"id": "q1", "date": "2026-12-23", "question": "How many rooms does the Osk inn have?",
+     "pages": [{"url": "https://osk.example/inn", "title": "Osk inn", "text": "The Osk inn has 58 rooms."}],
+     "entries": [{"url": "https://old.example/inn", "title": "Old inns", "passage": "The Osk inn had 40 rooms in 1900.",
+                  "read": "2026-10-01", "checkAgain": "2026-12-30"}],
+     "facts": [{"title": "Osk", "text": "Osk is a town in Varn.", "source": "https://osk.example"}]}
+
+- `id`, `date` (`2026-12-23`, taken as noon, or `2026-12-23T09:26:00Z`; UTC) and `question` are needed. The clock runs on
+  from `date`.
+- `turns` instead of `question` asks several, each in a new chat with the same Lightwell, which is where saving shows. A
+  turn is a question or `{"question", "date", "offline"}`.
+- `offline: true` (case or turn): the web can't be reached.
+- `pages`: `url`, `title`, and `text` (blank lines part paragraphs) or `html`. Optional: `snippet` (else the first 200
+  characters), `status` (200), `search: false` (it opens, but no search finds it). A search returns every other page of
+  the case, in the file's order, whatever the words; the first eight count.
+- `entries`: looked-up pages already in Lightwell. `passage` is what is found; `digest` (the answering words in it) is
+  the passage unless given. `checkAgain` left out means never. Status follows from `agrees` and `disagrees`, lists of
+  other entries' addresses, set on both sides: none is unverified, `agrees` confirmed, `disagrees` disputed. `status` may
+  be given as a check.
+- `facts`: a reference pack, which lookup puts first.
+- `expect` and `note` are ignored.
+
+## The results
+
+One JSON object a line for each case and saving setting, written as each ends:
+
+    {"id", "saving", "turns": [{"question", "date", "offered": [tool names in the first request],
+      "tools": [{"name", "arguments", "result"}], "answer", "error", "web": [addresses asked for], "requests", "seconds"}],
+     "lightwell": [the looked-up record at the end], "model", "effort"}
+
+`tools` is what the model asked for and exactly what it got back. `error` is null, or why there is no answer. `web` counts
+the app's own reads too: with saving on, when the model answers from search results alone, the app reads the best page once.

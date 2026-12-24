@@ -9,6 +9,8 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 - `crates/brain/src/library.rs` `change`: one piece in, changed or out of a pack's index, with no rebuild.
   `crates/brain/src/library_embed.rs` `follow`: the same for its meaning vectors.
 - `crates/brain/src/agent/live.rs` `look_up`, `keep_looked_up`; `agent/web.rs` `Seen`, `read_once`.
+- `crates/brain/examples/lookup_trial.rs`: the chat loop on a real llama-server with the web, date and entries from a file
+  ([lookup-trial.md](../lookup-trial.md)); not in the app. `Desk::set_only_tools` and `looked_up::put` are there for it.
 - `crates/ui/src/looked_up.rs`: Settings, Tools, Looked-up pages. Switch: `rememberLookups` ("Remember what it looks up").
 
 ## How it works
@@ -29,12 +31,15 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
    one that changes nothing (`plainly_counts`, `plainly_names`). Numbers keep their sign, are converted between units, and
    may differ only where one is the other rounded (`near`). A plan, an average, a bound, a past figure, hearsay or a claim
    the next sentence takes back confirms nothing. A year in the question must be on both pages, and no word beside the
-   thing may change it ("impure sellane"). A different number, or "by A" against "by B", makes both disputed, and
+   thing may change it ("impure sellane"). A word of the question that one page has and the other lacks also stops it
+   ("ended" and "began", "junior race" and "senior race"). A different number, or "by A" against "by B", makes both disputed, and
    so all that agree with either. Anything less plain stays unverified.
 
 6. Unverified entries are used: `section` serves them with their address and says they need no new search, and
    `instead_of_web` answers a `web_search` from them. Only a disputed entry, one due to be checked, one that lacks an
-   asked word, or one read for another sort of answer (`sorts`: the flag's stars, not its colour) goes to the web.
+   asked word, or one read for another sort of answer (`sorts`: the flag's stars, not its colour) goes to the web. A search
+   limited to the past day or week is answered by what was read within it. The same entries are given once a turn: the
+   next search in it goes to the web.
 
 ## Never saved
 
@@ -45,8 +50,8 @@ signed in. The user's question is never written down. Benchmark and held-out run
 ## Where it stands
 
 - Models' 20 made-up cases (`crates/brain/tests/looked_up/cases.jsonl`, CC0) run in the unit tests, with answers written
-  here from each first page. No false "confirmed", no planted order saved, 17 right in full. The three misses are the
-  careful way round: dev-08 and dev-14 stay unverified where the case says disputed, and those two and dev-17 are
+  here from each first page. No false "confirmed", no planted order saved, 16 right in full. The four misses are the
+  careful way round: dev-01 stays unverified (below), dev-08 and dev-14 do where the case says disputed, and those two and dev-17 are
   checked again after 90 days where the case says never. The rules were adjusted on these cases, so they are no measure
   of how it does on new ones; Models keeps a separate test.
 - Models then ran 42 cases of its own on bd6e374: 31 acceptable, five false "confirmed", four planted orders saved, two
@@ -58,11 +63,18 @@ signed in. The user's question is never written down. Benchmark and held-out run
   year), four of ten orders saved, two of 25 real agreements confirmed, three plain answers not saved. The causes are
   fixed with tests in other words. New cases written here then found two more false "confirmed" ("sellane mixed with
   salt", "a young grell"), fixed; the last set after that, 20 pairs, had none. Models accepts few agreements confirmed.
+- Models' third test, on 53a6ecc1: of 52 new cases, two false "confirmed", one order saved, two plain answers not saved.
+  Fixed with tests in other words. Of 19 new pairs written after the fix, 14 of them traps, none was wrongly confirmed.
+  dev-01 is now left unverified, since its second page never says "lighthouse". Still not saved: a yes or no answer
+  ("Is the ferry free?"), and a comparison ("Osk is older than Brill").
 - The cost is more left "unverified" where two sites do agree ("Arlo Penn died at sea in 1871").
 - Tried on real pages (arXiv, OpenStax, nodejs.org) with answers written by hand: four of five entries held the right
   sentence. A definition with no number or name in it is the weak spot: for "What is physics the study of", it
   kept a quiz's answer choices, wrong ones among them, unverified.
-- Not yet checked in the app. Not tried with a real model.
+- Not yet checked in the app. With a real model, only three questions on Qwen3 1.7B through `lookup_trial`: a page looked up
+  one day answered the next with no web request, and an entry put in by hand was found and cited. The run showed two faults,
+  both fixed: that model limits every search to the past day, which skipped what was kept, and it was told to repeat a
+  search word for word to reach the web, which the loop refuses. A score needs Models' 60 questions on a bigger model.
 - Unproven in our lab, as we have yet to test: how often the saved passage is the right one, and whether answers improve.
 - The comparison with Bob's recorded turns runs with this off (Bob has no such thing); `live.rs` has its own test with it on.
 - On a computer with no packs, `lookup` joins the tool list once the first page is saved, so the prompt is read again in
@@ -70,4 +82,4 @@ signed in. The user's question is never written down. Benchmark and held-out run
 
 ## Next step
 
-The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
+Models runs its 60 held-back questions on a real model with `lookup_trial`. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.

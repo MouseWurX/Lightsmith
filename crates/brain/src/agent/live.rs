@@ -1019,6 +1019,8 @@ struct Inner {
     door: Mutex<Option<Arc<dyn super::brain_door::BrainDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The only tools that run, where someone set them (`Desk::set_only_tools`); None lets every tool run.
+    only_tools: Mutex<Option<Vec<String>>>,
     /// The locked box the spending sheet is sealed with (receipts.rs): the brain's own, or a test's.
     locked: Mutex<Option<BoxFn>>,
     /// The way to a mail server (mail_read.rs real_connect); tests set a scripted one.
@@ -1072,7 +1074,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guests: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()), game_on: Default::default() }) };
+        let desk = Desk { inner: Arc::new(Inner { senders: Default::default(), guests: Default::default(), net_quiet: Default::default(), setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), mail: Mutex::new(None), locked: Mutex::new(None), sticky: Mutex::new(Vec::new()), steady: Mutex::new(Vec::new()), watch: Mutex::new(None), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), routines: Mutex::new(None), borrow: Mutex::new(None), door: Default::default(), outside: Mutex::new(None), only_tools: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), notes_project: Mutex::new(String::new()), today_ok: Mutex::new(HashMap::new()), hold_gen: Default::default(), hand_busy: Default::default(), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()), waking: Default::default(), rentals: Default::default(), rent_keys: Mutex::new(None), keep_order: Default::default(), card_wait: std::sync::atomic::AtomicU64::new(APPROVAL_TIMEOUT.as_millis() as u64), walks: Mutex::new(HashMap::new()), game_on: Default::default() }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1174,6 +1176,12 @@ impl Desk {
     /// The locked box the spending sheet is sealed with.
     pub fn set_box(&self, f: BoxFn) {
         *self.inner.locked.lock().unwrap() = Some(f);
+    }
+
+    /// Lets only these tools run; a call to any other is answered with an error. The model is still offered what the
+    /// settings offer. For a run that must not touch the computer or the network (examples/lookup_trial.rs).
+    pub fn set_only_tools(&self, names: &[&str]) {
+        *self.inner.only_tools.lock().unwrap() = Some(names.iter().map(|n| n.to_string()).collect());
     }
 
     /// The way read_email and manage_email reach a mail server (the real one is TLS on the network).
@@ -5867,8 +5875,17 @@ impl Live<'_> {
         let lib = crate::library::dir(&env.home);
         let today = run_tools::ymd((self.now)());
         let q = js::string_or_empty(args.get("query"));
-        if name == "web_search" && !js::truthy(args.get("when")) && self.kept_for.insert(q.to_lowercase()) {
-            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &today) {
+        // "Only the past week" is answered by what was read in the past week.
+        let days = match js::string_or_empty(args.get("when")).as_str() {
+            "day" => Some(1),
+            "week" => Some(7),
+            "month" => Some(31),
+            "year" => Some(366),
+            _ => None,
+        };
+        let since = days.map(|d| run_tools::ymd((self.now)() - d * 86_400_000)).unwrap_or_default();
+        if name == "web_search" {
+            if let Some(kept) = crate::looked_up::instead_of_web(&lib, &env.cfg, &q, &since, &today).filter(|k| self.kept_for.insert(k.clone())) {
                 return Ok(Ok(kept));
             }
         }
@@ -6031,6 +6048,9 @@ impl Live<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
+        if self.desk.inner.only_tools.lock().unwrap().as_ref().is_some_and(|o| !o.contains(&name)) {
+            return Ok(Ran { text: format!("Error: the {name} tool isn't available here."), ok: Some(false), ..Default::default() });
+        }
         // A guest chat keeps nothing.
         if GUEST_BLOCKED.contains(&name.as_str()) && crate::chats::is_guest_id(&self.session) {
             return Ok(Ran { text: GUEST_NO_MEMORY.into(), ok: None, hinted: true, ..Default::default() });

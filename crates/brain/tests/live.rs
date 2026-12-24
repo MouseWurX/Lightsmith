@@ -2505,11 +2505,12 @@ fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
     let answer = || json!({ "content": "The Eiffel Tower is 330 metres tall." });
     for (tag, extra, session, kept) in [("kept", json!({}), "main", true), ("off", json!({ "rememberLookups": false }), "main", false), ("guest", json!({ "guestChat": true }), "guest-ab12", false)] {
         let look = json!({ "tool_calls": [{ "id": "l1", "name": "lookup", "arguments": { "query": "Eiffel Tower height" } }] });
+        let search = |q: &str, when: &str| json!({ "tool_calls": [{ "id": format!("s-{q}"), "name": "web_search", "arguments": { "query": q, "when": when } }] });
         let mut cfg = json!({ "webSearch": true });
         for (k, v) in extra.as_object().unwrap() {
             cfg[k] = v.clone();
         }
-        let rig = Rig::new(&format!("looked-{tag}"), cfg, vec![fetch(), answer(), look, answer()]);
+        let rig = Rig::new(&format!("looked-{tag}"), cfg, vec![fetch(), answer(), look, answer(), search("Eiffel Tower height", "day"), search("tall Eiffel Tower", "year"), answer()]);
         let web = Arc::new(FakeWeb { pages: json!({ URL: { "status": 200, "headers": { "content-type": "text/html; charset=utf-8" }, "body": page } }), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
         rig.desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
         assert_eq!(rig.say(session, &format!("Read {URL} and tell me how tall the Eiffel Tower is")), "The Eiffel Tower is 330 metres tall.");
@@ -2528,6 +2529,12 @@ fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
         let sent = rig.m.log.lock().unwrap().last().unwrap().clone();
         assert!(sent.contains("330 metres tall") && sent.contains(URL) && sent.contains("2026-11-20") && sent.contains("not confirmed"), "the lookup gives it with its address, date and status: {sent}");
         assert_eq!(web.asked.lock().unwrap().len(), asked, "nothing more is asked of the web");
+        // A search is answered from it once; asked again in other words, it goes to the web, whatever the first was limited to.
+        let sent = rig.m.log.lock().unwrap().len();
+        rig.say("third", "What is the height of the Eiffel Tower?");
+        let log = rig.m.log.lock().unwrap()[sent..].join("\n");
+        assert_eq!(log.matches("Read before, so the web was not searched").count(), 2, "in the two requests after it: {log}");
+        assert!(web.asked.lock().unwrap().iter().skip(asked).any(|a| a.to_string().contains("tall%20Eiffel")), "{:?}", web.asked.lock().unwrap());
         // The Looked-up pages list, and Delete.
         let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
         let list = (lightsmith_brain::find(&on, "GET", "/api/knowledge/looked-up").unwrap().handle)(&rig.brain, &Call::get("/api/knowledge/looked-up")).body;
