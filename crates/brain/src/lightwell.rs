@@ -1155,6 +1155,9 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
             n += 1;
             n <= GIVEN_PASSAGES || asked.is_on(&h.fact.title)
         });
+        // A passage that shares only "evening" or "twice" with the message is about something else. The next page is not
+        // held to it: it shares nothing with the message, and the passage that leads to it does.
+        found.retain(|h| crate::library::holds_facts(lib, &h.pack) || asked.quoted(&h.fact.title) || crate::looked_up::shares_a_thing(text, &h.fact.title, &h.fact.text));
         let next = next_passages(lib, cfg, &q, &asked, &found);
         passages.extend(found.into_iter().chain(next).filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
     }
@@ -1375,6 +1378,7 @@ mod tests {
             lines.push(line(&format!("t{i}"), t, &format!("A town in the county of Lorgul{i} with {i}200 people.")));
         }
         let flags: String = (0..60).map(|i| format!("#define TERVANE_FLAG_{i} {i} /* one of the flags */\n")).collect();
+        lines.push(line("book", "What We Do in the Time We Have", "A novel by Fen Lorgul."));
         lines.push(line("r", "Selvar reserve", "The Selvar reserve is known for Stizinda cureskii."));
         lines.push(line("s", "Stizinda cureskii", "Stizinda cureskii stands with a height of 340 metres."));
         lines.push(line("db", "stechordb", "stechordb is built on LagrothStore."));
@@ -1394,8 +1398,20 @@ mod tests {
         assert!(!ids("When did the Thodaen Museum open?").contains(&"t0".to_string()), "the town has nothing to add");
         assert_eq!(ids("What is the default cache size of the storage engine that the software library stechordb is built on?"), ["db", "store"]);
         assert_eq!(ids("How high is what the Selvar reserve is known for?"), ["r", "s"], "a name goes on past its capital");
+        assert_eq!(ids("Who wrote What We Do in the Time We Have?"), ["book"]);
         let list = given("What is the value of TERVANE_FLAG_55?").into_iter().find(|h| h.fact.id == "flags").unwrap().fact.text;
         assert!(list.contains("TERVANE_FLAG_55 55") && list.starts_with("... ") && list.len() < GIVEN_CHARS + 60, "{list}");
+        // The note itself has both pages. Another test's lookup may
+        // hold the packs for a moment.
+        let note = |q: &str| (0..200).find_map(|_| {
+            let n = crate::knowledge::given(&lib, &serde_json::json!({}), q, "2026-12-24", std::time::Duration::from_secs(30));
+            if n.is_none() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            n
+        });
+        let (both, n, _) = note("In which county is the town that runs the Thodaen Museum?").unwrap();
+        assert!(n >= 2 && both.contains("run by the town of Ostmor") && both.contains("county of Lorgul0"), "{both}");
         assert_eq!(capitalised("The town of Ostmor Vale, near Fenlor. Trade is good."), ["Ostmor Vale", "Fenlor"]);
         let _ = std::fs::remove_dir_all(&lib);
     }

@@ -888,14 +888,18 @@ impl Asked {
         named || self.titled(&h.fact.title) || self.on_rare_name(&h.fact.title, &h.fact.text) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
     }
 
+    /// Whether the question has a passage's name word for word, four words or more: "Who wrote I Do Not Come to You By
+    /// Chance" is about it, common as its words are.
+    pub fn quoted(&self, title: &str) -> bool {
+        let all: Vec<String> = index_words(own_name(title)).collect();
+        all.len() >= 4 && self.said.windows(all.len()).any(|w| w == all)
+    }
+
     /// Whether the question holds a passage's whole title, and is about it: "what is the boiling point of
     /// tervane" wants the passage titled Tervane, which says "it boils at".
     fn titled(&self, title: &str) -> bool {
         let own = own_name(title);
-        // "Who wrote I Do Not Come to You By Chance": common words, but word for word a title.
-        let all: Vec<String> = index_words(own).collect();
-        let quoted = all.len() >= 4 && self.said.windows(all.len()).any(|w| w == all);
-        quoted || self.unheard_of(own) || (index_words(own).nth(1).is_some() && self.titled_whole(own)) || self.titled_whole(title)
+        self.quoted(title) || self.unheard_of(own) || (index_words(own).nth(1).is_some() && self.titled_whole(own)) || self.titled_whole(title)
     }
 
     /// Whether the question names the thing a passage is on, by its whole name.

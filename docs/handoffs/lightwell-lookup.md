@@ -97,6 +97,9 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   by year, tractor models and isotopes with only siblings in the pack, notes given fell from 127 to 0; with the right
   entry there, 200 of 200 still find it. Names with an initial or "Co." are no longer cut in two (`shortens`: 0 to 30 and 4
   to 30 of 30), and a title of four words or more said word for word is a match ("I Do Not Come to You By Chance").
+- **Joined with looked-up pages** (24 Dec 2026): the check that a passage shares a named thing with the message
+  (`looked_up::shares_a_thing`) runs in `about_message` on what the search found, before the next page is looked for. It ran
+  on the finished note, where it dropped every second page: the Models project's two-step questions fell from 85 to 70 of 92.
 
 ## Next step
 
