@@ -40,6 +40,12 @@ committed memory and left about 0.9 GB of RAM free.
 - The launcher's own Conductor is the default only for Lamplight 43 to 50. NemoChonk's MTP head is not used by
   itself (slower with experts in RAM, by Lamplight's tests).
 
+- Measured on the real PC (Dec 23, build 5b8bdbe7, Lamplight 51): the engine held 65,536 while Settings showed 32K;
+  free RAM fell to 180 MB while Qwen3.6 loaded; it left memory after about five minutes. The first answer was still
+  followed by one more load with the same settings: the first named no size and the second named the default (32K).
+  `is_loaded` now sees those as one load. NemoChonk 2-bit, set by hand, wrote 59 to 60 tokens a second at 32K, 64K
+  and 128K.
+
 ## Next step
 
 Open: a way to have the engine honour a context size picked by hand (needs a key from Lamplight), and Settings showing

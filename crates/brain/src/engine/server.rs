@@ -612,7 +612,9 @@ impl Engine {
         let port = {
             let mut s = self.st.lock().unwrap();
             let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
-            let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || s.opts.ctx == o.ctx || s.own_ctx.is_some()) && s.opts.cpu == o.cpu && alive;
+            // A load that named no size runs at the default on its command line: asking for that size is the same load.
+            let size = s.opts.ctx.or_else(|| s.args.iter().position(|a| a == "-c").and_then(|i| s.args.get(i + 1)).and_then(|c| c.parse().ok()));
+            let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || size == o.ctx || s.own_ctx.is_some()) && s.opts.cpu == o.cpu && alive;
             // Answer without refusing was switched since this load: the model loads again.
             if !same || (self.tag.is_empty() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;

@@ -129,6 +129,7 @@ fn main() {
     let tests: &[(&str, fn())] = &[
         ("starts_waits_through_loading_and_stops_cleanly", starts_waits_through_loading_and_stops_cleanly),
         ("an_engine_that_picks_its_own_context_is_believed", an_engine_that_picks_its_own_context_is_believed),
+        ("the_default_size_by_name_is_the_same_load", the_default_size_by_name_is_the_same_load),
         ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
         ("an_engine_that_never_answers_fails_after_the_load_timeout", an_engine_that_never_answers_fails_after_the_load_timeout),
         ("an_engine_that_stops_while_loading_says_why", an_engine_that_stops_while_loading_says_why),
@@ -263,6 +264,19 @@ fn an_engine_that_picks_its_own_context_is_believed() {
     assert!(e.is_loaded("tiny", &size(262144)), "asking for another size is no reason to load again");
     e.stop();
     assert!(!e.sizes_itself());
+}
+
+
+fn the_default_size_by_name_is_the_same_load() {
+    let h = home("default", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50")]);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    let args = e.report().args;
+    let c: u64 = args[args.iter().position(|a| a == "-c").unwrap() + 1].parse().unwrap();
+    let size = |c| Opts { ctx: Some(c), cpu: false, embed: false };
+    assert!(e.is_loaded("tiny", &size(c)), "loaded with no size named, it runs at {c}");
+    assert!(!e.is_loaded("tiny", &size(c * 2)));
+    e.stop();
 }
 
 
