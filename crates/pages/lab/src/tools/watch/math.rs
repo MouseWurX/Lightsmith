@@ -652,20 +652,25 @@ pub fn moved_blocks(before: &Recording, after: &Recording, n: usize) -> Vec<Dial
     list.into_iter().take(n.max(1)).map(|((layer, index), _)| Dial { kind: "expert".into(), layer, index, scale: 0.0 }).collect()
 }
 
-/// A cut model's keep list (layers[l][j] = the stock expert id of its expert j), checked against both shapes.
+/// A cut model's keep list (layers[l][j] = the stock expert id of its expert j), checked against both shapes. A
+/// layer may have kept fewer than the most (a cut with a different number on each), or have no experts (null). The
+/// cutters write the kept experts in number order, whatever order the list has.
 pub fn keep_map(keep: &Value, layers: usize, experts: usize, of: usize) -> Option<Vec<Vec<usize>>> {
     let l = keep.get("layers")?.as_array()?;
     if l.len() != layers { return None; }
     let before = if of > 0 { of } else { keep.get("experts_before").or(keep.get("of")).and_then(Value::as_u64).unwrap_or(0) as usize };
     let mut out = vec![];
     for k in l {
+        if k.is_null() { out.push(vec![]); continue; }
         let k = k.as_array()?;
-        if k.len() != experts { return None; }
+        if k.len() > experts { return None; }
         let ids: Option<Vec<usize>> = k.iter().map(|x| x.as_u64().map(|v| v as usize).filter(|&v| before == 0 || v < before)).collect();
-        let ids = ids?;
+        let mut ids = ids?;
+        ids.sort_unstable();
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() { return None; }
         out.push(ids);
     }
+    if out.iter().map(Vec::len).max() != Some(experts) { return None; }
     Some(out)
 }
 

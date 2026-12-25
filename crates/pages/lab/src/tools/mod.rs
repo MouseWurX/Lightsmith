@@ -23,6 +23,7 @@ pub mod context;
 pub mod turbo;
 pub mod peek;
 pub mod watch;
+pub mod maps;
 pub mod usage;
 pub mod learn;
 pub mod lessons;
@@ -59,6 +60,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(turbo::Turbo::default()),
         Box::new(peek::Peek::default()),
         Box::new(watch::Watch::default()),
+        Box::new(maps::Maps::default()),
         Box::new(usage::Usage::default()),
         Box::new(learn::Learn::default()),
         Box::new(lessons::Lessons::default()),
