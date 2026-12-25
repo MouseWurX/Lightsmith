@@ -861,6 +861,9 @@ fn masked_value(v: Value, root: &Path, w: Window) -> Value {
                     o.into_iter()
                         .map(|(k, x)| match x {
                             Value::String(s) if undo_line && k == "id" && !known_id(&s) => (k, json!("<NEWID>")),
+                            // A weekday check-in's next time is the coming Monday from Friday morning on: up to three days
+                            // ahead, past the one day `masked` allows. Only "next" gets the longer reach.
+                            Value::String(s) if k == "next" && masked(&s, root, Window(w.0, w.1 + 2 * 86_400_000), false) == "<NOW>" => (k, json!("<NOW>")),
                             x => (k, walk(x, root, w)),
                         })
                         .collect(),

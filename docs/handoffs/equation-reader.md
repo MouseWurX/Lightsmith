@@ -74,6 +74,8 @@ place in the text was looked at.
 - Trusting the PDF reader's letters. The check showed it dropping some: a string written as hex lost each letter its
   font's map leaves out ("-2ρ" stored as "-ρ"), and fonts with codes of their own printed wrong letters. Both are fixed
   in `doc_text.rs` (`decode_marked`).
+- GitHub's Mac check, on a Friday: not the equation reader. `tests/parity.rs` took a check-in's next time as "now" only
+  within a day, and from Friday 07:30 UTC the next weekday one is Monday. It now allows "next" three days.
 - Cutting out each mark by itself: a matrix came as several cuts, and half a matrix could pass both checks.
 
 Credits: GLM-OCR (Z.ai, MIT), PaddleOCR-VL 1.6 (PaddlePaddle, Apache-2.0), hayro (MIT or Apache-2.0).
