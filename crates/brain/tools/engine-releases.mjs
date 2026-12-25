@@ -38,13 +38,15 @@ for (const [key, [os_, arch]] of Object.entries(computers)) {
 // Since 7 Dec 2026 Lightsmith pins Lamplight itself, not Bob's choice (docs/decisions.md): its own repository, the
 // lamplight-<n>b<base> release names, and each file's checksum (the release's .sha256 files).
 const LAMPLIGHT = {
-  repo: 'MouseWurX/Lamplight', tag: 'lamplight-50b12359',
-  'win-x64': 'sha256:fd00a3d21518705d83de937f80a4387ee5473bdd8dd3362582e363bcf81d1ab0',
-  'linux-x64': 'sha256:2eb641284d4c5cf015a828b3efc22cdde8f5c3e9c375f16329e850e3f0aefaf6'
+  repo: 'MouseWurX/Lamplight', tag: 'lamplight-56b12359',
+  'win-x64': 'sha256:82c30a4eb7cd5728fe56bfe65022cad47cf8203768ef2f11ab80425fd3c92a03',
+  'linux-x64': 'sha256:04437ddce9ff618c64bfdabd7a50e5c97cad563cfd87a957347b9576e6b9bcc5'
 };
 table.brainEnginePin = { tag: LAMPLIGHT.tag, 'win-x64': LAMPLIGHT['win-x64'], 'linux-x64': LAMPLIGHT['linux-x64'] };
-for (const list of Object.values(table.computers)) {
+for (const [computer, list] of Object.entries(table.computers)) {
   for (const e of list.filter((x) => x.id === 'brainengine')) {
+    // Lamplight's Linux files are built with CUDA 12, so they go over llama.cpp's CUDA 12 build, not its newest.
+    if (computer === 'linux-x64') e.baseNvidia = ['bin-ubuntu-cuda-?(12(?:\\.\\d+)?)-x64\\.(?:zip|tar\\.gz)$'];
     e.repo = LAMPLIGHT.repo;
     e.tag = LAMPLIGHT.tag;
     e.other = e.other.map((p) => p.replace('^brain-engine-', '^(lamplight|brain-engine)-'));
