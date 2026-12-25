@@ -23,3 +23,7 @@ tests called them.
 ## Left
 
 Nothing. No screen changed, so there is nothing to check in the app.
+
+The parity test failed on this pull request for a reason of its own: Bob's check-ins on weekdays come next on Monday when
+the test runs on a Friday or a weekend, and the test only knew times within a day of now. `next_weekday` in
+`crates/brain/tests/parity.rs` allows a weekday up to three days ahead. Any branch built on such a day needs it.
