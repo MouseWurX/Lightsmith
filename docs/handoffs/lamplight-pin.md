@@ -53,3 +53,30 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - Not changed: RunPod worker image stays on 50 until a 51 worker image is published.
 - Needs a person: install on npc through Settings, Engines, load Qwen3.8 27B at 32K, and check the load log shows no
   "spilled ... into shared memory" line.
+
+## After Lamplight 51
+
+- The `LLAMA_GUPPI_MARGIN_MIB` key is set only for releases before 52, which set it themselves.
+- From 51 the engine plans its own memory (docs/handoffs/model-memory.md, "Lamplight picks the context itself"), so a
+  newer pin needs no new launcher settings.
+
+## Lamplight 55 (Dec 24)
+
+- Pin moved to `lamplight-55b12359` (pre-release), also in `data/rentjob/chat-pod.sh`. Checksums: win-x64
+  `f117af05...c581`, linux-x64 `aac9391c...47b1`; the release's `.sha256` files and the hashes of the downloaded files
+  agree. Test: `releases.rs` `lamplight_55_is_the_pinned_engine`.
+- Why: it runs Mistral 5 Nano (NemoChonk) and reads long prompts with it faster on CUDA (Lamplight's 0422, by its notes;
+  not measured here). It also fixes Gemma 4 stopping at warm-up with one chat (0469). `POST /context {"guppi": true}`
+  still answers with the plan's `n_ctx`.
+- Settings: experts, context and chat memory type are left to GUPPI; no `-ngl`, `--cpu-moe` or expert cache size is
+  sent by default; NemoChonk's MTP stays off (Lamplight's advice, Dec 23).
+- Not changed: the RunPod worker image stays on 50 until a newer worker image is published.
+- Known fault in 55 (Lamplight's report, Dec 24): Gemma 4 can write broken text on CUDA while GUPPI is on. First-run
+  setup's sets use Gemma 4 (E4B is the chat model on 8 GB cards, and the quick and picture model on larger ones; 26B
+  is Office on 16 GB), so no release or installer goes out with 55
+  without the workaround: `LLAMA_KQ_MASK_POS=0`, set only for Gemma 4 on a CUDA build of 55
+  (`engine/args.rs` `gemma4_fault`; `data/rentjob/chat-pod.sh` for rented cards). Lamplight saw clean text on three
+  prompts up to 6K tokens; tool jobs are untested. Release 56 has the fix, and both switch
+  off there by themselves.
+- Needs a person: update on the real PC, then load NemoChonk and Qwen3.6 35B and compare the size shown with the
+  engine's.

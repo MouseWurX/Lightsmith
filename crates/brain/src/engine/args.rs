@@ -328,6 +328,20 @@ fn word_in(text: &str, w: &str) -> bool {
 /// GUPPI's spare room on the card for Vulkan builds (MiB), until Lamplight 52 sets it itself.
 pub const VULKAN_MARGIN_KEY: &str = "LLAMA_GUPPI_MARGIN_MIB";
 pub const VULKAN_MARGIN_MIB: &str = "2048";
+/// Lamplight 55 can write broken text with Gemma 4 on CUDA while GUPPI is on (Lamplight's report, Dec 24); 0 here
+/// avoided it on their three prompts up to 6K tokens, tool jobs untested. This, `gemma4_fault` and the line in
+/// data/rentjob/chat-pod.sh can go once nobody runs 55.
+pub const GEMMA4_KEY: &str = "LLAMA_KQ_MASK_POS";
+/// Whether this start is the one that fault touches: Gemma 4 on a CUDA build of Lamplight 55. Release 56 has
+/// the fix, so it switches off there by itself.
+pub fn gemma4_fault(info: Option<&gguf::Info>, be: u64, exe: &Path) -> bool {
+    be == 55 && info.is_some_and(|i| i.arch.to_lowercase().starts_with("gemma4")) && cuda_build(exe)
+}
+/// Whether the engine beside `exe` has CUDA's library.
+fn cuda_build(exe: &Path) -> bool {
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    std::fs::read_dir(dir).is_ok_and(|r| r.filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().to_lowercase().contains("ggml-cuda")))
+}
 /// Whether the engine beside `exe` is a Vulkan build (Vulkan's library there and no CUDA one).
 pub fn vulkan_build(exe: &Path) -> bool {
     let dir = exe.parent().unwrap_or(Path::new("."));
@@ -382,6 +396,47 @@ fn remove_pair(args: &mut Vec<String>, flag: &str) -> bool {
             true
         }
         None => false,
+    }
+}
+
+/// The longest piece an embedding server takes, in tokens: a library piece (1,800 characters) of dense symbols is about
+/// 1,300. A model that reads less than this sets its own limit.
+const VECTOR_PIECE: u64 = 2048;
+
+/// Turns a chat brain's command line into an embedding server's. llama-server reads a piece in one physical batch and
+/// answers 500 when it doesn't fit, except for models that pool the last token (Qwen3-Embedding), which it splits. So
+/// the batch holds the longest piece, and 16 texts share one chat memory of four such pieces. Measured on 4 cores with
+/// llama.cpp b12418: 32 short pieces took 6 s (one slot and the chat's 32k memory: 11 s) at 1.8 GB instead of 4.5 GB
+/// with Qwen3-Embedding-0.6B, and 1.4 s instead of 3 s with nomic-embed-text-v1.5.
+pub fn for_vectors(args: &mut Vec<String>, gguf: &Path, f: &Facts) {
+    for flag in ["-c", "--ctx-size", "-b", "--batch-size", "-ub", "--ubatch-size", "-np", "--parallel", "--cache-reuse", "--cache-ram", "-cram", "--slot-save-path", "--pooling"] {
+        while remove_pair(args, flag) {}
+    }
+    let info = gguf::info(gguf);
+    let piece = info.as_ref().and_then(|i| i.ctx_train).filter(|c| *c > 0).unwrap_or(VECTOR_PIECE).min(VECTOR_PIECE);
+    // Texts share one memory where the engine can; without that, each slot needs a whole piece of its own.
+    let shares = f.help.as_deref().is_none_or(|h| h.contains("--kv-unified"));
+    // A big model on a full computer: fewer texts at once in a quarter of the memory.
+    let tight = f.free_ram.min(f.container_free) < file_size(gguf) * 1.2 + 3.0 * 1024f64.powi(3);
+    let (slots, ctx) = match (shares, tight) {
+        (true, false) => (16, piece * 4),
+        (true, true) => (4, piece),
+        (false, false) => (4, piece * 4),
+        (false, true) => (1, piece),
+    };
+    for (flag, n) in [("-c", ctx), ("-b", piece), ("-ub", piece), ("-np", slots)] {
+        args.extend([flag.to_string(), n.to_string()]);
+    }
+    if shares && !has_any(args, &["-kvu", "--kv-unified"]) {
+        args.push("--kv-unified".into());
+    }
+    if !has(args, "--embedding") {
+        args.push("--embedding".into());
+    }
+    // The file says how its vectors are made. One that doesn't would give a vector per word, which no search can use.
+    if let Some(i) = info.filter(|i| i.pooling.is_none()) {
+        let how = if i.arch.starts_with("qwen") { "last" } else { "mean" };
+        args.extend(["--pooling".into(), how.into()]);
     }
 }
 
@@ -627,8 +682,11 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     // Lamplight 51 (Dec 17): on Vulkan the card's free-memory report runs low, so GUPPI keeps 2 GiB back when it fits
     // the brain to the card. Lamplight 52 (its PR 132) does this itself; until then the launcher sets the key. A value
     // already set wins.
-    if vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
+    if be < 52 && vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
         env.insert(VULKAN_MARGIN_KEY.into(), VULKAN_MARGIN_MIB.into());
+    }
+    if !cpu && gemma4_fault(info.as_ref(), be, exe) && !env.contains_key(GEMMA4_KEY) {
+        env.insert(GEMMA4_KEY.into(), "0".into());
     }
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
@@ -825,7 +883,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     }
     {
         // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
-        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
+        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) || x::mtp_slower(info.as_ref()) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
@@ -970,6 +1028,17 @@ mod tests {
         assert!(vulkan_build(&exe));
         std::fs::write(d.join("ggml-cuda.dll"), b"").unwrap();
         assert!(!vulkan_build(&exe));
+        // Gemma 4's fault: only on CUDA, only on Lamplight 55.
+        let info = |arch: &str| {
+            let f = d.join(format!("{arch}.gguf"));
+            gguf::write_fixture(&f, &[("general.architecture".to_string(), serde_json::json!(arch))], &[], 4096).unwrap();
+            gguf::info(&f)
+        };
+        let (gemma, qwen) = (info("gemma4"), info("qwen4exp"));
+        assert!(gemma4_fault(gemma.as_ref(), 55, &exe));
+        assert!(!gemma4_fault(gemma.as_ref(), 54, &exe) && !gemma4_fault(gemma.as_ref(), 56, &exe) && !gemma4_fault(qwen.as_ref(), 55, &exe) && !gemma4_fault(None, 55, &exe));
+        std::fs::remove_file(d.join("ggml-cuda.dll")).unwrap();
+        assert!(!gemma4_fault(gemma.as_ref(), 55, &exe));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -981,6 +1050,33 @@ mod tests {
         assert_eq!(version_build(Some("version: 1.0.0-dev (build 12708, commit a60927dff)")), 12708);
         assert_eq!(version_build(Some("version: 1.0.0-dev")), 0);
         assert_eq!(version_build(None), 0);
+    }
+
+    #[test]
+    fn an_embedding_server_gets_its_own_sizes_not_the_chats() {
+        let d = std::env::temp_dir().join(format!("ls-vectors-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let model = |name: &str, arch: &str, ctx: u64, pooling: Option<u64>| {
+            let mut kv = vec![("general.architecture".to_string(), serde_json::json!(arch)), (format!("{arch}.context_length"), serde_json::json!(ctx))];
+            kv.extend(pooling.map(|p| (format!("{arch}.pooling_type"), serde_json::json!(p))));
+            let f = d.join(name);
+            gguf::write_fixture(&f, &kv, &[], 4096).unwrap();
+            f
+        };
+        let gb = 1024f64.powi(3);
+        let line = |file: &Path, free: f64, help: Option<&str>| {
+            let f = Facts { free_ram: free * gb, container_free: f64::INFINITY, total_ram: 32.0 * gb, cpus: 8, cpu_model: String::new(), arm: false, platform: "linux".into(), caps: Caps::default(), help: help.map(str::to_string), version: None, container_limit: None, on_battery: false, template_dir: PathBuf::new() };
+            let mut a = sv(&["-m", "x", "-c", "32768", "-ngl", "0", "-b", "512", "-ub", "512", "-np", "1", "--cache-reuse", "256", "--cache-ram", "8192"]);
+            for_vectors(&mut a, file, &f);
+            a[2..].join(" ")
+        };
+        let qwen = model("qwen.gguf", "qwen3", 32768, Some(3));
+        assert_eq!(line(&qwen, 16.0, None), "-ngl 0 -c 8192 -b 2048 -ub 2048 -np 16 --kv-unified --embedding");
+        assert_eq!(line(&qwen, 2.0, None), "-ngl 0 -c 2048 -b 2048 -ub 2048 -np 4 --kv-unified --embedding");
+        assert_eq!(line(&qwen, 16.0, Some("an engine without it")), "-ngl 0 -c 8192 -b 2048 -ub 2048 -np 4 --embedding");
+        // A model made for 512 tokens is never given more: it refuses a longer piece instead of reading past its end.
+        assert_eq!(line(&model("bert.gguf", "bert", 512, None), 16.0, None), "-ngl 0 -c 2048 -b 512 -ub 512 -np 16 --kv-unified --embedding --pooling mean");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

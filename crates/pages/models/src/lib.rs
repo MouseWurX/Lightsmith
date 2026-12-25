@@ -122,7 +122,7 @@ impl ModelsPage {
     fn hw(&self) -> Hardware { self.hw.clone().unwrap_or_default() }
 
     fn pick_file(&mut self, cx: &mut Ctx) {
-        let Some(p) = rfd::FileDialog::new().set_title("Add a model file").add_filter("GGUF model", &["gguf"]).pick_file() else { return };
+        let Some(p) = lightsmith_ui::dialog::file().set_title("Add a model file").add_filter("GGUF model", &["gguf"]).pick_file() else { return };
         let file = p.to_string_lossy().into_owned();
         if let Some(why) = state::file_refused(&file) {
             self.note = Some((Status::Bad, why));
@@ -375,7 +375,7 @@ impl ModelsPage {
                         if busy { side_badge(ui, Status::Busy, "Saving"); return; }
                         let shown = r.options.iter().find(|o| o.0 == r.current).map(|o| o.1.clone()).unwrap_or_else(|| if r.current.is_empty() { "None".into() } else { r.current.clone() });
                         let mut pick = r.current.clone();
-                        ui.add_enabled_ui(r.options.len() > 1 || r.current.is_empty(), |ui| {
+                        ui.add_enabled_ui(r.options.iter().any(|o| o.0 != r.current), |ui| {
                             egui::ComboBox::from_id_salt(format!("role-{}", r.id)).selected_text(shown).width(220.0).show_ui(ui, |ui| {
                                 for (v, l) in &r.options { ui.selectable_value(&mut pick, v.clone(), l); }
                             });

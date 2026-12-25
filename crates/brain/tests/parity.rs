@@ -508,7 +508,7 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
 
 /// Catalogue entries Bob added after the recorded answers (tests/golden/BOB-COMMIT.txt): left out on both sides, so a
 /// recording from a newer Bob compares as well.
-const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "bobert-35bob-q3-k-m", "bobert-35bob-q4-k-m", "riker-28bob-q3-k-m", "riker-28bob-q4-k-m", "bill-20bob-q3-k-m", "bill-20bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
+const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
 
 /// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
 fn lightsmith_model_ids() -> Vec<String> {
@@ -648,6 +648,22 @@ fn lightsmith_defaults(cfg_file: &Path, path: &str, want: &mut Value) {
             if let Some(v) = want.pointer_mut(ptr).filter(|v| **v == Value::Bool(false)) {
                 *v = Value::Bool(true);
             }
+        }
+    }
+}
+
+/// Lightsmith's automatic context size fits the computer (place.rs settle_auto), where Bob's is fixed: on the recorded
+/// computer, with 20 GB of RAM free, Qwen3.6 35B gets 32K instead of 256K and its smaller build 64K instead of 128K.
+fn fitted_sizes(want: &mut Value) {
+    for b in want.pointer_mut("/body/brains").and_then(Value::as_array_mut).into_iter().flatten() {
+        let (size, was, now) = match b["bobPick"].as_u64() {
+            Some(262144) => (32768, "Automatic uses 256K.", "Automatic uses 32K."),
+            Some(131072) => (65536, "Automatic uses 128K.", "Automatic uses 64K."),
+            _ => continue,
+        };
+        b["bobPick"] = json!(size);
+        if let Some(g) = b["guide"].as_str().map(|g| g.replace(was, now)) {
+            b["guide"] = json!(g);
         }
     }
 }
@@ -1098,6 +1114,9 @@ fn rust_answers_as_node_does() {
             let mut want_m: Value = serde_json::from_str(&masked(&serde_json::to_string(want).unwrap_or_default(), "\u{1}no-home\u{1}", w, true)).unwrap_or_else(|_| want.clone());
             drop_lightsmith_models(&mut want_m);
             lightsmith_defaults(&cfg, path_only, &mut want_m);
+            if path_only == "/api/brain-ctx" {
+                fitted_sizes(&mut want_m);
+            }
             // Voice messages in Lightsmith's plain words (voice.rs BOB_WORDS).
             let want_m = lightsmith_brain::voice::reworded_value(&want_m);
             if let Some(d) = first_difference(&want_m, &got, "") {

@@ -157,7 +157,7 @@ impl Desk {
     fn write_to_chat(&self, session: &str, add: Vec<Value>) {
         let mut msgs = self.chat_msgs(session);
         msgs.extend(add);
-        let size = (self.inner.setup.env)().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
+        let size = (self.inner.setup.env)().ok().and_then(|e| self.chat_size(&e.cfg));
         let fit = chats::Fit { keep: chats::history_keep(size.unwrap_or(0)), ctx: size.map_or(flow::LOW_CTX as usize, |c| c as usize) };
         self.save(&self.file_of(session), &mut msgs, &fit, 0, session);
     }

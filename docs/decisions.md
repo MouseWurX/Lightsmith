@@ -123,3 +123,12 @@ which one it replaces. Format: date, decision, why.
   and whole numbers are the ones the PDF stores there. With nothing stored behind it, or only part of it marked, it
   stays marked. The two models are the ones the app already offers for text in pictures; nothing is downloaded unasked.
   hayro (pure Rust, MIT or Apache-2.0) draws the page.
+- **2026-12-23. Lightsmith keeps its own home pointer and port, apart from Bob's.** The owner still uses Bob until
+  Lightsmith is ready, so both must run on one computer without touching each other. The first install on a test PC
+  wrote Bob's pointer (appData/Bob/home.json) and listened on Bob's port 7777. Lightsmith now reads and writes only
+  appData/Lightsmith/home.json (or home.json beside a portable copy), listens on 7787 or the next free port (never
+  7777), refuses Bob's home folder as its own, and reads Bob's pointer and config only to add his model folders to
+  `modelSearchRoots`. A home made by an earlier Lightsmith moves itself off 7777 at the next start (`side_by_side`).
+- **2026-12-24. The app looks every message up; the model doesn't have to choose to.** The owner: "why do you have to
+  prompt him to look up knowledge?" Facts that fit ride in the note beside the message, on by default under Look up
+  knowledge. Whether answers get better is unproven in our lab, as we have yet to test.

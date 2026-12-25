@@ -43,6 +43,8 @@ struct World {
     late: usize,
     stuck: bool,
     no_delete: bool,
+    /// What the job says after the next look at it, when it ends right behind that look.
+    then: Option<Value>,
 }
 
 type Shared = Arc<Mutex<World>>;
@@ -125,7 +127,14 @@ impl Fetch for Web {
         let mine = || assert_eq!(header("X-Pick-Secret"), pod["env"]["PICK_SECRET"].as_str().unwrap());
         match path {
             "out/status.json" if w.status.is_null() => reply(404, ""),
-            "out/status.json" => reply(200, w.status.to_string()),
+            "out/status.json" => {
+                let said = w.status.to_string();
+                if let Some(next) = w.then.take() {
+                    w.status = next;
+                    w.ended = true;
+                }
+                reply(200, said)
+            }
             "out/job.log" => reply(200, "the GPU's log"),
             "out.done" if w.ended => reply(200, "x"),
             "pick" => {
@@ -209,7 +218,7 @@ fn rig(tag: &str) -> Rig {
     let hub = [("big/Moe", "model-1.safetensors", 4e9), ("big/Moe", "config.json", 900.0), ("run/Moe-GGUF", "Moe-Q4_K_M.gguf", 20e9), ("run/Moe-GGUF", "mmproj-x.gguf", 1e9)];
     let world = Arc::new(Mutex::new(World {
         asked: vec![], pods: vec![], made: 0, balance: 100.0, price: 1.0, hub: hub.map(|x| (x.0.into(), x.1.into(), x.2)).to_vec(), stamp: String::new(), role: "write", config: json!({ "text_config": { "num_experts": 128 } }),
-        status: Value::Null, ended: false, ready: vec![], put: vec![], picks: vec![], breaks: None, lose_create: false, late: 0, stuck: false, no_delete: false,
+        status: Value::Null, ended: false, ready: vec![], put: vec![], picks: vec![], breaks: None, lose_create: false, late: 0, stuck: false, no_delete: false, then: None,
     }));
     Rig { brain: brain(&root, &world), root, world }
 }
@@ -275,6 +284,21 @@ fn quants() -> Value {
 }
 fn chat() -> Value {
     json!({ "kind": "chat", "source": { "repo": "run/Moe-GGUF", "file": "Moe-Q4_K_M.gguf" }, "cards": ["NVIDIA RTX A5000", "NVIDIA L40S"], "cap_usd": 5 })
+}
+
+#[test]
+fn a_job_that_ends_between_two_questions_is_done_not_failed() {
+    let r = rig("between");
+    r.status(json!({ "phase": "setup", "step": "Getting ready", "at": 1 }));
+    {
+        let mut w = r.world.lock().unwrap();
+        w.hub.push(("me/Moe-GGUF".into(), "Moe-Q4_K_M.gguf".into(), 1234.0));
+        w.then = Some(json!({ "phase": "done", "step": "Done", "files": [{ "name": "Moe-Q4_K_M.gguf", "bytes": 1234 }], "at": 2 }));
+    }
+    let id = r.start(quants());
+    let j = r.ended(&id);
+    assert_eq!((&j["live"]["state"], &j["live"]["step"]), (&json!("done"), &json!("Done: every file is on Hugging Face. The GPU is deleted.")), "{j:#}");
+    assert_eq!(r.pods(), 0);
 }
 
 #[test]

@@ -37,7 +37,55 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
 - Tested with fakes: 9 lightwell tests (mentions, given links waking only with both packs on, order and cap, tool
   answer, word search reaching a fact without its name). Not checked in the app.
 
+- **Every message is looked up by the app** (24 Dec 2026; the owner: "why do you have to prompt him to look up
+  knowledge?"). On npc the model answered three of five questions from memory while the facts sat in the library. Now
+  `lightwell::about_message` takes a message's questions (three at most, code and small talk left out), and what fits
+  goes into the note just before the message (`knowledge::given`, called in `agent/live.rs`): up to 8 fact lines, and
+  passages only with fewer than 3 facts or from a pack the message names. The system prompt doesn't change, so the
+  server's cache holds. It costs 10 to 20 ms with 1.15 million facts; a pack still being indexed is waited on for 3 s,
+  then the message goes on without it. The step shows as "Found N entries in the knowledge library". Words only: a
+  search by meaning always finds something. The `lookup` tool stays for more. Same setting, Look up knowledge.
+- **The overview** (GET /api/knowledge/lightwell) froze the whole app for 13 minutes on npc: its links were joined in SQL,
+  the settings were read from disk for each one, and it ran on the front door's only thread. Now 2 s the first time and
+  4 ms after, and every knowledge route but the tick box runs beside that thread (`may_wait`).
+- **Order**: the longest name in the question wins ("prompt injection" isn't about Injections), a thing named in two
+  words or more comes before what search found, and "TP53 gene" comes before "Tp53 gene (mouse)" unless mice are asked
+  about. On the questions in [meaning-search.md](meaning-search.md): 470 of 480 facts (468 before), 53 of 55 related
+  questions (51), 328 of 344 programs (same), 53 of 66 unrelated ones clean (54, with nine more packs installed).
+- **A passage titled with the thing asked about** is found though the other words differ ("boiling point of tervane",
+  "It boils at"; from the Models project's trial).
+- **Code names and versions are whole** (24 Dec 2026, asked for by the Models project): the index has their parts only, so
+  `SQLITE_MAX_COLUMN` found MIN/MAX pages and 3.45.1 stood above 3.45.0. `library::Whole` picks a question's names with an
+  underscore and its version numbers (a number with one dot only after "version" or a capitalised name, so "2.5 atm" is an
+  amount), searches for their parts in a row, and puts the passages and facts that hold them first, one in the title
+  before one in the text. A code name in a title is enough for a passage to fit; a version isn't. Measured on 400 "when was
+  X released" questions over the change logs of the crates we build with and 200 names from SQLite's source notes, beside
+  15 packs, first five: versions 295 to 400, names 146 to 199; first of all: 151 to 390, 100 to 199. The 945 questions of
+  [meaning-search.md](meaning-search.md) score as before. The rest are mostly `rand_core` above `rand` at the same version.
+- **Dates, error numbers and what a question points back to** (24 Dec 2026, from the Models project's 800 lesson questions):
+  `Whole` also holds dates ("15 April 2024" is "2024-04-15") and error numbers ("error 517" is "result code 517"). A title
+  with the very version, date or number fits when the passage shares a word that says whose it is; a passage titled with
+  another one never does; and the parts of a code name count for nothing in a passage without the name. "Thodaen Museum
+  (Survey report)" is about the Thodaen Museum. A question with "it" or "they" is looked up with the sentence before it.
+  Checked with a small pack for each question, 292 with the answer in it and the same 292 without. Right passage in the
+  note: subject a sentence earlier 4 to 70 of 70, by date 8 to 36 of 36, by version 5 to 36 of 36, by error number 13 to
+  30 of 30, both of two sources 21 to 40 of 40, by code name 39 of 40 as before. With no answer in the pack, the note is
+  empty for 273 of 292 (229 before); most of the rest are passages that mention the version or name asked about.
+- **More than two passages when the question needs them** (24 Dec 2026, from the Models project's second check): a note holds
+  up to four. The best two, any other on a thing the question names (`Asked::is_on`: "compare A, B and C"), and one step on
+  from a passage on such a thing to a passage titled with a name in it (`next_passages`), if that has a word of the question
+  the first lacks. "That" points back too ("What is that code called?"). A passage with `#define NAME` comes before others
+  that mention the name, and a long one is cut around it. On questions of the same kinds as theirs, before and now: error
+  number in the sentence before 0 and 30 of 30, a constant in a long list 0 and 20 of 20, all of three things compared 0 and
+  60 of 60, both pages of a two-step question 0 and 70 of 70. Six of the Models project's own such questions work too, one
+  after a one-word name spelled like a program's, which next to nothing in the library has ("stechordb"), came to count as
+  what a question is about. The 945 older questions score the same, with as many entries
+  given; a lookup takes about a tenth longer.
+
 ## Next step
+
+- Checked on npc, 24 Dec 2026: four questions looked up unasked and answered right, none looked up for "thanks, that
+  worked". Not yet checked there: code names and versions.
 
 - Check in the app with a real facts pack (techniques pack on npc, or TACCO's facts once the knowledge store thread
   imports plugin facts as `plugin-<id>` packs): ask a question that needs one hop and read the tool answer.

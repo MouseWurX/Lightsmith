@@ -38,6 +38,7 @@ detail; this file links them all.
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
 - [repo-layout.md](docs/handoffs/repo-layout.md): the four-folder repository layout (22 Dec 2026).
+- [readme-look.md](docs/handoffs/readme-look.md): the README front page look and project logos (23 Dec 2026).
 - [installable-release.md](docs/handoffs/installable-release.md): the Windows installer, the Lab's tool list in the left menu, Model builder job cards at 1280 px.
 - [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
 - [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
@@ -75,6 +76,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
 - [email-calendar.md](docs/handoffs/email-calendar.md): Read email, Organize email and Read calendar in the Rust brain.
 - [downloads-setup.md](docs/handoffs/downloads-setup.md): engine and model downloads, models found on the drives, the Programs tab.
+- [model-memory.md](docs/handoffs/model-memory.md): how much memory the chat model takes: its starting size, one load, unloading when unused, setup's default model.
 - [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
 - [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
@@ -83,9 +85,11 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
+- [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
 - [equation-reader.md](docs/handoffs/equation-reader.md): equations a PDF only draws (matrices, sums, systems), read by two small models and kept only when both agree and match the PDF.
 - [pdf-maths.md](docs/handoffs/pdf-maths.md): maths in PDFs (fractions, roots, powers, drawn letters), how it was checked against publishers' own files, what is still marked unreadable.
+- [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
@@ -101,6 +105,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
 - [making-tools.md](docs/handoffs/making-tools.md): making pictures, clips, sound effects and songs in the Rust brain.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
+- [old-models-removed.md](docs/handoffs/old-models-removed.md): Bobert 35Bob, Riker 28Bob and Bill 20Bob out of the catalogue and the Forge plans.
 - [newer-chat-features.md](docs/handoffs/newer-chat-features.md): a specialist per chat, plain answers, decisions kept for review, the walk-through card, Save as a lesson, and Bob's December Effort changes.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.

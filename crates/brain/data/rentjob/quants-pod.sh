@@ -137,7 +137,8 @@ status step="Building the tools and downloading the model"
   mkdir -p ll && tar xzf ll.tgz -C ll --strip-components=1 --no-same-owner
   command -v cmake >/dev/null || pip install -q cmake
   CUDA=OFF; [ "$IMAT" = "on" ] && command -v nvcc >/dev/null && CUDA=ON
-  cmake -S ll -B ll/build -DGGML_CUDA=$CUDA -DCMAKE_CUDA_ARCHITECTURES=native -DLLAMA_CURL=OFF -DBUILD_SHARED_LIBS=OFF \
+  LLS=ll; [ -f ll/llama.cpp/CMakeLists.txt ] && LLS=ll/llama.cpp   # Lamplight keeps llama.cpp in llama.cpp/ (Dec 2026)
+  cmake -S "$LLS" -B ll/build -DGGML_CUDA=$CUDA -DCMAKE_CUDA_ARCHITECTURES=native -DLLAMA_CURL=OFF -DBUILD_SHARED_LIBS=OFF \
     -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF > tools-build.log 2>&1
   cmake --build ll/build --target llama-quantize llama-imatrix llama-gguf-split -j"$(nproc)" >> tools-build.log 2>&1
   pip install -q sentencepiece "protobuf>=4.21,<5" "transformers>=4.57" safetensors 2>&1 | tail -1

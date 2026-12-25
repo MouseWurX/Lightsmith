@@ -55,9 +55,19 @@ pub fn facts_of(base: &str, title: &str, topic: &str, source: &str, licence: &st
     n
 }
 
+/// An article without the line Kiwix adds at its end ("This article is issued from Wikipedia. The text is ..."), which
+/// would stand in one passage of every article.
+fn without_kiwix_line(text: &str) -> &str {
+    match text.rfind("This article is issued from ") {
+        Some(i) if text.len() - i < 600 && (i == 0 || text[..i].ends_with('\n')) => text[..i].trim_end(),
+        _ => text,
+    }
+}
+
 /// An article without its closing lists of notes, sources and links. Such a heading counts only where no other part
 /// of the article follows it, so "Notes" in an article on music and "Sources of radiation" stay.
 fn article_body(text: &str) -> &str {
+    let text = without_kiwix_line(text);
     const END: &[&str] = &["references", "see also", "external links", "notes", "further reading", "bibliography", "sources", "notes and references", "citations", "footnotes", "general references", "works cited"];
     let mut cut = text.len();
     let mut at = 0;
@@ -796,6 +806,11 @@ mod tests {
     fn wikipedia_reference_lists_are_left_out() {
         let t = "# Entropy\n\nEntropy is a measure.\n\n# References\n\n1. A book.";
         assert_eq!(article_body(t), "# Entropy\n\nEntropy is a measure.\n\n");
+        let line = "This article is issued from Wikipedia. The text is available under Creative Commons Attribution-Share Alike 4.0 unless otherwise noted.";
+        assert_eq!(article_body(&format!("# A\n\nIt is a letter.\n\n{line}\n")), "# A\n\nIt is a letter.");
+        assert_eq!(article_body(&format!("# A\n\nB\n\n## References\n\nC\n\n{line}")), "# A\n\nB\n\n");
+        let said = "The notice reads: This article is issued from Wikipedia.";
+        assert_eq!(article_body(said), said);
         // A part of the article that only sounds like a closing list stays, with everything after it.
         for t in ["# Music\n\n## Notes\n\nA note is a pitch.\n\n## Scales\n\nMany.", "# Radiation\n\n## Sources of radiation\n\nCosmic rays."] {
             assert_eq!(article_body(t), t);

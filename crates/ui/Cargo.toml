@@ -17,6 +17,11 @@ sha1 = "0.10"
 # Pictures of the screens with no window (lightsmith-shot): the same CPU renderer quick view uses.
 egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"], optional = true }
 
+[target.'cfg(windows)'.dependencies]
+# The window that owns a file dialog (dialog.rs), so the dialog never opens behind it.
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
 [features]
 shot = ["dep:egui_software_backend"]
 
