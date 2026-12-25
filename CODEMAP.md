@@ -107,6 +107,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [old-models-removed.md](docs/handoffs/old-models-removed.md): Bobert 35Bob, Riker 28Bob and Bill 20Bob out of the catalogue and the Forge plans.
 - [newer-chat-features.md](docs/handoffs/newer-chat-features.md): a specialist per chat, plain answers, decisions kept for review, the walk-through card, Save as a lesson, and Bob's December Effort changes.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
+- [untested-planners.md](docs/handoffs/untested-planners.md): the bit planners that skipped tests, removed 25 Dec 2026.
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
 - [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
