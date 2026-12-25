@@ -13,9 +13,10 @@
 //! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it. Incognito chats and "Sum up
-//! and carry on" are in `extras`, with the calls they use.
+//! and carry on" are in `extras`, and deleting chats from the list in `remove`, with the calls they use.
 pub mod extras;
 pub mod model;
+pub mod remove;
 mod view;
 pub mod voice;
 
@@ -36,6 +37,13 @@ pub struct ChatPage {
     pub heads: Vec<HeadInfo>,
     pub working: Vec<String>,
     pub search: String,
+    /// The chat list is out, over the conversation. Otherwise only its edge shows, beside the main menu; the pointer
+    /// on the edge brings it out.
+    pub list_open: bool,
+    /// When the pointer came to the edge, or left the list; and that the edge may bring it out (not straight after it
+    /// went back under the pointer).
+    list_since: Option<f64>,
+    list_ready: bool,
     pub input: String,
     pub effort: Effort,
     /// "Effort on one model" (soloEffort): changes what each level's hint says.
@@ -75,6 +83,7 @@ pub struct ChatPage {
     /// A chat was opened (at start: the most recent one, once the list is in).
     opened: bool,
     pub extras: extras::Extras,
+    pub remove: remove::Remove,
 }
 
 impl Default for ChatPage { fn default() -> Self { Self::new() } }
@@ -82,11 +91,11 @@ impl Default for ChatPage { fn default() -> Self { Self::new() } }
 impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
-            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
+            conv: Conversation::new("main", true), chats: vec![], heads: vec![], working: vec![], search: String::new(), list_open: false, list_since: None, list_ready: false, input: String::new(), effort: Effort::Low,
             solo: false, plain: true, size: None, session_ctx: json!({}), answers: Answers::default(), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
-            extras: Default::default(),
+            extras: Default::default(), remove: Default::default(),
         }
     }
 
@@ -94,6 +103,9 @@ impl ChatPage {
 
     /// The Effort that goes with the next message: Low while Gaming mode holds it there.
     pub fn effort_now(&self) -> Effort { if self.conv.gaming == Some(true) { Effort::Low } else { self.effort } }
+
+    /// Puts the chat list away; the next time it opens it shows every chat again.
+    pub fn close_list(&mut self) { self.list_open = false; self.list_since = None; self.list_ready = false; self.search.clear(); self.remove = Default::default(); }
 
     fn load_chats(&self, cx: &Ctx) { cx.spawn(ID, "chats", |b| b.get("/api/chats")); self.load_heads(cx); }
 
@@ -446,7 +458,7 @@ impl Page for ChatPage {
     fn finds(&self) -> Vec<Findable> {
         self.chats.iter().map(|c| Findable { label: c.title.clone(), kind: "Chat", words: if c.pinned { "pinned".into() } else { String::new() }, key: c.id.clone() }).collect()
     }
-    fn open_found(&mut self, key: &str, cx: &mut Ctx) { self.open_chat(key, cx); }
+    fn open_found(&mut self, key: &str, cx: &mut Ctx) { self.close_list(); self.open_chat(key, cx); }
     fn slot(&self) -> Slot { Slot::Main }
 
     fn start(&mut self, cx: &mut Ctx) {
@@ -459,6 +471,7 @@ impl Page for ChatPage {
     /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
     /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
     fn on_front(&mut self, cx: &mut Ctx) {
+        self.close_list();
         cx.spawn(ID, "settings", |b| b.get("/api/settings"));
         self.load_extras(cx);
         self.load_rented(cx);
@@ -481,6 +494,8 @@ impl Page for ChatPage {
             // Another chat asked this head: its chat has two new messages.
             "head-talk" => { self.load_chats(cx); if ev["sessionId"].as_str() == Some(self.conv.session()) && !self.conv.busy() { self.load_history(cx); } }
             "status" => self.status_from(ev),
+            // Deleted here or in another window.
+            "chats-deleted" => { let ids = remove::ids_in(ev, "ids"); self.chats_gone(&ids, cx); }
             _ => {}
         }
         // "Read replies aloud": the answer this chat's turn settled on.
@@ -495,6 +510,7 @@ impl Page for ChatPage {
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
         let Some(r) = self.extras_reply(r, cx) else { return };
+        let Some(r) = self.remove_reply(r, cx) else { return };
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),

@@ -86,7 +86,7 @@ See also: #find
 words: conversation message ask new chat list history search chats pinned
 Type a question or describe a task and press Enter. The reply is written as it arrives; Stop ends it early.
 
-- **Chat list**: your chats, pinned first, then the most recent. Search chats filters it by title.
+- **Chats**: the edge beside the main menu. Rest the pointer on it, or click it, and your chats slide out: pinned first, then the most recent. Search chats filters them by title. The list goes back when the pointer leaves, when you pick a chat, or on Esc.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
 - **Incognito**: starts a chat that is never saved. See Incognito chats.
 - **Effort**: how much work the assistant does before it answers.
@@ -99,7 +99,7 @@ See also: #effort, #chat-specialist, #reasoning, #approvals, #walk-through, #mes
 
 ## Incognito chats {#incognito}
 words: incognito private guest chat nothing saved no memory friend visitor secret
-Press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
+Open Chats and press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
 
 - Nothing is written to disk. It isn't in the chat list, Topics or search, and it is gone when you open another chat or close Lightsmith.
 - The assistant doesn't read or write memory, and can't save notes or procedures from it.

@@ -71,6 +71,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
+- [chat-list-tucked.md](docs/handoffs/chat-list-tucked.md): the chat list, tucked behind the main menu until the pointer rests on its edge.
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [chat-memory-routes.md](docs/handoffs/chat-memory-routes.md): chat and memory write routes in the Rust brain (slice 9).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
@@ -127,6 +128,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
 - [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
 - [tidy-and-chat-actions.md](docs/handoffs/tidy-and-chat-actions.md): Tidy up with every setting on, Try again and Edit, guest chats and Sum up and carry on in the Rust brain.
+- [delete-chats.md](docs/handoffs/delete-chats.md): deleting one or several chats from the chat list.
 - [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".
 - [routines-n8n.md](docs/handoffs/routines-n8n.md): n8n import, every routine step and start, Ollama steps and Watch web pages in the Rust brain.
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
