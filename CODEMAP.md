@@ -88,6 +88,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
+- [equation-reader.md](docs/handoffs/equation-reader.md): equations a PDF only draws (matrices, sums, systems), read by two small models and kept only when both agree and match the PDF.
 - [pdf-maths.md](docs/handoffs/pdf-maths.md): maths in PDFs (fractions, roots, powers, drawn letters), how it was checked against publishers' own files, what is still marked unreadable.
 - [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
