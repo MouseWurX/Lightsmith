@@ -2129,6 +2129,7 @@ dependencies = [
 name = "lightsmith-brain"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "encoding_rs",
  "fancy-regex",
  "getrandom 0.2.17",
@@ -2211,6 +2212,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "egui_software_backend",
+ "image",
  "lightsmith-shell",
  "lightsmith-ui",
  "resvg",
