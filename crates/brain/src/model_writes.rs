@@ -105,6 +105,10 @@ fn conflict(msg: &str) -> Reply {
 /// ModelShop.use: make Bob use a model that is here.
 fn use_model(m: &Machine, s: &mut Settings, id: &str) -> Picked {
     let cfg = s.cfg.clone();
+    // A model file you added isn't in the catalogue: it becomes the chat model the way Roles does it.
+    if config::clean_own_models(cfg.get("ownModels")).iter().any(|o| o["id"] == *id) {
+        return set_role(m, s, "bob", id);
+    }
     let entry = catalog_entry(&cfg, id).filter(|e| truthy(get(e, "use"))).ok_or_else(|| conflict("That model has nothing to switch to."))?;
     let scan = models::found(&cfg);
     let ollama = Ollama::read(&cfg);

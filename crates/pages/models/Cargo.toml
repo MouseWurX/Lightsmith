@@ -12,8 +12,6 @@ lightsmith-ui = { path = "../../ui" }
 # The engines a picked model runs on (setup::engines_for), shared with the first-run setup.
 lightsmith-page-settings = { path = "../settings" }
 serde_json = "1"
-# Add a model file: the system file picker, in the window (not the brain's own picker).
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 open = "5"
 # Pictures of the page with no window (models-shot), drawn on the CPU like the app.
 egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"], optional = true }

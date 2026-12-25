@@ -297,9 +297,22 @@ mod tests {
         assert_eq!(r.body["added"]["id"], "own-my-remix-9b");
         assert_eq!(post("/api/own-models", json!({ "gguf": file })).body["error"], "That file is already on the list.");
         assert_eq!(post("/api/own-models", json!({ "gguf": "/nowhere/x.gguf" })).status, 400);
+        // Make default takes a file of your own, though the catalogue has no entry to switch to.
+        let mut c = Call::get("/api/models/use");
+        c.method = "POST".into();
+        c.body = Some(json!({ "id": "own-my-remix-9b" }));
+        c.local = true;
+        let r = crate::model_writes::pick(&b, &c);
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert_eq!(b.cfg()["models"]["bob"], "own-my-remix-9b");
+        assert_eq!(b.cfg()["llamacpp"]["models"]["own-my-remix-9b"], json!(file));
+        // A converter's leftover name gives way to the file's.
+        let hf = dir.join("Wick-35B-IQ3.gguf");
+        crate::engine::gguf::write_fixture(&hf, &[("general.architecture".into(), json!("qwen3")), ("general.name".into(), json!("Hf")), ("general.size_label".into(), json!("256x23B"))], &[], 4096).unwrap();
+        assert_eq!(post("/api/own-models/inspect", json!({ "file": hf.to_string_lossy() })).body["name"], "Wick-35B-IQ3");
         Settings::open(&b.home, &b.machine).save(&json!({ "models": { "tinker": "own-my-remix-9b" } })).unwrap();
         let r = post("/api/own-models/remove", json!({ "id": "own-my-remix-9b" }));
-        assert_eq!(r.body, json!({ "ownModels": [], "cleared": ["tinker"] }));
+        assert_eq!(r.body, json!({ "ownModels": [], "cleared": ["bob", "tinker"] }));
         assert_eq!(b.cfg()["models"]["tinker"], "");
         assert!(gguf.exists(), "the file itself is never touched");
         assert_eq!(post("/api/own-models/remove", json!({ "id": "own-my-remix-9b" })).status, 404);

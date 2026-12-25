@@ -539,6 +539,21 @@ mod tests {
         assert_eq!(cmp_version("1.5", "1.5.0"), Equal);
     }
 
+    /// Three pages of MouseWurX's were deleted from Hugging Face (Dec 24 2026): nothing here may download from them, least of all
+    /// a Forge plan that would rent a card first.
+    #[test]
+    fn nothing_downloads_from_the_removed_pages() {
+        const GONE: [&str; 3] = ["MouseWurX/35Bob-Bobert", "MouseWurX/28Bob-Riker", "MouseWurX/20Bob-Bill"];
+        let list = catalog().to_string();
+        assert!(GONE.iter().all(|g| !list.contains(g)));
+        assert!(["Bobert 101Bob", "Riker 89Bob", "Bill 77Bob"].iter().all(|n| list.contains(n)), "the Flash-Next cuts stay");
+        let plans = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../forge/forge/plans");
+        for f in std::fs::read_dir(plans).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|e| e == "json")) {
+            let text = std::fs::read_to_string(f.path()).unwrap();
+            assert!(GONE.iter().all(|g| !text.contains(&format!("hf:{g}"))), "{}", f.path().display());
+        }
+    }
+
     #[test]
     fn a_fetched_list_must_pin_every_file() {
         let shipped = json!({ "models": [] });

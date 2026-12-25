@@ -1,6 +1,6 @@
 {
   "run": "bench-bobert",
-  "note": "10 Nov: a benchmark-only run. The card serves Bobert's Q4 and Q3 files straight from his Hugging Face page (private, so the pod gets the token) and this PC runs the same expert and tool tests Bill's run will, so the numbers compare like for like. No teacher, no lessons, no drive: the card can be anywhere, even while Bill's run holds the Tokyo drive. Cheapest 48 GB cards first; an 80 GB card is the step-up. The run's whole cost is the llama-server build (10-15 min) plus the tests; the owner's quote is about $3-8, cap $12 / 4 h. Nothing is uploaded; only the test reports come to this PC (out/bench/bench-bobert/).",
+  "note": "10 Nov: a benchmark-only run. The card serves Bobert's Q4 and Q3 files straight from his Hugging Face page (private, so the pod gets the token) and this PC runs the same expert and tool tests Bill's run will, so the numbers compare like for like. No teacher, no lessons, no drive: the card can be anywhere, even while Bill's run holds the Tokyo drive. Cheapest 48 GB cards first; an 80 GB card is the step-up. The run's whole cost is the llama-server build (10-15 min) plus the tests; the owner's quote is about $3-8, cap $12 / 4 h. Nothing is uploaded; only the test reports come to this PC (out/bench/bench-bobert/). | 24 Dec: the pages of 35Bob-Bobert, 28Bob-Riker and 20Bob-Bill come off Hugging Face, so this plan now serves stock Qwen3.6-35B-A3B. The Lab's Open a rental takes its card list and caps from here.",
   "benchmark_only": true,
   "teacher": "Qwen/Qwen3.6-35B-A3B",
   "counts": "expert-counts-2026-11-04T23-23-19.json",
@@ -29,16 +29,10 @@
     "hours_each": 1.5,
     "models": [
       {
-        "name": "35Bob",
-        "nickname": "Bobert",
-        "file": "hf:MouseWurX/35Bob-Bobert:35Bob-Q4_K_M.gguf",
-        "quant": "Q4_K_M"
-      },
-      {
-        "name": "35Bob-Q3",
-        "nickname": "Bobert Q3",
-        "file": "hf:MouseWurX/35Bob-Bobert:35Bob-Q3_K_M.gguf",
-        "quant": "Q3_K_M"
+        "name": "qwen36",
+        "nickname": "stock Qwen3.6-35B-A3B",
+        "file": "hf:unsloth/Qwen3.6-35B-A3B-GGUF:Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+        "quant": "UD-Q4_K_XL"
       }
     ],
     "commands": [
