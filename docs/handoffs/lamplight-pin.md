@@ -80,3 +80,22 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   off there by themselves.
 - Needs a person: update on the real PC, then load NemoChonk and Qwen3.6 35B and compare the size shown with the
   engine's.
+
+## Lamplight 56 (Dec 25)
+
+- Pin moved to `lamplight-56b12359` (pre-release), also in `data/rentjob/chat-pod.sh`. Checksums: win-x64
+  `82c30a4e...2a03`, linux-x64 `04437ddc...bcc5`; the release's `.sha256` files and the hashes of the downloaded files
+  agree. Test: `releases.rs` `lamplight_56_is_the_pinned_engine`.
+- Why: GUPPI no longer sets the position mask for models with a sliding window (Lamplight's 0506), so Gemma 4 writes
+  clean text on CUDA. This is a stopgap by Lamplight's own notes: the cause is still open, and the true fix comes in a
+  later release. Tool jobs on 56 with a graphics card are untested. `gemma4_fault` stays for a computer still on 55.
+- The log should say at load: "the position mask (0026) stays off: this brain has a sliding window".
+- Also on by default in 56, by Lamplight's notes and not measured here: Mistral 5 Nano's reading memory holds experts
+  while it writes (0513, writing went from about 59 to 63 tokens a second on the desktop), and crash fixes for several chats (0477).
+- **Linux with an NVIDIA card:** the Linux files of 55 and 56 load only with CUDA 12 libraries. llama.cpp b12359 has a
+  CUDA 12.8 and a CUDA 13.5 Ubuntu build, and the installer took the newest, so Lamplight's CUDA file could not load
+  there. It now takes the CUDA 12 build (`engine-releases.json` `baseNvidia`, `engine_install.rs` `base_of`). Rented
+  cards fetched CUDA 13 libraries too and fell back to building Lamplight on the rental; `chat-pod.sh` now fetches
+  what the file names. Windows files are built with CUDA 13 and were right. Neither was run on a card.
+- `parity.rs`: a weekday check-in's next time may be three days off (same change as in PR 191).
+- Needs a person: update on the real PC, load Gemma 4 and read a long answer, then a tool job.
