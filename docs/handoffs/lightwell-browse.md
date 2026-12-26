@@ -21,17 +21,20 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
 | left out | `query` | What it was before, then up to 5 links from what it found |
 | `map` | `offset` | Every pack with its top branches, 20 packs a page |
 | `browse` | `path`, `offset` | A branch's branches, then its items, 20 rows a page |
-| `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths, 10 a page |
+| `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. When no item has all the words: `Nothing has all of "..." in <path>. Nearest:` and up to 5 items, those the words name first |
 | `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts, then one passage a call. The first page ends with up to 5 links |
 | `related` | `path`, `offset` | What is next to it in its branch, and its links both ways, 10 a page |
 
 - An address is the readable path, `Pack > Branch > Item`. A bare name works when one item has it. A path that isn't there
-  gives the nearest branch that is.
+  gives the nearest branch that is, or `Items it names:` when part of it is an item's name ("Lorgul county"). When it still
+  names one thing, that is shown under the line `There is no "...". The nearest to it:`.
 - Pages end `(More: call again with offset N.)`; past the end is `No more (after the first N).`
 - The map goes beside each message by itself, late in the turn note so the prompt cache holds: 1,200 characters at most, not
   for small talk, a guest, or with no pack on.
 - The two newest lookup replies stay whole. Once the older ones pass 7,000 characters together, each becomes a line such as
   `(Looked at A > B, offset 20. The same call shows it again.)`, and the repeat guard lets the same call run again.
+- Links are headed `Links:` everywhere. A reason the pack gives ("grew up in") is shown over "named here". What an item names
+  comes before what names it, and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
 - Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
   opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
   subject: every 5th lookup of a turn ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
@@ -64,6 +67,14 @@ On 9 packs of 1.15 million facts and 290,000 things, 4 cores, a build at optimis
 ## What is left
 
 - Not yet checked in the app.
+- Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
+  questions, three ways: no list, `Links:`, and a longer heading. The code is ready but not in: it goes in only if it helps
+  and doesn't cause lookups where one fact is enough. `"beside": "no links"` in a trial case hides the list
+  ([lookup-trial.md](../lookup-trial.md)).
+- Seen with Qwen3.5-4B on the three-step questions, too few to count: after one or two right lookups it searches the web for
+  a name the library has ("Kelvane mayor"). Next step if larger models do it too: let an empty web search say that the
+  library has an item of that name. Failed runs before the fixes here came from replies that hid the way on: "Nothing found"
+  for a search with one word too many, "Lorgul county" not finding Lorgul, and a search line with half of a short text.
 - That a model finds things faster or more often this way is unproven in our lab, as we have yet to test it on more than the
   cases above. Models' lessons are to teach it.
 - A tree for 274,114 Wikipedia articles (Models) hasn't been read here yet.

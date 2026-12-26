@@ -50,6 +50,8 @@ One JSON object a line. A key it doesn't know is an error.
   `source` may be left out) goes into a second pack, Case facts, as one of Lightwell's own facts.
 - `links` (`{"from", "to", "why"}`) and `tree` (the lines of a `tree.jsonl`, see `lightwell_tree.rs`) go beside the facts of
   both kinds. A tree's line finds its fact by `id` or `passages`, for facts that have an `id`, else by `title` or `thing`.
+- `beside`: what the model doesn't get to see of the note the app puts beside a message. `"no links"` takes the links out of
+  it, `"nothing"` the whole note (the knowledge map stays). It works on the request on its way to the server, so the app itself is unchanged.
 - `expect` and `note` are ignored.
 
 ## The results

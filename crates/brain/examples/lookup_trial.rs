@@ -15,6 +15,7 @@
 
 use lightsmith_brain::agent::live::{Desk, Link, Setup};
 use lightsmith_brain::agent::stream::{split_url, Wait};
+use lightsmith_brain::lightwell_browse::LINKS;
 use lightsmith_brain::agent::{web, Can, Env, Os};
 use lightsmith_brain::outside::{Cut, Fetch, Opened, Outside, WebReply};
 use lightsmith_brain::{config, knowledge, library, lightwell, lightwell_tree, looked_up, Home, Machine};
@@ -115,6 +116,16 @@ struct Case {
     /// The links.jsonl and tree.jsonl of the case's packs.
     links: Vec<Value>,
     tree: Vec<Value>,
+    beside: Beside,
+}
+
+/// What of the note beside a message the model gets to see: the case's "beside".
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Beside {
+    #[default]
+    All,
+    NoLinks,
+    Nothing,
 }
 
 /// "2026-12-23" (noon) or "2026-12-23T09:26:00Z", in milliseconds since 1970, UTC.
@@ -152,7 +163,7 @@ fn list(v: &Value, k: &str) -> Res<Vec<Value>> {
 
 impl Case {
     fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -187,7 +198,13 @@ impl Case {
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
-        Ok(Case { id, turns, pages, entries: record(&entries)?, facts, links: list(v, "links")?, tree: list(v, "tree")? })
+        let beside = match &v["beside"] {
+            Value::Null => Beside::All,
+            b if b == "no links" => Beside::NoLinks,
+            b if b == "nothing" => Beside::Nothing,
+            b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
+        };
+        Ok(Case { beside, id, turns, pages, entries: record(&entries)?, facts, links: list(v, "links")?, tree: list(v, "tree")? })
     }
 }
 
@@ -289,7 +306,7 @@ impl Outside for Nothing {
 
 // ---- the model server ------------------------------------------------------------------------------------------------
 
-/// A port on this computer that hands every request on to the model server unchanged, and keeps a copy of the chat ones:
+/// A port on this computer that hands every request on to the model server, less what the case's "beside" leaves out, and keeps a copy of the chat ones:
 /// the loop speaks to this computer only, and the copies hold each tool call whole.
 struct Door {
     port: u16,
@@ -297,6 +314,7 @@ struct Door {
     host: String,
     base: String,
     sent: Arc<Mutex<Vec<Value>>>,
+    beside: Arc<Mutex<Beside>>,
 }
 
 impl Door {
@@ -304,12 +322,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default() };
-        let (host, base, sent) = (door.host.clone(), door.base.clone(), door.sent.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), beside: Arc::default() };
+        let (host, base, sent, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.beside.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent) = (host.clone(), base.clone(), sent.clone());
-                std::thread::spawn(move || pass(s, to, &host, &base, &sent));
+                let (host, base, sent, beside) = (host.clone(), base.clone(), sent.clone(), beside.clone());
+                std::thread::spawn(move || pass(s, to, &host, &base, &sent, *beside.lock().unwrap()));
             }
         });
         Ok(door)
@@ -326,9 +344,9 @@ impl Door {
 }
 
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, sent: &Mutex<Vec<Value>>) -> Option<()> {
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, sent: &Mutex<Vec<Value>>, beside: Beside) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
-    let (head, body) = loop {
+    let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
         raw.extend_from_slice(&buf[..n]);
         let Some(at) = raw.windows(4).position(|w| w == b"\r\n\r\n") else { continue };
@@ -343,11 +361,15 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, s
     let mut lines = head.lines();
     let (method, path) = lines.next()?.split_once(' ')?;
     if path.starts_with("/v1/chat/completions") {
+        if beside != Beside::All {
+            body = leave_out(&body, beside)?;
+        }
         sent.lock().unwrap().push(serde_json::from_slice(&body).unwrap_or(Value::Null));
     }
-    let rest: String = lines.filter(|l| !l.to_ascii_lowercase().starts_with("host:")).map(|l| format!("{l}\r\n")).collect();
+    let ours = |l: &str| ["host:", "content-length:"].iter().any(|h| l.to_ascii_lowercase().starts_with(h));
+    let rest: String = lines.filter(|l| !ours(l)).map(|l| format!("{l}\r\n")).collect();
     let mut far = TcpStream::connect_timeout(&to, Duration::from_secs(5)).ok()?;
-    far.write_all(format!("{method} {base}{path}\r\nHost: {host}\r\n{rest}\r\n").as_bytes()).ok()?;
+    far.write_all(format!("{method} {base}{path}\r\nHost: {host}\r\nContent-Length: {}\r\n{rest}\r\n", body.len()).as_bytes()).ok()?;
     far.write_all(&body).ok()?;
     // The loop hanging up ends the reply at the server too, also while it is still reading the prompt.
     let (mut near, far2) = (from.try_clone().ok()?, far.try_clone().ok()?);
@@ -364,6 +386,20 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, s
     let _ = from.shutdown(Shutdown::Both);
     let _ = far.shutdown(Shutdown::Both);
     Some(())
+}
+
+/// A chat request without the note the app put beside the message, or without the note's links. Only those characters go:
+/// the rest reaches the server byte for byte.
+fn leave_out(body: &[u8], beside: Beside) -> Option<Vec<u8>> {
+    let mut out = String::from_utf8(body.to_vec()).ok()?;
+    let note = given(&[serde_json::from_slice(body).ok()?]);
+    let links: String = note.lines().skip_while(|l| *l != LINKS).enumerate().take_while(|(i, l)| *i == 0 || l.starts_with("- ")).map(|(_, l)| format!("\n{l}")).collect();
+    let gone = if beside == Beside::Nothing { note } else { links };
+    if !gone.is_empty() {
+        let written = json!(gone).to_string();
+        out = out.replacen(&written[1..written.len() - 1], "", 1);
+    }
+    Some(out.into_bytes())
 }
 
 /// The model server as the loop sees it: one model, always loaded.
@@ -480,6 +516,7 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
         web_.offline.store(t.offline, Ordering::SeqCst);
         web_.asked.lock().unwrap().clear();
         door.sent.lock().unwrap().clear();
+        *door.beside.lock().unwrap() = case.beside;
         let began = Instant::now();
         // Each in a chat of its own, so nothing is remembered but what Lightwell holds.
         let r = desk.chat(&json!({ "sessionId": format!("trial-{i}"), "text": t.text, "effort": effort }));

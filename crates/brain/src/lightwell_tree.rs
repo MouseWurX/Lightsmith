@@ -188,6 +188,8 @@ fn articles(lib: &Path, id: &str) -> Vec<Found> {
         n.sort();
         f.parts = n.into_iter().map(|(_, p)| p).collect();
     }
+    // The index gives passages in an order that changes from build to build, and "Ostmor (2)" must stay the same Ostmor.
+    out.sort_by(|a, b| (&a.id, &a.name).cmp(&(&b.id, &b.name)));
     out
 }
 

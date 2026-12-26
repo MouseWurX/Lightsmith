@@ -1085,6 +1085,14 @@ pub fn search_one(lib: &Path, cfg: &Value, id: &str, query: &str, n: usize) -> V
     hits
 }
 
+/// The best `n` pieces across the packs that are on, about the question or not: for a caller that says they are only near.
+pub fn search_loose(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    let packs = open_on(lib, cfg);
+    let mut hits = words_in(&packs, &AllPacks(&packs), &both_numbers(&plain_query(query)), &Whole::new(query), n);
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    hits
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).

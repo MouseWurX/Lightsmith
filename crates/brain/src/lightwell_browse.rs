@@ -31,6 +31,8 @@ use crate::lightwell_tree::{self, At, Branch, Item, Tree, SEP};
 /// Rows a page of a branch: 20 reaches an article of Wikipedia's 274,114 in 4 pages where 10 takes 7 (Models, handoffs 156).
 const ROWS: usize = 20;
 const FOUND: usize = 10;
+/// Items named when nothing has all of what was searched for.
+const CLOSE: usize = 5;
 const FACTS: usize = 8;
 /// Parts of an article listed on its first page.
 const PARTS: usize = 40;
@@ -44,7 +46,7 @@ const LEADS: usize = 5;
 /// Links looked at before the best are picked.
 const LOOKED_AT: usize = 200;
 /// Longest text shown for how a link comes in, and for a source.
-const LINE: usize = 100;
+const LINE: usize = 140;
 /// Branches of a pack in the map: more for one so big that a hidden subject is a real loss.
 const TOPS: usize = 8;
 const TOPS_BIG: usize = 20;
@@ -96,6 +98,18 @@ fn fits(text: &str, name: &str, q: &HashSet<String>) -> usize {
     word_set(text).iter().filter(|w| q.contains(*w) && !own.contains(*w)).count()
 }
 
+/// Whether a text has a name as it is written: "RADIUS" is not in "the radius of a ball". The first letter may be either
+/// case, since a sentence may start with it.
+fn names_it(text: &str, name: &str) -> bool {
+    let mut rest = name.chars();
+    let Some(first) = rest.next() else { return false };
+    let rest = rest.as_str();
+    let forms: [String; 2] = [first.to_uppercase().chain(rest.chars()).collect(), first.to_lowercase().chain(rest.chars()).collect()];
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let ends = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    forms.iter().any(|f| text.match_indices(f.as_str()).any(|(at, _)| ends(text[..at].chars().next_back()) && ends(text[at + f.len()..].chars().next())))
+}
+
 fn cut(line: &str) -> String {
     if line.chars().count() <= LINE { line.to_string() } else { format!("{}...", line.chars().take(LINE).collect::<String>().trim_end()) }
 }
@@ -116,7 +130,7 @@ fn no_more(all: usize) -> String {
 // ---------------------------------------------------------------- the call
 
 /// What the model asked for, as leniently as it may have written it.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ask {
     action: String,
     path: String,
@@ -191,6 +205,21 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
     };
     let on = |p: &str| crate::library::pack_on(cfg, p);
     let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: crate::lightwell::sync(lib).ok() };
+    // "Reference facts/Ostmor" and "Reference facts>Ostmor" are the path too, where nothing is called that.
+    let mut ask = ask.clone();
+    if !ask.path.contains(SEP) && matches!(v.tree.find(&ask.path, true), At::Nothing(_)) {
+        let path = ask.path.split(['/', '>']).map(str::trim).collect::<Vec<_>>().join(SEP);
+        if path != ask.path && !matches!(v.tree.find(&path, true), At::Nothing(None)) {
+            ask.path = path;
+        }
+    }
+    // Said when a path that isn't there still names one thing, which is then shown from where it is.
+    let moved = |i: &Item, b: &Branch| {
+        let asked: Vec<String> = ask.path.split(SEP.trim()).map(key_of).filter(|p| !p.is_empty()).collect();
+        let is: Vec<String> = format!("{}{SEP}{}", v.tree.path(b.b), i.name).split(SEP.trim()).map(key_of).filter(|p| !p.is_empty()).collect();
+        // A pack may be called by its id.
+        if asked.len() < 2 || asked[1..] == is[1..] { String::new() } else { format!("There is no \"{}\". The nearest to it:\n", ask.path) }
+    };
     match ask.action.as_str() {
         "map" => v.map(ask.offset),
         "search" => {
@@ -199,22 +228,30 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
             }
             match v.tree.find(&ask.path, false) {
                 At::Branch(b) => v.search(&ask.query, Some(b), ask.offset),
-                At::Item(i, b) => v.open(&i, &b, &ask.query, ask.offset, trail),
+                At::Item(i, b) => moved(&i, &b) + &v.open(&i, &b, &ask.query, ask.offset, trail),
                 _ => format!("There is no \"{}\", so this is from the whole library.\n{}", ask.path, v.search(&ask.query, None, ask.offset)),
             }
         }
         act => match v.tree.find(&ask.path, act != "browse") {
             At::Branch(b) => v.browse(&b, ask.offset),
-            At::Item(i, b) if act == "related" => v.related(&i, &b, ask.offset, trail),
-            At::Item(i, b) => v.open(&i, &b, &ask.query, ask.offset, trail),
+            At::Item(i, b) if act == "related" => moved(&i, &b) + &v.related(&i, &b, ask.offset, trail),
+            At::Item(i, b) => moved(&i, &b) + &v.open(&i, &b, &ask.query, ask.offset, trail),
             At::Several(items) => {
                 let lines: Vec<String> = items.iter().take(FOUND).map(|i| format!("\n- {}", v.tree.item_path(i))).collect();
                 format!("{} items are named \"{}\". Open one by its whole path:{}", items.len(), ask.path, lines.concat())
             }
-            At::Nothing(Some(near)) => {
+            At::Nothing(near) => {
+                // "Lorgul county", where the thing is written "Lorgul": said, not opened as if it were the same.
+                let name = ask.path.rsplit(SEP.trim()).next().unwrap_or("").trim();
+                let named: Vec<String> = v.said_in(name, 5, &|_, _| true).iter().take(CLOSE).map(|i| format!("\n- {}", v.tree.item_path(i))).collect();
+                if !named.is_empty() {
+                    return format!("{} \"{}\". Items it names:{}", crate::knowledge::NOTHING, ask.path, named.concat());
+                }
+                let Some(near) = near else {
+                    return format!("{} \"{}\". Copy a path from a reply, or search by words.", crate::knowledge::NOTHING, ask.path);
+                };
                 format!("There is no \"{}\". The nearest branch to it:\n{}", ask.path, v.browse(&near, 0))
             }
-            At::Nothing(None) => format!("{} \"{}\". Copy a path from a reply, or search by words.", crate::knowledge::NOTHING, ask.path),
         },
     }
 }
@@ -251,6 +288,9 @@ pub const MAP_HEAD: &str = "Knowledge map (lookup: browse a path, search, open a
 
 /// How a passage that speaks of an item is linked to it.
 const NAMES: &str = "names it";
+const NAMED: &str = "named here";
+/// The heading of links, in every reply.
+pub const LINKS: &str = "Links:";
 
 /// A link from an item, or to it.
 #[derive(Debug, Clone)]
@@ -396,28 +436,84 @@ impl View<'_> {
         self.tree.by_id(&h.pack, &key_of(&h.fact.title)).filter(|i| i.facts).or_else(|| self.tree.of_passage(&h.pack, &h.fact.id))
     }
 
+    /// What an item says on a query, for its line in a search: its fact, or the sentence of the passage found, with the
+    /// most of the query's words, its own name's aside. Short sentences around it come too, as many as the line holds.
+    fn says(&self, i: &Item, found: Option<&Hit>, q: &HashSet<String>) -> String {
+        let shares = |t: &str| std::cmp::Reverse((fits(t, &i.name, q), word_set(t).intersection(q).count()));
+        if i.facts {
+            return fact_lines(&self.rows(i)).into_iter().map(|l| l.text).min_by_key(|l| shares(l)).map(|l| cut(&l)).unwrap_or_default();
+        }
+        let first = || self.passages(i, &self.parts(i).into_iter().take(1).collect::<Vec<_>>()).pop();
+        let text = found.cloned().or_else(first).map(|h| h.fact.text).unwrap_or_default();
+        let mut from = 0;
+        let mut sentences = Vec::new();
+        for (at, c) in text.char_indices() {
+            let ends = c == '\n' || (matches!(c, '.' | '?' | '!') && text[at + 1..].starts_with(char::is_whitespace) && !(c == '.' && crate::lightwell::shortens(&text, at)));
+            if ends {
+                sentences.push(text[from..at + 1].trim());
+                from = at + 1;
+            }
+        }
+        sentences.push(text[from..].trim());
+        sentences.retain(|s| !s.is_empty());
+        let Some(best) = (0..sentences.len()).min_by_key(|&n| shares(sentences[n])) else { return String::new() };
+        // "Lorgul is a county of lakes. Its capital is Kelvane.": the half shown alone reads as all there is.
+        let (mut a, mut b) = (best, best + 1);
+        let long = |a: usize, b: usize| sentences[a..b].iter().map(|s| s.chars().count() + 1).sum::<usize>() > LINE;
+        while b < sentences.len() && !long(a, b + 1) {
+            b += 1;
+        }
+        while a > 0 && !long(a - 1, b) {
+            a -= 1;
+        }
+        cut(&sentences[a..b].join(" "))
+    }
+
+    /// The items a text names whole, in its order: runs of up to `most` words that `ok` lets by, as written and as a name.
+    fn said_in(&self, text: &str, most: usize, ok: &dyn Fn(&str, &str) -> bool) -> Vec<Item> {
+        let words: Vec<(usize, &str)> = text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '\''))).filter(|w| !w.is_empty()).map(|w| (w.as_ptr() as usize - text.as_ptr() as usize, w)).collect();
+        let mut out: Vec<Item> = Vec::new();
+        let mut after = 0;
+        for i in 0..words.len() {
+            for n in (1..=most.min(words.len() - i)).rev().filter(|n| i + n > after) {
+                let (end, last) = words[i + n - 1];
+                let run = &text[words[i].0..end + last.len()];
+                if run.contains(['.', ',', ';', '\n']) || crate::knowledge::words(run).is_empty() || (n == 1 && (run.len() < 3 || crate::library::is_asking(&run.to_lowercase()))) {
+                    continue;
+                }
+                let there: Vec<Item> = self.tree.named(run).into_iter().filter(|i| ok(run, &i.name)).take(2).collect();
+                if !there.is_empty() {
+                    out.extend(there.into_iter().filter(|t| !out.iter().any(|o| o.i == t.i)).collect::<Vec<_>>());
+                    after = i + n;
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     fn search(&self, query: &str, inside: Option<Branch>, offset: usize) -> String {
         // One more than the page needs, to know whether there is another.
         let want = offset + FOUND + 1;
         let is_in = |i: &Item| inside.as_ref().is_none_or(|b| i.pack == b.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b)));
         let mut seen = HashSet::new();
-        let mut out: Vec<Item> = Vec::new();
-        let mut add = |i: Item| {
+        let mut out: Vec<(Item, Option<Hit>)> = Vec::new();
+        let mut add = |i: Item, h: Option<&Hit>| {
             if is_in(&i) && seen.insert(i.i) {
-                out.push(i);
+                out.push((i, h.cloned()));
             }
             out.len()
         };
         for i in self.tree.named(query) {
-            add(i);
+            add(i, None);
         }
         // The branch's own name counts as said of all that is in it: "protein" in Beef Products is about beef.
         let place = inside.as_ref().map(|b| self.tree.path(b.b)).unwrap_or_default();
         let asked = crate::library::asked(self.lib, self.cfg, query);
         let about = |title: &str, text: &str| asked.fits(&format!("{title} {place}"), text);
-        let hits = match &inside {
-            Some(b) => crate::library::search_one(self.lib, self.cfg, &b.pack, query, want.max(20) * 10).into_iter().filter(|h| about(&h.fact.title, &h.fact.text)).collect(),
-            None => crate::library::search(self.lib, self.cfg, query, want.max(10) * 4),
+        let (hits, loose): (Vec<Hit>, Vec<Hit>) = match &inside {
+            Some(b) => crate::library::search_one(self.lib, self.cfg, &b.pack, query, want.max(20) * 10).into_iter().partition(|h| about(&h.fact.title, &h.fact.text)),
+            None => (crate::library::search(self.lib, self.cfg, query, want.max(10) * 4), Vec::new()),
         };
         let mut n = 0;
         for h in &hits {
@@ -425,12 +521,12 @@ impl View<'_> {
                 break;
             }
             if let Some(i) = self.item_of(h) {
-                n = add(i);
+                n = add(i, Some(h));
             }
         }
+        let q: HashSet<String> = word_set(query).into_iter().filter(|w| !crate::library::is_asking(w)).collect();
         // An installed plugin's facts are in the table alone, and a small branch's may be past a big pack's best.
         if let Some(c) = self.db.as_ref().filter(|_| n < want) {
-            let q: HashSet<String> = word_set(query).into_iter().filter(|w| !crate::library::is_asking(w)).collect();
             if let Some(b) = &inside {
                 let items = self.tree.below(b.b, READ_ALL + 1);
                 if items.len() <= READ_ALL && items.first().is_some_and(|i| i.facts) && !q.is_empty() {
@@ -449,27 +545,47 @@ impl View<'_> {
                     let mut best: Vec<(usize, Item)> = items.into_iter().filter_map(|i| Some((*score.get(&i.id)?, i))).collect();
                     best.sort_by_key(|(s, i)| (std::cmp::Reverse(*s), i.i));
                     for (_, i) in best {
-                        add(i);
+                        add(i, None);
                     }
                 }
             } else {
                 for (r, _) in crate::lightwell::facts_for(c, self.tree.on, query, &[], 0, want).unwrap_or_default() {
                     if let Some(i) = self.tree.by_id(&r.pack, &r.thing_key) {
-                        add(i);
+                        add(i, None);
                     }
                 }
             }
         }
+        // "Dravite glue polnar resin solvent" is also asking what polnar is.
+        let named: Vec<Item> = self.said_in(query, 5, &|_, _| true).into_iter().filter(|i| is_in(i)).take(CLOSE).collect();
+        if !out.is_empty() {
+            out.extend(named.iter().filter(|i| !out.iter().any(|(o, _)| o.i == i.i)).map(|i| (i.clone(), None)).collect::<Vec<_>>());
+        }
         let place = if place.is_empty() { place } else { format!(" in {place}") };
+        let line = |(i, h): &(Item, Option<Hit>)| self.item_line(&Item { summary: self.says(i, h.as_ref(), &q), ..i.clone() }, &self.tree.item_path(i));
+        if out.is_empty() && offset == 0 {
+            // "Ostmor county capital mayor" is in no one item, and what Ostmor says is the way on. Said to be only near.
+            let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
+            let mut near: Vec<(Item, Option<Hit>)> = named.into_iter().map(|i| (i, None)).collect();
+            for on_name in [true, false] {
+                for h in loose.iter().filter(|h| asked.names(crate::library::own_name(&h.fact.title)) == on_name) {
+                    if let Some(i) = self.item_of(h).filter(|i| near.len() < CLOSE && is_in(i) && !near.iter().any(|(n, _)| n.i == i.i)) {
+                        near.push((i, Some(h.clone())));
+                    }
+                }
+            }
+            if !near.is_empty() {
+                return format!("Nothing has all of \"{query}\"{place}. Nearest:{}", near.iter().map(line).collect::<String>());
+            }
+        }
         if out.is_empty() {
             return format!("{} \"{query}\"{place}. Try other words, or browse a branch.", crate::knowledge::NOTHING);
         }
         if offset >= out.len() {
             return no_more(out.len());
         }
-        let here: Vec<&Item> = out.iter().skip(offset).take(FOUND).collect();
-        let lines: Vec<String> = here.iter().map(|i| self.item_line(i, &self.tree.item_path(i))).collect();
-        format!("Found for \"{query}\"{place}, {}-{}:{}{}", offset + 1, offset + here.len(), lines.concat(), page_end(offset, FOUND, out.len()))
+        let here: Vec<_> = out.iter().skip(offset).take(FOUND).collect();
+        format!("Found for \"{query}\"{place}, {}-{}:{}{}", offset + 1, offset + here.len(), here.iter().map(|x| line(x)).collect::<String>(), page_end(offset, FOUND, out.len()))
     }
 
     // ------------------------------------------------------------ one item
@@ -578,7 +694,7 @@ impl View<'_> {
         leads.retain(|l| !l.comes_in || l.fits > 0 || l.to.pack == i.pack);
         leads.truncate(LEADS);
         if !leads.is_empty() {
-            out.push_str("\nLinks:");
+            out.push_str(&format!("\n{LINKS}"));
         }
         for l in &leads {
             out.push_str(&format!("\n- {} ({})", self.tree.short(&l.to), if l.comes_in && l.how != NAMES { format!("{}: {}", l.how, i.name) } else { l.how.clone() }));
@@ -617,7 +733,7 @@ impl View<'_> {
         if leads.is_empty() {
             return out + "\nNo links.";
         }
-        out.push_str("\nLinks:");
+        out.push_str(&format!("\n{LINKS}"));
         for l in leads.iter().skip(offset).take(FOUND) {
             let other = self.tree.short(&l.to);
             out.push_str(&if l.comes_in { format!("\n- {other} -> {} ({})", i.name, l.how) } else { format!("\n- {} -> {other} ({})", i.name, l.how) });
@@ -630,11 +746,12 @@ impl View<'_> {
     /// An item's links both ways, each item once, those that fit the question first.
     fn leads(&self, i: &Item, rows: &[Row], passages: &[Hit], q: &HashSet<String>) -> Vec<Lead> {
         let mut out = self.fact_leads(rows, Some(&key_of(&i.name)), q).unwrap_or_default();
-        out.extend(self.tree.links(i).into_iter().map(|(to, how, comes_in)| Lead { fits: fits(&how, &i.name, q) + fits(&to.summary, &to.name, q), to, how, comes_in }));
+        out.extend(self.told_leads(i, q));
         out.extend(self.passage_leads(passages, q));
         // Passages that name it.
-        let own = key_of(crate::library::own_name(&i.name));
-        let has = |h: &Hit| format!(" {} ", key_of(&h.fact.text)).contains(&format!(" {own} "));
+        let own = crate::library::own_name(&i.name);
+        // "Lion Air is an airline" says nothing of lions, so its own name is left out first.
+        let has = |h: &Hit| names_it(&h.fact.text.replace(crate::library::own_name(&h.fact.title), " "), own);
         for h in crate::library::search_about(self.lib, self.cfg, &i.name, &i.name, 24).iter().filter(|h| has(h)) {
             if let Some(to) = self.item_of(h).filter(|t| !t.facts) {
                 out.push(Lead { fits: fits(&h.fact.text, &i.name, q), to, how: NAMES.into(), comes_in: true });
@@ -643,8 +760,26 @@ impl View<'_> {
         self.best(out, &HashSet::from([key_of(&i.name)]))
     }
 
+    /// The links an item's pack gives, with their reasons.
+    fn told_leads(&self, i: &Item, q: &HashSet<String>) -> Vec<Lead> {
+        self.tree.links(i).into_iter().map(|(to, how, comes_in)| Lead { fits: fits(&how, &i.name, q) + fits(&to.summary, &to.name, q), to, how, comes_in }).collect()
+    }
+
     fn best(&self, mut leads: Vec<Lead>, here: &HashSet<String>) -> Vec<Lead> {
-        leads.sort_by_key(|l| (std::cmp::Reverse(l.fits), l.comes_in));
+        // The reason a pack gives for a link says more than that a name was seen.
+        let told = |l: &Lead| l.how != NAMED && l.how != NAMES;
+        let mut most: HashMap<i64, usize> = HashMap::new();
+        for l in &leads {
+            let n = most.entry(l.to.i).or_default();
+            *n = (*n).max(l.fits);
+        }
+        let given: HashSet<i64> = leads.iter().filter(|l| told(l)).map(|l| l.to.i).collect();
+        leads.retain(|l| told(l) || !given.contains(&l.to.i));
+        for l in &mut leads {
+            l.fits = most[&l.to.i];
+        }
+        // What only has the name in it comes last: for "Lion" that is every airline and football club called after one.
+        leads.sort_by_key(|l| (l.how == NAMES, std::cmp::Reverse(l.fits), l.comes_in));
         let mut seen = here.clone();
         leads.retain(|l| {
             // "Mercury (2)" is only another Mercury.
@@ -701,11 +836,15 @@ impl View<'_> {
     fn passage_leads(&self, passages: &[Hit], q: &HashSet<String>) -> Vec<Lead> {
         let mut out = Vec::new();
         for h in passages {
+            // A name with no capital ("quenlib") counts where an item is written just so: Wikipedia's "Town" isn't "town".
+            for to in self.said_in(&h.fact.text, 2, &|run, name| run == name && run.starts_with(char::is_lowercase)) {
+                out.push(Lead { fits: fits(&to.summary, &to.name, q), to, how: NAMED.into(), comes_in: false });
+            }
             let codes = crate::library::Whole::new(&h.fact.text).codes().cloned().collect::<Vec<_>>();
             for name in codes.into_iter().chain(crate::library::titles_in(self.lib, self.cfg, &h.fact.text)) {
                 let next = crate::library::on_names(self.lib, self.cfg, std::slice::from_ref(&name));
                 if let Some((next, to)) = next.first().and_then(|n| Some((n, self.item_of(n)?))) {
-                    out.push(Lead { fits: fits(&next.fact.text, &next.fact.title, q), to, how: "named here".into(), comes_in: false });
+                    out.push(Lead { fits: fits(&next.fact.text, &next.fact.title, q), to, how: NAMED.into(), comes_in: false });
                 }
             }
         }
@@ -770,6 +909,9 @@ pub fn on_from(lib: &Path, cfg: &Value, hits: &[Hit], query: &str, trail: &Trail
     let rows = v.db.as_ref().and_then(|c| crate::lightwell::rows_where(c, "rowid", &crate::lightwell::ints(ids)).ok()).unwrap_or_default();
     let mut leads = v.fact_leads(&rows, None, &q).unwrap_or_default();
     leads.extend(v.passage_leads(&passages, &q));
+    for i in passages.iter().filter_map(|h| v.item_of(h)) {
+        leads.extend(v.told_leads(&i, &q).into_iter().filter(|l| !l.comes_in));
+    }
     let here = facts.iter().map(|h| key_of(&h.fact.title)).chain(passages.iter().map(|h| key_of(crate::library::own_name(&h.fact.title)))).collect();
     let mut leads = v.best(leads, &here);
     leads.retain(|l| !trail.been.contains(&key_of(&l.to.name)));
@@ -778,7 +920,7 @@ pub fn on_from(lib: &Path, cfg: &Value, hits: &[Hit], query: &str, trail: &Trail
         return String::new();
     }
     let lines: Vec<String> = leads.iter().map(|l| format!("\n- {} ({})", v.tree.short(&l.to), l.how)).collect();
-    format!("Links (if the answer is further on, open one: action open, path the name):{}", lines.concat())
+    format!("{LINKS}{}", lines.concat())
 }
 
 #[cfg(test)]
@@ -872,9 +1014,13 @@ mod tests {
         assert!(call(&lib, json!({"action": "related", "path": "Steel"}), t).contains("- Iron -> Steel (used in)"));
 
         let s = call(&lib, json!({"action": "search", "query": "melting point", "path": "chem > Elements > Metals"}), t);
-        assert_eq!(s, "Found for \"melting point\" in chem > Elements > Metals, 1-1:\n- chem > Elements > Metals > Iron: a common metal (11 facts, sources disagree on 1)");
+        assert_eq!(s, "Found for \"melting point\" in chem > Elements > Metals, 1-1:\n- chem > Elements > Metals > Iron: melting point: 1538 C (Book A) / 1535 C (Book B) (sources disagree) (11 facts, sources disagree on 1)");
         assert!(call(&lib, json!({"action": "search", "query": "melting point", "path": "chem > Elements > Gases"}), t).starts_with("Nothing found for \"melting point\" in chem > Elements > Gases."));
-        assert!(call(&lib, json!({"action": "search", "query": "neon"}), t).contains("1-1:\n- chem > Elements > Gases > Neon"));
+        assert!(call(&lib, json!({"action": "search", "query": "neon"}), t).contains("1-1:\n- chem > Elements > Gases > Neon: colour: red (Book C)"));
+        // Words no one item has all of still find the one it names.
+        let s = call(&lib, json!({"action": "search", "query": "neon county capital mayor", "path": "chem"}), t);
+        assert!(s.starts_with("Nothing has all of \"neon county capital mayor\" in chem. Nearest:\n- chem > Elements > Gases > Neon: colour"), "{s}");
+        assert!(call(&lib, json!({"action": "search", "query": "neon county capital mayor"}), t).contains(":\n- chem > Elements > Gases > Neon: colour: red (Book C)"));
         let s = call(&lib, json!({"action": "search", "query": "number metal", "path": "chem"}), t);
         assert!(s.contains(", 1-10:") && s.ends_with("(More: call again with offset 10.)"), "{s}");
 
@@ -904,7 +1050,8 @@ mod tests {
         // Without a tree of its own, the same pack is sorted by what its titles say.
         std::fs::remove_file(lib.join("wiki").join(lightwell_tree::TREE_FILE)).unwrap();
         assert!(call(&lib, json!({"action": "browse", "path": "Wiki"}), t).contains("Items 1-3 of 3:\n- Lorgul\n- Ostmor\n- Ostmor (2)"));
-        assert!(call(&lib, json!({"action": "open", "path": "Wiki > Ostmor"}), t).contains("(3 parts)"));
+        let o = call(&lib, json!({"action": "open", "path": "Wiki > Ostmor"}), t);
+        assert!(o.contains("(3 parts)"), "{o}");
         let _ = std::fs::remove_dir_all(&lib);
     }
 
@@ -931,6 +1078,49 @@ mod tests {
         let off = json!({"knowledgePacks": {"places-facts": false}});
         assert!(!run(&lib, &off, &Ask::of(&json!({"path": "Thodaen Museum"})), &mut Trail::default()).contains("Links:"));
         assert!(run(&lib, &off, &Ask::of(&json!({"path": "Ostmor"})), &mut Trail::default()).starts_with(crate::knowledge::NOTHING));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn names_without_a_capital_are_linked_and_searched_for() {
+        let lib = lib_of("small");
+        pack(&lib, "p", "P", vec![piece("a", "Dravite glue", "A wood glue made with the resin polnar."), piece("b", "polnar", "Polnar is made with the solvent tervane."), piece("c", "tervane", "A clear liquid. It boils at 141 C."), piece("d", "Wood", "Trees.")]);
+        let t = &mut Trail::default();
+        let o = call(&lib, json!({"path": "Dravite glue"}), t);
+        assert!(o.ends_with("\nLinks:\n- polnar (named here)"), "{o}");
+        let s = call(&lib, json!({"action": "search", "query": "Dravite glue polnar resin solvent"}), t);
+        let c = call(&lib, json!({"action": "search", "query": "tervane solvent boil"}), t);
+        assert!(c.contains("P > tervane: A clear liquid. It boils at 141 C."), "{c}");
+        assert!(s.contains("P > Dravite glue: A wood") && s.contains("P > polnar: Polnar is made"), "{s}");
+        for path in ["P/polnar", "P>polnar"] {
+            assert!(call(&lib, json!({"action": "open", "path": path}), t).starts_with("P > polnar (1 part)"));
+        }
+        for path in ["polnar resin", "P > polnar resin"] {
+            let o = call(&lib, json!({"action": "open", "path": path}), t);
+            assert_eq!(o, format!("{} \"{path}\". Items it names:\n- P > polnar", crate::knowledge::NOTHING));
+        }
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn links_keep_their_reason_and_their_capitals() {
+        let lib = lib_of("reasons");
+        pack(&lib, "p", "P", vec![
+            piece("a", "Quentin Briprack", "Quentin Briprack grew up near Triachex Ferry and kept a lion."), piece("b", "Triachex Ferry", "A crossing."),
+            piece("c", "RADIUS", "A network protocol from Livingston."), piece("d", "Bohr radius", "The radius of a hydrogen atom."), piece("e", "Dial-up", "Logins went through RADIUS."),
+            piece("f", "Lion", "A cat of the Savanna, as big as a Tiger."), piece("g", "Lion Air", "Lion Air is an airline."), piece("h", "Savanna", "Grassland."), piece("i", "Tiger", "A striped cat."), piece("j", "Livingston", "A maker of routers."),
+        ]);
+        std::fs::write(lib.join("p/links.jsonl"), json!({"from": "Quentin Briprack", "to": "Triachex Ferry", "why": "grew up in"}).to_string() + "\n").unwrap();
+        let t = &mut Trail::default();
+        let o = call(&lib, json!({"path": "Quentin Briprack"}), t);
+        assert!(o.contains("- Triachex Ferry (grew up in)") && !o.contains("Triachex Ferry (named here)"), "{o}");
+        let o = call(&lib, json!({"path": "RADIUS"}), t);
+        assert!(o.ends_with("\nLinks:\n- Livingston (named here)\n- Dial-up (names it)"), "{o}");
+        let o = call(&lib, json!({"path": "Lion"}), t);
+        assert!(!o.contains("Lion Air") && o.contains("- Savanna (named here)\n- Tiger (named here)"), "{o}");
+        // A place put together wrongly is said to be wrong.
+        let o = call(&lib, json!({"action": "browse", "path": "P > Cats > Lion"}), t);
+        assert!(o.starts_with("There is no \"P > Cats > Lion\". The nearest to it:\nP > Lion (1 part)"), "{o}");
         let _ = std::fs::remove_dir_all(&lib);
     }
 
@@ -984,7 +1174,7 @@ mod tests {
         let hits = crate::lightwell::search(&lib, &json!({}), "Thodaen Museum", 5);
         let on = on_from(&lib, &json!({}), &hits, "Thodaen Museum", &t);
         // What the question is about comes first.
-        assert!(on.contains("action open") && on.contains("\n- Ostmor (named here)\n- Fen Aldrik"), "{on}");
+        assert!(on.starts_with("Links:\n- Ostmor (named here)\n- Fen Aldrik"), "{on}");
         let b = call(&lib, json!({"path": "Ostmor"}), &mut t);
         assert!(b.contains("A town in the county of Lorgul") && b.contains("- Lorgul (named here)"), "{b}");
         assert!(call(&lib, json!({"path": "Lorgul"}), &mut t).contains("- Kelvane (named here)"));
@@ -1063,7 +1253,7 @@ mod tests {
         let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new(), trail: Some(&trail) };
         let call = |args: Value| run_tools::run(&c, "lookup", &args).unwrap().unwrap();
         let a = call(json!({ "query": "Ostmor" }));
-        assert!(a.contains("Ostmor: located in = Lorgul") && a.contains("path the name):\n- Lorgul (located in)"), "{a}");
+        assert!(a.contains("Ostmor: located in = Lorgul") && a.contains("\nLinks:\n- Lorgul (located in)"), "{a}");
         assert!(call(json!({ "action": "open", "path": "Lorgul" })).contains("- chief town: Kelvane"));
         // Where to look is no part of what about.
         assert_eq!(crate::lightwell::about_message(&lib, &json!({}), "Look up Lorgul in Lightwell and tell me its chief town.").len(), 1);
