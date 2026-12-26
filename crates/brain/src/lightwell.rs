@@ -1014,16 +1014,31 @@ const BEFORE_THAT: &[&str] = &["is", "was", "are", "were", "does", "did", "do", 
 /// Questions of one message that are looked up.
 const QUESTIONS: usize = 3;
 
+/// Whether the full stop at byte `dot` shortens a word and ends no sentence: "Eduard A. Kuraev", "Dr. Woolley", "Drewry
+/// Car Co. founded".
+pub(crate) fn shortens(text: &str, dot: usize) -> bool {
+    let next = text[dot + 1..].trim_start_matches(' ').chars().next();
+    let mut before = text[..dot].rsplit(|c: char| c.is_whitespace());
+    let word = before.next().unwrap_or("").trim_start_matches(|c: char| !c.is_alphanumeric());
+    let capital = |c: Option<char>| c.is_some_and(char::is_uppercase);
+    match word {
+        "Dr" | "Mr" | "Mrs" | "Ms" | "St" | "Prof" | "vs" => next.is_some_and(char::is_alphanumeric),
+        "Co" | "Inc" | "Ltd" | "Corp" | "Jr" | "Sr" => next.is_some_and(char::is_lowercase),
+        // A name is on both sides: not "vitamin A. Then".
+        _ => word.chars().count() == 1 && capital(word.chars().next()) && capital(next) && capital(before.next().and_then(|w| w.chars().next())),
+    }
+}
+
 /// What of a message is looked up: its questions (`QUESTIONS` at most), or, with none, a short message whole and the
 /// first and last sentence of a long one. Code is left out.
 pub(crate) fn questions_in(text: &str) -> Vec<String> {
     let prose: String = text.split("```").step_by(2).collect::<Vec<_>>().join("\n");
     let mut parts: Vec<String> = Vec::new();
     let mut now = String::new();
-    let mut chars = prose.chars().peekable();
-    while let Some(c) = chars.next() {
+    let mut chars = prose.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
         now.push(c);
-        if c == '\n' || (matches!(c, '.' | '?' | '!') && chars.peek().is_none_or(|n| n.is_whitespace())) {
+        if c == '\n' || (matches!(c, '.' | '?' | '!') && chars.peek().is_none_or(|(_, n)| n.is_whitespace()) && !(c == '.' && shortens(&prose, i))) {
             parts.push(std::mem::take(&mut now));
         }
     }
@@ -1081,7 +1096,7 @@ fn next_passages(lib: &Path, cfg: &Value, q: &str, asked: &crate::library::Asked
     for h in found.iter().filter(|h| asked.is_on(&h.fact.title)).take(GIVEN_PASSAGES) {
         let new = |n: &String| !word_set(n).is_subset(&said);
         let codes: Vec<String> = crate::library::Whole::new(&h.fact.text).codes().filter(|c| !asks.contains(c)).cloned().collect();
-        let names: Vec<String> = codes.iter().cloned().chain(capitalised(&h.fact.text).into_iter().filter(new)).take(NEXT_NAMES).collect();
+        let names: Vec<String> = codes.iter().cloned().chain(crate::library::titles_in(lib, cfg, &h.fact.text).into_iter().filter(new)).take(NEXT_NAMES).collect();
         for next in crate::library::on_names(lib, cfg, &names) {
             let one = codes.len() == 1 && next.fact.title.to_lowercase().contains(&codes[0]);
             let known = found.iter().chain(&out).any(|k| k.pack == next.pack && k.fact.id == next.fact.id);
@@ -1096,7 +1111,7 @@ fn next_passages(lib: &Path, cfg: &Value, q: &str, asked: &crate::library::Asked
 
 /// Runs of capitalised words, four at most ("Ostmor", "Thodaen Museum"), each once, in order; what only asks or joins
 /// ("The") names nothing, and one word alone at a sentence's start may be any word.
-fn capitalised(text: &str) -> Vec<String> {
+pub(crate) fn capitalised(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<&str> = Vec::new();
     let (mut starts, mut first) = (true, false);
@@ -1140,6 +1155,9 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
             n += 1;
             n <= GIVEN_PASSAGES || asked.is_on(&h.fact.title)
         });
+        // A passage that shares only "evening" or "twice" with the message is about something else. The next page is not
+        // held to it: it shares nothing with the message, and the passage that leads to it does.
+        found.retain(|h| crate::library::holds_facts(lib, &h.pack) || asked.quoted(&h.fact.title) || crate::looked_up::shares_a_thing(text, &h.fact.title, &h.fact.text));
         let next = next_passages(lib, cfg, &q, &asked, &found);
         passages.extend(found.into_iter().chain(next).filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
     }
@@ -1360,6 +1378,9 @@ mod tests {
             lines.push(line(&format!("t{i}"), t, &format!("A town in the county of Lorgul{i} with {i}200 people.")));
         }
         let flags: String = (0..60).map(|i| format!("#define TERVANE_FLAG_{i} {i} /* one of the flags */\n")).collect();
+        lines.push(line("book", "What We Do in the Time We Have", "A novel by Fen Lorgul."));
+        lines.push(line("r", "Selvar reserve", "The Selvar reserve is known for Stizinda cureskii."));
+        lines.push(line("s", "Stizinda cureskii", "Stizinda cureskii stands with a height of 340 metres."));
         lines.push(line("db", "stechordb", "stechordb is built on LagrothStore."));
         lines.push(line("store", "LagrothStore", "The default cache of LagrothStore is 3,170 MB."));
         lines.push(line("flags", "Tervane: Constants", &flags));
@@ -1376,8 +1397,21 @@ mod tests {
         assert_eq!(ids("In which county is the town that runs the Thodaen Museum?")[..2], ["m0", "t0"]);
         assert!(!ids("When did the Thodaen Museum open?").contains(&"t0".to_string()), "the town has nothing to add");
         assert_eq!(ids("What is the default cache size of the storage engine that the software library stechordb is built on?"), ["db", "store"]);
+        assert_eq!(ids("How high is what the Selvar reserve is known for?"), ["r", "s"], "a name goes on past its capital");
+        assert_eq!(ids("Who wrote What We Do in the Time We Have?"), ["book"]);
         let list = given("What is the value of TERVANE_FLAG_55?").into_iter().find(|h| h.fact.id == "flags").unwrap().fact.text;
         assert!(list.contains("TERVANE_FLAG_55 55") && list.starts_with("... ") && list.len() < GIVEN_CHARS + 60, "{list}");
+        // The note itself has both pages. Another test's lookup may
+        // hold the packs for a moment.
+        let note = |q: &str| (0..200).find_map(|_| {
+            let n = crate::knowledge::given(&lib, &serde_json::json!({}), q, "2026-12-24", std::time::Duration::from_secs(30));
+            if n.is_none() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            n
+        });
+        let (both, n, _) = note("In which county is the town that runs the Thodaen Museum?").unwrap();
+        assert!(n >= 2 && both.contains("run by the town of Ostmor") && both.contains("county of Lorgul0"), "{both}");
         assert_eq!(capitalised("The town of Ostmor Vale, near Fenlor. Trade is good."), ["Ostmor Vale", "Fenlor"]);
         let _ = std::fs::remove_dir_all(&lib);
     }
@@ -1387,6 +1421,10 @@ mod tests {
         assert_eq!(questions_in("Hi there. What is a pulsar? I read about it.\nHow fast does it spin?"), ["What is a pulsar?", "How fast does it spin? I read about it. What is a pulsar?"]);
         assert_eq!(questions_in("I like tea. SQLITE_BUSY is a code. What does it mean?"), ["What does it mean? SQLITE_BUSY is a code."]);
         assert_eq!(questions_in("I got error 517 from it. What is that code called?"), ["What is that code called? I got error 517 from it."]);
+        for q in ["When did Eduard A. Kuraev die?", "When was Drewry Car Co. founded?", "Where did Dr. Woolley work?"] {
+            assert_eq!(questions_in(q), [q]);
+        }
+        assert_eq!(questions_in("I take vitamin A. What does zinc do?"), ["What does zinc do?"]);
         assert_eq!(questions_in("I like tea. Is there a function that sorts?"), ["Is there a function that sorts?"]);
         assert_eq!(questions_in("Convert 3.5 miles to km"), ["Convert 3.5 miles to km"]);
         assert_eq!(questions_in("Fix this:\n```\nlet pulsar = 1;\n```\nIt fails to build."), ["Fix this:", "It fails to build."]);
