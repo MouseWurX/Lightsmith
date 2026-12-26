@@ -5,8 +5,10 @@
 //! An item is one thing of a facts pack or one article of a pack of passages. Its address is its readable path,
 //! `Pack > Branch > ... > Item`, the same in Bob. A pack's branches come from its `tree.jsonl` when it has one:
 //!
-//!     {"path": "Elements > Metals", "about": "metals and alloys", "order": 1}
-//!     {"thing": "Iron", "id": "wp-14734", "path": "Elements > Metals", "also": ["Materials"], "summary": "a common metal"}
+//! ```text
+//! {"path": "Elements > Metals", "about": "metals and alloys", "order": 1}
+//! {"thing": "Iron", "id": "wp-14734", "path": "Elements > Metals", "also": ["Materials"], "summary": "a common metal"}
+//! ```
 //!
 //! (`about`, `order`, `id`, `also` and `summary` may be left out; `id` is the article whose passages are `<id>-0`,
 //! `<id>-1`..., and `"passages": [ids]` lists them where their ids don't say so). What that file doesn't place goes under `Other`. Without one, a facts pack has the places its facts carry
