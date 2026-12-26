@@ -218,18 +218,19 @@ pub fn improve_view(running: bool) -> Value {
         "model": "qwen-4b", "skillsOn": true, "queue": true, "problem": "", "folder": "/home/improve", "day": 1,
         "days": ["Sat, Dec 26", "Sun, Dec 27", "Mon, Dec 28", "Tue, Dec 29", "Wed, Dec 30", "Thu, Dec 31", "Fri, Jan 1"],
         "stack": [
-            { "kind": "check", "title": "Do skills help at all?", "state": "done", "says": "61 of 100 right before, 72 after." },
-            { "kind": "skill", "skill": "chat", "title": "Chat", "state": "waiting", "says": "A better version is waiting for your answer." },
-            { "kind": "skill", "skill": "math", "title": "Maths", "state": "next", "says": "40 practice questions, 40 hidden." },
-            { "kind": "skill", "skill": "physics", "title": "Physics", "state": "out", "says": "You left it out." },
-            { "kind": "skill", "skill": "review", "title": "Reviewer", "state": "held", "says": "No practice questions for it yet." },
-            { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Waits for the method from Models." },
-            { "kind": "lessons", "title": "Weak points and a queue of lessons", "state": "held", "says": "Comes after weight-space training." }
+            { "kind": "check", "title": "First checks", "state": "done", "says": "Skills off against on, practice: 251 of 400 answers right (200 questions, 2 times each) before, 270 after. 24 questions better, 11 worse; by luck alone this good a result comes 2 in 100 times. Hidden test: no win." },
+            { "kind": "point", "point": "order", "skill": "chat", "title": "Order", "state": "lessons", "says": "17 of 40 answers right. No edit helped in 3 tries, so it needs lessons." },
+            { "kind": "point", "point": "sums", "skill": "chat", "title": "Sums", "state": "waiting", "says": "A better version waits for your answer." },
+            { "kind": "point", "point": "search", "skill": "chat", "title": "Search", "state": "next", "says": "25 of 40 answers right. 1 of 3 edits tried." },
+            { "kind": "point", "point": "language", "skill": "chat", "title": "Language", "state": "out", "says": "Left out." },
+            { "kind": "point", "point": "remember", "skill": "chat", "title": "Remember", "state": "done", "says": "39 of 40 answers right. Nothing to fix." },
+            { "kind": "lessons", "title": "Queue of lessons", "state": "held", "says": "For: Order. Lessons for the weak points no edit fixed. Waits for questions with answers a program can check (from Models)." },
+            { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first." }
         ],
         "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
-        "run": if running { json!({ "state": "running", "says": "Maths: practice questions, 18 of 40.", "perHour": 212 }) } else { Value::Null },
+        "run": if running { json!({ "state": "running", "says": "Search, edit 2 of 3. 18 of 60.", "perHour": 212 }) } else { Value::Null },
         "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": "---\nname: chat\n---\nAnswer.", "text": "---\nname: chat\n---\nCheck the units, then answer.",
-            "hiddenSays": "55 of 100 right before, 68 after.", "practiceSays": "50 of 100 right before, 66 after." }],
+            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }] }],
         "changed": [{ "skill": "chat", "now": 1, "versions": [{ "why": "The version it started with" }, { "why": "Checks units first" }] }]
     })
 }

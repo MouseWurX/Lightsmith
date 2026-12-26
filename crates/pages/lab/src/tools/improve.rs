@@ -32,6 +32,7 @@ fn state(s: &str) -> (Status, &'static str) {
         "next" => (Status::Busy, "To do"),
         "waiting" => (Status::Warn, "Your answer"),
         "done" => (Status::Ok, "Done"),
+        "lessons" => (Status::Warn, "Needs lessons"),
         "out" => (Status::Off, "Left out"),
         _ => (Status::Off, "On hold"),
     }
@@ -53,8 +54,10 @@ impl Improve {
             let id = kit::s(p, "id").to_string();
             kit::card(ui, |ui| {
                 ui.label(strong(kit::s(p, "title"), BODY));
-                kit::muted(ui, &format!("Hidden test: {}", kit::s(p, "hiddenSays")));
-                kit::muted(ui, &format!("Practice: {}", kit::s(p, "practiceSays")));
+                for s in kit::arr(p, "steps") {
+                    kit::muted(ui, &format!("{}. Hidden test: win. Practice: {}", kit::s(s, "point"), kit::s(s, "says")));
+                    kit::mono(ui, kit::s(s, "edit"));
+                }
                 kit::fold(ui, &format!("new-{id}"), "The new version", |ui| kit::mono(ui, kit::s(p, "text").trim()));
                 kit::fold(ui, &format!("was-{id}"), "The version it replaces", |ui| kit::mono(ui, kit::s(p, "was").trim()));
                 ui.horizontal(|ui| {
@@ -117,13 +120,13 @@ impl Improve {
                     badge(ui, dot, word);
                     ui.label(strong(kit::s(i, "title"), BODY));
                     let out = kit::s(i, "state") == "out";
-                    if kit::s(i, "kind") == "skill" && (out || kit::s(i, "state") == "next") && kit::act(ui, Kind::Ghost, if out { "Take back in" } else { "Leave out" }, net.busy("skill")) {
-                        net.post("skill", "/api/improve/skill", json!({ "skill": kit::s(i, "skill"), "out": !out }));
+                    if kit::s(i, "kind") == "point" && (out || kit::s(i, "state") == "next") && kit::act(ui, Kind::Ghost, if out { "Take back in" } else { "Leave out" }, net.busy("skill")) {
+                        net.post("skill", "/api/improve/skill", json!({ "point": kit::s(i, "point"), "out": !out }));
                     }
                 });
                 kit::muted(ui, kit::s(i, "says"));
             }
-            kit::muted(ui, "One run works on everything it can at the same time. A skill that has been gone through isn't tried again unless the skill, the model or the questions change.");
+            kit::muted(ui, "A run takes the worst weak point first and answers several questions at the same time. A finished one is opened again only if the app, the model or the questions change and its score falls.");
         });
     }
 
@@ -164,7 +167,7 @@ impl Tool for Improve {
         }
     }
     fn show(&mut self, ui: &mut Ui, net: &mut Net, _lab: &Value) {
-        kit::muted(ui, "Your model works on its own skills while you are away: it reads what it got wrong, rewrites a skill, and tests the new version against the old one. Nothing goes into use without your yes, and any change can be undone. It all stays on this computer.");
+        kit::muted(ui, "Your model works on its own weak points while you are away: it reads what it got wrong, makes a small edit to its skill, and tests the new version against the old one. Nothing goes into use without your yes, and any change can be undone. It all stays on this computer.");
         let now = ui.ctx().input(|i| i.time);
         if !self.info["job"].is_null() {
             if now - self.last > 5.0 && !net.busy("view") { self.last = now; self.refresh(net); }

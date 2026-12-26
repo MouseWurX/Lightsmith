@@ -36,13 +36,29 @@ A reply that fails or runs out of time is wrong.
 
 ## rules.json
 
-    {"practice":{"min_net":10,"max_p":0.05},"hidden":{"min_net":5,"max_p":0.05},"max_slower":1.25,"hidden_uses":5}
+    {"practice":{"min_net":4,"max_p":0.2},"hidden":{"min_net":5,"max_p":0.05},"max_slower":1.25,"hidden_uses":5,"rounds":{"practice":2,"hidden":4}}
 
-The numbers above only show the shape; Models sets them.
+Models sets the numbers.
 
-- `min_net`: questions it newly gets right minus those it newly gets wrong, at least this many.
-- `max_p`: exact one-sided sign test over the questions that changed (15 better, 5 worse is 0.021).
+- `rounds` (optional, 1 each): how often each question is asked. Each round has its own sampling seed, the same for both
+  versions; the app's own temperature stays.
+- `min_net`: answers it newly gets right minus those it newly gets wrong, at least this many for one round over the set
+  (all rounds added up, divided by the number of rounds).
+- `max_p`: exact one-sided sign-flip test over each question's net difference, its rounds added up. With one round it is
+  the sign test (15 better, 5 worse is 0.021).
 - `max_slower`: the new version may take at most this many times the old one's tokens.
 - `hidden_uses`: after this many looks the hidden set counts as worn out and the loop stops using it.
 
-Both versions answer with the same sampling seed. Without rules.json the loop reports the counts and proposes nothing.
+Without rules.json a run does nothing.
+
+## Weak points
+
+The middle of a practice id, `p-<kind>-01`, is the weak point it belongs to. The worst is worked on first. All its
+questions name the same `skill`, the one its edits change.
+
+## The hidden test
+
+`hidden.jsonl` goes in the same folder. The model in a run can't read it: it has no file tool, and what it is shown is
+built from practice questions only. In the app, the assistant's own file tools refuse everything under `improve/`. The
+rows of a hidden test hold a fingerprint and right or wrong, and are deleted when it ends. The record, the log and the
+page say win or no win. Anyone or anything else with access to the computer's files can still open the file.

@@ -238,6 +238,8 @@ pub struct Door {
     sent: Arc<Mutex<Vec<Value>>>,
     /// The tokens the server wrote, as its replies count them.
     wrote: Arc<AtomicU64>,
+    /// The sampling seed for what goes through, plus one; 0: as the app sends it.
+    seed: Arc<AtomicU64>,
 }
 
 impl Door {
@@ -247,12 +249,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default() };
-        let (host, base, sent, wrote) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), seed: Arc::default() };
+        let (host, base, sent, wrote, seed) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.seed.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent, wrote) = (host.clone(), base.clone(), sent.clone(), wrote.clone());
-                std::thread::spawn(move || pass(s, to, &host, &base, slot, &sent, &wrote));
+                let (host, base, sent, wrote, seed) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), seed.load(Ordering::SeqCst));
+                std::thread::spawn(move || pass(s, to, &host, &base, slot, seed, &sent, &wrote));
             }
         });
         Ok(door)
@@ -276,7 +278,7 @@ impl Door {
 }
 
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, slot: usize, sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, slot: usize, seed: u64, sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
     let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
@@ -294,8 +296,11 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, s
     let (method, path) = lines.next()?.split_once(' ')?;
     if path.starts_with("/v1/chat/completions") {
         let mut asked: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-        if slot > 0 && asked.is_object() {
+        if (slot > 0 || seed > 0) && asked.is_object() {
             asked["id_slot"] = json!(slot);
+            if seed > 0 {
+                asked["seed"] = json!(seed - 1);
+            }
             body = asked.to_string().into_bytes();
         }
         sent.lock().unwrap().push(asked);
@@ -379,15 +384,18 @@ pub struct How {
     /// Skill files (their whole text) in the profile's skills folder, with Skills switched on; None: Skills off, or as
     /// `settings` says.
     pub skills: Option<Vec<String>>,
+    /// The sampling seed, so a question can be asked again with another. The app's own temperature stays.
+    pub seed: Option<u64>,
 }
 
 /// One case, from a fresh profile: what was asked, called and answered, `right` when the case says how to check, and
 /// `tokens`, what the model wrote.
 pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     static COUNT: AtomicU64 = AtomicU64::new(0);
-    let How { settings, model, effort, ctx, most, skills } = how;
+    let How { settings, model, effort, ctx, most, skills, seed } = how;
     let (ctx, most) = (*ctx, *most);
     door.wrote.store(0, Ordering::SeqCst);
+    door.seed.store(seed.map_or(0, |s| s + 1), Ordering::SeqCst);
     let err = |e: std::io::Error| e.to_string();
     let root = Temp(std::env::temp_dir().join(format!("lookup-trial-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::SeqCst))));
     let _ = std::fs::remove_dir_all(&root.0);

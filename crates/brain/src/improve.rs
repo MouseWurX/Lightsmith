@@ -1,24 +1,24 @@
-// Self-improvement: the model gets better at its work in stages, in runs the person schedules. First its skills
-// (skills.rs), one after another, never the same one again; once none are left, small patches to its weights; then the
-// lessons it needs for its weak points. This file holds the stack of work, the schedule, the win rules, what waits for
+// Self-improvement: the model works on its own weak points, in runs the person schedules. A weak point is one kind of
+// practice question (the <kind> in p-<kind>-01); the worst comes first, its first fix is a small edit to the skill, and a
+// finished one is not gone through again. This file holds the stack of work, the schedule, the win rules, what waits for
 // the person's yes, and the routes behind the Lab's Self-improvement page. improve_run.rs is the run itself, a program of
 // its own (bob-core --improve) that the desktop's job queue (ops/job-queue) starts and stops.
 //
-// Who writes what, all in <home>/improve/:
+// Who writes what, all in <home>/improve/ (closed to the assistant's file tools, run_tools.rs is_sensitive_in):
 // - tests/ practice.jsonl, hidden.jsonl, rules.json: the question sets (docs/improve-sets.md). Only read here.
-// - choices.json: the person's: skills left out, answers to proposals, the scheduled run.
+// - choices.json: the person's: weak points left out, answers to proposals, the scheduled run.
 // - record.json, work/, run.json: the run's own. It writes nowhere else. A skill goes live only through `post_decide`,
 //   which the page's button calls.
 //
-// Stages 2 and 3 wait for their methods from the Models project (the model, the layers, how a patch is made; the lesson
-// recipe), so they are in the stack and say what they wait for.
+// The method and its numbers come from the Models project (their LOOP.md and RULES.md). Lessons and weight patches wait
+// for their recipes, so they are in the stack and say what they wait for.
 
 use crate::trial::{cases, Case};
 use crate::{js, skill_versions, skills, Brain, Call, Home, Machine, Reply};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Rewrites tried for one skill before it counts as worked through.
+/// Edits tried for one weak point before it needs lessons instead.
 pub const TRIES: usize = 3;
 
 pub fn dir(home: &Home) -> PathBuf {
@@ -54,6 +54,8 @@ pub struct Rules {
     pub max_slower: f64,
     /// Looks after which a hidden set is worn out.
     pub hidden_uses: u64,
+    /// How often each question is asked, each time with another seed: practice, hidden.
+    pub rounds: (u64, u64),
 }
 
 pub struct Sets {
@@ -67,7 +69,8 @@ pub struct Sets {
 
 fn rules_of(v: &Value) -> Option<Rules> {
     let bar = |k: &str| Some(Bar { min_net: v[k]["min_net"].as_i64().filter(|n| *n > 0)?, max_p: v[k]["max_p"].as_f64().filter(|p| (0.0..=1.0).contains(p))? });
-    Some(Rules { practice: bar("practice")?, hidden: bar("hidden")?, max_slower: v["max_slower"].as_f64().filter(|x| *x > 0.0)?, hidden_uses: v["hidden_uses"].as_u64()? })
+    let rounds = |k: &str| if v["rounds"].is_null() { Some(1) } else { v["rounds"][k].as_u64().filter(|n| (1..=16).contains(n)) };
+    Some(Rules { practice: bar("practice")?, hidden: bar("hidden")?, max_slower: v["max_slower"].as_f64().filter(|x| *x > 0.0)?, hidden_uses: v["hidden_uses"].as_u64()?, rounds: (rounds("practice")?, rounds("hidden")?) })
 }
 
 /// The question sets. No practice set: nothing to run. No hidden set or rules yet: results are counted, nothing is proposed.
@@ -89,24 +92,49 @@ pub fn sets(home: &Home) -> Result<Sets, String> {
     Ok(Sets { practice, hidden, rules, practice_id: key(&[&p]), hidden_id: key(&[&h]) })
 }
 
-/// The chance of at least `better` of the changed answers being better by luck alone (one-sided sign test).
-pub fn luck(better: u64, worse: u64) -> f64 {
-    let n = better + worse;
-    let ln = |k: u64| (1..=k).map(|i| (i as f64).ln()).sum::<f64>();
-    (better..=n).map(|k| (ln(n) - ln(k) - ln(n - k) - n as f64 * std::f64::consts::LN_2).exp()).sum::<f64>().min(1.0)
+/// The chance of a net gain this good by luck alone: an exact sign-flip test over each question's net difference (its
+/// rounds added up). With one round each it is the one-sided sign test.
+pub fn luck(nets: &[i64]) -> f64 {
+    let most: i64 = nets.iter().map(|d| d.abs()).sum();
+    let got: i64 = nets.iter().sum();
+    // chance[i]: that the flipped sum is i - most.
+    let mut chance = vec![0.0; 2 * most as usize + 1];
+    chance[most as usize] = 1.0;
+    for d in nets.iter().map(|d| d.unsigned_abs() as usize).filter(|d| *d > 0) {
+        let old = std::mem::replace(&mut chance, vec![0.0; 2 * most as usize + 1]);
+        for (i, p) in old.iter().enumerate().filter(|(_, p)| **p > 0.0) {
+            chance[i - d] += p / 2.0;
+            chance[i + d] += p / 2.0;
+        }
+    }
+    chance[(got + most) as usize..].iter().sum::<f64>().min(1.0)
 }
 
-/// Old against new over the same questions: each is (right, tokens).
-pub fn compare(pairs: &[((bool, u64), (bool, u64))]) -> Value {
-    let count = |f: &dyn Fn(&((bool, u64), (bool, u64))) -> bool| pairs.iter().filter(|p| f(p)).count() as u64;
-    let (better, worse) = (count(&|p| !p.0 .0 && p.1 .0), count(&|p| p.0 .0 && !p.1 .0));
-    let (was, now) = pairs.iter().fold((0, 0), |a, p| (a.0 + p.0 .1, a.1 + p.1 .1));
-    json!({ "of": pairs.len(), "before": count(&|p| p.0 .0), "after": count(&|p| p.1 .0), "better": better, "worse": worse, "luck": luck(better, worse), "tokensBefore": was, "tokensAfter": now })
+/// One question's answers by the old version and by the new one, round by round: (right, tokens).
+pub type Pair = (Vec<(bool, u64)>, Vec<(bool, u64)>);
+
+/// Old against new over the same questions. The counts are answers, so a question asked twice counts twice.
+pub fn compare(pairs: &[Pair]) -> Value {
+    let right = |l: &[(bool, u64)]| l.iter().filter(|a| a.0).count() as i64;
+    let nets: Vec<i64> = pairs.iter().map(|p| right(&p.1) - right(&p.0)).collect();
+    let sum = |f: &dyn Fn(&Pair) -> i64| pairs.iter().map(f).sum::<i64>();
+    let tokens = |l: &[(bool, u64)]| l.iter().map(|a| a.1 as i64).sum::<i64>();
+    json!({
+        "of": sum(&|p| p.0.len() as i64), "rounds": pairs.first().map_or(1, |p| p.0.len().max(1)), "before": sum(&|p| right(&p.0)), "after": sum(&|p| right(&p.1)),
+        "better": nets.iter().filter(|d| **d > 0).count(), "worse": nets.iter().filter(|d| **d < 0).count(),
+        "luck": luck(&nets), "tokensBefore": sum(&|p| tokens(&p.0)), "tokensAfter": sum(&|p| tokens(&p.1))
+    })
+}
+
+/// The net gain in answers for one round over the set, so the bar means the same however many rounds there are.
+pub fn net(c: &Value) -> f64 {
+    let n = |k: &str| c[k].as_f64().unwrap_or(0.0);
+    (n("after") - n("before")) / n("rounds").max(1.0)
 }
 
 pub fn wins(c: &Value, bar: &Bar, max_slower: f64) -> bool {
     let n = |k: &str| c[k].as_f64().unwrap_or(0.0);
-    n("better") - n("worse") >= bar.min_net as f64 && n("luck") <= bar.max_p && n("tokensAfter") <= n("tokensBefore") * max_slower
+    net(c) >= bar.min_net as f64 && n("luck") <= bar.max_p && n("tokensAfter") <= n("tokensBefore") * max_slower
 }
 
 // ---- the stack -------------------------------------------------------------------------------------------------------
@@ -120,66 +148,105 @@ pub fn skill_file(home: &Home, name: &str) -> Option<String> {
     skill_versions::own_text(home, name).or_else(|| skills::built_in_file(name).map(str::to_string))
 }
 
-/// What a skill's record is kept under: the same model, questions and text are never gone through again.
-pub fn skill_key(model: &str, sets: &Sets, text: &str) -> String {
-    key(&[model, &sets.practice_id, text.trim()])
+/// The weak point a practice question belongs to: the <kind> in p-<kind>-01, or its skill when the id has none.
+pub fn kind(c: &Case) -> &str {
+    c.id.split_once('-').and_then(|(_, r)| r.rsplit_once('-')).map_or(c.skill.as_str(), |(k, _)| k)
 }
 
-/// The work, in order: { kind, skill?, title, state, says }. State: next (a run will do it), waiting (for the person's
+/// "not-there" as "Not there".
+pub fn title(kind: &str) -> String {
+    let t = kind.replace('-', " ");
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
+/// The text a skill's next edit starts from: the version waiting for the person's yes, so that finds add up while it
+/// waits, else the one in use.
+pub fn base(home: &Home, record: &Value, choices: &Value, skill: &str) -> Option<String> {
+    let live = skill_file(home, skill)?;
+    Some(waiting(record, choices).iter().rev().find(|p| p["skill"] == skill && p["was"].as_str().is_some_and(|w| w.trim() == live.trim())).and_then(|p| p["text"].as_str().map(str::to_string)).unwrap_or(live))
+}
+
+/// Whether a weak point's state is an end: not gone through again unless something changed and its score fell.
+pub fn finished(state: &str) -> bool {
+    ["waiting for tap", "won", "needs lessons", "nothing wrong"].contains(&state)
+}
+
+/// The weak points there are questions for, in the file's order, each with its skill.
+pub fn kinds(sets: &Sets) -> Vec<(&str, &str)> {
+    let mut l: Vec<(&str, &str)> = Vec::new();
+    for c in &sets.practice {
+        if !l.iter().any(|x| x.0 == kind(c)) {
+            l.push((kind(c), &c.skill));
+        }
+    }
+    l
+}
+
+/// The work, in order: { kind, point?, title, state, says }. State: next (a run will do it), waiting (for the person's
 /// yes), done, out (left out by the person), held (something is missing; `says` what).
 pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
     let (record, choices, model) = (read(home, "record.json"), read(home, "choices.json"), model(cfg));
     let mut out = Vec::new();
     let all = skills::all(home);
-    let mut names: Vec<&str> = Vec::new();
-    for c in &sets.practice {
-        if !names.contains(&c.skill.as_str()) {
-            names.push(&c.skill);
+    let held = |r: &Rules, skill: &str| {
+        if !sets.hidden.iter().any(|c| c.skill == skill) {
+            Some("Needs the hidden questions (from Models).")
+        } else if record["hiddenUses"][look_key(sets, skill)].as_u64().unwrap_or(0) >= r.hidden_uses {
+            Some("The hidden test is worn out and needs new questions (from Models).")
+        } else {
+            None
         }
+    };
+    let checked = &record["check"];
+    let fresh = checked["key"] == json!(check_key(&model, sets));
+    if !sets.practice.is_empty() {
+        let (state, says) = if fresh && checked["done"] == true { ("done", checked["says"].as_str().unwrap_or("").to_string()) } else if sets.rules.is_none() { ("held", "Needs the rules for a win (rules.json, from Models).".into()) } else { ("next", "The app against itself, to test the test. Then skills off against on.".into()) };
+        out.push(json!({ "kind": "check", "title": "First checks", "state": state, "says": says }));
     }
-    if !names.is_empty() {
-        let done = record["check"]["key"] == json!(check_key(home, &model, sets));
-        out.push(json!({ "kind": "check", "title": "Do skills help at all?", "state": if done { "done" } else { "next" }, "says": if done { sentence(&record["check"]["result"]) } else { "Every practice question with skills off, then on.".into() } }));
-    }
-    let proposals = waiting(&record, &choices);
-    let hidden_worn = |r: &Rules, name: &str| record["hiddenUses"][look_key(sets, name)].as_u64().unwrap_or(0) >= r.hidden_uses;
-    for name in names {
-        let mut item = json!({ "kind": "skill", "skill": name });
-        let Some(s) = skills::find(&all, name).filter(|s| s.name == name) else {
-            item["title"] = json!(name);
-            item["state"] = json!("held");
-            item["says"] = json!("There is no skill of this name.");
-            out.push(item);
-            continue;
-        };
-        item["title"] = json!(s.title);
-        let text = skill_file(home, name).unwrap_or_default();
-        let r = &record["skills"][skill_key(&model, sets, &text)];
-        let tries = r["tries"].as_array().map_or(0, Vec::len);
-        let (state, says) = if choices["out"].as_array().is_some_and(|l| l.contains(&json!(name))) {
+    let mut points: Vec<(f64, Value)> = kinds(sets).into_iter().map(|(k, skill)| {
+        let p = &record["points"][k];
+        let (right, asked) = (p["right"].as_u64().unwrap_or(0), p["asked"].as_u64().unwrap_or(0));
+        let score = if asked == 0 { String::new() } else { format!("{right} of {asked} answers right. ") };
+        let tried = p["tried"].as_array().map_or(0, Vec::len);
+        let known = skills::find(&all, skill).filter(|s| s.name == skill);
+        // "won" is the run's word for a win; the person's answer decides what it is called here.
+        let answer = p["proposal"].as_str().map(|id| choices["answers"][id]["install"].clone()).unwrap_or(Value::Null);
+        let (state, says) = if choices["out"].as_array().is_some_and(|l| l.contains(&json!(k))) {
             ("out", "Left out.".to_string())
-        } else if proposals.iter().any(|p| p["skill"] == name) {
-            ("waiting", "A better version waits for your answer.".into())
-        } else if r["done"].is_string() {
-            ("done", r["done"].as_str().unwrap_or("").to_string())
-        } else if s.job.as_deref().is_some_and(|j| j != "bob") {
+        } else if known.is_none() {
+            ("held", format!("There is no skill named {skill}."))
+        } else if known.is_some_and(|s| s.job.as_deref().is_some_and(|j| j != "bob")) {
             ("held", "The test runner uses the chat, which doesn't load this skill by itself yet.".into())
+        } else if fresh && checked["broken"] == true {
+            ("held", "On hold: the test gave the app a win against itself twice, so its results can't be trusted. Tell Models.".into())
+        } else if p["for"].as_str() == Some(checks(&model, sets).as_str()) && finished(p["state"].as_str().unwrap_or("")) {
+            match p["state"].as_str().unwrap_or("") {
+                "waiting for tap" if answer.is_null() => ("waiting", "A better version waits for your answer.".into()),
+                "waiting for tap" if answer == true => ("done", "A better version is in use.".into()),
+                "waiting for tap" => ("done", "You turned the better version down.".into()),
+                "nothing wrong" => ("done", format!("{score}Nothing to fix.")),
+                _ => ("lessons", format!("{score}No edit helped in {tried} tries, so it needs lessons.")),
+            }
+        } else if finished(p["state"].as_str().unwrap_or("")) && sets.rules.is_some() {
+            ("next", format!("{score}The app, the model or the questions changed, so its score is measured again."))
         } else {
             match &sets.rules {
                 None => ("held", "Needs the rules for a win (rules.json, from Models).".into()),
-                Some(_) if !sets.hidden.iter().any(|c| c.skill == name) => ("held", "Needs hidden questions for this skill (from Models).".into()),
-                Some(r) if hidden_worn(r, name) => ("held", "The hidden test is worn out and needs new questions (from Models).".into()),
-                Some(_) => ("next", format!("Rewrite it from its wrong answers: try {} of {TRIES}.", tries + 1)),
+                Some(r) => match held(r, skill) {
+                    Some(why) => ("held", format!("{score}{why}")),
+                    None => ("next", format!("{score}{}", if tried == 0 { "Not tried yet.".to_string() } else { format!("{tried} of {TRIES} edits tried.") })),
+                },
             }
         };
-        item["state"] = json!(state);
-        item["says"] = json!(says);
-        out.push(item);
-    }
-    let left = out.iter().any(|i| i["kind"] == "skill" && i["state"] == "next");
-    let after = if left { "Comes once there is no skill left to work on. " } else { "" };
-    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": format!("{after}Waits for the method from Models. A patch will be a separate add-on, never a change to a model file.") }));
-    out.push(json!({ "kind": "lessons", "title": "Weak points and a queue of lessons", "state": "held", "says": "Comes after weight-space training. Waits for the lesson recipe from Models." }));
+        (if asked == 0 { 2.0 } else { right as f64 / asked as f64 }, json!({ "kind": "point", "point": k, "skill": skill, "title": title(k), "state": state, "says": says }))
+    }).collect();
+    points.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out.extend(points.into_iter().map(|p| p.1));
+    let need: Vec<String> = out.iter().filter(|i| i["state"] == "lessons").filter_map(|i| i["title"].as_str().map(str::to_string)).collect();
+    let need = if need.is_empty() { String::new() } else { format!("For: {}. ", need.join(", ")) };
+    out.push(json!({ "kind": "lessons", "title": "Queue of lessons", "state": "held", "says": format!("{need}Lessons for the weak points no edit fixed. Waits for questions with answers a program can check (from Models).") }));
+    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first. A patch will be a separate add-on, never a change to a model file." }));
     out
 }
 
@@ -188,8 +255,19 @@ pub fn look_key(sets: &Sets, skill: &str) -> String {
     format!("{} {skill}", sets.hidden_id)
 }
 
-pub fn check_key(home: &Home, model: &str, sets: &Sets) -> String {
-    key(&[model, &sets.practice_id, &own_skills(home).join("\u{1f}")])
+/// What a weak point's score holds for: another model, app or question set, and it is measured again.
+pub fn checks(model: &str, sets: &Sets) -> String {
+    key(&[model, build(), &sets.practice_id])
+}
+
+/// This program's own fingerprint: the run is the same program as the app's brain.
+pub fn build() -> &'static str {
+    static B: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    B.get_or_init(|| std::env::current_exe().ok().and_then(|p| crate::hash::sha256_file(&p).ok()).unwrap_or_default())
+}
+
+pub fn check_key(model: &str, sets: &Sets) -> String {
+    key(&["check", model, &sets.practice_id, &sets.hidden_id])
 }
 
 /// The person's own skill files, whole, as the tests load them.
@@ -200,7 +278,7 @@ pub fn own_skills(home: &Home) -> Vec<String> {
 }
 
 /// Proposals with no answer yet, oldest first.
-fn waiting(record: &Value, choices: &Value) -> Vec<Value> {
+pub fn waiting(record: &Value, choices: &Value) -> Vec<Value> {
     record["proposals"].as_array().into_iter().flatten().filter(|p| choices["answers"][p["id"].as_str().unwrap_or("")].is_null()).cloned().collect()
 }
 
@@ -211,8 +289,10 @@ pub fn sentence(c: &Value) -> String {
         return String::new();
     }
     let luck = c["luck"].as_f64().unwrap_or(1.0);
-    let sure = if n("better") + n("worse") == 0 { "No answer changed.".to_string() } else { format!("{} better, {} worse; by luck alone this good a result comes {} in 100 times.", n("better"), n("worse"), if luck < 0.01 { "less than 1".into() } else { format!("{:.0}", luck * 100.0) }) };
-    format!("{} of {} right before, {} after. {sure}", n("before"), n("of"), n("after"))
+    let rounds = c["rounds"].as_u64().unwrap_or(1);
+    let what = if rounds > 1 { format!("answers right ({} questions, {rounds} times each)", n("of") / rounds) } else { "right".into() };
+    let sure = if n("better") + n("worse") == 0 { "No answer changed.".to_string() } else { format!("{} questions better, {} worse; by luck alone this good a result comes {} in 100 times.", n("better"), n("worse"), if luck < 0.01 { "less than 1".into() } else { format!("{:.0}", luck * 100.0) }) };
+    format!("{} of {} {what} before, {} after. {sure}", n("before"), n("of"), n("after"))
 }
 
 // ---- the job queue ---------------------------------------------------------------------------------------------------
@@ -309,8 +389,8 @@ pub fn get_improve(b: &Brain, _c: &Call) -> Reply {
     let proposals: Vec<Value> = waiting(&record, &choices)
         .into_iter()
         .map(|mut p| {
-            p["practiceSays"] = json!(sentence(&p["practice"]));
-            p["hiddenSays"] = json!(sentence(&p["hidden"]));
+            let steps = p["steps"].as_array().cloned().unwrap_or_default();
+            p["steps"] = json!(steps.iter().map(|s| json!({ "point": s["point"], "edit": s["edit"], "says": sentence(&s["practice"]) })).collect::<Vec<_>>());
             p
         })
         .collect();
@@ -412,7 +492,7 @@ pub fn post_decide(b: &Brain, c: &Call) -> Reply {
             if skill_file(&b.home, name).unwrap_or_default().trim() != p["was"].as_str().unwrap_or("").trim() {
                 return Err("This skill was changed after the test, so the result doesn't hold for it. Turn the proposal down; the next run starts from the present version.".into());
             }
-            skill_versions::install(&b.home, name, p["text"].as_str().unwrap_or(""), &format!("Self-improvement. {}", sentence(&p["hidden"])), js::now_ms() as i64)?;
+            skill_versions::install(&b.home, name, p["text"].as_str().unwrap_or(""), &format!("Self-improvement, for: {}", p["steps"].as_array().into_iter().flatten().filter_map(|s| s["point"].as_str()).collect::<Vec<_>>().join(", ")), js::now_ms() as i64)?;
         }
         if !v["answers"].is_object() {
             v["answers"] = json!({});
@@ -422,26 +502,26 @@ pub fn post_decide(b: &Brain, c: &Call) -> Reply {
     }))
 }
 
-/// POST /api/improve/skill { skill, out }: leave a skill out of the runs, or take it back in. { skill, version }: put one
-/// of its saved versions in use.
+/// POST /api/improve/skill { point, out }: leave a weak point out of the runs, or take it back in. { skill, version }: put
+/// one of a skill's saved versions in use.
 pub fn post_skill(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Only this computer can change skills.");
     }
     let body = c.body.clone().unwrap_or(Value::Null);
-    let name = body["skill"].as_str().unwrap_or("").to_string();
-    if skills::find(&skills::all(&b.home), &name).is_none_or(|s| s.name != name) {
-        return no("There is no such skill.");
-    }
     if let Some(v) = body["version"].as_u64() {
-        return done(skill_versions::go_back(&b.home, &name, Some(v as usize)));
+        let name = body["skill"].as_str().unwrap_or("");
+        if skills::find(&skills::all(&b.home), name).is_none_or(|s| s.name != name) {
+            return no("There is no such skill.");
+        }
+        return done(skill_versions::go_back(&b.home, name, Some(v as usize)));
     }
-    let Some(out) = body["out"].as_bool() else { return no("Say what to change.") };
+    let (Some(out), Some(point)) = (body["out"].as_bool(), body["point"].as_str().filter(|p| !p.is_empty())) else { return no("Say what to change.") };
     done(changing(&b.home, |v| {
         let mut l: Vec<Value> = v["out"].as_array().cloned().unwrap_or_default();
-        l.retain(|x| x != &json!(name));
+        l.retain(|x| x != &json!(point));
         if out {
-            l.push(json!(name));
+            l.push(json!(point));
         }
         v["out"] = json!(l);
         Ok(())
@@ -451,6 +531,10 @@ pub fn post_skill(b: &Brain, c: &Call) -> Reply {
 /// The Lab timer's look: one reminder for each new proposal, so a run's result reaches the person. Nothing otherwise.
 pub fn tick(b: &Brain) {
     let (record, choices) = (read(&b.home, "record.json"), read(&b.home, "choices.json"));
+    // A run may still add to what it found.
+    if scheduled(&b.machine, &choices)["state"] == "running" {
+        return;
+    }
     let new: Vec<Value> = waiting(&record, &choices).into_iter().filter(|p| !choices["told"].as_array().is_some_and(|l| l.contains(&p["id"]))).collect();
     if new.is_empty() {
         return;
@@ -492,10 +576,10 @@ mod tests {
     fn put(h: &Home, f: &str, t: &str) {
         std::fs::write(dir(h).join("tests").join(f), t).unwrap();
     }
-    const RULES: &str = r#"{"practice":{"min_net":2,"max_p":0.3},"hidden":{"min_net":1,"max_p":0.6},"max_slower":1.5,"hidden_uses":2}"#;
+    const RULES: &str = r#"{"practice":{"min_net":2,"max_p":0.3},"hidden":{"min_net":1,"max_p":0.6},"max_slower":1.5,"hidden_uses":2,"rounds":{"practice":2,"hidden":4}}"#;
     fn state(h: &Home, kind: &str) -> String {
         let s = sets(h).unwrap();
-        stack(&json!({ "models": { "bob": "m" } }), h, &s).into_iter().find(|i| i["kind"] == kind || i["skill"] == kind).unwrap()["state"].as_str().unwrap().to_string()
+        stack(&json!({ "models": { "bob": "m" } }), h, &s).into_iter().find(|i| i["kind"] == kind || i["point"] == kind).unwrap()["state"].as_str().unwrap().to_string()
     }
     fn post(b: &Brain, f: fn(&Brain, &Call) -> Reply, body: Value) -> Value {
         f(b, &Call { method: "POST".into(), body: Some(body), local: true, ..Default::default() }).body
@@ -508,36 +592,58 @@ mod tests {
     }
 
     #[test]
-    fn luck_is_the_sign_tests() {
-        assert!((luck(15, 5) - 0.0207).abs() < 1e-4);
-        assert_eq!(luck(0, 0), 1.0);
-        assert!((luck(600, 600) - 0.51).abs() < 0.01);
+    fn luck_is_the_sign_flip_test() {
+        let l = |better: usize, worse: usize| luck(&[vec![1; better], vec![-1; worse]].concat());
+        assert!((l(15, 5) - 0.0207).abs() < 1e-4, "one round each: the sign test");
+        assert_eq!(luck(&[]), 1.0);
+        assert!((l(600, 600) - 0.51).abs() < 0.01);
+        // 2, 1 and -1: of the eight ways to flip them, 4, 2 and 2 are as good as the 2 there is.
+        assert!((luck(&[2, 1, -1, 0]) - 3.0 / 8.0).abs() < 1e-9);
     }
 
     #[test]
-    fn a_skill_gone_through_is_not_gone_through_again_until_something_changes() {
+    fn a_win_counts_answers_for_one_round() {
+        let q = |a: [bool; 2], b: [bool; 2]| (a.map(|x| (x, 10)).to_vec(), b.map(|x| (x, 11)).to_vec());
+        let pairs: Vec<Pair> = (0..6).map(|_| q([false, true], [true, true])).chain((0..4).map(|_| q([true, true], [true, true]))).collect();
+        let c = compare(&pairs);
+        assert_eq!((c["of"].as_u64(), c["before"].as_u64(), c["after"].as_u64(), c["better"].as_u64(), net(&c)), (Some(20), Some(14), Some(20), Some(6), 3.0));
+        assert!(sentence(&c).starts_with("14 of 20 answers right (10 questions, 2 times each) before, 20 after. 6 questions better, 0 worse"), "{}", sentence(&c));
+        assert!(wins(&c, &Bar { min_net: 3, max_p: 0.05 }, 1.25) && !wins(&c, &Bar { min_net: 4, max_p: 0.05 }, 1.25) && !wins(&c, &Bar { min_net: 3, max_p: 0.05 }, 1.05));
+    }
+
+    #[test]
+    fn a_finished_weak_point_is_left_until_something_changes() {
         let h = home("stack");
-        put(&h, "practice.jsonl", &(q("p1", "chat") + &q("p2", "math") + &q("p3", "coding")));
-        assert_eq!((state(&h, "check"), state(&h, "chat")), ("next".into(), "held".into()));
+        let _ = std::fs::create_dir_all(dir(&h).join("tests"));
+        put(&h, "practice.jsonl", &(q("p-sums-01", "chat") + &q("p-sums-02", "chat") + &q("p-not-there-01", "chat") + &q("p-odd-01", "coding")));
+        assert_eq!((state(&h, "check"), state(&h, "sums")), ("held".into(), "held".into()));
         put(&h, "rules.json", RULES);
-        assert_eq!(state(&h, "chat"), "held", "no hidden questions yet");
-        put(&h, "hidden.jsonl", &(q("h1", "chat") + &q("h2", "math")));
-        assert_eq!((state(&h, "chat"), state(&h, "math"), state(&h, "coding")), ("next".into(), "next".into(), "held".into()));
+        assert_eq!((state(&h, "check"), state(&h, "sums")), ("next".into(), "held".into()), "no hidden questions yet");
+        put(&h, "hidden.jsonl", &q("h1", "chat"));
+        assert_eq!((state(&h, "sums"), state(&h, "not-there"), state(&h, "odd")), ("next".into(), "next".into(), "held".into()));
         let s = sets(&h).unwrap();
-        let k = skill_key("m", &s, &skill_file(&h, "chat").unwrap());
-        write(&h, "record.json", &json!({ "skills": { k: { "done": "No better version found." } } })).unwrap();
-        assert_eq!((state(&h, "chat"), state(&h, "math")), ("done".into(), "next".into()));
-        // Another text, or other questions: eligible again.
-        skill_versions::install(&h, "chat", "---\nname: chat\njob: bob\n---\nBe brief.", "by hand", 1).unwrap();
-        assert_eq!(state(&h, "chat"), "next");
-        skill_versions::go_back(&h, "chat", None).unwrap();
-        assert_eq!(state(&h, "chat"), "done");
-        // A worn-out hidden test holds what is left.
+        assert_eq!(s.rules.as_ref().unwrap().rounds, (2, 4));
+        let is = checks("m", &s);
+        let point = |state: &str, for_: &str, right: u64| json!({ "state": state, "for": for_, "right": right, "asked": 4, "tried": [1, 2, 3], "proposal": "a" });
+        write(&h, "record.json", &json!({ "points": { "sums": point("needs lessons", &is, 2), "not-there": point("open", &is, 1) } })).unwrap();
+        assert_eq!((state(&h, "sums"), state(&h, "not-there")), ("lessons".into(), "next".into()));
+        let order: Vec<String> = stack(&json!({ "models": { "bob": "m" } }), &h, &s).iter().filter_map(|i| i["point"].as_str().map(str::to_string)).collect();
+        assert_eq!(order, ["not-there", "sums", "odd"], "the worst first, the unmeasured last");
+        write(&h, "record.json", &json!({ "points": { "sums": point("needs lessons", "another app", 2), "not-there": point("waiting for tap", &is, 1) } })).unwrap();
+        assert_eq!((state(&h, "sums"), state(&h, "not-there")), ("next".into(), "waiting".into()));
+        write(&h, "choices.json", &json!({ "answers": { "a": { "install": false } } })).unwrap();
+        assert_eq!(state(&h, "not-there"), "done");
+        // A worn-out hidden test, or a test that can't be trusted, holds what is left.
         write(&h, "record.json", &json!({ "hiddenUses": { look_key(&s, "chat"): 2 } })).unwrap();
-        assert_eq!(state(&h, "chat"), "held");
+        assert_eq!(state(&h, "sums"), "held");
+        write(&h, "record.json", &json!({ "check": { "key": check_key("m", &s), "done": true, "broken": true, "says": "x" } })).unwrap();
+        assert_eq!((state(&h, "check"), state(&h, "sums")), ("done".into(), "held".into()));
         assert_eq!((state(&h, "weights"), state(&h, "lessons")), ("held".into(), "held".into()));
-        put(&h, "hidden.jsonl", &q("p1", "chat"));
+        put(&h, "hidden.jsonl", &q("p-sums-01", "chat"));
         assert!(sets(&h).is_err(), "an id in both sets");
+        // The assistant's file tools can't read the questions.
+        let shut = |f: &str| crate::agent::run_tools::is_sensitive_in(&json!({ "agentDir": h.agent_dir, "dataDir": h.data_dir }), &h.config_file, &h.agent_dir.join(f));
+        assert!(shut("improve/tests/hidden.jsonl") && !shut("notes.txt"));
         let _ = std::fs::remove_dir_all(&h.agent_dir);
     }
 
@@ -559,10 +665,11 @@ mod tests {
         std::fs::create_dir_all(local.join("Lightsmith")).unwrap();
         std::fs::write(local.join("Lightsmith/job-queue.txt"), q_.to_string_lossy().as_ref()).unwrap();
         assert!(post(&b, post_schedule, json!({ "days": 1, "from": 2, "to": 8 }))["why"].as_str().unwrap().contains("nothing in the stack"));
-        put(&h, "practice.jsonl", &q("p1", "chat"));
+        put(&h, "practice.jsonl", &q("p-sums-01", "chat"));
+        put(&h, "rules.json", RULES);
         let was = skill_file(&h, "chat").unwrap();
         let text = "---\nname: chat\njob: bob\n---\nBe brief.";
-        write(&h, "record.json", &json!({ "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": was, "text": text }] })).unwrap();
+        write(&h, "record.json", &json!({ "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": was, "text": text, "steps": [{ "point": "Sums", "edit": "Added: x", "practice": {} }] }] })).unwrap();
 
         let r = post(&b, post_schedule, json!({ "days": 1, "from": 22, "to": 6 }));
         assert_eq!(r["ok"], true, "{r}");
@@ -588,8 +695,8 @@ mod tests {
         assert_eq!(skill_file(&h, "chat").unwrap(), was);
         let away = post_decide(&b, &Call { body: Some(json!({ "id": "a", "install": true })), ..Default::default() });
         assert_eq!(away.status, 403);
-        assert_eq!(post(&b, post_skill, json!({ "skill": "chat", "out": true }))["ok"], true);
-        assert_eq!(state(&h, "chat"), "out");
+        assert_eq!(post(&b, post_skill, json!({ "point": "sums", "out": true }))["ok"], true);
+        assert_eq!(state(&h, "sums"), "out");
         let _ = std::fs::remove_dir_all(&h.agent_dir);
     }
 }

@@ -195,7 +195,7 @@ Tools, "Skills"). Short how-to-work guides, no facts.
 | `skills.rs` | Reading skills (built-in, then `<home>/skills/*.md`), the switch, the job notes, the `use_skill` tool and its answer, `/name` |
 | `skill_versions.rs` | Every installed text of a skill, `<home>/skills/versions/<name>.json`: install, go back, hand edits kept |
 | `improve.rs` | Self-improvement, the app's side: the stack, the win rules, the record's keys, scheduling into the job queue, the four `/api/improve` routes, one reminder for each finding. [Handoff](../../../docs/handoffs/self-improvement.md) |
-| `improve_run.rs` | The run itself (`bob-core --improve`): answers several questions at once, compares skills off and on, rewrites a skill from its wrong answers, tests it, leaves a finding |
+| `improve_run.rs` | The run itself (`bob-core --improve`): answers several questions at once, checks the test itself, takes the worst weak point, edits its skill, tests it, leaves a finding |
 | `agent/flow.rs` | The chat's skill in the turn note, `/name` as a hidden note, the reviewer's skill at the end of its job |
 | `agent/tools.rs` | `use_skill` last in the tool list; `schema_for` knows Lightsmith's own tools (`lookup`, `use_skill`) for the call check |
 | `agent/run_tools.rs`, `agent/handoff.rs` | Runs `use_skill` (look-only, read-only) |

@@ -1,4 +1,4 @@
-//! The self-improvement run against a made-up llama-server that answers right only when the guide says "step by step".
+//! The self-improvement run against a made-up llama-server that answers a kind of question right only when the guide says the right words.
 use lightsmith_brain::improve_run::{doors, Run};
 use lightsmith_brain::{improve, Home};
 use serde_json::{json, Value};
@@ -46,10 +46,13 @@ fn serve(s: Arc<Server>) -> String {
                 let text = v["messages"].to_string();
                 s.chats.fetch_add(1, Ordering::SeqCst);
                 s.slots.lock().unwrap().push(v["id_slot"].as_u64().unwrap_or(99));
+                // Sums need "write out every sum" in the guide and names need "read twice"; no guide helps with dates.
+                let needs = [("sums", "write out every sum"), ("names", "read twice"), ("dates", "nothing at all")].into_iter().find(|(k, _)| text.contains(&format!("{k} number")));
                 let answer = if text.contains("You are improving a short guide") {
-                    s.rewrites.lock().unwrap().push(text);
-                    "- Work through every problem step by step before you answer, then check the result against what was asked."
-                } else if text.contains("Work through every problem step by step") { "Answer: 4" } else { "Answer: 5" };
+                    let said = if text.contains("weak point to fix: Sums") { "ADD: - For numbers, write out every sum." } else if text.contains("weak point to fix: Names") { "ADD: - Names: read twice what was asked." } else { "ADD: - Look at the calendar." };
+                    s.rewrites.lock().unwrap().push(text.clone());
+                    said
+                } else if needs.is_none_or(|(_, w)| text.contains(w)) { "Answer: 4" } else { "Answer: 5" };
                 let ev = |d: Value| format!("data: {d}\n\n");
                 let body = ev(json!({ "choices": [{ "delta": { "content": answer }, "finish_reason": null }] })) + &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": { "predicted_n": 7 } })) + "data: [DONE]\n\n";
                 let _ = write!(c, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n{body}");
@@ -59,20 +62,33 @@ fn serve(s: Arc<Server>) -> String {
     url
 }
 
-#[test]
-fn a_run_finds_a_better_skill_once_carries_on_where_it_stopped_and_shows_no_hidden_question() {
-    let d = std::env::temp_dir().join(format!("ls-improve-run-{}", std::process::id()));
+fn setup(tag: &str, rules: &str, practice: String, hidden: String) -> Home {
+    let d = std::env::temp_dir().join(format!("ls-improve-run-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("improve/tests")).unwrap();
-    let home = Home { config_file: d.join("config.json"), agent_dir: d.clone(), inn_dir: d.join("inn"), data_dir: d.join("inn/bob") };
-    let q = |set: &str, n: usize| (0..n).map(|i| json!({ "id": format!("{set}{i}"), "skill": "chat", "date": "2026-12-26", "question": format!("{set} number {i}: what is 2+2? End with a line: Answer: <number>"), "check": { "kind": "number", "answer": 4 } }).to_string() + "\n").collect::<String>();
-    std::fs::write(d.join("improve/tests/practice.jsonl"), q("open", 6)).unwrap();
-    std::fs::write(d.join("improve/tests/hidden.jsonl"), q("secret", 6)).unwrap();
-    std::fs::write(d.join("improve/tests/rules.json"), r#"{"practice":{"min_net":3,"max_p":0.05},"hidden":{"min_net":3,"max_p":0.05},"max_slower":1.2,"hidden_uses":3}"#).unwrap();
+    for (f, t) in [("practice.jsonl", practice), ("hidden.jsonl", hidden), ("rules.json", rules.to_string())] {
+        std::fs::write(d.join("improve/tests").join(f), t).unwrap();
+    }
+    Home { config_file: d.join("config.json"), agent_dir: d.clone(), inn_dir: d.join("inn"), data_dir: d.join("inn/bob") }
+}
+
+fn questions(id: &str, kind: &str, n: usize, secret: &str) -> String {
+    (0..n).map(|i| json!({ "id": format!("{id}-{kind}-{i:02}"), "skill": "chat", "date": "2026-12-26", "question": format!("{secret}{kind} number {i}: what is 2+2? End with a line: Answer: <number>"), "check": { "kind": "number", "answer": 4 } }).to_string() + "\n").collect()
+}
+
+const RULES: &str = r#"{"practice":{"min_net":4,"max_p":0.2},"hidden":{"min_net":4,"max_p":0.05},"max_slower":1.25,"hidden_uses":5,"rounds":{"practice":2,"hidden":3}}"#;
+
+#[test]
+fn a_run_takes_the_worst_weak_point_first_stacks_its_finds_and_never_starts_over() {
+    let practice = questions("p", "easy", 4, "") + &questions("p", "names", 5, "") + &questions("p", "sums", 6, "") + &questions("p", "dates", 4, "");
+    let hidden = questions("h", "sums", 5, "secret ") + &questions("h", "names", 5, "secret ");
+    let home = setup("whole", RULES, practice, hidden);
+    let d = home.agent_dir.clone();
     let cfg = json!({ "models": { "bob": "qwen3.6:27b" } });
     let server = Arc::new(Server::default());
     let url = serve(server.clone());
-    let go = || Run::new(&home, cfg.clone(), improve::sets(&home).unwrap(), doors(&url, 3).unwrap(), 16384, "one build".into()).go();
+    let go = || Run::new(&home, cfg.clone(), improve::sets(&home).unwrap(), doors(&url, 3).unwrap(), 16384).go();
+    let chats = || server.chats.load(Ordering::SeqCst);
 
     // An engine that died is no wrong answer: the run fails and nothing is kept.
     server.dead.store(true, Ordering::SeqCst);
@@ -80,31 +96,78 @@ fn a_run_finds_a_better_skill_once_carries_on_where_it_stopped_and_shows_no_hidd
     server.dead.store(false, Ordering::SeqCst);
     go().unwrap();
     let record = improve::read(&home, "record.json");
-    let p = &record["proposals"][0];
-    assert!(p["skill"] == "chat" && p["text"].as_str().unwrap().contains("step by step") && p["hidden"]["better"] == 6 && p["practice"]["tokensAfter"] == 42, "{record:#}");
-    assert_eq!(record["check"]["result"]["of"], 6);
-    // Off, on, new over 6 practice questions; on and new over 6 hidden ones; one rewrite.
-    assert_eq!(server.chats.load(Ordering::SeqCst), 18 + 12 + 1);
+    let points = &record["points"];
+    let is = |k: &str| points[k]["state"].as_str().unwrap();
+    assert_eq!((is("easy"), is("sums"), is("names"), is("dates")), ("nothing wrong", "waiting for tap", "waiting for tap", "needs lessons"), "{record:#}");
+    assert!(record["check"]["done"] == true && record["check"]["broken"] == false && record["check"]["easy"] == false);
+    // Both finds are in the one version that waits.
+    let l = record["proposals"].as_array().unwrap();
+    assert_eq!((l.len(), l[0]["steps"].as_array().unwrap().len()), (1, 2));
+    let text = l[0]["text"].as_str().unwrap();
+    assert!(text.contains("write out every sum") && text.contains("read twice") && points["sums"]["proposal"] == l[0]["id"] && points["names"]["proposal"] == l[0]["id"]);
+    // Three tries for the one nothing helps; the edit written again and again is tested once.
+    assert_eq!(points["dates"]["tried"].as_array().unwrap().len(), 3);
+    assert!(points["dates"]["tried"][0]["result"].as_str().unwrap().starts_with("Quick try") && points["dates"]["tried"][1]["result"].as_str().unwrap().contains("tried before"));
     let mut slots = server.slots.lock().unwrap().clone();
     slots.sort();
     slots.dedup();
     assert_eq!(slots, [0, 1, 2], "several at once, each in its own slot");
-    assert!(server.rewrites.lock().unwrap().iter().all(|t| t.contains("open number") && !t.contains("secret number")));
-    let work: String = std::fs::read_dir(d.join("improve/work")).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
-    assert!(work.contains("open0") && !work.contains("secret"));
+    // Nothing of the hidden test but its outcome, anywhere.
+    assert!(server.rewrites.lock().unwrap().iter().all(|t| t.contains(" number ") && !t.contains("secret")));
+    let work: Vec<_> = std::fs::read_dir(d.join("improve/work")).unwrap().flatten().collect();
+    assert!(work.iter().all(|e| !e.file_name().to_string_lossy().starts_with("hidden") && !std::fs::read_to_string(e.path()).unwrap().contains("secret")));
+    assert!(record["hiddenUses"].as_object().unwrap().values().all(|n| n == 2) && !record.to_string().contains("h-sums"));
     assert!(!d.join("skills").exists(), "nothing went live");
 
     // The next run has nothing to do again.
+    let n = chats();
     go().unwrap();
-    assert_eq!(server.chats.load(Ordering::SeqCst), 31);
+    assert_eq!(chats(), n);
 
-    // A run stopped half way: the answers that are there are not asked again, and neither is the rewrite.
-    let _ = std::fs::remove_file(d.join("improve/record.json"));
-    for e in std::fs::read_dir(d.join("improve/work")).unwrap().flatten() {
+    // Something changed: the scores are measured again and, being no worse, nothing opens again.
+    let mut r = record.clone();
+    for k in ["easy", "sums", "names", "dates"] {
+        r["points"][k]["for"] = json!("another app");
+    }
+    improve::write(&home, "record.json", &r).unwrap();
+    go().unwrap();
+    assert_eq!(chats(), n, "the answers are still there");
+    assert_eq!(improve::read(&home, "record.json")["points"]["dates"]["state"], "needs lessons");
+    // One that got worse does, and takes edits it hasn't tried.
+    r["points"]["dates"]["right"] = json!(8);
+    improve::write(&home, "record.json", &r).unwrap();
+    go().unwrap();
+    assert_eq!(improve::read(&home, "record.json")["points"]["dates"]["tried"].as_array().unwrap().len(), 6);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_stopped_run_carries_on_where_it_was() {
+    let home = setup("stop", RULES, questions("p", "sums", 6, ""), questions("h", "sums", 6, "secret "));
+    let cfg = json!({ "models": { "bob": "qwen3.6:27b" } });
+    let server = Arc::new(Server::default());
+    let url = serve(server.clone());
+    let go = || Run::new(&home, cfg.clone(), improve::sets(&home).unwrap(), doors(&url, 3).unwrap(), 16384).go();
+    go().unwrap();
+    // The app twice and skills off over 6 practice questions, 2 rounds; the new text the same; both texts over 6 hidden
+    // questions, 3 rounds; one edit.
+    let n = server.chats.load(Ordering::SeqCst);
+    assert_eq!(n, 3 * 12 + 12 + 2 * 18 + 1);
+    // Stopped right after the quick try, with a line cut short: only that answer and the hidden test are asked again.
+    let mut r = improve::read(&home, "record.json");
+    let p = r["proposals"][0].clone();
+    r["proposals"] = json!([]);
+    let was = improve::skill_file(&home, "chat").unwrap();
+    r["points"]["sums"] = json!({ "skill": "chat", "state": "open", "tried": [], "since": 0, "right": 0, "asked": 12, "trying": { "edit": p["steps"][0]["edit"], "text": p["text"], "from": improve::key(&[was.trim()]) } });
+    improve::write(&home, "record.json", &r).unwrap();
+    for e in std::fs::read_dir(home.agent_dir.join("improve/work")).unwrap().flatten() {
         let t = std::fs::read_to_string(e.path()).unwrap();
-        std::fs::write(e.path(), &t[..t.len() - 5]).unwrap(); // the last line cut short
+        std::fs::write(e.path(), &t[..t.len() - 5]).unwrap();
     }
     go().unwrap();
-    assert_eq!(server.chats.load(Ordering::SeqCst), 31 + 3 + 1, "the three cut answers and the rewrite, whose record was gone");
-    let _ = std::fs::remove_dir_all(&d);
+    let again = server.chats.load(Ordering::SeqCst) - n;
+    assert!((37..=38).contains(&again), "{again}: a cut answer of each text and the hidden test, no new edit");
+    assert_eq!(server.rewrites.lock().unwrap().len(), 1);
+    assert_eq!(improve::read(&home, "record.json")["points"]["sums"]["state"], "waiting for tap");
+    let _ = std::fs::remove_dir_all(&home.agent_dir);
 }
