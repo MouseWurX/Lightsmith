@@ -79,6 +79,10 @@ impl<'a> Run<'a> {
     fn model(&self) -> String {
         improve::model(&self.cfg)
     }
+    /// The model as the record's keys name it.
+    fn id(&self) -> String {
+        improve::model_id(&self.cfg)
+    }
     fn change(&self, f: impl FnOnce(&mut Value)) -> Res<()> {
         let mut r = self.record.lock().unwrap();
         for k in ["points", "check", "hiddenUses", "lessons"] {
@@ -131,7 +135,7 @@ impl<'a> Run<'a> {
             format!("on\u{1f}{}", s.join("\u{1f}"))
         });
         // Another build asks everything again, since the app's own prompt may have changed.
-        Arm { id: key(&[&self.model(), improve::build(), &all]), skills }
+        Arm { id: key(&[&self.id(), improve::build(), &all]), skills }
     }
     /// The person's skills, with `file` in the place of `name`'s own.
     fn with(&self, name: &str, file: &str) -> Arm {
@@ -258,7 +262,7 @@ impl<'a> Run<'a> {
 
     /// The first checks: the app against itself with other seeds, which must not win, then skills off against on.
     fn check(&self, rules: &Rules) -> Res<()> {
-        let k = improve::check_key(&self.model(), &self.sets);
+        let k = improve::check_key(&self.id(), &self.sets);
         if self.at("/check/key") != json!(k) {
             self.change(|r| r["check"] = json!({ "key": k }))?;
         }
@@ -311,7 +315,7 @@ impl<'a> Run<'a> {
     /// Scores every weak point with the present text. A finished one opens again only when the model, the app or the
     /// questions changed and it now gets at least `FELL` fewer right.
     fn measure(&self) -> Res<()> {
-        let is = improve::checks(&self.model(), &self.sets);
+        let is = improve::checks(&self.id(), &self.sets);
         let out = improve::read(self.home, "choices.json")["out"].clone();
         for (k, skill) in improve::kinds(&self.sets) {
             let p = self.at("/points")[k].clone();
@@ -499,7 +503,7 @@ impl<'a> Run<'a> {
     /// Lessons for the weak points no edit fixed: every question of theirs, each kept or set aside as it is worked out.
     fn lessons(&self) -> Res<()> {
         let list = improve::stack(&self.cfg, self.home, &self.sets);
-        let todo = improve::lesson_questions(&self.model(), &self.record.lock().unwrap(), &self.sets, &list);
+        let todo = improve::lesson_questions(&self.id(), &self.record.lock().unwrap(), &self.sets, &list);
         let tests = lessons::Tests::new(&self.cfg, self.sets.practice.iter().chain(&self.sets.hidden).map(Case::question));
         let what = format!("Lessons, {} questions, {} times each.", todo.len(), lessons::ASKS);
         self.now(&what);
@@ -519,7 +523,8 @@ impl<'a> Run<'a> {
     /// One lesson question, asked `ASKS` times with the skill's present text.
     fn lesson(&self, c: &Case, tests: &lessons::Tests) -> Res<()> {
         let (model, kind) = (self.model(), improve::kind(c));
-        let end = |what: &str| self.change(|r| r["lessons"][key(&[&model, &c.line])] = json!({ "id": c.id, "is": what }));
+        let id = self.id();
+        let end = |what: &str| self.change(|r| r["lessons"][key(&[&id, &c.line])] = json!({ "id": c.id, "is": what }));
         if tests.has(c.question()) {
             return end("a test question, never a lesson");
         }

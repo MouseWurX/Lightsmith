@@ -16,7 +16,7 @@ LOOP.md and RULES.md):
 3. **Queue of lessons**, for the weak points no edit fixed. Each lesson question is asked 4 times. Right 1 to 3 times: the
    shortest right reply becomes a lesson, tool calls included. Right 0 times: it goes on a list for a stronger teacher.
    Right 4 times: nothing to teach. No question is asked twice for the same model. You can see each lesson and remove it.
-4. **Weight-space training**: listed, on hold (below).
+4. **Weight-space training**: listed; done outside the app (below).
 
 Rules it keeps:
 
@@ -49,11 +49,10 @@ Rules it keeps:
 
 ## Where the next stages go
 
-`improve::stack` lists `weights` as held. A stage is built by giving it a state of `next` there and a step
-in `improve_run::Run::all`. Settled so far:
+A stage is built by giving it a state of `next` in `improve::stack` and a step in `improve_run::Run::all`. Settled so far:
 
-- Weights: a side test at Models for now, not a stage. A patch would be a GGUF LoRA beside the model with the same yes
-  and undo, never a change to a model file.
+- Weights: nothing to build. Models makes a repaired model file of the same size outside the app and keeps the original.
+  To the loop it is a changed model file, so the finished weak points are measured again. `weights` stays listed as held.
 - Lessons: built. The question's own check marks a reply, and `improve_lessons::fault` checks the rules of Models' lesson
   scorer that can fail here (C1 to C4, C6, D1, D4, D5). Practice, hidden and held-out questions never become lessons.
   Whether a job was done well (R4) still needs Models' scorer or a hand review before training, so lessons say they are

@@ -494,7 +494,7 @@ pub fn ask_local(port: u16, prompt: &str, stop: &std::sync::atomic::AtomicBool) 
 }
 
 /// The local brain's model file for `here` runs: the chat brain (models.bob) when it is a model on this computer.
-fn local_gguf(cfg: &Value, pick: Option<&str>) -> Result<String, String> {
+pub(crate) fn local_gguf(cfg: &Value, pick: Option<&str>) -> Result<String, String> {
     let model = pick.map(str::to_string).unwrap_or_else(|| cfg["models"]["bob"].as_str().unwrap_or("").to_string()).trim().to_string();
     if model.is_empty() || crate::serverless::is_serverless(&model) || crate::cloud_brains::is_cloud(&model) {
         return Err("Pick a brain on this computer as your main brain first (Models).".into());

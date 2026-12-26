@@ -225,7 +225,7 @@ pub fn improve_view(running: bool) -> Value {
             { "kind": "point", "point": "language", "skill": "chat", "title": "Language", "state": "out", "says": "Left out." },
             { "kind": "point", "point": "remember", "skill": "chat", "title": "Remember", "state": "done", "says": "39 of 40 answers right. Nothing to fix." },
             { "kind": "lessons", "title": "Queue of lessons", "state": "done", "says": "2 lessons in the queue. 9 questions it never got right, for a stronger teacher." },
-            { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first." }
+            { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Done outside the app: Models makes a repaired model file, and the original stays. When you switch to it, the finished weak points are measured again." }
         ],
         "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
         "run": if running { json!({ "state": "running", "says": "Search, edit 2 of 3. 18 of 60.", "perHour": 212 }) } else { Value::Null },

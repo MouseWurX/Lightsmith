@@ -10,8 +10,8 @@
 // - record.json, work/, run.json: the run's own. It writes nowhere else. A skill goes live only through `post_decide`,
 //   which the page's button calls.
 //
-// The method and its numbers come from the Models project (their LOOP.md and RULES.md). Weight patches are a side test
-// there, so they are in the stack and say so. Lessons are in improve_lessons.rs.
+// The method and its numbers come from the Models project (their LOOP.md and RULES.md). Repairing the model's
+// weights is done there, outside the app, and the stack says so. Lessons are in improve_lessons.rs.
 
 use crate::trial::{cases, Case};
 use crate::{improve_lessons, js, skill_versions, skills, Brain, Call, Home, Machine, Reply};
@@ -145,6 +145,16 @@ pub fn model(cfg: &Value) -> String {
     cfg["models"]["bob"].as_str().unwrap_or("").trim().to_string()
 }
 
+/// What every result is kept under: the model's name and which file it is, so a repaired file under the same name counts as
+/// another model.
+pub fn model_id(cfg: &Value) -> String {
+    let file = crate::library_facts::local_gguf(cfg, None).ok().map(PathBuf::from).and_then(|f| {
+        let m = std::fs::metadata(&f).ok()?;
+        Some(format!(" {} {} {:?}", f.file_name()?.to_string_lossy(), m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?))
+    });
+    model(cfg) + &file.unwrap_or_default()
+}
+
 /// A skill's present text as a whole file: the person's own, or the built-in one. None: no such skill.
 pub fn skill_file(home: &Home, name: &str) -> Option<String> {
     skill_versions::own_text(home, name).or_else(|| skills::built_in_file(name).map(str::to_string))
@@ -188,7 +198,7 @@ pub fn kinds(sets: &Sets) -> Vec<(&str, &str)> {
 /// The work, in order: { kind, point?, title, state, says }. State: next (a run will do it), waiting (for the person's
 /// yes), done, out (left out by the person), held (something is missing; `says` what).
 pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
-    let (record, choices, model) = (read(home, "record.json"), read(home, "choices.json"), model(cfg));
+    let (record, choices, model) = (read(home, "record.json"), read(home, "choices.json"), model_id(cfg));
     let mut out = Vec::new();
     let all = skills::all(home);
     let held = |r: &Rules, skill: &str| {
@@ -260,7 +270,7 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
         ("done", have)
     };
     out.push(json!({ "kind": "lessons", "title": "Queue of lessons", "state": state, "says": says.trim() }));
-    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first. A patch will be a separate add-on, never a change to a model file." }));
+    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Done outside the app: Models makes a repaired model file, and the original stays. When you switch to it, the finished weak points are measured again." }));
     out
 }
 
@@ -631,6 +641,20 @@ mod tests {
     fn a_day_and_its_hours_in_words() {
         // 2026-12-27T08:00:00Z.
         assert_eq!(hours_text(&Machine { local_offset: |_| -360, ..Machine::test() }, 1_798_358_400_000, 1_798_380_000_000), "Sun, Dec 27, 2 AM to 8 AM");
+    }
+
+    #[test]
+    fn a_repaired_file_under_the_same_name_is_another_model() {
+        let h = home("file");
+        let f = h.agent_dir.join("m.gguf");
+        let cfg = json!({ "models": { "bob": "m" }, "llamacpp": { "models": { "m": { "gguf": f } } } });
+        assert_eq!(model_id(&cfg), "m");
+        std::fs::write(&f, "1234").unwrap();
+        let was = model_id(&cfg);
+        assert_eq!(was, model_id(&cfg));
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000)).unwrap();
+        assert!(was != model_id(&cfg) && was != "m", "same name and size");
+        let _ = std::fs::remove_dir_all(&h.agent_dir);
     }
 
     #[test]
