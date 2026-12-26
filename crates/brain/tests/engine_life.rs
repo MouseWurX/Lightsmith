@@ -130,6 +130,7 @@ fn main() {
         ("starts_waits_through_loading_and_stops_cleanly", starts_waits_through_loading_and_stops_cleanly),
         ("closing_the_app_stops_every_engine_quickly", closing_the_app_stops_every_engine_quickly),
         ("an_engine_that_picks_its_own_context_is_believed", an_engine_that_picks_its_own_context_is_believed),
+        ("a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder", a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder),
         ("the_default_size_by_name_is_the_same_load", the_default_size_by_name_is_the_same_load),
         ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
         ("an_engine_that_never_answers_fails_after_the_load_timeout", an_engine_that_never_answers_fails_after_the_load_timeout),
@@ -289,6 +290,46 @@ fn an_engine_that_picks_its_own_context_is_believed() {
     assert!(!e.sizes_itself());
 }
 
+
+fn a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder() {
+    let h = home("trial", 300);
+    let chat = engine(&h, &[("FAKE_LOAD_MS", "50"), ("FAKE_GUPPI", "1")]);
+    chat.start(&h.cfg, "tiny", &Opts { ctx: Some(65536), cpu: false, embed: false }).unwrap();
+    let data = h.root.join("home/inn/bob");
+    let before = std::fs::read_to_string(data.join("llama-server-args.txt")).unwrap();
+    let mut list: Vec<_> = std::fs::read_dir(&data).unwrap().flatten().map(|f| f.file_name()).collect();
+    list.sort();
+
+    // The engine picks 65536 itself, so of 8 questions at once 4 have room.
+    let e = Engine::trial(chat.setup(), h.root.join("own"));
+    assert_eq!(lightsmith_brain::improve_run::load(&e, &h.cfg, "tiny", 8).unwrap(), (4, 16384));
+    let plain = |a: Vec<String>| {
+        let mut l: Vec<String> = vec![];
+        let mut a = a.into_iter();
+        while let Some(x) = a.next() {
+            if ["-np", "--port"].contains(&x.as_str()) {
+                a.next();
+            } else {
+                l.push(x);
+            }
+        }
+        l
+    };
+    let args = e.report().args;
+    assert!(args.windows(2).any(|w| w[0] == "-np" && w[1] == "4") && args.contains(&"-ctk".to_string()), "{args:?}");
+    assert_eq!(plain(args), plain(chat.report().args), "the same settings but for how many at once");
+    assert!(e.report().port != chat.report().port && chat.is_loaded("tiny", &Opts::default()), "the chat's engine is left alone");
+    e.stop();
+    assert!(h.root.join("own/llama-server-trial-args.txt").exists());
+    let mut now: Vec<_> = std::fs::read_dir(&data).unwrap().flatten().map(|f| f.file_name()).collect();
+    now.sort();
+    assert_eq!((now, std::fs::read_to_string(data.join("llama-server-args.txt")).unwrap()), (list, before));
+
+    // Out of memory at every size: it ends, and says why.
+    let bad = engine(&h, &[("FAKE_FAIL", "1")]);
+    let e = Engine::trial(bad.setup(), h.root.join("own"));
+    assert!(lightsmith_brain::improve_run::load(&e, &h.cfg, "tiny", 4).unwrap_err().starts_with("The model didn't load"));
+}
 
 fn the_default_size_by_name_is_the_same_load() {
     let h = home("default", 300);
