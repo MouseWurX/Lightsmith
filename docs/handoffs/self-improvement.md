@@ -34,6 +34,8 @@ Rules it keeps:
   carries on.
 - **In parallel where it can be.** One loaded model answers 4 questions at once, which keeps it busy the whole time.
   Weak points come one after another, since each edit builds on the last win.
+  It is started with the chat's own engine settings (`Engine::trial`: memory types, guesses, placement), so what is
+  measured is what you chat with. When 4 don't fit, it takes as many as do.
 
 ## Code map
 
@@ -44,8 +46,9 @@ Rules it keeps:
 - `crates/pages/lab/src/tools/improve.rs`: the page.
 - `ops/job-queue/runner.ps1`: `away_only`, `not_before`, `until`.
 - Files, in `<home>/improve/`: `tests/` (given), `choices.json` (the app's), and the run's:
-  `record.json`, `run.json`, `work/`, `lessons.jsonl`, `needs-teacher.jsonl`. The app copies the lessons to the Lab's
-  lesson set `self-improvement`, where Dataset filter and hand review read them.
+  `record.json`, `run.json`, `work/`, `engine/` (the engine's own notes),
+  `lessons.jsonl`, `needs-teacher.jsonl`. The app
+  copies the lessons to the Lab's lesson set `self-improvement`, where Dataset filter and hand review read them.
 
 ## Where the next stages go
 
@@ -64,8 +67,11 @@ A stage is built by giving it a state of `next` in `improve::stack` and a step i
   a stand-in brain; the queue on GitHub's Windows machine and on the desktop.
 - An agent opened the page in the real app on Linux (Dec 26), with made-up findings, lessons and queue folder: schedule,
   cancel, use a new version, undo one edit, leave out and remove a lesson all work.
-- Not yet checked by a person in the app, or with a real model. Not measured: how fast the graphics card is freed, and whether 4 at
-  once is faster than 1 on the desktop.
+- Not yet checked by a person in the app, or with a real model through a whole run.
+- Measured on the desktop (Dec 26, a 26 GB model, 6 minutes each, with plain engine settings, not yet the chat's): 1, 2
+  and 4 at once gave 6.8, 5.3 and 8.3 answers a minute. On the same 41 questions 1 at once got 37 right and 4 at once 32;
+  too few to tell from luck. The graphics card was free 1.5 to 1.7 seconds after a stop.
+- Not yet measured with the chat's settings: whether 4 at once is still faster, and as often right.
 - Not built: collecting real failures from chats; looking up a missing fact as a proposed Lightwell entry (every weak
   point gets skill edits first).
 - Confirmed by Models: `min_net` counts for one round, and "got worse" means at least 3 of 20 answers.

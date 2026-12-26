@@ -94,6 +94,16 @@ impl Engines {
         self.main.start(cfg, model, o)
     }
 
+    /// An engine for a test run, set up as the main one is; nothing is loaded yet. It writes only in `keep`.
+    pub fn trial(&self, cfg: &serde_json::Value, keep: PathBuf) -> Engine {
+        let mut s = self.main.setup();
+        if self.live {
+            s = Setup::new(here(&args::exe_path(cfg, &self.platform), &self.platform, self.templates.clone()), std::env::vars().collect());
+            s.restart_delay = std::time::Duration::from_millis(1500);
+        }
+        Engine::trial(s, keep)
+    }
+
     /// Loads a brain on the second server beside the main one (llamacpp.js chat with beside: true passes cpu: true).
     /// It goes on the graphics card when the card isn't busy and has room for it (besidePlace), else the processor.
     pub fn start_beside(&self, cfg: &serde_json::Value, model: &str, ctx: Option<u64>) -> Result<f64, String> {
