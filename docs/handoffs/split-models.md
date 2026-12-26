@@ -48,8 +48,8 @@ second reading, about 2 writing, 64K context, 1,487 MB lowest free RAM.
 
 ## Next step
 
-- Pin the next Lamplight release, which plans split models itself (`GUPPI_PART1_TO_BE` stays 56), and load it once more.
-  Don't tune the values for 56 further: a long answer there may run out of RAM.
+- Lamplight 57 is pinned and plans split models itself (`GUPPI_PART1_TO_BE` stays 56). Load the model once more on it,
+  with `-lv 4`, and note the lowest free RAM; Lamplight wants both.
 - A person still has to use it in the app.
 - Pictures (`mmproj`) and the DSpark draft model of this release are not downloaded and not set up.
 - Vulkan and Mac: placed the same way without the expert cache; unproven in our lab, as we have yet to test.

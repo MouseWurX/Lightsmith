@@ -99,3 +99,16 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   what the file names. Windows files are built with CUDA 13 and were right. Neither was run on a card.
 - `parity.rs`: a weekday check-in's next time may be three days off (same change as in PR 191).
 - Needs a person: update on the real PC, load Gemma 4 and read a long answer, then a tool job.
+
+## Lamplight 57 (Dec 26)
+
+- Pin moved to `lamplight-57b12359` (commit a912d7de), also in `data/rentjob/chat-pod.sh`. Checksums from Lamplight:
+  win-x64 `889e6f0e...2707`, linux-x64 `4019f198...19cc`. The files were not downloaded here to compare; the installer
+  checks them. Test: `releases.rs` `lamplight_57_is_the_pinned_engine`.
+- Why: its memory plan (GUPPI) reads every part of a split model, so DeepSeek V4.1 Flash is planned by the engine and
+  the launcher's own placement (up to 56) no longer applies. See [split-models.md](split-models.md).
+- From 57 the launcher leaves the expert cache to the engine too: the "MoE expert cache" switch adds nothing there
+  (`engine/args.rs`, `plans`). Lamplight asked for this: `--moe-cache-cpu-share 1` sends missed experts past its drive
+  cache and fills the RAM.
+- It keeps 56's Gemma 4 fix. Linux still needs CUDA 12, Windows CUDA 13.
+- Needs a person: update on the real PC, then load the usual model and DeepSeek V4.1 Flash.

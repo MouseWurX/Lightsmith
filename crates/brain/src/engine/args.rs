@@ -881,7 +881,10 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         args.push("--no-webui".into());
     }
     // Nov 16 Hot experts on the card: Lamplight's expert cache, filled at load from this brain's profile (hot.rs).
-    let hot = super::hot::hot_args(cfg, model, &args, cpu || mem.beside_threads.is_some(), build, Some(&gguf_file));
+    // From Lamplight 57 the engine picks the cache's size and share itself; ours would send missed experts to the
+    // processor past its drive cache and fill the RAM (Lamplight, Dec 26). LLAMA_GUPPI=0 set by hand brings it back.
+    let plans = be > x::GUPPI_PART1_TO_BE && env.get("LLAMA_GUPPI").is_none_or(|v| v != "0");
+    let hot = super::hot::hot_args(cfg, model, &args, cpu || mem.beside_threads.is_some() || plans, build, Some(&gguf_file));
     args.extend(hot.args.iter().cloned());
     notes.extend(super::hot::hot_line(model, &hot));
     let hot_env = hot.env;
@@ -1126,6 +1129,17 @@ mod tests {
         engine(57);
         let b = build(16.0, 32.0, HELP).unwrap();
         assert!(val(&b, "--fit") == "on" && !b.tune_env.contains_key("LLAMA_GUPPI") && has(&b.args, "--ple"), "{:?}", b.args);
+        assert!(!b.tune_env.keys().any(|k| k.starts_with("LLAMA_MOE")), "{:?}", b.tune_env);
+        // Its cache too, with the expert cache switched on; an engine from before still gets ours.
+        let hot = |be: u64| {
+            engine(be);
+            let mut c = cfg(16.0);
+            c["hotExperts"] = Value::Bool(true);
+            std::fs::write(d.join("one.gguf"), "").unwrap();
+            c["llamacpp"]["models"]["one"] = Value::from(d.join("one.gguf").to_string_lossy());
+            has(&build_args(&c, "one", Some(32768), false, None, 8091, &exe, &Facts { version: Some("version: 12359 (a912d7de)".into()), ..facts(32.0, HELP) }, &Memory::default()).unwrap().args, "--moe-cache-mib")
+        };
+        assert_eq!((hot(56), hot(57)), (true, false));
         std::fs::remove_file(d.join("DS-1214-IQ1_M-00001-of-00003.gguf")).unwrap();
         std::fs::remove_file(d.join("DS-1214-IQ1_M-00002-of-00003.gguf")).unwrap();
         assert!(build(16.0, 32.0, HELP).unwrap_err().contains("parts 1, 2 of 3 are missing"));
