@@ -19,8 +19,8 @@ mod no_data_out;
 
 const TAG: &str = "\u{1}bob ";
 
-/// How long the drawing thread gets to act on a quit or a restart. Windows doesn't ask a minimized window to draw, so
-/// it may never hear of it; then the program closes from here.
+/// How long the drawing thread gets to act on a quit or a restart. It only hears of one when it draws, so if it is
+/// stuck the program closes from here.
 const DRAWING_WAIT: Duration = Duration::from_secs(2);
 
 /// What the brain asks the window for, handed to the drawing thread.

@@ -37,7 +37,7 @@ detail; this file links them all.
 
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
-- [quit-fully.md](docs/handoffs/quit-fully.md): quitting ends the window, the brain and its engines, also on Windows and while minimized.
+- [quit-fully.md](docs/handoffs/quit-fully.md): quitting ends the window, the brain and its engines, also on Windows.
 - [repo-layout.md](docs/handoffs/repo-layout.md): the four-folder repository layout (22 Dec 2026).
 - [readme-look.md](docs/handoffs/readme-look.md): the README front page look and project logos (23 Dec 2026).
 - [installable-release.md](docs/handoffs/installable-release.md): the Windows installer, the Lab's tool list in the left menu, Model builder job cards at 1280 px.
