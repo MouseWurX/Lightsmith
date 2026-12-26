@@ -473,7 +473,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         looked_up::put(&lib, &case.entries, &today(case.turns[0].at))?;
     }
     let (rows, passages): (Vec<&Value>, Vec<&Value>) = case.facts.iter().partition(|f| !f["thing"].is_null());
-    let mut pack = |id: &str, name: &str, lines: Vec<Value>| -> Res<()> {
+    let pack = |id: &str, name: &str, lines: Vec<Value>| -> Res<()> {
         let meta = library::Pack::from_json(&json!({ "id": id, "name": name, "kind": "reference" })).expect("a valid id");
         let n = lines.len() as u64;
         let built = library::build(&lib, &meta, lines.iter().map(Value::to_string), &today(case.turns[0].at))?;
