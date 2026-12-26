@@ -48,7 +48,8 @@ One JSON object a line. A key it doesn't know is an error.
   be given as a check.
 - `facts`: a reference pack, which lookup puts first. A row with `thing`, `property` and `value` (`unit`, `scope` and
   `source` may be left out) goes into a second pack, Case facts, as one of Lightwell's own facts.
-- `links` (`{"from", "to", "why"}`) and `tree` (the lines of a `tree.jsonl`, see `lightwell_tree.rs`) belong to that pack.
+- `links` (`{"from", "to", "why"}`) and `tree` (the lines of a `tree.jsonl`, see `lightwell_tree.rs`) go beside the facts of
+  both kinds. A tree's line finds its fact by `id` or `passages`, for facts that have an `id`, else by `title` or `thing`.
 - `expect` and `note` are ignored.
 
 ## The results

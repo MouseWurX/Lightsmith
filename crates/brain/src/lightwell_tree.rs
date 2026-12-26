@@ -9,7 +9,7 @@
 //!     {"thing": "Iron", "id": "wp-14734", "path": "Elements > Metals", "also": ["Materials"], "summary": "a common metal"}
 //!
 //! (`about`, `order`, `id`, `also` and `summary` may be left out; `id` is the article whose passages are `<id>-0`,
-//! `<id>-1`...). What that file doesn't place goes under `Other`. Without one, a facts pack has the places its facts carry
+//! `<id>-1`..., and `"passages": [ids]` lists them where their ids don't say so). What that file doesn't place goes under `Other`. Without one, a facts pack has the places its facts carry
 //! (`lightwell::tree_path`), and a pack of passages their topic and the "Book > Chapter" of their titles.
 //!
 //! The tree is in `<library>/lightwell-tree.db`, a file of its own so that building it never holds up a lookup. It is
@@ -35,7 +35,7 @@ const INSIDE: &str = " \u{203a} ";
 const DEPTH: usize = 5;
 const OTHER: &str = "Other";
 /// Changed when the tables or how packs are read change: every pack is then read again.
-const VERSION: &str = "1";
+const VERSION: &str = "2";
 
 pub fn clean(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").replace(SEP, INSIDE)
@@ -70,7 +70,11 @@ fn open(lib: &Path) -> Result<Connection, String> {
          CREATE TABLE IF NOT EXISTS place (b INTEGER NOT NULL, ord INTEGER NOT NULL, i INTEGER NOT NULL, PRIMARY KEY (b, ord)) WITHOUT ROWID;
          CREATE INDEX IF NOT EXISTS place_item ON place(i);
          CREATE TABLE IF NOT EXISTS part (pack TEXT NOT NULL, pid TEXT NOT NULL, i INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (pack, pid)) WITHOUT ROWID;
-         CREATE INDEX IF NOT EXISTS part_item ON part(i, n);",
+         CREATE INDEX IF NOT EXISTS part_item ON part(i, n);
+         CREATE TABLE IF NOT EXISTS link (pack TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, a_name TEXT NOT NULL,
+             b_name TEXT NOT NULL, why TEXT NOT NULL);
+         CREATE INDEX IF NOT EXISTS link_a ON link(a);
+         CREATE INDEX IF NOT EXISTS link_b ON link(b);",
     )
     .map_err(err)?;
     Ok(c)
@@ -105,7 +109,7 @@ fn sources(lib: &Path, c: &Connection) -> Result<Vec<Source>, String> {
     }
     for p in crate::library::packs(lib).0 {
         if p.kind != crate::looked_up::KIND && !out.iter().any(|s| s.id == p.id) {
-            out.push(Source { stamp: format!("{VERSION}+{}+{}", st(lib.join(&p.id).join("pack.json")), st(lib.join(&p.id).join(TREE_FILE))), id: p.id, name: p.name, facts: false });
+            out.push(Source { stamp: format!("{VERSION}+{}+{}+{}", st(lib.join(&p.id).join("pack.json")), st(lib.join(&p.id).join(TREE_FILE)), st(lib.join(&p.id).join(crate::lightwell::LINKS_FILE))), id: p.id, name: p.name, facts: false });
         }
     }
     out.retain(|s| s.id != crate::looked_up::KIND);
@@ -131,7 +135,7 @@ fn given(lib: &Path, id: &str) -> Option<Given> {
         } else {
             let mut places = vec![path];
             places.extend(v["also"].as_array().into_iter().flatten().filter_map(Value::as_str).map(split));
-            items.push(Found { id: s("id"), name: s("thing"), summary: s("summary"), places, parts: Vec::new() });
+            items.push(Found { id: s("id"), name: s("thing"), summary: s("summary"), places, parts: v["passages"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() });
         }
     }
     Some((branches, items))
@@ -198,7 +202,7 @@ fn drop_shared_top(items: &mut [Found]) {
 
 fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Given, String> {
     let own = given(lib, &s.id);
-    let whole = own.as_ref().is_some_and(|(_, items)| !s.facts && !items.is_empty() && items.iter().all(|f| !f.id.is_empty()));
+    let whole = own.as_ref().is_some_and(|(_, items)| !s.facts && !items.is_empty() && items.iter().all(|f| !f.id.is_empty() || !f.parts.is_empty()));
     // A tree that names every article by its id needs no look at a pack of millions of passages.
     let mut all = if whole { Vec::new() } else if s.facts { things(facts, &s.id)? } else { articles(lib, &s.id) };
     let Some((branches, placed)) = own else {
@@ -208,20 +212,34 @@ fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Given, String
     };
     let mut by_id: HashMap<String, usize> = HashMap::new();
     let mut by_name: HashMap<String, usize> = HashMap::new();
+    let mut by_key: HashMap<String, usize> = HashMap::new();
+    let mut by_part: HashMap<String, usize> = HashMap::new();
+    // "Radius" and "RADIUS" are two articles, so a name is matched with its capitals first.
+    let plain = |n: &str| clean(&n.replace('_', " "));
     for (i, f) in all.iter().enumerate() {
         by_id.entry(f.id.clone()).or_insert(i);
-        by_name.entry(key(&f.name)).or_insert(i);
+        by_name.entry(plain(&f.name)).or_insert(i);
+        by_key.entry(key(&f.name)).or_insert(i);
+        by_part.extend(f.parts.iter().map(|p| (p.clone(), i)));
     }
     let mut took = HashSet::new();
     let mut items = Vec::new();
     for mut p in placed {
-        if !whole {
+        if !p.parts.is_empty() {
+            // Its own list of passages says what it is.
+            took.extend(p.parts.iter().filter_map(|p| by_part.get(p)));
+            if p.id.is_empty() {
+                p.id = p.parts[0].clone();
+            }
+        } else if !whole {
             // A line for a thing the pack doesn't have would be a door to an empty room.
-            let Some(&i) = by_id.get(&p.id).filter(|_| !p.id.is_empty()).or_else(|| by_name.get(&key(&p.name))) else { continue };
+            let id = by_id.get(&p.id).filter(|_| !p.id.is_empty());
+            let Some(&i) = id.or_else(|| by_name.get(&plain(&p.name))).or_else(|| by_key.get(&key(&p.name))) else { continue };
             if !took.insert(i) {
                 continue;
             }
             p.id = all[i].id.clone();
+            p.name = all[i].name.clone();
             p.parts = std::mem::take(&mut all[i].parts);
         }
         items.push(p);
@@ -233,7 +251,14 @@ fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Given, String
     Ok((branches, items))
 }
 
-fn write_pack(c: &mut Connection, s: &Source, (given, items): Given) -> Result<(), String> {
+/// A pack's own links.jsonl: from, to and why.
+fn links(lib: &Path, id: &str) -> Vec<(String, String, String)> {
+    let text = std::fs::read_to_string(lib.join(id).join(crate::lightwell::LINKS_FILE)).unwrap_or_default();
+    let of = |v: Value| Some((v["from"].as_str()?.to_string(), v["to"].as_str()?.to_string(), v["why"].as_str().unwrap_or("linked").to_string()));
+    text.lines().filter_map(|l| of(serde_json::from_str(l.trim_start_matches('\u{feff}')).ok()?)).collect()
+}
+
+fn write_pack(c: &mut Connection, s: &Source, (given, items): Given, links: Vec<(String, String, String)>) -> Result<(), String> {
     struct Branch {
         parent: usize,
         name: String,
@@ -314,7 +339,7 @@ fn write_pack(c: &mut Connection, s: &Source, (given, items): Given) -> Result<(
         let mut part = tx.prepare("INSERT OR IGNORE INTO part VALUES (?1, ?2, ?3, ?4)").map_err(err)?;
         for (i, f) in items.iter().enumerate() {
             let mut name = clean(&f.name);
-            let n = same.entry(name.to_lowercase()).or_default();
+            let n = same.entry(name.clone()).or_default();
             *n += 1;
             if *n > 1 {
                 name = format!("{name} ({n})");
@@ -326,13 +351,20 @@ fn write_pack(c: &mut Connection, s: &Source, (given, items): Given) -> Result<(
             }
         }
     }
+    if !s.facts {
+        // A facts pack's links are in lightwell.db.
+        let mut ins = tx.prepare("INSERT INTO link VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(err)?;
+        for l in links {
+            ins.execute(params![s.id, key(&l.0), key(&l.1), clean(&l.0), clean(&l.1), l.2]).map_err(err)?;
+        }
+    }
     tx.execute("INSERT INTO pack VALUES (?1, ?2, ?3, ?4)", params![s.id, s.stamp, clean(&s.name), s.facts]).map_err(err)?;
     tx.commit().map_err(err)
 }
 
 fn remove(c: &Connection, pack: &str) -> Result<(), String> {
     c.execute("DELETE FROM place WHERE b IN (SELECT b FROM branch WHERE pack = ?1)", params![pack]).map_err(err)?;
-    for t in ["branch", "item", "part"] {
+    for t in ["branch", "item", "part", "link"] {
         c.execute(&format!("DELETE FROM {t} WHERE pack = ?1"), params![pack]).map_err(err)?;
     }
     c.execute("DELETE FROM pack WHERE id = ?1", params![pack]).map_err(err)?;
@@ -356,7 +388,7 @@ fn build(lib: &Path) -> Result<(), String> {
     }
     for s in new {
         let read = read_pack(lib, &facts, &s)?;
-        write_pack(&mut c, &s, read)?;
+        write_pack(&mut c, &s, read, links(lib, &s.id))?;
     }
     Ok(())
 }
@@ -521,6 +553,28 @@ impl Tree<'_> {
         exact(self.items_where("WHERE item.key = ?1 LIMIT 50", [key(name)]), name)
     }
 
+    /// The links.jsonl of packs of articles, for one item: the other end, why, and whether the link comes in.
+    pub fn links(&self, i: &Item) -> Vec<(Item, String, bool)> {
+        let mut out = Vec::new();
+        let there = |name: &str| exact(self.items_where("WHERE item.key = ?1 LIMIT 50", [key(name)]), name);
+        for (sql, comes_in) in [("SELECT a_name, b_name, why, pack FROM link WHERE a = ?1 LIMIT 100", false), ("SELECT b_name, a_name, why, pack FROM link WHERE b = ?1 LIMIT 100", true)] {
+            let Ok(mut q) = self.c.prepare_cached(sql) else { continue };
+            let text = |r: &rusqlite::Row, n| r.get::<_, String>(n);
+            let ends = q.query_map([key(&i.name)], |r| Ok((text(r, 0)?, text(r, 1)?, text(r, 2)?, text(r, 3)?))).map(|r| r.flatten().collect::<Vec<_>>()).unwrap_or_default();
+            for (own, other, why, pack) in ends.into_iter().filter(|e| (self.on)(&e.3)) {
+                // "Radius" isn't linked to what "RADIUS" is.
+                if own != i.name && !there(&own).iter().any(|o| o.i == i.i) {
+                    continue;
+                }
+                let ends = there(&other);
+                if let Some(to) = ends.iter().find(|t| t.pack == pack).or(ends.first()) {
+                    out.push((to.clone(), why, comes_in));
+                }
+            }
+        }
+        out
+    }
+
     /// What to call an item so that `open` finds it: its name where no other has it, else its path.
     pub fn short(&self, i: &Item) -> String {
         if self.named(&i.name).len() == 1 { i.name.clone() } else { self.item_path(i) }
@@ -562,8 +616,8 @@ impl Tree<'_> {
         self.items_where("WHERE item.i IN (WITH RECURSIVE down(b) AS (SELECT ?1 UNION SELECT branch.b FROM branch JOIN down ON branch.parent = down.b) SELECT place.i FROM place JOIN down ON place.b = down.b) LIMIT ?2", params![b, most as i64])
     }
 
-    /// What a path as a model writes it leads to.
-    pub fn find(&self, path: &str) -> At {
+    /// What a path as a model writes it leads to. Where a branch and an item have one path, `item` says which is meant.
+    pub fn find(&self, path: &str, item: bool) -> At {
         let parts: Vec<&str> = path.split(SEP).map(str::trim).filter(|p| !p.is_empty()).collect();
         let Some(last) = parts.last() else { return At::Nothing(None) };
         let packs = self.packs();
@@ -574,12 +628,13 @@ impl Tree<'_> {
             for (n, part) in parts.iter().enumerate().skip(1) {
                 near = Some(at.clone());
                 let inside = exact(self.branches_where("parent = ?1 AND key = ?2 AND n > 0", params![at.b, key(part)]), part);
-                if let Some(b) = inside.into_iter().next() {
+                let last_one = n + 1 == parts.len();
+                if let Some(b) = inside.into_iter().next().filter(|_| !(item && last_one && !self.items_where("JOIN place ON place.i = item.i WHERE place.b = ?1 AND item.key = ?2", params![at.b, key(part)]).is_empty())) {
                     at = b;
                     continue;
                 }
                 let here = exact(self.items_where("JOIN place ON place.i = item.i WHERE place.b = ?1 AND item.key = ?2", params![at.b, key(part)]), part);
-                if let (Some(i), true) = (here.into_iter().next(), n + 1 == parts.len()) {
+                if let (Some(i), true) = (here.into_iter().next(), last_one) {
                     return At::Item(i, at);
                 }
                 // A place the model put together itself: the pack's one thing of that name, wherever it is.
@@ -637,8 +692,13 @@ impl Named for Item {
     }
 }
 
-/// Of things whose names are the same but for signs and capitals ("C", "C++"), the ones written just so, if any are.
+/// Of things whose names are the same but for signs and capitals ("C", "C++"), the ones written just so, if any are, else
+/// the ones that differ only in capitals.
 fn exact<T: Named>(v: Vec<T>, name: &str) -> Vec<T> {
-    let same = |x: &T| x.name().to_lowercase() == name.trim().to_lowercase();
+    let name = name.trim();
+    if v.iter().any(|x| x.name() == name) {
+        return v.into_iter().filter(|x| x.name() == name).collect();
+    }
+    let same = |x: &T| x.name().to_lowercase() == name.to_lowercase();
     if v.iter().any(same) { v.into_iter().filter(same).collect() } else { v }
 }

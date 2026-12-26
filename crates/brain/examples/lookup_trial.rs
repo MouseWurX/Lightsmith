@@ -112,7 +112,7 @@ struct Case {
     pages: Vec<Value>,
     entries: Vec<Value>,
     facts: Vec<Value>,
-    /// The links.jsonl and tree.jsonl of the pack of fact rows.
+    /// The links.jsonl and tree.jsonl of the case's packs.
     links: Vec<Value>,
     tree: Vec<Value>,
 }
@@ -183,7 +183,7 @@ impl Case {
                 need(f, "a fact row", "value")?;
                 continue;
             }
-            known(f, "a fact", &["title", "text", "source", "date"])?;
+            known(f, "a fact", &["id", "title", "text", "source", "date"])?;
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
@@ -432,8 +432,11 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
         }
         Ok(())
     };
+    let lines = |v: &mut dyn Iterator<Item = Value>| v.map(|l| format!("{l}\n")).collect::<String>();
     let numbered = |(i, mut f): (usize, Value)| {
-        f["id"] = json!(format!("fact-{i}"));
+        if f["id"].is_null() {
+            f["id"] = json!(format!("fact-{i}"));
+        }
         f
     };
     if !passages.is_empty() {
@@ -442,14 +445,14 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
     if !rows.is_empty() {
         let entries: Vec<_> = rows.iter().filter_map(|r| lightwell::entry_of(r)).collect();
         pack("case-facts", "Case facts", entries.iter().map(|e| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
-        let lines = |v: &mut dyn Iterator<Item = Value>| v.map(|l| format!("{l}\n")).collect::<String>();
-        let dir = lib.join("case-facts");
-        std::fs::write(dir.join("facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
-        if !case.links.is_empty() {
-            std::fs::write(dir.join(lightwell::LINKS_FILE), lines(&mut case.links.iter().cloned())).map_err(err)?;
-        }
-        if !case.tree.is_empty() {
-            std::fs::write(dir.join(lightwell_tree::TREE_FILE), lines(&mut case.tree.iter().cloned())).map_err(err)?;
+        std::fs::write(lib.join("case-facts/facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
+    }
+    // The case's tree and links go beside both packs: each takes the lines about what it has.
+    for dir in ["case-reference", "case-facts"].map(|p| lib.join(p)).iter().filter(|d| d.is_dir()) {
+        for (file, of) in [(lightwell::LINKS_FILE, &case.links), (lightwell_tree::TREE_FILE, &case.tree)] {
+            if !of.is_empty() {
+                std::fs::write(dir.join(file), lines(&mut of.iter().cloned())).map_err(err)?;
+            }
         }
     }
     // Read before the first message, as it is in an app that has been open a while.

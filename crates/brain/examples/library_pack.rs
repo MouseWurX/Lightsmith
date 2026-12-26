@@ -4,7 +4,7 @@
 //!     cargo run --release -p lightsmith-brain --example library_pack -- ask <library> "<question>" ...
 //!     cargo run --release -p lightsmith-brain --example library_pack -- call <library> '<arguments of the lookup tool>' ...
 //!
-//! `call` answers each lookup with an action as one turn would, so a link's steps are counted. `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
+//! `call` answers each lookup with an action as one turn would. `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
 //! source and the day it was built.
 
 use lightsmith_brain::{knowledge, library, lightwell, lightwell_browse};
@@ -38,7 +38,6 @@ fn main() -> Result<(), String> {
                 let ask = lightwell_browse::Ask::of(&args);
                 let began = std::time::Instant::now();
                 let said = if ask.plain() {
-                    trail.begin();
                     let q = args["query"].as_str().unwrap_or("");
                     let found = lightwell::search(Path::new(lib), &json!({}), q, 5);
                     let none = knowledge::Shelf::default();

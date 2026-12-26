@@ -148,7 +148,7 @@ which one it replaces. Format: date, decision, why.
   own lookup goes one link and drops what doesn't match the question, so an answer three links away is out of its reach:
   the entries in the middle match nothing. Letting the app go further would fill the note with other subjects ("by 6 hops
   you can be on ANY topic"). The model reads each step before choosing the next, so it takes the longer walks: `lookup`
-  with an `action` (map, browse, search, open, related), 4 links at most from where a walk began. One tool with one reply
+  with an `action` (map, browse, search, open, related). No count ends a walk; the question is said again instead. One tool with one reply
   format in Lightsmith and Bob, agreed with Models, so one set of lessons teaches both. Addresses are readable paths, not
   short ids: they cost less to read and stay true when a pack is built again. The note beside each message is unchanged;
   a map of about 300 tokens follows it.

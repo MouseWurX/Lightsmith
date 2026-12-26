@@ -32,9 +32,11 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
   for small talk, a guest, or with no pack on.
 - The two newest lookup replies stay whole. Once the older ones pass 7,000 characters together, each becomes a line such as
   `(Looked at A > B, offset 20. The same call shows it again.)`, and the repeat guard lets the same call run again.
-- Links: 4 at most from where the walk began ("by 6 hops you can be on ANY topic", the owner, 8 Dec 2026); a search or a
-  branch begins again. Links that fit the user's question come first, and an item two or more links away with nothing of
-  the question in it says so.
+- Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
+  opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
+  subject: every 5th lookup of a turn ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
+  places. Answer with what you have, or say what is missing.)`. The app's own lookup beside a message is still held to one
+  link and to what matches (the owner, 8 Dec 2026).
 
 ## A pack's tree
 
@@ -43,11 +45,14 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
     {"path": "Elements > Metals", "about": "metals and alloys", "order": 1}
     {"thing": "Iron", "id": "wp-14734", "path": "Elements > Metals", "also": ["Materials"], "summary": "a common metal"}
 
-`id` is for articles: its passages are `<id>-0`, `<id>-1` and so on with no gap. When every line for a thing in a
-pack of articles has an `id`, the passages aren't read, so an article the file leaves out is only found by words. Otherwise
+`"passages": [ids]` lists an article's passages where their ids don't say whose they are, and comes before `id`. A line
+with neither is matched by name, capitals first. Items stay in the file's order. `id` is for articles: its passages are `<id>-0`, `<id>-1` and so on with no gap. When every line for a thing in a
+pack of articles has an `id` or `passages`, the passages aren't read, so an article the file leaves out is only found by words. Otherwise
 what the file leaves out goes under Other, a line for a thing the pack doesn't
 have is dropped, and levels past the fifth are folded into it. Without the file, facts sort by the places they carry and
 passages by their topic and the "Book > Chapter" of their titles.
+
+A pack of articles may have a `links.jsonl` too, as packs of facts do: `{"from", "to", "why"}` a line.
 
 The tree is `lightwell-tree.db` beside `lightwell.db`: built in the background when a pack is new or changed, safe to delete.
 
@@ -61,8 +66,6 @@ On 9 packs of 1.15 million facts and 290,000 things, 4 cores, a build at optimis
 - Not yet checked in the app.
 - That a model finds things faster or more often this way is unproven in our lab, as we have yet to test it on more than the
   cases above. Models' lessons are to teach it.
-- `links.jsonl` counts only in packs of facts. An article's links are the names in its text that other articles are titled
-  with.
 - A tree for 274,114 Wikipedia articles (Models) hasn't been read here yet.
 - From a check on a real computer the same day (18 packs, 10 of 12 questions right): a question that said "in Lightwell"
   got nothing, since no passage has that word (fixed here). A question that names a fact's source, "Army automotive manual

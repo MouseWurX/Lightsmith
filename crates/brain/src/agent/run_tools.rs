@@ -270,7 +270,7 @@ pub struct Ctx<'a> {
     pub notes_project: String,
     /// The chat the tool is used in (ctx.sessionId), for a memory's [from: ...] tag. "" outside a chat.
     pub session: String,
-    /// Where this turn's walk along Lightwell's links stands. None outside a chat: each step is then a first one.
+    /// Where the model has been in Lightwell this turn. None outside a chat: each lookup is then a first one.
     pub trail: Option<&'a std::sync::Mutex<crate::lightwell_browse::Trail>>,
 }
 
@@ -316,7 +316,7 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             if all && !ask.plain() && home.is_dir() {
                 return Ok(Ok(crate::lightwell_browse::run(&home, &c.env.cfg, &ask, &mut trail)));
             }
-            trail.begin();
+            let tail = trail.count();
             let lib = if all { crate::lightwell::search(&home, &c.env.cfg, &q, 5) } else { Vec::new() };
             let mut said = crate::knowledge::tool_answer(&shelf, &past, &lib, &q);
             let on = crate::lightwell_browse::on_from(&home, &c.env.cfg, &lib, &q, &trail);
@@ -326,12 +326,13 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             let none = said.starts_with(crate::knowledge::NOTHING);
             // Pages looked up before (looked_up.rs) go last. With nothing anywhere, the web is next.
             let read = crate::looked_up::section(&home, &c.env.cfg, &q, &c.today);
-            Ok(Ok(match (none, read.is_empty()) {
+            let said = match (none, read.is_empty()) {
                 (true, true) if web_on(&c.env.cfg) => format!("{} \"{}\". Look it up with web_search, then answer from what you read. If the web has nothing either, say you don't know rather than guess.", crate::knowledge::NOTHING, q.trim()),
                 (_, true) => said,
                 (true, false) => read,
                 (false, false) => format!("{said}\n\n{read}"),
-            }))
+            };
+            Ok(Ok(said + &tail))
         }
         // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.
         "use_skill" => Ok(crate::skills::tool_answer(&c.env.home, &js::string_or_empty(args.get("name")))),

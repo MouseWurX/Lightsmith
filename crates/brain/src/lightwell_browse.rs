@@ -10,14 +10,12 @@
 //! Every page that isn't the last ends `(More: call again with offset N.)`. A call with only `query` is the lookup by words
 //! it always was, and says where what it found leads (`on_from`).
 //!
-//! Lightsmith's own part is the links at the end of an item's first page. A question can need a chain: the museum's page
-//! names the town that runs it, the town's its county, and the county's the answer. The app's own lookup goes one link and
-//! keeps only what matches the question, so it never sees the middle of such a chain. The model does. What keeps a walk on
-//! the subject ("by 6 hops you can be on ANY topic", the owner, 8 Dec 2026):
-//!
-//! - the names offered are few (`LEADS`), those whose own entries have words of the user's question first;
-//! - names more than `STEPS` links from where the walk began aren't opened. A search or a branch begins again;
-//! - an item two links away or more with nothing of the question in it says so.
+//! The links at the end of an item's first page let a chain be followed: the museum's page names the town that runs it, the
+//! town's its county, and the county's the answer. The app's own lookup goes one link and keeps only what matches the
+//! question, so it never sees the middle of such a chain. The model does, and may go where it likes: no count ends a walk
+//! and nothing it opens is held back (docs/no-hobbles.md). What keeps it on the subject ("by 6 hops you can be on ANY
+//! topic", the owner, 8 Dec 2026): links whose own entries have words of the user's question come first, the question is
+//! said again every `REMIND` lookups, and from `MANY` on it is told to answer with what it has.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -36,8 +34,11 @@ const FOUND: usize = 10;
 const FACTS: usize = 8;
 /// Parts of an article listed on its first page.
 const PARTS: usize = 40;
-/// Links a walk may go from where it began.
-pub const STEPS: usize = 4;
+/// Lookups in a turn between two reminders of the question, and how many are many.
+const REMIND: usize = 5;
+const MANY: usize = 40;
+/// The most of the question said again.
+const ASKED: usize = 200;
 /// Links at the end of an item's first page.
 const LEADS: usize = 5;
 /// Links looked at before the best are picked.
@@ -58,13 +59,13 @@ const WAIT: Duration = Duration::from_secs(20);
 
 pub const ACTIONS: &[&str] = &["map", "browse", "search", "open", "related"];
 
-/// Where the model has been in one turn: each name a link offered, and the item it was offered by.
+/// Where the model has been in one turn.
 #[derive(Debug, Default)]
 pub struct Trail {
     /// The user's message: links are put in order by it as well as by the model's own words.
     question: String,
-    from: HashMap<String, String>,
     been: HashSet<String>,
+    lookups: usize,
 }
 
 impl Trail {
@@ -72,23 +73,15 @@ impl Trail {
         Trail { question: question.to_string(), ..Trail::default() }
     }
 
-    /// The names from where the walk began to `name`, both among them.
-    fn path(&self, name: &str) -> Vec<String> {
-        let mut out = vec![name.to_string()];
-        while let Some(p) = self.from.get(&key_of(&out[out.len() - 1])) {
-            // A ring of links has no beginning.
-            if out.iter().any(|o| key_of(o) == key_of(p)) {
-                break;
-            }
-            out.push(p.clone());
+    /// Counts a lookup. What its reply ends with: the question again after some, and after many that it is time to answer.
+    pub fn count(&mut self) -> String {
+        self.lookups += 1;
+        let q = self.question.split_whitespace().collect::<Vec<_>>().join(" ");
+        match self.lookups {
+            n if n >= MANY => format!("\n(You have looked at {n} places. Answer with what you have, or say what is missing.)"),
+            n if n % REMIND == 0 && !q.is_empty() => format!("\n(The question: {})", if q.chars().count() > ASKED { format!("{}...", q.chars().take(ASKED).collect::<String>().trim_end()) } else { q }),
+            _ => String::new(),
         }
-        out.reverse();
-        out
-    }
-
-    /// A lookup by words, or a branch, begins a new walk.
-    pub fn begin(&mut self) {
-        self.from.clear();
     }
 }
 
@@ -139,6 +132,13 @@ impl Ask {
         };
         let offset = args["offset"].as_f64().or_else(|| args["offset"].as_str()?.trim().parse().ok()).unwrap_or(0.0).max(0.0) as usize;
         let mut a = Ask { action: s("action").to_lowercase(), path: s("path"), query: s("query"), offset };
+        // Bob's names for them: an article's part, counted from 1, and an item by its title.
+        if let Some(n) = args["part"].as_u64().filter(|_| offset == 0) {
+            a.offset = n.saturating_sub(1) as usize;
+        }
+        if a.path.is_empty() {
+            a.path = s("title");
+        }
         if !ACTIONS.contains(&a.action.as_str()) {
             a.action = match (a.path.is_empty(), a.query.is_empty()) {
                 (false, false) => "search",
@@ -181,32 +181,30 @@ impl Ask {
 
 /// One call with an action.
 pub fn run(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
+    let said = answer(lib, cfg, ask, trail);
+    said + &trail.count()
+}
+
+fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
     let Some(c) = lightwell_tree::ready(lib, WAIT) else {
         return if lightwell_tree::building(lib) { "The library is still being read for browsing, which happens once for each new pack. For now, call lookup with only query.".into() } else { "There is no knowledge pack to browse.".into() };
     };
     let on = |p: &str| crate::library::pack_on(cfg, p);
     let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: crate::lightwell::sync(lib).ok() };
     match ask.action.as_str() {
-        "map" => {
-            trail.begin();
-            v.map(ask.offset)
-        }
+        "map" => v.map(ask.offset),
         "search" => {
-            trail.begin();
             if ask.path.is_empty() {
                 return v.search(&ask.query, None, ask.offset);
             }
-            match v.tree.find(&ask.path) {
+            match v.tree.find(&ask.path, false) {
                 At::Branch(b) => v.search(&ask.query, Some(b), ask.offset),
                 At::Item(i, b) => v.open(&i, &b, &ask.query, ask.offset, trail),
                 _ => format!("There is no \"{}\", so this is from the whole library.\n{}", ask.path, v.search(&ask.query, None, ask.offset)),
             }
         }
-        act => match v.tree.find(&ask.path) {
-            At::Branch(b) => {
-                trail.begin();
-                v.browse(&b, ask.offset)
-            }
+        act => match v.tree.find(&ask.path, act != "browse") {
+            At::Branch(b) => v.browse(&b, ask.offset),
             At::Item(i, b) if act == "related" => v.related(&i, &b, ask.offset, trail),
             At::Item(i, b) => v.open(&i, &b, &ask.query, ask.offset, trail),
             At::Several(items) => {
@@ -214,7 +212,6 @@ pub fn run(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
                 format!("{} items are named \"{}\". Open one by its whole path:{}", items.len(), ask.path, lines.concat())
             }
             At::Nothing(Some(near)) => {
-                trail.begin();
                 format!("There is no \"{}\". The nearest branch to it:\n{}", ask.path, v.browse(&near, 0))
             }
             At::Nothing(None) => format!("{} \"{}\". Copy a path from a reply, or search by words.", crate::knowledge::NOTHING, ask.path),
@@ -507,20 +504,20 @@ impl View<'_> {
     }
 
     fn open(&self, i: &Item, b: &Branch, query: &str, offset: usize, trail: &mut Trail) -> String {
-        let walk = trail.path(&i.name);
-        if walk.len() > STEPS + 1 {
-            return format!("Not opened: {} is {} links from {}, and {STEPS} is the most, since links that far lead to any subject at all. Answer from what you have, or search.", i.name, walk.len() - 1, walk[0]);
-        }
         trail.been.insert(key_of(&i.name));
         let q = words_for(trail, query);
         let head = format!("{}{SEP}{}", self.tree.path(b.b), i.name);
-        let (mut out, on_it, rows, passages) = if i.facts {
+        let (mut out, rows, passages) = if i.facts {
             let mut rows = self.rows(i);
             let asked: HashSet<String> = word_set(query);
             if !asked.is_empty() {
                 rows.sort_by_key(|r| std::cmp::Reverse(fits(&format!("{} {} {}", r.property, r.scope, r.value), &r.thing, &asked)));
             }
-            let lines = fact_lines(&rows);
+            let mut lines = fact_lines(&rows);
+            if asked.is_empty() {
+                // What sources disagree on is read first, and never cut by a page.
+                lines.sort_by_key(|l| !l.disputed);
+            }
             if lines.is_empty() {
                 return format!("{head} has no facts now.");
             }
@@ -533,8 +530,7 @@ impl View<'_> {
                 out.push_str(&format!("\n- {}", l.text));
             }
             out.push_str(&page_end(offset, FACTS, lines.len()));
-            let on_it = rows.iter().any(|r| fits(&format!("{} {}", r.property, r.value), &r.thing, &q) > 0);
-            (out, on_it, rows, Vec::new())
+            (out, rows, Vec::new())
         } else {
             let ids = self.parts(i);
             if offset > 0 && offset >= ids.len() {
@@ -563,14 +559,10 @@ impl View<'_> {
                 }
             }
             out.push_str(&page_end(offset, 1, ids.len()));
-            let on_it = fits(&h.fact.text, &i.name, &q) > 0;
-            (out, on_it, Vec::new(), vec![h.clone()])
+            (out, Vec::new(), vec![h.clone()])
         };
         if offset > 0 {
             return out;
-        }
-        if walk.len() > 2 && !on_it && !q.is_empty() {
-            out.push_str("\n(Nothing here has words of the question. Go on only if this is a step towards its answer.)");
         }
         let also: Vec<Item> = self.tree.named(&i.name).into_iter().filter(|o| o.pack != i.pack).collect();
         if !also.is_empty() {
@@ -579,24 +571,25 @@ impl View<'_> {
                 out.push_str(&format!("\n- {}", self.tree.item_path(o)));
             }
         }
-        if walk.len() == STEPS + 1 {
-            return out;
-        }
         let mut leads = self.leads(i, &rows, &passages, &q);
+        leads.retain(|l| !trail.been.contains(&key_of(&l.to.name)));
+        let all = leads.len();
         // Another pack's things that only happen to name this one ("nile blue" the dye, for the Nile) are left to `related`.
-        leads.retain(|l| !trail.been.contains(&key_of(&l.to.name)) && (!l.comes_in || l.fits > 0 || l.to.pack == i.pack));
+        leads.retain(|l| !l.comes_in || l.fits > 0 || l.to.pack == i.pack);
         leads.truncate(LEADS);
         if !leads.is_empty() {
             out.push_str("\nLinks:");
         }
         for l in &leads {
-            trail.from.entry(key_of(&l.to.name)).or_insert_with(|| i.name.clone());
             out.push_str(&format!("\n- {} ({})", self.tree.short(&l.to), if l.comes_in && l.how != NAMES { format!("{}: {}", l.how, i.name) } else { l.how.clone() }));
+        }
+        if all > leads.len() {
+            out.push_str(&format!("\n(+{} more: related)", all - leads.len()));
         }
         out
     }
 
-    fn related(&self, i: &Item, b: &Branch, offset: usize, trail: &mut Trail) -> String {
+    fn related(&self, i: &Item, b: &Branch, offset: usize, trail: &Trail) -> String {
         const NEXT: usize = 8;
         let mut out = String::new();
         if offset == 0 {
@@ -625,11 +618,7 @@ impl View<'_> {
             return out + "\nNo links.";
         }
         out.push_str("\nLinks:");
-        let deep = trail.path(&i.name).len() > STEPS;
         for l in leads.iter().skip(offset).take(FOUND) {
-            if !deep {
-                trail.from.entry(key_of(&l.to.name)).or_insert_with(|| i.name.clone());
-            }
             let other = self.tree.short(&l.to);
             out.push_str(&if l.comes_in { format!("\n- {other} -> {} ({})", i.name, l.how) } else { format!("\n- {} -> {other} ({})", i.name, l.how) });
         }
@@ -641,6 +630,7 @@ impl View<'_> {
     /// An item's links both ways, each item once, those that fit the question first.
     fn leads(&self, i: &Item, rows: &[Row], passages: &[Hit], q: &HashSet<String>) -> Vec<Lead> {
         let mut out = self.fact_leads(rows, Some(&key_of(&i.name)), q).unwrap_or_default();
+        out.extend(self.tree.links(i).into_iter().map(|(to, how, comes_in)| Lead { fits: fits(&how, &i.name, q) + fits(&to.summary, &to.name, q), to, how, comes_in }));
         out.extend(self.passage_leads(passages, q));
         // Passages that name it.
         let own = key_of(crate::library::own_name(&i.name));
@@ -945,23 +935,37 @@ mod tests {
     }
 
     #[test]
-    fn a_walk_ends_after_its_links_and_a_search_begins_again() {
-        let lib = lib_of("limit");
-        facts(&lib, "chain-facts", &[("Aldane", "next", "Boreth"), ("Boreth", "next", "Cindor"), ("Cindor", "next", "Dolmar"), ("Dolmar", "next", "Elvane"), ("Elvane", "next", "Fendor"), ("Fendor", "next", "Aldane")]);
-        let mut t = Trail::new("What colour is Aldane?");
-        for n in ["Aldane", "Boreth"] {
-            let o = call(&lib, json!({"path": n}), &mut t);
-            assert!(o.contains("\nLinks:") && !o.contains("Nothing here has"), "{o}");
+    fn a_long_walk_is_never_cut_and_the_question_is_said_again() {
+        let lib = lib_of("long");
+        let of: Vec<Entry> = (0..45).map(|n| entry(&format!("Stop {n}x"), "next", &format!("Stop {}x", n + 1), "")).collect();
+        put(&lib, "chain-facts", of, &[]);
+        let mut t = Trail::new("What  comes\nafter?");
+        for n in 0..45 {
+            let o = call(&lib, json!({"path": format!("Stop {n}x")}), &mut t);
+            assert!(o.contains(&format!("- next: Stop {}x", n + 1)), "{o}");
+            assert_eq!(o.contains(&format!("\n- Stop {}x (next)", n + 1)), n < 44, "{o}");
+            assert_eq!(o.ends_with("\n(The question: What comes after?)"), n < 39 && n % 5 == 4, "{o}");
+            assert_eq!(o.ends_with(" places. Answer with what you have, or say what is missing.)"), n >= 39, "{o}");
         }
-        assert!(call(&lib, json!({"path": "Cindor"}), &mut t).contains("(Nothing here has words of the question."));
-        call(&lib, json!({"path": "Dolmar"}), &mut t);
-        assert!(!call(&lib, json!({"path": "Elvane"}), &mut t).contains("Links:"), "the fourth link is the last");
-        t.from.insert("fendor".into(), "Elvane".into());
-        let far = call(&lib, json!({"path": "Fendor"}), &mut t);
-        assert!(far.starts_with("Not opened: Fendor is 5 links from Aldane"), "{far}");
-        call(&lib, json!({"action": "search", "query": "Fendor"}), &mut t);
-        assert!(call(&lib, json!({"path": "Fendor"}), &mut t).contains("(1 fact, 1-1)"));
-        assert!(call(&lib, json!({"path": "Fendo"}), &mut t).starts_with(crate::knowledge::NOTHING), "never the nearest name");
+        assert!(call(&lib, json!({"path": "Stop 3"}), &mut t).starts_with(crate::knowledge::NOTHING), "never the nearest name");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_tree_says_which_passages_an_article_has_and_what_it_links_to() {
+        let lib = lib_of("listed");
+        pack(&lib, "docs", "Docs", vec![piece("p7", "WAL mode: what it is", "A log."), piece("p9", "WAL mode: limits", "One writer."), piece("p2", "Radius", "Half."), piece("p3", "RADIUS", "A protocol."), piece("p4", "Left out", "Alone.")]);
+        std::fs::write(lib.join("docs").join(lightwell_tree::TREE_FILE), "{\"thing\": \"Write-ahead log\", \"path\": \"Storage\", \"passages\": [\"p9\", \"p7\"]}\n{\"thing\": \"RADIUS\", \"path\": \"Nets\"}\n{\"thing\": \"Radius\", \"path\": \"\"}\n{\"path\": \"Radius\"}\n{\"thing\": \"Left_out\", \"path\": \"Radius\"}\n").unwrap();
+        std::fs::write(lib.join("docs").join(crate::lightwell::LINKS_FILE), "{\"from\": \"Radius\", \"to\": \"Write-ahead log\", \"why\": \"measured in\"}\n").unwrap();
+        let t = &mut Trail::default();
+        let o = call(&lib, json!({"action": "open", "title": "Write-ahead log"}), t);
+        assert!(o.starts_with("Docs > Storage > Write-ahead log (2 parts)\nOne writer.\nSource: Atlas\nParts:\n- 1: what it is\n") && o.contains("\n- Radius (measured in: Write-ahead log)"), "{o}");
+        assert!(call(&lib, json!({"action": "open", "title": "Write-ahead log", "part": 2}), t).contains("(part 1 of 1: what it is)\nA log."));
+        assert!(call(&lib, json!({"path": "RADIUS"}), t).starts_with("Docs > Nets > RADIUS (1 part)\nA protocol."));
+        // One path for an item and a branch.
+        assert!(call(&lib, json!({"action": "open", "path": "Docs > Radius"}), t).contains("\nHalf."));
+        assert!(call(&lib, json!({"action": "browse", "path": "Docs > Radius"}), t).ends_with("- Left out"));
+        assert!(call(&lib, json!({"action": "related", "path": "Radius"}), &mut Trail::default()).contains("- Radius -> Write-ahead log (measured in)"));
         let _ = std::fs::remove_dir_all(&lib);
     }
 
