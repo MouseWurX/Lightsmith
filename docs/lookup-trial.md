@@ -16,12 +16,15 @@ Start llama-server first, with `--jinja`. The program only talks to it and never
 | `--minutes N` | Stops a question after N minutes (30) |
 | `--settings FILE` | A JSON object of settings to add to the fresh profile |
 | `--only ID` | Runs one case |
+| `--skill FILE` or `--skill built-in` | Switches skills on. A file stands in for the skill of the same `name`, so a changed version can be tried without installing it |
+| `--at-once N` | Cases answered at the same time (1). Start llama-server with `-np N` or more |
+| `--carry-on` | Keeps the results already in the file and runs only the cases that are missing |
 
 ## What it can reach
 
 The model server's address, and nothing else. A page that is not in the file answers 404. The model is offered the tools
 a fresh profile offers, but only `lookup`, `web_search`, `fetch_page`, `use_tools`, `calculate`, `notice_board`,
-`remember` and `bob_help` run; any other answers "isn't available here". No outside program is started. Each run has its
+`remember`, `bob_help` and (with skills on) `use_skill` run; any other answers "isn't available here". No outside program is started. Each run has its
 own profile in the temp folder, deleted afterwards.
 
 ## The case file
@@ -47,6 +50,8 @@ One JSON object a line. A key it doesn't know is an error.
   other entries' addresses, set on both sides: none is unverified, `agrees` confirmed, `disagrees` disputed. `status` may
   be given as a check.
 - `facts`: a reference pack, which lookup puts first.
+- `skill` and `check`: how the answer is marked, as in [improve-sets.md](improve-sets.md). A case with a `check` gets
+  `right` in its results.
 - `expect` and `note` are ignored.
 
 ## The results

@@ -1,0 +1,750 @@
+// The self-improvement run (improve.rs): bob-core --improve <home> <config.json>, started by the desktop's job queue at
+// the time the person picked, and killed by it the moment the PC is used, a game opens or the hours are over. So every
+// finished answer is written at once, and a run carries on from what is there. First it checks the test itself, then it
+// takes the weak points one after another, the worst first. The questions of each go to one loaded model several at a
+// time, which keeps every slot busy, so two weak points side by side would finish no sooner; and each edit builds on the
+// last win. Weak points no edit fixed get lessons (improve_lessons.rs). It writes only to record.json, run.json, the lesson files and work/ in <home>/improve; what wins waits there for a yes.
+//
+// Work is kept by what was asked, not by night: work/<arm>.jsonl holds each answer of one arm (the model, this build, the
+// skill files) with the fingerprint of the question and seed, so the present version is never worked out twice.
+// A hidden question's row says right or wrong and nothing else, goes away with the test, and no hidden question, answer
+// or score reaches the record, the log or the model that writes the edits.
+
+use crate::agent::request::{self, Think};
+use crate::agent::stream::{self, Wait};
+use crate::improve::{self, compare, key, net, sentence, skill_file, wins, Rules, Sets, TRIES};
+use crate::trial::{run as ask_one, Case, Door, How};
+use crate::{improve_lessons as lessons, js, skills, Brain, Home};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+/// Questions answered at once, and the context each has. choices.json `slots` changes the first.
+const SLOTS: usize = 4;
+const SLOT_CTX: u64 = 16384;
+/// The longest one question may take.
+const MINUTES: u64 = 10;
+/// Answers an edit must gain in the quick try, and so the least that must be wrong for a gain to show; and how many fewer
+/// a finished weak point must get right to open again. Models' numbers, starting guesses.
+const WORTH: f64 = 2.0;
+const FELL: f64 = 3.0;
+/// The most lines one edit may add, remove or replace.
+const CHANGES: usize = 3;
+/// Wrong answers shown for an edit, and the longest guide.
+const SHOWN: usize = 8;
+const LONGEST: usize = 2400;
+
+type Res<T> = Result<T, String>;
+
+/// Everything one run shares between its threads.
+pub struct Run<'a> {
+    pub home: &'a Home,
+    pub cfg: Value,
+    pub sets: Sets,
+    pub ctx: u64,
+    free: Mutex<Vec<Door>>,
+    freed: Condvar,
+    slots: usize,
+    record: Mutex<Value>,
+    /// What the run is at, for the page.
+    doing: Mutex<String>,
+    asked: AtomicU64,
+    began: Instant,
+}
+
+#[derive(Clone)]
+struct Arm {
+    skills: Option<Vec<String>>,
+    id: String,
+}
+
+#[derive(Clone)]
+struct Row {
+    right: bool,
+    tokens: u64,
+    answer: String,
+}
+
+/// Every question's rows, one for each seed.
+type Rows = HashMap<String, Vec<Row>>;
+
+impl<'a> Run<'a> {
+    pub fn new(home: &'a Home, cfg: Value, sets: Sets, doors: Vec<Door>, ctx: u64) -> Self {
+        Run { home, cfg, sets, ctx, slots: doors.len(), free: Mutex::new(doors), freed: Condvar::new(), record: Mutex::new(improve::read(home, "record.json")), doing: Mutex::default(), asked: AtomicU64::new(0), began: Instant::now() }
+    }
+    fn model(&self) -> String {
+        improve::model(&self.cfg)
+    }
+    /// The model as the record's keys name it.
+    fn id(&self) -> String {
+        improve::model_id(&self.cfg)
+    }
+    fn change(&self, f: impl FnOnce(&mut Value)) -> Res<()> {
+        let mut r = self.record.lock().unwrap();
+        for k in ["points", "check", "hiddenUses", "lessons"] {
+            if !r[k].is_object() {
+                r[k] = json!({});
+            }
+        }
+        if !r["proposals"].is_array() {
+            r["proposals"] = json!([]);
+        }
+        f(&mut r);
+        improve::write(self.home, "record.json", &r)
+    }
+    fn at(&self, pointer: &str) -> Value {
+        self.record.lock().unwrap().pointer(pointer).cloned().unwrap_or(Value::Null)
+    }
+    fn say(&self, state: &str, says: &str) {
+        let n = self.asked.load(Ordering::SeqCst);
+        let min = self.began.elapsed().as_secs_f64() / 60.0;
+        let v = json!({ "state": state, "says": says, "asked": n, "perHour": if min > 1.0 { (n as f64 * 60.0 / min).round() } else { 0.0 }, "at": js::now_ms() as i64 });
+        let _ = improve::write(self.home, "run.json", &v);
+        // The queue's runner stops a job that goes quiet.
+        if let Ok(beat) = std::env::var("NPC_QUEUE_HEARTBEAT") {
+            let _ = std::fs::write(beat, says);
+        }
+    }
+    fn now(&self, doing: &str) {
+        eprintln!("{doing}");
+        *self.doing.lock().unwrap() = doing.to_string();
+        self.say("running", doing);
+    }
+    /// Does `f` with one of the server's slots, once one is free.
+    fn slot<T>(&self, f: impl FnOnce(&Door) -> T) -> T {
+        let mut free = self.free.lock().unwrap();
+        let door = loop {
+            match free.pop() {
+                Some(d) => break d,
+                None => free = self.freed.wait(free).unwrap(),
+            }
+        };
+        drop(free);
+        let r = f(&door);
+        self.free.lock().unwrap().push(door);
+        self.freed.notify_one();
+        r
+    }
+    fn arm(&self, skills: Option<Vec<String>>) -> Arm {
+        let all = skills.clone().map_or("off".into(), |mut s| {
+            s.sort();
+            format!("on\u{1f}{}", s.join("\u{1f}"))
+        });
+        // Another build asks everything again, since the app's own prompt may have changed.
+        Arm { id: key(&[&self.id(), improve::build(), &all]), skills }
+    }
+    /// The person's skills, with `file` in the place of `name`'s own.
+    fn with(&self, name: &str, file: &str) -> Arm {
+        let mut all = improve::own_skills(self.home);
+        all.retain(|t| skills::parse(t).is_some_and(|s| s.name != name));
+        // A built-in text is there without a file of its own, so it makes no other arm.
+        if skills::built_in_file(name).is_none_or(|b| b.trim() != file.trim()) {
+            all.push(file.to_string());
+        }
+        self.arm(Some(all))
+    }
+    fn work(&self, arm: &Arm, hidden: bool) -> PathBuf {
+        improve::dir(self.home).join("work").join(format!("{}{}.jsonl", if hidden { "hidden-" } else { "" }, arm.id))
+    }
+
+    /// Every case's answers by this arm, one for each seed: those already worked out from its file, the rest asked now.
+    fn answers(&self, arm: &Arm, list: &[&Case], hidden: bool, seeds: &[u64]) -> Res<Rows> {
+        let file = self.work(arm, hidden);
+        std::fs::create_dir_all(file.parent().expect("has a folder")).map_err(|e| e.to_string())?;
+        let old = std::fs::read_to_string(&file).unwrap_or_default();
+        let mut known: HashMap<String, Row> = old.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).map(|r| (r["q"].as_str().unwrap_or("").to_string(), Row { right: r["right"] == true, tokens: r["tokens"].as_u64().unwrap_or(0), answer: r["answer"].as_str().unwrap_or("").into() })).collect();
+        let mark = |c: &Case, seed: u64| key(&[&c.line, &seed.to_string()]);
+        let todo: Vec<(&Case, u64)> = seeds.iter().flat_map(|s| list.iter().map(move |c| (*c, *s))).filter(|(c, s)| !known.contains_key(&mark(c, *s))).collect();
+        if !todo.is_empty() {
+            let mut out = std::fs::OpenOptions::new().create(true).append(true).open(&file).map_err(|e| e.to_string())?;
+            if !old.is_empty() && !old.ends_with('\n') {
+                writeln!(out).map_err(|e| e.to_string())?; // a line cut short by the last stop
+            }
+            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: self.model(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: None, whole: false };
+            let doing = self.doing.lock().unwrap().clone();
+            let (next, failed, out, fresh) = (AtomicUsize::new(0), Mutex::new(Vec::<String>::new()), Mutex::new(out), Mutex::new(Vec::new()));
+            let one = || {
+                while let Some((c, seed)) = todo.get(next.fetch_add(1, Ordering::SeqCst)).filter(|_| failed.lock().unwrap().len() < 3) {
+                    let how = How { seed: Some(*seed), ..how.clone() };
+                    let row = self.slot(|door| ask_one(c, false, &how, door).and_then(|r| {
+                        let e = &r["turns"][0]["error"];
+                        // Too long counts as wrong; anything else is the engine's trouble, not the answer's.
+                        if e.is_null() || e.as_str().is_some_and(|e| e.starts_with("stopped: over the time limit")) { Ok(r) } else { Err(e.as_str().map_or_else(|| e.to_string(), str::to_string)) }
+                    }));
+                    match row {
+                        Ok(r) => {
+                            let answer = if hidden { String::new() } else { r["turns"][0]["answer"].as_str().unwrap_or("").to_string() };
+                            let row = Row { right: r["right"] == true, tokens: r["tokens"].as_u64().unwrap_or(0), answer };
+                            let mut line = json!({ "q": mark(c, *seed), "right": row.right, "tokens": row.tokens });
+                            if !hidden {
+                                line["id"] = json!(c.id);
+                                line["seed"] = json!(seed);
+                                line["answer"] = json!(row.answer);
+                            }
+                            let mut f = out.lock().unwrap();
+                            if let Err(e) = writeln!(f, "{line}").and_then(|_| f.flush()) {
+                                failed.lock().unwrap().extend(vec![e.to_string(); 3]);
+                            }
+                            drop(f);
+                            let n = {
+                                let mut l = fresh.lock().unwrap();
+                                l.push((mark(c, *seed), row));
+                                l.len()
+                            };
+                            self.asked.fetch_add(1, Ordering::SeqCst);
+                            self.say("running", &format!("{doing} {n} of {}.", todo.len()));
+                        }
+                        Err(e) => failed.lock().unwrap().push(e),
+                    }
+                }
+            };
+            std::thread::scope(|s| (0..self.slots).for_each(|_| { s.spawn(one); }));
+            known.extend(fresh.into_inner().unwrap());
+            if let Some(e) = failed.into_inner().unwrap().first() {
+                return Err(format!("A question couldn't be asked: {e}"));
+            }
+        }
+        list.iter().map(|c| Ok((c.id.clone(), seeds.iter().map(|s| known.get(&mark(c, *s)).cloned().ok_or_else(|| "a question has no answer".to_string())).collect::<Res<Vec<Row>>>()?))).collect()
+    }
+
+    fn rounds(&self) -> (u64, u64) {
+        self.sets.rules.as_ref().map_or((1, 1), |r| r.rounds)
+    }
+    /// The seeds of a round trip over the practice set; `turn` 0 is the one every version is compared on.
+    fn seeds(&self, turn: u64) -> Vec<u64> {
+        (1..=self.rounds().0).map(|s| s + turn * 100).collect()
+    }
+
+    fn pairs(list: &[&Case], a: &Rows, b: &Rows) -> Value {
+        let of = |r: &Rows, c: &Case| r[&c.id].iter().map(|x| (x.right, x.tokens)).collect::<Vec<_>>();
+        compare(&list.iter().map(|c| (of(a, c), of(b, c))).collect::<Vec<_>>())
+    }
+    fn versus(&self, old: &Arm, new: &Arm, list: &[&Case]) -> Res<Value> {
+        let s = self.seeds(0);
+        Ok(Self::pairs(list, &self.answers(old, list, false, &s)?, &self.answers(new, list, false, &s)?))
+    }
+
+    /// The hidden test: a win or not, and nothing else of it is kept, shown or logged. None: the set is worn out, or
+    /// there is none. `place`: where in the record this look is noted, so a stopped one isn't counted twice.
+    fn secret(&self, rules: &Rules, old: &Arm, new: &Arm, skill: &str, place: &str) -> Res<Option<bool>> {
+        let list: Vec<&Case> = self.sets.hidden.iter().filter(|c| c.skill == skill).collect();
+        let look = improve::look_key(&self.sets, skill);
+        let mark = format!("{}/{}", old.id, new.id);
+        if list.is_empty() {
+            return Ok(None);
+        }
+        if self.at(&format!("{place}/looked")) != json!(mark) {
+            let n = self.at("/hiddenUses")[&look].as_u64().unwrap_or(0);
+            if n >= rules.hidden_uses {
+                return Ok(None);
+            }
+            self.change(|r| {
+                r["hiddenUses"][&look] = json!(n + 1);
+                if let Some(p) = r.pointer_mut(place) {
+                    p["looked"] = json!(mark);
+                }
+            })?;
+        }
+        let seeds: Vec<u64> = (1..=rules.rounds.1).collect();
+        let c = Self::pairs(&list, &self.answers(old, &list, true, &seeds)?, &self.answers(new, &list, true, &seeds)?);
+        Ok(Some(wins(&c, &rules.hidden, rules.max_slower)))
+    }
+    /// The hidden test's rows go once its outcome is in the record.
+    fn forget(&self, arms: [&Arm; 2]) {
+        for a in arms {
+            let _ = std::fs::remove_file(self.work(a, true));
+        }
+    }
+
+    /// The first checks: the app against itself with other seeds, which must not win, then skills off against on.
+    fn check(&self, rules: &Rules) -> Res<()> {
+        let k = improve::check_key(&self.id(), &self.sets);
+        if self.at("/check/key") != json!(k) {
+            self.change(|r| r["check"] = json!({ "key": k }))?;
+        }
+        let all: Vec<&Case> = self.sets.practice.iter().collect();
+        let on = self.arm(Some(improve::own_skills(self.home)));
+        self.now("First checks, the app against itself.");
+        let mut last = self.answers(&on, &all, false, &self.seeds(0))?;
+        let right = last.values().flatten().filter(|r| r.right).count();
+        let easy = right * 10 > all.len() * self.rounds().0 as usize * 9;
+        let mut won = 0;
+        for turn in 1..=2 {
+            let again = self.answers(&on, &all, false, &self.seeds(turn))?;
+            if !wins(&Self::pairs(&all, &last, &again), &rules.practice, rules.max_slower) {
+                break;
+            }
+            won += 1;
+            last = again;
+        }
+        self.now("First checks, skills off against on.");
+        let off = self.arm(None);
+        let c = self.versus(&off, &on, &all)?;
+        let mut says = format!("Skills off against on, practice: {}", sentence(&c));
+        if won < 2 && wins(&c, &rules.practice, rules.max_slower) {
+            let mut skills: Vec<&str> = self.sets.hidden.iter().map(|c| c.skill.as_str()).collect();
+            skills.dedup();
+            if let [skill] = skills[..] {
+                let h = self.secret(rules, &off, &on, skill, "/check")?;
+                says += match h { Some(true) => " Hidden test: win.", Some(false) => " Hidden test: no win.", None => "" };
+            }
+        }
+        if won == 2 {
+            says = format!("The app won against itself twice, so the test can't be trusted. {says}");
+        }
+        if easy {
+            says = format!("More than 90% of the practice answers are already right, so the questions are too easy. {says}");
+        }
+        eprintln!("{says}");
+        self.change(|r| r["check"] = json!({ "key": k, "done": true, "broken": won == 2, "easy": easy, "says": says, "at": js::now_ms() as i64 }))?;
+        self.forget([&off, &on]);
+        Ok(())
+    }
+
+    fn base(&self, skill: &str) -> Res<String> {
+        improve::base(self.home, &self.record.lock().unwrap(), &improve::read(self.home, "choices.json"), skill).ok_or(format!("no skill named {skill}"))
+    }
+    fn practice(&self, skill: &str) -> Vec<&Case> {
+        self.sets.practice.iter().filter(|c| c.skill == skill).collect()
+    }
+
+    /// Scores every weak point with the present text. A finished one opens again only when the model, the app or the
+    /// questions changed and it now gets at least `FELL` fewer right.
+    fn measure(&self) -> Res<()> {
+        let is = improve::checks(&self.id(), &self.sets);
+        let out = improve::read(self.home, "choices.json")["out"].clone();
+        for (k, skill) in improve::kinds(&self.sets) {
+            let p = self.at("/points")[k].clone();
+            let done = improve::finished(p["state"].as_str().unwrap_or(""));
+            if done && p["for"] == json!(is) || out.as_array().is_some_and(|l| l.contains(&json!(k))) || skill_file(self.home, skill).is_none() {
+                continue;
+            }
+            self.now("Finding the weak points.");
+            let old = self.with(skill, &self.base(skill)?);
+            let rows = self.answers(&old, &self.practice(skill), false, &self.seeds(0))?;
+            let mine: Vec<&Row> = self.practice(skill).into_iter().filter(|c| improve::kind(c) == k).flat_map(|c| &rows[&c.id]).collect();
+            let (right, asked) = (mine.iter().filter(|r| r.right).count(), mine.len());
+            let rounds = self.rounds().0 as f64;
+            let was = p["right"].as_f64().unwrap_or(0.0) / p["asked"].as_f64().unwrap_or(1.0).max(1.0) * asked as f64;
+            let little = ((asked - right) as f64) < WORTH * rounds;
+            let worse = was - right as f64 >= FELL * rounds;
+            self.change(|r| {
+                let q = &mut r["points"][k];
+                if !q.is_object() {
+                    *q = json!({ "tried": [], "since": 0 });
+                }
+                q["skill"] = json!(skill);
+                q["right"] = json!(right);
+                q["asked"] = json!(asked);
+                q["for"] = json!(is);
+                if done && !worse {
+                    return;
+                }
+                if done {
+                    // Three new edits; the old ones stay known, so none is tried twice.
+                    q["since"] = json!(q["tried"].as_array().map_or(0, Vec::len));
+                    q["trying"] = Value::Null;
+                }
+                q["state"] = json!(if little { "nothing wrong" } else { "open" });
+            })?;
+        }
+        Ok(())
+    }
+
+    /// One weak point: small edits to its skill, each tried on the questions it got wrong, then on both tests.
+    fn point(&self, k: &str, skill: &str, rules: &Rules) -> Res<()> {
+        let name = improve::title(k);
+        let practice = self.practice(skill);
+        let was = self.base(skill)?;
+        let old = self.with(skill, &was);
+        let place = format!("/points/{k}/trying");
+        let from = key(&[was.trim()]);
+        loop {
+            let me = self.at("/points")[k].clone();
+            let tried = me["tried"].as_array().cloned().unwrap_or_default();
+            let used = tried.len() - (me["since"].as_u64().unwrap_or(0) as usize).min(tried.len());
+            if used >= TRIES {
+                eprintln!("{name}: no edit helped, so it needs lessons.");
+                return self.change(|r| {
+                    r["points"][k]["state"] = json!("needs lessons");
+                    r["points"][k]["trying"] = Value::Null;
+                });
+            }
+            self.now(&format!("{name}, edit {} of {TRIES}.", used + 1));
+            let rows = self.answers(&old, &practice, false, &self.seeds(0))?;
+            let all_right = |c: &&&Case| rows[&c.id].iter().all(|r| r.right);
+            let wrong: Vec<&Case> = practice.iter().filter(|c| improve::kind(c) == k && !all_right(c)).copied().collect();
+            let failed = |edit: &str, text: &str, why: String| {
+                eprintln!("{name}, edit {}: {why}", used + 1);
+                self.change(|r| {
+                    if let Some(l) = r["points"][k]["tried"].as_array_mut() {
+                        l.push(json!({ "edit": edit, "text": key(&[text.trim()]), "result": why, "at": js::now_ms() as i64 }));
+                    }
+                    r["points"][k]["trying"] = Value::Null;
+                })
+            };
+            // An edit a stopped run was still trying is carried on with, not written again.
+            let t = &me["trying"];
+            let (edit, text) = match (t["edit"].as_str(), t["text"].as_str()) {
+                (Some(e), Some(x)) if t["from"] == json!(from) => (e.to_string(), x.to_string()),
+                _ => match self.edit(&name, &was, &wrong, &rows, &tried, &practice)? {
+                    Ok(x) => x,
+                    Err(why) => {
+                        failed("", "", format!("No usable edit: {why}"))?;
+                        continue;
+                    }
+                },
+            };
+            if t["from"] != json!(from) {
+                self.change(|r| r["points"][k]["trying"] = json!({ "edit": edit, "text": text, "from": from }))?;
+            }
+            let new = self.with(skill, &text);
+            // The quick try: what it got wrong, and as many it got right, its own kind first.
+            let mut quick = wrong.clone();
+            let mut right: Vec<&Case> = practice.iter().filter(all_right).copied().collect();
+            right.sort_by_key(|c| improve::kind(c) != k);
+            quick.extend(right.into_iter().take(wrong.len()));
+            let q = self.versus(&old, &new, &quick)?;
+            if net(&q) < WORTH {
+                failed(&edit, &text, format!("Quick try: {}", sentence(&q)))?;
+                continue;
+            }
+            self.now(&format!("{name}, edit {} of {TRIES}, the practice test.", used + 1));
+            let p = self.versus(&old, &new, &practice)?;
+            if !wins(&p, &rules.practice, rules.max_slower) {
+                failed(&edit, &text, format!("Practice: {}", sentence(&p)))?;
+                continue;
+            }
+            self.now(&format!("{name}, edit {} of {TRIES}, the hidden test.", used + 1));
+            match self.secret(rules, &old, &new, skill, &place)? {
+                None => return Ok(()),
+                Some(false) => failed(&edit, &text, "Won practice. Hidden test: no win.".into())?,
+                Some(true) => self.found(k, skill, &edit, &text, &p)?,
+            }
+            self.forget([&old, &new]);
+            if improve::finished(self.at("/points")[k]["state"].as_str().unwrap_or("")) {
+                return Ok(());
+            }
+        }
+    }
+
+    /// A win waits for the person's yes. One for the same skill that still waits is taken up into it: the edit was made on
+    /// top of that text and tested against it.
+    fn found(&self, k: &str, skill: &str, edit: &str, text: &str, practice: &Value) -> Res<()> {
+        let live = skill_file(self.home, skill).ok_or(format!("no skill named {skill}"))?;
+        let choices = improve::read(self.home, "choices.json");
+        // What the person is asked about is the whole new version against the one in use.
+        let total = self.versus(&self.with(skill, &live), &self.with(skill, text), &self.practice(skill))?;
+        eprintln!("{}: a better version waits for a yes. Practice: {}", improve::title(k), sentence(practice));
+        self.change(|r| {
+            let before = improve::waiting(r, &choices).into_iter().rev().find(|p| p["skill"] == skill && p["was"].as_str().is_some_and(|w| w.trim() == live.trim()));
+            let id = key(&[skill, text.trim(), &js::now_ms().to_string()]);
+            let mut steps = before.as_ref().and_then(|b| b["steps"].as_array().cloned()).unwrap_or_default();
+            steps.push(json!({ "point": improve::title(k), "edit": edit, "practice": practice, "text": text }));
+            if let Some(b) = &before {
+                if let Some(l) = r["proposals"].as_array_mut() {
+                    l.retain(|p| p["id"] != b["id"]);
+                }
+                for p in r["points"].as_object_mut().into_iter().flat_map(|o| o.values_mut()).filter(|p| p["proposal"] == b["id"]) {
+                    p["proposal"] = json!(id);
+                }
+            }
+            let title = skills::parse(&live).map_or(skill.to_string(), |s| s.title);
+            if let Some(l) = r["proposals"].as_array_mut() {
+                l.push(json!({ "id": id, "skill": skill, "title": title, "was": live, "text": text, "steps": steps, "total": total, "at": js::now_ms() as i64 }));
+            }
+            let p = &mut r["points"][k];
+            if let Some(l) = p["tried"].as_array_mut() {
+                l.push(json!({ "edit": edit, "text": key(&[text.trim()]), "result": "Won practice and the hidden test.", "at": js::now_ms() as i64 }));
+            }
+            p["state"] = json!("waiting for tap");
+            p["proposal"] = json!(id);
+            p["trying"] = Value::Null;
+        })
+    }
+
+    /// The model reads its wrong practice answers and changes at most `CHANGES` lines of the guide: (the edit in words, the
+    /// whole new file), or why nothing usable came of it.
+    fn edit(&self, point: &str, was: &str, wrong: &[&Case], rows: &Rows, tried: &[Value], practice: &[&Case]) -> Res<Result<(String, String), String>> {
+        let old = skills::parse(was).ok_or("the skill can't be read")?;
+        let cut = |s: &str, n: usize| -> String { let c: Vec<char> = s.trim().chars().collect(); if c.len() <= n { c.iter().collect() } else { format!("{} [...] {}", c[..n / 2].iter().collect::<String>(), c[c.len() - n / 2..].iter().collect::<String>()) } };
+        // Each edit sees other wrong answers first.
+        let from = tried.len() * SHOWN % wrong.len().max(1);
+        let shown: Vec<String> = wrong.iter().cycle().skip(from).take(SHOWN.min(wrong.len())).map(|c| {
+            let a = rows[&c.id].iter().find(|r| !r.right).map_or("", |r| r.answer.as_str());
+            format!("Question:\n{}\n\nThe answer given (wrong):\n{}\n\nHow it is marked:\n{}", cut(c.question(), 1200), cut(a, 1200), c.check.as_ref().unwrap_or(&Value::Null))
+        }).collect();
+        let before: Vec<String> = tried.iter().filter(|t| t["edit"] != "").map(|t| format!("{}\nResult: {}", t["edit"].as_str().unwrap_or(""), t["result"].as_str().unwrap_or(""))).collect();
+        let before = if before.is_empty() { String::new() } else { format!("\n\nChanges already tried. Don't try them again:\n\n{}", before.join("\n\n")) };
+        let lines: Vec<String> = old.body.lines().enumerate().map(|(i, l)| format!("{}: {l}", i + 1)).collect();
+        let ask = format!(
+            "You are improving a short guide that an assistant reads before each job. The guide's subject: {} ({}).\n\nThe guide now, with line numbers:\n{}\n\nThe weak point to fix: {point}. Questions of this kind it got wrong with the guide ({} in all, some shown):\n\n{}{before}\n\nWork out what goes wrong in general, then make at most {CHANGES} small changes to the guide that prevent it. Say how to work; put in no facts, no answers and nothing about these particular questions, since it is tested on others too. Plain words, one short line each.\n\nReply with the changes only, one on each line, in this form:\nADD: - the new line\nREPLACE 3: - the new line 3\nREMOVE 5",
+            old.title, old.description, lines.join("\n"), wrong.len(), shown.join("\n\n---\n\n")
+        );
+        let mut why = String::new();
+        for draw in 0..3 {
+            let model = self.model();
+            let mut body = request::body(&request::Ask { model: &model, messages: &[json!({ "role": "user", "content": ask })], tools: &[], loaded_ctx: Some(self.ctx / 2), think: Think::Low, coding: false, one_slot: true, lc: None, presets: None }).map_err(|e| format!("{e:?}"))?;
+            body["seed"] = json!(tried.len() * 3 + draw + 1);
+            let said = self.slot(|door| stream::chat(door.port, &body.to_string(), &Wait::default(), &AtomicBool::new(false), &mut |_| {}).map(|o| o.content).map_err(|e| format!("The edit couldn't be written: {e:?}")))?;
+            match apply(&old.body, &said).and_then(|(words, body)| Ok((words, new_file(was, &body, practice)?))) {
+                Ok((words, text)) if !tried.iter().any(|t| t["edit"] == json!(words) || t["text"] == json!(key(&[text.trim()]))) => return Ok(Ok((words, text))),
+                Ok(_) => why = "it was tried before".into(),
+                Err(e) => why = e,
+            }
+        }
+        Ok(Err(why))
+    }
+
+    /// Lessons for the weak points no edit fixed: every question of theirs, each kept or set aside as it is worked out.
+    fn lessons(&self) -> Res<()> {
+        let list = improve::stack(&self.cfg, self.home, &self.sets);
+        let todo = improve::lesson_questions(&self.id(), &self.record.lock().unwrap(), &self.sets, &list);
+        let tests = lessons::Tests::new(&self.cfg, self.sets.practice.iter().chain(&self.sets.hidden).map(Case::question));
+        let what = format!("Lessons, {} questions, {} times each.", todo.len(), lessons::ASKS);
+        self.now(&what);
+        let (next, done, failed) = (AtomicUsize::new(0), AtomicUsize::new(0), Mutex::new(Vec::<String>::new()));
+        let one = || {
+            while let Some(c) = todo.get(next.fetch_add(1, Ordering::SeqCst)).filter(|_| failed.lock().unwrap().is_empty()) {
+                if let Err(e) = self.lesson(c, &tests) {
+                    failed.lock().unwrap().push(e);
+                }
+                self.say("running", &format!("{what} {} done.", done.fetch_add(1, Ordering::SeqCst) + 1));
+            }
+        };
+        std::thread::scope(|s| (0..self.slots).for_each(|_| { s.spawn(one); }));
+        failed.into_inner().unwrap().into_iter().next().map_or(Ok(()), Err)
+    }
+
+    /// One lesson question, asked `ASKS` times with the skill's present text.
+    fn lesson(&self, c: &Case, tests: &lessons::Tests) -> Res<()> {
+        let (model, kind) = (self.model(), improve::kind(c));
+        let id = self.id();
+        let end = |what: &str| self.change(|r| r["lessons"][key(&[&id, &c.line])] = json!({ "id": c.id, "is": what }));
+        if tests.has(c.question()) {
+            return end("a test question, never a lesson");
+        }
+        let arm = self.with(&c.skill, &self.base(&c.skill)?);
+        let mut right = Vec::new();
+        for seed in 1..=lessons::ASKS {
+            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: model.clone(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: Some(seed), whole: true };
+            let r = self.slot(|door| ask_one(c, false, &how, door))?;
+            let e = &r["turns"][0]["error"];
+            if !e.is_null() && !e.as_str().is_some_and(|e| e.starts_with("stopped: over the time limit")) {
+                return Err(format!("A question couldn't be asked: {e}"));
+            }
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            if r["right"] == true {
+                right.push((r["tokens"].as_u64().unwrap_or(0), r["turns"][0].clone()));
+            }
+        }
+        let n = right.len() as u64;
+        if n == lessons::ASKS {
+            return end("right every time");
+        }
+        if n == 0 {
+            let mut l: Value = serde_json::from_str(&c.line).map_err(|e| e.to_string())?;
+            l["model"] = json!(model);
+            lessons::add(self.home, "needs-teacher.jsonl", &l)?;
+            return end("never right");
+        }
+        right.sort_by_key(|x| x.0);
+        let made = right.iter().map(|(_, t)| lessons::lesson(&c.id, kind, c.question(), c.check.as_ref().unwrap_or(&Value::Null), &model, t));
+        let mut why = "";
+        for mut l in made {
+            match lessons::fault(&l) {
+                None => {
+                    l["right"] = json!(format!("{n} of {}", lessons::ASKS));
+                    lessons::add(self.home, "lessons.jsonl", &l)?;
+                    return end("a lesson");
+                }
+                Some(e) => why = e,
+            }
+        }
+        end(&format!("no lesson: {why}"))
+    }
+
+    /// The whole run: the first checks, then the weak points, the worst first, each with several questions at once.
+    pub fn go(&self) -> Res<()> {
+        let r = self.all();
+        match &r {
+            Ok(()) if self.asked.load(Ordering::SeqCst) == 0 => self.say("done", "Nothing in the stack could be worked on."),
+            Ok(()) => self.say("done", &format!("Everything a run could do is done. {} questions answered.", self.asked.load(Ordering::SeqCst))),
+            Err(e) => self.say("failed", e),
+        }
+        r
+    }
+
+    fn all(&self) -> Res<()> {
+        let Some(rules) = &self.sets.rules else { return Ok(()) };
+        let next = || improve::stack(&self.cfg, self.home, &self.sets).into_iter().find(|i| i["state"] == "next");
+        while let Some(i) = next() {
+            if i["kind"] == "check" {
+                self.check(rules)?;
+                continue;
+            }
+            if i["kind"] == "lessons" {
+                self.lessons()?;
+                continue;
+            }
+            self.measure()?;
+            // The scores may have changed which is worst, or that there is one.
+            if let Some(i) = next().filter(|i| i["kind"] == "point") {
+                self.point(i["point"].as_str().unwrap_or(""), i["skill"].as_str().unwrap_or(""), rules)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The changes a reply asks for, on the guide's lines: (the edit in words, the new guide). Err: why it can't be used.
+fn apply(guide: &str, said: &str) -> Res<(String, String)> {
+    let mut lines: Vec<Option<String>> = guide.lines().map(|l| Some(l.to_string())).collect();
+    let (mut added, mut words) = (Vec::new(), Vec::new());
+    for l in said.lines().map(|l| l.trim().trim_matches('*').trim()) {
+        let (head, text) = l.split_once(':').map_or((l, ""), |(h, t)| (h.trim(), t.trim()));
+        let mut parts = head.split_whitespace();
+        let (verb, n) = (parts.next().unwrap_or("").to_uppercase(), parts.next().and_then(|n| n.parse::<usize>().ok()));
+        if !["ADD", "REPLACE", "REMOVE"].contains(&verb.as_str()) || parts.next().is_some() {
+            continue;
+        }
+        if verb == "ADD" {
+            if !text.is_empty() {
+                words.push(format!("Added: {text}"));
+                added.push(text.to_string());
+            }
+            continue;
+        }
+        let Some(line) = n.and_then(|n| lines.get_mut(n.wrapping_sub(1))).filter(|l| l.is_some()) else { return Err("it changes a line that isn't there".into()) };
+        let old = line.clone().unwrap_or_default();
+        if verb == "REMOVE" {
+            words.push(format!("Removed: {old}"));
+            *line = None;
+        } else if text.is_empty() {
+            return Err("it replaces a line with nothing".into());
+        } else {
+            words.push(format!("Replaced: {old}\nWith: {text}"));
+            *line = Some(text.to_string());
+        }
+    }
+    if words.is_empty() {
+        return Err("it has no change in the form asked for".into());
+    }
+    if words.len() > CHANGES {
+        return Err(format!("it makes {} changes", words.len()));
+    }
+    Ok((words.join("\n"), lines.into_iter().flatten().chain(added).collect::<Vec<_>>().join("\n")))
+}
+
+/// The rewritten guide as a whole skill file: the old front matter, the new text. Err: why it can't be used.
+fn new_file(was: &str, said: &str, questions: &[&Case]) -> Res<String> {
+    let was = was.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+    let old = skills::parse(&was).ok_or("the old one can't be read")?;
+    let mut t = said.trim().to_string();
+    for (a, b) in [("\u{2018}", "'"), ("\u{2019}", "'"), ("\u{201c}", "\""), ("\u{201d}", "\""), ("\u{2013}", "-"), ("\u{2014}", "-"), ("\u{2022}", "-"), ("\u{2026}", "...")] {
+        t = t.replace(a, b);
+    }
+    // Models like to fence what they were asked to write, or to copy the front matter.
+    if t.starts_with("```") {
+        t = t.split_once('\n').map_or("", |x| x.1).trim_end().trim_end_matches("```").trim().to_string();
+    }
+    if let Some(s) = skills::parse(&t) {
+        t = s.body;
+    }
+    let long = t.chars().count();
+    if !(80..=LONGEST).contains(&long) {
+        return Err(format!("it is {long} characters long"));
+    }
+    if t.chars().any(|c| c as u32 >= 0x2000) {
+        return Err("it has symbols a guide doesn't use".into());
+    }
+    if t == old.body {
+        return Err("it is the same as before".into());
+    }
+    let flat = |s: &str| s.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let guide = flat(&t);
+    for q in questions {
+        let q: Vec<char> = flat(q.question()).chars().collect();
+        if q.windows(50).step_by(10).filter(|w| guide.contains(&w.iter().collect::<String>())).count() > 1 {
+            return Err("it copies a practice question".into());
+        }
+    }
+    let end = was[4..].find("\n---").ok_or("the old one can't be read")? + 4;
+    Ok(format!("{}\n---\n{t}\n", &was[..end]))
+}
+
+/// bob-core --improve <home> <config.json>. The exit code: 0 when it ran to the end.
+pub fn main(args: &[String]) -> i32 {
+    let [agent, config] = args else {
+        eprintln!("use: --improve <home folder> <config.json>");
+        return 2;
+    };
+    let config = PathBuf::from(config);
+    let home = Home::new(config.clone(), Some(PathBuf::from(agent)), &js::read_json(&config).unwrap_or(Value::Null));
+    let b = Brain::new(home);
+    match whole(&b) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            let _ = improve::write(&b.home, "run.json", &json!({ "state": "failed", "says": e, "at": js::now_ms() as i64 }));
+            1
+        }
+    }
+}
+
+fn whole(b: &Brain) -> Res<()> {
+    let cfg = b.cfg();
+    let sets = improve::sets(&b.home)?;
+    let nothing = !improve::stack(&cfg, &b.home, &sets).iter().any(|i| i["state"] == "next");
+    let slots = improve::read(&b.home, "choices.json")["slots"].as_u64().unwrap_or(SLOTS as u64).clamp(1, 16) as usize;
+    if nothing {
+        return Run::new(&b.home, cfg, sets, vec![], SLOT_CTX).go();
+    }
+    improve::write(&b.home, "run.json", &json!({ "state": "running", "says": "Loading the model.", "at": js::now_ms() as i64 }))?;
+    let h = crate::library_facts::here_of(b, None)?;
+    let log = |t: &str| eprintln!("{t}");
+    let began = Instant::now();
+    let serve = crate::lab_run::Serve { ctx: Some(SLOT_CTX * slots as u64), args: vec!["-np".into(), slots.to_string()], card_only: true, ..Default::default() };
+    let mut srv = crate::lab_run::start_server(&h.exe, &h.gguf, serve, &h.env, &Default::default(), &log).map_err(|e| format!("The model didn't load: {e}"))?;
+    eprintln!("the model loaded in {:.0} s", began.elapsed().as_secs_f32());
+    let r = doors(&srv.url(), slots).and_then(|d| Run::new(&b.home, cfg, sets, d, SLOT_CTX).go());
+    srv.stop();
+    r
+}
+
+pub fn doors(url: &str, slots: usize) -> Res<Vec<Door>> {
+    (0..slots).map(|i| Door::open(url, i)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rewrite_keeps_the_front_matter_and_is_refused_when_it_copies_or_runs_long() {
+        let was = "---\nname: chat\ntitle: Chat\njob: bob\n---\n- Old.\n";
+        let good = "- Work it out step by step, then check the result against the question before you answer.";
+        let q = crate::trial::cases(&json!({ "id": "a", "date": "2026-12-26", "question": "A train leaves the town of Osk at 14:35 and needs ninety-five minutes to get to Varn by the sea. When is it there?" }).to_string(), "q").unwrap();
+        let f = new_file(was, &format!("```markdown\n{good}\n```"), &[&q[0]]).unwrap();
+        assert_eq!(f, format!("---\nname: chat\ntitle: Chat\njob: bob\n---\n{good}\n"));
+        assert_eq!(new_file(was, &format!("---\nname: other\n---\n{good}"), &[]).unwrap(), f, "its own name and job can't be changed");
+        assert!(new_file(was, &"x".repeat(LONGEST + 1), &[]).is_err());
+        assert!(new_file(was, "- Old.", &[]).is_err());
+        assert!(new_file(was, &format!("{good} A train leaves the town of Osk at 14:35 and needs ninety-five minutes to get to Varn by the sea."), &[&q[0]]).is_err());
+    }
+
+    #[test]
+    fn an_edit_changes_at_most_three_lines() {
+        let guide = "- One.\n- Two.\n- Three.";
+        let (words, new) = apply(guide, "Here are the changes:\nREPLACE 2: - Second.\n**ADD: - Four.**\nREMOVE 1").unwrap();
+        assert_eq!(new, "- Second.\n- Three.\n- Four.");
+        assert_eq!(words, "Replaced: - Two.\nWith: - Second.\nAdded: - Four.\nRemoved: - One.");
+        for bad in ["Looks good to me.", "REMOVE 9", "REMOVE 1\nREMOVE 1", "REPLACE 1:", "ADD: a\nADD: b\nADD: c\nADD: d"] {
+            assert!(apply(guide, bad).is_err(), "{bad}");
+        }
+    }
+}

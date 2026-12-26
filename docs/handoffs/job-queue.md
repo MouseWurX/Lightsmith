@@ -18,7 +18,9 @@ every job polls on its own, so jobs got killed or stalled.
   race) and deletes it after. Anything outside the queue keeps using the lock file as before.
 - Each job runs in a Windows job object (kill on close): its whole process tree dies when it ends, is stopped at
   `max_minutes`, is cancelled (`cancel\<id>`), or when the runner dies. Jobs left in `running\` by a dead runner are
-  marked failed at the next start, and a stale runner-held lock is freed.
+  marked failed at the next start, and a stale runner-held lock is freed. Since Dec 23 (Models, handoffs 123: a
+  runner-written lock outlived its job and held the queue for hours) the runner also frees its own lock on every pass
+  in which none of its GPU jobs is running. A lock written by anything else is never touched.
 - Status: `status.txt` (phone) and `status.json` (scripts): running, next with why each waits, done with timings.
 - Bump (`bump\<id>`) moves a waiting job to the front. Optional `est_minutes` shows in the status file. Optional
   `heartbeat_minutes`: the job touches the file in `NPC_QUEUE_HEARTBEAT`, or the runner stops it and frees the lock.
@@ -48,6 +50,31 @@ refusals for no go / refused path / future go, exit code, time limit and no proc
 after its job ends, RAM wait with reason, GPU waits on a foreign lock and leaves it alone, oldest GPU job first, the
 runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on the desktop and a tiny CPU job queued.
 Result on the desktop, Dec 7: all 22 checks pass (after adding heartbeat, bump and the 3 GB floor). Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
+
+## Gaming (Dec 20, handoffs issue 93)
+
+The owner wants the desktop free whenever he plays. On Dec 20 jobs kept running while he needed RAM and graphics
+memory: the outside game watch thought it was "already paused" after the launcher closed and reopened, and it didn't
+know about the queue at all. The runner now watches for itself (`Check-Game`): while Star Citizen or the RSI Launcher
+runs, nothing new starts, running GPU jobs and jobs needing 8 GB+ are stopped and put back at the front (same go,
+`game_stops` counted), `game_hook` runs with pause/resume (for Models' sandbox VM save), and the queue resumes 60 s after
+the game programs close. The state comes from the running programs at every pass, never a remembered flag. The panel
+shows "Paused by gaming (...)". test.ps1 adds 8 checks with a fake game (a renamed copy of ping that the test starts).
+Jobs left running (small ones, or `"game": "keep"` such as Models' VM batches) keep going with their clock and
+heartbeat paused while the game runs. Models' hook: `vm_game_hook.py` (Bob 250813c) saves the goaljobs-sandbox VMs on
+pause and starts them again on resume. Not yet checked on the desktop: needs the runner restarted there (the owner's typed go), then a real game launch.
+
+## While the desktop is free (Dec 26)
+
+`away_only` jobs with `not_before` and `until` (README, "While the desktop is free"), for the self-improvement run
+([self-improvement.md](self-improvement.md)). This branch also brings in the gaming pause (PR 143) and the stale lock fix
+(PR 195), whose brace slip left `Free-StaleLock` defined inside `Free-Lock` and would have made every pass fail.
+test.ps1 passes on GitHub's Windows machine, gaming and away checks included; an away job was gone 0.8 s after use.
+On the desktop (Dec 26): all 54 checks pass, an away job stopped 0.3 s after use; the new runner.ps1 is in place and starts at its next restart, which needs the owner's own go.
+
+Dec 26, 8:07 AM (Bob, handoffs 123): the desktop's separate `game-watch.ps1` (not in this repository) put back the lock of a job
+that had ended, and the December 7 runner waited on it. `Free-StaleLock` frees such a lock on the next pass, paused or not;
+`test.ps1` checks it. The new runner watches for games itself, so `game-watch.ps1` isn't needed once it runs.
 
 ## Left to do
 

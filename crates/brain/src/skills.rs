@@ -108,6 +108,11 @@ pub fn all_built_in() -> Vec<Skill> {
     BUILT_IN.iter().map(|t| parse(t).expect("a built-in skill parses")).collect()
 }
 
+/// A built-in skill's whole file, by its name.
+pub fn built_in_file(name: &str) -> Option<&'static str> {
+    BUILT_IN.iter().copied().find(|t| parse(t).is_some_and(|s| s.name == name))
+}
+
 /// Every skill: the built-in ones, each replaced by your own of the same name, then your new ones; by name.
 pub fn all(home: &Home) -> Vec<Skill> {
     let mut out: Vec<Skill> = BUILT_IN.iter().map(|t| parse(t).expect("a built-in skill parses")).collect();
