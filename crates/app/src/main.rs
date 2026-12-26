@@ -95,13 +95,11 @@ struct App {
     /// The tucked-away main menu was clicked: the rail shows the main pages even though the page in front has its own
     /// menu. Cleared when a page is picked.
     main_menu: bool,
-    /// The brain asked for a restart: open again after closing.
-    restart: bool,
     door: door::Door,
 }
 
 impl App {
-    fn new(ctx: &egui::Context, o: &Opts) -> Self {
+    fn new(ctx: &egui::Context, o: &Opts, host: Arc<Host>) -> Self {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
         if o.minimized { ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)); }
         let brain = Brain::new(o.port);
@@ -111,7 +109,6 @@ impl App {
         let mut cube = Cube::new();
         cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (etx, events) = channel();
-        let host = Host::attached();
         let (atx, asks) = channel();
         let mut trouble = None;
         let mut listen_now = true;
@@ -123,7 +120,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], reminders: vec![], mesh_files: Default::default(), busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), restart: false, door: door::Door::default(), main_menu: false };
+            host, asks, questions: vec![], reminders: vec![], mesh_files: Default::default(), busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), door: door::Door::default(), main_menu: false };
         if listen_now { app.listen(); }
         app
     }
@@ -148,8 +145,8 @@ impl App {
                 Ask::Busy(t) => self.busy = Some(t),
                 Ask::BusyDone => self.busy = None,
                 Ask::Show => self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
-                Ask::Quit => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                Ask::Restart => { self.restart = true; self.ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                // `main` stops the brain, and opens again for a restart, once the window has gone.
+                Ask::Quit | Ask::Restart => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 Ask::Stopped => { self.online = false; self.trouble = Some("The brain program stopped.".into()); }
             }
         }
@@ -438,15 +435,9 @@ impl App {
 }
 
 impl egui_software_backend::App for App {
-    fn on_exit(&mut self, _ctx: &egui::Context) {
-        self.host.stop();
-        // Open again once the brain has stopped, with the same arguments (the Restart button after a freeze).
-        if self.restart {
-            if let Ok(exe) = std::env::current_exe() {
-                let _ = std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn();
-            }
-        }
-    }
+    // Only for the window's own close button: the drawing library skips it for ViewportCommand::Close, so `main` calls
+    // `leave` too.
+    fn on_exit(&mut self, _ctx: &egui::Context) { self.host.leave(); }
 
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
         // The passcode lock: nothing else is drawn, and no page starts, until a passcode opens it.
@@ -629,7 +620,11 @@ fn main() {
         .min_inner_size(Some(egui::vec2(720.0, 480.0)))
         .title(Some("Lightsmith".to_string()))
         .icon(window_icon());
-    if let Err(e) = egui_software_backend::run_app_with_software_backend(cfg, move |ctx| App::new(&ctx, &o)) {
+    let host = Host::attached();
+    let h = host.clone();
+    let ran = egui_software_backend::run_app_with_software_backend(cfg, move |ctx| App::new(&ctx, &o, h.clone()));
+    host.leave();
+    if let Err(e) = ran {
         eprintln!("Lightsmith couldn't open a window: {:?}", e);
         std::process::exit(1);
     }

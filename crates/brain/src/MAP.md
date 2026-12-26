@@ -207,6 +207,8 @@ The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usag
 | Where | What |
 |---|---|
 | `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
+| `lib.rs` `close`, `stop_servers` | Closing the app: rentals, every engine and the voices stop side by side, then the background work. Handoff: [docs/handoffs/quit-fully.md](../../../docs/handoffs/quit-fully.md) |
+| `job_object.rs` | Windows: ties the engine, kept helpers and the browser to the brain's process, so none outlives it |
 | `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
 | `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs  |
 | `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
