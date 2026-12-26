@@ -477,6 +477,29 @@ mod fold_tests {
     use serde_json::json;
 
     #[test]
+    fn the_turn_note_goes_inside_the_newest_message_and_the_chat_before_it_stays_the_same() {
+        let note = |t: &str| json!({ "role": "system", "content": format!("Current date and time for Sam: {t}.") });
+        let sys = json!({ "role": "system", "content": "A" });
+        let say = |role: &str, t: &str| json!({ "role": role, "content": t });
+        let mut first = vec![sys.clone(), note("9:26"), say("user", "one")];
+        let mut second = vec![sys.clone(), say("user", "one"), say("assistant", "ok"), note("9:33"), say("user", "two")];
+        super::request::note_in_message(&mut first);
+        super::request::note_in_message(&mut second);
+        assert_eq!(first, vec![sys.clone(), say("user", "[Note from the system]\nCurrent date and time for Sam: 9:26.\n[End of note]\n\none")]);
+        assert_eq!(second[..3], [sys.clone(), say("user", "one"), say("assistant", "ok")]);
+        assert_eq!(second.len(), 4);
+        // A picture's message, and the system prompt or another note before a message, which stays.
+        let mut pic = vec![sys.clone(), note("9:26"), json!({ "role": "user", "content": [{ "type": "image_url" }] })];
+        super::request::note_in_message(&mut pic);
+        assert_eq!(pic[1]["content"][0]["type"], "text");
+        assert_eq!(pic[1]["content"][1]["type"], "image_url");
+        let other = vec![sys.clone(), say("system", "kept"), say("user", "one")];
+        let mut same = other.clone();
+        super::request::note_in_message(&mut same);
+        assert_eq!(same, other);
+    }
+
+    #[test]
     fn later_system_notes_become_user_notes_for_a_strict_template() {
         assert!(super::request::mid_system_refused("Jinja Exception: System message must be at the beginning."));
         assert!(!super::request::mid_system_refused("context is full"));

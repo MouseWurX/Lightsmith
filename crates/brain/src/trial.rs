@@ -515,7 +515,16 @@ fn given(sent: &[Value]) -> String {
         c => c.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n"),
     };
     let all = sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten();
-    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].to_string())).unwrap_or_default()
+    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].split(crate::agent::request::TURN_NOTE_END).next().unwrap_or("").to_string())).unwrap_or_default()
+}
+
+#[cfg(test)]
+#[test]
+fn the_note_beside_a_message_ends_before_the_message() {
+    let note = format!("Current date and time for Sam: 9:26.\n\n{} One fact.", knowledge::GIVEN_START);
+    let mut messages = vec![json!({ "role": "system", "content": "A" }), json!({ "role": "system", "content": note }), json!({ "role": "user", "content": "the question" })];
+    crate::agent::request::note_in_message(&mut messages);
+    assert_eq!(given(&[json!({ "messages": messages })]), format!("{} One fact.", knowledge::GIVEN_START));
 }
 
 /// The whole exchange: the last request's messages, each tool result as it first came, and the answer.

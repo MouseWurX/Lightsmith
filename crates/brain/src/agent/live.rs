@@ -5316,6 +5316,19 @@ impl Driver for Live<'_> {
             }
             emit(json!({ "type": "think", "who": who, "text": r }));
         };
+        // The turn note goes inside the newest message, so the engine keeps what it read before it. The cloud services
+        // keep Bob's order.
+        let noted;
+        let body = if cloud.is_none() {
+            let mut b = body.clone();
+            if let Some(m) = b.get_mut("messages").and_then(Value::as_array_mut) {
+                super::request::note_in_message(m);
+            }
+            noted = b;
+            &noted
+        } else {
+            body
+        };
         // system-notes.js foldSystem: a brain whose template takes a system message only first gets the later notes
         // as user notes.
         let folded = |b: &Value| -> String {
