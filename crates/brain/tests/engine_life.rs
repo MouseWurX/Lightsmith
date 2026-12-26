@@ -128,6 +128,7 @@ fn main() {
     let filter: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let tests: &[(&str, fn())] = &[
         ("starts_waits_through_loading_and_stops_cleanly", starts_waits_through_loading_and_stops_cleanly),
+        ("closing_the_app_stops_every_engine_quickly", closing_the_app_stops_every_engine_quickly),
         ("an_engine_that_picks_its_own_context_is_believed", an_engine_that_picks_its_own_context_is_believed),
         ("the_default_size_by_name_is_the_same_load", the_default_size_by_name_is_the_same_load),
         ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
@@ -252,6 +253,28 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     wait_until("the engine let go of its port", || health(r.port, Duration::from_millis(200)).is_none());
 }
 
+
+/// All three engines stop on closing (the meaning search's was once left running), and well inside the 5 seconds an
+/// engine may take when asked politely: Windows can't ask, so it must not wait.
+fn closing_the_app_stops_every_engine_quickly() {
+    let homes = [home("close-main", 300), home("close-beside", 300), home("close-embed", 300)];
+    let machine = lightsmith_brain::config::Machine::test();
+    let mut b = lightsmith_brain::Brain::with_machine(lightsmith_brain::Home::new(homes[0].root.join("config.json"), Some(homes[0].root.join("home")), &homes[0].cfg), machine);
+    b.engine.main = engine(&homes[0], &[]);
+    b.engine.beside = engine(&homes[1], &[]);
+    b.engine.embed = engine(&homes[2], &[]);
+    let o = Opts { ctx: Some(8192), cpu: false, embed: false };
+    let ports: Vec<u16> = [&b.engine.main, &b.engine.beside, &b.engine.embed].iter().zip(&homes).map(|(e, h)| {
+        e.start(&h.cfg, "tiny", &o).unwrap();
+        e.report().port
+    }).collect();
+    let began = Instant::now();
+    b.close();
+    assert!(began.elapsed() < Duration::from_secs(4), "closing took {:?}", began.elapsed());
+    for p in ports {
+        wait_until("every engine let go of its port", || health(p, Duration::from_millis(200)).is_none());
+    }
+}
 
 fn an_engine_that_picks_its_own_context_is_believed() {
     let h = home("guppi", 300);

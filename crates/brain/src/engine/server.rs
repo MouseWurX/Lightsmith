@@ -176,6 +176,9 @@ fn spread_wait(size_gb: f64, base: Duration) -> Duration {
 
 struct Run {
     child: Child,
+    /// Ends the engine with the brain's process, however that ends.
+    #[cfg(windows)]
+    _job: Option<crate::job_object::Job>,
     gen: u64,
 }
 
@@ -353,13 +356,14 @@ fn term(pid: u32) {
 #[cfg(not(unix))]
 fn term(_pid: u32) {}
 
-/// Stops a child: asked politely first (SIGTERM), then made to after `grace`.
+/// Stops a child: asked politely first (SIGTERM), then made to after `grace`. Windows has no such request for a
+/// program without a window, so there it is ended at once.
 fn stop_child(mut c: Child, grace: Duration) {
     if matches!(c.try_wait(), Ok(Some(_))) {
         return;
     }
     term(c.id());
-    let until = Instant::now() + grace;
+    let until = Instant::now() + if cfg!(unix) { grace } else { Duration::ZERO };
     while Instant::now() < until {
         if matches!(c.try_wait(), Ok(Some(_))) {
             return;
@@ -1014,7 +1018,14 @@ impl Engine {
             let (tail, st, dots, link) = (self.tail.clone(), self.st.clone(), dots.clone(), link.clone());
             std::thread::spawn(move || pump(out, tail, st, dots, link, gen));
         }
-        self.st.lock().unwrap().run = Some(Run { child, gen });
+        #[cfg(windows)]
+        let job = crate::job_object::Job::kill_on_close(&child);
+        self.st.lock().unwrap().run = Some(Run {
+            child,
+            #[cfg(windows)]
+            _job: job,
+            gen,
+        });
         let wait = setup_wait(lc);
         let most = spread.as_ref().map(|sp| (spread_wait(size_gb, wait), sp.clone()));
         let got = self.wait_ready(gen, port, wait, &setup, most);

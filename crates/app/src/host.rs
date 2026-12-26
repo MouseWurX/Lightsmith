@@ -7,6 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,6 +18,10 @@ use std::time::Duration;
 mod no_data_out;
 
 const TAG: &str = "\u{1}bob ";
+
+/// How long the drawing thread gets to act on a quit or a restart. It only hears of one when it draws, so if it is
+/// stuck the program closes from here.
+const DRAWING_WAIT: Duration = Duration::from_secs(2);
 
 /// What the brain asks the window for, handed to the drawing thread.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,10 +47,14 @@ pub enum Ask {
 pub struct Host {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
+    /// Open again once closed (the brain asked for a restart).
+    restart: AtomicBool,
+    /// The closing is done. Held while it runs, so a second caller waits for it.
+    left: Mutex<bool>,
 }
 
 impl Host {
-    pub fn attached() -> Arc<Self> { Arc::new(Host { stdin: Mutex::new(None), child: Mutex::new(None) }) }
+    pub fn attached() -> Arc<Self> { Arc::new(Host { stdin: Mutex::new(None), child: Mutex::new(None), restart: AtomicBool::new(false), left: Mutex::new(false) }) }
 
     /// Answers a question the brain asked (by its id).
     pub fn answer(&self, id: &Value, value: Value) { self.send(json!({ "id": id, "value": value })); }
@@ -59,15 +68,45 @@ impl Host {
 
     pub fn owns_brain(&self) -> bool { self.child.lock().unwrap().is_some() }
 
+    /// Everything the program does before it ends, done once however often it is called: the brain we started stops,
+    /// then the program is opened again when a restart was asked for.
+    pub fn leave(&self) { self.leave_with(&open_again); }
+
+    fn leave_with(&self, again: &dyn Fn()) {
+        let mut left = self.left.lock().unwrap();
+        if *left { return; }
+        self.stop();
+        if self.restart.load(Ordering::SeqCst) { again(); }
+        *left = true;
+    }
+
     /// Stops the brain we started (never one that was already running).
-    pub fn stop(&self) {
+    fn stop(&self) {
         *self.stdin.lock().unwrap() = None; // the brain stops when its stdin ends
         if let Some(mut c) = self.child.lock().unwrap().take() {
-            // Up to 10 seconds: the Rust brain stops its engines first (each is given 5 to stop).
+            // Up to 10 seconds: the Rust brain stops its engines first, and ends by itself within 8 (bob-core CLOSE_LIMIT).
             for _ in 0..100 { if matches!(c.try_wait(), Ok(Some(_))) { return; } std::thread::sleep(Duration::from_millis(100)); }
             let _ = c.kill();
         }
     }
+}
+
+/// Opens the program again with the same arguments.
+fn open_again() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = Command::new(exe).args(std::env::args_os().skip(1)).spawn();
+    }
+}
+
+/// The brain asked the window to close. The drawing thread does it when it draws; `wait` later the program ends either
+/// way, brain first.
+fn close_anyway(host: &Arc<Host>, wait: Duration, end: impl FnOnce() + Send + 'static) {
+    let h = host.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        h.leave();
+        end();
+    });
 }
 
 /// True when something answers on the brain's port.
@@ -147,7 +186,14 @@ pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Send + 'static
             match parse(&line) {
                 // "starting" comes before it listens; the window waits for "ready".
                 Some(m) if m.get("do").and_then(Value::as_str) == Some("starting") => {}
-                Some(m) => { if let Some(a) = handle(&h, &m, &opener) { let _ = tx.send(a); wake(); } }
+                Some(m) => {
+                    if let Some(a) = handle(&h, &m, &opener) {
+                        if a == Ask::Restart { h.restart.store(true, Ordering::SeqCst); }
+                        if matches!(a, Ask::Quit | Ask::Restart) { close_anyway(&h, DRAWING_WAIT, || std::process::exit(0)); }
+                        let _ = tx.send(a);
+                        wake();
+                    }
+                }
                 None => { let _ = writeln!(log, "{}", line); }
             }
         }
@@ -165,6 +211,28 @@ mod tests {
     #[test]
     fn the_window_starts_the_rust_brain_alone() {
         assert_eq!(rust_args(), vec!["--window".to_string()]);
+    }
+
+    #[test]
+    fn a_quit_ends_the_program_even_when_the_window_never_draws() {
+        let host = Host::attached();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let h = host.clone();
+        close_anyway(&host, Duration::from_millis(10), move || { let _ = tx.send(*h.left.lock().unwrap()); });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok(true), "it ended, after the brain was stopped");
+    }
+
+    #[test]
+    fn leaving_twice_opens_again_once_and_only_for_a_restart() {
+        let times = std::cell::Cell::new(0);
+        let again = || times.set(times.get() + 1);
+        Host::attached().leave_with(&again);
+        assert_eq!(times.get(), 0, "a plain quit stays closed");
+        let host = Host::attached();
+        host.restart.store(true, Ordering::SeqCst);
+        host.leave_with(&again);
+        host.leave_with(&again);
+        assert_eq!(times.get(), 1);
     }
 
     #[test]

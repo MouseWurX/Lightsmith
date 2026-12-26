@@ -16,6 +16,7 @@
 use super::browser_hand::{Act, Driver};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::io::{BufRead, BufReader};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -300,7 +301,7 @@ struct Proc {
     #[cfg(windows)]
     child: Child,
     #[cfg(windows)]
-    job: Option<win::Job>,
+    job: Option<crate::job_object::Job>,
 }
 
 #[cfg(unix)]
@@ -324,7 +325,7 @@ fn spawn(exe: &Path, args: &[String]) -> Result<Proc, String> {
     c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     crate::no_data_out::apply(&mut c);
     let child = c.spawn().map_err(|e| format!("the browser didn't start ({}): {e}", exe.display()))?;
-    let job = win::Job::kill_on_close(&child);
+    let job = crate::job_object::Job::kill_on_close(&child);
     Ok(Proc { child, job })
 }
 
@@ -365,44 +366,6 @@ impl Proc {
             drop(self.job.take());
             let _ = self.child.kill();
             let _ = self.child.wait();
-        }
-    }
-}
-
-#[cfg(windows)]
-mod win {
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE};
-
-    /// A job object that ends the browser when it is closed, and so when the brain's process ends.
-    pub struct Job(HANDLE);
-    // SAFETY: a job handle may be used and closed from any thread.
-    unsafe impl Send for Job {}
-
-    impl Job {
-        pub fn kill_on_close(child: &std::process::Child) -> Option<Job> {
-            use std::os::windows::io::AsRawHandle;
-            // SAFETY: plain Win32 calls on a handle this function makes and the child's own process handle.
-            unsafe {
-                let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-                if job.is_null() {
-                    return None;
-                }
-                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-                SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info as *const _ as *const core::ffi::c_void, std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32);
-                AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE);
-                Some(Job(job))
-            }
-        }
-    }
-
-    impl Drop for Job {
-        fn drop(&mut self) {
-            // SAFETY: the handle made in kill_on_close, closed once.
-            unsafe {
-                CloseHandle(self.0);
-            }
         }
     }
 }
