@@ -13,13 +13,18 @@ LOOP.md and RULES.md):
    changes at most 3 lines of the skill. An edit goes through a quick try (what it got wrong and as many it got right; at
    least 2 answers gained), the whole practice set, then the hidden test. A win waits for your yes, and the next weak
    point builds on it, so you get one version with all the finds. After 3 failed edits a weak point needs lessons.
-3. **Queue of lessons** and **weight-space training**: listed, on hold (below).
+3. **Queue of lessons**, for the weak points no edit fixed. Each lesson question is asked 4 times. Right 1 to 3 times: the
+   shortest right reply becomes a lesson, tool calls included. Right 0 times: it goes on a list for a stronger teacher.
+   Right 4 times: nothing to teach. No question is asked twice for the same model. You can see each lesson and remove it.
+4. **Weight-space training**: listed, on hold (below).
 
 Rules it keeps:
 
-- **Nothing goes into use without your yes** in the app. Each installed version is kept, and any earlier one can be put back.
+- **Nothing goes into use without your yes** in the app. Each installed version is kept, and any earlier one can be put
+  back. Each win is a version of its own, so one can be undone and the later ones kept; that mix is untested, and says so.
+  The finding also shows the final version against the one in use, on the practice questions.
 - **It never starts over.** A finished weak point is measured again only when the app, the model or the questions
-  change, and opens again only if it then gets at least 2 answers fewer right. No edit is tested twice.
+  change, and opens again only if it then gets at least 3 of its 20 answers fewer right. No edit is tested twice.
 - **The run can't mark its own work.** The questions, hidden test and win rules (docs/improve-sets.md) and your choices
   are files the run only reads. Of the hidden test only win or
   no win is kept or shown; it wears out after `hidden_uses` looks. The app's own file tools can't open `<home>/improve/`.
@@ -33,23 +38,26 @@ Rules it keeps:
 ## Code map
 
 - `crates/brain/src/improve.rs`: the stack, rules, record, scheduling, routes. `improve_run.rs`: the run.
+  `improve_lessons.rs`: the lessons, the rules a reply must keep, and the copy to the Lab.
 - `crates/brain/src/skill_versions.rs`: install and go back. `trial.rs`: one question and its marking.
 - `crates/core/src/main.rs`: `bob-core --improve <home> <config.json>`, what the queue starts.
 - `crates/pages/lab/src/tools/improve.rs`: the page.
 - `ops/job-queue/runner.ps1`: `away_only`, `not_before`, `until`.
-- Files, in `<home>/improve/`: `tests/` (given), `choices.json` (the app's), `record.json`, `run.json`, `work/` (the run's).
+- Files, in `<home>/improve/`: `tests/` (given), `choices.json` (the app's), and the run's:
+  `record.json`, `run.json`, `work/`, `lessons.jsonl`, `needs-teacher.jsonl`. The app copies the lessons to the Lab's
+  lesson set `self-improvement`, where Dataset filter and hand review read them.
 
 ## Where the next stages go
 
-`improve::stack` lists `lessons` and `weights` as held. A stage is built by giving it a state of `next` there and a step
+`improve::stack` lists `weights` as held. A stage is built by giving it a state of `next` there and a step
 in `improve_run::Run::all`. Settled so far:
 
 - Weights: a side test at Models for now, not a stage. A patch would be a GGUF LoRA beside the model with the same yes
   and undo, never a change to a model file.
-- Lessons: weak points come from practice answers and real failures, never the hidden test. A missing fact becomes a
-  proposed Lightwell entry with its source; a weak ability becomes a lesson. A lesson is checked by something other than
-  the model that wrote it, goes through the Lab's lesson filter and never-train guards, and is never repeated. You can see
-  and remove what is queued. Training on it is a separate run you schedule.
+- Lessons: built. The question's own check marks a reply, and `improve_lessons::fault` checks the rules of Models' lesson
+  scorer that can fail here (C1 to C4, C6, D1, D4, D5). Practice, hidden and held-out questions never become lessons.
+  Whether a job was done well (R4) still needs Models' scorer or a hand review before training, so lessons say they are
+  unread. Training on them is a separate run you schedule. A missing fact should become a proposed Lightwell entry.
 
 ## Checked, and not yet
 
@@ -58,10 +66,10 @@ in `improve_run::Run::all`. Settled so far:
 - Not yet checked in the app, or with a real model. Not measured: how fast the graphics card is freed, and whether 4 at
   once is faster than 1 on the desktop.
 - Not built: collecting real failures from chats; looking up a missing fact as a proposed Lightwell entry (every weak
-  point gets skill edits first); making the lessons, which needs questions whose answers a program can check.
-- Our own reading of Models' rules: `min_net` counts for one round, and "got worse" means at least 2 answers.
+  point gets skill edits first).
+- Confirmed by Models: `min_net` counts for one round, and "got worse" means at least 3 of 20 answers.
 
 ## Next step
 
-Models' `practice.jsonl`, `rules.json` and hidden questions go in `<home>/improve/tests/`. On the desktop: the new runner.ps1 (its restart needs
+Models' `practice.jsonl`, `rules.json`, hidden questions and lesson questions go in `<home>/improve/tests/`. On the desktop: the new runner.ps1 (its restart needs
 the owner's own go), this build, then one short scheduled run.

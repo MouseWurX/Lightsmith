@@ -224,13 +224,18 @@ pub fn improve_view(running: bool) -> Value {
             { "kind": "point", "point": "search", "skill": "chat", "title": "Search", "state": "next", "says": "25 of 40 answers right. 1 of 3 edits tried." },
             { "kind": "point", "point": "language", "skill": "chat", "title": "Language", "state": "out", "says": "Left out." },
             { "kind": "point", "point": "remember", "skill": "chat", "title": "Remember", "state": "done", "says": "39 of 40 answers right. Nothing to fix." },
-            { "kind": "lessons", "title": "Queue of lessons", "state": "held", "says": "For: Order. Lessons for the weak points no edit fixed. Waits for questions with answers a program can check (from Models)." },
+            { "kind": "lessons", "title": "Queue of lessons", "state": "done", "says": "2 lessons in the queue. 9 questions it never got right, for a stronger teacher." },
             { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first." }
         ],
         "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
         "run": if running { json!({ "state": "running", "says": "Search, edit 2 of 3. 18 of 60.", "perHour": 212 }) } else { Value::Null },
         "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": "---\nname: chat\n---\nAnswer.", "text": "---\nname: chat\n---\nCheck the units, then answer.",
-            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }] }],
-        "changed": [{ "skill": "chat", "now": 1, "versions": [{ "why": "The version it started with" }, { "why": "Checks units first" }] }]
+            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }],
+            "totalSays": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }],
+        "lessons": [
+            { "id": "l-order-01", "point": "Order", "question": "Ana finished ahead of Finn. Edie finished ahead of Ana. Who came first?", "answer": "Edie is ahead of Ana, and Ana of Finn.\nAnswer: Edie", "tools": [], "right": "2 of 4" },
+            { "id": "l-order-07", "point": "Order", "question": "Leo was not last. Jon finished ahead of Leo. Who came last?", "answer": "Answer: Mia", "tools": ["calculate"], "right": "1 of 4" }
+        ],
+        "changed": [{ "skill": "chat", "now": 2, "versions": [{ "why": "Built in" }, { "why": "Self-improvement: Sums", "from": "x" }, { "why": "Self-improvement: Order", "from": "y" }] }]
     })
 }

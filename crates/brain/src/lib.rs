@@ -73,6 +73,7 @@ pub mod js;
 pub mod knowledge;
 pub mod library;
 pub mod improve;
+pub mod improve_lessons;
 pub mod improve_run;
 pub mod skill_versions;
 pub mod trial;

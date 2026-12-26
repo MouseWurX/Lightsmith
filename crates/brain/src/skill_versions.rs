@@ -64,6 +64,11 @@ fn save(home: &Home, name: &str, v: &Value) -> Result<(), String> {
 
 /// Puts a new text in use, the one before it kept. The text must be a skill file of that name.
 pub fn install(home: &Home, name: &str, text: &str, why: &str, at: i64) -> Result<(), String> {
+    install_edit(home, name, None, text, why, at)
+}
+
+/// The same for one edit, `from` the text it was made on, so that it can be undone alone later.
+pub fn install_edit(home: &Home, name: &str, from: Option<&str>, text: &str, why: &str, at: i64) -> Result<(), String> {
     if !skills::parse(text).is_some_and(|s| s.name == name) {
         return Err(format!("That isn't a skill file for {name}."));
     }
@@ -71,6 +76,9 @@ pub fn install(home: &Home, name: &str, text: &str, why: &str, at: i64) -> Resul
         let mut v = list(home, name);
         let l = v["versions"].as_array_mut().expect("a list");
         l.push(json!({ "at": at, "why": why, "text": text }));
+        if let (Some(f), Some(x)) = (from, l.last_mut()) {
+            x["from"] = json!(f);
+        }
         v["now"] = json!(l.len() - 1);
         save(home, name, &v)?;
         put(home, name, Some(text))
@@ -90,9 +98,51 @@ pub fn go_back(home: &Home, name: &str, which: Option<usize>) -> Result<(), Stri
     })
 }
 
+/// Takes back one version's edit and keeps what came after it: a new version. Err when a later one changed the same line.
+pub fn undo_only(home: &Home, name: &str, which: usize, now_text: &str, at: i64) -> Result<(), String> {
+    let v = list(home, name)["versions"][which].clone();
+    let (Some(from), Some(text)) = (v["from"].as_str(), v["text"].as_str()) else { return Err("That version isn't a single edit.".into()) };
+    let text = without(now_text, from, text).ok_or("That edit isn't in the present version as it was made, so it can't be undone alone.")?;
+    install(home, name, &text, &format!("Undid only version {}. This mix hasn't been tested.", which + 1), at)
+}
+
+/// `text` without the change that made `after` of `before`, line by line.
+fn without(text: &str, before: &str, after: &str) -> Option<String> {
+    let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
+    let mut gone = old.iter().filter(|l| !new.contains(l));
+    let mut out: Vec<&str> = text.lines().collect();
+    for l in new.iter().filter(|l| !old.contains(l)) {
+        let at = out.iter().position(|x| x == l)?;
+        match gone.next() {
+            Some(g) => out[at] = g,
+            None => {
+                out.remove(at);
+            }
+        }
+    }
+    let left: Vec<&str> = gone.copied().collect();
+    // Undone once already, or never there.
+    if left.iter().any(|l| out.contains(l)) {
+        return None;
+    }
+    out.extend(left);
+    let out = format!("{}\n", out.join("\n"));
+    (out.trim() != text.trim()).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_edit_comes_out_and_the_others_stay() {
+        let (a, b, c) = ("- One.\n- Two.\n", "- One.\n- Second.\n- Three.\n", "- One.\n- Second.\n- Three.\n- Four.\n");
+        assert_eq!(without(c, a, b).unwrap(), "- One.\n- Two.\n- Four.\n");
+        assert_eq!(without(c, b, c).unwrap(), b);
+        assert!(without(a, a, b).is_none() && without("- One.\n- Changed.\n- Three.\n", a, b).is_none());
+        assert_eq!(without("- One.\n- Four.\n", a, "- One.\n").unwrap(), "- One.\n- Four.\n- Two.\n");
+        assert!(without("- One.\n- Two.\n", a, "- One.\n").is_none());
+    }
 
     #[test]
     fn a_change_can_be_undone_and_a_hand_edit_is_never_lost() {

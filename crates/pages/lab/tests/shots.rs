@@ -50,6 +50,6 @@ fn self_improvement() {
         let mut h = Harness::new();
         h.brain.on("GET", "/api/improve", improve_view(on));
         h.open("improve");
-        shot_of(&mut h, Vec2::new(1280.0, 1320.0), file);
+        shot_of(&mut h, Vec2::new(1280.0, 1700.0), file);
     }
 }

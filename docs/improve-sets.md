@@ -1,11 +1,12 @@
 # Question sets for the self-improvement loop
 
-One folder per set, three files. UTF-8. The app reads them from `improve/tests/` in its home folder
+One folder per set, three files and an optional fourth. UTF-8. The app reads them from `improve/tests/` in its home folder
 (Lab, Self-improvement shows the exact path) and never writes there. An unknown key is an error, so a typo can't quietly change a test.
 
     practice.jsonl   the practice questions (the model sees the ones it got wrong when it rewrites a skill)
     hidden.jsonl     the hidden test, same format; the loop keeps only right or wrong per id, never the text
     rules.json       what counts as a win
+    lesson-questions.jsonl   optional, same format: what lessons are made from
 
 ## A question (one JSON object a line)
 
@@ -14,7 +15,7 @@ One folder per set, three files. UTF-8. The app reads them from `improve/tests/`
     {"id":"h-0001","skill":"chat","date":"2026-12-26","question":"Which gas ... ?\nA) ...\nB) ...\nC) ...\nD) ...\nEnd with a line: Answer: <letter>","check":{"kind":"choice","answer":"C"}}
     {"id":"p-0003","skill":"chat","date":"2026-12-26","question":"I'm thinking of moving to Regina.","check":{"kind":"tools","never":["remember"]}}
 
-- `id`: unique across practice and hidden. `skill`: the skill it tests (first version: `chat`). `date`: what day the chat thinks it is.
+- `id`: unique across all the files. `skill`: the skill it tests (first version: `chat`). `date`: what day the chat thinks it is.
 - Optional, as in docs/lookup-trial.md: `pages` (the only web it can reach), `facts`, `entries`, `offline`, `note`. One question a line (no `turns`).
 - Every question must have a `check`.
 
@@ -55,6 +56,13 @@ Without rules.json a run does nothing.
 
 The middle of a practice id, `p-<kind>-01`, is the weak point it belongs to. The worst is worked on first. All its
 questions name the same `skill`, the one its edits change.
+
+## Lesson questions
+
+`l-<kind>-01`, with the same kinds as the practice questions; only those of weak points that no edit fixed are used. Each
+is asked 4 times with the skill's present text, every time with another seed. A question that is also a practice, hidden
+or held-out question (Lab, `guards/held-out.jsonl`) is skipped. Every question needs a check that a wrong reply fails,
+because a reply that passes can become a lesson.
 
 ## The hidden test
 

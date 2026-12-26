@@ -58,6 +58,7 @@ impl Improve {
                     kit::muted(ui, &format!("{}. Hidden test: win. Practice: {}", kit::s(s, "point"), kit::s(s, "says")));
                     kit::mono(ui, kit::s(s, "edit"));
                 }
+                ui.label(format!("The new version against the one in use. {}", kit::s(p, "totalSays")));
                 kit::fold(ui, &format!("new-{id}"), "The new version", |ui| kit::mono(ui, kit::s(p, "text").trim()));
                 kit::fold(ui, &format!("was-{id}"), "The version it replaces", |ui| kit::mono(ui, kit::s(p, "was").trim()));
                 ui.horizontal(|ui| {
@@ -130,6 +131,27 @@ impl Improve {
         });
     }
 
+    fn lessons(&mut self, ui: &mut Ui, net: &mut Net) {
+        let list = kit::arr(&self.info, "lessons").to_vec();
+        if list.is_empty() { return; }
+        heading(ui, "Queue of lessons");
+        kit::card(ui, |ui| {
+            kit::muted(ui, "Questions it gets right only sometimes, each with one of its right answers. They are also in Datasets, as Self-improvement. Nothing trains on them until you start a training.");
+            let mut points: Vec<&str> = list.iter().map(|l| kit::s(l, "point")).collect();
+            points.dedup();
+            for p in points {
+                let of: Vec<&Value> = list.iter().filter(|l| kit::s(l, "point") == p).collect();
+                kit::fold(ui, &format!("lessons-{p}"), &format!("{p} ({})", of.len()), |ui| for l in of {
+                    ui.label(kit::s(l, "question"));
+                    kit::muted(ui, &format!("Right {} times. {}", kit::s(l, "right"), kit::strs(l, "tools").join(", ")));
+                    kit::muted(ui, kit::s(l, "answer"));
+                    if kit::act(ui, Kind::Ghost, "Remove", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "lesson": kit::s(l, "id") })); }
+                    ui.separator();
+                });
+            }
+        });
+    }
+
     fn versions(&mut self, ui: &mut Ui, net: &mut Net) {
         let changed = kit::arr(&self.info, "changed").to_vec();
         if changed.is_empty() { return; }
@@ -142,6 +164,8 @@ impl Improve {
                     ui.horizontal_wrapped(|ui| {
                         if n == now { badge(ui, Status::Ok, "In use"); }
                         else if kit::act(ui, Kind::Ghost, "Use this version", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "skill": skill, "version": n })); }
+                        // The last edit is undone by going back; an earlier one can be taken out alone.
+                        if n < now && !kit::s(v, "from").is_empty() && kit::act(ui, Kind::Ghost, "Undo only this edit", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "skill": skill, "version": n, "only": true })); }
                         kit::muted(ui, &format!("Version {}. {}", n + 1, kit::s(v, "why")));
                     });
                 }
@@ -180,6 +204,7 @@ impl Tool for Improve {
         self.stack(ui, net);
         let problem = kit::s(&self.info, "problem");
         if !problem.is_empty() { kit::muted(ui, problem); kit::mono(ui, kit::s(&self.info, "folder")); }
+        self.lessons(ui, net);
         self.versions(ui, net);
     }
 }

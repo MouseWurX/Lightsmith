@@ -84,7 +84,7 @@ fn main() -> Result<(), String> {
         writeln!(out, "{r}").map_err(|e| format!("{results}: {e}"))?;
     }
     let out = Mutex::new(out);
-    let how = How { settings, model, effort: effort.into(), ctx, most: Duration::from_secs(minutes * 60), skills, seed: None };
+    let how = How { settings, model, effort: effort.into(), ctx, most: Duration::from_secs(minutes * 60), skills, seed: None, whole: false };
     let work: Vec<_> = list.iter().flat_map(|c| saving.iter().map(move |on| (c, *on))).filter(|(c, on)| !done.contains(&(c.id.clone(), *on))).collect();
     let next = AtomicUsize::new(0);
     let one = |door: &Door| -> Result<(), String> {

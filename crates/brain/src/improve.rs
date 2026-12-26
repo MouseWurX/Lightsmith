@@ -10,11 +10,11 @@
 // - record.json, work/, run.json: the run's own. It writes nowhere else. A skill goes live only through `post_decide`,
 //   which the page's button calls.
 //
-// The method and its numbers come from the Models project (their LOOP.md and RULES.md). Lessons and weight patches wait
-// for their recipes, so they are in the stack and say what they wait for.
+// The method and its numbers come from the Models project (their LOOP.md and RULES.md). Weight patches are a side test
+// there, so they are in the stack and say so. Lessons are in improve_lessons.rs.
 
 use crate::trial::{cases, Case};
-use crate::{js, skill_versions, skills, Brain, Call, Home, Machine, Reply};
+use crate::{improve_lessons, js, skill_versions, skills, Brain, Call, Home, Machine, Reply};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -61,6 +61,8 @@ pub struct Rules {
 pub struct Sets {
     pub practice: Vec<Case>,
     pub hidden: Vec<Case>,
+    /// lesson-questions.jsonl: what lessons are made from.
+    pub lessons: Vec<Case>,
     pub rules: Option<Rules>,
     /// The files' fingerprints: another set makes a skill eligible again and a hidden set fresh again.
     pub practice_id: String,
@@ -78,9 +80,9 @@ pub fn sets(home: &Home) -> Result<Sets, String> {
     let d = dir(home).join("tests");
     let text = |f: &str| std::fs::read_to_string(d.join(f)).map(|t| t.trim_start_matches('\u{feff}').to_string()).unwrap_or_default();
     let (p, h, r) = (text("practice.jsonl"), text("hidden.jsonl"), text("rules.json"));
-    let (practice, hidden) = (cases(&p, "practice.jsonl")?, cases(&h, "hidden.jsonl")?);
+    let (practice, hidden, lessons) = (cases(&p, "practice.jsonl")?, cases(&h, "hidden.jsonl")?, cases(&text("lesson-questions.jsonl"), "lesson-questions.jsonl")?);
     let mut ids = std::collections::HashSet::new();
-    for c in practice.iter().chain(&hidden) {
+    for c in practice.iter().chain(&hidden).chain(&lessons) {
         if c.check.is_none() || c.skill.is_empty() {
             return Err(format!("The question {} needs \"skill\" and \"check\".", c.id));
         }
@@ -89,7 +91,7 @@ pub fn sets(home: &Home) -> Result<Sets, String> {
         }
     }
     let rules = if r.trim().is_empty() { None } else { Some(serde_json::from_str::<Value>(&r).ok().as_ref().and_then(rules_of).ok_or("rules.json isn't as docs/improve-sets.md describes it.")?) };
-    Ok(Sets { practice, hidden, rules, practice_id: key(&[&p]), hidden_id: key(&[&h]) })
+    Ok(Sets { practice, hidden, lessons, rules, practice_id: key(&[&p]), hidden_id: key(&[&h]) })
 }
 
 /// The chance of a net gain this good by luck alone: an exact sign-flip test over each question's net difference (its
@@ -244,10 +246,27 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
     points.sort_by(|a, b| a.0.total_cmp(&b.0));
     out.extend(points.into_iter().map(|p| p.1));
     let need: Vec<String> = out.iter().filter(|i| i["state"] == "lessons").filter_map(|i| i["title"].as_str().map(str::to_string)).collect();
-    let need = if need.is_empty() { String::new() } else { format!("For: {}. ", need.join(", ")) };
-    out.push(json!({ "kind": "lessons", "title": "Queue of lessons", "state": "held", "says": format!("{need}Lessons for the weak points no edit fixed. Waits for questions with answers a program can check (from Models).") }));
+    let n = improve_lessons::list(home, &choices).len();
+    let hard = improve_lessons::read(home, "needs-teacher.jsonl").len();
+    let have = format!("{n} lesson{} in the queue. {}", if n == 1 { "" } else { "s" }, if hard == 0 { String::new() } else { format!("{hard} question{} it never got right, for a stronger teacher.", if hard == 1 { "" } else { "s" }) });
+    let left = lesson_questions(&model, &record, sets, &out).len();
+    let (state, says) = if left > 0 {
+        ("next", format!("For: {}. {left} questions to ask, {} times each. {have}", need.join(", "), improve_lessons::ASKS))
+    } else if need.is_empty() {
+        ("held", format!("Only for weak points that no edit fixed. There are none now. {have}"))
+    } else if need.iter().any(|t| !sets.lessons.iter().any(|c| &title(kind(c)) == t)) {
+        ("held", format!("For: {}. Needs lesson questions (from Models). {have}", need.join(", ")))
+    } else {
+        ("done", have)
+    };
+    out.push(json!({ "kind": "lessons", "title": "Queue of lessons", "state": state, "says": says.trim() }));
     out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Models is testing the method on its own first. A patch will be a separate add-on, never a change to a model file." }));
     out
+}
+
+/// The lesson questions still to ask, for the weak points `stack` says need lessons.
+pub fn lesson_questions<'s>(model: &str, record: &Value, sets: &'s Sets, stack: &[Value]) -> Vec<&'s Case> {
+    sets.lessons.iter().filter(|c| stack.iter().any(|i| i["state"] == "lessons" && i["point"] == kind(c)) && record["lessons"][key(&[model, &c.line])].is_null()).collect()
 }
 
 /// What a skill's looks at its hidden questions are counted under.
@@ -391,6 +410,7 @@ pub fn get_improve(b: &Brain, _c: &Call) -> Reply {
         .map(|mut p| {
             let steps = p["steps"].as_array().cloned().unwrap_or_default();
             p["steps"] = json!(steps.iter().map(|s| json!({ "point": s["point"], "edit": s["edit"], "says": sentence(&s["practice"]) })).collect::<Vec<_>>());
+            p["totalSays"] = json!(sentence(&p["total"]));
             p
         })
         .collect();
@@ -404,7 +424,7 @@ pub fn get_improve(b: &Brain, _c: &Call) -> Reply {
     let now = js::now_ms() as i64;
     let days: Vec<String> = (0..7).map(|d| day_text(&b.machine, now + d * 86_400_000)).collect();
     let small_hours = crate::zone::civil(now + (b.machine.local_offset)(now) * 60_000).3 < 2;
-    Reply::ok(json!({ "days": days, "day": if small_hours { 0 } else { 1 }, "model": model(&cfg), "skillsOn": skills::on(&cfg), "queue": queue_dir(&b.machine).is_some(), "stack": items, "problem": problem, "job": job, "run": run, "proposals": proposals, "changed": changed, "folder": dir(home).join("tests").to_string_lossy() }))
+    Reply::ok(json!({ "days": days, "day": if small_hours { 0 } else { 1 }, "model": model(&cfg), "skillsOn": skills::on(&cfg), "queue": queue_dir(&b.machine).is_some(), "stack": items, "problem": problem, "job": job, "run": run, "proposals": proposals, "lessons": improve_lessons::list(home, &choices), "changed": changed, "folder": dir(home).join("tests").to_string_lossy() }))
 }
 
 fn no(why: &str) -> Reply {
@@ -492,7 +512,13 @@ pub fn post_decide(b: &Brain, c: &Call) -> Reply {
             if skill_file(&b.home, name).unwrap_or_default().trim() != p["was"].as_str().unwrap_or("").trim() {
                 return Err("This skill was changed after the test, so the result doesn't hold for it. Turn the proposal down; the next run starts from the present version.".into());
             }
-            skill_versions::install(&b.home, name, p["text"].as_str().unwrap_or(""), &format!("Self-improvement, for: {}", p["steps"].as_array().into_iter().flatten().filter_map(|s| s["point"].as_str()).collect::<Vec<_>>().join(", ")), js::now_ms() as i64)?;
+// Each win is a version of its own, so one can be undone and the others kept.
+            let mut from = skill_file(&b.home, name).unwrap_or_default();
+            for step in p["steps"].as_array().into_iter().flatten() {
+                let text = step["text"].as_str().unwrap_or("");
+                skill_versions::install_edit(&b.home, name, Some(&from), text, &format!("Self-improvement: {}", step["point"].as_str().unwrap_or("")), js::now_ms() as i64)?;
+                from = text.to_string();
+            }
         }
         if !v["answers"].is_object() {
             v["answers"] = json!({});
@@ -503,7 +529,8 @@ pub fn post_decide(b: &Brain, c: &Call) -> Reply {
 }
 
 /// POST /api/improve/skill { point, out }: leave a weak point out of the runs, or take it back in. { skill, version }: put
-/// one of a skill's saved versions in use.
+/// one of a skill's saved versions in use; with `only`, take back that version's edit and keep the later ones. { lesson }:
+/// take a lesson out of the queue.
 pub fn post_skill(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Only this computer can change skills.");
@@ -514,7 +541,21 @@ pub fn post_skill(b: &Brain, c: &Call) -> Reply {
         if skills::find(&skills::all(&b.home), name).is_none_or(|s| s.name != name) {
             return no("There is no such skill.");
         }
+        if body["only"] == true {
+            let text = skill_file(&b.home, name).unwrap_or_default();
+            return done(skill_versions::undo_only(&b.home, name, v as usize, &text, js::now_ms() as i64));
+        }
         return done(skill_versions::go_back(&b.home, name, Some(v as usize)));
+    }
+    if let Some(id) = body["lesson"].as_str() {
+        let r = changing(&b.home, |v| {
+            if !v["removed"].is_array() {
+                v["removed"] = json!([]);
+            }
+            v["removed"].as_array_mut().into_iter().for_each(|l| l.push(json!(id)));
+            Ok(())
+        });
+        return done(r.and_then(|_| improve_lessons::publish(b, &read(&b.home, "choices.json"))));
     }
     let (Some(out), Some(point)) = (body["out"].as_bool(), body["point"].as_str().filter(|p| !p.is_empty())) else { return no("Say what to change.") };
     done(changing(&b.home, |v| {
@@ -535,6 +576,7 @@ pub fn tick(b: &Brain) {
     if scheduled(&b.machine, &choices)["state"] == "running" {
         return;
     }
+    let _ = improve_lessons::publish(b, &choices);
     let new: Vec<Value> = waiting(&record, &choices).into_iter().filter(|p| !choices["told"].as_array().is_some_and(|l| l.contains(&p["id"]))).collect();
     if new.is_empty() {
         return;
@@ -669,7 +711,7 @@ mod tests {
         put(&h, "rules.json", RULES);
         let was = skill_file(&h, "chat").unwrap();
         let text = "---\nname: chat\njob: bob\n---\nBe brief.";
-        write(&h, "record.json", &json!({ "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": was, "text": text, "steps": [{ "point": "Sums", "edit": "Added: x", "practice": {} }] }] })).unwrap();
+        write(&h, "record.json", &json!({ "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": was, "text": text, "steps": [{ "point": "Sums", "edit": "Added: x", "practice": {}, "text": text }] }] })).unwrap();
 
         let r = post(&b, post_schedule, json!({ "days": 1, "from": 22, "to": 6 }));
         assert_eq!(r["ok"], true, "{r}");

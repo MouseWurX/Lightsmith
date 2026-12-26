@@ -386,13 +386,15 @@ pub struct How {
     pub skills: Option<Vec<String>>,
     /// The sampling seed, so a question can be asked again with another. The app's own temperature stays.
     pub seed: Option<u64>,
+    /// Also gives each turn's `messages`, as the model saw and wrote them, and the tools' `schemas`.
+    pub whole: bool,
 }
 
 /// One case, from a fresh profile: what was asked, called and answered, `right` when the case says how to check, and
 /// `tokens`, what the model wrote.
 pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     static COUNT: AtomicU64 = AtomicU64::new(0);
-    let How { settings, model, effort, ctx, most, skills, seed } = how;
+    let How { settings, model, effort, ctx, most, skills, seed, whole } = how;
     let (ctx, most) = (*ctx, *most);
     door.wrote.store(0, Ordering::SeqCst);
     door.seed.store(seed.map_or(0, |s| s + 1), Ordering::SeqCst);
@@ -491,6 +493,10 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
         turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        if let Some(t) = turns.last_mut().filter(|_| *whole) {
+            t["schemas"] = sent.first().map_or(Value::Null, |r| r["tools"].clone());
+            t["messages"] = json!(talk(&sent, t["answer"].as_str().unwrap_or("")));
+        }
     }
     let kept = std::fs::read_to_string(lib.join("looked-up/entries.jsonl")).unwrap_or_default();
     let kept: Vec<Value> = kept.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
@@ -510,6 +516,19 @@ fn given(sent: &[Value]) -> String {
     };
     let all = sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten();
     all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].to_string())).unwrap_or_default()
+}
+
+/// The whole exchange: the last request's messages, each tool result as it first came, and the answer.
+fn talk(sent: &[Value], answer: &str) -> Vec<Value> {
+    let list = |r: &Value| r["messages"].as_array().cloned().unwrap_or_default();
+    let mut out = sent.last().map(list).unwrap_or_default();
+    for m in out.iter_mut().filter(|m| m["role"] == "tool" && !m["tool_call_id"].is_null()) {
+        if let Some(first) = sent.iter().flat_map(list).find(|x| x["role"] == "tool" && x["tool_call_id"] == m["tool_call_id"]) {
+            *m = first;
+        }
+    }
+    out.push(json!({ "role": "assistant", "content": answer }));
+    out
 }
 
 /// The tool calls in the requests, in order, each with what it was answered. A call shows once the next request carries

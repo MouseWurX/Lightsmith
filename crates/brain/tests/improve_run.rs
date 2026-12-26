@@ -1,6 +1,6 @@
 //! The self-improvement run against a made-up llama-server that answers a kind of question right only when the guide says the right words.
 use lightsmith_brain::improve_run::{doors, Run};
-use lightsmith_brain::{improve, Home};
+use lightsmith_brain::{improve, improve_lessons, Brain, Call, Home, Machine};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -48,7 +48,11 @@ fn serve(s: Arc<Server>) -> String {
                 s.slots.lock().unwrap().push(v["id_slot"].as_u64().unwrap_or(99));
                 // Sums need "write out every sum" in the guide and names need "read twice"; no guide helps with dates.
                 let needs = [("sums", "write out every sum"), ("names", "read twice"), ("dates", "nothing at all")].into_iter().find(|(k, _)| text.contains(&format!("{k} number")));
-                let answer = if text.contains("You are improving a short guide") {
+                // Lesson question i is right for the seeds up to i.
+                let lesson = text.split("lesson dates number ").nth(1).and_then(|t| t[..1].parse::<u64>().ok());
+                let answer = if let Some(i) = lesson {
+                    if v["seed"].as_u64().unwrap_or(9) <= i { "Worked out. Answer: 4" } else { "Answer: 5" }
+                } else if text.contains("You are improving a short guide") {
                     let said = if text.contains("weak point to fix: Sums") { "ADD: - For numbers, write out every sum." } else if text.contains("weak point to fix: Names") { "ADD: - Names: read twice what was asked." } else { "ADD: - Look at the calendar." };
                     s.rewrites.lock().unwrap().push(text.clone());
                     said
@@ -84,6 +88,12 @@ fn a_run_takes_the_worst_weak_point_first_stacks_its_finds_and_never_starts_over
     let hidden = questions("h", "sums", 5, "secret ") + &questions("h", "names", 5, "secret ");
     let home = setup("whole", RULES, practice, hidden);
     let d = home.agent_dir.clone();
+    // Question 0 is never right, 4 always, 1 to 3 sometimes; 9 is a practice question. Sums need no lessons.
+    let ask = |id: &str, t: &str| json!({ "id": id, "skill": "chat", "date": "2026-12-26", "question": t, "check": { "kind": "number", "answer": 4 } }).to_string() + "\n";
+    let mut l: String = (0..5).map(|i| ask(&format!("l-dates-{i:02}"), &format!("lesson dates number {i}, what is 2+2?"))).collect();
+    l += &ask("l-dates-09", "Dates number 1: what is 2+2? end with a line: answer <number>");
+    l += &questions("l", "sums", 2, "lesson ");
+    std::fs::write(d.join("improve/tests/lesson-questions.jsonl"), l).unwrap();
     let cfg = json!({ "models": { "bob": "qwen3.6:27b" } });
     let server = Arc::new(Server::default());
     let url = serve(server.clone());
@@ -108,16 +118,45 @@ fn a_run_takes_the_worst_weak_point_first_stacks_its_finds_and_never_starts_over
     // Three tries for the one nothing helps; the edit written again and again is tested once.
     assert_eq!(points["dates"]["tried"].as_array().unwrap().len(), 3);
     assert!(points["dates"]["tried"][0]["result"].as_str().unwrap().starts_with("Quick try") && points["dates"]["tried"][1]["result"].as_str().unwrap().contains("tried before"));
+    // Each find keeps its own text, and the whole is compared with the version in use.
+    assert!(l[0]["steps"][0]["text"] != l[0]["steps"][1]["text"] && l[0]["steps"][1]["text"] == l[0]["text"]);
+    assert_eq!((l[0]["total"]["before"].as_u64(), l[0]["total"]["after"].as_u64()), (Some(8), Some(30)));
+    let ids = |f: &str| {
+        let mut l: Vec<String> = improve_lessons::read(&home, f).iter().map(|l| l["id"].as_str().unwrap().to_string()).collect();
+        l.sort();
+        l
+    };
+    assert_eq!((ids("lessons.jsonl"), ids("needs-teacher.jsonl")), (vec!["l-dates-01".into(), "l-dates-02".into(), "l-dates-03".into()], vec!["l-dates-00".to_string()]), "{}", record["lessons"]);
+    let one = improve_lessons::read(&home, "lessons.jsonl").into_iter().find(|l| l["id"] == "l-dates-02").unwrap();
+    let m = one["messages"].as_array().unwrap();
+    assert!(one["right"] == "2 of 4" && m[0]["role"] == "system" && m.last().unwrap()["content"] == "Worked out. Answer: 4" && !one["tools"].as_array().unwrap().is_empty(), "{one:#}");
     let mut slots = server.slots.lock().unwrap().clone();
     slots.sort();
     slots.dedup();
     assert_eq!(slots, [0, 1, 2], "several at once, each in its own slot");
     // Nothing of the hidden test but its outcome, anywhere.
-    assert!(server.rewrites.lock().unwrap().iter().all(|t| t.contains(" number ") && !t.contains("secret")));
+    assert!(server.rewrites.lock().unwrap().iter().all(|t| t.contains(" number ") && !t.contains("lesson dates") && !t.contains("secret")));
     let work: Vec<_> = std::fs::read_dir(d.join("improve/work")).unwrap().flatten().collect();
     assert!(work.iter().all(|e| !e.file_name().to_string_lossy().starts_with("hidden") && !std::fs::read_to_string(e.path()).unwrap().contains("secret")));
     assert!(record["hiddenUses"].as_object().unwrap().values().all(|n| n == 2) && !record.to_string().contains("h-sums"));
     assert!(!d.join("skills").exists(), "nothing went live");
+
+    // The app's side: the queue is a lesson set in the Lab, and what the person takes out leaves it.
+    std::fs::write(&home.config_file, json!({ "models": { "bob": "qwen3.6:27b" }, "lab": { "dir": d.join("lab") } }).to_string()).unwrap();
+    let b = Brain::with_machine(home.clone(), Machine::test());
+    improve::tick(&b);
+    let set = lightsmith_brain::lab::lesson_sets(&b.cfg());
+    assert!(set.len() == 1 && set[0]["id"] == "self-improvement" && set[0]["count"] == 3, "{set:?}");
+    let post = |f: fn(&Brain, &Call) -> lightsmith_brain::Reply, v: Value| f(&b, &Call { method: "POST".into(), body: Some(v), local: true, ..Default::default() }).body;
+    assert_eq!(post(improve::post_skill, json!({ "lesson": "l-dates-02" }))["ok"], true);
+    assert_eq!((lightsmith_brain::lab::lesson_sets(&b.cfg())[0]["count"].as_u64(), improve::get_improve(&b, &Call::default()).body["lessons"].as_array().unwrap().len()), (Some(2), 2));
+    // A yes puts each win in as a version of its own, and the first can be undone alone.
+    assert_eq!(post(improve::post_decide, json!({ "id": l[0]["id"], "install": true }))["ok"], true);
+    assert_eq!(post(improve::post_skill, json!({ "skill": "chat", "version": 1, "only": true }))["ok"], true);
+    let live = improve::skill_file(&home, "chat").unwrap();
+    assert!(live.contains("read twice") != live.contains("write out every sum"), "{live}");
+    let _ = std::fs::remove_dir_all(d.join("skills"));
+    let _ = std::fs::remove_file(d.join("improve/choices.json"));
 
     // The next run has nothing to do again.
     let n = chats();
