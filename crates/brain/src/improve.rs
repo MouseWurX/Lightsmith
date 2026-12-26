@@ -203,9 +203,9 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
     let all = skills::all(home);
     let held = |r: &Rules, skill: &str| {
         if !sets.hidden.iter().any(|c| c.skill == skill) {
-            Some("Needs the hidden questions (from Models).")
+            Some("Needs the hidden questions (from the Models project).")
         } else if record["hiddenUses"][look_key(sets, skill)].as_u64().unwrap_or(0) >= r.hidden_uses {
-            Some("The hidden test is worn out and needs new questions (from Models).")
+            Some("The hidden test is worn out and needs new questions (from the Models project).")
         } else {
             None
         }
@@ -213,7 +213,7 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
     let checked = &record["check"];
     let fresh = checked["key"] == json!(check_key(&model, sets));
     if !sets.practice.is_empty() {
-        let (state, says) = if fresh && checked["done"] == true { ("done", checked["says"].as_str().unwrap_or("").to_string()) } else if sets.rules.is_none() { ("held", "Needs the rules for a win (rules.json, from Models).".into()) } else { ("next", "The app against itself, to test the test. Then skills off against on.".into()) };
+        let (state, says) = if fresh && checked["done"] == true { ("done", checked["says"].as_str().unwrap_or("").to_string()) } else if sets.rules.is_none() { ("held", "Needs the rules for a win (rules.json, from the Models project).".into()) } else { ("next", "The app against itself, to test the test. Then skills off against on.".into()) };
         out.push(json!({ "kind": "check", "title": "First checks", "state": state, "says": says }));
     }
     let mut points: Vec<(f64, Value)> = kinds(sets).into_iter().map(|(k, skill)| {
@@ -231,7 +231,7 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
         } else if known.is_some_and(|s| s.job.as_deref().is_some_and(|j| j != "bob")) {
             ("held", "The test runner uses the chat, which doesn't load this skill by itself yet.".into())
         } else if fresh && checked["broken"] == true {
-            ("held", "On hold: the test gave the app a win against itself twice, so its results can't be trusted. Tell Models.".into())
+            ("held", "On hold: the test gave the app a win against itself twice, so its results can't be trusted. Tell the Models project.".into())
         } else if p["for"].as_str() == Some(checks(&model, sets).as_str()) && finished(p["state"].as_str().unwrap_or("")) {
             match p["state"].as_str().unwrap_or("") {
                 "waiting for tap" if answer.is_null() => ("waiting", "A better version waits for your answer.".into()),
@@ -244,7 +244,7 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
             ("next", format!("{score}The app, the model or the questions changed, so its score is measured again."))
         } else {
             match &sets.rules {
-                None => ("held", "Needs the rules for a win (rules.json, from Models).".into()),
+                None => ("held", "Needs the rules for a win (rules.json, from the Models project).".into()),
                 Some(r) => match held(r, skill) {
                     Some(why) => ("held", format!("{score}{why}")),
                     None => ("next", format!("{score}{}", if tried == 0 { "Not tried yet.".to_string() } else { format!("{tried} of {TRIES} edits tried.") })),
@@ -265,12 +265,12 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
     } else if need.is_empty() {
         ("held", format!("Only for weak points that no edit fixed. There are none now. {have}"))
     } else if need.iter().any(|t| !sets.lessons.iter().any(|c| &title(kind(c)) == t)) {
-        ("held", format!("For: {}. Needs lesson questions (from Models). {have}", need.join(", ")))
+        ("held", format!("For: {}. Needs lesson questions (from the Models project). {have}", need.join(", ")))
     } else {
         ("done", have)
     };
     out.push(json!({ "kind": "lessons", "title": "Queue of lessons", "state": state, "says": says.trim() }));
-    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Done outside the app: Models makes a repaired model file, and the original stays. When you switch to it, the finished weak points are measured again." }));
+    out.push(json!({ "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Done outside the app: the Models project makes a repaired model file, and the original stays. When you switch to it, the finished weak points are measured again." }));
     out
 }
 
@@ -354,6 +354,8 @@ fn scheduled(m: &Machine, choices: &Value) -> Value {
     } else {
         return Value::Null;
     };
+    // The queue acts on Cancel at its next look.
+    let says = if ["running", "waiting"].contains(&state) && q.join("cancel").join(id).exists() { "being cancelled, a few seconds.".into() } else { says };
     let n = |k: &str| job[k].as_i64().unwrap_or(0);
     json!({ "id": id, "when": hours_text(m, n("start"), n("end")), "state": state, "says": says })
 }
@@ -411,7 +413,7 @@ pub fn get_improve(b: &Brain, _c: &Call) -> Reply {
     let (cfg, home) = (b.cfg(), &b.home);
     let (record, choices) = (read(home, "record.json"), read(home, "choices.json"));
     let (items, problem) = match sets(home) {
-        Ok(s) if s.practice.is_empty() => (stack(&cfg, home, &s), "There are no practice questions yet. They come from Models and go in the improve/tests folder of the data folder.".to_string()),
+        Ok(s) if s.practice.is_empty() => (stack(&cfg, home, &s), "There are no practice questions yet. They come from the Models project and go in the improve/tests folder of the data folder.".to_string()),
         Ok(s) => (stack(&cfg, home, &s), String::new()),
         Err(e) => (vec![], e),
     };

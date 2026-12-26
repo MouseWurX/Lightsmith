@@ -202,10 +202,13 @@ pub fn run_row(ui: &mut Ui, run: &Value) {
 }
 
 /// A drop-down pick from `(id, label)` pairs. Returns true when the pick changed.
-pub fn pick(ui: &mut Ui, id: &str, value: &mut String, items: &[(String, String)], empty: &str) -> bool {
+pub fn pick(ui: &mut Ui, id: &str, value: &mut String, items: &[(String, String)], empty: &str) -> bool { pick_wide(ui, id, value, items, empty, 260.0) }
+
+/// The same with a width of its own, for short choices side by side.
+pub fn pick_wide(ui: &mut Ui, id: &str, value: &mut String, items: &[(String, String)], empty: &str, width: f32) -> bool {
     let shown = items.iter().find(|(i, _)| i == value).map(|(_, l)| l.clone()).unwrap_or_else(|| empty.to_string());
     let mut changed = false;
-    egui::ComboBox::from_id_salt(id).selected_text(shown).width(260.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).show_ui(ui, |ui| {
         for (i, l) in items { if ui.selectable_label(value == i, l).clicked() && value != i { *value = i.clone(); changed = true; } }
     });
     changed

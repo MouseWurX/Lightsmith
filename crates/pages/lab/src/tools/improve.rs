@@ -89,11 +89,11 @@ impl Improve {
             } else {
                 let days: Vec<(String, String)> = kit::strs(&self.info, "days").into_iter().enumerate().map(|(i, d)| (i.to_string(), if i == 0 { format!("Today ({d})") } else { d })).collect();
                 ui.horizontal_wrapped(|ui| {
-                    kit::pick(ui, "improve-day", &mut self.day, &days, "Day");
+                    kit::pick_wide(ui, "improve-day", &mut self.day, &days, "Day", 150.0);
                     ui.label("from");
-                    kit::pick(ui, "improve-from", &mut self.from, &hours(), "Hour");
+                    kit::pick_wide(ui, "improve-from", &mut self.from, &hours(), "Hour", 90.0);
                     ui.label("to");
-                    kit::pick(ui, "improve-to", &mut self.to, &hours(), "Hour");
+                    kit::pick_wide(ui, "improve-to", &mut self.to, &hours(), "Hour", 90.0);
                 });
                 if kit::act(ui, Kind::Primary, "Schedule this run", net.busy("schedule")) {
                     self.schedule_run(net);

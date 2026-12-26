@@ -62,7 +62,9 @@ A stage is built by giving it a state of `next` in `improve::stack` and a step i
 
 - Checked: unit tests; a whole run against a stand-in model server (`crates/brain/tests/improve_run.rs`); the page against
   a stand-in brain; the queue on GitHub's Windows machine and on the desktop.
-- Not yet checked in the app, or with a real model. Not measured: how fast the graphics card is freed, and whether 4 at
+- An agent opened the page in the real app on Linux (Dec 26), with made-up findings, lessons and queue folder: schedule,
+  cancel, use a new version, undo one edit, leave out and remove a lesson all work.
+- Not yet checked by a person in the app, or with a real model. Not measured: how fast the graphics card is freed, and whether 4 at
   once is faster than 1 on the desktop.
 - Not built: collecting real failures from chats; looking up a missing fact as a proposed Lightwell entry (every weak
   point gets skill edits first).
