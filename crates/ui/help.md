@@ -86,7 +86,7 @@ See also: #find
 words: conversation message ask new chat list history search chats pinned
 Type a question or describe a task and press Enter. The reply is written as it arrives; Stop ends it early.
 
-- **Chat list**: your chats, pinned first, then the most recent. Search chats filters it by title.
+- **Chats**: the edge beside the main menu. Rest the pointer on it, or click it, and your chats slide out: pinned first, then the most recent. Search chats filters them by title. The list goes back when the pointer leaves, when you pick a chat, or on Esc.
 - **New chat**: starts an empty conversation. The previous one stays in the list.
 - **Incognito**: starts a chat that is never saved. See Incognito chats.
 - **Effort**: how much work the assistant does before it answers.
@@ -99,7 +99,7 @@ See also: #effort, #chat-specialist, #reasoning, #approvals, #walk-through, #mes
 
 ## Incognito chats {#incognito}
 words: incognito private guest chat nothing saved no memory friend visitor secret
-Press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
+Open Chats and press Incognito beside New chat. To hide the button, turn off Incognito chats in Settings, Chat. In an incognito chat:
 
 - Nothing is written to disk. It isn't in the chat list, Topics or search, and it is gone when you open another chat or close Lightsmith.
 - The assistant doesn't read or write memory, and can't save notes or procedures from it.
@@ -314,6 +314,7 @@ The Lab is where models are made, cut, merged and tested. Each Lab tool, such as
 - **Teach with parents**: one model answers a set of jobs, the answers are checked, and stronger models rank the ones that passed. The result is a preference set the Forge can train on. Parents you pay for need the switch in Settings and a limit for the run.
 - **Fit a big model**: for a model made of experts that is too big for your graphics card. It shows where the experts go, tests rerouting off and on, and makes an adapter that helps the experts that stand in. The adapter and reading from the drive are switched on for each model at the bottom of the page.
 - **Rented jobs**: rents one RunPod GPU for one job: smaller files of a big model, experts cut out of one, or a chat with a model your computer can't hold. Press Check first; nothing is rented until you press Rent and run. The GPU is deleted at the end, at your limit and on Stop. If you close the app, the job goes on and Lightsmith picks it up when you open it again. In a chat, Good answer saves a lesson and Bad answer saves a test.
+- **Before and after maps**: for a model made of experts that had some taken out. Pick the original, the cut model and the healed one. You get pictures of which experts are gone and how far the others moved, on one colour scale, in light and dark, ready for a model card. Use the BF16 files: rounding in small packed files looks like change. A made map can be deleted without touching the models.
 - **Experts from several models** (Forge): 2 to 8 models of the same kind and size become one model that picks between them. It needs fine-tuning before use.
 
 Lab work runs on your GPU and can take hours. A tool shows its own progress, and jobs continue when you switch pages.

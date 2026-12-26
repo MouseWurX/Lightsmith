@@ -124,8 +124,11 @@ async fn beside(f: impl FnOnce() -> lightsmith_brain::Reply + Send + 'static) ->
 /// Routes that zip or unzip a whole home, wait for a picked file, check a passcode or ask the small brain.
 const SLOW: &[&str] = &["/api/backup/", "/api/checkins", "/api/users/switch", "/api/everyday/profiles"];
 
+/// Lists that read every model on the disk: slow the first time after the computer starts, and they only read.
+const SLOW_LISTS: &[&str] = &["/api/models", "/api/roles", "/api/hardware"];
+
 fn slow(method: &str, path: &str) -> bool {
-    method == "POST" && SLOW.iter().any(|s| if s.ends_with('/') { path.starts_with(s) } else { path == *s })
+    method == "GET" && SLOW_LISTS.contains(&path) || method == "POST" && SLOW.iter().any(|s| if s.ends_with('/') { path.starts_with(s) } else { path == *s })
 }
 
 /// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).

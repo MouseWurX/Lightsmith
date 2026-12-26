@@ -7,6 +7,7 @@
 //   POST /api/chat/msg-delete  { sessionId, id }        a message goes; yours with Bob's answer (msg-menu.js removeMsg)
 //   POST /api/chat/redo        { sessionId, id?, text?, last? }  Try again and Edit (redo.js rewind)
 //   POST /api/chat/clear       { sessionId, forGood }   Clear chat (fade-chat.js clearChat)
+//   POST /api/chats/delete     { ids }              chats picked in the list go to the Recycle Bin (Lightsmith's own)
 //   POST /api/pins             { sessionId, id, pin }   Pin messages (pins.js)
 //   POST /api/pin              { kind, id, pinned }     keep a chat or picture from tidying (housekeeping.js pin)
 //   POST /api/topics/rename, edit, pin, fade, merge, move, accept   (topics.js through tidy-routes.js)
@@ -424,6 +425,68 @@ pub fn clear(b: &Brain, c: &Call) -> Reply {
     crate::logbook::log(&b.cfg(), "chat", &format!("chat {id}: {} (Clear chat, your click)", if for_good { "deleted for good" } else { "cleared from view" }));
     broadcast(b, json!({ "type": "chat-cleared", "sessionId": id }));
     Reply::ok(json!({ "ok": true, "forGood": for_good }))
+}
+
+/// POST /api/chats/delete { ids }: whole chats, picked in the chat list, go to the Recycle Bin (the Trash on Mac and
+/// Linux) in one go. Lightsmith's own: Bob only clears the open chat. A chat with a job running or waiting stays.
+/// { deleted: [id], failed: [{ id, error }] }.
+pub fn delete_chats(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Chats can only be deleted on the computer they are on.");
+    }
+    let cfg = b.cfg();
+    crate::vault::note(&cfg);
+    if crate::vault::shut(&cfg) {
+        return Reply::err(401, chats::LOCKED);
+    }
+    let body = body(c);
+    let mut ids: Vec<String> = Vec::new();
+    for v in body.get("ids").and_then(Value::as_array).into_iter().flatten() {
+        // Only an id exactly as the list gives it: never another chat's by way of the letters safe_id drops.
+        let Some(id) = v.as_str().filter(|s| !s.is_empty() && safe_id(s) == *s) else { return Reply::err(400, "One of those isn't a chat.") };
+        if !ids.iter().any(|x| x == id) {
+            ids.push(id.to_string());
+        }
+    }
+    if ids.is_empty() {
+        return Reply::err(400, "Which chats? Send their ids, like { \"ids\": [\"main\"] }.");
+    }
+    let mut failed = Vec::new();
+    let mut go = Vec::new();
+    for id in ids {
+        let why = if chats::is_guest_id(&id) {
+            "An incognito chat isn't saved."
+        } else if chat_busy(b, &id, true) {
+            "It is still working. Wait for it to finish, or stop it first."
+        } else {
+            go.push(id);
+            continue;
+        };
+        failed.push(json!({ "id": id, "error": why }));
+    }
+    // All the files in one call: on Windows each call starts PowerShell once.
+    let files: Vec<PathBuf> = go.iter().flat_map(|id| chats::chat_files(b, id)).collect();
+    crate::recycle::recycle(b, &cfg, &files, Some(&[chats::session_dir(b)]));
+    let mut deleted = Vec::new();
+    let mut cleared = read_cleared(b);
+    let mut cleared_changed = false;
+    for id in go {
+        if !chats::chat_files(b, &id).is_empty() {
+            failed.push(json!({ "id": id, "error": "Its files could not be moved to the Recycle Bin." }));
+            continue;
+        }
+        drop_messages(b, &id, None);
+        cleared_changed |= cleared.shift_remove(&id).is_some();
+        deleted.push(id);
+    }
+    if cleared_changed {
+        write_cleared(b, &cleared);
+    }
+    if !deleted.is_empty() {
+        crate::logbook::log(&cfg, "chat", &format!("{} deleted, to the Recycle Bin (your click): {}", if deleted.len() == 1 { "1 chat".into() } else { format!("{} chats", deleted.len()) }, deleted.join(", ")));
+        broadcast(b, json!({ "type": "chats-deleted", "ids": deleted }));
+    }
+    Reply::ok(json!({ "deleted": deleted, "failed": failed }))
 }
 
 /// fade-chat.js fadeOf: (on, minutes, mode is delete).
@@ -912,6 +975,48 @@ mod tests {
         let t: Value = serde_json::from_str(&std::fs::read_to_string(bob.join("topics.json")).unwrap()).unwrap();
         assert_eq!(t, json!({ "topics": [{ "id": "t", "spans": [{ "session": "a", "msgIds": ["u2"] }] }], "cursors": { "a": 2 } }));
         assert_eq!(sweep_all(&b, now), 0, "a second sweep finds nothing");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn deleted_chats_leave_with_all_their_files_and_the_others_stay() {
+        let root = std::env::temp_dir().join(format!("ls-delete-chats-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bob = root.join("inn").join("bob");
+        let sessions = bob.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        std::fs::write(root.join("config.json"), "{}").unwrap();
+        let msgs = json!([{ "role": "user", "content": "secret plan", "id": "u1", "at": 5 }]).to_string();
+        for f in ["a.json", "a.older.json", "a.summary.json", "a.pins.json", "b.json", "ab.json"] {
+            std::fs::write(sessions.join(f), &msgs).unwrap();
+        }
+        std::fs::write(bob.join("sessions-cleared.json"), r#"{"a":5,"ab":6}"#).unwrap();
+        std::fs::write(bob.join("topics.json"), json!({ "topics": [{ "id": "t", "spans": [{ "session": "a", "msgIds": ["u1"] }, { "session": "ab", "msgIds": ["u1"] }] }], "cursors": { "a": 1, "ab": 1 } }).to_string()).unwrap();
+        let mut m = crate::Machine::test();
+        m.time_zone = "UTC".into();
+        let b = Brain::with_machine(crate::Home::new(root.join("config.json"), Some(root.clone()), &Value::Null), m);
+        let post = |v: Value| delete_chats(&b, &Call::post("/api/chats/delete", v));
+
+        assert_eq!(post(json!({})).status, 400);
+        assert_eq!(post(json!({ "ids": ["../a"] })).status, 400, "an id that isn't exactly a chat's deletes nothing");
+        assert_eq!(post(json!({ "ids": ["b", 7] })).status, 400);
+        let mut far = Call::post("/api/chats/delete", json!({ "ids": ["a"] }));
+        far.local = false;
+        assert_eq!(delete_chats(&b, &far).status, 403);
+        assert!(sessions.join("a.json").exists() && sessions.join("b.json").exists());
+
+        let r = post(json!({ "ids": ["a", "b", "a", "guest-x1"] }));
+        assert_eq!(r.status, 200);
+        assert_eq!(chats::chat_ids(&b), vec!["ab".to_string()]);
+        assert_eq!(std::fs::read_dir(&sessions).unwrap().count(), 1, "the older part, the summary and the pins go too");
+        // In a test the files go to the trash folder in the data folder, whole.
+        fn holds(d: &Path, text: &str) -> usize {
+            std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| if e.path().is_dir() { holds(&e.path(), text) } else { usize::from(std::fs::read_to_string(e.path()).is_ok_and(|t| t == text)) }).sum()
+        }
+        assert_eq!(holds(&root, &msgs), 6, "nothing is lost: five in the trash, one still a chat");
+        assert_eq!(read_cleared(&b).keys().collect::<Vec<_>>(), vec!["ab"]);
+        let t: Value = serde_json::from_str(&std::fs::read_to_string(bob.join("topics.json")).unwrap()).unwrap();
+        assert_eq!(t, json!({ "topics": [{ "id": "t", "spans": [{ "session": "ab", "msgIds": ["u1"] }] }], "cursors": { "ab": 1 } }));
         let _ = std::fs::remove_dir_all(&root);
     }
 

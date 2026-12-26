@@ -77,6 +77,9 @@ pub mod library_get;
 pub mod mathml;
 pub mod page_html;
 pub mod page_pieces;
+pub mod equation_reader;
+pub mod equation_reader_run;
+pub mod latex;
 pub mod pdf_layout;
 pub mod lab_bench_import;
 pub mod lab_harbor;
@@ -153,6 +156,9 @@ pub mod lab_spec;
 pub mod lab_wicktrim;
 pub mod lab_table;
 pub mod lab_run;
+pub mod lab_maps;
+pub mod lab_maps_pic;
+pub mod lab_unpack;
 pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_write;
@@ -920,6 +926,9 @@ pub const ROUTES: &[Route] = &[
     // Fit a big model (lab_fit.rs), the same.
     Route { group: "lab-live", method: "GET", path: "/api/lab/fit", handle: lab_fit::get_fit },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/fit/*", handle: lab_fit::post_fit },
+    // Before and after maps (lab_maps.rs), the same.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/maps", handle: lab_maps::get_maps },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/maps/*", handle: lab_maps::post_maps },
     // Rented jobs (lab_rent.rs), the same.
     Route { group: "lab-live", method: "GET", path: "/api/lab/rent", handle: lab_rent::get_rent },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/rent/*", handle: lab_rent::post_rent },
@@ -1186,6 +1195,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/chat/msg-delete", handle: chat_writes::msg_delete },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/redo", handle: chat_writes::redo },
     Route { group: "chat-writes", method: "POST", path: "/api/chat/clear", handle: chat_writes::clear },
+    Route { group: "chat-writes", method: "POST", path: "/api/chats/delete", handle: chat_writes::delete_chats },
     Route { group: "chat-writes", method: "POST", path: "/api/pins", handle: chat_writes::pins },
     Route { group: "chat-writes", method: "POST", path: "/api/pin", handle: chat_writes::topics_post },
     Route { group: "chat-writes", method: "POST", path: "/api/topics/rename", handle: chat_writes::topics_post },

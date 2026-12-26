@@ -18,8 +18,6 @@ serde_json = "1"
 ureq = { version = "3", default-features = false }
 # Open on a job receipt's file and on file:line links: the system's own app, or the editor's address.
 open = "5"
-# The system's own file picker for Attach. Linux uses the desktop portal (no GTK needed).
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
 [dev-dependencies]
 # Pictures of the page with no window (tests/shot.rs), drawn by the same CPU renderer as the app.

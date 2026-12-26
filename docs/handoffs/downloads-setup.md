@@ -30,9 +30,23 @@ Set it up cards with one of those.
 - On the real PC (Dec 23) setup finished with a local model and downloaded nothing. Two Qwen 4 builds stayed
   "partial": they share their second part (one file, a name in each folder) and only one name was linked. Every name
   of a split model's part is linked now, and a look kept by an older version is run again at start (`LOOK`).
+  That did not help when the shared part is on the computer under one name only, which is the case on the real PC
+  (Dec 23). After a look, a catalogue model's missing part is now also searched for by size and SHA-256 and linked
+  under its own name (`link_missing_parts`). Not yet checked in the app.
 - A Lamplight from another home is used only when it is at least the pinned version; an older one is updated by the
   engine keeper at the next start.
 - The note of where the home folder is goes in appData/Lightsmith, no longer in Bob's folder (still read from there).
+
+- Fixes from the first model file added on the real PC (Dec 24):
+  - Copy and paste reach other apps. The window's backend leaves out the clipboard, so `crates/app/Cargo.toml` turns
+    egui-winit's `clipboard` feature on. Before that, text copied elsewhere could not be pasted anywhere in the window.
+  - Make default works for a file you added (`model_writes.rs` `use_model`), and a converter's leftover name such as
+    "hf 256x23B" gives way to the file's name (`models.rs` `says_nothing`).
+  - File pickers belong to the window on Windows (`crates/ui/src/dialog.rs`), so they can't open behind it. That is the
+    likely reason Add a model file did nothing there; not confirmed on that PC.
+  - The model, role and hardware lists are read beside the front door (`core/src/routes.rs` `SLOW_LISTS`), so other
+    requests go on meanwhile.
+  - Copy, paste, Make default and the Roles list were tried in the running app on Linux (debug build, no real model).
 
 ## Different from Bob on purpose
 

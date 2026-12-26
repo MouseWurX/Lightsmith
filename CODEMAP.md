@@ -71,6 +71,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [setting-tools.md](docs/handoffs/setting-tools.md): the Receipt tracker, 3D parts, Advanced workshop, Pictures to 3D and Discord tools in the Rust brain.
 - [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
+- [chat-list-tucked.md](docs/handoffs/chat-list-tucked.md): the chat list, tucked behind the main menu until the pointer rests on its edge.
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [chat-memory-routes.md](docs/handoffs/chat-memory-routes.md): chat and memory write routes in the Rust brain (slice 9).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
@@ -88,6 +89,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
 - [looked-up.md](docs/handoffs/looked-up.md): remembering what the web answered: the Looked up pack, its rules, its page.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
+- [equation-reader.md](docs/handoffs/equation-reader.md): equations a PDF only draws (matrices, sums, systems), read by two small models and kept only when both agree and match the PDF.
 - [pdf-maths.md](docs/handoffs/pdf-maths.md): maths in PDFs (fractions, roots, powers, drawn letters), how it was checked against publishers' own files, what is still marked unreadable.
 - [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
@@ -105,8 +107,10 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
 - [making-tools.md](docs/handoffs/making-tools.md): making pictures, clips, sound effects and songs in the Rust brain.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
+- [old-models-removed.md](docs/handoffs/old-models-removed.md): Bobert 35Bob, Riker 28Bob and Bill 20Bob out of the catalogue and the Forge plans.
 - [newer-chat-features.md](docs/handoffs/newer-chat-features.md): a specialist per chat, plain answers, decisions kept for review, the walk-through card, Save as a lesson, and Bob's December Effort changes.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
+- [untested-planners.md](docs/handoffs/untested-planners.md): the bit planners that skipped tests, removed 25 Dec 2026.
 - [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
 - [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
@@ -123,9 +127,11 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [chat-heads.md](docs/handoffs/chat-heads.md): Claude, OpenAI and Gemini chat heads on your own key, key files, the GitHub token.
 - [lab-rentals.md](docs/handoffs/lab-rentals.md): Jobs on rented GPUs, offer cards in chat, the made tools' scorecard.
 - [lab-newer-tools.md](docs/handoffs/lab-newer-tools.md): Bob's Lab tools since Dec 6: experts from several models, more merge ways, Teach with parents, rented Lab jobs, Fit a big model.
+- [lab-before-after-maps.md](docs/handoffs/lab-before-after-maps.md): Lab, Before and after maps: original, cut and healed model compared expert by expert, as pictures for a model card.
 - [rust-safety.md](docs/handoffs/rust-safety.md): Quarantine, Lock my chats and memory and the secrets limit in the Rust brain.
 - [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
 - [tidy-and-chat-actions.md](docs/handoffs/tidy-and-chat-actions.md): Tidy up with every setting on, Try again and Edit, guest chats and Sum up and carry on in the Rust brain.
+- [delete-chats.md](docs/handoffs/delete-chats.md): deleting one or several chats from the chat list.
 - [tool-leftovers.md](docs/handoffs/tool-leftovers.md): the last tool refusals in the Rust brain: spreadsheets (real .xlsx), printing, Save as, Maestro and ComfyUI, calendar edge cases, "Check done when nothing was found".
 - [routines-n8n.md](docs/handoffs/routines-n8n.md): n8n import, every routine step and start, Ollama steps and Watch web pages in the Rust brain.
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).

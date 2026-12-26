@@ -31,6 +31,56 @@ impl Window {
         let _ = self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); });
     }
 
+    /// A frame with these pointer events, and where each piece of text was drawn.
+    fn pointed(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Default::default(), egui::vec2(1000.0, 760.0))), events, ..Default::default() };
+        let (page, cx) = (&mut self.page, &mut self.cx);
+        let out = self.egui.run_ui(input, |ui| { egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx)); });
+        fn walk(s: &egui::Shape, to: &mut Vec<(String, egui::Rect)>) {
+            match s {
+                egui::Shape::Text(t) => to.push((t.galley.text().to_string(), t.visual_bounding_rect())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, to)),
+                _ => {}
+            }
+        }
+        let mut found = vec![];
+        out.shapes.iter().for_each(|s| walk(&s.shape, &mut found));
+        found
+    }
+
+    /// Where the topmost text that is exactly `text` is drawn, with the pointer left where it is.
+    pub fn find(&mut self, text: &str) -> Option<egui::Rect> { { self.frame(); self.pointed(vec![]).into_iter().rev().find(|(t, _)| t == text).map(|(_, r)| r) } }
+
+    pub fn hover(&mut self, at: egui::Pos2) { for _ in 0..2 { self.pointed(vec![egui::Event::PointerMoved(at)]); } }
+
+    /// A real click on that text.
+    pub fn click(&mut self, text: &str) {
+        let at = self.find(text).unwrap_or_else(|| panic!("{text} is not on the page")).center();
+        self.click_at(at);
+    }
+
+    /// Every piece of text on the page.
+    pub fn words(&mut self) -> String { self.pointed(vec![]).into_iter().map(|t| t.0).collect::<Vec<_>>().join("\n") }
+
+    /// Frames enough for the list's waits and slide (each is a 60th of a second to egui).
+    pub fn rest(&mut self) { for _ in 0..45 { self.pointed(vec![]); } }
+
+    /// The pointer on the edge of the chat list, until it is out.
+    pub fn list_out(&mut self) {
+        self.hover(egui::pos2(500.0, 300.0));
+        self.hover(egui::pos2(10.0, 300.0));
+        self.rest();
+        assert!(self.page.list_open);
+    }
+
+    pub fn press(&mut self, events: Vec<egui::Event>) { self.pointed(events); }
+
+    pub fn click_at(&mut self, at: egui::Pos2) {
+        self.hover(at);
+        for pressed in [true, false] { self.pointed(vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]); }
+        self.frame();
+    }
+
     pub fn until(&mut self, what: &str, ok: impl Fn(&ChatPage) -> bool) {
         let t = Instant::now();
         while !ok(&self.page) {

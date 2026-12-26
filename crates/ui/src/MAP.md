@@ -15,6 +15,7 @@ pages own those.
 | "Forgot it?" on the lock screen, the Passcode reset panel (Settings) | `lock_reset.rs` (`Forgot`, `PasscodeReset`) |
 | People, turning the passcode lock on or off (Settings), Switch user, the lock screen (the main window) | `people.rs` (`People`, `Lock`, `SwitchUser`, `LockScreen`) |
 | Telegram, Discord, Email account, Calendars, Web services, Check a password (dialogs) | `connect_panels.rs` (`Desk`: the shared queue, note and privacy card; `imap_for`, `password_hash`, `times_seen`) |
+| The system's file dialogs, owned by the window | `dialog.rs` `file` |
 | Mesh status (each device's state, GPU sharing now, Check links, Wi-Fi band, link log) and the "This GPU is helping run a model for..." line Activity shows | `mesh_status.rs` (`MeshStatus`, `state`, `details`, `lent_line`) |
 | Back up or restore, Health page, Pair a phone, Pair a computer (Mesh pairing), Serverless cloud GPUs, Rented GPUs, Chat heads, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Devices`, `Serverless`, `Rented`, `Heads`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
 | Looked-up pages (what Remember what it looks up kept, with Delete) | `looked_up.rs` |

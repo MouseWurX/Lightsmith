@@ -2,6 +2,7 @@
 // icons and the components every Lightsmith screen is built from. No emoji: status is a dot and a word, and pictures
 // are line icons.
 pub mod connect_panels;
+pub mod dialog;
 pub mod find;
 pub mod help;
 pub mod icons;

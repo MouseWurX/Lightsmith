@@ -215,7 +215,7 @@ impl EverydayView {
             ui.add_space(SPACE[2]);
             ui.horizontal(|ui| {
                 if ui.add_enabled_ui(!self.st.busy("csv"), |ui| button(ui, Kind::Secondary, Some("download"), "Save as CSV")).inner.clicked() {
-                    if let Some(path) = rfd::FileDialog::new().set_title("Save the spending sheet").set_file_name("spending.csv").add_filter("CSV", &["csv"]).save_file() {
+                    if let Some(path) = lightsmith_ui::dialog::file().set_title("Save the spending sheet").set_file_name("spending.csv").add_filter("CSV", &["csv"]).save_file() {
                         out.extend(self.st.save_csv(path));
                     }
                 }

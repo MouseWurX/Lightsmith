@@ -105,6 +105,14 @@ Tests: tests/filter.rs. Brain side: crates/brain/src/lab_filter.rs (see crates/b
 
 The run itself shows on Overview (kind `council`). Tests: tests/parents.rs. Handoff: docs/handoffs/lab-newer-tools.md.
 
+## Before and after maps (`src/tools/maps.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| The three models or files, keep list, Make, progress, the finished maps with their pictures | src/tools/maps.rs `Maps` | GET /api/lab/maps, POST /api/lab/maps/{make, stop, show, delete} |
+
+Tests: tests/maps.rs. Handoff: docs/handoffs/lab-before-after-maps.md.
+
 ## Fit a big model (`src/tools/fit.rs`)
 
 | What | Where | Brain routes |

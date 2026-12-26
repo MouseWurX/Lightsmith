@@ -434,7 +434,7 @@ fn refs(p: &mut FilesPage, ui: &mut Ui, cx: &mut Ctx, wake: Wake) {
         for (k, label) in REF_KINDS { if pill(ui, label, p.ref_kind == Some(k)).clicked() { p.ref_kind = Some(k); } }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if button(ui, Kind::Primary, Some("image"), "Add pictures").clicked() {
-                if let Some(files) = rfd::FileDialog::new().set_title("Add pictures to References").add_filter("Pictures", &["png", "jpg", "jpeg", "webp"]).pick_files() {
+                if let Some(files) = lightsmith_ui::dialog::file().set_title("Add pictures to References").add_filter("Pictures", &["png", "jpg", "jpeg", "webp"]).pick_files() {
                     p.take_files(files);
                 }
             }

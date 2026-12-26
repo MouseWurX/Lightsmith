@@ -663,8 +663,17 @@ pub fn conductor_picked(cfg: &Value) -> bool {
 pub fn conductor_on(cfg: &Value) -> bool {
     at(cfg, &["engineTuning", "mode"]).as_str().filter(|m| TUNE_MODES.contains(m)).unwrap_or("conductor") == "conductor"
 }
+/// Lamplight plans its own memory and reading steps from this release on (GUPPI in the engine, on by default).
+pub const GUPPI_FROM_BE: u64 = 51;
+/// The launcher's own Conductor is the default from Lamplight 43 until the engine does the job itself: its expert
+/// cache and step settings would only compete with GUPPI's.
 pub fn conductor_default_fits(be: u64) -> bool {
-    be >= 43
+    (43..GUPPI_FROM_BE).contains(&be)
+}
+/// Models whose MTP head isn't used unless asked for: NemoChonk wrote slower with it in every run with experts in RAM
+/// (Lamplight's tests, Dec 23).
+pub fn mtp_slower(info: Option<&gguf::Info>) -> bool {
+    info.is_some_and(|i| i.arch.eq_ignore_ascii_case("nemochonk"))
 }
 pub fn cond_cache_wanted(experts: u64, file_bytes: f64, card_bytes: f64) -> bool {
     experts > 0 && card_bytes > 0.0 && file_bytes > card_bytes * 0.9
@@ -1020,6 +1029,13 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_launchers_conductor_leaves_the_dials_to_guppi() {
+        assert_eq!([42, 43, 50, 51, 55].map(conductor_default_fits), [false, true, true, false, false]);
+        let i = |arch: &str| gguf::Info { arch: arch.into(), ..Default::default() };
+        assert!(mtp_slower(Some(&i("nemochonk"))) && !mtp_slower(Some(&i("qwen4exp"))) && !mtp_slower(None));
+    }
 
     #[test]
     fn qwen_4_stretches_past_a_million_only_when_trained_for_it() {

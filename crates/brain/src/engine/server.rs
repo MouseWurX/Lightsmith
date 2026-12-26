@@ -207,6 +207,9 @@ struct State {
     chat_tokens: u64,
     /// Whether GUPPI may fit the reading step after the last load (step_fit.rs).
     step_fit_can: bool,
+    /// The context size the engine picked itself (Lamplight 51 and newer: GUPPI plans it from the card and RAM and
+    /// overrides -c). None on an engine that loads the size it is asked for.
+    own_ctx: Option<u64>,
     /// The model runs over other devices' cards too, and one of them was taken back while it loaded.
     spread_now: bool,
     card_back: bool,
@@ -569,7 +572,7 @@ impl Engine {
         Report {
             state: if s.starting { "loading" } else if alive && s.loaded_ok { "ready" } else { "stopped" }.into(),
             model: if alive || s.starting { model } else { None },
-            ctx: s.opts.ctx,
+            ctx: s.own_ctx.or(s.opts.ctx),
             cpu: s.opts.cpu,
             port: s.port,
             pid: s.run.as_ref().map(|r| r.child.id()),
@@ -585,7 +588,7 @@ impl Engine {
         let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
         let (Some(name), true) = (s.current.clone(), alive) else { return vec![] };
         let size = args::resolve(&s.cfg, &name).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len()).unwrap_or(0);
-        let ctx = s.opts.ctx.filter(|c| *c > 0).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
+        let ctx = s.own_ctx.or(s.opts.ctx).filter(|c| *c > 0).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
         vec![Loaded { name, size, ctx, uses_card: !s.opts.cpu }]
     }
 
@@ -595,7 +598,13 @@ impl Engine {
         let mut s = self.st.lock().unwrap();
         let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
         let name = s.current.clone().filter(|_| alive)?;
-        Some((name, s.opts.ctx.filter(|c| *c > 0)))
+        Some((name, s.own_ctx.or(s.opts.ctx).filter(|c| *c > 0)))
+    }
+
+    /// Whether the engine picked the context size of the model it holds: asking for another size changes nothing.
+    pub fn sizes_itself(&self) -> bool {
+        let s = self.st.lock().unwrap();
+        s.current.is_some() && s.own_ctx.is_some()
     }
 
     /// Whether this brain is loaded the way asked and its engine answers /health (isLoaded, 219).
@@ -603,7 +612,9 @@ impl Engine {
         let port = {
             let mut s = self.st.lock().unwrap();
             let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
-            let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || s.opts.ctx == o.ctx) && s.opts.cpu == o.cpu && alive;
+            // A load that named no size runs at the default on its command line: asking for that size is the same load.
+            let size = s.opts.ctx.or_else(|| s.args.iter().position(|a| a == "-c").and_then(|i| s.args.get(i + 1)).and_then(|c| c.parse().ok()));
+            let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || size == o.ctx || s.own_ctx.is_some()) && s.opts.cpu == o.cpu && alive;
             // Answer without refusing was switched since this load: the model loads again.
             if !same || (self.tag.is_empty() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;
@@ -991,6 +1002,7 @@ impl Engine {
             s.port = port;
             s.args = built.args.clone();
             s.step_fit_can = built.step_fit_can;
+            s.own_ctx = None;
             s.progress = None;
             s.spread_now = spread.is_some();
             s.card_back = false;
@@ -1006,6 +1018,8 @@ impl Engine {
         let wait = setup_wait(lc);
         let most = spread.as_ref().map(|sp| (spread_wait(size_gb, wait), sp.clone()));
         let got = self.wait_ready(gen, port, wait, &setup, most);
+        // Asked once a load: an engine without GUPPI, or with it off, has no plan to tell.
+        let own = got.is_ok().then(|| guppi_ctx(&super::memory_ladder::post_context(port, &json!({ "guppi": true })))).flatten();
         let mut s = self.st.lock().unwrap();
         if s.gen != gen {
             // Stopped, or another load owns the engine now: its run and its lent cards are left alone.
@@ -1015,6 +1029,9 @@ impl Engine {
         match got {
             Ok(()) => {
                 s.loaded_ok = true;
+                s.own_ctx = own;
+                // The engine's own plan holds the step too.
+                s.step_fit_can &= own.is_none();
                 let secs = t0.elapsed().as_secs_f64();
                 s.load_times.insert(model.to_string(), secs);
                 let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
@@ -1029,7 +1046,9 @@ impl Engine {
                 // from then on). The fit is then told to leave that much more room, remembered for this brain, and
                 // the brain loads once more. Bob's GUPPI calibrate does the same (fitTargetMiB + short + 256).
                 let spilled = spill_mib(&self.tail.lock().unwrap().1);
-                if spread.is_none() && spilled > 0 && super::extras::has(&built.args, "--fit") {
+                // Not on an engine that plans for itself: it sets its own fit target over the one given, so the second
+                // load would be the same as the first.
+                if spread.is_none() && own.is_none() && spilled > 0 && super::extras::has(&built.args, "--fit") {
                     let mut m = self.memory();
                     let known = m.fit_room.get(model).copied();
                     let used_room = built.args.iter().position(|a| a == "--fit-target").and_then(|i| built.args.get(i + 1)).and_then(|v| v.parse::<u64>().ok());
@@ -1056,7 +1075,7 @@ impl Engine {
                 self.watch(gen, data.clone());
                 if spread.is_none() && super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
-                    self.memory_ladder(gen, port, &built.args, mask, data.join("conductor"));
+                    self.memory_ladder(gen, port, &built.args, own, mask, data.join("conductor"));
                 }
                 let mut s = self.st.lock().unwrap();
                 if std::mem::take(&mut s.card_back) {
@@ -1199,10 +1218,12 @@ impl Engine {
     /// The conductor's memory ladder for this run of the engine: once a second free RAM is read; when it runs low the
     /// engine gives memory back rung by rung (POST /context, brain kept), and takes it back once memory is free again.
     /// Every move goes to conductor/memory-ladder.jsonl with what it freed. The engine is never stopped here.
-    fn memory_ladder(&self, gen: u64, port: u16, args: &[String], mask: bool, log_dir: PathBuf) {
+    fn memory_ladder(&self, gen: u64, port: u16, args: &[String], own_ctx: Option<u64>, mask: bool, log_dir: PathBuf) {
         use super::memory_ladder as ml;
         let me = self.clone();
-        let loaded = ml::Loaded::from_args(args, mask);
+        let mut loaded = ml::Loaded::from_args(args, mask);
+        // The size to step down from and go back to is the one the engine holds, not the one on the command line.
+        loaded.ctx = own_ctx.unwrap_or(loaded.ctx);
         std::thread::spawn(move || {
             let total = crate::config::total_ram_now().map(|b| b as f64 / 1048576.0).unwrap_or(0.0);
             if total <= 0.0 {
@@ -1242,6 +1263,12 @@ impl Engine {
                     }
                 };
                 ladder.done(Instant::now(), &a, ok);
+                if let (true, ml::Action::Engine { body, .. }) = (ok, &a) {
+                    let mut s = me.st.lock().unwrap();
+                    if s.gen == gen && s.own_ctx.is_some() {
+                        s.own_ctx = body["n_ctx"].as_u64().or(s.own_ctx);
+                    }
+                }
                 let after = ml::free_mib().unwrap_or(-1.0);
                 let line = ml::log_line(now_ms(), free, &a, ok, &answer, after);
                 let _ = std::fs::create_dir_all(&log_dir);
@@ -1278,6 +1305,11 @@ impl Engine {
             stop_child(r.child, Duration::from_secs(5));
         }
     }
+}
+
+/// The context size in GUPPI's plan (POST /context {"guppi": true}).
+fn guppi_ctx((ok, v): &(bool, Value)) -> Option<u64> {
+    v["plan"]["n_ctx"].as_u64().filter(|c| *ok && *c > 0)
 }
 
 fn recent(c: &mut BTreeMap<String, Vec<Instant>>, model: &str) -> usize {

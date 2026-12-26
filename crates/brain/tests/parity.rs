@@ -508,7 +508,7 @@ fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &
 
 /// Catalogue entries Bob added after the recorded answers (tests/golden/BOB-COMMIT.txt): left out on both sides, so a
 /// recording from a newer Bob compares as well.
-const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "bobert-35bob-q3-k-m", "bobert-35bob-q4-k-m", "riker-28bob-q3-k-m", "riker-28bob-q4-k-m", "bill-20bob-q3-k-m", "bill-20bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
+const NEWER_THAN_RECORDED: &[&str] = &["qwen4-35b-a3b", "bobert-101bob-iq2-xxs", "bobert-101bob-iq2-m", "bobert-101bob-q3-k-m", "riker-89bob-iq2-xxs", "riker-89bob-iq2-m", "riker-89bob-q3-k-m", "riker-89bob-iq4-xs", "riker-89bob-q4-k-m", "bill-77bob-iq2-m", "bill-77bob-q3-k-m", "bill-77bob-iq4-xs", "bill-77bob-q4-k-m", "wicktrim-4b-heal-wick-2"];
 
 /// Ids of the catalogue entries Lightsmith added itself (`"lightsmith": true`); Bob has never heard of them.
 fn lightsmith_model_ids() -> Vec<String> {
@@ -770,6 +770,19 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
     undo.replace_all(&t, |c: &regex::Captures| if known_id(&c[2]) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>"{}"#, &c[1], &c[3]) }).into_owned()
 }
 
+/// The next weekday check-in is up to three days away when the test runs on a Friday or a weekend, which is past the
+/// day that `masked` allows: such a time is <NOW> too, if it is on a weekday and no more than three days after today.
+fn next_weekday(got: &mut Value, w: Window) {
+    let Some(next) = got["body"]["next"].as_str() else { return };
+    let mut n = next.get(..10).unwrap_or("").split('-').map(|x| x.parse::<i64>().unwrap_or(0));
+    let day = days_from_civil(n.next().unwrap_or(0), n.next().unwrap_or(0), n.next().unwrap_or(0));
+    let ahead = day - (w.1 / 86_400_000) as i64;
+    // Day 0 was a Thursday, so 0 here is a Sunday and 6 a Saturday.
+    if (0..=3).contains(&ahead) && !matches!((day + 4) % 7, 0 | 6) {
+        got["body"]["next"] = json!("<NOW>");
+    }
+}
+
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -861,6 +874,9 @@ fn masked_value(v: Value, root: &Path, w: Window) -> Value {
                     o.into_iter()
                         .map(|(k, x)| match x {
                             Value::String(s) if undo_line && k == "id" && !known_id(&s) => (k, json!("<NEWID>")),
+                            // A weekday check-in's next time is the coming Monday from Friday morning on: up to three days
+                            // ahead, past the one day `masked` allows. Only "next" gets the longer reach.
+                            Value::String(s) if k == "next" && masked(&s, root, Window(w.0, w.1 + 2 * 86_400_000), false) == "<NOW>" => (k, json!("<NOW>")),
                             x => (k, walk(x, root, w)),
                         })
                         .collect(),
@@ -1108,6 +1124,9 @@ fn rust_answers_as_node_does() {
             }
             if path_only == "/api/more-tools" {
                 bob_more_tools(&mut got);
+            }
+            if path_only == "/api/checkins" {
+                next_weekday(&mut got, w);
             }
             // A recorded time that happens to fall within a day of this run (a catalogue's publish day that is
             // today) is masked the same way as Rust's, so the test doesn't fail on that one day.

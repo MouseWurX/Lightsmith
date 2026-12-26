@@ -935,13 +935,23 @@ fn install_libreoffice(job: &Job) -> Res<(String, String)> {
 
 /// installOverlay: Brain Engine, a few files on top of llama.cpp's tested build, put together in a side folder that
 /// takes the engine's place in one step.
+/// The engine Lamplight's files go over. Its CUDA file names the CUDA libraries it was built with, so the table can
+/// say which of the base's NVIDIA builds fits ("baseNvidia"); on Linux that is CUDA 12, not the base's newest.
+fn base_of(m: &Machine, e: &Value, base_id: &str) -> Option<Value> {
+    let mut b = engine(m, base_id)?;
+    if let Some(p) = get(e, "baseNvidia").filter(|p| p.is_array()) {
+        b["nvidia"] = p.clone();
+    }
+    Some(b)
+}
+
 fn install_overlay(job: &Job, e: &Value) -> Res<(String, String)> {
     let name = s(e, "name");
     let os = job.m.os();
     if s(e, "tag").is_empty() {
         return Err(format!("{name} isn't pinned to a release in this build of Bob, so I won't download it."));
     }
-    let b0 = engine(job.m, &s(e, "base")).ok_or("No such engine.")?;
+    let b0 = base_of(job.m, e, &s(e, "base")).ok_or("No such engine.")?;
     let mut b = b0.clone();
     b["tag"] = if truthy(get(&b0, "tested")) { b0["tested"].clone() } else { b0["tag"].clone() };
     let bname = s(&b, "name");
@@ -1029,7 +1039,7 @@ pub fn fetch_missing(job: &Job, id: &str) -> Res<(Value, String)> {
         return Err(format!("The {name} download had no engine program in it, so there's nothing to finish. Press Check for updates to get it again."));
     }
     let base_id = if s(&e, "base").is_empty() { s(&e, "id") } else { s(&e, "base") };
-    let b0 = engine(job.m, &base_id).ok_or("No such engine.")?;
+    let b0 = base_of(job.m, &e, &base_id).ok_or("No such engine.")?;
     let or_tag = |b0: &Value| if truthy(get(b0, "tested")) { b0["tested"].clone() } else { b0["tag"].clone() };
     let first = if !s(&e, "base").is_empty() { or_tag(&b0) } else { js::at(&held, &["mark", "version"]).cloned().unwrap_or(Value::Null) };
     let mut b = b0.clone();
@@ -1213,6 +1223,22 @@ mod tests {
         assert!(missing_parts(&d, &json!({ "exe": "sd-cli" }), "linux").is_empty());
         assert_eq!(parts_text(&["llama".into(), "runtime".into()]), "the llama.cpp library files (ggml) and the CUDA runtime files");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// llama.cpp b12359 has two Ubuntu CUDA builds; Lamplight's Linux files load only with the CUDA 12 one's libraries.
+    #[test]
+    fn lamplight_goes_over_the_cuda_build_its_files_need() {
+        let assets: Vec<Value> = ["llama-b12359-bin-ubuntu-cuda-13.5-x64.tar.gz", "cudart-llama-b12359-bin-ubuntu-cuda-12.8-x64.tar.gz", "llama-b12359-bin-ubuntu-cuda-12.8-x64.tar.gz", "llama-b12359-bin-ubuntu-x64.tar.gz"].iter().map(|n| json!({ "name": n })).collect();
+        let m = Machine::test();
+        let lamplight = engine(&m, "brainengine").unwrap();
+        let base = base_of(&m, &lamplight, "llamacpp").unwrap();
+        let pick = |e: &Value, nvidia: bool| releases::pick_asset(&assets, e, nvidia).unwrap()["name"].clone();
+        assert_eq!(pick(&base, true), "llama-b12359-bin-ubuntu-cuda-12.8-x64.tar.gz");
+        assert_eq!(pick(&base, false), "llama-b12359-bin-ubuntu-x64.tar.gz");
+        // llama.cpp on its own still takes the newest.
+        assert_eq!(pick(&engine(&m, "llamacpp").unwrap(), true), "llama-b12359-bin-ubuntu-cuda-13.5-x64.tar.gz");
+        let rt = runtime_for(&m, &base, "llama-b12359-bin-ubuntu-cuda-12.8-x64.tar.gz").unwrap();
+        assert!(rt.is_match("cudart-llama-b12359-bin-ubuntu-cuda-12.8-x64.tar.gz"));
     }
 
     #[test]

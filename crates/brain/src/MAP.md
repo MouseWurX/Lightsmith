@@ -59,6 +59,9 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_learn.rs` | The Learn tab's experiments, Guard rails practice's sandbox turn, and Learn > Lessons' Try it, done and reset (POST /api/lab/lessons/*). Handoff: [docs/handoffs/lab-routes-rust.md](../../../docs/handoffs/lab-routes-rust.md) |
 | `lab_plus.rs` | My Lab's extras (items 101 to 112, POST /api/lab/plus/*): the three switches, the blind taste test, Check the judge first, Save a chat question, Run again, Before and after Teach it, the Safety check, Share and load a recipe, Clean a lesson set (MinHash repeats). Handoff: [docs/handoffs/lab-routes-rust.md](../../../docs/handoffs/lab-routes-rust.md) |
 | `lab_watch.rs` | The Playground's fNRI (POST /api/lab/watch/*): scans of which experts, heads or neuron groups light for each skill on Brain Engine, again with experts off or dials set, blocks kept for training, the weight map and change map (GGUF block readers). Handoff: [docs/handoffs/lab-routes-rust.md](../../../docs/handoffs/lab-routes-rust.md) |
+| `lab_unpack.rs` | Reads weights packed at 1 to 4 bits (IQ1 to IQ3, MXFP4, Q1_0, Q2_0) for lab_watch.rs `unpack_row`, after llama.cpp's ggml-quants.c (MIT); its grids are `crates/brain/data/lab/ggml-grids.bin` |
+| `lab_maps.rs` | Before and after maps (GET /api/lab/maps, POST /api/lab/maps/{make,stop,show,delete}): the original, cut and healed model compared expert by expert from the files alone, kept in `<lab>/maps/<id>/`. `Weights` reads a GGUF in one part or several (lab_watch.rs uses it too). Handoff: [docs/handoffs/lab-before-after-maps.md](../../../docs/handoffs/lab-before-after-maps.md) |
+| `lab_maps_pic.rs` | Their pictures: PNG, light and dark, every panel on one colour scale |
 | `lab_best.rs` | The Playground's Best answers (POST /api/lab/best/*): a bigger brain judges a smaller one's tries (or a checker marks short exact answers), the best answers and better-or-worse pairs are taught here with the Trainer pack (lab_teach.rs) or saved as a Forge plan, held-back questions asked before and after. Handoff: [docs/handoffs/lab-routes-rust.md](../../../docs/handoffs/lab-routes-rust.md) |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
 | `lab_senses.rs` | Give it eyes / Give it ears: finding and attaching a reader |
@@ -220,10 +223,12 @@ Handoff: [docs/handoffs/no-data-out.md](../../../docs/handoffs/no-data-out.md).
 |---|---|
 | `data/engine-releases.json` (made by `tools/engine-releases.mjs`) | Where each engine is fetched from. Lamplight (`brainengine`): repo `MouseWurX/Lamplight`, tag and checksums in `brainEnginePin` (Lightsmith's own pin since Dec 7 2026, kept by the generator). |
 | `releases.rs` | `brain_engine_pin`, `engine_for`, `find_release`: the release and file for this computer. |
-| `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359). |
+| `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359); `base_of` picks the CUDA build they need. |
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 | `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
+| `engine/args.rs` `gemma4_fault`, `GEMMA4_KEY` | Gemma 4 on a CUDA Lamplight 55 gets `LLAMA_KQ_MASK_POS=0`; 56 has the fix. |
+| `engine/extras.rs` `GUPPI_FROM_BE`, `mtp_slower`; `engine/server.rs` `sizes_itself`, `guppi_ctx` | From Lamplight 51 the engine plans its own memory: the launcher's Conductor is no longer the default, the real context size is read back after a load, and another size is no reason to load again. NemoChonk's MTP stays off unless asked for. |
 | `engine/apu_fit.rs`; `engine/args.rs` `apu_place`, `apu_need`, `hand_placed`; `engine/server.rs` `apu_step_down` | Built-in graphics (`sharedGraphics`, the Legion Go), Bob's apu-fit.js: the brain wholly on the graphics, split, or on the processor by the memory free now; after running out of memory, half the graphics, then the processor, then half the chat memory, kept in `engine-care.json` `apuFit`. The Conductor reads at most step 2048 there, with no fill. Handoff docs/handoffs/turn-setup-refusals.md |
 
 ## Models and engine leftovers (slice 12)
@@ -244,7 +249,7 @@ Tests: unit tests in each file, `../tests/engine_leftovers.rs`, `../tests/downlo
 
 | Where | What |
 |---|---|
-| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), what was found (`read_links`, `summary`), the first look after the first start (`first_look`), and an installed Lamplight in another home copied into this one (`adopt_engine`) |
+| `model_find.rs` | Models already on the drives: POST /api/models/find-on-drives (`post`, `look`), the search (`drive_roots`, `ask_everything` on Windows with Everything's es.exe, `walk_drives` otherwise), hard or symbolic links into the models folder's found/ (`link_files`), a catalogue model's missing part found under another name by its checksum (`link_missing_parts`), what was found (`read_links`, `summary`), the first look after the first start (`first_look`), and an installed Lamplight in another home copied into this one (`adopt_engine`) |
 | `models.rs` `start`, `rescan`, `freshen` | Start-up work of group "model-writes": waiting downloads carry on, the model folders are scanned, the first look at the drives, the daily model list check (`catalog.rs` `due`); GET /api/models scans again in the background when the scan is over ten minutes old |
 | `shop.rs` `describe`, `download` | Every refusal is a sentence (409), also for an entry with `notYet` |
 
@@ -318,6 +323,8 @@ The window side: `../../core/src/relay.rs` (Node's reminders while the Rust agen
 | `voice_run.rs` | POST /api/transcribe, /api/talk/hear, /api/speak, /api/talk/say, /api/voice/sample: whisper-cli, Piper, the kept Kokoro or Chatterbox worker (`Workers`, which also holds the ears) |
 | `voice_talk.rs` | POST /api/talk (switches, xAI key, privacy card) and /api/voice/samples/clear; the web ways: Ollama's hearing, an address in config.json, Bob's own ears, Talk with Bob through xAI with Bob's own way taking over |
 | `engine/ears.rs` | Bob's own ears: a small Lamplight on the processor, started on the first recording, stopped when quiet or in Gaming mode |
+| `equation_reader.rs`, `latex.rs` | Reads the equations `pdf_layout.rs` marks: cuts each from a picture of the page (hayro), and keeps a reading only when two models agree and it holds the signs and numbers the PDF stores there (`settle`). `latex.rs` takes the models' LaTeX apart to compare and writes it one way. Handoff: [equation-reader.md](../../../docs/handoffs/equation-reader.md) |
+| `equation_reader_run.rs` | The same inside the app: on while a pack is built (`during`), GLM-OCR then PaddleOCR-VL through `engine/reader.rs`, on the card when free, answers kept in `<library>/equations-read.jsonl` |
 | `engine/reader.rs` | The picture text reader: a small Lamplight on the processor with GLM-OCR or PaddleOCR-VL, started on the first picture, stopped after 10 minutes unused or in Gaming mode (agent/picture_text.rs) |
 | `secret_box.rs` `save_key` | A key saved in Settings (keys.json), sealed with the locked box |
 

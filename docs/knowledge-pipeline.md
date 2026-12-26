@@ -7,7 +7,9 @@ For builders. How to run a digest is in [lightwell-digest.md](lightwell-digest.m
 
 - **Web pages and books** (HTML, EPUB, CNXML, Kiwix) give their equations as LaTeX (`page_html.rs`, `mathml.rs`).
 - **PDFs** are read by Lightsmith's own Rust reader (`pdf_layout.rs`), so nothing has to be installed. Powers, indexes and
-  tables come back; a drawn fraction, sum or matrix is marked `[equation not readable in this PDF]`. Bob reads
+  tables come back; a matrix or a sum with limits is marked `[equation not readable in this PDF]`. When GLM-OCR and
+  PaddleOCR-VL 1.6 are both downloaded, they read the marked ones from a picture of the page, and a reading is kept only
+  when both agree and it matches what the PDF stores there (`equation_reader.rs`). Bob reads
   PDFs with Docling and pins docling, pypdfium2 and rapidocr. Lightsmith uses none of them, so it has nothing to pin.
   Bob's OCR pass for damaged pages has no Lightsmith reader yet.
 - **Passages** are cut by `page_pieces::pieces`, never inside an equation, table, proof or code block. Each one gets a **quality** score, from 1 (clean) down to 0. The score

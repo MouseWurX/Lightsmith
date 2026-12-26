@@ -328,6 +328,20 @@ fn word_in(text: &str, w: &str) -> bool {
 /// GUPPI's spare room on the card for Vulkan builds (MiB), until Lamplight 52 sets it itself.
 pub const VULKAN_MARGIN_KEY: &str = "LLAMA_GUPPI_MARGIN_MIB";
 pub const VULKAN_MARGIN_MIB: &str = "2048";
+/// Lamplight 55 can write broken text with Gemma 4 on CUDA while GUPPI is on (Lamplight's report, Dec 24); 0 here
+/// avoided it on their three prompts up to 6K tokens, tool jobs untested. This, `gemma4_fault` and the line in
+/// data/rentjob/chat-pod.sh can go once nobody runs 55.
+pub const GEMMA4_KEY: &str = "LLAMA_KQ_MASK_POS";
+/// Whether this start is the one that fault touches: Gemma 4 on a CUDA build of Lamplight 55. Release 56 has
+/// the fix, so it switches off there by itself.
+pub fn gemma4_fault(info: Option<&gguf::Info>, be: u64, exe: &Path) -> bool {
+    be == 55 && info.is_some_and(|i| i.arch.to_lowercase().starts_with("gemma4")) && cuda_build(exe)
+}
+/// Whether the engine beside `exe` has CUDA's library.
+fn cuda_build(exe: &Path) -> bool {
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    std::fs::read_dir(dir).is_ok_and(|r| r.filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().to_lowercase().contains("ggml-cuda")))
+}
 /// Whether the engine beside `exe` is a Vulkan build (Vulkan's library there and no CUDA one).
 pub fn vulkan_build(exe: &Path) -> bool {
     let dir = exe.parent().unwrap_or(Path::new("."));
@@ -668,8 +682,11 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     // Lamplight 51 (Dec 17): on Vulkan the card's free-memory report runs low, so GUPPI keeps 2 GiB back when it fits
     // the brain to the card. Lamplight 52 (its PR 132) does this itself; until then the launcher sets the key. A value
     // already set wins.
-    if vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
+    if be < 52 && vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
         env.insert(VULKAN_MARGIN_KEY.into(), VULKAN_MARGIN_MIB.into());
+    }
+    if !cpu && gemma4_fault(info.as_ref(), be, exe) && !env.contains_key(GEMMA4_KEY) {
+        env.insert(GEMMA4_KEY.into(), "0".into());
     }
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
@@ -866,7 +883,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     }
     {
         // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
-        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
+        let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) || x::mtp_slower(info.as_ref()) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
@@ -1011,6 +1028,17 @@ mod tests {
         assert!(vulkan_build(&exe));
         std::fs::write(d.join("ggml-cuda.dll"), b"").unwrap();
         assert!(!vulkan_build(&exe));
+        // Gemma 4's fault: only on CUDA, only on Lamplight 55.
+        let info = |arch: &str| {
+            let f = d.join(format!("{arch}.gguf"));
+            gguf::write_fixture(&f, &[("general.architecture".to_string(), serde_json::json!(arch))], &[], 4096).unwrap();
+            gguf::info(&f)
+        };
+        let (gemma, qwen) = (info("gemma4"), info("qwen4exp"));
+        assert!(gemma4_fault(gemma.as_ref(), 55, &exe));
+        assert!(!gemma4_fault(gemma.as_ref(), 54, &exe) && !gemma4_fault(gemma.as_ref(), 56, &exe) && !gemma4_fault(qwen.as_ref(), 55, &exe) && !gemma4_fault(None, 55, &exe));
+        std::fs::remove_file(d.join("ggml-cuda.dll")).unwrap();
+        assert!(!gemma4_fault(gemma.as_ref(), 55, &exe));
         let _ = std::fs::remove_dir_all(&d);
     }
 

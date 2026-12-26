@@ -25,6 +25,7 @@ its own switch said.
 | Guess dial (`engineTuning.guessDial`) | crates/brain/src/engine/extras.rs | Stays off: waiting on a speed result (flat on the 27B so far). |
 | Answer without refusing (per model, `<data>/refusal/state.json`) | crates/brain/src/refusal.rs | Stays off until you switch it on for a model, as Bob's does (owner, 22 Dec 2026: parity). The first time asks, then takes the graphics card for the set-up. |
 | Switch to Gaming when a game starts (`gameSwitch`) | crates/brain/src/agent/game_switch.rs | On. |
+| Two-model equation reading (no switch) | crates/brain/src/equation_reader_run.rs | On whenever both reader models (GLM-OCR and PaddleOCR-VL 1.6) are downloaded; without them a PDF reads as before. |
 | Skills (`skills`) | crates/brain/src/skills.rs | Stays off: waiting on a quality result (the Lab quiz). |
 | Look up knowledge (`knowledgeLookup`) | crates/brain/src/knowledge.rs | On (8 Dec 2026): 100 of 100 with lookup against 6 of 100 without. Since 24 Dec every message is looked up by the app itself. Nothing happens without a pack. |
 | Cloud brains (`cloudBrains`) | crates/brain/src/cloud_brains.rs | Stays off: sends chats to a company's servers and costs money. |

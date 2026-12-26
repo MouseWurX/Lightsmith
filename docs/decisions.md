@@ -117,6 +117,12 @@ which one it replaces. Format: date, decision, why.
   and disagreements keep symbols and case where they carry meaning (MW and mW, C and C++). Packs record which reader
   built them, so ones made before this show as due a rebuild. Our own PDF reader replaces `pdf-extract`, which crashed on
   damaged files. How many good facts the stricter check leaves out is unproven in our lab, as we have yet to test.
+- **2026-12-23. A model may read an equation, but never decide alone.** The owner asked for the two-model check to be
+  built. On 20 hard pages GLM-OCR and PaddleOCR-VL each wrote about 15 of 332 items that read fine and were wrong, so
+  neither is trusted by itself: an equation is kept only when both say the same thing, places included, and its signs
+  and whole numbers are the ones the PDF stores there. With nothing stored behind it, or only part of it marked, it
+  stays marked. The two models are the ones the app already offers for text in pictures; nothing is downloaded unasked.
+  hayro (pure Rust, MIT or Apache-2.0) draws the page.
 - **2026-12-23. Lightsmith keeps its own home pointer and port, apart from Bob's.** The owner still uses Bob until
   Lightsmith is ready, so both must run on one computer without touching each other. The first install on a test PC
   wrote Bob's pointer (appData/Bob/home.json) and listened on Bob's port 7777. Lightsmith now reads and writes only
@@ -134,3 +140,7 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-24. The app looks every message up; the model doesn't have to choose to.** The owner: "why do you have to
   prompt him to look up knowledge?" Facts that fit ride in the note beside the message, on by default under Look up
   knowledge. Whether answers get better is unproven in our lab, as we have yet to test.
+- **2026-12-24. The chat list tucks behind the main menu and comes out on mouseover.** The owner disliked the chat
+  list always being out beside the main menu, and asked for it to hide behind the menu, "revealing it on mouseover",
+  with some of it left exposed to point at. It slides over the conversation, which keeps its width. A short rest
+  opens it, so crossing the edge doesn't; a search, a selection or a delete under way keeps it out.

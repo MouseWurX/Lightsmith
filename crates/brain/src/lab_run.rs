@@ -81,6 +81,8 @@ struct Inner {
     console: std::sync::OnceLock<Arc<crate::lab_console::Console>>,
     /// The rented jobs being watched (lab_rent_run.rs).
     rents: crate::lab_rent_run::Rents,
+    /// The before and after map being made (lab_maps.rs).
+    maps: crate::lab_maps::Maps,
 }
 
 /// The Lab's memory: the run list and the job. Cheap to clone; every clone is the same Lab.
@@ -105,6 +107,11 @@ impl Lab {
 
     fn loaded<'a>(st: &'a mut St, cfg: &Value) -> &'a mut Vec<Value> {
         st.runs.get_or_insert_with(|| crate::lab_view::lab_runs_file(cfg))
+    }
+
+    /// The before and after map being made.
+    pub fn maps(&self) -> &crate::lab_maps::Maps {
+        &self.inner.maps
     }
 
     /// The rented jobs being watched.
