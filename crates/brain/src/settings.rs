@@ -1100,7 +1100,7 @@ fn gather_brains(cfg: &Value) -> Vec<(Pick, &'static str)> {
             continue;
         }
         let name = o["name"].as_str().filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| id.clone());
-        list.push(Pick { id, name, size: js::round(meta.len() as f64 / 1e9 * 10.0) / 10.0, here: true, own: true, in_job: false, ollama: String::new(), jobs: vec![] });
+        list.push(Pick { id, name, size: js::round(crate::engine::parts::disk_bytes(std::path::Path::new(gguf)) as f64 / 1e9 * 10.0) / 10.0, here: true, own: true, in_job: false, ollama: String::new(), jobs: vec![] });
     }
     for e in shown_catalog(cfg) {
         let text_brain = js::str_in(get(&e, "category"), &["chat", "coding"]).is_some()

@@ -12,7 +12,7 @@
 // catalogue.
 
 use super::extras::{self as x, has, has_any, sv, Caps, Env, Speeds};
-use super::gguf;
+use super::{gguf, parts};
 use super::js::{at, int, is_true, js_num, js_str, num, pos_int, strings, truthy};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -368,14 +368,12 @@ pub fn kv_caps(exe: &Path, help: Option<&str>, platform: &str) -> Caps {
     Caps { q3, tiers: q3 && word_in(text, "LLAMA_KV_TIERS") && lse, q2: q3 && help_has_kv(text, "q2_kv") && vq2, sink: word_in(text, "LLAMA_KV_SINK") && lse }
 }
 
+/// What a model file holds in memory: every part of a split one, without its lookup table.
 fn file_size(p: &Path) -> f64 {
-    std::fs::metadata(p).map(|m| m.len() as f64).unwrap_or(0.0)
+    parts::held_bytes(p).unwrap_or(0) as f64
 }
 fn bigger_than_memory(cfg: &Value, f: &Facts, gguf_file: &Path) -> bool {
-    let size = match std::fs::metadata(gguf_file) {
-        Ok(m) => m.len() as f64,
-        Err(_) => return false,
-    };
+    let Some(size) = parts::held_bytes(gguf_file).map(|n| n as f64) else { return false };
     let ram = f.total_ram - 6e9;
     let card = x::card_gb(cfg) * 1e9 * 0.8;
     ram > 0.0 && size > ram + card
@@ -462,6 +460,47 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     Ok(b)
 }
 
+/// Where a split model goes when the engine can't plan it: wholly on the card when it fits, else a mixture of experts
+/// keeps its experts in RAM (read from the drive as needed when there are more of them than RAM) with a small cache of
+/// them on the card, and any other model puts as many layers on the card as fit. The flags for the experts are the
+/// ones Lamplight and Models ran DeepSeek V4.1 Flash IQ1_M with on Lamplight 55, with the 1.5 GB of spare room they
+/// advise after that run ran out of card memory on a long prompt.
+#[allow(clippy::too_many_arguments)]
+fn place_split(cfg: &Value, args: &mut Vec<String>, env: &mut Env, gguf_file: &Path, info: Option<&gguf::Info>, ctx: u64, cpu: bool, step_by_hand: bool, exe: &Path) {
+    args.extend(sv(&["--fit", "off"]));
+    if !has(args, "--no-repack") && !has(args, "--repack") {
+        args.push("--no-repack".into());
+    }
+    if cpu || has(args, "-ngl") {
+        return;
+    }
+    let card = x::card_gb(cfg) * 1024f64.powi(3);
+    let shape = info.and_then(|i| i.shape.as_ref());
+    let kv = crate::place::kv_bytes(shape.map(|s| s.per_token), ctx as f64, args, "", 4096.0).unwrap_or(0.0);
+    let (size, room) = (file_size(gguf_file), card * 0.95 - kv - crate::place::WORK_BYTES);
+    if size <= room {
+        args.extend(sv(&["-ngl", "999"]));
+    } else if info.is_some_and(|i| i.experts > 0) {
+        args.extend(sv(&["-ngl", "999", "--cpu-moe"]));
+        if card > 0.0 && cuda_build(exe) && !has(args, "--moe-cache-mib") {
+            args.extend(sv(&["--moe-cache-mib", "1024", "--moe-cache-cpu-share", "1"]));
+            for (k, v) in [("LLAMA_MOE_CACHE_LEARN", "8"), ("LLAMA_MOE_CACHE_FILL", "1"), ("LLAMA_MOE_CACHE_FILL_SPARE_MIB", "1536")] {
+                env.entry(k.into()).or_insert_with(|| v.into());
+            }
+        }
+        // Each reading step goes through all the experts once, so a large step matters most when they are on the drive.
+        if !step_by_hand {
+            for fl in ["-b", "-ub"] {
+                while remove_pair(args, fl) {}
+            }
+            args.extend(sv(&["-b", "2048", "-ub", "2048"]));
+        }
+    } else {
+        let layers = shape.map_or(0, |s| s.layers) as f64;
+        args.extend(["-ngl".into(), ((layers * (room.max(0.0) / size)).floor() as u64).to_string()]);
+    }
+}
+
 /// llamacpp.js handPlaced: a placement set by hand (layers, experts, the Brains page, flags in the config file) is
 /// never changed.
 pub fn hand_placed(cfg: &Value, model: &str) -> bool {
@@ -495,7 +534,7 @@ fn hand_load_mode(cfg: &Value, model: &str) -> bool {
 pub fn apu_need(cfg: &Value, model: &str, ctx: u64, f: &Facts, mem: &Memory) -> Option<super::apu_fit::Need> {
     let lc = lc(cfg);
     let files = resolve(cfg, model).ok()?;
-    let size = std::fs::metadata(&files.gguf).ok()?.len() as f64;
+    let size = parts::held_bytes(&files.gguf)? as f64;
     let no_eyes = strings(&lc["noEyes"]).unwrap_or_default();
     let extra = match &files.mmproj {
         Some(mm) if lc["vision"] != Value::Bool(false) && !no_eyes.iter().any(|m| m == model) && !mem.eye_shut(model) => file_size(mm),
@@ -596,8 +635,28 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         }
     }
 
+    let table_by_hand = has_any(&hand, &["--ple", "--shard"]);
+    let table = if table_by_hand { parts::Table::NotNeeded } else { parts::table(&gguf_file) };
+    // One missing part may be the one that held the table given apart: the engine says so if it isn't.
+    let apart = table_by_hand || matches!(table, parts::Table::File(_));
+    if let Some((_, why)) = parts::missing(&gguf_file).filter(|(gone, _)| *gone > 1 || !apart) {
+        return Err(format!("{model} is not complete: {why}. All its parts have to be in one folder."));
+    }
+    if table == parts::Table::Missing {
+        let of = info.as_ref().map(|i| i.basename.clone()).filter(|b| !b.is_empty()).unwrap_or_else(|| model.to_string());
+        return Err(format!("{model} also needs its lookup table (the \"Engram\" file for {of}), which comes as a separate file. Put that file in the model's folder: {}", gguf_file.parent().unwrap_or(Path::new("")).display()));
+    }
+    if matches!(table, parts::Table::File(_)) && f.help.as_deref().is_some_and(|h| !h.contains("--ple")) {
+        return Err(format!("{model} needs a newer engine: this one can't read the model's separate lookup table. Update Lamplight in Models, Programs."));
+    }
+
     let mut args: Vec<String> = strings(&lc["preArgs"]).unwrap_or_default();
     args.extend(["-m".into(), gs.clone(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string(), "-c".into(), js_str(&c)]);
+    if let parts::Table::File(t) = &table {
+        // The engine reads the value as a comma-separated list.
+        let t = t.to_string_lossy();
+        args.extend(["--ple".into(), if t.contains(',') { format!("\"{t}\"") } else { t.into_owned() }]);
+    }
     // layerArgs
     if cpu && card == Some("whole") {
         args.extend(sv(&["-ngl", "999"]));
@@ -661,7 +720,14 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         _ => build >= 12000 || (build == 0 && f.help.as_deref().is_some_and(|h| h.contains("--fit "))),
     };
     let pinned = has_any(&args, &["--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor", "--fit"]);
-    if !pinned && !cpu && fit_on {
+    // Up to Lamplight 56 the engine's own plan reads part 1 only, which here holds next to nothing: it is switched off
+    // and the model is placed by its real size.
+    let placed = !pinned && (x::GUPPI_FROM_BE..=x::GUPPI_PART1_TO_BE).contains(&be) && mem.lent.is_none() && !is_true(&cfg["sharedGraphics"]) && parts::weights_past_first(&gguf_file);
+    if placed {
+        env.entry("LLAMA_GUPPI".into()).or_insert_with(|| "0".into());
+        let by_hand = hand_batch || has_any(&hand, &["-b", "-ub", "--batch-size", "--ubatch-size"]);
+        place_split(cfg, &mut args, &mut env, &gguf_file, info.as_ref(), c_u, cpu, by_hand, exe);
+    } else if !pinned && !cpu && fit_on {
         args.extend(sv(&["--fit", "on"]));
     } else if !has(&args, "-ngl") {
         args.extend(sv(&["-ngl", "999"]));
@@ -1016,6 +1082,44 @@ pub fn pick_exe(configured: &str, agent_dir: &Path, brain_engine: Option<bool>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_split_model_with_a_separate_table_gets_both_and_is_placed_by_its_real_size() {
+        use crate::engine::parts::tests::{deepseek, engram, temp};
+        let d = temp("args");
+        let gguf = deepseek(&d);
+        std::fs::write(d.join("llama-server"), "").unwrap();
+        std::fs::write(d.join("libggml-cuda.so"), "").unwrap();
+        let engine = |be: u64| std::fs::write(d.join("bob-brainengine.json"), format!(r#"{{"version":"lamplight-{be}b12359"}}"#)).unwrap();
+        engine(56);
+        let gb = 1024f64.powi(3);
+        let facts = |ram: f64, help: &str| Facts { free_ram: ram * gb * 0.8, container_free: f64::INFINITY, total_ram: ram * gb, cpus: 8, cpu_model: String::new(), arm: false, platform: "win32".into(), caps: Caps::default(), help: Some(help.into()), version: None, container_limit: None, on_battery: false, template_dir: PathBuf::new() };
+        let exe = d.join("llama-server");
+        let cfg = |card: f64| serde_json::json!({ "gpuVramGB": card, "dataDir": d.to_string_lossy(), "llamacpp": { "models": { "ds": gguf.to_string_lossy() } } });
+        let build = |card: f64, ram: f64, help: &str| build_args(&cfg(card), "ds", Some(32768), false, None, 8091, &exe, &facts(ram, help), &Memory::default());
+        const HELP: &str = "--ple FNAME --fit [on|off] --load-mode";
+        let val = |b: &Built, k: &str| b.args.iter().rposition(|a| a == k).map(|i| b.args[i + 1].clone()).unwrap_or_default();
+
+        assert!(build(16.0, 32.0, HELP).unwrap_err().contains("file for DS-1214"));
+        let table = engram(&d, "DS-1214-Engram-IQ4_NL.gguf", "DS-1214 Engram tables", 110_000_000_000);
+        assert!(build(16.0, 32.0, "--fit").unwrap_err().contains("newer engine"));
+        let b = build(16.0, 32.0, HELP).unwrap();
+        assert_eq!((val(&b, "-m"), val(&b, "--ple")), (gguf.to_string_lossy().into_owned(), table.to_string_lossy().into_owned()));
+        assert_eq!((val(&b, "--fit").as_str(), val(&b, "-ngl").as_str(), val(&b, "-ub").as_str(), val(&b, "--moe-cache-mib").as_str()), ("off", "999", "2048", "1024"), "{:?}", b.args);
+        assert!(has(&b.args, "--cpu-moe") && b.args.iter().filter(|a| *a == "--no-repack").count() == 1);
+        assert_eq!((b.tune_env["LLAMA_GUPPI"].as_str(), b.tune_env["LLAMA_MOE_CACHE_FILL_SPARE_MIB"].as_str()), ("0", "1536"));
+        // The table is never read into memory, however much there is, and a card with room for the rest takes it all.
+        let b = build(192.0, 512.0, HELP).unwrap();
+        assert!(!has(&b.args, "--load-mode") && !has(&b.args, "--cpu-moe") && val(&b, "-ngl") == "999", "{:?}", b.args);
+        // The next Lamplight reads every part and plans for itself.
+        engine(57);
+        let b = build(16.0, 32.0, HELP).unwrap();
+        assert!(val(&b, "--fit") == "on" && !b.tune_env.contains_key("LLAMA_GUPPI") && has(&b.args, "--ple"), "{:?}", b.args);
+        std::fs::remove_file(d.join("DS-1214-IQ1_M-00001-of-00003.gguf")).unwrap();
+        std::fs::remove_file(d.join("DS-1214-IQ1_M-00002-of-00003.gguf")).unwrap();
+        assert!(build(16.0, 32.0, HELP).unwrap_err().contains("parts 1, 2 of 3 are missing"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_vulkan_build_is_told_apart_from_a_cuda_one() {

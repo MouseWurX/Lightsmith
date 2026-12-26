@@ -284,8 +284,8 @@ impl Link for EngineLink {
         self.engines.main.loaded().first().is_some_and(|l| !l.uses_card)
     }
     fn beside_bytes(&self, model: &str, ctx: Option<u64>) -> u64 {
-        match crate::engine::args::resolve(&self.cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()) {
-            Some(m) => (m.len() as f64 * 1.1).round() as u64 + ctx.unwrap_or(32768).min(131072) * 60 * 1024,
+        match crate::engine::args::resolve(&self.cfg, model).ok().and_then(|f| crate::engine::parts::held_bytes(&f.gguf)) {
+            Some(n) => (n as f64 * 1.1).round() as u64 + ctx.unwrap_or(32768).min(131072) * 60 * 1024,
             None => 6 << 30,
         }
     }

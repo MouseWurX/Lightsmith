@@ -17,6 +17,7 @@ use crate::config::Machine;
 use crate::js::{self, get};
 use crate::models::models_dir;
 use crate::outside::Outside;
+use crate::engine::parts::is_part;
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -27,7 +28,8 @@ use std::time::{Duration, Instant};
 
 /// Raised when a look finds or links more than before, so a kept look from an older version is run again by itself.
 /// 2: shared parts of split models, engines. 3: a catalogue model's missing part under another name.
-const LOOK: u64 = 3;
+/// 4: small first parts of split models.
+const LOOK: u64 = 4;
 const MIN_BYTES: u64 = 20_000_000;
 const MAX_FILES: usize = 5000;
 const MAX_DEPTH: u32 = 14;
@@ -132,7 +134,7 @@ pub fn walk_drives(roots: &[PathBuf], mine: &Path, budget: Duration, stop: &dyn 
                 if !skip && depth < MAX_DEPTH {
                     todo.push((p, depth + 1));
                 }
-            } else if name == ENGINE_NOTE || is_model(&name) && std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() >= MIN_BYTES) {
+            } else if name == ENGINE_NOTE || is_model(&name) && big_enough(&p) {
                 files.push(p);
             }
         }
@@ -180,10 +182,10 @@ pub struct Links {
 
 pub const LINKS: Links = Links { hard: |a, b| std::fs::hard_link(a, b), soft: soft_link };
 
-/// Whether a file is one part of a split model ("...-00002-of-00002.gguf").
-fn is_part(name: &str) -> bool {
-    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(?i)-\d{5}-of-\d{5}\.gguf$").unwrap()).is_match(name)
+/// Whether a file is large enough to be a model. A split model's first part may hold no weights, so a part counts at
+/// any size.
+fn big_enough(p: &Path) -> bool {
+    std::fs::metadata(p).is_ok_and(|m| m.is_file() && (m.len() >= MIN_BYTES || m.len() > 0 && p.file_name().is_some_and(|n| is_part(&n.to_string_lossy()))))
 }
 
 /// Links the files into `into`, one line each: { from, link, how } with how "hard", "symlink", "already", "place" (read
@@ -229,7 +231,7 @@ pub fn find_and_link(cfg: &Value, listed: Option<Vec<PathBuf>>, roots: &[PathBuf
     let started = js::iso_time(js::now_ms());
     let (into, mine) = (found_dir(cfg), models_dir(cfg));
     let (files, via, cut) = match listed.filter(|l| !l.is_empty()) {
-        Some(l) => (l.into_iter().filter(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() >= MIN_BYTES)).collect(), "everything", false),
+        Some(l) => (l.into_iter().filter(|p| big_enough(p)).collect(), "everything", false),
         None => {
             let (files, cut) = walk_drives(roots, &mine, budget, stop);
             (files, "walk", cut)
@@ -544,6 +546,16 @@ mod tests {
         big(&into.join("far.gguf"), 22);
         assert_eq!(link_files(&[far], &into, &mine, &LINKS)[0]["how"], "name-taken");
         assert_eq!(std::fs::metadata(into.join("far.gguf")).unwrap().len(), 22_000_000);
+    }
+
+    #[test]
+    fn a_small_first_part_is_found_with_the_rest() {
+        let t = tmp("find-first");
+        big(&t.0.join("M-00002-of-00002.gguf"), 21);
+        std::fs::write(t.0.join("M-00001-of-00002.gguf"), "small").unwrap();
+        std::fs::write(t.0.join("small.gguf"), "small").unwrap();
+        let (files, _) = walk_drives(&[t.0.clone()], &t.0.join("mine"), Duration::from_secs(9), &|| false);
+        assert_eq!(files.len(), 2, "{files:?}");
     }
 
     /// Two builds of a model share their second part (one file, a name in each folder): each gets its own link.

@@ -235,7 +235,7 @@ pub fn table_guesses(args: &[String]) -> i64 {
 /// model-family.js hasLookupTable: a brain whose big lookup table (Qwen 4's and Flash-Next's n-gram table) the
 /// engine reads from the drive as words need it, which works only while the file is memory-mapped.
 pub fn has_lookup_table(info: Option<&gguf::Info>) -> bool {
-    info.is_some_and(|i| i.arch.to_lowercase() == "qwen4exp")
+    info.is_some_and(|i| i.arch.to_lowercase() == "qwen4exp" || i.wants_table)
 }
 pub fn everyday_turbo_args(cfg: &Value, build: u64, args: &[String], cpu: bool, guesser: &[String], max: Option<i64>) -> Vec<String> {
     if cfg["turboEveryday"] == Value::Bool(false) || cpu || guesser.is_empty() || !new_spec_flags(build) {
@@ -663,6 +663,9 @@ pub fn conductor_picked(cfg: &Value) -> bool {
 pub fn conductor_on(cfg: &Value) -> bool {
     at(cfg, &["engineTuning", "mode"]).as_str().filter(|m| TUNE_MODES.contains(m)).unwrap_or("conductor") == "conductor"
 }
+/// The last release whose own memory plan reads part 1 of a split model only (Lamplight's PR 254 reads them all): a
+/// model with its weights in the later parts is placed by the launcher up to here.
+pub const GUPPI_PART1_TO_BE: u64 = 56;
 /// Lamplight plans its own memory and reading steps from this release on (GUPPI in the engine, on by default).
 pub const GUPPI_FROM_BE: u64 = 51;
 /// The launcher's own Conductor is the default from Lamplight 43 until the engine does the job itself: its expert

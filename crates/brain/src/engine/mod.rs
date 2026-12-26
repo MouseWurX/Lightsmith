@@ -15,6 +15,7 @@ pub mod gguf;
 pub mod hot;
 pub mod js;
 pub mod memory_ladder;
+pub mod parts;
 pub mod server;
 pub mod step_fit;
 
