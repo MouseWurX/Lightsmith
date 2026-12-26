@@ -209,8 +209,8 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
                 continue;
             }
             if let Ok(md) = std::fs::metadata(&p) {
-                // A split model's first part may hold no weights (DeepSeek V4.1's is 6 MB): parts count at any size.
-                if md.is_file() && (md.len() >= MIN_BYTES || md.len() > 0 && parts::is_part(&name)) {
+                // A split model's first part may hold no weights (DeepSeek V4.1's is 6 MB): such a part counts with the others.
+                if md.is_file() && (md.len() >= MIN_BYTES || parts::large(&p, MIN_BYTES)) {
                     let ps = js::ps(&p);
                     files.push(json!({ "path": ps, "name": name, "size": md.len(), "kind": guess_kind(&ps), "owner": owner_of(&ps) }));
                 }
@@ -718,15 +718,7 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
     if !md.is_file() {
         return Err("That isn't a file.".into());
     }
-    // Any part of a split model stands for the whole: the engine opens part 1.
-    let p = js::ps(&parts::first(Path::new(&p)));
-    if let Some((_, why)) = parts::missing(Path::new(&p)) {
-        return Err(format!("This model is split into parts, and {why}. Put all its parts in one folder."));
-    }
     let i = gguf::info(Path::new(&p)).ok_or("That file isn't a GGUF brain Bob can read (it may be damaged, or not a model).")?;
-    if i.table_only {
-        return Err("This file is a lookup table that belongs to another model. Add that model instead; its table is found by itself when both are in one folder.".into());
-    }
     let table = parts::table(Path::new(&p));
     let params = params_of(&i.name, &p);
     let card = read_card(&p);
@@ -752,6 +744,23 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
         }
     }
     Ok(out)
+}
+
+/// inspect_own for a file to run: any part of a split model stands for the whole (the engine opens part 1), and all of
+/// it has to be there.
+pub(crate) fn inspect_model(file: &str) -> Result<Value, String> {
+    let file = js::trim(file);
+    let one = parts::first(Path::new(file));
+    if Path::new(file).is_file() {
+        if let Some((_, why)) = parts::missing(&one) {
+            return Err(format!("This model is split into parts, and {why}. Put all its parts in one folder."));
+        }
+        if gguf::info(&one).is_some_and(|i| i.table_only) {
+            return Err("This file is a lookup table that belongs to another model. Add that model instead; its table is found by itself when both are in one folder.".into());
+        }
+        return inspect_own(&js::ps(&one));
+    }
+    inspect_own(file)
 }
 
 /// Whether a file's own name is only a converter's leftovers ("hf 256x23B"): a folder word and sizes, so the file
@@ -1104,7 +1113,8 @@ fn whole_models(files: Vec<Value>, known: &[String]) -> Vec<Value> {
         if table.is_match(&name) && gguf::info(Path::new(&path)).is_some_and(|i| i.table_only) {
             continue;
         }
-        if let Some((whole, of)) = parts::whole_name(&name) {
+        // Without part 1 it can't be opened: its parts are shown as the files they are.
+        if let Some((whole, of)) = parts::whole_name(&name).filter(|_| parts::first(Path::new(&path)).is_file()) {
             let one = js::ps(&parts::first(Path::new(&path)));
             if known.contains(&one.to_lowercase()) {
                 continue;
@@ -1606,7 +1616,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let one = js::ps(&deepseek(&d));
         // Without its table it can be added, and says what it still needs.
-        assert!(st(&inspect_own(&one).unwrap(), "needs").contains("file for DS-1214"));
+        assert!(st(&inspect_model(&one).unwrap(), "needs").contains("file for DS-1214"));
         let table = js::ps(&engram(&d, "DS-1214-Engram-IQ4_NL.gguf", "DS-1214 Engram tables", 110_000_000_000));
         let files = scan(&json!({ "bobModelsDir": js::ps(&d.parent().unwrap().parent().unwrap()) }));
         assert_eq!(files.len(), 4, "the 4 KB first part is in the scan: {files:?}");
@@ -1615,14 +1625,14 @@ mod tests {
         assert_eq!((st(&shown[0], "name"), st(&shown[0], "path"), st(&shown[0], "kind"), shown[0]["size"].as_u64()), ("DS-1214-IQ1_M (3 parts)", one.as_str(), "chat", Some(121_000_004_096)));
         assert!(whole_models(files, &[one.to_lowercase()]).is_empty(), "nothing is left over once it is on the list");
         // Any part stands for the whole.
-        let seen = inspect_own(&one.replace("-00001-", "-00002-")).unwrap();
+        let seen = inspect_model(&one.replace("-00001-", "-00002-")).unwrap();
         assert_eq!((st(&seen, "file"), st(&seen, "name"), seen["sizeGB"].as_f64()), (one.as_str(), "DS-1214 GSQ-RCO IQ1_M", Some(231.0)));
         assert!(seen.get("needs").is_none());
-        assert!(inspect_own(&table).unwrap_err().contains("belongs to another model"));
+        assert!(inspect_model(&table).unwrap_err().contains("belongs to another model"));
         let e = own_entry(&json!({ "id": "own-ds", "name": "DS", "gguf": one }));
         assert_eq!((e["sizeGB"].as_f64(), e["heldGB"].as_f64(), e["vramGB"].as_f64()), (Some(231.0), Some(121.0), Some(140.0)));
         std::fs::remove_file(d.join("DS-1214-IQ1_M-00003-of-00003.gguf")).unwrap();
-        assert!(inspect_own(&one).unwrap_err().contains("part 3 of 3 is missing"));
+        assert!(inspect_model(&one).unwrap_err().contains("part 3 of 3 is missing"));
         let _ = std::fs::remove_dir_all(temp("one-model"));
     }
 

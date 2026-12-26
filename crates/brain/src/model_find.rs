@@ -17,7 +17,7 @@ use crate::config::Machine;
 use crate::js::{self, get};
 use crate::models::models_dir;
 use crate::outside::Outside;
-use crate::engine::parts::is_part;
+use crate::engine::parts::{self, is_part};
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -182,10 +182,9 @@ pub struct Links {
 
 pub const LINKS: Links = Links { hard: |a, b| std::fs::hard_link(a, b), soft: soft_link };
 
-/// Whether a file is large enough to be a model. A split model's first part may hold no weights, so a part counts at
-/// any size.
+/// Whether a file is large enough to be a model, or a small part of one that is.
 fn big_enough(p: &Path) -> bool {
-    std::fs::metadata(p).is_ok_and(|m| m.is_file() && (m.len() >= MIN_BYTES || m.len() > 0 && p.file_name().is_some_and(|n| is_part(&n.to_string_lossy()))))
+    std::fs::metadata(p).is_ok_and(|m| m.is_file() && (m.len() >= MIN_BYTES || parts::large(p, MIN_BYTES)))
 }
 
 /// Links the files into `into`, one line each: { from, link, how } with how "hard", "symlink", "already", "place" (read
@@ -554,6 +553,7 @@ mod tests {
         big(&t.0.join("M-00002-of-00002.gguf"), 21);
         std::fs::write(t.0.join("M-00001-of-00002.gguf"), "small").unwrap();
         std::fs::write(t.0.join("small.gguf"), "small").unwrap();
+        std::fs::write(t.0.join("S-00001-of-00002.gguf"), "small").unwrap();
         let (files, _) = walk_drives(&[t.0.clone()], &t.0.join("mine"), Duration::from_secs(9), &|| false);
         assert_eq!(files.len(), 2, "{files:?}");
     }

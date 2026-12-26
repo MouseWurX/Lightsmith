@@ -7,11 +7,11 @@ and a 111 GB "Engram" table in a separate file.
 
 - [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md), Engine install and pin: `engine/parts.rs`, `engine/args.rs` `place_split`,
   `engine/extras.rs` `GUPPI_PART1_TO_BE`.
-- `crates/brain/src/models.rs` `whole_models`, `inspect_own`, `own_entry`; `model_find.rs` `big_enough`.
+- `crates/brain/src/models.rs` `whole_models`, `inspect_model`, `own_entry`; `model_find.rs` `big_enough`.
 
 ## Where it stands
 
-- **Found.** Parts of a split model count at any size, so the small first part is no longer skipped by the model scan
+- **Found.** A small part counts when its set has a large file, so the small first part is no longer skipped by the model scan
   or the drive search. Models lists the parts as one file ("... (5 parts)") and doesn't offer the table as a model.
   Adding any part adds the whole model; a missing part is named.
 - **The table.** A model whose header has `<arch>.ple.` keys and no `per_layer_token_embd.weight` in its parts needs

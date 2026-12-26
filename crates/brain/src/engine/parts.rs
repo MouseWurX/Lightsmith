@@ -44,6 +44,10 @@ pub fn first(f: &Path) -> PathBuf {
 fn size(p: &Path) -> u64 {
     std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
 }
+/// Whether a part of a split model belongs to a set with a large file in it: its first part may hold no weights.
+pub fn large(p: &Path, min: u64) -> bool {
+    is_part(&name_of(p)) && size(p) > 0 && all(p).iter().any(|x| size(x) >= min)
+}
 fn is_table(p: &Path) -> bool {
     gguf::info(p).is_some_and(|i| i.table_only)
 }
