@@ -182,6 +182,9 @@ fn main() {
     }
 }
 
+/// The longest closing may take. The window waits 10 seconds before it ends this program by force (crates/app host.rs).
+const CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
+
 /// `window`: the line to Lightsmith's window, when it started this program (--window): told "ready" once listening, and
 /// the brain's engines stop when the window goes.
 async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::Result<()> {
@@ -243,9 +246,12 @@ async fn serve(opts: Options, window: Option<Arc<starter::Bridge>>) -> std::io::
         let c = ctx.clone();
         w.at_end(move || {
             if let Some(b) = &c.brain {
-                b.stop_rentals();
-                b.stop_engines();
-                b.stop();
+                // Work that can't be interrupted must not keep the program (and its port) alive.
+                std::thread::spawn(|| {
+                    std::thread::sleep(CLOSE_LIMIT);
+                    std::process::exit(0);
+                });
+                b.close();
             }
         });
         w.tell(serde_json::json!({ "do": "ready", "port": port }));

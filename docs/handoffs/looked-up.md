@@ -56,7 +56,10 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 
 Guest chats, chats holding e-mail, jobs for another device, addresses on the home network or with a sign-in in them, addresses with a key in
 them, shared documents, and anything while Lock my chats is on or another person is
-signed in. The user's question is never written down. Benchmark and held-out runs do not see the pack.
+signed in. Phone numbers, e-mail addresses and street addresses, a business's own too (`contact`; the owner, 26 Dec 2026):
+a sentence with one is left out, and a page that has the answer only there isn't saved (dev-18 of Models' cases is now a miss for it). What was saved before stays.
+On 4,000 random Wikipedia articles it caught 51 of 48,333 sentences, nearly all real street addresses, so the address of a
+landmark isn't kept either. Addresses written in ways it doesn't know can get through. The user's question is never written down. Benchmark and held-out runs do not see the pack.
 
 ## Where it stands
 
@@ -147,4 +150,4 @@ signed in. The user's question is never written down. Benchmark and held-out run
 ## Next step
 
 For a follow-up, from Models: when there is no note and the answer says it doesn't know a name, ask the model to look it up before it
-finishes; and don't send "You now have every tool you can use on this PC" after an answer that rightly says two entries disagree. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages.
+finishes; and don't send "You now have every tool you can use on this PC" after an answer that rightly says two entries disagree. The owner tries it: ask something that needs the web, ask it again in a new chat, then open Looked-up pages. PR 194 is merged (26 Dec 2026); not yet checked in the app.
