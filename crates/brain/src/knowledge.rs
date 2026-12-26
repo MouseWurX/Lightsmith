@@ -489,10 +489,9 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
     out.trim_end().to_string()
 }
 
-/// What the knowledge library has on a message, as a note for the model, how many entries, and which looked-up parts
-/// (looked_up.rs) are among them: found by the app before the model answers. None when nothing fits, or when the library
-/// isn't ready within `wait` (it goes on getting ready).
-pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::Duration) -> Option<(String, usize, Vec<String>)> {
+/// What the knowledge library has on a message, found by the app before the model answers. None when nothing fits, or
+/// when the library isn't ready within `wait` (it goes on getting ready).
+pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::Duration) -> Option<Given> {
     if !lib.is_dir() {
         return None;
     }
@@ -530,16 +529,69 @@ pub fn given(lib: &Path, cfg: &Value, text: &str, today: &str, wait: std::time::
     if hits.is_empty() && kept.ids.is_empty() {
         return None;
     }
-    let none = Shelf::default();
-    // With nothing but old pages, "use what answers it" would say the opposite of their own heading.
-    let mut note = if hits.is_empty() && kept.old { GIVEN_START } else { GIVEN_NOTE }.to_string();
-    if !hits.is_empty() {
-        note = format!("{note}\n{}", tool_answer(&none, &none, &hits, ""));
+    Some(Given { hits, kept, lib: lib.to_path_buf(), cfg: cfg.clone(), today: today.to_string() })
+}
+
+/// What `given` found, for the note beside the message.
+pub struct Given {
+    hits: Vec<crate::library::Hit>,
+    kept: crate::looked_up::Kept,
+    lib: std::path::PathBuf,
+    cfg: Value,
+    today: String,
+}
+
+/// How a looked-up part's key starts among the entries a note shows.
+pub const LOOKED_UP: &str = "looked-up/";
+
+impl Given {
+    pub fn count(&self) -> usize {
+        self.hits.len() + self.kept.ids.len()
     }
-    if !kept.text.is_empty() {
-        note = format!("{note}\n{}", kept.text);
+    /// The looked-up parts in it (looked_up.rs), by their ids.
+    pub fn looked_up(&self) -> Vec<String> {
+        self.kept.ids.clone()
     }
-    Some((note, hits.len() + kept.ids.len(), kept.ids))
+    /// The note with every entry in it.
+    pub fn full(&self) -> String {
+        self.note(&Default::default()).0
+    }
+    /// The note, and the entries it shows as [key, name]. Those in `shown` are still in an earlier note of the chat, so
+    /// they are only named.
+    pub fn note(&self, shown: &std::collections::HashSet<String>) -> (String, Vec<Value>) {
+        // An entry that has changed since is another entry.
+        let key = |at: &str, h: &crate::library::Hit| {
+            use std::hash::{Hash, Hasher};
+            let mut sum = std::collections::hash_map::DefaultHasher::new();
+            (&h.fact.text, &h.fact.status, &h.fact.date).hash(&mut sum);
+            format!("{at}/{}/{:x}", h.fact.id, sum.finish())
+        };
+        let (seen, new): (Vec<_>, Vec<_>) = self.hits.iter().map(|h| (key(&h.pack, h), h)).partition(|(k, _)| shown.contains(k));
+        let looked = |h: &crate::library::Hit| key(LOOKED_UP.trim_end_matches('/'), h);
+        let kept = self.kept.without(&self.lib, &self.cfg, &self.today, &|h| shown.contains(&looked(h)));
+        let mut above: Vec<String> = Vec::new();
+        for h in seen.iter().map(|(_, h)| *h).chain(self.kept.parts().filter(|h| shown.contains(&looked(h)))) {
+            let name = crate::js::slice(&h.fact.title, 80);
+            if !name.is_empty() && !above.contains(&name) {
+                above.push(name);
+            }
+        }
+        // With nothing but old pages, "use what answers it" would say the opposite of their own heading.
+        let mut note = if self.hits.is_empty() && self.kept.old { GIVEN_START } else { GIVEN_NOTE }.to_string();
+        if !above.is_empty() {
+            note = format!("{note}\nAlready shown above: {}.", above.join(", "));
+        }
+        if !new.is_empty() {
+            let none = Shelf::default();
+            let hits: Vec<_> = new.iter().map(|(_, h)| (*h).clone()).collect();
+            note = format!("{note}\n{}", tool_answer(&none, &none, &hits, ""));
+        }
+        if !kept.is_empty() {
+            note = format!("{note}\n{kept}");
+        }
+        let shows = new.iter().map(|(k, h)| (k.clone(), *h)).chain(self.kept.parts().map(|h| (looked(h), h)).filter(|(k, _)| !shown.contains(k)));
+        (note, shows.map(|(k, h)| json!([k, h.fact.title])).collect())
+    }
 }
 
 /// How the note `given` makes starts, by which examples/lookup_trial.rs finds it.
@@ -674,7 +726,7 @@ mod tests {
         let words = plain["function"]["description"].as_str().unwrap();
         assert!(words.contains("TACCO for Star Citizen") && !words.contains("earlier chats"), "{words}");
         let e0 = env(json!({ "knowledgeLookup": false }));
-        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new() };
+        let c0 = run_tools::Ctx { env: &e0, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new(), trail: None };
         assert!(run_tools::run(&c0, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap().contains("696 SCU"));
         assert!(tools::lookup_tool(&env(json!({}))).unwrap()["function"]["description"].as_str().unwrap().contains("earlier chats"), "the switch is on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
@@ -682,7 +734,7 @@ mod tests {
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));
         let e = env(on);
-        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new() };
+        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new(), trail: None };
         let a = run_tools::run(&c, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap();
         assert!(a.contains("696 SCU") && a.contains("patch 4.3"), "{a}");
         assert_eq!(run_tools::summary("lookup", &json!({ "query": "C2 cargo" })).unwrap(), "look up: C2 cargo");

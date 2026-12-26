@@ -482,11 +482,12 @@ mod fold_tests {
         let sys = json!({ "role": "system", "content": "A" });
         let say = |role: &str, t: &str| json!({ "role": role, "content": t });
         let mut first = vec![sys.clone(), note("9:26"), say("user", "one")];
-        let mut second = vec![sys.clone(), say("user", "one"), say("assistant", "ok"), note("9:33"), say("user", "two")];
+        let mut second = vec![sys.clone(), note("9:26"), say("user", "one"), say("assistant", "ok"), note("9:33"), say("user", "two")];
         super::request::note_in_message(&mut first);
         super::request::note_in_message(&mut second);
         assert_eq!(first, vec![sys.clone(), say("user", "[Note from the system]\nCurrent date and time for Sam: 9:26.\n[End of note. The user's message follows.]\n\none")]);
-        assert_eq!(second[..3], [sys.clone(), say("user", "one"), say("assistant", "ok")]);
+        assert_eq!(second[..2], first[..], "an earlier message keeps its note");
+        assert_eq!(second[2], say("assistant", "ok"));
         assert_eq!(second.len(), 4);
         // A picture's message, and the system prompt or another note before a message, which stays.
         let mut pic = vec![sys.clone(), note("9:26"), json!({ "role": "user", "content": [{ "type": "image_url" }] })];

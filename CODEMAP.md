@@ -95,6 +95,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
+- [lightwell-browse.md](docs/handoffs/lightwell-browse.md): the model going through Lightwell by its tree and links.
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
 - [hf-names.md](docs/handoffs/hf-names.md): a standard quant type in every GGUF name uploaded to Hugging Face (handoffs issue 95, Bob PR 511): `kc_hf_name_ok`, the kit check and the Forge's publish_dir.
 - [voice-routes.md](docs/handoffs/voice-routes.md): voice routes in the Rust brain (slice 14): Talk with Bob's settings and xAI key, samples clear, Bob's own ears, Ollama and address hearing, Talk through xAI.

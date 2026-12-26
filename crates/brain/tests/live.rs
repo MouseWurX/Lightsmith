@@ -54,29 +54,34 @@ use std::time::{Duration, Instant};
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
-/// The turn note goes inside the newest message on the way to the engine (request.rs `note_in_message`), where Node sends
-/// it as its own system message before that one. This puts it back, so the rest is compared as it was recorded.
+/// Each of the user's messages goes to the engine with its turn note inside (request.rs `note_in_message`), where Node
+/// sends only the newest one's, as its own system message before it. This puts it back that way, so the rest is
+/// compared as it was recorded.
 fn note_apart(body: &str) -> String {
     let Ok(mut b) = serde_json::from_str::<Value>(body) else { return body.to_string() };
     let Some(list) = b["messages"].as_array_mut() else { return body.to_string() };
-    let Some(at) = list.iter().rposition(|m| m["role"] == "user") else { return body.to_string() };
+    let Some(newest) = list.iter().rposition(|m| m["role"] == "user") else { return body.to_string() };
     let split = |t: &str| {
         let (note, text) = t.strip_prefix("[Note from the system]\n")?.split_once("\n[End of note. The user's message follows.]")?;
         Some((note.to_string(), text.strip_prefix("\n\n").unwrap_or(text).to_string()))
     };
-    let note = match &mut list[at]["content"] {
-        Value::String(t) => split(t).map(|(note, text)| {
-            *t = text;
-            note
-        }),
-        Value::Array(parts) => parts.first().and_then(|p| p["text"].as_str()).and_then(split).map(|(note, _)| {
-            parts.remove(0);
-            note
-        }),
-        _ => None,
-    };
-    let Some(note) = note else { return body.to_string() };
-    list.insert(at, json!({ "role": "system", "content": note }));
+    let mut last = None;
+    for m in list.iter_mut().filter(|m| m["role"] == "user") {
+        last = match &mut m["content"] {
+            Value::String(t) => split(t).map(|(note, text)| {
+                *t = text;
+                note
+            }),
+            Value::Array(parts) => parts.first().and_then(|p| p["text"].as_str()).and_then(split).map(|(note, _)| {
+                parts.remove(0);
+                note
+            }),
+            _ => None,
+        };
+    }
+    if let Some(note) = last {
+        list.insert(newest, json!({ "role": "system", "content": note }));
+    }
     b.to_string()
 }
 
@@ -730,6 +735,9 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
     for m in s.as_array_mut().into_iter().flatten() {
         if let Some(o) = m.as_object_mut() {
             o.remove("speed");
+            // Lightsmith's own: the turn note a message was sent with stays with it.
+            o.remove("turnNote");
+            o.remove("noteShows");
         }
         // Edit his own messages: when a message was changed is the computer's clock too.
         for k in ["at", "edited"] {
@@ -2035,7 +2043,7 @@ fn a_question_gets_the_librarys_facts_without_a_lookup() {
     std::fs::write(pack.join("facts.jsonl"), facts.join("\n")).unwrap();
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
-    let m = mock(vec![json!({ "content": "It boils at 131.4 C." }), json!({ "content": "Glad it did." })], clock.clone(), 0);
+    let m = mock(vec![json!({ "content": "It boils at 131.4 C." }), json!({ "content": "Glad it did." }), json!({ "content": "131.4 C." }), json!({ "content": "Still 131.4 C." })], clock.clone(), 0);
     let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
@@ -2065,27 +2073,50 @@ fn a_question_gets_the_librarys_facts_without_a_lookup() {
     // The first look builds the pack's index, which a busy computer may not finish in the 3 seconds a message waits
     // for it. It is built here, so the questions below test what is found and not how fast this computer is.
     let ready = lightsmith_brain::knowledge::given(&lightsmith_brain::library::dir(&home), &cfg, "What is the boiling point of tervane?", "2026-11-20", Duration::from_secs(60));
-    assert_eq!(ready.map(|(_, n, _)| n), Some(1));
+    assert_eq!(ready.map(|g| g.count()), Some(1));
     assert_eq!(ask("What is the boiling point of tervane?"), ["Found 1 entry in the knowledge library"]);
     assert_eq!(ask("Thanks, that worked!"), Vec::<String>::new());
     let log = m.log.lock().unwrap().clone();
     assert_eq!(log.len(), 2, "one request a message, no lookup call");
-    // The engine keeps the first question's start: the turn note is inside the newest message, so nothing before the last
-    // user message moves from one question to the next.
+    // The second request is the first one with the answer and the new message after it, so the engine reads only those.
     let sent: Vec<Value> = log.iter().map(|b| serde_json::from_str(b).unwrap()).collect();
     assert_eq!(sent[0]["tools"], sent[1]["tools"]);
-    assert_eq!(sent[0]["messages"][0], sent[1]["messages"][0]);
-    for b in &sent {
-        assert_eq!(b["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "system").count(), 1, "{b}");
-        assert!(b["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().starts_with("[Note from the system]\nCurrent date and time for "));
+    let (first, second) = (sent[0]["messages"].as_array().unwrap(), sent[1]["messages"].as_array().unwrap());
+    assert_eq!(first[..], second[..first.len()]);
+    assert_eq!(second.len(), first.len() + 2);
+    for m in second.iter().filter(|m| m["role"] == "user") {
+        assert!(m["content"].as_str().unwrap().starts_with("[Note from the system]\nCurrent date and time for "), "{m}");
     }
+    assert!(first[1]["content"].as_str().unwrap().contains("131.4 C") && !second.last().unwrap()["content"].as_str().unwrap().contains("131.4 C"));
     let (first, second): (Value, Value) = (serde_json::from_str(&log[0]).unwrap(), serde_json::from_str(&log[1]).unwrap());
     let messages = |v: &Value| v["messages"].as_array().unwrap().iter().map(|m| m["content"].to_string()).collect::<Vec<_>>();
     let (a, b) = (messages(&first), messages(&second));
     let fact = "Tervane: boiling point = 131.4 C";
     assert!(a[1..].iter().any(|m| m.contains(fact) && m.contains("knowledge library")), "{a:?}");
-    assert!(!a.join(" ").contains("Quillmoor") && !b.join(" ").contains(fact), "only what is about the message, for that message");
+    assert!(!a.join(" ").contains("Quillmoor") && !b.last().unwrap().contains(fact), "only what is about the message, for that message");
     assert_eq!(a[0], b[0], "the system prompt stays the same");
+    // Asked again, the fact is named and not repeated: the first message's note still shows it.
+    let sent = |k: usize| messages(&serde_json::from_str(&m.log.lock().unwrap()[k]).unwrap());
+    ask("What is the boiling point of tervane?");
+    let c = sent(2);
+    assert_eq!(b[..], c[..b.len()]);
+    let last = c.last().unwrap();
+    assert!(last.contains("Already shown above: Tervane") && !last.contains(fact), "{last}");
+    assert_eq!(c.join(" ").matches(fact).count(), 1);
+    assert_eq!(c.join(" ").matches("Knowledge map (").count(), 1, "the map is shown once");
+    // Old notes that fill a quarter of the memory go together, and what they showed is shown again.
+    while desk.busy() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let file = home.data_dir.join("sessions/main.json");
+    let mut saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let old = saved[2]["turnNote"].as_str().unwrap().to_string();
+    saved[2]["turnNote"] = json!(format!("{old} {}", "word ".repeat(40_000)));
+    std::fs::write(&file, saved.to_string()).unwrap();
+    ask("What is the boiling point of tervane?");
+    let d = sent(3);
+    assert_eq!(d.join(" ").matches("[Note from the system]").count(), 1);
+    assert!(d.last().unwrap().contains(fact) && d.last().unwrap().contains("Knowledge map (") && !d.join(" ").contains("Already shown above"), "{d:?}");
     while desk.busy() {
         std::thread::sleep(Duration::from_millis(10));
     }

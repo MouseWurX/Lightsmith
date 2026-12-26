@@ -403,16 +403,18 @@ pub fn note_in_message(messages: &mut Vec<Value>) {
             _ => {}
         }
     }
-    let Some(at) = messages.iter().rposition(|m| m["role"] == "user").filter(|at| *at > 0) else { return };
-    let before = &messages[at - 1];
-    let Some(note) = before["content"].as_str().filter(|c| before["role"] == "system" && c.starts_with(TURN_NOTE_START)) else { return };
-    let note = format!("[Note from the system]\n{}{TURN_NOTE_END}", quote_marks(note));
-    match &mut messages[at]["content"] {
-        Value::String(text) => *text = format!("{note}\n\n{text}"),
-        Value::Array(parts) => parts.insert(0, json!({ "type": "text", "text": note })),
-        _ => return,
+    // Earlier messages keep theirs (flow.rs puts them back), so each goes in as it did on its own question.
+    for at in (1..messages.len()).rev() {
+        let before = &messages[at - 1];
+        let Some(note) = before["content"].as_str().filter(|c| messages[at]["role"] == "user" && before["role"] == "system" && c.starts_with(TURN_NOTE_START)) else { continue };
+        let note = format!("[Note from the system]\n{}{TURN_NOTE_END}", quote_marks(note));
+        match &mut messages[at]["content"] {
+            Value::String(text) => *text = format!("{note}\n\n{text}"),
+            Value::Array(parts) => parts.insert(0, json!({ "type": "text", "text": note })),
+            _ => continue,
+        }
+        messages.remove(at - 1);
     }
-    messages.remove(at - 1);
 }
 
 /// llamacpp.js post: the body, key by key.

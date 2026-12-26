@@ -1185,12 +1185,22 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     if all {
         parts.push("what was said in earlier chats and Topics that are no longer in view".into());
     }
+    let mut args = json!({ "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } });
+    let mut required = json!(["query"]);
+    let mut walk = "";
+    if !packs.is_empty() || (all && !shelf.facts.is_empty() && crate::library::dir(&env.home).is_dir()) {
+        args["action"] = json!({ "type": "string", "enum": crate::lightwell_browse::ACTIONS, "description": "Leave out to look up query. map: all packs. browse: the branches and items at path. search: items matching query, inside path if given. open: everything on the item at path. related: its neighbours and links" });
+        args["path"] = json!({ "type": "string", "description": "A branch or an item as a reply writes it (Pack > Branch > Item), or an item's name" });
+        args["offset"] = json!({ "type": "integer", "description": "For the next page, the number the last page gave" });
+        required = json!([]);
+        walk = " The library can also be gone through like folders, with action.";
+    }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {
             "name": "lookup",
-            "description": format!("Look up {}. Use it before answering about those subjects{}. Say which game patch a fact is for. If it finds nothing, {}.", parts.join(", and "), if all { " or about past decisions" } else { "" }, if super::run_tools::web_on(&env.cfg) { "look it up with web_search" } else { "say you don't know" }),
-            "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } }, "required": ["query"] }
+            "description": format!("Look up {}. Use it before answering about those subjects{}.{walk} Say which game patch a fact is for. If it finds nothing, {}.", parts.join(", and "), if all { " or about past decisions" } else { "" }, if super::run_tools::web_on(&env.cfg) { "look it up with web_search" } else { "say you don't know" }),
+            "parameters": { "type": "object", "properties": args, "required": required }
         }
     })))
 }

@@ -1,0 +1,85 @@
+# Handoff: going through Lightwell by its tree and links
+
+The owner asked for two things on 26 Dec 2026: that the model can follow the links between facts itself, step by step, and
+that it can "see the whole tree of knowledge and access anything he wants too" without reading hundreds of thousands of
+tokens. Both are actions of the one `lookup` tool. The words and look of the replies are shared with Bob (handoffs issue
+156, with Models' three changes), since one set of lessons teaches both.
+
+## Code map locations
+
+- `crates/brain/src/lightwell_tree.rs`: the tree of every pack, its file, and what a path leads to.
+- `crates/brain/src/lightwell_browse.rs`: the actions, a turn's walk along links (`Trail`), the map (`note`), and the
+  shrinking of old replies (`shrink`).
+- `crates/brain/src/agent/tools.rs` `lookup_tool`, `run_tools.rs` (the `lookup` arm), `live.rs` (the map in the turn note),
+  `flow.rs` `shrink_lookups`.
+- `crates/brain/examples/library_pack.rs`: `call` answers a lookup with no model, `note` shows the map.
+
+## The tool
+
+| `action` | Other arguments | Reply |
+|---|---|---|
+| left out | `query` | What it was before, then up to 5 links from what it found |
+| `map` | `offset` | Every pack with its top branches, 20 packs a page |
+| `browse` | `path`, `offset` | A branch's branches, then its items, 20 rows a page |
+| `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. When no item has all the words: `Nothing has all of "..." in <path>. Nearest:` and up to 5 items, those the words name first |
+| `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts, then one passage a call. The first page ends with up to 5 links |
+| `related` | `path`, `offset` | What is next to it in its branch, and its links both ways, 10 a page |
+
+- An address is the readable path, `Pack > Branch > Item`. A bare name works when one item has it. A path that isn't there
+  gives the nearest branch that is, or `Items it names:` when part of it is an item's name ("Lorgul county"). When it still
+  names one thing, that is shown under the line `There is no "...". The nearest to it:`.
+- Pages end `(More: call again with offset N.)`; past the end is `No more (after the first N).`
+- The map goes beside each message by itself, late in the turn note so the prompt cache holds: 1,200 characters at most, not
+  for small talk, a guest, or with no pack on.
+- The two newest lookup replies stay whole. Once the older ones pass 7,000 characters together, each becomes a line such as
+  `(Looked at A > B, offset 20. The same call shows it again.)`, and the repeat guard lets the same call run again.
+- Links are headed `Links:` everywhere. A reason the pack gives ("grew up in") is shown over "named here". What an item names
+  comes before what names it, and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
+- Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
+  opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
+  subject: every 5th lookup of a turn ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
+  places. Answer with what you have, or say what is missing.)`. The app's own lookup beside a message is still held to one
+  link and to what matches (the owner, 8 Dec 2026).
+
+## A pack's tree
+
+`<pack>/tree.jsonl`, all keys but `path` and `thing` optional:
+
+    {"path": "Elements > Metals", "about": "metals and alloys", "order": 1}
+    {"thing": "Iron", "id": "wp-14734", "path": "Elements > Metals", "also": ["Materials"], "summary": "a common metal"}
+
+`"passages": [ids]` lists an article's passages where their ids don't say whose they are, and comes before `id`. A line
+with neither is matched by name, capitals first. Items stay in the file's order. `id` is for articles: its passages are `<id>-0`, `<id>-1` and so on with no gap. When every line for a thing in a
+pack of articles has an `id` or `passages`, the passages aren't read, so an article the file leaves out is only found by words. Otherwise
+what the file leaves out goes under Other, a line for a thing the pack doesn't
+have is dropped, and levels past the fifth are folded into it. Without the file, facts sort by the places they carry and
+passages by their topic and the "Book > Chapter" of their titles.
+
+A pack of articles may have a `links.jsonl` too, as packs of facts do: `{"from", "to", "why"}` a line.
+
+The tree is `lightwell-tree.db` beside `lightwell.db`: built in the background when a pack is new or changed, safe to delete.
+
+## Measured
+
+On 9 packs of 1.15 million facts and 290,000 things, 4 cores, a build at optimisation level 1: the tree took 5.6 s once
+(75 MB), then the map 1 to 2 ms, a branch 1 to 3 ms, opening a thing 22 ms, a search 4 to 71 ms.
+
+## What is left
+
+- Not yet checked in the app.
+- Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
+  questions, three ways: no list, `Links:`, and a longer heading. The code is ready but not in: it goes in only if it helps
+  and doesn't cause lookups where one fact is enough. `"beside": "no links"` in a trial case hides the list
+  ([lookup-trial.md](../lookup-trial.md)).
+- Seen with Qwen3.5-4B on the three-step questions, too few to count: after one or two right lookups it searches the web for
+  a name the library has ("Kelvane mayor"). Next step if larger models do it too: let an empty web search say that the
+  library has an item of that name. Failed runs before the fixes here came from replies that hid the way on: "Nothing found"
+  for a search with one word too many, "Lorgul county" not finding Lorgul, and a search line with half of a short text.
+- That a model finds things faster or more often this way is unproven in our lab, as we have yet to test it on more than the
+  cases above. Models' lessons are to teach it.
+- A tree for 274,114 Wikipedia articles (Models) hasn't been read here yet.
+- From a check on a real computer the same day (18 packs, 10 of 12 questions right): a question that said "in Lightwell"
+  got nothing, since no passage has that word (fixed here). A question that names a fact's source, "Army automotive manual
+  thermostat rating" for a fact from Army TM 9-8000, still can: the fit check (`library.rs` `Asked::covered`) counts the
+  source's words as missing. Next step: leave words that only the source has out of that count, measured on the
+  questions in [meaning-search.md](meaning-search.md) first.
