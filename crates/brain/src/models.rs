@@ -12,7 +12,7 @@
 
 use crate::catalog;
 use crate::config::{self, Machine};
-use crate::engine::gguf;
+use crate::engine::{gguf, parts};
 use crate::js::{self, at, get, is_true, truthy};
 use crate::setup;
 use crate::{Brain, Call, Reply};
@@ -209,7 +209,8 @@ pub fn scan(cfg: &Value) -> Vec<Value> {
                 continue;
             }
             if let Ok(md) = std::fs::metadata(&p) {
-                if md.is_file() && md.len() >= MIN_BYTES {
+                // A split model's first part may hold no weights (DeepSeek V4.1's is 6 MB): such a part counts with the others.
+                if md.is_file() && (md.len() >= MIN_BYTES || parts::large(&p, MIN_BYTES)) {
                     let ps = js::ps(&p);
                     files.push(json!({ "path": ps, "name": name, "size": md.len(), "kind": guess_kind(&ps), "owner": owner_of(&ps) }));
                 }
@@ -718,17 +719,21 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
         return Err("That isn't a file.".into());
     }
     let i = gguf::info(Path::new(&p)).ok_or("That file isn't a GGUF brain Bob can read (it may be damaged, or not a model).")?;
+    let table = parts::table(Path::new(&p));
     let params = params_of(&i.name, &p);
     let card = read_card(&p);
-    let stem = Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = parts::whole_name(&base_name(&p)).map(|w| w.0).unwrap_or_else(|| Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
     let or_s = |a: String, b: String| if a.is_empty() { b } else { a };
     let card_name = card.as_ref().map(|c| st(c, "name").to_string()).unwrap_or_default();
-    let name = or_s(card_name, or_s(if says_nothing(&i.name) { String::new() } else { clean_name(Some(&json!(i.name))) }, stem));
+    let name = or_s(card_name, or_s(if says_nothing(&i.name) { String::new() } else { clean_name(Some(&json!(if says_nothing(&i.title) { &i.name } else { &i.title }))) }, stem));
     let card_params = card.as_ref().and_then(|c| c.get("params")).filter(|v| truthy(Some(v))).cloned();
     let mut out = json!({
         "file": p, "name": name, "arch": i.arch, "params": card_params.unwrap_or_else(|| params.map_or(Value::Null, js::num)),
-        "sizeGB": js::num(js::round(md.len() as f64 / 1e9 * 10.0) / 10.0), "ctxTrain": i.ctx_train.filter(|c| *c > 0),
+        "sizeGB": js::num(js::round(parts::disk_bytes(Path::new(&p)) as f64 / 1e9 * 10.0) / 10.0), "ctxTrain": i.ctx_train.filter(|c| *c > 0),
     });
+    if table == parts::Table::Missing {
+        out["needs"] = json!(format!("This model also needs its lookup table (the \"Engram\" file for {}). Put that file in the same folder before you use the model.", if i.basename.is_empty() { "it" } else { &i.basename }));
+    }
     if let Some(c) = &card {
         let bench = &c["benchmark"];
         let benchmarked = if truthy(bench.get("date")) { bench["date"].clone() } else { json!(if truthy(Some(bench)) { "yes" } else { "" }) };
@@ -739,6 +744,23 @@ pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
         }
     }
     Ok(out)
+}
+
+/// inspect_own for a file to run: any part of a split model stands for the whole (the engine opens part 1), and all of
+/// it has to be there.
+pub(crate) fn inspect_model(file: &str) -> Result<Value, String> {
+    let file = js::trim(file);
+    let one = parts::first(Path::new(file));
+    if Path::new(file).is_file() {
+        if let Some((_, why)) = parts::missing(&one) {
+            return Err(format!("This model is split into parts, and {why}. Put all its parts in one folder."));
+        }
+        if gguf::info(&one).is_some_and(|i| i.table_only) {
+            return Err("This file is a lookup table that belongs to another model. Add that model instead; its table is found by itself when both are in one folder.".into());
+        }
+        return inspect_own(&js::ps(&one));
+    }
+    inspect_own(file)
 }
 
 /// Whether a file's own name is only a converter's leftovers ("hf 256x23B"): a folder word and sizes, so the file
@@ -837,7 +859,8 @@ fn own_entry(o: &Value) -> Value {
     let mmproj = st(o, "mmproj").to_string();
     let md = std::fs::metadata(&gguf).ok();
     let here = md.as_ref().is_some_and(|m| m.is_file());
-    let size = md.map(|m| m.len()).unwrap_or(0);
+    let size = if here { parts::disk_bytes(Path::new(&gguf)) } else { 0 };
+    let held = parts::held_bytes(Path::new(&gguf)).unwrap_or(0);
     let info = if here { gguf::info(Path::new(&gguf)) } else { None };
     let card = if here { read_card(&gguf) } else { None };
     let params = card.as_ref().and_then(|c| c["params"].as_f64()).filter(|p| *p != 0.0).or_else(|| params_of(info.as_ref().map(|i| i.name.as_str()).unwrap_or(""), &gguf));
@@ -890,12 +913,16 @@ fn own_entry(o: &Value) -> Value {
     }
     e.insert("what".into(), json!(what));
     e.insert("sizeGB".into(), js::num(size_gb));
+    let held_gb = js::round(held as f64 / 1e9 * 10.0) / 10.0;
+    if held_gb < size_gb {
+        e.insert("heldGB".into(), js::num(held_gb));
+    }
     let vram = card.as_ref().and_then(|c| c["vramGB"].as_f64()).filter(|v| *v != 0.0);
     e.insert(
         "vramGB".into(),
         match vram {
             Some(v) => js::num(v),
-            None if size_gb != 0.0 => js::num((size_gb * 1.15).ceil().max(2.0)),
+            None if size_gb != 0.0 => js::num((held_gb * 1.15).ceil().max(2.0)),
             None => Value::Null,
         },
     );
@@ -1074,6 +1101,36 @@ pub fn in_use_ids(cfg: &Value) -> Vec<String> {
     out
 }
 
+/// Loose files as models: a split model is one entry (its size every part's, its path part 1's), left out when part 1
+/// is a listed model's; and a lookup table that belongs to a model isn't one.
+fn whole_models(files: Vec<Value>, known: &[String]) -> Vec<Value> {
+    static TABLE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| re("(?i)engram|n-?gram"));
+    let mut out: Vec<Value> = Vec::new();
+    for mut f in files {
+        let path = st(&f, "path").to_string();
+        let name = base_name(&path);
+        if table.is_match(&name) && gguf::info(Path::new(&path)).is_some_and(|i| i.table_only) {
+            continue;
+        }
+        // Without part 1 it can't be opened: its parts are shown as the files they are.
+        if let Some((whole, of)) = parts::whole_name(&name).filter(|_| parts::first(Path::new(&path)).is_file()) {
+            let one = js::ps(&parts::first(Path::new(&path)));
+            if known.contains(&one.to_lowercase()) {
+                continue;
+            }
+            if let Some(o) = out.iter_mut().find(|o| st(o, "path") == one) {
+                o["size"] = json!(o["size"].as_u64().unwrap_or(0) + f["size"].as_u64().unwrap_or(0));
+                continue;
+            }
+            f["path"] = json!(one);
+            f["name"] = json!(format!("{whole} ({of} parts)"));
+        }
+        out.push(f);
+    }
+    out
+}
+
 /// ModelShop.list() and the GET /api/models wrapping around it.
 pub fn list(cfg: &Value, m: &Machine) -> Value {
     let cat = catalog::current(cfg);
@@ -1097,6 +1154,7 @@ pub fn list(cfg: &Value, m: &Machine) -> Value {
     models.extend(own_entries(cfg));
     let known: Vec<String> = models.iter().flat_map(|x| x["status"]["located"].as_object().map(|o| o.values().map(|p| js::string(Some(p)).to_lowercase()).collect::<Vec<_>>()).unwrap_or_default()).collect();
     let extras: Vec<Value> = scan["files"].as_array().into_iter().flatten().filter(|f| !known.contains(&st(f, "path").to_lowercase()) && st(f, "owner") != "Ollama").cloned().collect();
+    let extras = whole_models(extras, &known);
     // The added-brain sweep (Node saves its result; here it only shapes this answer).
     let (got, removed_now) = catalog::sweep_added(&models, cfg.get("catalogAddedGot").unwrap_or(&json!([])), cfg.get("catalogRemoved").unwrap_or(&json!([])));
     let swept = got != js::concat_list(cfg.get("catalogAddedGot")) || removed_now != js::concat_list(cfg.get("catalogRemoved"));
@@ -1549,6 +1607,33 @@ mod tests {
         assert_eq!(params_of("", "/m/tiny-1.5b.gguf"), Some(1.5));
         assert_eq!(params_of("", "/m/abc7bx.gguf"), None);
         assert_eq!(params_of("", "/m/model.gguf"), None);
+    }
+
+    #[test]
+    fn a_split_model_with_a_separate_table_is_one_model() {
+        use crate::engine::parts::tests::{deepseek, engram, temp};
+        let d = ["models", "bob", "chat", "DS"].iter().fold(temp("one-model"), |p, x| p.join(x));
+        std::fs::create_dir_all(&d).unwrap();
+        let one = js::ps(&deepseek(&d));
+        // Without its table it can be added, and says what it still needs.
+        assert!(st(&inspect_model(&one).unwrap(), "needs").contains("file for DS-1214"));
+        let table = js::ps(&engram(&d, "DS-1214-Engram-IQ4_NL.gguf", "DS-1214 Engram tables", 110_000_000_000));
+        let files = scan(&json!({ "bobModelsDir": js::ps(&d.parent().unwrap().parent().unwrap()) }));
+        assert_eq!(files.len(), 4, "the 4 KB first part is in the scan: {files:?}");
+        let shown = whole_models(files.clone(), &[]);
+        assert_eq!(shown.len(), 1, "{shown:?}");
+        assert_eq!((st(&shown[0], "name"), st(&shown[0], "path"), st(&shown[0], "kind"), shown[0]["size"].as_u64()), ("DS-1214-IQ1_M (3 parts)", one.as_str(), "chat", Some(121_000_004_096)));
+        assert!(whole_models(files, &[one.to_lowercase()]).is_empty(), "nothing is left over once it is on the list");
+        // Any part stands for the whole.
+        let seen = inspect_model(&one.replace("-00001-", "-00002-")).unwrap();
+        assert_eq!((st(&seen, "file"), st(&seen, "name"), seen["sizeGB"].as_f64()), (one.as_str(), "DS-1214 GSQ-RCO IQ1_M", Some(231.0)));
+        assert!(seen.get("needs").is_none());
+        assert!(inspect_model(&table).unwrap_err().contains("belongs to another model"));
+        let e = own_entry(&json!({ "id": "own-ds", "name": "DS", "gguf": one }));
+        assert_eq!((e["sizeGB"].as_f64(), e["heldGB"].as_f64(), e["vramGB"].as_f64()), (Some(231.0), Some(121.0), Some(140.0)));
+        std::fs::remove_file(d.join("DS-1214-IQ1_M-00003-of-00003.gguf")).unwrap();
+        assert!(inspect_model(&one).unwrap_err().contains("part 3 of 3 is missing"));
+        let _ = std::fs::remove_dir_all(temp("one-model"));
     }
 
     #[test]

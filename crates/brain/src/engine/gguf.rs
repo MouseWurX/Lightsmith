@@ -26,7 +26,18 @@ pub struct Info {
     pub experts: u64,
     /// An embedding model's own way of making one vector from a text (`<arch>.pooling_type`), or None.
     pub pooling: Option<u64>,
+    /// `general.name` alone, and `general.basename` (the model without its build: "DeepSeek-V4.1-Flash-1214").
+    pub title: String,
+    pub basename: String,
+    /// Made with a big lookup table the engine reads from the drive (DeepSeek V4.1's Engram table): its header has
+    /// `<arch>.ple.` keys. The table may be in a file of its own (parts.rs).
+    pub wants_table: bool,
+    /// Holds that table and nothing else.
+    pub table_only: bool,
 }
+
+/// The lookup table's name in a file.
+pub const TABLE: &str = "per_layer_token_embd.weight";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Shape {
@@ -182,9 +193,11 @@ fn read(file: &Path) -> Result<Info, String> {
     let tensors = r.u64()?;
     let kvs = r.u64()?;
     let mut kv: HashMap<String, V> = HashMap::new();
+    let mut ple = false;
     for _ in 0..kvs {
         let k = r.str()?;
         let t = r.u32()?;
+        ple |= k.contains(".ple.");
         let keep = WANT.contains(&k.as_str()) || SHAPE.iter().any(|x| k.ends_with(x));
         if let Some(v) = r.value(t, keep)? {
             kv.insert(k, v);
@@ -213,8 +226,17 @@ fn read(file: &Path) -> Result<Info, String> {
         mtp_in_header: 0,
         experts: n("expert_count").map(|x| x as u64).unwrap_or(0),
         pooling: n("pooling_type").map(|x| x as u64),
+        title: s("general.name"),
+        basename: s("general.basename"),
+        wants_table: ple && !arch.is_empty(),
+        table_only: false,
         arch,
     };
+    if tensors == 1 {
+        let at = r.pos;
+        out.table_only = r.str()? == TABLE;
+        r.pos = at;
+    }
     if out.mtp > 0 {
         let mut found = false;
         let mut i = 0;
@@ -233,6 +255,31 @@ fn read(file: &Path) -> Result<Info, String> {
         }
     }
     Ok(out)
+}
+
+/// Whether a file holds a tensor of this name.
+pub fn has_tensor(file: &Path, name: &str) -> bool {
+    let look = || -> Result<bool, String> {
+        let mut r = Reader { f: File::open(file).map_err(|e| e.to_string())?, pos: 0 };
+        if r.bytes(4)? != b"GGUF" || r.u32()? < 2 {
+            return Ok(false);
+        }
+        let (tensors, kvs) = (r.u64()?, r.u64()?);
+        for _ in 0..kvs {
+            r.str()?;
+            let t = r.u32()?;
+            r.value(t, false)?;
+        }
+        for _ in 0..tensors.min(200_000) {
+            if r.str()? == name {
+                return Ok(true);
+            }
+            let dims = r.u32()? as u64;
+            r.pos += 8 * dims + 4 + 8;
+        }
+        Ok(false)
+    };
+    look().unwrap_or(false)
 }
 
 // /\.nextn\.eh_proj\b/: the match must end at a word boundary.
