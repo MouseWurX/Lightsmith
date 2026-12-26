@@ -1368,7 +1368,7 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value, now: i64) -> Strin
     // free-page searches; its signal is never aborted.
     let mut web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
     web.key = crate::agent::web::brain_keys(b);
-    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None, notes_project: String::new(), session: String::new() };
+    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None, notes_project: String::new(), session: String::new(), trail: None };
     let mut made = Vec::new();
     let ran = match name {
         "read_email" => Ok(mail_read::run(&mail_of(b, cfg, now), args, self_help::tool_on(cfg, "email"))),

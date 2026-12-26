@@ -307,7 +307,7 @@ mod tests {
         use crate::agent::{run_tools, tools, Can, Env, Os};
         let d = temp("run");
         let e = Env { cfg: ON(), home: home(&d), os: Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
-        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new() };
+        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None, notes_project: String::new(), session: String::new(), trail: None };
         let a = run_tools::run(&c, TOOL, &json!({ "name": "engineering" })).unwrap().unwrap();
         assert!(a.starts_with("Skill \"Engineering\" loaded."), "{a}");
         assert!(run_tools::run(&c, TOOL, &json!({ "name": "nope" })).unwrap().is_err());

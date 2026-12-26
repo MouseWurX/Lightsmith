@@ -480,12 +480,12 @@ impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
     }
 }
 
-/// Words that say what kind of help is wanted, not what about: they don't count for how well a passage fits.
+/// Words that say what kind of help is wanted, or where to look ("in Lightwell"), not what about: they don't count for how well a passage fits.
 const ASKING: &[&str] = &[
     "about", "all", "am", "answer", "any", "anyone", "because", "been", "best", "better", "but", "cause", "caused",
     "could", "describe", "did", "didn", "does", "doesn", "don", "every", "example", "explain", "find", "get", "give",
     "good", "had", "has", "have", "he", "hello", "help", "her", "hi", "him", "his", "if", "into", "isn", "just",
-    "know", "last", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
+    "know", "last", "lightwell", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
     "more", "most", "must", "need", "new", "no", "not", "now", "off", "one", "only", "other", "our", "out", "over",
     "please", "re", "s", "said", "say", "says", "she", "should", "show", "since", "so", "some", "such", "symptom",
     "symptoms", "t", "take", "taken", "tell", "than", "thanks", "that", "their", "them", "then", "there", "these",
@@ -1139,6 +1139,20 @@ pub fn pieces(pack_dir: &Path) -> Result<Vec<(String, String, String)>, String> 
         }
     }
     Ok(out)
+}
+
+/// Each piece's id, topic and title, in index order, without keeping their text: what the tree is made of.
+pub fn each_title(pack_dir: &Path, f: &mut dyn FnMut(&str, &str, &str)) {
+    let Ok(o) = open(pack_dir) else { return };
+    let Some(at) = fields_of(&o.index.schema()) else { return };
+    for seg in o.reader.searcher().segment_readers() {
+        let Ok(store) = seg.get_store_reader(64) else { continue };
+        for doc in seg.doc_ids_alive() {
+            let Ok(d) = store.get::<TantivyDocument>(doc) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("");
+            f(g(at.id), g(at.topic), g(at.title));
+        }
+    }
 }
 
 /// The pieces of one pack with these ids, in the order given, each scored as given (meaning search's results).

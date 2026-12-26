@@ -17,7 +17,7 @@ use lightsmith_brain::agent::live::{Desk, Link, Setup};
 use lightsmith_brain::agent::stream::{split_url, Wait};
 use lightsmith_brain::agent::{web, Can, Env, Os};
 use lightsmith_brain::outside::{Cut, Fetch, Opened, Outside, WebReply};
-use lightsmith_brain::{config, knowledge, library, looked_up, Home, Machine};
+use lightsmith_brain::{config, knowledge, library, lightwell, lightwell_tree, looked_up, Home, Machine};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -112,6 +112,9 @@ struct Case {
     pages: Vec<Value>,
     entries: Vec<Value>,
     facts: Vec<Value>,
+    /// The links.jsonl and tree.jsonl of the pack of fact rows.
+    links: Vec<Value>,
+    tree: Vec<Value>,
 }
 
 /// "2026-12-23" (noon) or "2026-12-23T09:26:00Z", in milliseconds since 1970, UTC.
@@ -149,7 +152,7 @@ fn list(v: &Value, k: &str) -> Res<Vec<Value>> {
 
 impl Case {
     fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "expect", "note"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -174,11 +177,17 @@ impl Case {
             }
         }
         for f in &facts {
+            if !f["thing"].is_null() {
+                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source"])?;
+                need(f, "a fact row", "property")?;
+                need(f, "a fact row", "value")?;
+                continue;
+            }
             known(f, "a fact", &["title", "text", "source", "date"])?;
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
-        Ok(Case { id, turns, pages, entries: record(&entries)?, facts })
+        Ok(Case { id, turns, pages, entries: record(&entries)?, facts, links: list(v, "links")?, tree: list(v, "tree")? })
     }
 }
 
@@ -413,18 +422,38 @@ fn run(case: &Case, saving: bool, settings: &Value, model: &str, effort: &str, c
     if !case.entries.is_empty() {
         looked_up::put(&lib, &case.entries, &today(case.turns[0].at))?;
     }
-    if !case.facts.is_empty() {
-        let meta = library::Pack::from_json(&json!({ "id": "case-reference", "name": "Reference facts", "kind": "reference" })).expect("a valid id");
-        let lines = case.facts.iter().enumerate().map(|(i, f)| {
-            let mut f = f.clone();
-            f["id"] = json!(format!("fact-{i}"));
-            f.to_string()
-        });
-        let built = library::build(&lib, &meta, lines, &today(case.turns[0].at))?;
-        if built.facts != case.facts.len() as u64 {
-            return Err(format!("{}: {} of {} facts went in: {:?}", case.id, built.facts, case.facts.len(), built.problems));
+    let (rows, passages): (Vec<&Value>, Vec<&Value>) = case.facts.iter().partition(|f| !f["thing"].is_null());
+    let mut pack = |id: &str, name: &str, lines: Vec<Value>| -> Res<()> {
+        let meta = library::Pack::from_json(&json!({ "id": id, "name": name, "kind": "reference" })).expect("a valid id");
+        let n = lines.len() as u64;
+        let built = library::build(&lib, &meta, lines.iter().map(Value::to_string), &today(case.turns[0].at))?;
+        if built.facts != n {
+            return Err(format!("{}: {} of {n} facts went in: {:?}", case.id, built.facts, built.problems));
+        }
+        Ok(())
+    };
+    let numbered = |(i, mut f): (usize, Value)| {
+        f["id"] = json!(format!("fact-{i}"));
+        f
+    };
+    if !passages.is_empty() {
+        pack("case-reference", "Reference facts", passages.into_iter().cloned().enumerate().map(numbered).collect())?;
+    }
+    if !rows.is_empty() {
+        let entries: Vec<_> = rows.iter().filter_map(|r| lightwell::entry_of(r)).collect();
+        pack("case-facts", "Case facts", entries.iter().map(|e| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
+        let lines = |v: &mut dyn Iterator<Item = Value>| v.map(|l| format!("{l}\n")).collect::<String>();
+        let dir = lib.join("case-facts");
+        std::fs::write(dir.join("facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
+        if !case.links.is_empty() {
+            std::fs::write(dir.join(lightwell::LINKS_FILE), lines(&mut case.links.iter().cloned())).map_err(err)?;
+        }
+        if !case.tree.is_empty() {
+            std::fs::write(dir.join(lightwell_tree::TREE_FILE), lines(&mut case.tree.iter().cloned())).map_err(err)?;
         }
     }
+    // Read before the first message, as it is in an app that has been open a while.
+    lightwell_tree::ready(&lib, Duration::from_secs(60));
 
     let web_ = Arc::new(CaseWeb { pages: case.pages.clone(), offline: AtomicBool::new(false), asked: Mutex::default() });
     // The case's clock runs on from its moment as the real one does.
@@ -491,7 +520,7 @@ fn given(sent: &[Value]) -> String {
         c => c.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n"),
     };
     let all = sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten();
-    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].to_string())).unwrap_or_default()
+    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].split(&format!("\n\n{}", lightsmith_brain::lightwell_browse::MAP_HEAD)).next().unwrap_or("").to_string())).unwrap_or_default()
 }
 
 /// The tool calls in the requests, in order, each with what it was answered. A call shows once the next request carries

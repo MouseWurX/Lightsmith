@@ -2,11 +2,12 @@
 //!
 //!     cargo run --release -p lightsmith-brain --example library_pack -- build <library> <pack.json> <pieces.jsonl>
 //!     cargo run --release -p lightsmith-brain --example library_pack -- ask <library> "<question>" ...
+//!     cargo run --release -p lightsmith-brain --example library_pack -- call <library> '<arguments of the lookup tool>' ...
 //!
-//! `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
+//! `call` answers each lookup with an action as one turn would, so a link's steps are counted. `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
 //! source and the day it was built.
 
-use lightsmith_brain::{knowledge, library, lightwell};
+use lightsmith_brain::{knowledge, library, lightwell, lightwell_browse};
 use serde_json::{json, Value};
 use std::io::BufRead;
 use std::path::Path;
@@ -30,7 +31,26 @@ fn main() -> Result<(), String> {
                 println!("=== {q} ({} ms)\n{}\n", began.elapsed().as_millis(), knowledge::tool_answer(&none, &none, &found, q));
             }
         }
-        _ => return Err("use: build <library> <pack.json> <pieces.jsonl>, or ask <library> <question>...".into()),
+        ["call", lib, calls @ ..] => {
+            let mut trail = lightwell_browse::Trail::default();
+            for a in calls {
+                let args: Value = serde_json::from_str(a).map_err(|e| format!("{a}: {e}"))?;
+                let ask = lightwell_browse::Ask::of(&args);
+                let began = std::time::Instant::now();
+                let said = if ask.plain() {
+                    trail.begin();
+                    let q = args["query"].as_str().unwrap_or("");
+                    let found = lightwell::search(Path::new(lib), &json!({}), q, 5);
+                    let none = knowledge::Shelf::default();
+                    format!("{}\n{}", knowledge::tool_answer(&none, &none, &found, q), lightwell_browse::on_from(Path::new(lib), &json!({}), &found, q, &trail))
+                } else {
+                    lightwell_browse::run(Path::new(lib), &json!({}), &ask, &mut trail)
+                };
+                println!("=== {a} ({} ms)\n{}\n", began.elapsed().as_millis(), said.trim_end());
+            }
+        }
+        ["note", lib] => println!("{}", lightwell_browse::note(Path::new(lib), &json!({}))),
+        _ => return Err("use: build <library> <pack.json> <pieces.jsonl>, ask <library> <question>..., call <library> <arguments>..., or note <library>".into()),
     }
     Ok(())
 }
