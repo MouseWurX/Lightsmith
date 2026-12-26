@@ -11,7 +11,7 @@
 // (cut-over, PORT.md). Nothing is written.
 
 use crate::config::{self, Machine};
-use crate::engine::{args as eargs, extras, gguf, Caps};
+use crate::engine::{args as eargs, extras, gguf, parts, Caps};
 use crate::js::{self, get, truthy};
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Map, Value};
@@ -141,16 +141,6 @@ pub fn auto_ctx(f: &Fit, most: u64, kv: &dyn Fn(u64) -> f64) -> u64 {
 /// Free RAM left for the system and other programs: 9% of the RAM, 1.5 to 4 GB (the memory ladder's own line).
 fn free_margin(total: f64) -> f64 {
     crate::engine::memory_ladder::Limits::for_total(total / 1048576.0).shed_mib * 1048576.0
-}
-
-/// Every part of a split model file, or the file itself.
-fn file_parts(f: &Path) -> Vec<PathBuf> {
-    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| regex::Regex::new(r"(?i)^(.*-)00001(-of-(\d{5})\.gguf)$").unwrap());
-    let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let Some(c) = re.captures(&name) else { return vec![f.to_path_buf()] };
-    let n: u32 = c[3].parse().unwrap_or(1);
-    (1..=n.clamp(1, 999)).map(|i| f.with_file_name(format!("{}{i:05}{}", &c[1], &c[2]))).collect()
 }
 
 /// The sizes worked out, kept while a model is loaded: free RAM read then says nothing about where it could go.
@@ -430,9 +420,7 @@ impl<'a> Look<'a> {
         }
         let info = gguf::info(&path)?;
         let shape = info.shape.as_ref()?;
-        // Qwen 4's lookup table is read from the drive as needed; its builds keep it in the later parts.
-        let parts = if extras::has_lookup_table(Some(&info)) { vec![path.clone()] } else { file_parts(&path) };
-        let file: f64 = parts.iter().filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len() as f64).sum();
+        let file = parts::held_bytes(&path).unwrap_or(0) as f64;
         let total = self.machine.total_mem? as f64;
         let keep = room_bytes(total, 0.0);
         // With a model in memory, free RAM says too little: the system's usual share is left out instead.
@@ -454,9 +442,9 @@ impl<'a> Look<'a> {
         }
         let gb = |b: f64| js::num(js::round(b / GIB * 10.0) / 10.0);
         let Some(f) = self.gguf_of(model) else { return json!({ "fits": null }) };
-        let Ok(meta) = std::fs::metadata(&f) else { return json!({ "fits": null }) };
+        let Some(file) = parts::held_bytes(&f) else { return json!({ "fits": null }) };
         let per = gguf::info(&f).and_then(|i| i.shape).map(|s| s.per_token);
-        let Some(need) = need_bytes(meta.len() as f64, per, ctx as f64, &self.mem_args(model), &self.tiers_for(model, ctx)) else { return json!({ "fits": null }) };
+        let Some(need) = need_bytes(file as f64, per, ctx as f64, &self.mem_args(model), &self.tiers_for(model, ctx)) else { return json!({ "fits": null }) };
         let room = room_bytes(self.machine.total_mem.unwrap_or(0) as f64, extras::card_gb(self.cfg) * GIB);
         json!({ "fits": need <= room, "needGB": gb(need), "roomGB": gb(room) })
     }
@@ -971,13 +959,6 @@ mod tests {
         assert_eq!(crate::status::model_for(&cfg, "bob").2, Some(131072));
         assert_eq!(crate::agent::flow::low_ctx_for(&cfg, m), 131072);
         assert_eq!(auto_cap(&cfg, "another", 262144), 262144);
-    }
-
-    #[test]
-    fn a_split_file_counts_every_part() {
-        let names = |f: &str| file_parts(Path::new(f)).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>();
-        assert_eq!(names("/m/A-00001-of-00003.gguf"), ["A-00001-of-00003.gguf", "A-00002-of-00003.gguf", "A-00003-of-00003.gguf"]);
-        assert_eq!(names("/m/A.gguf"), ["A.gguf"]);
     }
 
     #[test]

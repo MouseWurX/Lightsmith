@@ -26,6 +26,7 @@ fn fit_reads_graphics_memory_first_and_half_the_ram_without_a_card() {
     assert_eq!(Hardware::read(&json!({ "integrated": true, "vramGB": 8, "ramGB": 16 })).vram_gb, 0.0);
     assert_eq!(need_gb(&json!({ "sizeGB": 10.0 })), 11.0);
     assert_eq!(need_gb(&json!({ "sizeGB": 10.0, "vramGB": 14 })), 14.0);
+    assert_eq!(need_gb(&json!({ "sizeGB": 231.6, "heldGB": 100.0 })), 110.0);
 }
 
 #[test]

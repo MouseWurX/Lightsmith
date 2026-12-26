@@ -125,6 +125,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-panels.md](docs/handoffs/settings-panels.md): settings panels (Bob parity workstream 7, part 2).
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
+- [split-models.md](docs/handoffs/split-models.md): split models as one model, the lookup table in its own file (`--ple`, DeepSeek V4.1), placed by real size up to Lamplight 56.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
 - [chat-heads.md](docs/handoffs/chat-heads.md): Claude, OpenAI and Gemini chat heads on your own key, key files, the GitHub token.
 - [lab-rentals.md](docs/handoffs/lab-rentals.md): Jobs on rented GPUs, offer cards in chat, the made tools' scorecard.
@@ -246,6 +247,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [crate
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
 | `crates/brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `crates/core/src/routes.rs` (`lock_door`, `unlock`), `crates/talk/src/lock.rs`, `crates/ui/src/people.rs`, `crates/ui/src/lock_reset.rs`, `crates/app/src/door.rs`, `crates/quick/src/main.rs`, `crates/term/src/main.rs`, `crates/term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
+| `crates/brain/src/improve.rs`, `improve_run.rs`, `improve_lessons.rs`, `skill_versions.rs`, `trial.rs`, `crates/pages/lab/src/tools/improve.rs`, `ops/job-queue/runner.ps1` (`away_only`), `docs/improve-sets.md` | Self-improvement: a scheduled run that finds weak points, edits skills and tests them while nobody uses the computer. Handoff: [docs/handoffs/self-improvement.md](docs/handoffs/self-improvement.md) |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `docs/RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

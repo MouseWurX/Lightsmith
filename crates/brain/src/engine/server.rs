@@ -12,7 +12,7 @@
 
 use super::args::{self, Built, Facts, Memory, DEFAULT_CTX};
 use super::extras::Env;
-use super::step_fit;
+use super::{parts, step_fit};
 use super::js::{num, truthy};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -92,7 +92,7 @@ pub fn beside_place(cfg: &Value, model: &str, ctx: Option<u64>, card: Option<(f6
     if gaming || cfg["llamacpp"]["besideOnCard"] == Value::Bool(false) {
         return ("none", say("none", if gaming { "Gaming session" } else { "card turned off for it" }));
     }
-    let Some(mb) = args::resolve(cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len() as f64 / 1048576.0) else {
+    let Some(mb) = args::resolve(cfg, model).ok().and_then(|f| parts::held_bytes(&f.gguf)).map(|n| n as f64 / 1048576.0) else {
         return ("none", say("none", "file size unknown"));
     };
     let Some((util, free)) = card else { return ("none", say("none", "no card reading")) };
@@ -591,7 +591,7 @@ impl Engine {
         let mut s = self.st.lock().unwrap();
         let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
         let (Some(name), true) = (s.current.clone(), alive) else { return vec![] };
-        let size = args::resolve(&s.cfg, &name).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len()).unwrap_or(0);
+        let size = args::resolve(&s.cfg, &name).ok().and_then(|f| parts::held_bytes(&f.gguf)).unwrap_or(0);
         let ctx = s.own_ctx.or(s.opts.ctx).filter(|c| *c > 0).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
         vec![Loaded { name, size, ctx, uses_card: !s.opts.cpu }]
     }
@@ -657,8 +657,8 @@ impl Engine {
         if let Some(t) = self.st.lock().unwrap().load_times.get(model).filter(|t| **t != 0.0) {
             return t.round() as u64;
         }
-        match args::resolve(cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()) {
-            Some(m) => 5u64.max(((m.len() as f64 / 1e9) * 0.9).round() as u64),
+        match args::resolve(cfg, model).ok().and_then(|f| parts::held_bytes(&f.gguf)) {
+            Some(n) => 5u64.max(((n as f64 / 1e9) * 0.9).round() as u64),
             None => 15,
         }
     }
@@ -917,7 +917,7 @@ impl Engine {
         }
         self.read_times(cfg);
         self.stop();
-        let size_gb = std::fs::metadata(&built.gguf).map(|m| m.len() as f64 / 1e9).unwrap_or(0.0);
+        let size_gb = parts::held_bytes(&built.gguf).map(|n| n as f64 / 1e9).unwrap_or(0.0);
         let spread = self.spread().filter(|s| lend && !o.cpu && !o.embed && setup.card != Some("none") && s.wants(size_gb));
         let lent = match &spread {
             Some(sp) => self.borrow_cards(sp, model, built.gguf.clone())?,

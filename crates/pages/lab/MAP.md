@@ -97,6 +97,14 @@ Tests: tests/filter.rs. Brain side: crates/brain/src/lab_filter.rs (see crates/b
 |---|---|---|
 | Pick a facts pack or a folder of loose facts, the sorted pack's name and the brain; Start, Pause, Resume, Stop; the last things filed and where; the report | src/tools/sort.rs `Sort` | GET /api/lab/sort, POST /api/lab/sort, /api/lab/sort/control (crates/brain/src/lightwell_sort.rs) |
 
+## Self-improvement (`src/tools/improve.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Findings waiting for a yes, scheduling and cancelling a run, the stack (leave out, take back in), the lessons it made (remove), the saved versions of each changed skill (use, undo one edit) | src/tools/improve.rs `Improve` | GET /api/improve, POST /api/improve/{schedule, decide, skill} (crates/brain/src/improve.rs) |
+
+Tests: tests/improve.rs, pictures: tests/shots.rs `self_improvement`. Handoff: docs/handoffs/self-improvement.md.
+
 ## Teach with parents (`src/tools/parents.rs`)
 
 | What | Where | Brain routes |

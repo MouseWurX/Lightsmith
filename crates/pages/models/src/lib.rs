@@ -151,6 +151,8 @@ impl ModelsPage {
                 if let Some(x) = v["sizeGB"].as_f64() { p.push(state::gb(x as f32)); }
                 if let Some(x) = v["ctxTrain"].as_u64() { p.push(format!("{}K context", x / 1024)); }
                 a.facts = p.join(" · ");
+                // What else it needs before it runs (a lookup table in a file of its own).
+                if let Some(n) = v["needs"].as_str() { a.facts.push_str(&format!("\n{n}")); }
                 if let Some(f) = v["file"].as_str() { a.file = f.to_string(); }
             }
             Err(e) => a.error = e,

@@ -177,8 +177,9 @@ pub trait Link: Send + Sync {
 /// Lamplight through the engine port (engine/): loaded when it isn't, with the same Opts.
 pub struct EngineLink {
     pub engines: Arc<crate::engine::Engines>,
-    /// Bob's settings, for the engine's command line.
-    pub cfg: Value,
+    /// Bob's settings for the engine's command line, read fresh so a model added or picked while the app is open is
+    /// known at once.
+    pub cfg: Box<dyn Fn() -> Value + Send + Sync>,
     pub wait: Wait,
 }
 
@@ -201,26 +202,26 @@ impl Link for EngineLink {
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
-            self.engines.main.sync_refusal(&self.cfg, model);
+            self.engines.main.sync_refusal(&(self.cfg)(), model);
             return Ok(());
         }
         // The same brain at another chat memory is a load, not a swap (llamacpp.js loadPlan drops nothing).
         let from = self.engines.main.loaded().first().map(|l| l.name.clone()).filter(|n| n != model);
-        loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o)?;
-        self.engines.main.sync_refusal(&self.cfg, model);
+        loading(self.engines.main.estimate_load(&(self.cfg)(), model), from);
+        self.engines.start(&(self.cfg)(), model, &o)?;
+        self.engines.main.sync_refusal(&(self.cfg)(), model);
         Ok(())
     }
     fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu, embed: false };
         if self.engines.main.is_loaded(model, &o) {
-            self.engines.main.sync_refusal(&self.cfg, model);
+            self.engines.main.sync_refusal(&(self.cfg)(), model);
             return Ok(());
         }
         let from = self.engines.main.loaded().first().map(|l| l.name.clone());
-        loading(self.engines.main.estimate_load(&self.cfg, model), from);
-        self.engines.start(&self.cfg, model, &o)?;
-        self.engines.main.sync_refusal(&self.cfg, model);
+        loading(self.engines.main.estimate_load(&(self.cfg)(), model), from);
+        self.engines.start(&(self.cfg)(), model, &o)?;
+        self.engines.main.sync_refusal(&(self.cfg)(), model);
         Ok(())
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
@@ -233,7 +234,7 @@ impl Link for EngineLink {
         self.engines.main.take_notes()
     }
     fn estimate(&self, model: &str) -> Option<u64> {
-        Some(self.engines.main.estimate_load(&self.cfg, model))
+        Some(self.engines.main.estimate_load(&(self.cfg)(), model))
     }
     fn unload_all(&self) {
         self.engines.main.stop();
@@ -261,8 +262,8 @@ impl Link for EngineLink {
             return Ok(());
         }
         let main = self.engines.main.current().map(|(m, _)| m);
-        loading(self.engines.beside.estimate_load(&self.cfg, model), main);
-        self.engines.start_beside(&self.cfg, model, ctx).map(|_| ())
+        loading(self.engines.beside.estimate_load(&(self.cfg)(), model), main);
+        self.engines.start_beside(&(self.cfg)(), model, ctx).map(|_| ())
     }
     fn beside_port(&self) -> u16 {
         self.engines.beside.report().port
@@ -284,8 +285,8 @@ impl Link for EngineLink {
         self.engines.main.loaded().first().is_some_and(|l| !l.uses_card)
     }
     fn beside_bytes(&self, model: &str, ctx: Option<u64>) -> u64 {
-        match crate::engine::args::resolve(&self.cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()) {
-            Some(m) => (m.len() as f64 * 1.1).round() as u64 + ctx.unwrap_or(32768).min(131072) * 60 * 1024,
+        match crate::engine::args::resolve(&(self.cfg)(), model).ok().and_then(|f| crate::engine::parts::held_bytes(&f.gguf)) {
+            Some(n) => (n as f64 * 1.1).round() as u64 + ctx.unwrap_or(32768).min(131072) * 60 * 1024,
             None => 6 << 30,
         }
     }
@@ -1434,7 +1435,8 @@ impl Desk {
             None => {
                 let engines = b.engine.clone();
                 engines.main.set_spread(Arc::new(crate::mesh_card::Loader(b.cards().borrower.clone())));
-                Arc::new(EngineLink { engines: Arc::new(engines), cfg: cfg.clone(), wait: Wait::default() })
+                let (home, machine) = (home.clone(), machine.clone());
+                Arc::new(EngineLink { engines: Arc::new(engines), cfg: Box::new(move || crate::config::load(&home, &machine)), wait: Wait::default() })
             }
         };
         let held = link.clone();
@@ -2929,6 +2931,8 @@ impl Desk {
         j.state = "paused".into();
         j.paused_from = Some("working".into());
         j.paused_at = Some(now);
+        // With the state, not only at the job's end: a queue event may go out in between.
+        j.done_at = Some(now);
         j.error = None;
         true
     }

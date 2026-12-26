@@ -30,6 +30,7 @@ pub mod lessons;
 pub mod diffusion;
 pub mod guard;
 pub mod sort;
+pub mod improve;
 
 use crate::kit::Tool;
 
@@ -41,6 +42,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(fullsize::FullSize::default()),
         Box::new(datasets::Datasets::default()),
         Box::new(sort::Sort::default()),
+        Box::new(improve::Improve::default()),
         Box::new(filter::Filter::default()),
         Box::new(finetune::Finetune::default()),
         Box::new(best::Best::default()),

@@ -480,6 +480,11 @@ pub(crate) fn is_sensitive_in(cfg: &Value, config_file: &Path, file: &Path) -> b
     if is_inside(config_file, file) || is_inside(&data.join("bob-net-link-keys.json"), file) {
         return true;
     }
+    // The self-improvement run's test questions: a model that has read them can't be tested with them.
+    let agent = of("agentDir");
+    if !agent.is_empty() && is_inside(&Path::new(&agent).join("improve"), file) {
+        return true;
+    }
     let base = file.file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default();
     let low = base.to_lowercase();
     if file.parent() == Some(data.as_path()) && (low == "keys.json" || (low.starts_with("secret-box") && low.ends_with(".json")) || low == "mcp-servers.json") {
@@ -497,7 +502,6 @@ pub(crate) fn is_sensitive_in(cfg: &Value, config_file: &Path, file: &Path) -> b
     if secret_name || EXT.contains(&ext.as_str()) {
         return true;
     }
-    let agent = of("agentDir");
     !agent.is_empty() && is_inside(&Path::new(&agent).join("open-webui-data"), file)
 }
 

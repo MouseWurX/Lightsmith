@@ -109,7 +109,7 @@ fn body(c: &Call) -> Value {
 }
 
 fn inspect(file: &str) -> Value {
-    models::inspect_own(file).unwrap_or_else(|e| json!({ "error": e }))
+    models::inspect_model(file).unwrap_or_else(|e| json!({ "error": e }))
 }
 
 /// POST /api/own-models/pick: the system's file picker; a model file is looked into as well.
@@ -153,7 +153,7 @@ pub fn add(b: &Brain, c: &Call) -> Reply {
         return Reply::err(403, NOT_HERE);
     }
     let bd = body(c);
-    let seen = match models::inspect_own(&js::string_or_empty(get(&bd, "gguf"))) {
+    let seen = match models::inspect_model(&js::string_or_empty(get(&bd, "gguf"))) {
         Ok(v) => v,
         Err(e) => return Reply::err(400, &e),
     };

@@ -42,8 +42,12 @@ pub enum Fit {
     Unknown,
 }
 
-/// Memory a model needs to run: the catalog's figure, or its file size plus a tenth for the context.
-pub fn need_gb(m: &Value) -> f32 { f(m, "vramGB").max(f(m, "sizeGB") * 1.1) }
+/// Memory a model needs to run: the catalog's figure, or its file size plus a tenth for the context. A model whose
+/// lookup table stays on the drive says how much of its size is held in memory ("heldGB").
+pub fn need_gb(m: &Value) -> f32 {
+    let held = f(m, "heldGB");
+    f(m, "vramGB").max(if held > 0.0 { held } else { f(m, "sizeGB") } * 1.1)
+}
 
 pub fn fit(need: f32, hw: &Hardware) -> Fit {
     if need <= 0.0 || (hw.vram_gb <= 0.0 && hw.ram_gb <= 0.0) { return Fit::Unknown; }

@@ -16,6 +16,7 @@
 // on purpose: a file already finished in a stopped folder isn't copied twice; a model split in parts goes with all of
 // them; a full drive says so instead of "lost the line"; the sending window hears when a copy ends.
 
+use crate::engine::parts;
 use crate::hash::Sha256;
 use crate::js::{self, get, is_true};
 use crate::mesh_link::{json_of, Device, Link};
@@ -191,11 +192,13 @@ pub fn model_files(gguf: &Path, mmproj: Option<&Path>) -> Vec<Out> {
     let dir = gguf.parent().unwrap_or(Path::new("")).to_path_buf();
     add(gguf.to_path_buf(), "gguf");
     // "x-00001-of-00004.gguf": the engine opens the first and needs the rest beside it.
-    let split = regex::Regex::new(r"(?i)^(.*-)00001(-of-(\d{5})\.gguf)$").expect("a fixed pattern");
-    if let Some(c) = split.captures(&name) {
-        for i in 2..=c[3].parse::<u32>().unwrap_or(1).min(99) {
-            add(dir.join(format!("{}{i:05}{}", &c[1], &c[2])), "file");
+    if parts::first(gguf) == gguf {
+        for p in parts::all(gguf).into_iter().skip(1) {
+            add(p, "file");
         }
+    }
+    if let parts::Table::File(t) = parts::table(gguf) {
+        add(t, "file");
     }
     let card_file = dir.join(format!("{}.bob.json", &name[..name.len() - 5]));
     let card = size_of(&card_file).filter(|s| *s <= 65536).and_then(|_| js::read_json(&card_file)).filter(Value::is_object);

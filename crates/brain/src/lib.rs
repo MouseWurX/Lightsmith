@@ -74,6 +74,11 @@ mod job_object;
 pub mod js;
 pub mod knowledge;
 pub mod library;
+pub mod improve;
+pub mod improve_lessons;
+pub mod improve_run;
+pub mod skill_versions;
+pub mod trial;
 pub mod skills;
 pub mod library_get;
 pub mod mathml;
@@ -722,6 +727,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/lightwell", handle: lightwell::get_status },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts/stop", handle: library_facts::post_stop },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },
+    Route { group: "lab-writes", method: "GET", path: "/api/improve", handle: improve::get_improve },
+    Route { group: "lab-writes", method: "POST", path: "/api/improve/schedule", handle: improve::post_schedule },
+    Route { group: "lab-writes", method: "POST", path: "/api/improve/decide", handle: improve::post_decide },
+    Route { group: "lab-writes", method: "POST", path: "/api/improve/skill", handle: improve::post_skill },
     Route { group: "knowledge", method: "GET", path: "/api/lab/sort", handle: lightwell_sort::get_sort },
     Route { group: "knowledge", method: "POST", path: "/api/lab/sort", handle: lightwell_sort::post_sort },
     Route { group: "knowledge", method: "POST", path: "/api/lab/sort/control", handle: lightwell_sort::post_control },
