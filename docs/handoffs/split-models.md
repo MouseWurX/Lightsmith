@@ -46,10 +46,13 @@ Picking the model with the app open and finding the card without a set size both
 A Lamplight build with the corrected planner (b291819), run by itself with planning on, did better on that PC: 26 tokens a
 second reading, about 2 writing, 64K context, 1,487 MB lowest free RAM.
 
+On Lamplight 57 (Dec 26, a test copy on the same PC): ready in 182 s, first answer after 440 s, 16.6 to 18 tokens a second
+reading, 1.4 to 1.6 writing, a good 340-word answer, 65,536 context, 2,445 MB lowest free RAM, 14,417 MiB peak card memory.
+
 ## Next step
 
-- Lamplight 57 is pinned and plans split models itself (`GUPPI_PART1_TO_BE` stays 56). Load the model once more on it,
-  with `-lv 4`, and note the lowest free RAM; Lamplight wants both.
+- Lamplight 57 and later plan split models themselves (`GUPPI_PART1_TO_BE` stays 56). Lamplight still wants a `-lv 4` log
+  of this model loading. The engine reads `LLAMA_ARG_LOG_FILE` or `--log-file`, not `LLAMA_LOG_FILE`.
 - A person still has to use it in the app.
 - Pictures (`mmproj`) and the DSpark draft model of this release are not downloaded and not set up.
 - Vulkan and Mac: placed the same way without the expert cache; unproven in our lab, as we have yet to test.
