@@ -94,6 +94,7 @@ pub mod passage_quality;
 pub mod lock_reset;
 pub mod logbook;
 pub mod engine_keeper;
+pub mod looked_up;
 pub mod loops;
 pub mod maestro;
 pub mod model_find;
@@ -690,6 +691,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts", handle: library_facts::post_facts },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/looked-up", handle: looked_up::get_list },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/looked-up/delete", handle: looked_up::post_delete },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/lightwell", handle: lightwell::get_status },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts/stop", handle: library_facts::post_stop },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },

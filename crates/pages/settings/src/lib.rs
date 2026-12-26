@@ -19,6 +19,7 @@ use lightsmith_ui::form::Form;
 use lightsmith_ui::mesh_files::MeshFiles;
 use lightsmith_ui::connect_panels as connect;
 use lightsmith_ui::mesh_status::MeshStatus;
+use lightsmith_ui::looked_up::LookedUp;
 use lightsmith_ui::panels::{Backup, Health, Library, Phone, Devices, Rented, Heads, Request, Serverless};
 use lightsmith_ui::lock_reset::PasscodeReset;
 use lightsmith_ui::people::{Lock, People};
@@ -72,7 +73,7 @@ pub enum Call {
 
 /// The settings that open a panel of their own rather than a form.
 pub enum Panel {
-    Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented), Heads(Heads), MeshFiles(MeshFiles),
+    Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library), LookedUp(LookedUp), Devices(Devices), MeshStatus(MeshStatus), Rented(Rented), Heads(Heads), MeshFiles(MeshFiles),
     People(People), Lock(Lock), Reset(PasscodeReset),
     Telegram(connect::Telegram), Discord(connect::Discord), Email(connect::Email), Calendars(connect::Calendars), WebServices(connect::WebServices), PasswordCheck(connect::PasswordCheck),
 }
@@ -81,7 +82,7 @@ pub enum Panel {
 macro_rules! each {
     ($me:expr, $p:ident => $own:expr, $c:ident => $desk:expr) => {
         match $me {
-            Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own,
+            Panel::Backup($p) => $own, Panel::Health($p) => $own, Panel::Phone($p) => $own, Panel::Serverless($p) => $own, Panel::Library($p) => $own, Panel::LookedUp($p) => $own,
             Panel::Devices($p) => $own, Panel::MeshStatus($p) => $own, Panel::Rented($p) => $own, Panel::Heads($p) => $own, Panel::MeshFiles($p) => $own, Panel::People($p) => $own, Panel::Lock($p) => $own, Panel::Reset($p) => $own,
             Panel::Telegram($c) => $desk, Panel::Discord($c) => $desk, Panel::Email($c) => $desk, Panel::Calendars($c) => $desk, Panel::WebServices($c) => $desk, Panel::PasswordCheck($c) => $desk,
         }
@@ -97,6 +98,7 @@ impl Panel {
             "action.pairPhone" => Panel::Phone(Phone::open()),
             "action.serverless" => Panel::Serverless(Serverless::open()),
             "action.knowledgeLibrary" => Panel::Library(Library::open()),
+            "action.lookedUp" => Panel::LookedUp(LookedUp::open()),
             "action.meshStatus" => Panel::MeshStatus(MeshStatus::open()),
             "action.pairDevice" => Panel::Devices(Devices::open()),
             "rentals" => Panel::Rented(Rented::open()),

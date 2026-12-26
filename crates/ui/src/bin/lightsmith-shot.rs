@@ -5,7 +5,7 @@
 // for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
-use lightsmith_ui::{form, lock_reset, panels, people, screens};
+use lightsmith_ui::{form, lock_reset, looked_up, panels, people, screens};
 use serde_json::json;
 use lightsmith_ui::tokens::Theme;
 use std::path::PathBuf;
@@ -212,6 +212,14 @@ fn main() {
     hd.answer("view", Ok((200, json!({ "github": false, "services": [co("claude", "Claude", true, "platform.claude.com", "claude-opus-5-6", 3.42), co("openai", "OpenAI", false, "platform.openai.com", "gpt-6.2-sol", 0.0), co("gemini", "Gemini", false, "aistudio.google.com", "", 0.0)] }))));
     shot(&mut r, &ctx, Vec2::new(960.0, 1000.0), scale, |c| { set.show(c); hd.show(c.ctx()); }).save_png(out.join("panel-heads.png")).unwrap();
     // The knowledge library: two packs (one benchmark), sources with one downloading and one installed.
+    // Looked-up pages, one of each status.
+    let mut lu = looked_up::LookedUp::open();
+    lu.answer("looked", Ok((200, json!({ "on": true, "held": null, "entries": [
+        { "id": "a", "url": "https://www.example.org/eiffel", "title": "Eiffel Tower", "parts": [{ "digest": "It is 330 metres tall, about as high as an 81-storey building.", "read": "2026-12-23", "status": "confirmed", "checkAgain": "", "due": false, "others": [{ "url": "https://towers.example.net/list", "agrees": true }] }] },
+        { "id": "b", "url": "https://shop.example.com/lamp", "title": "Desk lamp", "parts": [{ "digest": "The desk lamp costs $42.", "read": "2026-12-10", "status": "unverified", "checkAgain": "2026-12-17", "due": true, "others": [] }] },
+        { "id": "c", "url": "https://rivers.example.org/long", "title": "Example River", "parts": [{ "digest": "The river is 312 km long.", "read": "2026-12-22", "status": "disputed", "checkAgain": "", "due": false, "others": [{ "url": "https://maps.example.net/river", "agrees": false }] }] }
+    ] }))));
+    shot(&mut r, &ctx, Vec2::new(960.0, 760.0), scale, |c| { set.show(c); lu.show(c.ctx()); }).save_png(out.join("panel-looked-up.png")).unwrap();
     let mut lib = panels::Library::open();
     lib.answer("packs", Ok((200, json!({ "lookup": true, "embedModel": "embed-small", "packs": [
         { "id": "wikipedia-physics", "name": "Wikipedia: physics", "kind": "reference", "facts": 412880, "built": "2026-12-07", "licence": "CC BY-SA 4.0", "on": true, "meaning": { "model": "embed-small", "count": 412880 } },

@@ -271,7 +271,7 @@ pub fn write_pack(lib: &Path, id: &str, name: &str, entries: &[Entry], placed: &
         .enumerate()
         .map(|(n, e)| {
             let note = if disputed.contains(&crate::library_facts::key(e)) { " (sources disagree on this; check the others)" } else { "" };
-            let f = crate::knowledge::Fact { plugin: id.into(), id: format!("s{n}"), topic: path_of(e), title: e.thing.clone(), text: format!("{}{note}", e.line()), patch: String::new(), source: e.source.clone(), date: String::new(), licence: meta.licence.clone() };
+            let f = crate::knowledge::Fact { plugin: id.into(), id: format!("s{n}"), topic: path_of(e), title: e.thing.clone(), text: format!("{}{note}", e.line()), patch: String::new(), source: e.source.clone(), date: String::new(), licence: meta.licence.clone(), ..Default::default() };
             f.to_json(0.0).to_string()
         })
         .collect();

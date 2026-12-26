@@ -87,6 +87,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [meaning-search.md](docs/handoffs/meaning-search.md): search by meaning on big packs: engine sizes, resuming, fair scoring.
+- [looked-up.md](docs/handoffs/looked-up.md): remembering what the web answered: the Looked up pack, its rules, its page.
 - [knowledge-bases.md](docs/handoffs/knowledge-bases.md): UniProt, MeSH, ChEBI and USDA foods as Lightwell facts packs.
 - [equation-reader.md](docs/handoffs/equation-reader.md): equations a PDF only draws (matrices, sums, systems), read by two small models and kept only when both agree and match the PDF.
 - [pdf-maths.md](docs/handoffs/pdf-maths.md): maths in PDFs (fractions, roots, powers, drawn letters), how it was checked against publishers' own files, what is still marked unreadable.

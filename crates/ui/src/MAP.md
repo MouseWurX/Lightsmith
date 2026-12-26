@@ -18,6 +18,7 @@ pages own those.
 | The system's file dialogs, owned by the window | `dialog.rs` `file` |
 | Mesh status (each device's state, GPU sharing now, Check links, Wi-Fi band, link log) and the "This GPU is helping run a model for..." line Activity shows | `mesh_status.rs` (`MeshStatus`, `state`, `details`, `lent_line`) |
 | Back up or restore, Health page, Pair a phone, Pair a computer (Mesh pairing), Serverless cloud GPUs, Rented GPUs, Chat heads, Knowledge library (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Devices`, `Serverless`, `Rented`, `Heads`, `Library`, `Request` with its `privacy_ok`, `refused`, `ago`) |
+| Looked-up pages (what Remember what it looks up kept, with Delete) | `looked_up.rs` |
 | Files between Mesh devices: the cards over every page (`Cards`) and the Settings, Mesh panel (`MeshFiles`) | `mesh_files.rs` |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |
 | Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog; live file results from instant file search under the fixed results (`wants_files`, `set_files`; the window asks `GET /api/core/find-files` in `crates/app/src/main.rs`) | `find.rs` (`Item`, `rank`, `Find`) |
