@@ -262,11 +262,11 @@ pub enum PlanPick {
     Change(String),
 }
 
-/// Where the answers and tool results of a turn come from.
 /// Where a saved message keeps the turn note it was sent with, and the entries that note shows.
 pub const NOTE: &str = "turnNote";
 pub const NOTE_SHOWS: &str = "noteShows";
 
+/// Where the answers and tool results of a turn come from.
 pub trait Driver {
     /// The model's answer to one request (`body`, exactly as sent), as Bob keeps it in the chat: content, and calls
     /// with their arguments as objects. `review` is the reviewer copy's request (brain-hats.js wearHat).
