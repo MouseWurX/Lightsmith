@@ -1,0 +1,25 @@
+# Tests the desktop's job queue (ops/job-queue, Windows PowerShell 5.1) on Windows, on a throwaway queue folder. Only when
+# its files change, and on drafts too: it takes a few minutes, and nothing else runs these scripts before the desktop does.
+name: Job queue
+
+on:
+  pull_request:
+    paths: ['ops/job-queue/**', '.github/workflows/job-queue.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-queue-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ops\job-queue\test.ps1

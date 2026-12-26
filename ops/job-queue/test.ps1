@@ -12,7 +12,7 @@ $lock = Join-Path $q 'fake-lock.txt'
 # The game watch looks for a fake game this test starts itself (a renamed copy of ping), never for a real game.
 $fakeGame = 'fake-game-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 $testCfg = @{ owner_name = 'tester'; lock_path = $lock; reserve_ram_gb = 0; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50
-    game_processes = @($fakeGame); game_close_seconds = 2; game_stop_ram_gb = 0.05; game_hook = 'echo hook-called'; panel_port = (Get-Random -Minimum 40001 -Maximum 50000) }
+    game_processes = @($fakeGame); game_close_seconds = 2; game_stop_ram_gb = 0.05; game_hook = 'echo hook-called'; announce = $false; away_quiet_minutes = 1; panel_port = (Get-Random -Minimum 40001 -Maximum 50000) }
 $testCfg |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $q 'queue-config.json')
 New-Item -ItemType Directory -Path (Join-Path $q 'jobs') | Out-Null
@@ -169,6 +169,47 @@ try {
     $hl = Get-Content -LiteralPath (Join-Path $q 'logs\game-hook.log') -Raw -ErrorAction SilentlyContinue
     Check 'the game hook runs with pause, then resume' ($hl -match 'hook-called pause' -and $hl -match 'hook-called resume')
     Stop-Process -Id $runnerProc.Id -Force -ErrorAction SilentlyContinue
+    # Stopped by force, the runner leaves its job in running\; clear the deck for the next part.
+    Start-Sleep -Seconds 1
+    foreach ($d in 'jobs', 'running', 'bump') { Get-ChildItem -LiteralPath (Join-Path $q $d) -File | Remove-Item -Force }
+    Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
+
+    # away_only: runs only while nobody uses the PC (a file here says how long that has been), and makes way.
+    $idle = Join-Path $q 'idle.txt'; Set-Content -LiteralPath $idle '5'
+    $awayJob = Queue @{ name = 'away'; command = (& $sleeper 'away.pid'); gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 5; away_only = $true; go = $go } 60
+    $later = Queue @{ name = 'later'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; not_before = (Get-Date).AddHours(1).ToString('o'); go = $go }
+    $over = Queue @{ name = 'over'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; until = (Get-Date).AddMinutes(-1).ToString('o'); go = $go }
+    $badTime = Queue @{ name = 'badtime'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; not_before = 'soon'; go = $go }
+    $runnerProc = Start-Process -FilePath powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $runner + '" -QueueDir "' + $q + '" -PollSeconds 10 -IdleFile "' + $idle + '"') -NoNewWindow -PassThru
+    function Next([string]$id) { $s3 = Get-Content -LiteralPath (Join-Path $q 'status.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue; return (@($s3.next | Where-Object { $_.id -eq $id }) | Select-Object -First 1).why }
+    Check 'an away_only job waits while the PC is in use' (WaitFor { (Next $awayJob) -match 'nobody uses the PC' })
+    Check 'a job waits for its scheduled start' ((Next $later) -match 'scheduled for')
+    Check 'a job whose hours have passed is put away' ((Result 'done' $over).result -match 'hours are over')
+    Check 'a start that is no time is refused' ((Result 'rejected' $badTime).refused -match 'not_before')
+    Set-Content -LiteralPath $idle '100'
+    Check 'it starts once the PC has been quiet long enough' (WaitFor { Test-Path (Join-Path $work 'away.pid') })
+    Set-Content -LiteralPath $idle '0'
+    $t0 = Get-Date
+    Check 'using the PC stops it, though a pass is 10 s away' (WaitFor { -not (Alive (Join-Path $work 'away.pid')) } 5)
+    Write-Output "      stopped after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
+    Check 'it is back in the queue, behind the others, and the lock is free' (WaitFor { $f = Join-Path $q "jobs\$awayJob.json"; (Test-Path $f) -and (Get-Content -LiteralPath $f -Raw | ConvertFrom-Json).away_stops -eq 1 -and -not (Test-Path (Join-Path $q "bump\$awayJob")) -and -not (Test-Path -LiteralPath $lock) } 10)
+    Remove-Item -LiteralPath (Join-Path $work 'away.pid')
+    Set-Content -LiteralPath $idle '100'
+    Check 'it carries on after the quiet time' (WaitFor { Test-Path (Join-Path $work 'away.pid') })
+    $first = Queue @{ name = 'first'; command = 'echo first'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 1
+    Check 'another GPU job goes first' (WaitFor { Result 'done' $first })
+    Check 'and the away_only job comes back after it' (WaitFor { (Test-Path (Join-Path $q "running\$awayJob.json")) -and (Get-Content -LiteralPath (Join-Path $q "running\$awayJob.json") -Raw | ConvertFrom-Json).away_stops -eq 2 })
+    $gameProc = Start-Process -FilePath $gameExe -ArgumentList '-n 600 127.0.0.1' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $q 'game-out2.txt')
+    Check 'a game stops it too' (WaitFor { (Test-Path (Join-Path $q "jobs\$awayJob.json")) -and (Get-Content -LiteralPath (Join-Path $q "jobs\$awayJob.json") -Raw | ConvertFrom-Json).game_stops -eq 1 } 6)
+    Stop-Process -Id $gameProc.Id -Force
+    Check 'it comes back when the game has closed' (WaitFor { Test-Path (Join-Path $q "running\$awayJob.json") })
+    Stop-Process -Id $runnerProc.Id -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+    foreach ($d in 'jobs', 'running') { Get-ChildItem -LiteralPath (Join-Path $q $d) -File | Remove-Item -Force }
+    Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
+    $ends = Queue @{ name = 'ends'; command = (& $sleeper 'ends.pid'); ram_gb = 0.1; disk_gb = 0; max_minutes = 5; until = (Get-Date).AddSeconds(8).ToString('o'); go = $go }
+    RunOnce
+    Check 'a running job stops when its hours are over, and is not a failure' ((Result 'done' $ends).result -match 'hours are over' -and -not (Alive (Join-Path $work 'ends.pid')))
 }
 catch { Write-Output "ERROR $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; $script:fails++ }
 finally {

@@ -13,7 +13,8 @@
 param(
     [string]$QueueDir = $PSScriptRoot,
     [switch]$Once,
-    [int]$PollSeconds = 10
+    [int]$PollSeconds = 10,
+    [string]$IdleFile = ''          # tests: a file with the seconds since the last mouse or keyboard use, instead of asking Windows
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,6 +35,9 @@ $cfg = @{
     game_processes  = @('StarCitizen', 'RSI Launcher')   # process names, without .exe; empty turns it off
     game_close_seconds = 60  # how long the game must stay closed before the queue resumes (the launcher restarts itself)
     game_stop_ram_gb = 8     # running jobs needing this much RAM are stopped too, GPU or not
+    # Jobs with "away_only": run only after nobody has used the PC for this long, and stopped within a second or two of use.
+    away_quiet_minutes = 15
+    announce        = $true  # write this folder's path to %LOCALAPPDATA%\Lightsmith\job-queue.txt, where the app finds the queue
     game_hook       = ''     # optional command run with "pause" when a game opens and "resume" when it closes (a sandbox VM's save)
 }
 $cfgFile = Join-Path $QueueDir 'queue-config.json'
@@ -144,6 +148,9 @@ function Read-Job([System.IO.FileInfo]$file) {
         est_minutes = [double](Get-Prop $j 'est_minutes' 0)
         heartbeat_minutes = [double](Get-Prop $j 'heartbeat_minutes' 0)
         game        = [string](Get-Prop $j 'game' '')   # "keep": stays running while a game runs (its clock waits), e.g. a VM the game hook saves
+        away        = ((Get-Prop $j 'away_only' $false) -eq $true)   # runs only while nobody uses the PC; every other job goes first
+        not_before  = $null    # the scheduled start
+        until       = $null    # the scheduled end: stopped then, not re-queued
         bumped      = $false
         go_by       = [string](Get-Prop (Get-Prop $j 'go' $null) 'by' '')
         go_at       = [string](Get-Prop (Get-Prop $j 'go' $null) 'at' '')
@@ -154,6 +161,12 @@ function Read-Job([System.IO.FileInfo]$file) {
     $t = [DateTimeOffset]::MinValue
     if ($qa -and [DateTimeOffset]::TryParse($qa, [ref]$t)) { $job.queued_at = $t }
 
+    foreach ($k in 'not_before', 'until') {
+        $v = [string](Get-Prop $j $k '')
+        $w = [DateTimeOffset]::MinValue
+        if ($v) { if ([DateTimeOffset]::TryParse($v, [ref]$w)) { $job[$k] = $w } else { throw "$k is not a time: $v" } }
+    }
+    if ($job.not_before -and $job.until -and $job.until -le $job.not_before) { throw 'until is not after not_before' }
     if (-not $job.name) { throw 'no name' }
     if (-not $job.command) { throw 'no command' }
     if (-not $job.project -and $job.thread -match '^\s*(.+?)\s+/\s+(.+)$') { $job.project = $Matches[1]; $job.thread = $Matches[2] }   # "Project / thread"
@@ -230,6 +243,7 @@ function Take-Lock($job) {
 function Free-Lock {
     $h = Lock-Holder
     if ($h -and $h.StartsWith($myTag)) { Remove-Item -LiteralPath $cfg.lock_path -Force -ErrorAction SilentlyContinue }
+}
 # A GPU lock this runner wrote is stale whenever none of its GPU jobs is running (a job that ended while the runner
 # was busy, or a lock left by an earlier runner). Free it then. A lock someone else wrote is never touched.
 function Free-StaleLock {
@@ -239,6 +253,55 @@ function Free-StaleLock {
     Log "freed a stale GPU lock this runner wrote: $h"
     Free-Lock
 }
+
+# Whether someone is using the PC: '' when nobody has for away_quiet_minutes, else why not. Windows keeps the time of the
+# last mouse or keyboard use; a program in full screen (a game played with a controller, a film) counts as use too.
+# Only answers for the signed-in session the runner is in, which is where the scheduled task runs it.
+if (-not ('NpcQueue.Input' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace NpcQueue {
+public static class Input {
+    [StructLayout(LayoutKind.Sequential)]
+    struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+    [DllImport("user32.dll")]
+    static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+    [DllImport("kernel32.dll")]
+    static extern uint GetTickCount();
+    [DllImport("shell32.dll")]
+    static extern int SHQueryUserNotificationState(out int state);
+    // Seconds since the last use, or -1 when Windows doesn't say. uint arithmetic, so the 49-day wrap is right.
+    public static double IdleSeconds() {
+        LASTINPUTINFO i = new LASTINPUTINFO();
+        i.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+        if (!GetLastInputInfo(ref i)) return -1;
+        return unchecked(GetTickCount() - i.dwTime) / 1000.0;
+    }
+    // 2 a full-screen program, 3 a full-screen Direct3D program, 4 presentation mode.
+    public static bool FullScreen() {
+        int s;
+        return SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4;
+    }
+}
+}
+'@
+}
+function In-Use {
+    if ($IdleFile) { $idle = [double](Get-Content -LiteralPath $IdleFile -Raw); $full = $false }
+    else { $idle = [NpcQueue.Input]::IdleSeconds(); $full = [NpcQueue.Input]::FullScreen() }
+    if ($idle -lt 0) { return "Windows doesn't say when the PC was last used" }
+    if ($full) { return 'a program is in full screen' }
+    $quiet = [double]$cfg.away_quiet_minutes
+    if ($idle -lt $quiet * 60) { return "the PC was used $([math]::Floor($idle / 60)) min ago (starts after $quiet quiet min)" }
+    return ''
+}
+function Check-Away {
+    $ids = @($running.Keys | Where-Object { $running[$_].job.away })
+    if (-not $ids.Count) { return }
+    $why = In-Use
+    if (-not $why) { return }
+    foreach ($id in $ids) { try { Requeue-Job $id 'the PC is in use' 'away_stops' } catch { Log "away stop error on $($id): $($_.Exception.Message)" } }
 }
 
 # Gaming: worked out from the programs running at every pass, never from a remembered flag, so a launcher that
@@ -279,7 +342,7 @@ function Check-Game {
         # Every pass, not only the first: a job that started in the same second as the game goes too.
         foreach ($id in @($running.Keys)) {
             $r = $running[$id]; $j = $r.job
-            if ($j.game -ne 'keep' -and ($j.gpu -or ($j.ram_gb -ge [double]$cfg.game_stop_ram_gb))) { try { Requeue-ForGame $id $name } catch { Log "game stop error on $($id): $($_.Exception.Message)" } }
+            if ($j.away -or ($j.game -ne 'keep' -and ($j.gpu -or ($j.ram_gb -ge [double]$cfg.game_stop_ram_gb)))) { try { Requeue-Job $id "$name opened" 'game_stops' } catch { Log "game stop error on $($id): $($_.Exception.Message)" } }
             elseif (-not $r.gameSince) { $r.gameSince = Now }   # jobs left running: their clock and heartbeat wait for the game
         }
         return
@@ -353,7 +416,7 @@ function Finish-Job([string]$id, [string]$why) {
         $result = 'ok'
         if (-not $ok) { if ($why -eq 'exited') { $result = "exit code $code" } else { $result = $why } }
         Append $r.log "== $(Stamp $ended) end: $result after $mins min"
-        $folder = 'done'; if (-not $ok) { $folder = 'failed' }
+        $folder = 'done'; if (-not $ok -and $why -ne 'its hours are over') { $folder = 'failed' }
         Save-Result $job $folder @{ entered = (Stamp $job.queued_at); result = $result; exit_code = $code; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins; log = $r.log }
         Remove-Item -LiteralPath $job.file -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $r.beat -Force -ErrorAction SilentlyContinue
@@ -368,24 +431,28 @@ function Finish-Job([string]$id, [string]$why) {
     }
 }
 
-# Stops a running job because a game opened, and puts it back at the front of the queue with the same go.
-function Requeue-ForGame([string]$id, [string]$gameName) {
+# Stops a running job for now and puts it back in the queue with the same go, its place kept. A job stopped by a game
+# goes to the front; an away_only job stays behind every other job. $counter counts the stops in the job file.
+function Requeue-Job([string]$id, [string]$why, [string]$counter) {
     $r = $running[$id]
     $job = $r.job
     try {
+        $t0 = Get-Date
         Stop-Tree $r
+        $ms = [math]::Round(((Get-Date) - $t0).TotalMilliseconds)
         $mins = [math]::Round(((Now) - $r.started).TotalMinutes, 1)
-        Append $r.log "== $(Stamp (Now)) stopped after $mins min: $gameName opened; back at the front of the queue, starts again when the game closes"
+        Append $r.log "== $(Stamp (Now)) stopped after $mins min: $why; back in the queue, starts again later"
         $o = $job.raw
-        $n = [int](Get-Prop $o 'game_stops' 0) + 1
-        $o | Add-Member -NotePropertyName game_stops -NotePropertyValue $n -Force
+        $n = [int](Get-Prop $o $counter 0) + 1
+        $o | Add-Member -NotePropertyName $counter -NotePropertyValue $n -Force
+        $o | Add-Member -NotePropertyName queued_at -NotePropertyValue $job.queued_at.ToString('o') -Force
         $dest = Join-Path $dirs.jobs ($id + '.json')
         ($o | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $dest -Encoding UTF8
         (Get-Item -LiteralPath $dest).LastWriteTime = (Get-Date).AddSeconds(-10)
-        New-Item -ItemType File -Force -Path (Join-Path $dirs.bump $id) | Out-Null
+        if (-not $job.away) { New-Item -ItemType File -Force -Path (Join-Path $dirs.bump $id) | Out-Null }
         Remove-Item -LiteralPath $job.file -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $r.beat -Force -ErrorAction SilentlyContinue
-        Log "stopped for gaming ($gameName) after $mins min and re-queued at the front (game stop $n): $id ($($job.name))"
+        Log "stopped in $ms ms and re-queued ($why; ran $mins min, $counter $n): $id ($($job.name))"
     } finally {
         try { [NpcQueue.JobObject]::Kill($r.handle); [NpcQueue.JobObject]::Close($r.handle) } catch { }
         if ($job.gpu) { Free-Lock }
@@ -401,6 +468,7 @@ function Check-Running {
 function Check-One([string]$id) {
     $r = $running[$id]
     if ($r.proc.HasExited) { Finish-Job $id 'exited'; return }
+    if ($r.job.until -and (Now) -ge $r.job.until) { Finish-Job $id 'its hours are over'; return }
     # Time spent paused for a game doesn't count against the job's longest run time or its heartbeat.
     $ran = ((Now) - $r.started).TotalMinutes - $r.gamePaused
     if ($r.gameSince) { $ran -= ((Now) - $r.gameSince).TotalMinutes }
@@ -419,6 +487,11 @@ function Check-One([string]$id) {
 
 # Why a job can't start right now, or '' when it fits.
 function Why-Not($job) {
+    if ($job.not_before -and (Now) -lt $job.not_before) { return "scheduled for $(Stamp $job.not_before)" }
+    if ($job.away) {
+        $use = In-Use
+        if ($use) { return "waits until nobody uses the PC: $use" }
+    }
     if ($job.gpu) {
         foreach ($r in $running.Values) { if ($r.job.gpu) { return "waiting for the GPU (running $($r.job.name))" } }
         $h = Lock-Holder
@@ -437,8 +510,25 @@ function Why-Not($job) {
 
 $waitingWhy = @{}
 
+# Stops the running away_only jobs when that lets another job start (the card, or enough RAM). True when it stopped any.
+# At most once in half an hour for each waiting job: an away_only job may give back less RAM than it asked for.
+$roomMade = @{}
+function Make-Room($job) {
+    if ($job.not_before -and (Now) -lt $job.not_before) { return $false }
+    $away = @($running.Values | Where-Object { $_.job.away })
+    if (-not $away.Count) { return $false }
+    if ($job.gpu -and @($running.Values | Where-Object { $_.job.gpu -and -not $_.job.away }).Count) { return $false }
+    if ($roomMade[$job.id] -and ((Now) - $roomMade[$job.id]).TotalMinutes -lt 30) { return $false }
+    $back = 0; foreach ($r in $away) { $back += $r.job.ram_gb }
+    if ($job.ram_gb -gt ((Free-RamGb) + $back - $cfg.reserve_ram_gb)) { return $false }
+    $roomMade[$job.id] = Now
+    foreach ($r in $away) { Requeue-Job $r.job.id "$($job.name) goes first" 'away_stops' }
+    return $true
+}
+
 function Pass {
     try { Check-Game } catch { Log "game check error: $($_.Exception.Message)" }
+    Check-Away
     Check-Running
     Free-StaleLock
     $waitingWhy.Clear()
@@ -452,7 +542,15 @@ function Pass {
             Log "cancelled before start: $($f.BaseName)"
             continue
         }
-        try { $jb = Read-Job $f; $jb.bumped = Test-Path -LiteralPath (Join-Path $dirs.bump $f.BaseName); $jobs += , $jb }
+        try {
+            $jb = Read-Job $f
+            if ($jb.until -and (Now) -ge $jb.until) {
+                Save-Result $jb 'done' @{ result = 'its hours are over'; ended = (Stamp (Now)) }
+                Remove-Item -LiteralPath $f.FullName -Force
+                Log "its hours are over: $($jb.id)"
+                continue
+            }
+            $jb.bumped = Test-Path -LiteralPath (Join-Path $dirs.bump $f.BaseName); $jobs += , $jb }
         catch {
             $reason = $_.Exception.Message
             $o = [ordered]@{ id = $f.BaseName; refused = $reason; refused_at = (Stamp (Now)); file = (Get-Content -LiteralPath $f.FullName -Raw) }
@@ -463,9 +561,11 @@ function Pass {
     }
     # Bumped jobs first, then oldest first. Paused (a file named "paused" in the queue folder): start nothing new.
     $paused = (Test-Path -LiteralPath (Join-Path $QueueDir 'paused')) -or [bool]$script:game
-    foreach ($job in @($jobs | Sort-Object { -not $_.bumped }, { $_.queued_at.UtcDateTime }, { $_.id })) {
+    # An away_only job comes after every other, and stops when one that could use its place is waiting.
+    foreach ($job in @($jobs | Sort-Object { $_.away }, { -not $_.bumped }, { $_.queued_at.UtcDateTime }, { $_.id })) {
         if ($paused) { $pi = Pause-Info; $waitingWhy[$job.id] = @{ job = $job; why = "the queue is paused by $($pi.by)" }; continue }
         $why = Why-Not $job
+        if ($why -and -not $job.away -and (Make-Room $job)) { $why = Why-Not $job }
         if ($why) { $waitingWhy[$job.id] = @{ job = $job; why = $why }; continue }
         if ($job.gpu -and -not (Take-Lock $job)) { $waitingWhy[$job.id] = @{ job = $job; why = "waiting for the GPU lock: $(Lock-Holder)" }; continue }
         try { Start-QueuedJob $job }
@@ -488,7 +588,7 @@ function Write-Status {
         [ordered]@{ id = $r.job.id; name = $r.job.name; project = $r.job.project; thread = $r.job.thread; entered = (Stamp $r.job.queued_at); gpu = $r.job.gpu; started = (Stamp $r.started)
             minutes = [math]::Round(($now - $r.started).TotalMinutes, 1); est_minutes = $r.job.est_minutes; max_minutes = $r.job.max_minutes; log = $r.log }
     })
-    $next = @(foreach ($w in @($waitingWhy.Values | Sort-Object { -not $_.job.bumped }, { $_.job.queued_at.UtcDateTime }, { $_.job.id })) {
+    $next = @(foreach ($w in @($waitingWhy.Values | Sort-Object { $_.job.away }, { -not $_.job.bumped }, { $_.job.queued_at.UtcDateTime }, { $_.job.id })) {
         [ordered]@{ id = $w.job.id; name = $w.job.name; project = $w.job.project; thread = $w.job.thread; gpu = $w.job.gpu; queued = (Stamp $w.job.queued_at); est_minutes = $w.job.est_minutes; bumped = $w.job.bumped; why = $w.why }
     })
     $st = [ordered]@{ updated = (Stamp $now); runner_pid = $PID; paused = (Pause-Info); gpu_lock = (Lock-Holder); free_ram_gb = (Free-RamGb)
@@ -570,6 +670,13 @@ foreach ($f in @(Get-ChildItem -LiteralPath $dirs.done, $dirs.failed -Filter '*.
             started = (Get-Prop $d 'started' ''); ended = (Get-Prop $d 'ended' ''); minutes = (Get-Prop $d 'minutes' '') })
     } catch { }
 }
+if (-not $Once -and $cfg.announce -and $env:LOCALAPPDATA) {
+    try {
+        $known = Join-Path $env:LOCALAPPDATA 'Lightsmith'
+        New-Item -ItemType Directory -Force -Path $known | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $known 'job-queue.txt'), $QueueDir, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Log "could not write job-queue.txt: $($_.Exception.Message)" }
+}
 Log "runner started (pid $PID, queue $QueueDir)"
 
 try {
@@ -581,7 +688,14 @@ try {
         while ($true) {
             try { Ensure-Panel } catch { Log "panel start error: $($_.Exception.Message)" }
             try { Pass } catch { Log "pass error: $($_.Exception.Message)" }
-            Start-Sleep -Seconds $PollSeconds
+            # Between passes a running job that has to make way is looked after every second.
+            for ($i = 0; $i -lt $PollSeconds; $i++) {
+                Start-Sleep -Seconds 1
+                try {
+                    Check-Away
+                    if (-not $script:game -and @($running.Values | Where-Object { $_.job.gpu -or $_.job.away }).Count) { Check-Game }
+                } catch { Log "watch error: $($_.Exception.Message)" }
+            }
         }
     }
 } finally {
