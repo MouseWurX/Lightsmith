@@ -29,6 +29,12 @@ $cfg = @{
     require_project_after = ''   # jobs entered before this time may leave out project (an upgrade aid)
     time_zone       = ''     # Windows zone id for times in logs and status, normally left empty
     keep_done       = 50     # finished jobs listed in the status file
+    # Gaming: while one of these programs runs, the queue pauses itself, stops running GPU jobs (and jobs that need
+    # game_stop_ram_gb or more RAM) and puts them back at the front, and resumes game_close_seconds after the last one closes.
+    game_processes  = @('StarCitizen', 'RSI Launcher')   # process names, without .exe; empty turns it off
+    game_close_seconds = 60  # how long the game must stay closed before the queue resumes (the launcher restarts itself)
+    game_stop_ram_gb = 8     # running jobs needing this much RAM are stopped too, GPU or not
+    game_hook       = ''     # optional command run with "pause" when a game opens and "resume" when it closes (a sandbox VM's save)
 }
 $cfgFile = Join-Path $QueueDir 'queue-config.json'
 if (Test-Path -LiteralPath $cfgFile) {
@@ -137,6 +143,7 @@ function Read-Job([System.IO.FileInfo]$file) {
         max_minutes = [double](Get-Prop $j 'max_minutes' -1)
         est_minutes = [double](Get-Prop $j 'est_minutes' 0)
         heartbeat_minutes = [double](Get-Prop $j 'heartbeat_minutes' 0)
+        game        = [string](Get-Prop $j 'game' '')   # "keep": stays running while a game runs (its clock waits), e.g. a VM the game hook saves
         bumped      = $false
         go_by       = [string](Get-Prop (Get-Prop $j 'go' $null) 'by' '')
         go_at       = [string](Get-Prop (Get-Prop $j 'go' $null) 'at' '')
@@ -199,7 +206,10 @@ function Free-DiskGb([string]$drive) {
 # Paused when a file named "paused" exists. It says who paused and when ({"by":..., "at":..., "from":...}).
 function Pause-Info {
     $p = Join-Path $QueueDir 'paused'
-    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    if (-not (Test-Path -LiteralPath $p)) {
+        if ($script:game) { return [ordered]@{ by = "gaming ($($script:game.name) is running)"; at = (Stamp $script:game.since); from = 'game watch: GPU jobs stopped and re-queued at the front; resumes when the game closes' } }
+        return $null
+    }
     try { $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json; return [ordered]@{ by = [string](Get-Prop $o 'by' 'unknown'); at = [string](Get-Prop $o 'at' ''); from = [string](Get-Prop $o 'from' '') } }
     catch { return [ordered]@{ by = 'unknown'; at = ''; from = '' } }
 }
@@ -220,6 +230,63 @@ function Take-Lock($job) {
 function Free-Lock {
     $h = Lock-Holder
     if ($h -and $h.StartsWith($myTag)) { Remove-Item -LiteralPath $cfg.lock_path -Force -ErrorAction SilentlyContinue }
+}
+
+# Gaming: worked out from the programs running at every pass, never from a remembered flag, so a launcher that
+# closes and reopens (or a runner restart mid-game) can't leave the queue thinking it is already paused.
+$script:game = $null       # @{ name; since } while a game program runs
+$script:gameGone = $null   # when the game programs were last seen gone, while waiting game_close_seconds to resume
+function Game-Running {
+    $names = @($cfg.game_processes | Where-Object { $_ })
+    if (-not $names.Count) { return $null }
+    $p = @(Get-Process -Name $names -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($p.Count) { return $p[0].ProcessName }
+    return $null
+}
+function Run-GameHook([string]$what) {
+    if (-not $cfg.game_hook) { return }
+    $hookLog = Join-Path $dirs.logs 'game-hook.log'
+    Append $hookLog "== $(Stamp (Now)) $what"
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = "$env:SystemRoot\System32\cmd.exe"
+        $psi.Arguments = '/d /s /c "' + [string]$cfg.game_hook + ' ' + $what + ' >> "' + $hookLog + '" 2>&1"'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $h = [System.Diagnostics.Process]::Start($psi)
+        if (-not $h.WaitForExit(180000)) { Log "game hook ($what) still running after 3 min; left running"; return }
+        Log "game hook ($what) exit code $($h.ExitCode)"
+    } catch { Log "game hook ($what) failed: $($_.Exception.Message)" }
+}
+function Check-Game {
+    $name = Game-Running
+    if ($name) {
+        $script:gameGone = $null
+        if (-not $script:game) {
+            $script:game = @{ name = $name; since = (Now) }
+            Log "game open ($name): queue paused, GPU and big-RAM jobs stopped and re-queued at the front"
+            Run-GameHook 'pause'
+        }
+        # Every pass, not only the first: a job that started in the same second as the game goes too.
+        foreach ($id in @($running.Keys)) {
+            $r = $running[$id]; $j = $r.job
+            if ($j.game -ne 'keep' -and ($j.gpu -or ($j.ram_gb -ge [double]$cfg.game_stop_ram_gb))) { try { Requeue-ForGame $id $name } catch { Log "game stop error on $($id): $($_.Exception.Message)" } }
+            elseif (-not $r.gameSince) { $r.gameSince = Now }   # jobs left running: their clock and heartbeat wait for the game
+        }
+        return
+    }
+    if (-not $script:game) { return }
+    if (-not $script:gameGone) { $script:gameGone = Now; return }
+    if (((Now) - $script:gameGone).TotalSeconds -lt [double]$cfg.game_close_seconds) { return }
+    Log "game closed ($($script:game.name), open since $(Stamp $script:game.since)): queue resumed"
+    $script:game = $null; $script:gameGone = $null
+    foreach ($r in $running.Values) {
+        if ($r.gameSince) {
+            $r.gamePaused += ((Now) - $r.gameSince).TotalMinutes; $r.gameSince = $null
+            try { [System.IO.File]::WriteAllText($r.beat, (Stamp (Now))) } catch { }   # a fresh heartbeat, so it isn't stopped for the game's silence
+        }
+    }
+    Run-GameHook 'resume'
 }
 
 # ---------------------------------------------------------------------------------------------------- running jobs
@@ -253,7 +320,7 @@ function Start-QueuedJob($job) {
     $proc = [System.Diagnostics.Process]::Start($psi)
     if (-not [NpcQueue.JobObject]::Add($handle, $proc.Handle)) { Log "warning: $($job.id) could not join its job object; tree kill fallback only" }
 
-    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat }
+    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat; gameSince = $null; gamePaused = 0.0 }
     Remove-Item -LiteralPath (Join-Path $dirs.bump $job.id) -Force -ErrorAction SilentlyContinue
     Log "start $($job.id) ($($job.name), project $($job.project), thread $($job.thread), entered $(Stamp $job.queued_at), gpu $($job.gpu), ram $($job.ram_gb) GB, disk $($job.disk_gb) GB, max $($job.max_minutes) min, go by $($job.go_by) at $($job.go_at))"
 }
@@ -292,6 +359,31 @@ function Finish-Job([string]$id, [string]$why) {
     }
 }
 
+# Stops a running job because a game opened, and puts it back at the front of the queue with the same go.
+function Requeue-ForGame([string]$id, [string]$gameName) {
+    $r = $running[$id]
+    $job = $r.job
+    try {
+        Stop-Tree $r
+        $mins = [math]::Round(((Now) - $r.started).TotalMinutes, 1)
+        Append $r.log "== $(Stamp (Now)) stopped after $mins min: $gameName opened; back at the front of the queue, starts again when the game closes"
+        $o = $job.raw
+        $n = [int](Get-Prop $o 'game_stops' 0) + 1
+        $o | Add-Member -NotePropertyName game_stops -NotePropertyValue $n -Force
+        $dest = Join-Path $dirs.jobs ($id + '.json')
+        ($o | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $dest -Encoding UTF8
+        (Get-Item -LiteralPath $dest).LastWriteTime = (Get-Date).AddSeconds(-10)
+        New-Item -ItemType File -Force -Path (Join-Path $dirs.bump $id) | Out-Null
+        Remove-Item -LiteralPath $job.file -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $r.beat -Force -ErrorAction SilentlyContinue
+        Log "stopped for gaming ($gameName) after $mins min and re-queued at the front (game stop $n): $id ($($job.name))"
+    } finally {
+        try { [NpcQueue.JobObject]::Kill($r.handle); [NpcQueue.JobObject]::Close($r.handle) } catch { }
+        if ($job.gpu) { Free-Lock }
+        $running.Remove($id)
+    }
+}
+
 function Check-Running {
     foreach ($id in @($running.Keys)) {
         try { Check-One $id } catch { Log "check error on $($id): $($_.Exception.Message)" }
@@ -300,8 +392,11 @@ function Check-Running {
 function Check-One([string]$id) {
     $r = $running[$id]
     if ($r.proc.HasExited) { Finish-Job $id 'exited'; return }
-    if (((Now) - $r.started).TotalMinutes -gt $r.job.max_minutes) { Finish-Job $id "stopped at its longest run time ($($r.job.max_minutes) min)"; return }
-    if ($r.job.heartbeat_minutes -gt 0) {
+    # Time spent paused for a game doesn't count against the job's longest run time or its heartbeat.
+    $ran = ((Now) - $r.started).TotalMinutes - $r.gamePaused
+    if ($r.gameSince) { $ran -= ((Now) - $r.gameSince).TotalMinutes }
+    if ($ran -gt $r.job.max_minutes) { Finish-Job $id "stopped at its longest run time ($($r.job.max_minutes) min, not counting gaming pauses)"; return }
+    if ($r.job.heartbeat_minutes -gt 0 -and -not $r.gameSince) {
         $last = [DateTimeOffset](Get-Item -LiteralPath $r.beat).LastWriteTime
         if (((Now) - $last).TotalMinutes -gt $r.job.heartbeat_minutes) { Finish-Job $id "stopped: no heartbeat for $($r.job.heartbeat_minutes) min"; return }
     }
@@ -334,6 +429,7 @@ function Why-Not($job) {
 $waitingWhy = @{}
 
 function Pass {
+    try { Check-Game } catch { Log "game check error: $($_.Exception.Message)" }
     Check-Running
     $waitingWhy.Clear()
     $jobs = @()
@@ -356,7 +452,7 @@ function Pass {
         }
     }
     # Bumped jobs first, then oldest first. Paused (a file named "paused" in the queue folder): start nothing new.
-    $paused = Test-Path -LiteralPath (Join-Path $QueueDir 'paused')
+    $paused = (Test-Path -LiteralPath (Join-Path $QueueDir 'paused')) -or [bool]$script:game
     foreach ($job in @($jobs | Sort-Object { -not $_.bumped }, { $_.queued_at.UtcDateTime }, { $_.id })) {
         if ($paused) { $pi = Pause-Info; $waitingWhy[$job.id] = @{ job = $job; why = "the queue is paused by $($pi.by)" }; continue }
         $why = Why-Not $job
@@ -393,7 +489,10 @@ function Write-Status {
 
     $lines = New-Object System.Collections.ArrayList
     [void]$lines.Add("job queue, $(Stamp $now)")
-    if ($st.paused) { [void]$lines.Add("PAUSED by $($st.paused.by) at $($st.paused.at) ($($st.paused.from)): no new jobs start until resumed; running jobs carry on") }
+    if ($st.paused) {
+        if ($script:game -and -not (Test-Path -LiteralPath (Join-Path $QueueDir 'paused'))) { [void]$lines.Add("PAUSED for gaming: $($script:game.name) running since $(Stamp $script:game.since); GPU jobs stopped and re-queued at the front; resumes $($cfg.game_close_seconds) s after it closes") }
+        else { [void]$lines.Add("PAUSED by $($st.paused.by) at $($st.paused.at) ($($st.paused.from)): no new jobs start until resumed; running jobs carry on") }
+    }
     $gl = Lock-Holder; if (-not $gl) { $gl = 'free' }
     [void]$lines.Add("GPU lock: $gl")
     [void]$lines.Add("Free RAM: $($st.free_ram_gb) GB")

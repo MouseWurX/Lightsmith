@@ -5,5 +5,9 @@
   "refuse_paths": [],
   "keep_done": 50,
   "owner_name": "the owner",
-  "panel_port": 8791
+  "panel_port": 8791,
+  "game_processes": ["StarCitizen", "RSI Launcher"],
+  "game_close_seconds": 60,
+  "game_stop_ram_gb": 8,
+  "game_hook": ""
 }
