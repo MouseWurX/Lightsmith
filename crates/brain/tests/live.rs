@@ -61,7 +61,7 @@ fn note_apart(body: &str) -> String {
     let Some(list) = b["messages"].as_array_mut() else { return body.to_string() };
     let Some(at) = list.iter().rposition(|m| m["role"] == "user") else { return body.to_string() };
     let split = |t: &str| {
-        let (note, text) = t.strip_prefix("[Note from the system]\n")?.split_once("\n[End of note]")?;
+        let (note, text) = t.strip_prefix("[Note from the system]\n")?.split_once("\n[End of note. The user's message follows.]")?;
         Some((note.to_string(), text.strip_prefix("\n\n").unwrap_or(text).to_string()))
     };
     let note = match &mut list[at]["content"] {

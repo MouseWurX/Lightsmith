@@ -14,7 +14,9 @@ the end. They fell back to the reading step. On the test PC, DeepSeek's second q
 ## What changed
 
 On the way to a local engine the note goes inside the newest message, before its words, between `[Note from the system]`
-and `[End of note]`. The note's own words are the same. Cloud and rented models still get it as a separate message.
+and `[End of note. The user's message follows.]`. If the user's own text holds either mark, it goes out as
+`[quoted: ...`, so pasted text can't pass for the app's note. The note's own words are the same.
+Cloud and rented models still get it as a separate message.
 
 Measured on Lamplight 58 on a processor, reading step 512, with a small model that has the same limit (LFM2 350M), the
 real chat templates and two questions as Lightsmith sends them. Tokens read for the second question:
@@ -31,5 +33,6 @@ With the app's reading step of 2,048 the old way loses more.
 - Load DeepSeek V4.1 Flash on the test PC and ask two questions in one chat. The log lines are "new prompt" and
   "context checkpoint". The time saved there is unproven in our lab, as we have yet to test.
 - Not looked at: the on-track note at the end of each step of a long job also moves from step to step.
-- Not measured: whether answers change with the note inside the message.
+- Whether answers change with the note inside the message: the 12 Lightwell questions, old layout against new, on the
+  test PC, before the merge.
 - A person still has to use it in the app.
