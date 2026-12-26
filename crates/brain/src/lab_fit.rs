@@ -51,7 +51,7 @@ const CTX: u64 = 16384;
 const STALL: Duration = Duration::from_secs(180);
 const LOAD_SECS: u64 = 900;
 /// Cold experts from the drive, with memory kept free so the system never runs short.
-pub(crate) const STREAM_ENV: [(&str, &str); 2] = [("LLAMA_MOE_DRIVE", "1"), ("LLAMA_MOE_RAM_FLOOR_MIB", "512")];
+const STREAM_ENV: [(&str, &str); 2] = [("LLAMA_MOE_DRIVE", "1"), ("LLAMA_MOE_RAM_FLOOR_MIB", "512")];
 
 /// (id, what it shows, rerouting, the adapter)
 const ARMS: [(&str, &str, bool, bool); 4] = [("A", "Rerouting off", false, false), ("B", "Rerouting on", true, false), ("C", "Rerouting on, healed", true, true), ("D", "Rerouting off, healed", false, true)];

@@ -20,10 +20,10 @@ and a 111 GB "Engram" table in a separate file.
 - **Sizes.** Memory planning uses the bytes held in memory: every part, never the table, which is read from the drive.
 - **Placement.** Up to Lamplight 56 its own memory plan (GUPPI) reads part 1 only. For a model with weights in later parts the
   launcher switches it off (`LLAMA_GUPPI=0`, `--fit off`) and places the model by its real size. The experts' flags are
-  those of the run of this model on Lamplight 55 and a 24 GB card, with 1,536 MB of spare card room as Lamplight
+  those of the run of this model on Lamplight 55 and a 24 GB card, with 1,936 MB of spare card room as Lamplight
   advises. Lamplight's PR 254 reads every part; check `GUPPI_PART1_TO_BE` when a newer release is pinned.
-- **More experts than RAM.** The engine reads missed experts from the drive itself and keeps 512 MB free
-  (`lab_fit.rs` `STREAM_ENV`, needs the expert cache on the card).
+- **More experts than RAM.** The engine reads missed experts from the drive itself, caches the busiest
+  in a quarter of the RAM and keeps 3 GB free. These are Lamplight's values for release 56; untested on a card.
 - A placement, step or `--ple` set by hand wins.
 
 ## What the first load showed (16 GB card, 32 GB RAM, Lamplight 56)
