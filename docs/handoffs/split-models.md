@@ -23,7 +23,7 @@ and a 111 GB "Engram" table in a separate file.
   those of the run of this model on Lamplight 55 and a 24 GB card, with 1,936 MB of spare card room as Lamplight
   advises. Lamplight's PR 254 reads every part; check `GUPPI_PART1_TO_BE` when a newer release is pinned.
 - **More experts than RAM.** The engine reads missed experts from the drive itself, caches the busiest
-  in a quarter of the RAM and keeps 3 GB free. These are Lamplight's values for release 56; untested on a card.
+  in a quarter of the RAM and keeps 3 GB free. These are Lamplight's values for release 56.
 - A placement, step or `--ple` set by hand wins.
 
 ## What the first load showed (16 GB card, 32 GB RAM, Lamplight 56)
@@ -36,13 +36,20 @@ It was added as one entry and loaded in 149 s with q8_0 chat memory, using about
 - `agent/live.rs` `EngineLink` kept the settings from start-up, so a model picked while the app was open wasn't found
   until a restart.
 
-A Lamplight build with the corrected planner, run by itself with planning on, answered with this model at about 2 tokens
-a second on that PC. If the second load still runs short, pinning that release is the way to go.
+## The second load (same PC, Lamplight 56, commit a10fed5)
+
+It answered a short question correctly in the test copy of the app. Loading took 199 s and the first answer 489 s. It read at 15.4
+tokens a second (4,163 tokens) and wrote at 0.44 (9 tokens). Free RAM went as low as 443 MB: the 3 GB asked for with
+`LLAMA_MOE_RAM_CACHE_FREE_MIB` was not kept, and the RAM cache shrank to nothing. Peak card memory was 14,387 MB.
+Picking the model with the app open and finding the card without a set size both worked.
+
+A Lamplight build with the corrected planner (b291819), run by itself with planning on, did better on that PC: 26 tokens a
+second reading, about 2 writing, 64K context, 1,487 MB lowest free RAM.
 
 ## Next step
 
-- Load it again on a real PC and ask it something. Not yet checked in the app. A 16 GB card and 32 GB of RAM hold a fraction
-  of the 121 GB, so the rest is read from the drive for every answer; expect well under one token a second (IQ1_S held
-  to 32 GB wrote about half a token a second in the Models project's test).
+- Pin the next Lamplight release, which plans split models itself (`GUPPI_PART1_TO_BE` stays 56), and load it once more.
+  Don't tune the values for 56 further: a long answer there may run out of RAM.
+- A person still has to use it in the app.
 - Pictures (`mmproj`) and the DSpark draft model of this release are not downloaded and not set up.
 - Vulkan and Mac: placed the same way without the expert cache; unproven in our lab, as we have yet to test.
