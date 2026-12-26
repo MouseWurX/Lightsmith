@@ -230,6 +230,15 @@ function Take-Lock($job) {
 function Free-Lock {
     $h = Lock-Holder
     if ($h -and $h.StartsWith($myTag)) { Remove-Item -LiteralPath $cfg.lock_path -Force -ErrorAction SilentlyContinue }
+# A GPU lock this runner wrote is stale whenever none of its GPU jobs is running (a job that ended while the runner
+# was busy, or a lock left by an earlier runner). Free it then. A lock someone else wrote is never touched.
+function Free-StaleLock {
+    $h = Lock-Holder
+    if (-not $h -or -not $h.StartsWith($myTag)) { return }
+    foreach ($r in $running.Values) { if ($r.job.gpu) { return } }
+    Log "freed a stale GPU lock this runner wrote: $h"
+    Free-Lock
+}
 }
 
 # Gaming: worked out from the programs running at every pass, never from a remembered flag, so a launcher that
@@ -431,6 +440,7 @@ $waitingWhy = @{}
 function Pass {
     try { Check-Game } catch { Log "game check error: $($_.Exception.Message)" }
     Check-Running
+    Free-StaleLock
     $waitingWhy.Clear()
     $jobs = @()
     foreach ($f in @(Get-ChildItem -LiteralPath $dirs.jobs -Filter '*.json' -File)) {
