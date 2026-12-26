@@ -51,6 +51,8 @@ pub struct Case {
     links: Vec<Value>,
     tree: Vec<Value>,
     beside: Beside,
+    /// Its turns are asked in one chat, not each in a chat of its own.
+    same_chat: bool,
 }
 
 /// What of the note beside a message the model gets to see: the case's "beside".
@@ -107,7 +109,7 @@ impl Case {
         &self.turns[0].text
     }
     pub fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -152,7 +154,7 @@ impl Case {
             b if b == "nothing" => Beside::Nothing,
             b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
         };
-        Ok(Case { beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
+        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
     }
 }
 
@@ -533,8 +535,8 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         door.sent.lock().unwrap().clear();
         *door.beside.lock().unwrap() = case.beside;
         let began = Instant::now();
-        // Each in a chat of its own, so nothing is remembered but what Lightwell holds.
-        let r = desk.chat(&json!({ "sessionId": format!("trial-{i}"), "text": t.text, "effort": effort }));
+        // Each in a chat of its own, so nothing is remembered but what Lightwell holds, unless the case says otherwise.
+        let r = desk.chat(&json!({ "sessionId": format!("trial-{}", if case.same_chat { 0 } else { i }), "text": t.text, "effort": effort }));
         let id = r.body["turnId"].as_str().ok_or(format!("{}: the question wasn't taken: {}", case.id, r.body))?.to_string();
         let (mut answer, mut error, mut stopped) = (String::new(), Value::Null, false);
         loop {
@@ -631,14 +633,22 @@ fn talk(sent: &[Value], answer: &str) -> Vec<Value> {
 fn calls(sent: &[Value]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let mut seen = HashSet::new();
+    let args_of = |c: &Value| {
+        let args = &c["function"]["arguments"];
+        args.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(args.clone())
+    };
+    let key = |c: &Value| format!("{} {} {}", c["id"], c["function"]["name"], args_of(c));
+    // What the first request carries is from earlier turns of the chat.
+    for c in sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten().filter_map(|m| m["tool_calls"].as_array()).flatten() {
+        seen.insert(key(c));
+    }
     for r in sent {
         let none = Vec::new();
         let list = r["messages"].as_array().unwrap_or(&none);
         for (i, m) in list.iter().enumerate() {
             for c in m["tool_calls"].as_array().unwrap_or(&none) {
-                let args = &c["function"]["arguments"];
-                let args = args.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(args.clone());
-                if !seen.insert(format!("{} {} {args}", c["id"], c["function"]["name"])) {
+                let args = args_of(c);
+                if !seen.insert(key(c)) {
                     continue;
                 }
                 let answer = list[i + 1..].iter().take_while(|x| x["role"] == "tool").find(|x| x["tool_call_id"] == c["id"]).map(|x| x["content"].clone()).unwrap_or(Value::Null);
@@ -771,5 +781,16 @@ mod tests {
         assert_eq!(left(Beside::NoLinks), body(&note.replace(&format!("\n{LINKS}\n- Steel (used in)"), "")));
         assert_eq!(left(Beside::Nothing), body(""));
         assert!(Case::from_json(&json!({ "id": "a", "date": "2026-12-26", "question": "b", "beside": "none" })).is_err());
+    }
+
+    #[test]
+    fn a_second_question_in_one_chat_counts_only_its_own_calls() {
+        let call = |id: &str| json!({ "role": "assistant", "tool_calls": [{ "id": id, "function": { "name": "lookup", "arguments": "{\"query\":\"iron\"}" } }] });
+        let answer = |id: &str| json!({ "role": "tool", "tool_call_id": id, "content": id });
+        let first = vec![json!({ "role": "user", "content": "a" }), call("1"), answer("1"), json!({ "role": "user", "content": "b" })];
+        let second: Vec<Value> = first.iter().cloned().chain([call("2"), answer("2")]).collect();
+        let got = calls(&[json!({ "messages": first }), json!({ "messages": second })]);
+        assert_eq!(got, [json!({ "name": "lookup", "arguments": { "query": "iron" }, "result": "2" })]);
+        assert!(Case::from_json(&json!({ "id": "a", "date": "2026-12-26", "turns": ["b", "c"], "same_chat": true })).unwrap().same_chat);
     }
 }

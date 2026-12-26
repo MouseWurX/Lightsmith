@@ -667,8 +667,13 @@ impl View<'_> {
             }
             if first && ids.len() > 1 {
                 out.push_str("\nParts:");
-                for (n, p) in some.iter().enumerate().skip(1) {
-                    out.push_str(&format!("\n- {n}: {}", named(p).unwrap_or_else(|| cut(p.fact.text.trim().lines().next().unwrap_or("")))));
+                let names: Vec<String> = some.iter().skip(1).map(|p| named(p).unwrap_or_else(|| cut(p.fact.text.trim().lines().next().unwrap_or("")))).collect();
+                let mut n = 1;
+                // "7-11: History", not History five times.
+                for run in names.chunk_by(|a, b| a == b) {
+                    let last = n + run.len() - 1;
+                    out.push_str(&if last > n { format!("\n- {n}-{last}: {}", run[0]) } else { format!("\n- {n}: {}", run[0]) });
+                    n = last + 1;
                 }
                 if ids.len() > PARTS {
                     out.push_str(&format!("\n- +{} more", ids.len() - PARTS));
@@ -750,10 +755,10 @@ impl View<'_> {
         out.extend(self.passage_leads(passages, q));
         // Passages that name it.
         let own = crate::library::own_name(&i.name);
-        // "Lion Air is an airline" says nothing of lions, so its own name is left out first.
-        let has = |h: &Hit| names_it(&h.fact.text.replace(crate::library::own_name(&h.fact.title), " "), own);
+        let has = |h: &Hit| names_it(&h.fact.text, own);
         for h in crate::library::search_about(self.lib, self.cfg, &i.name, &i.name, 24).iter().filter(|h| has(h)) {
-            if let Some(to) = self.item_of(h).filter(|t| !t.facts) {
+            // "Lion Air is an airline" says nothing of lions, so its own name is left out first.
+            if let Some(to) = self.item_of(h).filter(|t| !t.facts && names_it(&h.fact.text.replace(crate::library::own_name(&t.name), " "), own)) {
                 out.push(Lead { fits: fits(&h.fact.text, &i.name, q), to, how: NAMES.into(), comes_in: true });
             }
         }
@@ -840,12 +845,17 @@ impl View<'_> {
             for to in self.said_in(&h.fact.text, 2, &|run, name| run == name && run.starts_with(char::is_lowercase)) {
                 out.push(Lead { fits: fits(&to.summary, &to.name, q), to, how: NAMED.into(), comes_in: false });
             }
-            let codes = crate::library::Whole::new(&h.fact.text).codes().cloned().collect::<Vec<_>>();
-            for name in codes.into_iter().chain(crate::library::titles_in(self.lib, self.cfg, &h.fact.text)) {
-                let next = crate::library::on_names(self.lib, self.cfg, std::slice::from_ref(&name));
+            for code in crate::library::Whole::new(&h.fact.text).codes() {
+                let next = crate::library::on_names(self.lib, self.cfg, std::slice::from_ref(code));
                 if let Some((next, to)) = next.first().and_then(|n| Some((n, self.item_of(n)?))) {
                     out.push(Lead { fits: fits(&next.fact.text, &next.fact.title, q), to, how: NAMED.into(), comes_in: false });
                 }
+            }
+            for name in crate::library::titles_in(self.lib, self.cfg, &h.fact.text) {
+                // Only what an item is called in full: "nation" isn't "Nation (novel)", which would be wrong more often than right.
+                let Some(to) = self.tree.named(&name).into_iter().find(|i| names_it(&name, &i.name)) else { continue };
+                let text = if to.facts { to.summary.clone() } else { self.passages(&to, &self.parts(&to).into_iter().take(1).collect::<Vec<_>>()).pop().map(|h| h.fact.text).unwrap_or_default() };
+                out.push(Lead { fits: fits(&text, &to.name, q), to, how: NAMED.into(), comes_in: false });
             }
         }
         out
@@ -1121,6 +1131,24 @@ mod tests {
         // A place put together wrongly is said to be wrong.
         let o = call(&lib, json!({"action": "browse", "path": "P > Cats > Lion"}), t);
         assert!(o.starts_with("There is no \"P > Cats > Lion\". The nearest to it:\nP > Lion (1 part)"), "{o}");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn section_headings_are_not_names_and_repeated_ones_are_said_once() {
+        let lib = lib_of("headings");
+        let lines = vec![
+            piece("a-0", "Asymmetry", "Asymmetry is a lack of symmetry."), piece("a-1", "Asymmetry: In physics", "Particles differ."), piece("a-2", "Asymmetry: German", "Words too."),
+            piece("b-0", "Gluon", "In physics, a gluon binds quarks. German and Swiss teams saw it at Hamburg near Mercury and Saturn."), piece("b-1", "Gluon: History", "One."), piece("b-2", "Gluon: History", "Two."), piece("b-3", "Gluon: Uses", "Few."),
+            piece("c-0", "Hamburg", "A city."), piece("c-1", "Hamburg: Uses", "Trade with Asymmetry."), piece("d-0", "Mercury (planet)", "Hot."), piece("e-0", "Mercury (god)", "Fast."), piece("f-0", "Saturn (planet)", "Rings."),
+        ];
+        pack(&lib, "w", "W", lines);
+        let t = &mut Trail::default();
+        let o = call(&lib, json!({"path": "Gluon"}), t);
+        assert!(o.contains("Parts:\n- 1-2: History\n- 3: Uses\n"), "{o}");
+        assert!(o.ends_with("\nLinks:\n- Hamburg (named here)"), "{o}");
+        let o = call(&lib, json!({"path": "Asymmetry"}), t);
+        assert!(o.ends_with("\nLinks:\n- Hamburg (names it)"), "{o}");
         let _ = std::fs::remove_dir_all(&lib);
     }
 

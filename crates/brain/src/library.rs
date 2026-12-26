@@ -696,7 +696,20 @@ pub fn own_name(title: &str) -> &str {
     t.rsplit_once(": ").map_or(t, |(_, n)| n).trim()
 }
 
-/// The names in a text that some passage is titled with, as `own_name` has them, in the text's order: runs of up to
+/// What a passage is on, for a link to it: `own_name`, or its article's name when it is one of an article's numbered
+/// passages. "Asymmetry: In physics" is on Asymmetry, and "in physics" in another article doesn't name it. A code in a
+/// heading (SQLITE_BUSY) still names its passage.
+fn linked_name<'a>(id: &str, title: &'a str) -> &'a str {
+    let own = own_name(title);
+    let last = title.rsplit(" > ").next().unwrap_or(title);
+    let numbered = id.rsplit_once('-').is_some_and(|(a, n)| !a.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    match last.split_once(": ") {
+        Some((article, _)) if numbered && !own.contains('_') => own_name(article),
+        _ => own,
+    }
+}
+
+/// The names in a text that some passage is titled with, as `linked_name` has them, in the text's order: runs of up to
 /// `TITLE_WORDS` words from one with a capital, the longest at each. The library's own titles say where a name ends, since
 /// a capital doesn't ("Stizinda cureskii", "Cepar team").
 pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
@@ -737,7 +750,8 @@ pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
     out
 }
 
-/// The passages on these things, by their whole names (`own_name`), at most one each, in the names' order.
+/// The passages on these things, by their whole names (`linked_name`), at most one each, in the names' order: an article's
+/// opening rather than one of its sections.
 pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
     let packs = open_on(lib, cfg);
     let same = |a: &str, b: &str| index_words(a).eq(index_words(b));
@@ -747,7 +761,8 @@ pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
             let (q, _) = QueryParser::for_index(&o.index, vec![f.title]).parse_query_lenient(&format!("\"{}\"", plain_query(name)));
             let top = searcher.search(&q, &TopDocs::with_limit(10).order_by_score()).ok()?;
             let ids = top.into_iter().filter_map(|(s, a)| Some((searcher.doc::<TantivyDocument>(a).ok()?.get_first(f.id)?.as_str()?.to_string(), s))).collect::<Vec<_>>();
-            hits_by_id(lib, p, &ids).into_iter().find(|h| same(own_name(&h.fact.title), name))
+            let on = |h: &Hit| same(linked_name(&h.fact.id, &h.fact.title), name);
+            hits_by_id(lib, p, &ids).into_iter().filter(on).min_by_key(|h| !same(own_name(&h.fact.title), name))
         })
     };
     names.iter().filter_map(find).collect()

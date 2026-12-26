@@ -22,7 +22,7 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
 | `map` | `offset` | Every pack with its top branches, 20 packs a page |
 | `browse` | `path`, `offset` | A branch's branches, then its items, 20 rows a page |
 | `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. When no item has all the words: `Nothing has all of "..." in <path>. Nearest:` and up to 5 items, those the words name first |
-| `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts, then one passage a call. The first page ends with up to 5 links |
+| `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts (`7-11: History` when they share a heading), then one passage a call. The first page ends with up to 5 links |
 | `related` | `path`, `offset` | What is next to it in its branch, and its links both ways, 10 a page |
 
 - An address is the readable path, `Pack > Branch > Item`. A bare name works when one item has it. A path that isn't there
@@ -34,7 +34,8 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
 - The two newest lookup replies stay whole. Once the older ones pass 7,000 characters together, each becomes a line such as
   `(Looked at A > B, offset 20. The same call shows it again.)`, and the repeat guard lets the same call run again.
 - Links are headed `Links:` everywhere. A reason the pack gives ("grew up in") is shown over "named here". What an item names
-  comes before what names it, and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
+  comes before what names it. A text names an item only by the item's full name, as written (never a section's heading, and
+  not "nation" for "Nation (novel)"), and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
 - Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
   opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
   subject: every 5th lookup of a turn ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
@@ -63,6 +64,10 @@ The tree is `lightwell-tree.db` beside `lightwell.db`: built in the background w
 
 On 9 packs of 1.15 million facts and 290,000 things, 4 cores, a build at optimisation level 1: the tree took 5.6 s once
 (75 MB), then the map 1 to 2 ms, a branch 1 to 3 ms, opening a thing 22 ms, a search 4 to 71 ms.
+
+On 12,500 Simple English Wikipedia articles with their sections (144,162 passages), opening 303 of them: "named here" links
+whose item isn't named in the text went from 501 of 1,047 to 1 of 776, once links stopped coming from section headings.
+An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 1).
 
 ## What is left
 

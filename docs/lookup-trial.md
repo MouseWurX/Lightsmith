@@ -40,7 +40,8 @@ One JSON object a line. A key it doesn't know is an error.
 - `id`, `date` (`2026-12-23`, taken as noon, or `2026-12-23T09:26:00Z`; UTC) and `question` are needed. The clock runs on
   from `date`.
 - `turns` instead of `question` asks several, each in a new chat with the same Lightwell, which is where saving shows. A
-  turn is a question or `{"question", "date", "offline"}`.
+  turn is a question or `{"question", "date", "offline"}`. `same_chat: true` asks them all in one chat, so later
+  ones see the earlier questions, answers and notes. Each turn's `tools` and `given` are its own.
 - `offline: true` (case or turn): the web can't be reached.
 - `pages`: `url`, `title`, and `text` (blank lines part paragraphs) or `html`. Optional: `snippet` (else the first 200
   characters), `status` (200), `search: false` (it opens, but no search finds it). A search returns every other page of
