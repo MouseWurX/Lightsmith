@@ -82,6 +82,24 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   after a one-word name spelled like a program's, which next to nothing in the library has ("stechordb"), came to count as
   what a question is about. The 945 older questions score the same, with as many entries
   given; a lookup takes about a tenth longer.
+- **Names and word forms** (24 Dec 2026, from the Models project's third check): the next page's name is matched against
+  the library's own titles (`titles_in`), since a capital doesn't say where a name ends ("Stizinda cureskii"), and a word
+  it adds is compared without its ending ("open", "opened"; "how high", "height": `root`, `SAME`). A passage titled with the
+  name the question is about, one that `FEW` passages have, fits whatever other words it uses (`on_rare_name`). On packs of
+  one question each: two-step questions with such names 0 and 40 of 40, a short fact asked for in other words 0 and 80
+  of 80. The 945 older questions score the same. With endings ignored in the fit check too, 4 more of the 66 unrelated
+  questions got something, so it keeps its own rule. Leaving out passages that don't mention the thing asked about was tried to
+  shorten notes: it lost 25 of 307 programs and saved under 1%.
+- **Another of the family is not the one asked about** (24 Dec 2026, from the Models project's fourth check): asked about
+  "Sogith 60", a passage titled "Sogith 62" is left out (`Asked::twin`), and so is a fact about it, unless it speaks of
+  Sogith 60 too or the question has 62 as well. The word before the number must be a name: with a capital past a sentence's
+  start, or one that next to nothing in the library has. 3 and 3.14 are one. On 200 questions about alloys, probes, cups
+  by year, tractor models and isotopes with only siblings in the pack, notes given fell from 127 to 0; with the right
+  entry there, 200 of 200 still find it. Names with an initial or "Co." are no longer cut in two (`shortens`: 0 to 30 and 4
+  to 30 of 30), and a title of four words or more said word for word is a match ("I Do Not Come to You By Chance").
+- **Joined with looked-up pages** (24 Dec 2026): the check that a passage shares a named thing with the message
+  (`looked_up::shares_a_thing`) runs in `about_message` on what the search found, before the next page is looked for. It ran
+  on the finished note, where it dropped every second page: the Models project's two-step questions fell from 85 to 70 of 92.
 
 ## Next step
 
