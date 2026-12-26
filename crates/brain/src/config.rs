@@ -667,6 +667,13 @@ fn load_full(home: &Home, m: &Machine) -> (Value, Map<String, Value>) {
             comfy.insert("workflowFile".into(), pv(&p));
         }
     }
+    // The card's size as found at start, for everything that places a model, when none is set by hand (Bob's server.js
+    // does the same after its hardware scan).
+    if !truthy(cfg.get("gpuVramGB")) {
+        if let Some(gb) = m.gpu.as_ref().filter(|g| !truthy(g.get("integrated"))).and_then(|g| g.get("vramGB")).filter(|v| truthy(Some(v))) {
+            cfg.insert("cardGB".into(), gb.clone());
+        }
+    }
     if !truthy(cfg.get("bobModelsDir")) {
         cfg.insert("bobModelsDir".into(), pv(&agent.join("models").join("bob")));
     }
@@ -2905,6 +2912,20 @@ mod tests {
         let p = std::env::temp_dir().join(format!("ls-config-{tag}-{}-{}", std::process::id(), js::now_ms()));
         std::fs::create_dir_all(p.join("home/inn/bob")).unwrap();
         p
+    }
+
+    #[test]
+    fn the_card_found_at_start_counts_unless_a_size_is_set() {
+        let d = temp("card");
+        let with = |file: Value, gpu: Value| {
+            std::fs::write(d.join("config.json"), file.to_string()).unwrap();
+            let cfg = load(&home_at(&d), &Machine { gpu: Some(gpu), ..Machine::test() });
+            crate::engine::extras::card_gb(&cfg)
+        };
+        assert_eq!(with(json!({}), json!({ "name": "A card", "vramGB": 16 })), 16.0);
+        assert_eq!(with(json!({ "gpuVramGB": 12 }), json!({ "name": "A card", "vramGB": 16 })), 12.0);
+        assert_eq!(with(json!({}), json!({ "name": "Built in", "vramGB": 8, "integrated": true })), 0.0);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -151,13 +151,6 @@ fn with_file(cfg: &serde_json::Value, model: &str) -> serde_json::Value {
 /// The computer's facts now (what Node's os module and the engine's --help say).
 pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Facts {
     let help = help_text(exe);
-    let mem = |key: &str| -> f64 {
-        std::fs::read_to_string("/proc/meminfo")
-            .ok()
-            .and_then(|t| t.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)).and_then(|n| n.parse::<f64>().ok()))
-            .map(|kb| kb * 1024.0)
-            .unwrap_or(0.0)
-    };
     let cg = |f: &str| std::fs::read_to_string(f).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit())).and_then(|t| t.parse::<f64>().ok());
     let container_free = if platform == "linux" {
         let (limit, used) = match cg("/sys/fs/cgroup/memory.max") {
@@ -173,9 +166,9 @@ pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Fac
     };
     let cpu_model = std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|t| t.lines().find(|l| l.starts_with("model name")).and_then(|l| l.split_once(':')).map(|(_, v)| v.trim().to_string())).unwrap_or_default();
     Facts {
-        free_ram: mem("MemAvailable:"),
+        free_ram: crate::config::free_ram_now().unwrap_or(0) as f64,
         container_free,
-        total_ram: mem("MemTotal:"),
+        total_ram: crate::config::total_ram_now().unwrap_or(0) as f64,
         cpus: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
         cpu_model,
         arm: std::env::consts::ARCH.starts_with("arm") || std::env::consts::ARCH == "aarch64",

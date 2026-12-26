@@ -466,7 +466,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
 /// ones Lamplight and Models ran DeepSeek V4.1 Flash IQ1_M with on Lamplight 55, with the 1.5 GB of spare room they
 /// advise after that run ran out of card memory on a long prompt.
 #[allow(clippy::too_many_arguments)]
-fn place_split(cfg: &Value, args: &mut Vec<String>, env: &mut Env, gguf_file: &Path, info: Option<&gguf::Info>, ctx: u64, cpu: bool, step_by_hand: bool, exe: &Path) {
+fn place_split(cfg: &Value, args: &mut Vec<String>, env: &mut Env, gguf_file: &Path, info: Option<&gguf::Info>, ctx: u64, cpu: bool, step_by_hand: bool, f: &Facts, exe: &Path) {
     args.extend(sv(&["--fit", "off"]));
     if !has(args, "--no-repack") && !has(args, "--repack") {
         args.push("--no-repack".into());
@@ -486,6 +486,13 @@ fn place_split(cfg: &Value, args: &mut Vec<String>, env: &mut Env, gguf_file: &P
             args.extend(sv(&["--moe-cache-mib", "1024", "--moe-cache-cpu-share", "1"]));
             for (k, v) in [("LLAMA_MOE_CACHE_LEARN", "8"), ("LLAMA_MOE_CACHE_FILL", "1"), ("LLAMA_MOE_CACHE_FILL_SPARE_MIB", "1536")] {
                 env.entry(k.into()).or_insert_with(|| v.into());
+            }
+            // More experts than memory: read from the file as the system sees fit, they fill it to the last MB. The
+            // engine reads the missed ones from the drive itself instead and keeps some memory free.
+            if bigger_than_memory(cfg, f, gguf_file) {
+                for (k, v) in crate::lab_fit::STREAM_ENV {
+                    env.entry(k.into()).or_insert_with(|| v.into());
+                }
             }
         }
         // Each reading step goes through all the experts once, so a large step matters most when they are on the drive.
@@ -726,7 +733,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     if placed {
         env.entry("LLAMA_GUPPI".into()).or_insert_with(|| "0".into());
         let by_hand = hand_batch || has_any(&hand, &["-b", "-ub", "--batch-size", "--ubatch-size"]);
-        place_split(cfg, &mut args, &mut env, &gguf_file, info.as_ref(), c_u, cpu, by_hand, exe);
+        place_split(cfg, &mut args, &mut env, &gguf_file, info.as_ref(), c_u, cpu, by_hand, f, exe);
     } else if !pinned && !cpu && fit_on {
         args.extend(sv(&["--fit", "on"]));
     } else if !has(&args, "-ngl") {
@@ -1108,6 +1115,8 @@ mod tests {
         assert_eq!((val(&b, "--fit").as_str(), val(&b, "-ngl").as_str(), val(&b, "-ub").as_str(), val(&b, "--moe-cache-mib").as_str()), ("off", "999", "2048", "1024"), "{:?}", b.args);
         assert!(has(&b.args, "--cpu-moe") && b.args.iter().filter(|a| *a == "--no-repack").count() == 1);
         assert_eq!((b.tune_env["LLAMA_GUPPI"].as_str(), b.tune_env["LLAMA_MOE_CACHE_FILL_SPARE_MIB"].as_str()), ("0", "1536"));
+        assert_eq!((b.tune_env["LLAMA_MOE_DRIVE"].as_str(), b.tune_env["LLAMA_MOE_RAM_FLOOR_MIB"].as_str()), ("1", "512"));
+        assert!(!build(16.0, 512.0, HELP).unwrap().tune_env.contains_key("LLAMA_MOE_DRIVE"), "with memory for all of it, nothing is read from the drive");
         // The table is never read into memory, however much there is, and a card with room for the rest takes it all.
         let b = build(192.0, 512.0, HELP).unwrap();
         assert!(!has(&b.args, "--load-mode") && !has(&b.args, "--cpu-moe") && val(&b, "-ngl") == "999", "{:?}", b.args);
