@@ -50,7 +50,7 @@ in `improve_run::main` after the skills. Settled so far:
 ## Checked, and not yet
 
 - Checked: unit tests; a whole run against a stand-in model server (`crates/brain/tests/improve_run.rs`); the page against
-  a stand-in brain; the queue on GitHub's Windows machine.
+  a stand-in brain; the queue on GitHub's Windows machine and on the desktop.
 - Not yet checked in the app, or with a real model. Not measured: how fast the graphics card is freed, and whether 4 at
   once is faster than 1 on the desktop.
 - Not built: collecting real failures from chats, which would make a skill eligible again.

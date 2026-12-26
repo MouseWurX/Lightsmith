@@ -70,7 +70,7 @@ pause and starts them again on resume. Not yet checked on the desktop: needs the
 ([self-improvement.md](self-improvement.md)). This branch also brings in the gaming pause (PR 143) and the stale lock fix
 (PR 195), whose brace slip left `Free-StaleLock` defined inside `Free-Lock` and would have made every pass fail.
 test.ps1 passes on GitHub's Windows machine, gaming and away checks included; an away job was gone 0.8 s after use.
-Not yet run on the desktop.
+On the desktop (Dec 26): all 54 checks pass, an away job stopped 0.3 s after use; the new runner.ps1 is in place and starts at its next restart, which needs the owner's own go.
 
 ## Left to do
 
