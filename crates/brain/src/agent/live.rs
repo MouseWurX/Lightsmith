@@ -2922,6 +2922,8 @@ impl Desk {
         j.state = "paused".into();
         j.paused_from = Some("working".into());
         j.paused_at = Some(now);
+        // With the state, not only at the job's end: a queue event may go out in between.
+        j.done_at = Some(now);
         j.error = None;
         true
     }
