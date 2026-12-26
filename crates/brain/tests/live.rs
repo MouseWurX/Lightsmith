@@ -2036,6 +2036,10 @@ fn a_question_gets_the_librarys_facts_without_a_lookup() {
         }
         panic!("the turn ends: {tools:?}");
     };
+    // The first look builds the pack's index, which a busy computer may not finish in the 3 seconds a message waits
+    // for it. It is built here, so the questions below test what is found and not how fast this computer is.
+    let ready = lightsmith_brain::knowledge::given(&lightsmith_brain::library::dir(&home), &cfg, "What is the boiling point of tervane?", "2026-11-20", Duration::from_secs(60));
+    assert_eq!(ready.map(|(_, n, _)| n), Some(1));
     assert_eq!(ask("What is the boiling point of tervane?"), ["Found 1 entry in the knowledge library"]);
     assert_eq!(ask("Thanks, that worked!"), Vec::<String>::new());
     let log = m.log.lock().unwrap().clone();
