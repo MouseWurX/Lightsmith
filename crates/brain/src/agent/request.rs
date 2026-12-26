@@ -361,6 +361,60 @@ pub fn fold_system(messages: &[Value]) -> Vec<Value> {
     out
 }
 
+/// How the turn note opens (prompt.rs turn_note).
+pub const TURN_NOTE_START: &str = "Current date and time for ";
+
+/// The line that closes the turn note inside a message.
+pub const TURN_NOTE_END: &str = "\n[End of note. The user's message follows.]";
+
+/// The user's words (or text a fact quotes) with the turn note's own opening and closing marked as quoted, so pasted
+/// text can't pass for the app's note or end it early. Everything else stays letter for letter.
+fn quote_marks(text: &str) -> String {
+    let low = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for (i, _) in low.match_indices('[') {
+        if ["[note from the system", "[end of note"].iter().any(|m| low[i..].starts_with(m)) {
+            out.push_str(&text[from..=i]);
+            out.push_str("quoted: ");
+            from = i + 1;
+        }
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
+/// The turn note moves into the message it stands before, on the way to the engine. As its own system message it is
+/// gone from that place on the next question, so the chat changes before the last user message. Models that can only
+/// go back to the start of a user message or about one reading step (DeepSeek V4.1, Qwen 4) then read up to 2,048
+/// tokens again. Inside the message, everything before it stays the same. Any other system message stays where it is.
+pub fn note_in_message(messages: &mut Vec<Value>) {
+    // Every message from the user, old ones too, so each reads the same on every question.
+    for m in messages.iter_mut().filter(|m| m["role"] == "user") {
+        match &mut m["content"] {
+            Value::String(text) => *text = quote_marks(text),
+            Value::Array(parts) => {
+                for p in parts {
+                    if let Some(text) = p["text"].as_str().map(quote_marks) {
+                        p["text"] = json!(text);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(at) = messages.iter().rposition(|m| m["role"] == "user").filter(|at| *at > 0) else { return };
+    let before = &messages[at - 1];
+    let Some(note) = before["content"].as_str().filter(|c| before["role"] == "system" && c.starts_with(TURN_NOTE_START)) else { return };
+    let note = format!("[Note from the system]\n{}{TURN_NOTE_END}", quote_marks(note));
+    match &mut messages[at]["content"] {
+        Value::String(text) => *text = format!("{note}\n\n{text}"),
+        Value::Array(parts) => parts.insert(0, json!({ "type": "text", "text": note })),
+        _ => return,
+    }
+    messages.remove(at - 1);
+}
+
 /// llamacpp.js post: the body, key by key.
 pub fn body(ask: &Ask) -> Built<Value> {
     let mut b = Map::new();

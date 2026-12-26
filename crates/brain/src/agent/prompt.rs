@@ -399,7 +399,7 @@ pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) 
     // A job from another Mesh device: who sent it, and what it may use (share-jobs.js guestNote).
     let guest = crate::mesh_jobs::guest_of(&env.cfg).and_then(|g| g["note"].as_str()).unwrap_or("").to_string();
     let extras: String = [state.to_string(), guest, effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
-    format!("Current date and time for {who}: {now}.{extras}")
+    format!("{}{who}: {now}.{extras}", super::request::TURN_NOTE_START)
 }
 
 /// stale-asks.js settleOld: before a new message goes in, an old carry-on note goes, and an ask that never got an

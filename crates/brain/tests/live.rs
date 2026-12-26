@@ -54,6 +54,32 @@ use std::time::{Duration, Instant};
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
+/// The turn note goes inside the newest message on the way to the engine (request.rs `note_in_message`), where Node sends
+/// it as its own system message before that one. This puts it back, so the rest is compared as it was recorded.
+fn note_apart(body: &str) -> String {
+    let Ok(mut b) = serde_json::from_str::<Value>(body) else { return body.to_string() };
+    let Some(list) = b["messages"].as_array_mut() else { return body.to_string() };
+    let Some(at) = list.iter().rposition(|m| m["role"] == "user") else { return body.to_string() };
+    let split = |t: &str| {
+        let (note, text) = t.strip_prefix("[Note from the system]\n")?.split_once("\n[End of note. The user's message follows.]")?;
+        Some((note.to_string(), text.strip_prefix("\n\n").unwrap_or(text).to_string()))
+    };
+    let note = match &mut list[at]["content"] {
+        Value::String(t) => split(t).map(|(note, text)| {
+            *t = text;
+            note
+        }),
+        Value::Array(parts) => parts.first().and_then(|p| p["text"].as_str()).and_then(split).map(|(note, _)| {
+            parts.remove(0);
+            note
+        }),
+        _ => None,
+    };
+    let Some(note) = note else { return body.to_string() };
+    list.insert(at, json!({ "role": "system", "content": note }));
+    b.to_string()
+}
+
 /// tests/prompts.rs `plain_prefix`: with the loop helpers off Node puts the turn time in the system prompt, before the
 /// chat; Lightsmith keeps its steady system prompt and the turn note just before the latest message (a stable prefix
 /// for the server's cache). Apart from that the request equals Node's.
@@ -1548,7 +1574,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             continue;
         }
         // the requests
-        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| without_find_files(b).map(|b| rands(&scrub_text(&b, &root_s), &mut got_rands))).collect::<Result<_, _>>().map_err(|e| format!("{name} turn {i}: {e}"))?;
+        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| without_find_files(&note_apart(b)).map(|b| rands(&scrub_text(&b, &root_s), &mut got_rands))).collect::<Result<_, _>>().map_err(|e| format!("{name} turn {i}: {e}"))?;
         let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
         let same = |k: usize| match (want.get(k), sent.get(k)) {
             (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g) || (CHUNK_TRIM.contains(&name) && chunk_trimmed(w, g)),
@@ -2044,6 +2070,15 @@ fn a_question_gets_the_librarys_facts_without_a_lookup() {
     assert_eq!(ask("Thanks, that worked!"), Vec::<String>::new());
     let log = m.log.lock().unwrap().clone();
     assert_eq!(log.len(), 2, "one request a message, no lookup call");
+    // The engine keeps the first question's start: the turn note is inside the newest message, so nothing before the last
+    // user message moves from one question to the next.
+    let sent: Vec<Value> = log.iter().map(|b| serde_json::from_str(b).unwrap()).collect();
+    assert_eq!(sent[0]["tools"], sent[1]["tools"]);
+    assert_eq!(sent[0]["messages"][0], sent[1]["messages"][0]);
+    for b in &sent {
+        assert_eq!(b["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "system").count(), 1, "{b}");
+        assert!(b["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().starts_with("[Note from the system]\nCurrent date and time for "));
+    }
     let (first, second): (Value, Value) = (serde_json::from_str(&log[0]).unwrap(), serde_json::from_str(&log[1]).unwrap());
     let messages = |v: &Value| v["messages"].as_array().unwrap().iter().map(|m| m["content"].to_string()).collect::<Vec<_>>();
     let (a, b) = (messages(&first), messages(&second));
