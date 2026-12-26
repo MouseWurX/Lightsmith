@@ -514,6 +514,7 @@ pub fn start_timer_every(b: &Brain, every: Duration) {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 tick(&b);
                 recheck_tick(&b);
+                crate::improve::tick(&b);
             }));
             next = Instant::now() + every;
         }

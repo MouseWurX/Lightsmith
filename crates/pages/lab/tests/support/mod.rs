@@ -211,3 +211,25 @@ impl<T: lightsmith_page_lab::kit::Tool> ToolHarness<T> {
         self.tool.reply(&tag, r.result, &mut net);
     }
 }
+
+/// `/api/improve` as the brain answers it: a stack with every state, one finding waiting, one skill with saved versions.
+pub fn improve_view(running: bool) -> Value {
+    json!({
+        "model": "qwen-4b", "skillsOn": true, "queue": true, "problem": "", "folder": "/home/improve", "day": 1,
+        "days": ["Sat, Dec 26", "Sun, Dec 27", "Mon, Dec 28", "Tue, Dec 29", "Wed, Dec 30", "Thu, Dec 31", "Fri, Jan 1"],
+        "stack": [
+            { "kind": "check", "title": "Do skills help at all?", "state": "done", "says": "61 of 100 right before, 72 after." },
+            { "kind": "skill", "skill": "chat", "title": "Chat", "state": "waiting", "says": "A better version is waiting for your answer." },
+            { "kind": "skill", "skill": "math", "title": "Maths", "state": "next", "says": "40 practice questions, 40 hidden." },
+            { "kind": "skill", "skill": "physics", "title": "Physics", "state": "out", "says": "You left it out." },
+            { "kind": "skill", "skill": "review", "title": "Reviewer", "state": "held", "says": "No practice questions for it yet." },
+            { "kind": "weights", "title": "Weight-space training", "state": "held", "says": "Waits for the method from Models." },
+            { "kind": "lessons", "title": "Weak points and a queue of lessons", "state": "held", "says": "Comes after weight-space training." }
+        ],
+        "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
+        "run": if running { json!({ "state": "running", "says": "Maths: practice questions, 18 of 40.", "perHour": 212 }) } else { Value::Null },
+        "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": "---\nname: chat\n---\nAnswer.", "text": "---\nname: chat\n---\nCheck the units, then answer.",
+            "hiddenSays": "55 of 100 right before, 68 after.", "practiceSays": "50 of 100 right before, 66 after." }],
+        "changed": [{ "skill": "chat", "now": 1, "versions": [{ "why": "The version it started with" }, { "why": "Checks units first" }] }]
+    })
+}

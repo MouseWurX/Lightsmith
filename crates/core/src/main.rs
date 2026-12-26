@@ -151,6 +151,10 @@ fn main() {
         println!("{}", starter::wake());
         return;
     }
+    // The self-improvement run the desktop's job queue starts at the time the person picked (lightsmith_brain::improve_run).
+    if args.first().is_some_and(|a| a == "--improve") {
+        std::process::exit(lightsmith_brain::improve_run::main(&args[1..]));
+    }
     if args.iter().any(|a| a == "--quick-check") {
         let ok = std::env::current_exe().is_ok_and(|exe| quick_check::run(&exe));
         std::process::exit(if ok { 0 } else { 1 });

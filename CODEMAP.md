@@ -244,6 +244,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [crate
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
 | `crates/brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `crates/core/src/routes.rs` (`lock_door`, `unlock`), `crates/talk/src/lock.rs`, `crates/ui/src/people.rs`, `crates/ui/src/lock_reset.rs`, `crates/app/src/door.rs`, `crates/quick/src/main.rs`, `crates/term/src/main.rs`, `crates/term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
+| `crates/brain/src/improve.rs`, `improve_run.rs`, `skill_versions.rs`, `trial.rs`, `crates/pages/lab/src/tools/improve.rs`, `ops/job-queue/runner.ps1` (`away_only`), `docs/improve-sets.md` | Self-improvement: a scheduled run that rewrites and tests skills while nobody uses the computer. Handoff: [docs/handoffs/self-improvement.md](docs/handoffs/self-improvement.md) |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `docs/RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

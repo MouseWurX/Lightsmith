@@ -1,0 +1,182 @@
+//! Self-improvement: the stack of things to work on, a run scheduled each time by hand, what a run found and waits for a
+//! yes, and the saved versions of each changed skill.
+//! GET /api/improve; POST /api/improve/schedule, /decide, /skill (crates/brain/src/improve.rs).
+use crate::kit::{self, Group, Net, Tool};
+use egui::Ui;
+use lightsmith_ui::tokens::*;
+use lightsmith_ui::widgets::{badge, heading, strong, Kind, Status};
+use serde_json::{json, Value};
+
+pub struct Improve {
+    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, changed, days, day, folder }`.
+    pub info: Value,
+    pub day: String,
+    pub from: String,
+    pub to: String,
+    pub msg: String,
+    /// When the page was last asked (egui seconds): a running or waiting run is followed every 5 seconds.
+    pub last: f64,
+}
+
+impl Default for Improve {
+    fn default() -> Self { Improve { info: Value::Null, day: String::new(), from: "2".into(), to: "8".into(), msg: String::new(), last: 0.0 } }
+}
+
+fn hours() -> Vec<(String, String)> {
+    (0..24).map(|h| (h.to_string(), format!("{} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "AM" } else { "PM" }))).collect()
+}
+
+/// A stack item's state as a dot and a word.
+fn state(s: &str) -> (Status, &'static str) {
+    match s {
+        "next" => (Status::Busy, "To do"),
+        "waiting" => (Status::Warn, "Your answer"),
+        "done" => (Status::Ok, "Done"),
+        "out" => (Status::Off, "Left out"),
+        _ => (Status::Off, "On hold"),
+    }
+}
+
+impl Improve {
+    fn refresh(&mut self, net: &mut Net) { net.get("view", "/api/improve"); }
+
+    pub fn schedule_run(&mut self, net: &mut Net) {
+        let n = |s: &str| s.parse::<i64>().unwrap_or(-1);
+        net.post("schedule", "/api/improve/schedule", json!({ "days": n(&self.day), "from": n(&self.from), "to": n(&self.to) }));
+    }
+
+    fn proposals(&mut self, ui: &mut Ui, net: &mut Net) {
+        let list = kit::arr(&self.info, "proposals").to_vec();
+        if list.is_empty() { return; }
+        heading(ui, "Waiting for your answer");
+        for p in &list {
+            let id = kit::s(p, "id").to_string();
+            kit::card(ui, |ui| {
+                ui.label(strong(kit::s(p, "title"), BODY));
+                kit::muted(ui, &format!("Hidden test: {}", kit::s(p, "hiddenSays")));
+                kit::muted(ui, &format!("Practice: {}", kit::s(p, "practiceSays")));
+                kit::fold(ui, &format!("new-{id}"), "The new version", |ui| kit::mono(ui, kit::s(p, "text").trim()));
+                kit::fold(ui, &format!("was-{id}"), "The version it replaces", |ui| kit::mono(ui, kit::s(p, "was").trim()));
+                ui.horizontal(|ui| {
+                    if kit::act(ui, Kind::Primary, "Use the new version", net.busy("answer")) { net.post("answer", "/api/improve/decide", json!({ "id": id, "install": true })); }
+                    if kit::act(ui, Kind::Ghost, "Turn it down", net.busy("answer")) { net.post("answer", "/api/improve/decide", json!({ "id": id, "install": false })); }
+                });
+            });
+        }
+        if !kit::b(&self.info, "skillsOn") { kit::muted(ui, "Skills are off in Settings, Tools, so a new version is used only once you switch them on."); }
+    }
+
+    fn schedule(&mut self, ui: &mut Ui, net: &mut Net) {
+        heading(ui, "Run");
+        let job = self.info["job"].clone();
+        let live = ["running", "waiting"].contains(&kit::s(&job, "state"));
+        kit::card(ui, |ui| {
+            if !kit::b(&self.info, "queue") {
+                kit::muted(ui, "Runs need the job queue, which stops them the moment you use the PC. It isn't running on this computer (Windows only).");
+                return;
+            }
+            if live {
+                ui.horizontal_wrapped(|ui| {
+                    if kit::s(&job, "state") == "running" { badge(ui, Status::Busy, "Running"); } else { badge(ui, Status::Warn, "Scheduled"); }
+                    ui.label(kit::s(&job, "when"));
+                    if kit::act(ui, Kind::Ghost, "Cancel", net.busy("schedule")) { net.post("schedule", "/api/improve/schedule", json!({ "cancel": true })); }
+                });
+                if !kit::s(&job, "says").is_empty() { kit::muted(ui, &format!("Now: {}", kit::s(&job, "says"))); }
+            } else {
+                let days: Vec<(String, String)> = kit::strs(&self.info, "days").into_iter().enumerate().map(|(i, d)| (i.to_string(), if i == 0 { format!("Today ({d})") } else { d })).collect();
+                ui.horizontal_wrapped(|ui| {
+                    kit::pick(ui, "improve-day", &mut self.day, &days, "Day");
+                    ui.label("from");
+                    kit::pick(ui, "improve-from", &mut self.from, &hours(), "Hour");
+                    ui.label("to");
+                    kit::pick(ui, "improve-to", &mut self.to, &hours(), "Hour");
+                });
+                if kit::act(ui, Kind::Primary, "Schedule this run", net.busy("schedule")) {
+                    self.schedule_run(net);
+                }
+            }
+            kit::muted(ui, "Nothing runs unless you schedule it. A run starts after 15 minutes without mouse or keyboard, stops when you use the PC or open a game, and carries on after 15 quiet minutes until its hours are over. Other jobs go first.");
+        });
+        let run = &self.info["run"];
+        if !kit::s(run, "says").is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                kit::muted(ui, if kit::s(run, "state") == "running" { "This run" } else { "Last run" });
+                kit::state_badge(ui, kit::s(run, "state"));
+                let rate = kit::n(run, "perHour");
+                kit::muted(ui, &format!("{}{}", kit::s(run, "says"), if rate > 0.0 { format!(" About {rate:.0} an hour.") } else { String::new() }));
+            });
+        }
+    }
+
+    fn stack(&mut self, ui: &mut Ui, net: &mut Net) {
+        heading(ui, "Things to work on");
+        kit::card(ui, |ui| {
+            for i in kit::arr(&self.info, "stack") {
+                let (dot, word) = state(kit::s(i, "state"));
+                ui.horizontal_wrapped(|ui| {
+                    badge(ui, dot, word);
+                    ui.label(strong(kit::s(i, "title"), BODY));
+                    let out = kit::s(i, "state") == "out";
+                    if kit::s(i, "kind") == "skill" && (out || kit::s(i, "state") == "next") && kit::act(ui, Kind::Ghost, if out { "Take back in" } else { "Leave out" }, net.busy("skill")) {
+                        net.post("skill", "/api/improve/skill", json!({ "skill": kit::s(i, "skill"), "out": !out }));
+                    }
+                });
+                kit::muted(ui, kit::s(i, "says"));
+            }
+            kit::muted(ui, "One run works on everything it can at the same time. A skill that has been gone through isn't tried again unless the skill, the model or the questions change.");
+        });
+    }
+
+    fn versions(&mut self, ui: &mut Ui, net: &mut Net) {
+        let changed = kit::arr(&self.info, "changed").to_vec();
+        if changed.is_empty() { return; }
+        heading(ui, "Saved versions");
+        for c in &changed {
+            let (skill, now) = (kit::s(c, "skill"), kit::n(c, "now") as usize);
+            kit::card(ui, |ui| {
+                ui.label(strong(skill, BODY));
+                for (n, v) in kit::arr(c, "versions").iter().enumerate().rev() {
+                    ui.horizontal_wrapped(|ui| {
+                        if n == now { badge(ui, Status::Ok, "In use"); }
+                        else if kit::act(ui, Kind::Ghost, "Use this version", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "skill": skill, "version": n })); }
+                        kit::muted(ui, &format!("Version {}. {}", n + 1, kit::s(v, "why")));
+                    });
+                }
+            });
+        }
+    }
+}
+
+impl Tool for Improve {
+    fn id(&self) -> &'static str { "improve" }
+    fn title(&self) -> &'static str { "Self-improvement" }
+    fn group(&self) -> Group { Group::Make }
+    fn icon(&self) -> &'static str { "flask" }
+    fn load(&mut self, net: &mut Net) { self.refresh(net); }
+    fn reply(&mut self, tag: &str, r: Result<Value, String>, net: &mut Net) {
+        match (tag, kit::settle(r)) {
+            ("view", Ok(v)) => {
+                if self.day.is_empty() { self.day = kit::num_text(&v["day"]); }
+                self.info = v;
+            }
+            (_, Ok(_)) => { self.msg.clear(); self.refresh(net); }
+            (_, Err(e)) => self.msg = e,
+        }
+    }
+    fn show(&mut self, ui: &mut Ui, net: &mut Net, _lab: &Value) {
+        kit::muted(ui, "Your model works on its own skills while you are away: it reads what it got wrong, rewrites a skill, and tests the new version against the old one. Nothing goes into use without your yes, and any change can be undone. It all stays on this computer.");
+        let now = ui.ctx().input(|i| i.time);
+        if !self.info["job"].is_null() {
+            if now - self.last > 5.0 && !net.busy("view") { self.last = now; self.refresh(net); }
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs(5));
+        }
+        if self.info.is_null() { kit::muted(ui, "Loading."); kit::error(ui, &self.msg); return; }
+        kit::error(ui, &self.msg);
+        self.proposals(ui, net);
+        self.schedule(ui, net);
+        self.stack(ui, net);
+        let problem = kit::s(&self.info, "problem");
+        if !problem.is_empty() { kit::muted(ui, problem); kit::mono(ui, kit::s(&self.info, "folder")); }
+        self.versions(ui, net);
+    }
+}

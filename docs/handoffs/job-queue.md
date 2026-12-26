@@ -64,6 +64,14 @@ Jobs left running (small ones, or `"game": "keep"` such as Models' VM batches) k
 heartbeat paused while the game runs. Models' hook: `vm_game_hook.py` (Bob 250813c) saves the goaljobs-sandbox VMs on
 pause and starts them again on resume. Not yet checked on the desktop: needs the runner restarted there (the owner's typed go), then a real game launch.
 
+## While the desktop is free (Dec 26)
+
+`away_only` jobs with `not_before` and `until` (README, "While the desktop is free"), for the self-improvement run
+([self-improvement.md](self-improvement.md)). This branch also brings in the gaming pause (PR 143) and the stale lock fix
+(PR 195), whose brace slip left `Free-StaleLock` defined inside `Free-Lock` and would have made every pass fail.
+test.ps1 passes on GitHub's Windows machine, gaming and away checks included; an away job was gone 0.8 s after use.
+Not yet run on the desktop.
+
 ## Left to do
 
 - No starvation guard: a big job that never fits can be passed by smaller ones. Add one if it bites.

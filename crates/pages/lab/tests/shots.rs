@@ -8,12 +8,14 @@ use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_shell::Page;
 use support::*;
 
-fn shot(h: &mut Harness, width: f32, file: &str) {
+fn shot(h: &mut Harness, width: f32, file: &str) { shot_of(h, Vec2::new(width, 800.0), file) }
+
+fn shot_of(h: &mut Harness, size: Vec2, file: &str) {
     let Ok(dir) = std::env::var("SHOTS") else { return };
     let ctx = &Context::default();
     lightsmith_ui::install(ctx, lightsmith_ui::tokens::Theme::dark());
     let r = &mut EguiSoftwareRender::new(ColorFieldOrder::Rgba);
-    let (size, scale) = (Vec2::new(width, 800.0), 1.0);
+    let scale = if size.y > 800.0 { 2.0 } else { 1.0 };
     let (w, hgt) = ((size.x * scale) as usize, (size.y * scale) as usize);
     let mut buf = vec![[0u8; 4]; w * hgt];
     for _ in 0..5 {
@@ -39,4 +41,15 @@ fn pictures() {
     let mut h = Harness::new();
     h.open("build");
     for w in [1280.0, 1024.0] { shot(&mut h, w, &format!("model-builder-{}.png", w as u32)); }
+}
+
+#[test]
+#[ignore]
+fn self_improvement() {
+    for (on, file) in [(false, "self-improvement.png"), (true, "self-improvement-running.png")] {
+        let mut h = Harness::new();
+        h.brain.on("GET", "/api/improve", improve_view(on));
+        h.open("improve");
+        shot_of(&mut h, Vec2::new(1280.0, 1320.0), file);
+    }
 }
