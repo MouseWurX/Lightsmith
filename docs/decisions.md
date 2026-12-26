@@ -152,3 +152,8 @@ which one it replaces. Format: date, decision, why.
   format in Lightsmith and Bob, agreed with Models, so one set of lessons teaches both. Addresses are readable paths, not
   short ids: they cost less to read and stay true when a pack is built again. The note beside each message is unchanged;
   a map of about 300 tokens follows it.
+- **2026-12-26. The turn note stays inside the message it was sent with.** It carries what changes every turn (the time,
+  Lightwell's facts). As a separate message that moved, it made DeepSeek V4.1 and Qwen 4 read about 2,000 tokens again on every
+  question. Agreed with Bob and Models (handoffs vote 160), whose lessons use the same two mark lines, so those lines
+  don't change. Old notes cost room in the chat memory: entries aren't repeated, and all old notes go at once when they
+  fill a quarter of it. See [handoffs/prompt-reuse.md](handoffs/prompt-reuse.md).
