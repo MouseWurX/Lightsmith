@@ -186,6 +186,9 @@ try {
     Check 'a job waits for its scheduled start' ((Next $later) -match 'scheduled for')
     Check 'a job whose hours have passed is put away' ((Result 'done' $over).result -match 'hours are over')
     Check 'a start that is no time is refused' ((Result 'rejected' $badTime).refused -match 'not_before')
+    # An outside game watch once put the lock of a job that had ended back in place, and the queue stood still (Dec 26, 2026).
+    'queue-runner (job tap1, project x, thread y), step: running queued job gone' | Set-Content -LiteralPath $lock
+    Check 'an old lock of the runner, put back after its job ended, is freed' (WaitFor { -not (Test-Path -LiteralPath $lock) } 25)
     Set-Content -LiteralPath $idle '100'
     Check 'it starts once the PC has been quiet long enough' (WaitFor { Test-Path (Join-Path $work 'away.pid') })
     Set-Content -LiteralPath $idle '0'

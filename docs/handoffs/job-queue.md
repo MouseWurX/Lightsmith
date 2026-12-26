@@ -72,6 +72,10 @@ pause and starts them again on resume. Not yet checked on the desktop: needs the
 test.ps1 passes on GitHub's Windows machine, gaming and away checks included; an away job was gone 0.8 s after use.
 On the desktop (Dec 26): all 54 checks pass, an away job stopped 0.3 s after use; the new runner.ps1 is in place and starts at its next restart, which needs the owner's own go.
 
+Dec 26, 8:07 AM (Bob, handoffs 123): the desktop's separate `game-watch.ps1` (not in this repository) put back the lock of a job
+that had ended, and the December 7 runner waited on it. `Free-StaleLock` frees such a lock on the next pass, paused or not;
+`test.ps1` checks it. The new runner watches for games itself, so `game-watch.ps1` isn't needed once it runs.
+
 ## Left to do
 
 - No starvation guard: a big job that never fits can be passed by smaller ones. Add one if it bites.
