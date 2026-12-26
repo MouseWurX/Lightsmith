@@ -1612,7 +1612,7 @@ mod tests {
     #[test]
     fn a_split_model_with_a_separate_table_is_one_model() {
         use crate::engine::parts::tests::{deepseek, engram, temp};
-        let d = temp("one-model").join("models/bob/chat/DS");
+        let d = ["models", "bob", "chat", "DS"].iter().fold(temp("one-model"), |p, x| p.join(x));
         std::fs::create_dir_all(&d).unwrap();
         let one = js::ps(&deepseek(&d));
         // Without its table it can be added, and says what it still needs.
