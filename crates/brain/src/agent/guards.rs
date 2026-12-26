@@ -1551,6 +1551,10 @@ impl Progress {
         self.seen.insert(h);
         was
     }
+    /// The call's result is no longer in view: running it again isn't a repeat.
+    pub fn forget(&mut self, key: &str) {
+        self.by_key.remove(key);
+    }
     pub fn skipped(&mut self, key: &str) {
         self.trail.push(format!("{key}#skip"));
     }

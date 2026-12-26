@@ -1001,6 +1001,17 @@ impl Turn<'_> {
         }
     }
 
+    /// Older lookup replies shrink to a line each (`lightwell_browse::shrink`). The model can make the same call again, so
+    /// the repeat guard forgets it.
+    fn shrink_lookups(&mut self, ctx: &mut Ctx) {
+        for call in crate::lightwell_browse::shrink(&mut self.msgs[self.view_from..]) {
+            for key in [key_of(&call), guards::call_key("lookup", call.pointer("/function/arguments").unwrap_or(&Value::Null))] {
+                ctx.calls_seen.remove(&key);
+                ctx.progress.forget(&key);
+            }
+        }
+    }
+
     /// Keeps what a request sends within the chat memory (`memory` tokens), leaving room for the reply. `fixed` is
     /// what every request carries besides the chat (system prompt, turn note, tool list). Over the limit, the oldest
     /// exchanges before this turn are left out in one chunk, back to two thirds of the room the limit leaves for the
@@ -1438,6 +1449,7 @@ impl Turn<'_> {
             }
             let memory = self.driver.rent_ctx().map_or(own, |c| c as usize);
             let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
+            self.shrink_lookups(ctx);
             self.fit_memory(turn_start, memory, fixed)?;
             let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
             stale_hand_errors(&mut view, turn_start.saturating_sub(self.view_from));

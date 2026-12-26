@@ -6,7 +6,8 @@ use crate::agent::live::{Desk, Link, Setup};
 use crate::agent::stream::{split_url, Wait};
 use crate::agent::{web, Can, Env, Os};
 use crate::outside::{Cut, Fetch, Opened, Outside, WebReply};
-use crate::{config, knowledge, library, looked_up, Home, Machine};
+use crate::lightwell_browse::LINKS;
+use crate::{config, knowledge, library, lightwell, lightwell_tree, looked_up, Home, Machine};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -46,6 +47,19 @@ pub struct Case {
     pages: Vec<Value>,
     entries: Vec<Value>,
     facts: Vec<Value>,
+    /// The links.jsonl and tree.jsonl of the case's packs.
+    links: Vec<Value>,
+    tree: Vec<Value>,
+    beside: Beside,
+}
+
+/// What of the note beside a message the model gets to see: the case's "beside".
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Beside {
+    #[default]
+    All,
+    NoLinks,
+    Nothing,
 }
 
 /// "2026-12-23" (noon) or "2026-12-23T09:26:00Z", in milliseconds since 1970, UTC.
@@ -93,7 +107,7 @@ impl Case {
         &self.turns[0].text
     }
     pub fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "expect", "note", "skill", "check"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -118,7 +132,13 @@ impl Case {
             }
         }
         for f in &facts {
-            known(f, "a fact", &["title", "text", "source", "date"])?;
+            if !f["thing"].is_null() {
+                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source"])?;
+                need(f, "a fact row", "property")?;
+                need(f, "a fact row", "value")?;
+                continue;
+            }
+            known(f, "a fact", &["id", "title", "text", "source", "date"])?;
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
@@ -126,7 +146,13 @@ impl Case {
         if let Some(c) = &check {
             check_ok(c)?;
         }
-        Ok(Case { id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
+        let beside = match &v["beside"] {
+            Value::Null => Beside::All,
+            b if b == "no links" => Beside::NoLinks,
+            b if b == "nothing" => Beside::Nothing,
+            b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
+        };
+        Ok(Case { beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
     }
 }
 
@@ -228,7 +254,7 @@ impl Outside for Nothing {
 
 // ---- the model server ------------------------------------------------------------------------------------------------
 
-/// A port on this computer that hands every request on to the model server unchanged, and keeps a copy of the chat ones:
+/// A port on this computer that hands every request on to the model server, less what the case's "beside" leaves out, and keeps a copy of the chat ones:
 /// the loop speaks to this computer only, and the copies hold each tool call whole.
 pub struct Door {
     pub port: u16,
@@ -240,6 +266,7 @@ pub struct Door {
     wrote: Arc<AtomicU64>,
     /// The sampling seed for what goes through, plus one; 0: as the app sends it.
     seed: Arc<AtomicU64>,
+    beside: Arc<Mutex<Beside>>,
 }
 
 impl Door {
@@ -249,12 +276,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), seed: Arc::default() };
-        let (host, base, sent, wrote, seed) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.seed.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), seed: Arc::default(), beside: Arc::default() };
+        let (host, base, sent, wrote, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.seed.clone(), door.beside.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent, wrote, seed) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), seed.load(Ordering::SeqCst));
-                std::thread::spawn(move || pass(s, to, &host, &base, slot, seed, &sent, &wrote));
+                let (host, base, sent, wrote, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
+                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote));
             }
         });
         Ok(door)
@@ -278,7 +305,7 @@ impl Door {
 }
 
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, slot: usize, seed: u64, sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
     let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
@@ -295,6 +322,9 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, s
     let mut lines = head.lines();
     let (method, path) = lines.next()?.split_once(' ')?;
     if path.starts_with("/v1/chat/completions") {
+        if beside != Beside::All {
+            body = leave_out(&body, beside)?;
+        }
         let mut asked: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
         if (slot > 0 || seed > 0) && asked.is_object() {
             asked["id_slot"] = json!(slot);
@@ -335,6 +365,20 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, s
     let _ = from.shutdown(Shutdown::Both);
     let _ = far.shutdown(Shutdown::Both);
     Some(())
+}
+
+/// A chat request without the note the app put beside the message, or without the note's links. Only those characters go:
+/// the rest reaches the server byte for byte.
+fn leave_out(body: &[u8], beside: Beside) -> Option<Vec<u8>> {
+    let mut out = String::from_utf8(body.to_vec()).ok()?;
+    let note = given(&[serde_json::from_slice(body).ok()?]);
+    let links: String = note.lines().skip_while(|l| *l != LINKS).enumerate().take_while(|(i, l)| *i == 0 || l.starts_with("- ")).map(|(_, l)| format!("\n{l}")).collect();
+    let gone = if beside == Beside::Nothing { note } else { links };
+    if !gone.is_empty() {
+        let written = json!(gone).to_string();
+        out = out.replacen(&written[1..written.len() - 1], "", 1);
+    }
+    Some(out.into_bytes())
 }
 
 /// The model server as the loop sees it: one model, always loaded.
@@ -428,18 +472,41 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     if !case.entries.is_empty() {
         looked_up::put(&lib, &case.entries, &today(case.turns[0].at))?;
     }
-    if !case.facts.is_empty() {
-        let meta = library::Pack::from_json(&json!({ "id": "case-reference", "name": "Reference facts", "kind": "reference" })).expect("a valid id");
-        let lines = case.facts.iter().enumerate().map(|(i, f)| {
-            let mut f = f.clone();
+    let (rows, passages): (Vec<&Value>, Vec<&Value>) = case.facts.iter().partition(|f| !f["thing"].is_null());
+    let mut pack = |id: &str, name: &str, lines: Vec<Value>| -> Res<()> {
+        let meta = library::Pack::from_json(&json!({ "id": id, "name": name, "kind": "reference" })).expect("a valid id");
+        let n = lines.len() as u64;
+        let built = library::build(&lib, &meta, lines.iter().map(Value::to_string), &today(case.turns[0].at))?;
+        if built.facts != n {
+            return Err(format!("{}: {} of {n} facts went in: {:?}", case.id, built.facts, built.problems));
+        }
+        Ok(())
+    };
+    let lines = |v: &mut dyn Iterator<Item = Value>| v.map(|l| format!("{l}\n")).collect::<String>();
+    let numbered = |(i, mut f): (usize, Value)| {
+        if f["id"].is_null() {
             f["id"] = json!(format!("fact-{i}"));
-            f.to_string()
-        });
-        let built = library::build(&lib, &meta, lines, &today(case.turns[0].at))?;
-        if built.facts != case.facts.len() as u64 {
-            return Err(format!("{}: {} of {} facts went in: {:?}", case.id, built.facts, case.facts.len(), built.problems));
+        }
+        f
+    };
+    if !passages.is_empty() {
+        pack("case-reference", "Reference facts", passages.into_iter().cloned().enumerate().map(numbered).collect())?;
+    }
+    if !rows.is_empty() {
+        let entries: Vec<_> = rows.iter().filter_map(|r| lightwell::entry_of(r)).collect();
+        pack("case-facts", "Case facts", entries.iter().map(|e| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
+        std::fs::write(lib.join("case-facts/facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
+    }
+    // The case's tree and links go beside both packs: each takes the lines about what it has.
+    for dir in ["case-reference", "case-facts"].map(|p| lib.join(p)).iter().filter(|d| d.is_dir()) {
+        for (file, of) in [(lightwell::LINKS_FILE, &case.links), (lightwell_tree::TREE_FILE, &case.tree)] {
+            if !of.is_empty() {
+                std::fs::write(dir.join(file), lines(&mut of.iter().cloned())).map_err(err)?;
+            }
         }
     }
+    // Read before the first message, as it is in an app that has been open a while.
+    lightwell_tree::ready(&lib, Duration::from_secs(60));
 
     let web_ = Arc::new(CaseWeb { pages: case.pages.clone(), offline: AtomicBool::new(false), asked: Mutex::default() });
     // The case's clock runs on from its moment as the real one does.
@@ -463,6 +530,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         web_.offline.store(t.offline, Ordering::SeqCst);
         web_.asked.lock().unwrap().clear();
         door.sent.lock().unwrap().clear();
+        *door.beside.lock().unwrap() = case.beside;
         let began = Instant::now();
         // Each in a chat of its own, so nothing is remembered but what Lightwell holds.
         let r = desk.chat(&json!({ "sessionId": format!("trial-{i}"), "text": t.text, "effort": effort }));
@@ -515,7 +583,7 @@ fn given(sent: &[Value]) -> String {
         c => c.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n"),
     };
     let all = sent.first().and_then(|r| r["messages"].as_array()).into_iter().flatten();
-    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].to_string())).unwrap_or_default()
+    all.map(text).find_map(|t| t.find(knowledge::GIVEN_START).map(|i| t[i..].split(&format!("\n\n{}", crate::lightwell_browse::MAP_HEAD)).next().unwrap_or("").to_string())).unwrap_or_default()
 }
 
 /// The whole exchange: the last request's messages, each tool result as it first came, and the answer.
@@ -666,5 +734,15 @@ mod tests {
         for bad in [json!({ "kind": "number", "answer": "4" }), json!({ "kind": "choice", "answer": "K" }), json!({ "kind": "text" }), json!({ "kind": "tools", "must": ["run_command"] }), json!({ "kind": "text", "accept": ["x"], "tolerence": 1 })] {
             assert!(c(bad.clone()).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_case_can_hide_the_note_beside_a_message_or_its_links() {
+        let note = format!("{} Use it.\n1. Iron: \"a metal\"\n{LINKS}\n- Steel (used in)", knowledge::GIVEN_START);
+        let body = |note: &str| json!({ "messages": [{ "role": "user", "content": format!("What is iron?\n\n{note}\n\n{} two packs", crate::lightwell_browse::MAP_HEAD) }] }).to_string();
+        let left = |b| String::from_utf8(leave_out(body(&note).as_bytes(), b).unwrap()).unwrap();
+        assert_eq!(left(Beside::NoLinks), body(&note.replace(&format!("\n{LINKS}\n- Steel (used in)"), "")));
+        assert_eq!(left(Beside::Nothing), body(""));
+        assert!(Case::from_json(&json!({ "id": "a", "date": "2026-12-26", "question": "b", "beside": "none" })).is_err());
     }
 }

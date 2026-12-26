@@ -619,7 +619,7 @@ impl Row {
 
 const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality";
 
-fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
+pub(crate) fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
     // SQLite takes at most a few hundred parameters at once comfortably.
     for part in keys.chunks(400) {
@@ -652,11 +652,11 @@ fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Res
     Ok(out)
 }
 
-fn texts(v: impl IntoIterator<Item = String>) -> Vec<rusqlite::types::Value> {
+pub(crate) fn texts(v: impl IntoIterator<Item = String>) -> Vec<rusqlite::types::Value> {
     v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Text).collect()
 }
 
-fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
+pub(crate) fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
     v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Integer).collect()
 }
 
@@ -910,7 +910,7 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     Ok(out)
 }
 
-fn entry(r: &Row) -> Entry {
+pub(crate) fn entry(r: &Row) -> Entry {
     Entry { thing: r.thing.clone(), property: r.property.clone(), value: r.value.clone(), unit: r.unit.clone(), pack: r.pack.clone(), piece: r.piece.clone(), source: r.source.clone(), scope: r.scope.clone(), quality: r.quality }
 }
 
@@ -1133,6 +1133,11 @@ pub(crate) fn capitalised(text: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether a message is small talk alone, which asks for no fact.
+pub fn small_talk(text: &str) -> bool {
+    questions_in(text).is_empty()
 }
 
 /// What the library knows about a message, found without the model asking for it (owner, 23 Dec 2026: he shouldn't have

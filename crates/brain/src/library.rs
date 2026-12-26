@@ -480,12 +480,12 @@ impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
     }
 }
 
-/// Words that say what kind of help is wanted, not what about: they don't count for how well a passage fits.
+/// Words that say what kind of help is wanted, or where to look ("in Lightwell"), not what about: they don't count for how well a passage fits.
 const ASKING: &[&str] = &[
     "about", "all", "am", "answer", "any", "anyone", "because", "been", "best", "better", "but", "cause", "caused",
     "could", "describe", "did", "didn", "does", "doesn", "don", "every", "example", "explain", "find", "get", "give",
     "good", "had", "has", "have", "he", "hello", "help", "her", "hi", "him", "his", "if", "into", "isn", "just",
-    "know", "last", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
+    "know", "last", "lightwell", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
     "more", "most", "must", "need", "new", "no", "not", "now", "off", "one", "only", "other", "our", "out", "over",
     "please", "re", "s", "said", "say", "says", "she", "should", "show", "since", "so", "some", "such", "symptom",
     "symptoms", "t", "take", "taken", "tell", "than", "thanks", "that", "their", "them", "then", "there", "these",
@@ -1085,6 +1085,14 @@ pub fn search_one(lib: &Path, cfg: &Value, id: &str, query: &str, n: usize) -> V
     hits
 }
 
+/// The best `n` pieces across the packs that are on, about the question or not: for a caller that says they are only near.
+pub fn search_loose(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    let packs = open_on(lib, cfg);
+    let mut hits = words_in(&packs, &AllPacks(&packs), &both_numbers(&plain_query(query)), &Whole::new(query), n);
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    hits
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
@@ -1139,6 +1147,20 @@ pub fn pieces(pack_dir: &Path) -> Result<Vec<(String, String, String)>, String> 
         }
     }
     Ok(out)
+}
+
+/// Each piece's id, topic and title, in index order, without keeping their text: what the tree is made of.
+pub fn each_title(pack_dir: &Path, f: &mut dyn FnMut(&str, &str, &str)) {
+    let Ok(o) = open(pack_dir) else { return };
+    let Some(at) = fields_of(&o.index.schema()) else { return };
+    for seg in o.reader.searcher().segment_readers() {
+        let Ok(store) = seg.get_store_reader(64) else { continue };
+        for doc in seg.doc_ids_alive() {
+            let Ok(d) = store.get::<TantivyDocument>(doc) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("");
+            f(g(at.id), g(at.topic), g(at.title));
+        }
+    }
 }
 
 /// The pieces of one pack with these ids, in the order given, each scored as given (meaning search's results).
