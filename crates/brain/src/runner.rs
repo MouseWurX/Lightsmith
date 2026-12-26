@@ -200,6 +200,9 @@ pub fn start_line(exe: &str, line: &str, env: &BTreeMap<String, String>, timeout
 /// A real kept program.
 struct RealKid {
     child: Child,
+    /// Ends it with the brain's process, however that ends.
+    #[cfg(windows)]
+    _job: Option<crate::job_object::Job>,
     lines: Receiver<String>,
     err: Arc<Mutex<String>>,
     log: Arc<Mutex<String>>,
@@ -246,7 +249,17 @@ pub fn keep(exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Resul
             }
         });
     }
-    Ok(Box::new(RealKid { child, lines: rx, err, log, gone: None }))
+    #[cfg(windows)]
+    let job = crate::job_object::Job::kill_on_close(&child);
+    Ok(Box::new(RealKid {
+        child,
+        #[cfg(windows)]
+        _job: job,
+        lines: rx,
+        err,
+        log,
+        gone: None,
+    }))
 }
 
 impl Kid for RealKid {

@@ -69,6 +69,8 @@ pub mod vault;
 pub mod home;
 pub mod home_find;
 pub mod host;
+#[cfg(windows)]
+mod job_object;
 pub mod js;
 pub mod knowledge;
 pub mod library;
@@ -557,13 +559,35 @@ impl Brain {
     /// Stops Bob's own engine wherever this brain runs one (the status engine and the chat desk's), as server.js's
     /// brain.engine.stopServer before an engine's folder changes.
     pub fn stop_engines(&self) {
-        self.engine.main.stop();
+        self.stop_servers();
         if let Some(d) = self.agent.get() {
             d.link().stop();
         }
         if let Some(c) = self.cards.get() {
             c.lender.close(); // the card server is the engine's own program too
         }
+    }
+
+    /// The model servers: the chat's, the one beside it and the meaning search's, all at once.
+    fn stop_servers(&self) {
+        std::thread::scope(|s| {
+            for e in [&self.engine.main, &self.engine.beside, &self.engine.embed] {
+                s.spawn(|| e.stop());
+            }
+        });
+    }
+
+    /// The app is closing: rented machines, engines and voices stop side by side, so none waits for another, then the
+    /// background work. A reply under way may have loaded its model again meanwhile, so the servers are stopped once
+    /// more at the end.
+    pub fn close(&self) {
+        std::thread::scope(|s| {
+            s.spawn(|| self.stop_rentals());
+            s.spawn(|| self.stop_engines());
+            s.spawn(|| self.voices.stop_all());
+        });
+        self.stop();
+        self.stop_servers();
     }
 
     /// The app is closing: every rented machine it started is stopped, so none goes on billing.
