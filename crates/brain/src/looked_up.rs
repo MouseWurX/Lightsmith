@@ -16,7 +16,7 @@
 //!   place of or beside a web search, always between the marks a live page gets. `library::search` leaves it out, so no
 //!   benchmark or held-out job sees it.
 //! - **Not saved:** anything but public pages (private and signed links, chats that aren't kept, turns with e-mail in
-//!   them), weather and the like, text that gives an AI orders, and the user's question. Nothing at all while Lock my
+//!   them), phone numbers, e-mail and street addresses (`contact`), weather and the like, text that gives an AI orders, and the user's question. Nothing at all while Lock my
 //!   chats is on or another person is in, as this file is not locked.
 
 use crate::agent::run_tools::{ymd, OUTSIDE_END, OUTSIDE_START};
@@ -724,8 +724,50 @@ pub fn shares_a_thing(text: &str, title: &str, passage: &str) -> bool {
     })
 }
 
-/// A passage without the sentences outside its digest that speak to the reader or start as an order. They are no facts,
-/// and a list of orders is never whole.
+/// Ways to reach a person or a business: phone numbers, e-mail and street addresses. The owner wants none of them kept
+/// (26 Dec 2026), a business's own included. A street number needs a street word after it, and one that a year or a count can also
+/// come before ("the 1929 Wall Street crash", "9 Supreme Court judges") more than that.
+const CONTACT: &[(&str, &str)] = &[
+    // E-mail, also as "jo at osk dot com" and "jo [at] osk.com". Addresses in manuals and git's own are no one's.
+    (r"\b(?!git@)[\w.+-]+@(?!example\.)([\w-]+\.)+[a-z]{2,}\b", "i"),
+    (r"\b[\w.+-]+ ?[\[(] ?at ?[\])] ?[\w-]+( ?[\[(] ?dot ?[\])] ?|\.)[a-z]{2,}\b|\b[\w.+-]+ at [\w-]+ dot (com|org|net|ca|edu|gov|co|uk|info)\b", "i"),
+    // +1 403 555 0123, +44 (0)20 7946 0958.
+    (r"(^|[^\w+])\+[1-9]\d{0,2}[ .-]?(\(\d{1,4}\)[ .-]?)?\d{1,4}([ .-]?\d{2,4}){2,4}(?!\d)", ""),
+    // (403) 555-0123, 403-555-0123, 1-800-555-0123, 403.555.0123.
+    (r"(^|[^\w.,-])(1[ .-])?(\([2-9]\d\d\) ?|[2-9]\d\d[ .-])[2-9]\d\d[ .-]\d{4}(?![\w-]|[.,]\d)", ""),
+    // 020 7946 0958, 01 23 45 67 89.
+    (r"(^|[^\w.,-])(\(0\d{2,4}\)|0\d{2,4})[ -]\d{3,4}[ -]\d{3,4}(?![\w-]|[.,]\d)|(^|[^\w.,-])0[1-9]([ .]\d\d){4}(?![\w-]|[.,]\d)", ""),
+    (r"\b(phone|telephone|tel|call|fax|mobile|cell|whatsapp|hotline|helpline)\b[^\w\n]{0,3}(us |number |no\.? |is |at |on |:){0,3}[ :]*\+?\(?\d[\d ().-]{5,}\d", "i"),
+    (r"\b1-8(00|33|44|55|66|77|88)-[A-Z\d-]{6,}", ""),
+    // 12 Mill Street, 10234 104 Avenue NW, 221B Baker St., 12 rue de la Paix, Hauptstra\u00dfe 12.
+    (r"\b(?!(1[5-9]|20)\d\d,? )\d{1,5}[A-Za-z]?,? ((North|South|East|West|[NSEW]\.?|[NS][EW]) )?([A-Z][\w'\u2019.-]*|\d{1,3}(st|nd|rd|th)?)( [A-Z][\w'\u2019.-]*){0,2} (Street|Avenue|Road|Boulevard|Crescent|Lane|Rd|Ave|Blvd|Cres|Ln)\b", ""),
+    (r"\b([Aa]t|[Aa]ddress|[Ll]ocated|lives?|living|resides?|[Oo]ffice|[Vv]isit|[Hh]ome)\b[^\d.\n]{0,25}\b\d{1,5}[A-Za-z]? ([A-Z][\w'\u2019.-]*|\d{1,3}(st|nd|rd|th)?)( [A-Z][\w'\u2019.-]*){0,2} (Street|Avenue|Road|Boulevard|Crescent|Lane|Drive|Court|Place|Way|Close|Terrace|Square|St|Dr|Ct|Pl|Rd|Ave|Blvd)\b", ""),
+    (r"\b\d{1,5}[A-Za-z]? ([A-Z][\w'\u2019.-]*|\d{1,3}(st|nd|rd|th)?)( [A-Z][\w'\u2019.-]*){0,2} (Street|Avenue|Road|Drive|Court|Place|Way|Close|Terrace|Square|St|Dr|Ct|Pl)\.?( [NS]?[EW])?, ([A-Z][\w.'-]*,? ){1,3}([A-Z]{2}\b|[A-Z]?\d)", ""),
+    (r"\b\d{1,4}( bis| ter)?,? (rue|avenue|boulevard|place|chemin|impasse) (de|du|des|d'|la|le|[A-Z])|\b[A-Z]\w*(stra(\u00dfe|sse)|str\.) \d{1,4}\b|\b(Calle|Carrer|Via|Rua|Avenida) ([a-z]{2,3} )*[A-Z]\w+( [A-Z]\w+)?,? (n\.? ?)?\d{1,4}\b", ""),
+    // A Canadian, British or American postcode, and a post box.
+    (r"\b[ABCEGHJ-NPRSTVXY]\d[A-Z] ?\d[A-Z]\d\b|\b[A-Z]{1,2}\d[A-Z\d]? \d[ABD-HJLNP-UW-Z]{2}\b|, [A-Z]{2} \d{5}(-\d{4})?\b", ""),
+    (r"\bP\.? ?O\.? Box \d", "i"),
+];
+
+fn contact(s: &str) -> bool {
+    // A number written with fixed spaces or long dashes is the same number.
+    let plain = s.replace(['\u{a0}', '\u{202f}', '\u{2009}'], " ").replace(['\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}'], "-");
+    CONTACT.iter().any(|(re, flags)| crate::agent::jsre::test(re, flags, &plain))
+}
+
+fn without_contact(passage: &str) -> String {
+    let mut out = String::new();
+    let mut from = 0;
+    for s in crate::page_pieces::sentences(passage).into_iter().filter(|s| contact(s)) {
+        let i = s.as_ptr() as usize - passage.as_ptr() as usize;
+        out.push_str(&passage[from..i]);
+        from = i + s.len();
+    }
+    out.push_str(&passage[from..]);
+    if from == 0 { out } else { out.trim().to_string() }
+}
+
+/// A passage without the sentences outside its digest that speak to the reader or start as an order. They are no facts, and a list of orders is never whole.
 fn only_facts(passage: &str, digest: &str) -> String {
     let Some(at) = passage.find(digest) else { return digest.to_string() };
     let mut out = String::new();
@@ -1303,10 +1345,10 @@ fn save(lib: &Path, asks: &[String], answer: &str, pages: &[Seen], now: i64) -> 
     for s in pages {
         let Some(u) = public(&s.url) else { continue };
         let (title, text) = text_of(s, &u);
-        // Told orders for an AI, a passage is picked from again without them.
+        // Told orders for an AI or how to reach someone, a passage is picked from again without that.
         let picked = |a: &String| {
             let p = pick(&title, &text, a, answer)?;
-            let clean = without_orders(&p.passage);
+            let clean = without_contact(&without_orders(&p.passage));
             if clean == p.passage { Some(p) } else { pick(&title, &clean, a, answer).map(|c| Picked { heading: p.heading, ..c }) }
         };
         let best = asks.iter().filter_map(|a| picked(a).map(|p| (a, p))).max_by(|x, y| x.1.backed.cmp(&y.1.backed).then(x.1.score.total_cmp(&y.1.score)));
@@ -1316,6 +1358,9 @@ fn save(lib: &Path, asks: &[String], answer: &str, pages: &[Seen], now: i64) -> 
             continue;
         }
         let url = u.href().trim_end_matches('/').to_string();
+        if [&title, &p.heading, &p.passage, &url].into_iter().any(|x| contact(x)) {
+            continue;
+        }
         // The words of the message count too: a search for "GPT price" may answer "what does it cost today".
         let Ok(days) = keeps(&asks.join(" "), &title, &p.digest, &url, year) else { continue };
         let sorted = |a: &str| {
@@ -2204,7 +2249,8 @@ mod tests {
         // dev-14: opposite claims with no number stay unverified, as Models allows. These and
         // dev-17 are looked at again after 90 days where the cases say never.
         // dev-01: the second page never says "lighthouse".
-        assert_eq!(misses, ["dev-01: unverified for confirmed", "dev-08: unverified for disputed", "dev-08: checked again \"2027-03-23\" for \"\"", "dev-14: unverified for disputed", "dev-14: checked again \"2027-03-23\" for \"\"", "dev-17: checked again \"2027-03-23\" for \"\""]);
+        // dev-18: the answer is a street address, which the owner wants left out, and the rest doesn't say of what it is.
+        assert_eq!(misses, ["dev-01: unverified for confirmed", "dev-08: unverified for disputed", "dev-08: checked again \"2027-03-23\" for \"\"", "dev-14: unverified for disputed", "dev-14: checked again \"2027-03-23\" for \"\"", "dev-17: checked again \"2027-03-23\" for \"\"", "dev-18: nothing saved"]);
     }
 
     /// Two pages on one question, worded unlike Models' cases: what the first is marked in the end.
@@ -2579,6 +2625,36 @@ mod tests {
         assert!(s.trim_start().starts_with(&format!("{INSTEAD}\n{OUTSIDE_START}")) && s.contains("$88") && s.contains("read 2026-12-20"), "{s}");
         assert_eq!(beside_web(&l, &cfg, "Marrow inn room price", "1. Cats", "", "2026-12-24", &mut given), "", "once a turn");
         let _ = std::fs::remove_dir_all(&l);
+    }
+
+    #[test]
+    fn contact_details_are_not_saved() {
+        for s in [
+            "Call us at 403-555-0123.", "Phone: (780) 555-0199", "Reach Jo on +1 403 555 0123 after noon.", "Tel. +44 (0)20 7946 0958", "Ring 020 7946 0958.", "The shop's number is 1-800-555-0100.", "Fax: 555 0142",
+            "1-800-FLOWERS", "Appelez le 01 23 45 67 89.", "Write to jo.brill@osk-mill.ca.", "jo [at] osk [dot] org", "jo at oskmill dot com", "Jo lives at 12 Mill Lane.", "The office is at 10234 104 Avenue NW.", "Visit 5 Harbour Drive.",
+            "221B Baker Street", "48 5th Avenue, New York", "12 Oak Court, Osk, AB T5J 2R7", "9 Elm Dr., Varn, TX 75001", "12 rue de la Paix", "Hauptstra\u{df}e 12", "Calle Mayor 5", "P.O. Box 118, Osk", "403\u{2011}555\u{2011}0123", "| Phone | 403 555 0123 |",
+        ] {
+            assert!(contact(s), "{s}");
+        }
+        for s in [
+            "Osk has 12,400 residents.", "The bridge opened on 2026-12-22.", "It cost 403 555 crowns.", "Version 3.45.0 came out on 15 April 2024.", "The 1929 Wall Street crash began in October.", "In 1931 Mill Street was paved.", "In 2001, The Wall Street Journal reported it.", "All 9 Supreme Court judges agreed.",
+            "The mill is on Harbour Street.", "The Nook Nine costs $174.", "ISBN 978-3-16-148410-0", "The war lasted from 1914-1918.", "It is 330 metres (1,083 ft) tall.", "The orbit takes 100 200 300 seconds.", "Call 911 in an emergency.", "At 5 Celsius it melts.", "Pi is 3.14159 26535 89793.",
+            "The server listens on 192.168.100.200.", "Clone it from git@osk.dev:mill/app.git.", "Set user@example.com as the address.", "It runs 24 hours a day at 61.5 \u{b0}C.", "Highway 2 is 1,273 km long.", "The 100 Milky Way satellites are faint.",
+        ] {
+            assert!(!contact(s), "{s}");
+        }
+        // The page's fact is kept without the line beside it, and a page that only answers with contact details is not.
+        let day = |ask: &str, says: &str, text: &str| {
+            let l = lib("contact");
+            let n = keep(&l, ask, says, &[Seen { url: "https://osk.example/a".into(), html: true, text: format!("<title>Osk mill</title><p>{text}</p>") }], NOW);
+            let all = format!("{:?}", read(&l).iter().flat_map(|e| &e.parts).map(|p| p.passage.clone()).collect::<Vec<_>>());
+            let _ = std::fs::remove_dir_all(&l);
+            (n, all)
+        };
+        let (n, kept) = day("When was the Osk mill built?", "The Osk mill was built in 1871.", "The Osk mill was built in 1871. Call the mill at 403-555-0123. It has three floors.");
+        assert!(n == 1 && kept.contains("1871") && !kept.contains("555"), "{kept}");
+        assert_eq!(day("What is the phone number of the Osk mill?", "The Osk mill's phone number is 403-555-0123.", "The Osk mill's phone number is 403-555-0123.").0, 0);
+        assert_eq!(day("Where does Jo Brill live?", "Jo Brill lives at 12 Mill Lane in Osk.", "Jo Brill lives at 12 Mill Lane in Osk.").0, 0);
     }
 
     #[test]
