@@ -126,6 +126,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [prompt-reuse.md](docs/handoffs/prompt-reuse.md): the turn note stays inside its message, so an engine keeps the prompt it has read.
+- [added-model-names.md](docs/handoffs/added-model-names.md): a model file you added is found from its own list entry and shown by its name.
 - [split-models.md](docs/handoffs/split-models.md): split models as one model, the lookup table in its own file (`--ple`, DeepSeek V4.1), placed by real size up to Lamplight 56.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
 - [chat-heads.md](docs/handoffs/chat-heads.md): Claude, OpenAI and Gemini chat heads on your own key, key files, the GitHub token.
