@@ -60,8 +60,8 @@ nothing on the library questions, so this shows that the model uses what it is h
 
 Before, all five went to the web, up to six times, and two of them to `lookup`. Lightwell's map was beside every one of these messages.
 
-**With a big library and no model**: the same entries beside 241,787 Simple English Wikipedia articles, 25 searches and questions
-(8 questions, 17 searches the model had really made). The right entry was among the 3 nearest for 20. The first version, by plain word score, had 12; now
+**With a big library and no model**: the same entries beside 241,787 Simple English Wikipedia articles, 28 searches and questions
+(8 questions, 20 searches the model had really made). The right entry was among the 3 shown for 23. The first version, by plain word score, had 13; now
 passages with a word that next to nothing else has come first (`library::search_near`). Four of the five misses ask for a pub as
 "boozer", which shares no word with the entry: only Search by meaning finds that, and it is asked too when it is on.
 
