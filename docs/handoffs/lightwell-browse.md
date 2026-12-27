@@ -19,11 +19,11 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
 | `action` | Other arguments | Reply |
 |---|---|---|
 | left out | `query` | What it was before, then up to 5 links from what it found |
-| `map` | `offset` | Every pack with its top branches, 20 packs a page |
-| `browse` | `path`, `offset` | A branch's branches, then its items, 20 rows a page |
+| `map` | `offset` | Every pack with its top branches, under the subjects, 20 packs a page |
+| `browse` | `path`, `offset` | A subject's packs; or a branch's branches, then its items, 20 rows a page |
 | `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. When no item has all the words: `Nothing has all of "..." in <path>. Nearest:` and up to 5 items, those the words name first |
 | `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts (`7-11: History` when they share a heading), then one passage a call. The first page ends with up to 5 links |
-| `related` | `path`, `offset` | What is next to it in its branch, and its links both ways, 10 a page |
+| `related` | `path`, `offset`, `query` with a kind of link | What is next to it in its branch, and its links both ways, 10 a page; with a kind, the things linked that way |
 
 - An address is the readable path, `Pack > Branch > Item`. A bare name works when one item has it. A path that isn't there
   gives the nearest branch that is, or `Items it names:` when part of it is an item's name ("Lorgul county"). When it still
@@ -38,9 +38,40 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
   not "nation" for "Nation (novel)"), and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
 - Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
   opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
-  subject: every 5th lookup of a turn ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
+  subject: every opened page, and every 5th lookup of a turn, ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
   places. Answer with what you have, or say what is missing.)`. The app's own lookup beside a message is still held to one
   link and to what matches (the owner, 8 Dec 2026).
+
+## Subjects
+
+Added 27 Dec 2026 on top of PR 213. A model could not see which packs belong together, and one name used by hundreds of
+facts lost all its links.
+
+- **A subject is a heading, not a level.** It is the first part of the places a pack's facts carry ("Medicine > Salves").
+  Every path stays `Pack > Branch > Item`, so nothing learned before is wrong. A pack with several subjects (3 at most, and
+  no `tree.jsonl`) is listed once under each, as `Pack > Medicine`. Packs that carry no subject come last, under
+  `Other packs:`. With fewer than two subjects there are no headings and the map looks as it did.
+- **A subject works as a path** in `browse` and `search`: `Medicine`, or `Medicine > Pack > Branch`. A pack of the same name wins.
+- **The map beside a message** is grouped the same way. When the packs don't fit in 1,200 characters it has one line a
+  subject with the packs' names, then only `- Subjects, each a path to browse: ...`.
+- **`search`** puts its ten under subject headings, best subject first. When more were found than shown, a last line names up to 3 places that
+  hold at least 5 of them.
+- **Links to a busy name.** Only a value that is the name and nothing more ("part of: Cytoplasm") is sure to mean it. Those
+  are always kept; past 300 they are kind `busy`, which the app's own lookup doesn't follow. A name inside a longer text is still
+  dropped past 300 uses. A thing with more than 50 such links shows their kinds with counts, and
+  `related` with a kind as `query` lists them.
+- **One worked example** in the tool's description (`agent/tools.rs` `EXAMPLE`). `"lookupExample": false` leaves it out, for testing only.
+
+`lightwell.db` links and `lightwell-tree.db` are built again once after the update, by themselves.
+
+On 56 real packs (29 subjects; 4 cores, optimisation level 1): that rebuild took 2.5 minutes, then the map beside a
+message 60 ms, opening a thing 32 to 62 ms, a search 16 to 275 ms. Cytoplasm, which had no links, lists its kinds.
+
+Where the ideas come from: showing kinds of links first, Search-on-Graph ([arXiv 2510.08825](https://arxiv.org/abs/2510.08825));
+grouping results by place in the tree, RIT-RAG ([2610.11370](https://arxiv.org/abs/2610.11370)); a small map to walk from,
+Corpus2Skill ([2604.14572](https://arxiv.org/abs/2604.14572)). No code was taken.
+
+That any of this gives more right answers is unproven in our lab, as we have yet to test it.
 
 ## A pack's tree
 
@@ -72,6 +103,11 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 ## What is left
 
 - Not yet checked in the app.
+- The Subjects part: run its 33 questions on Qwen 4, today's version against the new one, then the new one with and without the
+  example. After that the words are frozen with a version number, in Lightsmith and Bob together, and Models makes its
+  lessons from them. Don't merge before Models and Bob have the wording.
+- Not built: other names of a thing leading to it (a separate change, "names" in `lightwell.db`), and the app following
+  more than one link itself.
 - Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
   questions, three ways: no list, `Links:`, and a longer heading. The code is ready but not in: it goes in only if it helps
   and doesn't cause lookups where one fact is enough. `"beside": "no links"` in a trial case hides the list

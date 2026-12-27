@@ -135,7 +135,7 @@ impl Case {
         }
         for f in &facts {
             if !f["thing"].is_null() {
-                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source"])?;
+                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source", "pack", "path"])?;
                 need(f, "a fact row", "property")?;
                 need(f, "a fact row", "value")?;
                 continue;
@@ -495,13 +495,32 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     if !passages.is_empty() {
         pack("case-reference", "Reference facts", passages.into_iter().cloned().enumerate().map(numbered).collect())?;
     }
-    if !rows.is_empty() {
-        let entries: Vec<_> = rows.iter().filter_map(|r| lightwell::entry_of(r)).collect();
-        pack("case-facts", "Case facts", entries.iter().map(|e| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
-        std::fs::write(lib.join("case-facts/facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
+    // Each pack its rows name, "Case facts" where they name none.
+    let mut packs: Vec<(String, Vec<&Value>)> = Vec::new();
+    for r in rows {
+        let name = r["pack"].as_str().unwrap_or("Case facts");
+        match packs.iter_mut().find(|p| p.0 == name) {
+            Some(p) => p.1.push(r),
+            None => packs.push((name.to_string(), vec![r])),
+        }
     }
-    // The case's tree and links go beside both packs: each takes the lines about what it has.
-    for dir in ["case-reference", "case-facts"].map(|p| lib.join(p)).iter().filter(|d| d.is_dir()) {
+    let mut dirs = vec!["case-reference".to_string()];
+    for (name, rows) in &packs {
+        let id = lightwell::key_of(name).replace(' ', "-");
+        let entries: Vec<_> = rows.iter().filter_map(|r| Some((lightwell::entry_of(r)?, &r["path"]))).collect();
+        pack(&id, name, entries.iter().map(|(e, _)| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
+        let line = |(e, path): &(crate::library_facts::Entry, &Value)| {
+            let mut v = e.to_json();
+            if path.is_string() {
+                v["path"] = (*path).clone();
+            }
+            v
+        };
+        std::fs::write(lib.join(&id).join("facts.jsonl"), lines(&mut entries.iter().map(line))).map_err(err)?;
+        dirs.push(id);
+    }
+    // The case's tree and links go beside every pack: each takes the lines about what it has.
+    for dir in dirs.iter().map(|p| lib.join(p)).collect::<Vec<_>>().iter().filter(|d| d.is_dir()) {
         for (file, of) in [(lightwell::LINKS_FILE, &case.links), (lightwell_tree::TREE_FILE, &case.tree)] {
             if !of.is_empty() {
                 std::fs::write(dir.join(file), lines(&mut of.iter().cloned())).map_err(err)?;

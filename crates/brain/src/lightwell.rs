@@ -42,8 +42,12 @@ pub const LINKS_FILE: &str = "links.jsonl";
 const NAMED_LINES: usize = 3;
 /// The same when the question is a thing's name and nothing more.
 const NAMED_ALONE: usize = 5;
-/// A name more facts than this use is a hub: links are not made to it.
+/// A name more facts than this use is a hub: what only mentions it isn't linked to it.
 const HUB: usize = 300;
+/// The kind of a link to a name that more than `HUB` facts have as their whole value.
+pub(crate) const BUSY: &str = "busy";
+/// Changed when what is linked changes: the links are then made again.
+const LINKS_VERSION: &str = "2";
 /// Levels of the topic tree.
 const TREE_DEPTH: usize = 5;
 
@@ -465,14 +469,16 @@ fn link_stamp(c: &Connection, lib: &Path) -> String {
         .prepare("SELECT id, stamp FROM packs ORDER BY id")
         .and_then(|mut q| q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map(|rows| rows.flatten().collect()))
         .unwrap_or_default();
-    ids.iter().map(|(id, st)| format!("{id}={st}+{}", stamp(&lib.join(id).join(LINKS_FILE)).unwrap_or_default())).collect::<Vec<_>>().join(";")
+    let packs = ids.iter().map(|(id, st)| format!("{id}={st}+{}", stamp(&lib.join(id).join(LINKS_FILE)).unwrap_or_default())).collect::<Vec<_>>().join(";");
+    format!("{LINKS_VERSION};{packs}")
 }
 
-/// Rebuilds the links table from the facts as they stand, in three kinds:
+/// Rebuilds the links table from the facts as they stand, in four kinds:
 ///
 /// - **names**: a fact's whole value is another thing's name ("Gladius: manufacturer = Aegis Dynamics").
 /// - **mentions**: a fact's value names another thing inside longer words ("built by Aegis Dynamics in 2945").
-///   Neither is made to a name more than `HUB` facts use.
+///   Not made to a name more than `HUB` facts use.
+/// - **busy**: like names, to a name that is the whole value of more than `HUB` facts. The app never follows these.
 /// - **given**: a pack's own `links.jsonl`, one `{"from", "to", "why"}` a line, for links a person or the Sort step
 ///   chose. Kept even when the far end isn't installed; it only wakes once a pack holding that thing is.
 ///
@@ -501,9 +507,16 @@ fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
     {
         let mut ins = tx.prepare("INSERT INTO links (from_id, from_key, to_key, kind, pack, why) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(|e| e.to_string())?;
         // A name that hundreds of facts use ("protein", "metabolite") says nothing about any of them, and following it
-        // reads thousands of rows for one question: such hubs get no links of their own accord.
+        // reads thousands of rows for one question. So what only mentions such a name isn't linked to it. A fact whose
+        // whole value is the name is, since "derived from: cholesterol" is meant, however many foods list cholesterol
+        // among what is in them. When the meant ones are hundreds too ("where it works: cytoplasm"), they are `BUSY`:
+        // counted and listed for a model that asks, and never followed by the app itself.
+        let mut meant: HashMap<&str, usize> = HashMap::new();
         let mut used: HashMap<&str, usize> = HashMap::new();
         for (_, _, thing, value) in &facts {
+            if let Some(t) = things.get(value).filter(|_| value != thing) {
+                *meant.entry(t).or_default() += 1;
+            }
             for name in names_in(value) {
                 if &name != thing {
                     if let Some(t) = things.get(&name) {
@@ -512,18 +525,16 @@ fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
                 }
             }
         }
-        let hub = |name: &str| used.get(name).is_some_and(|n| *n > HUB);
+        let many = |of: &HashMap<&str, usize>, name: &str| of.get(name).is_some_and(|n| *n > HUB);
         for (id, pack, thing, value) in &facts {
             if value != thing && things.contains(value) {
-                if hub(value) {
-                    continue;
-                }
-                ins.execute(params![id, thing, value, "names", pack, ""]).map_err(|e| e.to_string())?;
+                let kind = if many(&meant, value) { BUSY } else { "names" };
+                ins.execute(params![id, thing, value, kind, pack, ""]).map_err(|e| e.to_string())?;
                 made += 1;
                 continue;
             }
             for name in names_in(value) {
-                if &name != thing && &name != value && things.contains(&name) && !hub(&name) {
+                if &name != thing && &name != value && things.contains(&name) && !many(&used, &name) {
                     ins.execute(params![id, thing, name, "mentions", pack, ""]).map_err(|e| e.to_string())?;
                     made += 1;
                 }
@@ -564,7 +575,7 @@ pub fn links_of(c: &Connection, on: &dyn Fn(&str) -> bool, thing: &str) -> Vec<L
                       (SELECT thing FROM facts WHERE thing_key = l.from_key LIMIT 1),
                       (SELECT thing FROM facts WHERE thing_key = l.to_key LIMIT 1),
                       (SELECT group_concat(DISTINCT pack) FROM facts WHERE thing_key = l.to_key)
-               FROM links l WHERE l.from_key = ?1 OR l.to_key = ?1 LIMIT 500";
+               FROM links l WHERE (l.from_key = ?1 OR l.to_key = ?1) AND l.kind != 'busy' LIMIT 500";
     let mut out: Vec<Link> = Vec::new();
     let Ok(mut q) = c.prepare(sql) else { return out };
     let rows = q.query_map(params![k], |r| {
@@ -743,14 +754,14 @@ fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds:
         let mut from_things: Vec<(String, String)> = Vec::new();
         for part in ids.chunks(400) {
             let marks = vec!["?"; part.len()].join(",");
-            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IN ({marks})")).map_err(|e| e.to_string())?;
+            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IN ({marks}) AND kind != '{BUSY}'")).map_err(|e| e.to_string())?;
             to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
         }
         for part in keys.chunks(400) {
             let marks = vec!["?"; part.len()].join(",");
             let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IS NULL AND from_key IN ({marks})")).map_err(|e| e.to_string())?;
             to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
-            let mut s = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE to_key IN ({marks})")).map_err(|e| e.to_string())?;
+            let mut s = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE to_key IN ({marks}) AND kind != '{BUSY}'")).map_err(|e| e.to_string())?;
             for (id, fk, tk) in s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))).map_err(|e| e.to_string())?.flatten() {
                 match id {
                     Some(id) => from_ids.push((id, tk)),
@@ -1243,7 +1254,7 @@ pub fn link_counts(c: &Connection, on: &dyn Fn(&str) -> bool) -> (i64, i64, Vec<
         }
         let (mut links, mut across) = (0i64, 0i64);
         let mut nodes: HashMap<(u32, u32), i64> = HashMap::new();
-        let mut q = c.prepare("SELECT from_id, from_key, to_key FROM links")?;
+        let mut q = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE kind != '{BUSY}'"))?;
         let mut rows = q.query([])?;
         while let Some(r) = rows.next()? {
             let from = match r.get::<_, Option<i64>>(0)? {
@@ -1549,13 +1560,21 @@ mod tests {
     }
 
     #[test]
-    fn a_name_hundreds_of_facts_use_gets_no_links() {
+    fn a_name_hundreds_of_facts_use_is_linked_only_where_it_is_meant() {
         let mut v: Vec<Entry> = (0..=HUB).map(|i| e(&format!("Enzyme {i}"), "kind of", "protein", "", "s")).collect();
+        v.extend((0..=HUB).map(|i| e(&format!("Cheese {i}"), "nutrition", &format!("fat {i} g, cholesterol {i} mg"), "", "s")));
         v.push(e("protein", "definition", "a chain of amino acids", "", "s"));
+        v.push(e("cholesterol", "definition", "a sterol", "", "s"));
+        v.push(e("Ergane", "derived from", "cholesterol", "", "s"));
         v.push(e("Enzyme 1", "found in", "liver", "", "s"));
         v.push(e("liver", "definition", "an organ", "", "s"));
         let c = db(&[("x-facts", v)]);
-        assert_eq!(c.query_row("SELECT group_concat(to_key) FROM links", [], |r| r.get::<_, String>(0)).unwrap(), "liver");
+        let to = |kind: &str| c.query_row("SELECT group_concat(DISTINCT to_key) FROM links WHERE kind = ?1", [kind], |r| r.get::<_, Option<String>>(0)).unwrap().unwrap_or_default();
+        assert_eq!((to("names").as_str(), to("mentions").as_str(), to(BUSY).as_str()), ("cholesterol,liver", "", "protein"));
+        // The app's own lookup never goes along the busy ones.
+        assert!(links_of(&c, &all, "protein").is_empty());
+        let got = facts_for(&c, &all, "What is protein, a chain of what?", &[], 1, 50).unwrap();
+        assert!(!got.iter().any(|(r, _)| r.thing.starts_with("Enzyme")), "{:?}", got.iter().map(|r| r.0.line()).collect::<Vec<_>>());
     }
 
     #[test]
