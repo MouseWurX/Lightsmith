@@ -117,6 +117,8 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   the subjects that aren't shown.
   Asked again after the fix, the first question was wrong too: it wandered to the web and never used the fixed path, so that
   model says little about this set. PR 217 (other names) overlaps in `lightwell.rs` and `MAP.md`: whoever is second merges.
+- "Found for" only when a listed item has every word asked comes from a patch that also goes in by itself right after PR 213. Merge that
+  one here when it lands.
 - Not built: other names of a thing leading to it (a separate change, "names" in `lightwell.db`), and the app following
   more than one link itself.
 - Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up

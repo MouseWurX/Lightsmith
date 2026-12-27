@@ -57,6 +57,8 @@ const MANY_IN: usize = 5;
 const LINE: usize = 140;
 /// The end of a line that doesn't hold all the item says.
 const CUT: &str = "...";
+/// Passages of an article read to see whether it has every word asked for.
+const READ_PARTS: usize = 60;
 const EXCERPTS: &str = "\n(These are excerpts. Open an item to see all of it.)";
 /// Branches of a pack in the map: more for one so big that a hidden subject is a real loss.
 const TOPS: usize = 8;
@@ -776,7 +778,7 @@ impl View<'_> {
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
             let near = self.near(named, &loose, &asked, &is_in);
             if !near.is_empty() {
-                return format!("{}{}", near_head(query, &place, &near, &q), self.lines(&near, &q));
+                return format!("{}{}", near_head(query, &place, self.any_has_all(&near, &q)), self.lines(&near, &q));
             }
         }
         if out.is_empty() {
@@ -790,8 +792,36 @@ impl View<'_> {
         let mut found: Vec<Item> = out.iter().map(|(i, _)| i.clone()).collect();
         let mut had: HashSet<i64> = found.iter().map(|i| i.i).collect();
         found.extend(hits.iter().filter_map(|h| self.item_of(h)).filter(|i| is_in(i) && had.insert(i.i)));
-        let many = if offset == 0 { self.many_in(&found, here.len(), inside.as_ref().map(|b| b.b)) } else { String::new() };
-        format!("Found for \"{query}\"{place}, {}-{}:{}{many}{}", offset + 1, offset + here.len(), self.lines(&here, &q), page_end(offset, FOUND, out.len()))
+        let has_all = self.any_has_all(&out[..out.len().min(offset + FOUND)], &q);
+        let many = if offset == 0 && has_all { self.many_in(&found, here.len(), inside.as_ref().map(|b| b.b)) } else { String::new() };
+        // "Gawan Telescope service interval" finds the telescope, which says nothing of a service interval.
+        let pages = format!("{}-{}", offset + 1, offset + here.len());
+        let head = match (has_all, offset) {
+            (true, _) => format!("Found for \"{query}\"{place}, {pages}:"),
+            (false, 0) => near_head(query, &place, false),
+            (false, _) => format!("Nearest to \"{query}\"{place}, {pages}:"),
+        };
+        format!("{head}{}{many}{}", self.lines(&here, &q), page_end(offset, FOUND, out.len()))
+    }
+
+    /// Whether one of these items has every word asked for, in its place, its facts and their sources, or its text.
+    fn any_has_all(&self, some: &[(Item, Option<Hit>)], q: &HashSet<String>) -> bool {
+        some.iter().any(|(i, h)| {
+            let mut left: HashSet<&String> = q.iter().collect();
+            let mut has = |text: &str| {
+                let words = word_set(text);
+                left.retain(|w| !words.contains(*w));
+                left.is_empty()
+            };
+            if has(&self.tree.item_path(i)) || h.as_ref().is_some_and(|h| has(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text))) {
+                return true;
+            }
+            if i.facts {
+                return self.rows(i).iter().any(|r| has(&format!("{} {} {}", r.line(), r.source, r.path)));
+            }
+            let parts = self.parts(i);
+            parts.len() <= READ_PARTS && self.passages(i, &parts).iter().any(|h| has(&format!("{} {} {}", h.fact.title, h.fact.text, h.fact.source)))
+        })
     }
 
     /// The items nearest to words that no one item has all of: the ones the words name, then what a loose search finds,
@@ -1250,9 +1280,8 @@ pub fn nothing(lib: &Path, cfg: &Value, query: &str, web: bool) -> String {
 
 /// The line above the nearest items. One of them may have every word and still not be about them ("thermostat" in a long
 /// text on engines), and then "Nothing has all of" would be untrue.
-fn near_head(query: &str, place: &str, near: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
-    let has_all = |(i, h): &(Item, Option<Hit>)| q.is_subset(&word_set(&format!("{} {}", i.name, h.as_ref().map_or(String::new(), |h| format!("{} {}", h.fact.title, h.fact.text)))));
-    if near.iter().any(has_all) { format!("Nearest to \"{query}\"{place}:") } else { format!("Nothing has all of \"{query}\"{place}. Nearest:") }
+fn near_head(query: &str, place: &str, has_all: bool) -> String {
+    if has_all { format!("Nearest to \"{query}\"{place}:") } else { format!("Nothing has all of \"{query}\"{place}. Nearest:") }
 }
 
 fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
@@ -1267,13 +1296,12 @@ fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
     let shares = |h: &Hit| short || word_set(&format!("{} {}", h.fact.title, h.fact.text)).intersection(&q).nth(1).is_some();
     let loose: Vec<Hit> = crate::library::search_loose(lib, cfg, query, CLOSE * 4).into_iter().filter(shares).collect();
     let near = v.near(named, &loose, &asked, &|_| true);
-    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", &near, &q), v.lines(&near, &q)) }
+    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", v.any_has_all(&near, &q)), v.lines(&near, &q)) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::knowledge::Fact;
     use crate::library_facts::Entry;
     use serde_json::json;
 
@@ -1316,10 +1344,12 @@ mod tests {
         assert!(s.contains("\n(These are excerpts. Open an item to see all of it.)"), "{s}");
         let s = call(&lib, json!({"action": "search", "query": "Lorgul"}), &mut t);
         assert!(s.contains("Lorgul: Lorgul is a county.") && !s.contains("excerpts") && !s.contains("..."), "all of it is there: {s}");
-        let hit = |text: &str| (Item { name: "Cooling".into(), ..Item::default() }, Some(Hit { fact: Fact { title: "Cooling".into(), text: text.into(), ..Fact::default() }, pack: String::new(), pack_name: String::new(), kind: String::new(), score: 0.0 }));
-        let words = |t: &str| word_set(t);
-        assert_eq!(near_head("thermostats", "", &[hit("The thermostat opens.")], &words("thermostats")), "Nearest to \"thermostats\":");
-        assert_eq!(near_head("thermostat year", " in Cars", &[hit("The thermostat opens.")], &words("thermostat year")), "Nothing has all of \"thermostat year\" in Cars. Nearest:");
+        // A known thing asked for what it doesn't say, against one that has every word.
+        let s = call(&lib, json!({"action": "search", "query": "Britraeck Cross service interval"}), &mut t);
+        assert!(s.starts_with("Nothing has all of \"Britraeck Cross service interval\". Nearest:\n- Places > Britraeck Cross: "), "{s}");
+        let s = call(&lib, json!({"action": "search", "query": "Britraeck Cross mills sea level"}), &mut t);
+        assert!(s.starts_with("Found for \"Britraeck Cross mills sea level\", 1-"), "{s}");
+        assert_eq!(near_head("thermostats", " in Cars", true), "Nearest to \"thermostats\" in Cars:");
         let _ = std::fs::remove_dir_all(&lib);
     }
 
