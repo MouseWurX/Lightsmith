@@ -57,6 +57,14 @@ nothing on the library questions, so this shows that the model uses what it is h
 |---|---|---|
 | The library has it, the app's first look found nothing | 0 of 5 | 5 of 5 |
 | The library has it, the first look found it | 3 of 3 | 3 of 3 |
+| Only the web has it | 4 of 4 | 3 of 4 (*) |
+| Saved notes have it | 2 of 2 | 2 of 2 |
+| Everyday questions | 6 of 6 | 6 of 6 |
+| Nobody has it, so it should say so | 2 of 2 | 2 of 2 |
+
+(*) The fourth ran out of time while the computer was also compiling, and was right when asked again. The everyday questions
+caused no lookup and no web search, before or after. The After column is the first version; three questions (web-6, lib-1,
+lib-3) were asked again on the final code and all three were right.
 
 Before, all five went to the web, up to six times, and two of them to `lookup`. Lightwell's map was beside every one of these messages.
 
