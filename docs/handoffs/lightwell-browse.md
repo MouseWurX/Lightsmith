@@ -108,6 +108,10 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 - The Subjects part: run its 33 questions on Qwen 4, today's version against the new one, then the new one with and without the
   example. After that the words are frozen with a version number, in Lightsmith and Bob together, and Models makes its
   lessons from them. Don't merge before Models and Bob have the wording.
+- Tried with LFM2.5 8B (4-bit) on this set's two hardest kinds of question, once each, before the last fix: both wrong. In one it stopped a
+  step short because of the browse fault that is now fixed. In the other the answer was one of 61 things with the same link,
+  and a search showed ten of the common kind and none of the rare one. If Qwen 4 misses it too, let the last line of a search name
+  the subjects that aren't shown.
 - Not built: other names of a thing leading to it (a separate change, "names" in `lightwell.db`), and the app following
   more than one link itself.
 - Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
