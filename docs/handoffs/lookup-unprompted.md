@@ -21,8 +21,8 @@ The rule behind both: don't ask the model to remember the library, look for it.
 2. **"I don't know" is checked before it is given** (`after_unknown`). When an answer to a question says it doesn't know, the
    app sends it back once with the 3 nearest entries, and says to call `lookup` or `web_search`, whichever wasn't used
    this turn. The next answer takes the first one's place. Nothing is sent back when both were used, or when the message asks
-   nothing. A question with "my", "I" or "our" in it is not sent to the web. With
-   nothing near it in the library either, it is not sent back at all ("What did I have for breakfast?").
+   nothing. A question with "my", "I" or "our" in it is not sent to the web. One
+   about the user's own day ("What did I have for breakfast?", "am I", "have I") is not sent back at all: only they know.
    It comes before "You now have every tool ...", which loaded every tool and read the whole prompt again.
 
 Each entry is given once a turn. No new setting: both follow Look up knowledge, and the second still points to the web when
@@ -42,7 +42,7 @@ Under web results:
 
 Under a web search that found nothing:
 
-    The web had nothing on it. These entries in the user's knowledge library come nearest to the search. They may be about something else, so use one only if it answers the question:
+    The web search found nothing. These entries in the user's knowledge library come nearest to the search. They may be about something else, so use one only if it answers the question:
 
 After "I don't know", with entries:
 
@@ -72,6 +72,13 @@ caused no lookup and no web search, before or after. The After column is the fir
 lib-3) were asked again on the final code and all three were right.
 
 Before, all five went to the web, up to six times, and two of them to `lookup`. Lightwell's map was beside every one of these messages.
+
+26 more everyday questions (sums, spelling, rewording, small talk; once each, with both looks on) caused no lookup, no web
+search and no answer sent back. Of four that only the user could answer, "What did I have for breakfast today?" was sent
+back, for about 40 s here; that kind no longer is.
+
+The switch, on one question the first look misses: with both looks on the answer came from the library, with `lookAgain`
+false no entry was shown and the answer was a guess.
 
 **With a big library and no model**: the same entries beside 241,787 Simple English Wikipedia articles, 28 searches and questions
 (8 questions, 20 searches the model had really made). The right entry was among the 3 shown for 23. The first version, by plain word score, had 13; now

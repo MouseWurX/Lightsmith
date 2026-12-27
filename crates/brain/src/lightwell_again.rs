@@ -34,7 +34,7 @@ fn on(cfg: &Value) -> bool {
 
 const BESIDE: &str = "The user's knowledge library was searched for this too. Use what answers the question, and name the source:";
 
-const NEAREST: &str = "The web had nothing on it. These entries in the user's knowledge library come nearest to the search. They may be about something else, so use one only if it answers the question:";
+const NEAREST: &str = "The web search found nothing. These entries in the user's knowledge library come nearest to the search. They may be about something else, so use one only if it answers the question:";
 
 /// How an entry is told from others in the set of those a turn has been given.
 pub fn key(h: &Hit) -> String {
@@ -99,7 +99,13 @@ pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: b
         return None;
     }
     // What only the user can know isn't sent to a search engine.
-    let own = text.split(|c: char| !c.is_alphanumeric()).any(|w| ["i", "my", "me", "mine", "we", "our", "us"].contains(&w.to_lowercase().as_str()));
+    let words: Vec<String> = text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    let own = words.iter().any(|w| ["i", "my", "me", "mine", "we", "our", "us"].contains(&w.as_str()));
+    // "What did I have for breakfast?" is about the user's own day: only they know, and asking again just takes time. "How do
+    // I" and "can I" may well be answered in the library.
+    if words.windows(2).any(|w| ["did", "am", "was", "have", "had"].contains(&w[0].as_str()) && w[1] == "i") {
+        return None;
+    }
     let library = knowledge::tool_on(cfg) && library::any_on(lib, cfg) && !ran(turn, "lookup");
     let web = web && !own && !facts::looked_up_web(turn);
     let asks = lightwell::questions_in(text);
@@ -107,10 +113,6 @@ pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: b
         return None;
     }
     let hits = if library { nearest(lib, cfg, &asks, given) } else { Vec::new() };
-    // "What did I have for breakfast?": with nothing near it in the library, only the user knows, and asking again just takes time.
-    if own && hits.is_empty() {
-        return None;
-    }
     let near = if hits.is_empty() { String::new() } else { format!(" These entries in the user's knowledge library come nearest to the question. They may be about something else:\n{}\n", shown(&hits)) };
     let next = match (library, web) {
         (true, true) => "call lookup with other words for it, or web_search",
@@ -173,7 +175,8 @@ mod tests {
         // What only the user knows is not for the web, and a message that asks nothing is left alone.
         let (note, web) = after("When did my local public house open?", &[], true).unwrap();
         assert!(!web && note.contains("1684") && !note.contains("web_search"), "{note}");
-        assert!(after("What did I have for breakfast today?", &[], true).is_none(), "nothing near it");
+        assert!(after("What did I have for breakfast at the public house?", &[], true).is_none(), "only the user knows, whatever is near it");
+        assert!(after("How do I get to the public house in Port Sellick?", &[], true).is_some());
         assert!(after("Thanks, that worked!", &[], true).is_none());
         assert!(after("Write a poem about rain.", &[], true).is_none());
         let _ = std::fs::remove_dir_all(&l);
