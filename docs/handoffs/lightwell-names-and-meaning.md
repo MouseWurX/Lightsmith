@@ -46,6 +46,7 @@ facts it found that shared no words with the question. Now both take facts and p
 - **Shared words, no shared meaning** (`likely`): a message's facts are all left out when the best of them is less than
   0.70 like it. "How do I return a parcel" got the largest parcel by volume. A question with a digit in it isn't checked,
   since codes and sums mean little to the model. This is only for the note, not for `lookup`.
+  To score without it, set `UNLIKE` in `library_embed.rs` to -1.0; nothing else changes. Models scores it both ways.
 - **Waiting**: a message waits 1.5 s at most for it, all its questions together. While the model loads after a start,
   messages go by words alone.
 - It stays off until a model is named in Settings, because the model is a download.
