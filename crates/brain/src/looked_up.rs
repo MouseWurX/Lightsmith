@@ -1797,10 +1797,25 @@ pub fn section(lib: &Path, cfg: &Value, query: &str, today: &str) -> String {
 #[derive(Default)]
 pub struct Kept {
     pub text: String,
+    /// The parts that fit, and those only about the same thing.
+    fits: Vec<Hit>,
+    near: Vec<Hit>,
     /// The ids of the parts in it.
     pub ids: Vec<String>,
     /// All of it is due to be checked again.
     pub old: bool,
+}
+
+impl Kept {
+    /// Every part in it.
+    pub fn parts(&self) -> impl Iterator<Item = &Hit> {
+        self.fits.iter().chain(&self.near)
+    }
+    /// The same without the parts `gone` picks.
+    pub fn without(&self, lib: &Path, cfg: &Value, today: &str, gone: &dyn Fn(&Hit) -> bool) -> String {
+        let left = |hits: &[Hit]| hits.iter().filter(|h| !gone(h)).cloned().collect::<Vec<_>>();
+        told_apart(lib, cfg, left(&self.fits), left(&self.near), today)
+    }
 }
 
 /// What is kept on a message's questions. By words only, so that it takes no time.
@@ -1819,7 +1834,7 @@ pub fn for_message(lib: &Path, cfg: &Value, text: &str, today: &str) -> Kept {
         hits.retain(|h| !ids.contains(&h.fact.id) && ids.len() < 3 && { ids.push(h.fact.id.clone()); true });
     }
     let old = !ids.is_empty() && fits.iter().chain(&near).all(|h| due(&h.fact.check_again, today));
-    Kept { text: told_apart(lib, cfg, fits, near, today), ids, old }
+    Kept { text: told_apart(lib, cfg, fits.clone(), near.clone(), today), fits, near, ids, old }
 }
 
 /// What a web search is answered with instead of the web: a part that has everything asked about, isn't due to be
@@ -2516,7 +2531,8 @@ mod tests {
         }
         assert_eq!(for_message(&l, &json!({ "knowledgeLookup": false }), "tervane boiling point", "2026-12-24").text, "");
         let wait = std::time::Duration::from_secs(30);
-        let (note, n, ids) = crate::knowledge::given(&l, &cfg, "What is the boiling point of tervane?", "2026-12-24", wait).unwrap();
+        let got = crate::knowledge::given(&l, &cfg, "What is the boiling point of tervane?", "2026-12-24", wait).unwrap();
+        let (note, n, ids) = (got.full(), got.count(), got.looked_up());
         assert!(n == 1 && ids == ["e1"] && note.ends_with(AFTER) && note.contains("61"), "with no other pack: {note}");
         // The model has it already, so a search goes to the web.
         assert!(instead_of_web(&l, &cfg, "tervane boiling point", "", "2026-12-24", &mut ids.into_iter().collect()).is_none());

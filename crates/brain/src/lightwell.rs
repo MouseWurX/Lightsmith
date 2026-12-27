@@ -619,7 +619,7 @@ impl Row {
 
 const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality";
 
-fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
+pub(crate) fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
     // SQLite takes at most a few hundred parameters at once comfortably.
     for part in keys.chunks(400) {
@@ -652,11 +652,11 @@ fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Res
     Ok(out)
 }
 
-fn texts(v: impl IntoIterator<Item = String>) -> Vec<rusqlite::types::Value> {
+pub(crate) fn texts(v: impl IntoIterator<Item = String>) -> Vec<rusqlite::types::Value> {
     v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Text).collect()
 }
 
-fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
+pub(crate) fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
     v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Integer).collect()
 }
 
@@ -910,7 +910,7 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     Ok(out)
 }
 
-fn entry(r: &Row) -> Entry {
+pub(crate) fn entry(r: &Row) -> Entry {
     Entry { thing: r.thing.clone(), property: r.property.clone(), value: r.value.clone(), unit: r.unit.clone(), pack: r.pack.clone(), piece: r.piece.clone(), source: r.source.clone(), scope: r.scope.clone(), quality: r.quality }
 }
 
@@ -1133,6 +1133,11 @@ pub(crate) fn capitalised(text: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether a message is small talk alone, which asks for no fact.
+pub fn small_talk(text: &str) -> bool {
+    questions_in(text).is_empty()
 }
 
 /// What the library knows about a message, found without the model asking for it (owner, 23 Dec 2026: he shouldn't have
@@ -1410,7 +1415,17 @@ mod tests {
             }
             n
         });
-        let (both, n, _) = note("In which county is the town that runs the Thodaen Museum?").unwrap();
+        let got = note("In which county is the town that runs the Thodaen Museum?").unwrap();
+        let (both, n) = (got.full(), got.count());
+        // On the next question what an earlier note still shows is named and not repeated; a part that isn't there is.
+        let (_, shows) = got.note(&Default::default());
+        let keys: std::collections::HashSet<String> = shows.iter().map(|s| s[0].as_str().unwrap().to_string()).collect();
+        assert_eq!(keys.len(), n);
+        let (again, none) = got.note(&keys);
+        assert!(none.is_empty() && again.contains("\nAlready shown above: ") && !again.contains("run by the town of Ostmor"), "{again}");
+        let one = std::collections::HashSet::from([shows[0][0].as_str().unwrap().to_string()]);
+        let (part, rest) = got.note(&one);
+        assert!(rest.len() == n - 1 && part.contains("Already shown above: ") && part.contains("From "), "{part}");
         assert!(n >= 2 && both.contains("run by the town of Ostmor") && both.contains("county of Lorgul0"), "{both}");
         assert_eq!(capitalised("The town of Ostmor Vale, near Fenlor. Trade is good."), ["Ostmor Vale", "Fenlor"]);
         let _ = std::fs::remove_dir_all(&lib);

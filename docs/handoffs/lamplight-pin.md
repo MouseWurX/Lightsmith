@@ -112,3 +112,17 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   cache and fills the RAM.
 - It keeps 56's Gemma 4 fix. Linux still needs CUDA 12, Windows CUDA 13.
 - Needs a person: update on the real PC, then load the usual model and DeepSeek V4.1 Flash.
+
+## Lamplight 58 (Dec 26)
+
+- Pin moved to `lamplight-58b12359` (commit 25e50b7f), also in `data/rentjob/chat-pod.sh`. Checksums: win-x64
+  `4049f172...2b7e`, linux-x64 `3efdcd34...ea2e`; the release's `.sha256` files and GitHub's own file hashes agree. The
+  files were not downloaded here. Test: `releases.rs` `lamplight_58_is_the_pinned_engine`.
+- Why: by its notes, dense models such as Phi-4 14B crashed at load with flash attention and an 8-bit chat memory,
+  which is how Lightsmith starts every model (`-fa on -ctk q8_0 -ctv q8_0`). 58 fixes that.
+- 58 also turns off a hand-set `--moe-cache-cpu-share` when experts come from the drive. Lightsmith sends none from 57
+  on, so this changes nothing here. Its other new engine features are off unless asked for.
+- CUDA needs are those of 57: 12 on Linux, 13 on Windows.
+- Open: Qwen 4 always gets `--spec-draft-n-max 1`, because `extras.rs` `table_guesses` takes `--fit` as "partly in RAM"
+  and `--fit on` is always sent. Lamplight's notes use 3. Not changed until 1, 2, 3 and off are timed on a real card.
+- Needs a person: update on the real PC, then load the usual model.

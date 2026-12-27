@@ -262,6 +262,10 @@ pub enum PlanPick {
     Change(String),
 }
 
+/// Where a saved message keeps the turn note it was sent with, and the entries that note shows.
+pub const NOTE: &str = "turnNote";
+pub const NOTE_SHOWS: &str = "noteShows";
+
 /// Where the answers and tool results of a turn come from.
 pub trait Driver {
     /// The model's answer to one request (`body`, exactly as sent), as Bob keeps it in the chat: content, and calls
@@ -445,6 +449,15 @@ pub trait Driver {
     /// The chat memory of the rented model the replies come from now, when they do.
     fn rent_ctx(&self) -> Option<u64> {
         None
+    }
+    /// Whether earlier messages keep their turn notes for `model`: an engine on this computer then reads only what is new.
+    fn keeps_notes(&self, _model: &str) -> bool {
+        false
+    }
+    /// What rides in the turn note after its fixed part (`recalled`), without the entries an earlier note in view still
+    /// `shown`, and the entries it shows, as [key, name].
+    fn recalled_now(&mut self, recalled: &str, _shown: &std::collections::HashSet<String>) -> (String, Vec<Value>) {
+        (recalled.to_string(), Vec::new())
     }
     /// A chat of `tokens` that hardly fits `memory` here: the Hire it card is offered while the job carries on.
     fn rent_big(&mut self, _tokens: usize, _memory: usize) {}
@@ -1001,6 +1014,27 @@ impl Turn<'_> {
         }
     }
 
+    /// Older lookup replies shrink to a line each (`lightwell_browse::shrink`). The model can make the same call again, so
+    /// the repeat guard forgets it.
+    fn shrink_lookups(&mut self, ctx: &mut Ctx) {
+        for call in crate::lightwell_browse::shrink(&mut self.msgs[self.view_from..]) {
+            for key in [key_of(&call), guards::call_key("lookup", call.pointer("/function/arguments").unwrap_or(&Value::Null))] {
+                ctx.calls_seen.remove(&key);
+                ctx.progress.forget(&key);
+            }
+        }
+    }
+
+    /// Old notes go together, when they fill a quarter of the chat memory or the request is over it: the engine then
+    /// reads the chat again once, and the entries they showed are shown again.
+    fn drop_old_notes(&mut self) {
+        let now = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+        for m in self.msgs[..now].iter_mut().filter_map(Value::as_object_mut) {
+            m.remove(NOTE);
+            m.remove(NOTE_SHOWS);
+        }
+    }
+
     /// Keeps what a request sends within the chat memory (`memory` tokens), leaving room for the reply. `fixed` is
     /// what every request carries besides the chat (system prompt, turn note, tool list). Over the limit, the oldest
     /// exchanges before this turn are left out in one chunk, back to two thirds of the room the limit leaves for the
@@ -1012,6 +1046,10 @@ impl Turn<'_> {
         let reply_room = (memory / 4).min(16384);
         let limit = memory.saturating_sub(reply_room);
         let size = |msgs: &[Value]| fixed + chats::tokens(msgs);
+        if size(&self.msgs[self.view_from..]) <= limit {
+            return Ok(());
+        }
+        self.drop_old_notes();
         if size(&self.msgs[self.view_from..]) <= limit {
             return Ok(());
         }
@@ -1437,7 +1475,17 @@ impl Turn<'_> {
                 self.driver.rent_big(chats::tokens(&self.msgs[self.view_from..]), own);
             }
             let memory = self.driver.rent_ctx().map_or(own, |c| c as usize);
-            let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
+            // Earlier messages keep the notes they were sent with (request.rs note_in_message says why).
+            let keeps = !follow_ups && self.driver.keeps_notes(&model);
+            let now = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+            let old: usize = self.msgs[self.view_from.min(now)..now].iter().filter_map(|m| m[NOTE].as_str()).map(js_len).sum();
+            if old / 3 > memory / 4 {
+                self.drop_old_notes();
+            }
+            // This message's own note is counted with the message once it has been sent.
+            let note_len = if self.msgs.get(now).is_some_and(|m| m[NOTE].is_string()) { 0 } else { js_len(&base_note) + js_len(&env.recalled) };
+            let fixed = (js_len(&steady) + note_len + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
+            self.shrink_lookups(ctx);
             self.fit_memory(turn_start, memory, fixed)?;
             let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
             stale_hand_errors(&mut view, turn_start.saturating_sub(self.view_from));
@@ -1469,8 +1517,23 @@ impl Turn<'_> {
                 if !plain && public.is_none() && !names.is_empty() {
                     note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
                 }
-                if !env.recalled.is_empty() {
-                    note_text = format!("{note_text}\n\n{}", env.recalled);
+                let mut recalled = env.recalled.clone();
+                if keeps {
+                    let shown = self.msgs[self.view_from.min(now)..now].iter().filter_map(|m| m[NOTE_SHOWS].as_array()).flatten().filter_map(|s| s[0].as_str().map(str::to_string)).collect();
+                    let shows;
+                    (recalled, shows) = self.driver.recalled_now(&env.recalled, &shown);
+                    if let Some(m) = self.msgs.get_mut(now).filter(|m| m["role"] == "user") {
+                        m[NOTE_SHOWS] = Value::Array(shows);
+                    }
+                }
+                if !recalled.is_empty() {
+                    note_text = format!("{note_text}\n\n{recalled}");
+                }
+                if keeps {
+                    if let Some(m) = self.msgs.get_mut(now).filter(|m| m["role"] == "user") {
+                        m[NOTE] = json!(note_text);
+                    }
+                    view = with_old_notes(view);
                 }
                 // Quick follow-ups: the note goes just after the latest message (brain-words.js noteAfterAsk).
                 messages.extend(if follow_ups { super::quick::note_after_ask(view, &note_text) } else { meanwhile_near(view, &note_text) });
@@ -3525,6 +3588,19 @@ fn solo_opening(max: bool) -> &'static str {
 /// m.text ?? m.content
 pub(crate) fn hats_text(m: &Value) -> String {
     m.get("text").filter(|v| !v.is_null()).or_else(|| m.get("content")).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+/// Each message before the newest one with the turn note it was sent with just before it.
+fn with_old_notes(list: Vec<Value>) -> Vec<Value> {
+    let newest = list.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+    let mut out = Vec::with_capacity(list.len() * 2);
+    for (i, m) in list.into_iter().enumerate() {
+        if let Some(note) = m[NOTE].as_str().filter(|_| i < newest && m["role"] == "user") {
+            out.push(json!({ "role": "system", "content": note }));
+        }
+        out.push(m);
+    }
+    out
 }
 
 /// brain-words.js meanwhileNear: a note just before the latest user message.

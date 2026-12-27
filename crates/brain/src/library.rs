@@ -480,12 +480,12 @@ impl tantivy::query::Bm25StatisticsProvider for AllPacks<'_> {
     }
 }
 
-/// Words that say what kind of help is wanted, not what about: they don't count for how well a passage fits.
+/// Words that say what kind of help is wanted, or where to look ("in Lightwell"), not what about: they don't count for how well a passage fits.
 const ASKING: &[&str] = &[
     "about", "all", "am", "answer", "any", "anyone", "because", "been", "best", "better", "but", "cause", "caused",
     "could", "describe", "did", "didn", "does", "doesn", "don", "every", "example", "explain", "find", "get", "give",
     "good", "had", "has", "have", "he", "hello", "help", "her", "hi", "him", "his", "if", "into", "isn", "just",
-    "know", "last", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
+    "know", "last", "lightwell", "like", "list", "ll", "long", "look", "made", "make", "many", "may", "mean", "meaning", "might",
     "more", "most", "must", "need", "new", "no", "not", "now", "off", "one", "only", "other", "our", "out", "over",
     "please", "re", "s", "said", "say", "says", "she", "should", "show", "since", "so", "some", "such", "symptom",
     "symptoms", "t", "take", "taken", "tell", "than", "thanks", "that", "their", "them", "then", "there", "these",
@@ -696,7 +696,20 @@ pub fn own_name(title: &str) -> &str {
     t.rsplit_once(": ").map_or(t, |(_, n)| n).trim()
 }
 
-/// The names in a text that some passage is titled with, as `own_name` has them, in the text's order: runs of up to
+/// What a passage is on, for a link to it: `own_name`, or its article's name when it is one of an article's numbered
+/// passages. "Asymmetry: In physics" is on Asymmetry, and "in physics" in another article doesn't name it. A code in a
+/// heading (SQLITE_BUSY) still names its passage.
+fn linked_name<'a>(id: &str, title: &'a str) -> &'a str {
+    let own = own_name(title);
+    let last = title.rsplit(" > ").next().unwrap_or(title);
+    let numbered = id.rsplit_once('-').is_some_and(|(a, n)| !a.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    match last.split_once(": ") {
+        Some((article, _)) if numbered && !own.contains('_') => own_name(article),
+        _ => own,
+    }
+}
+
+/// The names in a text that some passage is titled with, as `linked_name` has them, in the text's order: runs of up to
 /// `TITLE_WORDS` words from one with a capital, the longest at each. The library's own titles say where a name ends, since
 /// a capital doesn't ("Stizinda cureskii", "Cepar team").
 pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
@@ -737,7 +750,8 @@ pub fn titles_in(lib: &Path, cfg: &Value, text: &str) -> Vec<String> {
     out
 }
 
-/// The passages on these things, by their whole names (`own_name`), at most one each, in the names' order.
+/// The passages on these things, by their whole names (`linked_name`), at most one each, in the names' order: an article's
+/// opening rather than one of its sections.
 pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
     let packs = open_on(lib, cfg);
     let same = |a: &str, b: &str| index_words(a).eq(index_words(b));
@@ -747,7 +761,8 @@ pub fn on_names(lib: &Path, cfg: &Value, names: &[String]) -> Vec<Hit> {
             let (q, _) = QueryParser::for_index(&o.index, vec![f.title]).parse_query_lenient(&format!("\"{}\"", plain_query(name)));
             let top = searcher.search(&q, &TopDocs::with_limit(10).order_by_score()).ok()?;
             let ids = top.into_iter().filter_map(|(s, a)| Some((searcher.doc::<TantivyDocument>(a).ok()?.get_first(f.id)?.as_str()?.to_string(), s))).collect::<Vec<_>>();
-            hits_by_id(lib, p, &ids).into_iter().find(|h| same(own_name(&h.fact.title), name))
+            let on = |h: &Hit| same(linked_name(&h.fact.id, &h.fact.title), name);
+            hits_by_id(lib, p, &ids).into_iter().filter(on).min_by_key(|h| !same(own_name(&h.fact.title), name))
         })
     };
     names.iter().filter_map(find).collect()
@@ -1085,6 +1100,14 @@ pub fn search_one(lib: &Path, cfg: &Value, id: &str, query: &str, n: usize) -> V
     hits
 }
 
+/// The best `n` pieces across the packs that are on, about the question or not: for a caller that says they are only near.
+pub fn search_loose(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    let packs = open_on(lib, cfg);
+    let mut hits = words_in(&packs, &AllPacks(&packs), &both_numbers(&plain_query(query)), &Whole::new(query), n);
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    hits
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
@@ -1139,6 +1162,20 @@ pub fn pieces(pack_dir: &Path) -> Result<Vec<(String, String, String)>, String> 
         }
     }
     Ok(out)
+}
+
+/// Each piece's id, topic and title, in index order, without keeping their text: what the tree is made of.
+pub fn each_title(pack_dir: &Path, f: &mut dyn FnMut(&str, &str, &str)) {
+    let Ok(o) = open(pack_dir) else { return };
+    let Some(at) = fields_of(&o.index.schema()) else { return };
+    for seg in o.reader.searcher().segment_readers() {
+        let Ok(store) = seg.get_store_reader(64) else { continue };
+        for doc in seg.doc_ids_alive() {
+            let Ok(d) = store.get::<TantivyDocument>(doc) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("");
+            f(g(at.id), g(at.topic), g(at.title));
+        }
+    }
 }
 
 /// The pieces of one pack with these ids, in the order given, each scored as given (meaning search's results).

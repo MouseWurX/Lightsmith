@@ -109,7 +109,8 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
 - Check in the app with a real facts pack (techniques pack on npc, or TACCO's facts once the knowledge store thread
   imports plugin facts as `plugin-<id>` packs): ask a question that needs one hop and read the tool answer.
 - Built on PR 116's branch (main merged, Bob PR 493 port, plugin facts import, 20 Dec); merge into it, then main.
-- Not built: two-hop as a per-question choice (the model asking for more), a "creative" mode with longer hops (an
+- The model following links and browsing itself is built: [lightwell-browse.md](lightwell-browse.md).
+- Not built: a "creative" mode with longer hops (an
   idea, not approved).
 
 ## What failed

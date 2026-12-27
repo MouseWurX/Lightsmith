@@ -95,6 +95,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [rattle-pack.md](docs/handoffs/rattle-pack.md): Rattle and AnTT (Anthropic's proof language) as a Lightwell pack, whole programs kept whole.
 - [lightwell-reader.md](docs/handoffs/lightwell-reader.md): equations, tables and code kept whole from page to fact, and what lookup and Sort compare.
 - [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
+- [lightwell-browse.md](docs/handoffs/lightwell-browse.md): the model going through Lightwell by its tree and links.
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
 - [hf-names.md](docs/handoffs/hf-names.md): a standard quant type in every GGUF name uploaded to Hugging Face (handoffs issue 95, Bob PR 511): `kc_hf_name_ok`, the kit check and the Forge's publish_dir.
 - [voice-routes.md](docs/handoffs/voice-routes.md): voice routes in the Rust brain (slice 14): Talk with Bob's settings and xAI key, samples clear, Bob's own ears, Ollama and address hearing, Talk through xAI.
@@ -124,6 +125,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-panels.md](docs/handoffs/settings-panels.md): settings panels (Bob parity workstream 7, part 2).
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
+- [prompt-reuse.md](docs/handoffs/prompt-reuse.md): the turn note stays inside its message, so an engine keeps the prompt it has read.
 - [split-models.md](docs/handoffs/split-models.md): split models as one model, the lookup table in its own file (`--ple`, DeepSeek V4.1), placed by real size up to Lamplight 56.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
 - [chat-heads.md](docs/handoffs/chat-heads.md): Claude, OpenAI and Gemini chat heads on your own key, key files, the GitHub token.

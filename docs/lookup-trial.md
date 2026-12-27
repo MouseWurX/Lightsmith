@@ -40,7 +40,8 @@ One JSON object a line. A key it doesn't know is an error.
 - `id`, `date` (`2026-12-23`, taken as noon, or `2026-12-23T09:26:00Z`; UTC) and `question` are needed. The clock runs on
   from `date`.
 - `turns` instead of `question` asks several, each in a new chat with the same Lightwell, which is where saving shows. A
-  turn is a question or `{"question", "date", "offline"}`.
+  turn is a question or `{"question", "date", "offline"}`. `same_chat: true` asks them all in one chat, so later
+  ones see the earlier questions, answers and notes. Each turn's `tools` and `given` are its own.
 - `offline: true` (case or turn): the web can't be reached.
 - `pages`: `url`, `title`, and `text` (blank lines part paragraphs) or `html`. Optional: `snippet` (else the first 200
   characters), `status` (200), `search: false` (it opens, but no search finds it). A search returns every other page of
@@ -49,7 +50,12 @@ One JSON object a line. A key it doesn't know is an error.
   the passage unless given. `checkAgain` left out means never. Status follows from `agrees` and `disagrees`, lists of
   other entries' addresses, set on both sides: none is unverified, `agrees` confirmed, `disagrees` disputed. `status` may
   be given as a check.
-- `facts`: a reference pack, which lookup puts first.
+- `facts`: a reference pack, which lookup puts first. A row with `thing`, `property` and `value` (`unit`, `scope` and
+  `source` may be left out) goes into a second pack, Case facts, as one of Lightwell's own facts.
+- `links` (`{"from", "to", "why"}`) and `tree` (the lines of a `tree.jsonl`, see `lightwell_tree.rs`) go beside the facts of
+  both kinds. A tree's line finds its fact by `id` or `passages`, for facts that have an `id`, else by `title` or `thing`.
+- `beside`: what the model doesn't get to see of the note the app puts beside a message. `"no links"` takes the links out of
+  it, `"nothing"` the whole note (the knowledge map stays). It works on the request on its way to the server, so the app itself is unchanged.
 - `skill` and `check`: how the answer is marked, as in [improve-sets.md](improve-sets.md). A case with a `check` gets
   `right` in its results.
 - `expect` and `note` are ignored.
@@ -62,6 +68,7 @@ One JSON object a line for each case and saving setting, written as each ends:
       "tools": [{"name", "arguments", "result"}], "answer", "error", "web": [addresses asked for], "requests", "seconds"}],
      "lightwell": [the looked-up record at the end], "model", "effort"}
 
-`given` is the note the app put beside the message from Lightwell before the model answered ("" for none): a saved page can
+`given` is the note the app put beside the message from Lightwell before the model answered ("" for none), without the
+knowledge map that follows it: a saved page can
 reach the model there with no tool call. `tools` is what the model asked for and exactly what it got back. `error` is null, or why there is no answer. `web` counts
 the app's own reads too: with saving on, when the model answers from search results alone, the app reads the best page once.

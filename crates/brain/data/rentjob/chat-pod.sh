@@ -59,7 +59,7 @@ export HF_TOKEN=${HF_TOKEN:-} HF_HUB_ENABLE_HF_TRANSFER=1 HF_HUB_DISABLE_PROGRES
 say "job: $(tr -d '\n' < "$W/job.json" | head -c 400)"
 pip install -q "huggingface_hub[hf_transfer]>=0.34,<1.0" 2>&1 | tail -1
 
-LL_BIN_URL=${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-57b12359/lamplight-57b12359-linux-x64.tar.gz}
+LL_BIN_URL=${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/download/lamplight-58b12359/lamplight-58b12359-linux-x64.tar.gz}
 
 # 1. Lamplight's llama-server: the release build (with its CUDA libraries from pip) if the card runs it, else built
 #    here from Lamplight's source for this card. In the background, while the model downloads.
@@ -68,7 +68,7 @@ LL_BIN_URL=${LL_BIN_URL:-https://github.com/MouseWurX/lamplight/releases/downloa
   python3 -c "import urllib.request,shutil; shutil.copyfileobj(urllib.request.urlopen(urllib.request.Request('$LL_BIN_URL', headers={'User-Agent':'lightsmith-lab/1.0'}), timeout=600), open('llbin.tgz','wb'))"
   [ -z "${LL_BIN_SHA:-}" ] || echo "$LL_BIN_SHA  llbin.tgz" | sha256sum -c - || { echo "the release build is not the file Lightsmith knows"; rm -f llbin.tgz; }
   mkdir -p llbin && tar xzf llbin.tgz -C llbin --strip-components=1 --no-same-owner
-  # The CUDA libraries it was built with, from pip (55 to 57 name CUDA 12).
+  # The CUDA libraries it was built with, from pip (55 to 58 name CUDA 12).
   if grep -aq 'libcudart\.so\.12' llbin/libggml-cuda.so; then
     pip install -q "nvidia-cuda-runtime-cu12" "nvidia-cublas-cu12" > pip-cuda.log 2>&1 || true
   else
