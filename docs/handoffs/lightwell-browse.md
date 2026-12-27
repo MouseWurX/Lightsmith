@@ -112,6 +112,8 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   step short because of the browse fault that is now fixed. In the other the answer was one of 61 things with the same link,
   and a search showed ten of the common kind and none of the rare one. If Qwen 4 misses it too, let the last line of a search name
   the subjects that aren't shown.
+  Asked again after the fix, the first question was wrong too: it wandered to the web and never used the fixed path, so that
+  model says little about this set. PR 217 (other names) overlaps in `lightwell.rs` and `MAP.md`: whoever is second merges.
 - Not built: other names of a thing leading to it (a separate change, "names" in `lightwell.db`), and the app following
   more than one link itself.
 - Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
