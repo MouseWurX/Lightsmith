@@ -126,3 +126,19 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - Open: Qwen 4 always gets `--spec-draft-n-max 1`, because `extras.rs` `table_guesses` takes `--fit` as "partly in RAM"
   and `--fit on` is always sent. Lamplight's notes use 3. Not changed until 1, 2, 3 and off are timed on a real card.
 - Needs a person: update on the real PC, then load the usual model.
+
+## Lamplight 59 (Dec 27)
+
+- Pin moved to `lamplight-59b12359`, also in `data/rentjob/chat-pod.sh`. Checksums: win-x64 `01cedd9d...829c`, linux-x64
+  `0eee181d...5e5c`; the release's `.sha256` files agree. The files were not downloaded here. Test: `releases.rs`
+  `lamplight_59_is_the_pinned_engine`.
+- Why: its memory plan (GUPPI) adds a repeat guesser beside Qwen 4's MTP head. Lamplight measured coding jobs 14 to 31%
+  faster; not measured here yet.
+- The launcher no longer sets `LLAMA_SPEC_GATE=0.3` for Qwen 4 with MTP from 59 on (`engine/extras.rs` `repeat_guesser`),
+  because the gate pauses that guesser. Other models keep it, and a gate set by hand in Engine tuning stays.
+- 59 drops the oldest saved chats from RAM to keep about 3 GB free. The launcher's `--cache-ram` is still an upper limit.
+- Not in 59, by Lamplight's notes: its newest DeepSeek fixes (283, 287) and the LoRA fixes (289). Lightsmith's chat
+  doesn't switch LoRAs per request.
+- CUDA needs are those of 58: 12 on Linux, 13 on Windows.
+- Before merging: time Qwen 4 on 58 and 59, and check that DeepSeek V4.1 Flash still loads, answers and keeps its
+  prompt on 59 as it does on 58.

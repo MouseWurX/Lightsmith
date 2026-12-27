@@ -217,6 +217,16 @@ pub fn mtp_engine_ready(info: Option<&gguf::Info>, be: u64) -> bool {
     matches!(QWEN4_MTP_FROM_BUILD, Some(n) if be >= n)
 }
 pub const TURBO_EVERYDAY_MAX: i64 = 3;
+/// Lamplight's first release whose own memory plan adds a repeat guesser beside Qwen 4's MTP head. The gate pauses that
+/// guesser too, so it isn't set there (Lamplight's ask, Dec 27 2026). A gate set by hand in Engine tuning stays.
+pub const QWEN4_REPEAT_FROM_BUILD: u64 = 59;
+/// Whether the engine guesses repeats beside this model's MTP head.
+pub fn repeat_guesser(info: Option<&gguf::Info>, args: &[String], be: u64) -> bool {
+    be >= QWEN4_REPEAT_FROM_BUILD
+        && info.is_some_and(|i| i.arch.eq_ignore_ascii_case("qwen4exp"))
+        && args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp"))
+}
+/// Fewer guesses where few are taken: Lamplight stops guessing below this share accepted.
 pub fn spec_gate_env(env: &Env) -> Env {
     if env.contains_key("LLAMA_SPEC_GATE") && !env["LLAMA_SPEC_GATE"].is_empty() {
         return Env::new();

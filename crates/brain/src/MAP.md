@@ -236,6 +236,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../../docs/handoffs/no-data-out.md).
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 | `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
+| `engine/extras.rs` `spec_gate_env`, `repeat_guesser` | The low-acceptance gate for guessed words (`LLAMA_SPEC_GATE=0.3`); left out for Qwen 4 with MTP from Lamplight 59, whose repeat guesser it would pause. |
 | `engine/args.rs` `gemma4_fault`, `GEMMA4_KEY` | Gemma 4 on a CUDA Lamplight 55 gets `LLAMA_KQ_MASK_POS=0`; 56 has the fix. |
 | `engine/extras.rs` `GUPPI_FROM_BE`, `mtp_slower`; `engine/server.rs` `sizes_itself`, `guppi_ctx` | From Lamplight 51 the engine plans its own memory: the launcher's Conductor is no longer the default, the real context size is read back after a load, and another size is no reason to load again. NemoChonk's MTP stays off unless asked for. |
 | `engine/args.rs` `resolve`, `shown_name` | A model's files: its `llamacpp.models` entry, else the list of models you added (`ownModels`), else Ollama's folder. `shown_name` gives the name on that list for anything a person reads. Handoff docs/handoffs/added-model-names.md |

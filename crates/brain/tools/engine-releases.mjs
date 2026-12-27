@@ -38,9 +38,9 @@ for (const [key, [os_, arch]] of Object.entries(computers)) {
 // Since 7 Dec 2026 Lightsmith pins Lamplight itself, not Bob's choice (docs/decisions.md): its own repository, the
 // lamplight-<n>b<base> release names, and each file's checksum (the release's .sha256 files).
 const LAMPLIGHT = {
-  repo: 'MouseWurX/Lamplight', tag: 'lamplight-58b12359',
-  'win-x64': 'sha256:4049f172f973449d22166b7783fdbef449d249ef6986a2dfec350cafbc672b7e',
-  'linux-x64': 'sha256:3efdcd345d8d25fdca309971d5c7d99c440850fbc54a46f19c88409501b1ea2e'
+  repo: 'MouseWurX/Lamplight', tag: 'lamplight-59b12359',
+  'win-x64': 'sha256:01cedd9d55bd0c092073f69112672566cf38897030aec27c28a07e5aac4c829c',
+  'linux-x64': 'sha256:0eee181d1b7dbe27941d51cdbc391fac397d105350a3c362d0e9df1a86ef5e5c'
 };
 table.brainEnginePin = { tag: LAMPLIGHT.tag, 'win-x64': LAMPLIGHT['win-x64'], 'linux-x64': LAMPLIGHT['linux-x64'] };
 for (const [computer, list] of Object.entries(table.computers)) {

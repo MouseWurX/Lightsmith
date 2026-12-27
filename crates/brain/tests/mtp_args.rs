@@ -131,3 +131,19 @@ fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
     let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "bob" } }), false);
     assert!(mtp_on(&b), "{:?}", b.args);
 }
+
+/// Dec 27 2026: Lamplight 59 guesses repeats beside Qwen 4's MTP head, and the low-acceptance gate would pause that
+/// guesser. A gate set by hand stays, and other models keep theirs.
+#[test]
+fn qwen4_has_no_guess_gate_from_lamplight_59() {
+    let t = temp("gate");
+    let g = qwen4(&t.0, true);
+    let gate = |b: &Built| b.tune_env.get("LLAMA_SPEC_GATE").cloned();
+    let plain = json!({ "engineTuning": { "mode": "bob" } });
+    lamplight(&t.0, "lamplight-58b12359");
+    assert_eq!(gate(&start(&t.0, &g, plain.clone(), false)).as_deref(), Some("0.3"));
+    lamplight(&t.0, "lamplight-59b12359");
+    let b = start(&t.0, &g, plain.clone(), false);
+    assert!(mtp_on(&b) && gate(&b).is_none(), "{:?} {:?}", b.args, b.tune_env);
+    assert_eq!(gate(&start(&t.0, &qwen35(&t.0), plain, false)).as_deref(), Some("0.3"));
+}

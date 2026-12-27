@@ -988,7 +988,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
         args.extend(ev);
-        if any && be > 0 {
+        if any && be > 0 && !x::repeat_guesser(info.as_ref(), &args, be) {
             let g = x::spec_gate_env(&env);
             env.extend(g);
         }
