@@ -4,7 +4,8 @@
 //!
 //! - `beside_search`: a web search is a lookup too. What the packs have on its words goes under the results.
 //! - `after_unknown`: an answer that says "I don't know" is sent back once, with the nearest entries and where to look.
-//! Neither runs a model or takes a setting: both follow Look up knowledge. Handoff: docs/handoffs/lookup-unprompted.md.
+//! Neither runs a model. Both follow Look up knowledge; `lookAgain: false` in settings.json, on no page, turns only these
+//! two off, so a test can compare the app with and without them. Handoff: docs/handoffs/lookup-unprompted.md.
 
 use crate::agent::facts;
 use crate::library::Hit;
@@ -13,10 +14,23 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
 
+/// settings.json key for tests, on unless false.
+const SWITCH: &str = "lookAgain";
+
 /// Entries under a web search, and nearest entries after "I don't know".
 const MOST: usize = 3;
 /// Of an entry that is only near, this much is shown: enough to see whether it is the one.
 const NEAR_CHARS: usize = 400;
+
+/// How what `after_unknown` sends back begins, which is how a trial finds it (trial.rs).
+pub const SENT_BACK: &str = "You said you don't know, but not every place was looked in.";
+
+/// What the chat shows while an answer is sent back.
+pub const LOOKING: &str = "Looking again before saying it isn't known";
+
+fn on(cfg: &Value) -> bool {
+    cfg[SWITCH] != false
+}
 
 const BESIDE: &str = "The user's knowledge library was searched for this too. Use what answers the question, and name the source:";
 
@@ -53,7 +67,7 @@ fn nearest(lib: &Path, cfg: &Value, asks: &[String], given: &mut HashSet<String>
 /// What the packs have on a web search's words that the turn hasn't been given yet, or "". `none`: the web had nothing,
 /// so what only comes near is shown too, and called that.
 pub fn beside_search(lib: &Path, cfg: &Value, query: &str, none: bool, given: &mut HashSet<String>) -> String {
-    if !knowledge::tool_on(cfg) {
+    if !on(cfg) || !knowledge::tool_on(cfg) {
         return String::new();
     }
     let mut hits = lightwell::about_message(lib, cfg, query);
@@ -81,6 +95,9 @@ fn ran(turn: &[Value], name: &str) -> bool {
 /// places there are were looked in during this `turn`, or the message asks for nothing that can be looked up.
 /// `web`: a web search can run.
 pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: bool, given: &mut HashSet<String>) -> Option<(String, bool)> {
+    if !on(cfg) {
+        return None;
+    }
     // What only the user can know isn't sent to a search engine.
     let own = text.split(|c: char| !c.is_alphanumeric()).any(|w| ["i", "my", "me", "mine", "we", "our", "us"].contains(&w.to_lowercase().as_str()));
     let library = knowledge::tool_on(cfg) && library::any_on(lib, cfg) && !ran(turn, "lookup");
@@ -97,7 +114,7 @@ pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: b
         _ => "call web_search",
     };
     let next = if hits.is_empty() { format!(" Before you say so, {next}.") } else { format!("If one of them answers it, answer from it and name the source. If not, {next}.") };
-    Some((format!("You said you don't know, but not every place was looked in.{near}{next} Then write your whole answer again: it replaces your last one. If nothing has it, say so in a line."), web))
+    Some((format!("{SENT_BACK}{near}{next} Then write your whole answer again: it replaces your last one. If nothing has it, say so in a line."), web))
 }
 
 #[cfg(test)]
@@ -131,6 +148,8 @@ mod tests {
         let near = beside_search(&l, &cfg, "oldest pub harbour town", true, &mut HashSet::new());
         assert!(near.contains("1684") && near.contains("may be about something else"), "{near}");
         assert_eq!(beside_search(&l, &json!({ "knowledgeLookup": false }), "Gannet Inn founded year", false, &mut HashSet::new()), "");
+        assert_eq!(beside_search(&l, &json!({ "lookAgain": false }), "Gannet Inn founded year", false, &mut HashSet::new()), "", "off for a test");
+        assert_eq!(after_unknown(&l, &json!({ "lookAgain": false }), "When was the Gannet Inn founded?", &[], true, &mut HashSet::new()), None);
         let _ = std::fs::remove_dir_all(&l);
     }
 

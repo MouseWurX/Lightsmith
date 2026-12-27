@@ -29,6 +29,10 @@ that is off. Not for another device's jobs. A cloud chat head isn't sent back, s
 
 The tool's description, its replies and the note beside a message are word for word as before.
 
+To compare with and without: `"lookAgain": false` in settings.json turns off both looks and nothing else. It is for tests, so it
+is on no page. `lookup_trial` takes it through `--settings` and writes down each answer that was sent back
+([lookup-trial.md](../lookup-trial.md)).
+
 ## New words the model sees
 
 Under web results:
@@ -77,6 +81,8 @@ passages with a word that next to nothing else has come first (`library::search_
 
 - Not yet checked in the app.
 - The same questions on Qwen 4 on a real computer.
+- Agreed with Models, 27 Dec 2026: this is off on both sides while the wording is tested, then gets its own run, on and off,
+  on the wording that wins. Counted there: answers sent back, right "it isn't there" answers turned wrong, extra time.
 - `says_unknown` knows English only.
 - A wrong answer given with confidence isn't caught: nothing in it says to look. Reading the engine's own word odds is the
   way others do it ([FLARE](https://arxiv.org/abs/2305.06983)); it needs a cut-off measured for each model.

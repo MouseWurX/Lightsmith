@@ -4776,7 +4776,7 @@ impl Driver for Live<'_> {
         let web = run_tools::web_on(&env.cfg) && !tools::off_tools(&env).ok()?.contains("web_search");
         let lib = crate::library::dir(&env.home);
         let again = crate::lightwell_again::after_unknown(&lib, &env.cfg, &self.turn_text, turn, web, &mut self.shelf_given)?;
-        self.emit(json!({ "type": "tool", "name": "lookup", "summary": "Looking again before saying it isn't known" }));
+        self.emit(json!({ "type": "tool", "name": "lookup", "summary": crate::lightwell_again::LOOKING }));
         Some(again)
     }
 

@@ -538,7 +538,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         // Each in a chat of its own, so nothing is remembered but what Lightwell holds, unless the case says otherwise.
         let r = desk.chat(&json!({ "sessionId": format!("trial-{}", if case.same_chat { 0 } else { i }), "text": t.text, "effort": effort }));
         let id = r.body["turnId"].as_str().ok_or(format!("{}: the question wasn't taken: {}", case.id, r.body))?.to_string();
-        let (mut answer, mut error, mut stopped) = (String::new(), Value::Null, false);
+        let (mut answer, mut error, mut stopped, mut back_at) = (String::new(), Value::Null, false, None);
         loop {
             if !stopped && began.elapsed() > most {
                 (stopped, error) = (true, json!("stopped: over the time limit"));
@@ -552,6 +552,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
                 continue;
             }
             match ev["type"].as_str() {
+                Some("tool") if ev["summary"] == crate::lightwell_again::LOOKING => back_at = Some(began.elapsed()),
                 Some("final") => answer = ev["text"].as_str().unwrap_or("").to_string(),
                 Some("error") if error.is_null() => error = ev.get("text").or(ev.get("message")).or(ev.get("error")).cloned().unwrap_or(ev.clone()),
                 Some("done") => break,
@@ -564,6 +565,10 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
         turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        if let (Some(at), Some(t)) = (back_at, turns.last_mut()) {
+            let first = first_answer(&sent);
+            t["sentBack"] = json!({ "first": first, "right": case.check.as_ref().map(|c| right(c, &first, &[])), "seconds": ((began.elapsed() - at).as_secs_f64() * 10.0).round() / 10.0 });
+        }
         if let Some(t) = turns.last_mut().filter(|_| *whole) {
             t["schemas"] = sent.first().map_or(Value::Null, |r| r["tools"].clone());
             t["messages"] = json!(talk(&sent, t["answer"].as_str().unwrap_or("")));
@@ -613,6 +618,26 @@ fn the_note_beside_a_message_ends_before_the_message() {
     messages.truncate(3);
     messages.push(say("user", "no note"));
     assert_eq!(given(&[json!({ "messages": messages })]), "");
+}
+
+/// The "I don't know" that `lightwell_again::after_unknown` sent back, or "".
+fn first_answer(sent: &[Value]) -> String {
+    let find = |r: &Value| {
+        let list = r["messages"].as_array()?;
+        let at = list.iter().rposition(|m| m["content"].as_str().is_some_and(|t| t.contains(crate::lightwell_again::SENT_BACK)))?;
+        list[..at].iter().rev().find(|m| m["role"] == "assistant").and_then(|m| m["content"].as_str()).map(str::to_string)
+    };
+    sent.iter().find_map(find).unwrap_or_default()
+}
+
+#[cfg(test)]
+#[test]
+fn an_answer_that_was_sent_back_is_found_in_the_next_request() {
+    let say = |role: &str, t: &str| json!({ "role": role, "content": t });
+    let asked = vec![say("user", "Who?"), say("assistant", "I don't know.")];
+    let back: Vec<Value> = asked.iter().cloned().chain([say("system", &format!("{} More.", crate::lightwell_again::SENT_BACK))]).collect();
+    assert_eq!(first_answer(&[json!({ "messages": asked })]), "");
+    assert_eq!(first_answer(&[json!({ "messages": asked }), json!({ "messages": back })]), "I don't know.");
 }
 
 /// The whole exchange: the last request's messages, each tool result as it first came, and the answer.
