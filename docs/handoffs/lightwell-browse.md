@@ -96,12 +96,12 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 - Checked on 13 packs of about 1.15 million facts: both questions above find their fact, and 38 questions about nothing in
   the library get the same facts as before (30 of them none). An invented car is still shown real cars as the nearest. Not
   yet run with a model when this was written; the next points were.
-- With Qwen 4 (WICK-3-R) on a real computer, 8 questions of two facts each, 8 times: 61 of 64 right with the changes above,
-  55 of 64 without. No answer used a wrong item from a "Nearest" list. On Models' ten made-up questions that need three or
-  four facts in a row, without the changes: 37 of 40.
-- The 3 misses were one question: "Arabidopsis zinc finger protein WIP4 length amino acids" gave facts about amino acids.
-  A thing whose whole name is in the question, in any order, now comes before a shorter name in it (`facts_that_fit`).
-  Fixed on the real packs; not yet run with a model.
+- With Qwen 4 (WICK-3-R) on a real computer, 8 questions of two facts each, asked 8 times: 61 and 57 of 64 right in two
+  runs with the changes above, 55 of 64 without, so part of the gap may be chance. No answer used a wrong item from a
+  "Nearest" list. On Models' ten made-up questions that need three or four facts in a row, without the changes: 37 of 40.
+- 7 of the 10 misses were one question: "Arabidopsis zinc finger protein WIP4 length amino acids" gave facts about amino
+  acids. A thing whose whole name is in the question, in any order, now comes before a shorter name in it
+  (`facts_that_fit`). Fixed on the real packs; not yet run with a model.
 - In those ten questions Qwen 4 twice took what a search line left out as not in the library ("no elevation is given").
   Now a line that holds only part of a text ends `...`, and a list with any such line, or with an item of more facts than
   the one shown, ends `(These are excerpts. Open an item to see all of it.)`. In a search, items the words name in full
