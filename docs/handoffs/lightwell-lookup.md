@@ -43,8 +43,9 @@ lines a question, exact hits first. Cross-links between packs wake only when bot
   goes into the note just before the message (`knowledge::given`, called in `agent/live.rs`): up to 8 fact lines, and
   passages only with fewer than 3 facts or from a pack the message names. The system prompt doesn't change, so the
   server's cache holds. It costs 10 to 20 ms with 1.15 million facts; a pack still being indexed is waited on for 3 s,
-  then the message goes on without it. The step shows as "Found N entries in the knowledge library". Words only: a
-  search by meaning always finds something. The `lookup` tool stays for more. Same setting, Look up knowledge.
+  then the message goes on without it. The step shows as "Found N entries in the knowledge library". By words, and
+  since 27 Dec by meaning where that is near enough ([lightwell-names-and-meaning.md](lightwell-names-and-meaning.md)).
+  The `lookup` tool stays for more. Same setting, Look up knowledge.
   Pages looked up before come in the same note, after the packs and marked as quoted ([looked-up.md](looked-up.md)).
 - **The overview** (GET /api/knowledge/lightwell) froze the whole app for 13 minutes on npc: its links were joined in SQL,
   the settings were read from disk for each one, and it ran on the front door's only thread. Now 2 s the first time and
