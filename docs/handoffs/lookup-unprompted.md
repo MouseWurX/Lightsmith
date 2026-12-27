@@ -55,6 +55,22 @@ tools not used yet are named.
 
 ## Measured
 
+**With Qwen 4 35B** (IQ3_XXS, Lamplight 58) on the owner's computer, 32 made-up questions, two passes of each side, old and new
+alternating, on commit 24078381. A third pass didn't run: free memory ran low and the guard stopped the job.
+
+| Questions | Before | After |
+|---|---|---|
+| The library has it | 10 of 16 | 16 of 16 |
+| Only the web has it | 14 of 16 | 16 of 16 |
+| Everyday questions, answered without looking anything up | 18 of 20 | 20 of 20 |
+| Saved notes have it | 6 of 6 | 6 of 6 |
+| Nobody has it, so it should say so | 6 of 6 | 6 of 6 |
+| All | 54 of 64 | 64 of 64 |
+
+Library questions took 5 s each on average, against 13. The two everyday misses before were one poem that looked things up
+first; nothing here changes that, so it is likely luck. The library is small and its questions were written for this
+change, so Models' 300 questions are the real judge.
+
 **With a model**, LFM2.5 8B (4-bit) on 22 made-up questions through `lookup_trial`, once each. The library was tiny (13 entries) and the web had
 nothing on the library questions, so this shows that the model uses what it is handed, not how often the right entry is found.
 
@@ -88,7 +104,6 @@ passages with a word that next to nothing else has come first (`library::search_
 ## What is left
 
 - Not yet checked in the app.
-- The same questions on Qwen 4 on a real computer.
 - Agreed with Models, 27 Dec 2026: this is off on both sides while the wording is tested, then gets its own run, on and off,
   on the wording that wins. Counted there: answers sent back, right "it isn't there" answers turned wrong, extra time.
 - `says_unknown` knows English only.
