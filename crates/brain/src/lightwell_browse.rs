@@ -595,6 +595,17 @@ impl View<'_> {
         near
     }
 
+    /// For a lookup that is a thing's name and nothing more: how many of its facts the reply (`shown`) had no room for.
+    fn more_of(&self, query: &str, shown: &[Row]) -> Option<String> {
+        let key = key_of(query);
+        let one = |r: &Row| (r.prop_key.clone(), key_of(&r.scope), key_of(&r.value));
+        let had: HashSet<_> = shown.iter().filter(|r| r.thing_key == key).map(one).collect();
+        let name = shown.iter().find(|r| r.thing_key == key)?.thing.clone();
+        let all = crate::lightwell::rows_where(self.db.as_ref()?, "thing_key", &crate::lightwell::texts([key])).ok()?;
+        let more = all.iter().filter(|r| (self.tree.on)(&r.pack)).map(one).filter(|r| !had.contains(r)).collect::<HashSet<_>>().len();
+        (more > 0).then(|| format!("(+{more} more: open {name})"))
+    }
+
     // ------------------------------------------------------------ one item
 
     /// An article's passages: how many there are, and their ids.
@@ -933,26 +944,23 @@ pub fn on_from(lib: &Path, cfg: &Value, hits: &[Hit], query: &str, trail: &Trail
     let mut leads = v.best(leads, &here);
     leads.retain(|l| !trail.been.contains(&key_of(&l.to.name)));
     leads.truncate(LEADS);
-    if leads.is_empty() {
-        return String::new();
+    let mut out: Vec<String> = v.more_of(query, &rows).into_iter().collect();
+    if !leads.is_empty() {
+        out.push(format!("{LINKS}{}", leads.iter().map(|l| format!("\n- {} ({})", v.tree.short(&l.to), l.how)).collect::<String>()));
     }
-    let lines: Vec<String> = leads.iter().map(|l| format!("\n- {} ({})", v.tree.short(&l.to), l.how)).collect();
-    format!("{LINKS}{}", lines.concat())
+    out.join("\n")
 }
 
-/// What a lookup by words alone says when nothing fits: the nearest items, if there are any, and what to do next.
+/// What a lookup by words alone says when nothing fits: the nearest items, as a search says them, and what to do next.
 /// "Nothing found" by itself ends the search, though one word less would often have found it.
 pub fn nothing(lib: &Path, cfg: &Value, query: &str, web: bool) -> String {
     let query = query.trim();
-    let none = format!("{} \"{query}\".", crate::knowledge::NOTHING);
     let near = nearest(lib, cfg, query);
-    let ask_web = "ook it up with web_search, then answer from what you read. If the web has nothing either, say you don't know rather than guess.";
-    match (near.is_empty(), web) {
-        (true, true) => format!("{none} L{ask_web}"),
-        (true, false) => format!("{none} Say you don't know rather than guess."),
-        (false, true) => format!("{none} Nearest in the library:{near}\nIf none of these is it, l{ask_web}"),
-        (false, false) => format!("{none} Nearest in the library:{near}\nIf none of these is it, look up fewer or other words. If that finds nothing, say you don't know rather than guess."),
+    let last = if web { "look it up with web_search. If the web has nothing either, say you don't know rather than guess." } else { "say you don't know rather than guess." };
+    if near.is_empty() {
+        return format!("{} \"{query}\". Try once with fewer words, then {last}", crate::knowledge::NOTHING);
     }
+    format!("Nothing has all of \"{query}\". Nearest:{near}\n(If one fits, open it. If not, try once with fewer words, then {last})")
 }
 
 fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
@@ -1012,6 +1020,7 @@ mod tests {
             e("Tervane", "kind of", "polnar", "Atlas"),
             e("Tervane hydrochloride", "contains", "Tervane", "Atlas"),
         ];
+        all.extend((0..9).map(|n| e("Osk", &format!("count {n}"), &format!("{n}"), "Atlas")));
         // Enough else in the library for a word to be rare in it.
         all.extend((0..60).map(|n| e(&format!("Osk {n} inn"), "army manual", &format!("room {n}, automotive temperature {n}"), "Atlas")));
         let lines = all.iter().enumerate().map(|(i, e)| json!({"id": format!("f{i}"), "title": e.thing, "text": e.line(), "source": e.source}).to_string()).collect();
@@ -1028,9 +1037,12 @@ mod tests {
         // The tree is made on first use.
         call(&lib, json!({"action": "map"}), &mut Trail::default());
         let near = nothing(&lib, &cfg, "Dravite glue harbour melting quayside zebra", false);
-        assert!(near.starts_with("Nothing found for \"Dravite glue harbour melting quayside zebra\". Nearest in the library:\n- "), "{near}");
-        assert!(near.contains("Dravite glue") && near.ends_with("say you don't know rather than guess."), "{near}");
-        assert_eq!(nothing(&lib, &cfg, "zorblatt quasar speed", false), "Nothing found for \"zorblatt quasar speed\". Say you don't know rather than guess.");
+        assert!(near.starts_with("Nothing has all of \"Dravite glue harbour melting quayside zebra\". Nearest:\n- "), "{near}");
+        let more = |q: &str| on_from(&lib, &cfg, &crate::lightwell::search(&lib, &cfg, q, 5), q, &Trail::default());
+        assert!(more("Osk").starts_with("(+1 more: open Osk)"), "{}", more("Osk"));
+        assert!(!more("Tervane").contains("more: open"), "all of it is there");
+        assert!(near.contains("Dravite glue") && near.ends_with("then say you don't know rather than guess.)"), "{near}");
+        assert_eq!(nothing(&lib, &cfg, "zorblatt quasar speed", false), "Nothing found for \"zorblatt quasar speed\". Try once with fewer words, then say you don't know rather than guess.");
         assert!(nothing(&lib, &cfg, "zorblatt quasar speed", true).contains("web_search"));
         let _ = std::fs::remove_dir_all(&lib);
     }

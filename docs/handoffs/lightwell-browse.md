@@ -90,8 +90,9 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   sets aside words that only the source or the pack's name has, if two words of the question are the passage's own.
 - From the same check: a lookup that is a thing's name and nothing more ("sapropterin") gave facts of things named after it
   before the thing's own "kind of". Now up to five of its own facts come first (`lightwell.rs` `NAMED_ALONE`).
-- A plain lookup that finds nothing now names the nearest items and says to try fewer or other words
-  (`lightwell_browse::nothing`), as a search by `action` did already. One word shared of three or more isn't near.
+- A plain lookup that finds nothing now names the nearest items in a search's own words, `Nothing has all of "...".
+  Nearest:`, then says to try once with fewer words (`lightwell_browse::nothing`; the wording is Models'). One word shared
+  of three or more isn't near. A lookup that is only a thing's name ends `(+N more: open X)` when not all its facts fit.
 - Checked on 13 packs of about 1.15 million facts: both questions above find their fact, and 38 questions about nothing in
   the library get the same facts as before (30 of them none). An invented car is still shown real cars as the nearest. Not
   yet run with a model.
