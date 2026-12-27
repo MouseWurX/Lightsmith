@@ -140,7 +140,7 @@ impl Case {
                 need(f, "a fact row", "value")?;
                 continue;
             }
-            known(f, "a fact", &["id", "title", "text", "source", "date"])?;
+            known(f, "a fact", &["id", "title", "text", "source", "date", "pack", "path"])?;
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
@@ -492,20 +492,33 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         }
         f
     };
-    if !passages.is_empty() {
-        pack("case-reference", "Reference facts", passages.into_iter().cloned().enumerate().map(numbered).collect())?;
-    }
-    // Each pack its rows name, "Case facts" where they name none.
-    let mut packs: Vec<(String, Vec<&Value>)> = Vec::new();
-    for r in rows {
-        let name = r["pack"].as_str().unwrap_or("Case facts");
-        match packs.iter_mut().find(|p| p.0 == name) {
-            Some(p) => p.1.push(r),
-            None => packs.push((name.to_string(), vec![r])),
+    // Each pack the facts name, or the one for those that name none.
+    fn by_pack<'a>(of: Vec<&'a Value>, or: &str) -> Vec<(String, Vec<&'a Value>)> {
+        let mut packs: Vec<(String, Vec<&Value>)> = Vec::new();
+        for f in of {
+            let name = f["pack"].as_str().unwrap_or(or);
+            match packs.iter_mut().find(|p| p.0 == name) {
+                Some(p) => p.1.push(f),
+                None => packs.push((name.to_string(), vec![f])),
+            }
         }
+        packs
     }
-    let mut dirs = vec!["case-reference".to_string()];
-    for (name, rows) in &packs {
+    let mut dirs: Vec<String> = Vec::new();
+    for (name, passages) in by_pack(passages, "Reference facts") {
+        // Not the id of a pack of fact rows with the same name.
+        let id = if name == "Reference facts" { "case-reference".to_string() } else { format!("text-{}", lightwell::key_of(&name).replace(' ', "-")) };
+        let filed = |f: &Value| {
+            let mut f = f.clone();
+            if let Some(path) = f.as_object_mut().and_then(|o| o.remove("path")) {
+                f["topic"] = path;
+            }
+            f
+        };
+        pack(&id, &name, passages.into_iter().map(filed).enumerate().map(numbered).collect())?;
+        dirs.push(id);
+    }
+    for (name, rows) in &by_pack(rows, "Case facts") {
         let id = lightwell::key_of(name).replace(' ', "-");
         let entries: Vec<_> = rows.iter().filter_map(|r| Some((lightwell::entry_of(r)?, &r["path"]))).collect();
         pack(&id, name, entries.iter().map(|(e, _)| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
@@ -520,7 +533,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         dirs.push(id);
     }
     // The case's tree and links go beside every pack: each takes the lines about what it has.
-    for dir in dirs.iter().map(|p| lib.join(p)).collect::<Vec<_>>().iter().filter(|d| d.is_dir()) {
+    for dir in dirs.iter().map(|p| lib.join(p)).collect::<Vec<_>>() {
         for (file, of) in [(lightwell::LINKS_FILE, &case.links), (lightwell_tree::TREE_FILE, &case.tree)] {
             if !of.is_empty() {
                 std::fs::write(dir.join(file), lines(&mut of.iter().cloned())).map_err(err)?;
