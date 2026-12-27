@@ -84,7 +84,14 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   cases above. Models' lessons are to teach it.
 - A tree for 274,114 Wikipedia articles (Models) hasn't been read here yet.
 - From a check on a real computer the same day (18 packs, 10 of 12 questions right): a question that said "in Lightwell"
-  got nothing, since no passage has that word (fixed here). A question that names a fact's source, "Army automotive manual
-  thermostat rating" for a fact from Army TM 9-8000, still can: the fit check (`library.rs` `Asked::covered`) counts the
-  source's words as missing. Next step: leave words that only the source has out of that count, measured on the
-  questions in [meaning-search.md](meaning-search.md) first.
+  got nothing, since no passage has that word (fixed). A question that names a fact's source, "Army automotive manual
+  thermostat rating" for a fact from Army TM 9-8000, got "Nothing found" too. In the npc check of 26 Dec 2026 that cost
+  Qwen 4 the two-car question in 3 of 3 passes with the new note layout. Now `library.rs` `Asked::fits_past_its_source`
+  sets aside words that only the source or the pack's name has, if two words of the question are the passage's own.
+- From the same check: a lookup that is a thing's name and nothing more ("sapropterin") gave facts of things named after it
+  before the thing's own "kind of". Now up to five of its own facts come first (`lightwell.rs` `NAMED_ALONE`).
+- A plain lookup that finds nothing now names the nearest items and says to try fewer or other words
+  (`lightwell_browse::nothing`), as a search by `action` did already. One word shared of three or more isn't near.
+- Checked on 13 packs of about 1.15 million facts: both questions above find their fact, and 38 questions about nothing in
+  the library get the same facts as before (30 of them none). An invented car is still shown real cars as the nearest. Not
+  yet run with a model.

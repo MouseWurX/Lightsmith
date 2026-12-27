@@ -566,14 +566,7 @@ impl View<'_> {
         if out.is_empty() && offset == 0 {
             // "Ostmor county capital mayor" is in no one item, and what Ostmor says is the way on. Said to be only near.
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
-            let mut near: Vec<(Item, Option<Hit>)> = named.into_iter().map(|i| (i, None)).collect();
-            for on_name in [true, false] {
-                for h in loose.iter().filter(|h| asked.names(crate::library::own_name(&h.fact.title)) == on_name) {
-                    if let Some(i) = self.item_of(h).filter(|i| near.len() < CLOSE && is_in(i) && !near.iter().any(|(n, _)| n.i == i.i)) {
-                        near.push((i, Some(h.clone())));
-                    }
-                }
-            }
+            let near = self.near(named, &loose, &asked, &is_in);
             if !near.is_empty() {
                 return format!("Nothing has all of \"{query}\"{place}. Nearest:{}", near.iter().map(line).collect::<String>());
             }
@@ -586,6 +579,20 @@ impl View<'_> {
         }
         let here: Vec<_> = out.iter().skip(offset).take(FOUND).collect();
         format!("Found for \"{query}\"{place}, {}-{}:{}{}", offset + 1, offset + here.len(), here.iter().map(|x| line(x)).collect::<String>(), page_end(offset, FOUND, out.len()))
+    }
+
+    /// The items nearest to words that no one item has all of: the ones the words name, then what a loose search finds,
+    /// on a thing they name first.
+    fn near(&self, named: Vec<Item>, loose: &[Hit], asked: &crate::library::Asked, is_in: &dyn Fn(&Item) -> bool) -> Vec<(Item, Option<Hit>)> {
+        let mut near: Vec<(Item, Option<Hit>)> = named.into_iter().map(|i| (i, None)).collect();
+        for on_name in [true, false] {
+            for h in loose.iter().filter(|h| asked.names(crate::library::own_name(&h.fact.title)) == on_name) {
+                if let Some(i) = self.item_of(h).filter(|i| near.len() < CLOSE && is_in(i) && !near.iter().any(|(n, _)| n.i == i.i)) {
+                    near.push((i, Some(h.clone())));
+                }
+            }
+        }
+        near
     }
 
     // ------------------------------------------------------------ one item
@@ -933,6 +940,36 @@ pub fn on_from(lib: &Path, cfg: &Value, hits: &[Hit], query: &str, trail: &Trail
     format!("{LINKS}{}", lines.concat())
 }
 
+/// What a lookup by words alone says when nothing fits: the nearest items, if there are any, and what to do next.
+/// "Nothing found" by itself ends the search, though one word less would often have found it.
+pub fn nothing(lib: &Path, cfg: &Value, query: &str, web: bool) -> String {
+    let query = query.trim();
+    let none = format!("{} \"{query}\".", crate::knowledge::NOTHING);
+    let near = nearest(lib, cfg, query);
+    let ask_web = "ook it up with web_search, then answer from what you read. If the web has nothing either, say you don't know rather than guess.";
+    match (near.is_empty(), web) {
+        (true, true) => format!("{none} L{ask_web}"),
+        (true, false) => format!("{none} Say you don't know rather than guess."),
+        (false, true) => format!("{none} Nearest in the library:{near}\nIf none of these is it, l{ask_web}"),
+        (false, false) => format!("{none} Nearest in the library:{near}\nIf none of these is it, look up fewer or other words. If that finds nothing, say you don't know rather than guess."),
+    }
+}
+
+fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
+    let Some(c) = lightwell_tree::ready(lib, Duration::ZERO) else { return String::new() };
+    let on = |p: &str| crate::library::pack_on(cfg, p);
+    let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: crate::lightwell::sync(lib).ok() };
+    let named: Vec<Item> = v.said_in(query, 5, &|_, _| true).into_iter().take(CLOSE).collect();
+    let asked = crate::library::asked(lib, cfg, query);
+    let q: HashSet<String> = word_set(query).into_iter().filter(|w| !crate::library::is_asking(w)).collect();
+    // One word shared of three or more ("GT" of a car that doesn't exist) is near nothing.
+    let short = q.len() < 3;
+    let shares = |h: &Hit| short || word_set(&format!("{} {}", h.fact.title, h.fact.text)).intersection(&q).nth(1).is_some();
+    let loose: Vec<Hit> = crate::library::search_loose(lib, cfg, query, CLOSE * 4).into_iter().filter(shares).collect();
+    let near = v.near(named, &loose, &asked, &|_| true);
+    near.iter().map(|(i, h)| v.item_line(&Item { summary: v.says(i, h.as_ref(), &q), ..i.clone() }, &v.tree.item_path(i))).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -960,6 +997,42 @@ mod tests {
         if !tree.is_empty() {
             std::fs::write(lib.join(id).join(lightwell_tree::TREE_FILE), tree.iter().map(|t| format!("{t}\n")).collect::<String>()).unwrap();
         }
+    }
+
+    #[test]
+    fn words_that_only_name_the_source_dont_hide_a_fact_and_nothing_found_names_the_nearest() {
+        let lib = lib_of("source");
+        let e = |thing: &str, p: &str, v: &str, source: &str| Entry { thing: thing.into(), property: p.into(), value: v.into(), source: source.into(), quality: 1.0, ..Entry::default() };
+        let army = "Army TM 9-8000, Principles of Automotive Vehicles";
+        let mut all = vec![
+            e("Engine thermostat ratings", "range", "160 to 210 F", army),
+            e("Dravite glue", "colour", "amber", army),
+            e("Tervane", "formula", "C4H6", "Atlas"),
+            e("Tervane", "average mass", "54 Da", "Atlas"),
+            e("Tervane", "kind of", "polnar", "Atlas"),
+            e("Tervane hydrochloride", "contains", "Tervane", "Atlas"),
+        ];
+        // Enough else in the library for a word to be rare in it.
+        all.extend((0..60).map(|n| e(&format!("Osk {n} inn"), "army manual", &format!("room {n}, automotive temperature {n}"), "Atlas")));
+        let lines = all.iter().enumerate().map(|(i, e)| json!({"id": format!("f{i}"), "title": e.thing, "text": e.line(), "source": e.source}).to_string()).collect();
+        pack(&lib, "shop", "Shop", lines);
+        std::fs::write(lib.join("shop/facts.jsonl"), all.iter().map(|e| e.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let cfg = json!({});
+        let lines = |q: &str| crate::lightwell::search(&lib, &cfg, q, 5).into_iter().map(|h| h.fact.text).collect::<Vec<_>>();
+        let found = lines("thermostat rating Army automotive manual vehicles principles");
+        assert!(found.first().is_some_and(|t| t.contains("160 to 210")), "{found:?}");
+        assert!(!found.iter().any(|t| t.contains("amber")), "the same source alone isn't enough: {found:?}");
+        let t = lines("Tervane");
+        assert!(t[0].starts_with("Tervane: kind of"), "{t:?}");
+        assert!(t.iter().take(3).all(|l| l.starts_with("Tervane:")), "{t:?}");
+        // The tree is made on first use.
+        call(&lib, json!({"action": "map"}), &mut Trail::default());
+        let near = nothing(&lib, &cfg, "Dravite glue harbour melting quayside zebra", false);
+        assert!(near.starts_with("Nothing found for \"Dravite glue harbour melting quayside zebra\". Nearest in the library:\n- "), "{near}");
+        assert!(near.contains("Dravite glue") && near.ends_with("say you don't know rather than guess."), "{near}");
+        assert_eq!(nothing(&lib, &cfg, "zorblatt quasar speed", false), "Nothing found for \"zorblatt quasar speed\". Say you don't know rather than guess.");
+        assert!(nothing(&lib, &cfg, "zorblatt quasar speed", true).contains("web_search"));
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     fn entry(t: &str, p: &str, v: &str, source: &str) -> Entry {

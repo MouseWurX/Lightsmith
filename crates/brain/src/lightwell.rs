@@ -40,6 +40,8 @@ const MAX_NAME_WORDS: usize = 6;
 pub const LINKS_FILE: &str = "links.jsonl";
 /// Lines kept for the named things' other facts.
 const NAMED_LINES: usize = 3;
+/// The same when the question is a thing's name and nothing more.
+const NAMED_ALONE: usize = 5;
 /// A name more facts than this use is a hub: links are not made to it.
 const HUB: usize = 300;
 /// Levels of the topic tree.
@@ -839,7 +841,9 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
                 exact.push((r, s));
             } else {
                 // Of a thing's facts that match nothing, what it is and does say the most.
-                rest.push((r, if what { s + 0.5 } else { s }));
+                // What it is a kind of comes next: it is the way on to more.
+                let kind = r.prop_key.starts_with("kind of");
+                rest.push((r, if what { s + 0.5 } else if kind { s + 0.25 } else { s }));
             }
         }
     }
@@ -857,7 +861,9 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     let mut own: Vec<(Row, f32)> = Vec::new();
     rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
     rest.retain(|(r, s)| {
-        let first = own.len() < NAMED_LINES && name_words[&r.thing_key].len() >= 2 && !said.contains(&r.thing_key);
+        // A question that is the name and nothing more ("sapropterin") wants the thing itself, not what is named after it.
+        let all_it_asks = beyond[&r.thing_key].0.is_empty();
+        let first = own.len() < if all_it_asks { NAMED_ALONE } else { NAMED_LINES } && (all_it_asks || (name_words[&r.thing_key].len() >= 2 && !said.contains(&r.thing_key)));
         if first {
             own.push((r.clone(), *s));
         }
@@ -1325,7 +1331,7 @@ mod tests {
         let found: Vec<Hit> = (0..12).map(|i| hit("m-facts", &format!("Study {i}"), &format!("Study {i}: about = infarct size and outcome"))).collect();
         let c = db(&[("m-facts", v)]);
         let r = facts_for(&c, &all, "what is an infarct", &found, HOPS, MAX_FACTS).unwrap();
-        assert_eq!((r.len(), r[7].0.property.as_str()), (MAX_FACTS, "medical definition"));
+        assert_eq!((r.len(), r[0].0.property.as_str()), (MAX_FACTS, "medical definition"));
         let r = facts_for(&c, &all, "best ship by size", &found, HOPS, MAX_FACTS).unwrap();
         assert!(r.is_empty(), "one word of three: {:?}", lines(&r));
         // More shared words first, and two facts of one thing before a third.
