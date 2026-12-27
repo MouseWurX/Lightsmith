@@ -548,6 +548,10 @@ impl Given {
     pub fn count(&self) -> usize {
         self.hits.len() + self.kept.ids.len()
     }
+    /// The packs' entries in it.
+    pub fn packs(&self) -> impl Iterator<Item = &crate::library::Hit> {
+        self.hits.iter()
+    }
     /// The looked-up parts in it (looked_up.rs), by their ids.
     pub fn looked_up(&self) -> Vec<String> {
         self.kept.ids.clone()

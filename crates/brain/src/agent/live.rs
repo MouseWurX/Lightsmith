@@ -2600,7 +2600,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = if head.is_some() { Some(crate::chat_heads::CTX as i64) } else { env.as_ref().ok().and_then(|e| self.chat_size(&e.cfg)) };
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, pages: Arc::default(), looked: Default::default(), kept_for: Default::default(), mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default(), given: None, map: String::new(), trail: std::sync::Mutex::new(crate::lightwell_browse::Trail::new(&job.text)) };
+        let mut live = Live { redo: job.extra.get("redo").and_then(Value::as_str).map(str::to_string), emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, pages: Arc::default(), looked: Default::default(), kept_for: Default::default(), shelf_given: Default::default(), mail_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), last_failed: None, session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), hat: None, own_started: None, own_scope: None, ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new(), timed_out: Default::default(), tool_fails: Default::default(), howto_trail: Vec::new(), howto_used: None, howto_offered: false, refs: job.refs.clone(), looking: None, thinking_later: !job.refs.is_empty(), painted: Default::default(), turn_text: job.text.clone(), wants_edit: (false, None), q: Default::default(), switch_to: None, switched_to: job.extra.get("switchedTo").and_then(Value::as_str).map(str::to_string), thought: Default::default(), job_refs: job.refs.len(), rent: Rent::of(job), borrowing: None, review_far: None, guest: job.extra.contains_key("guest"), decided: Vec::new(), left: Default::default(), given: None, map: String::new(), trail: std::sync::Mutex::new(crate::lightwell_browse::Trail::new(&job.text)) };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         // A job from another device runs with its own few tools and nothing of the owner's (mesh_jobs.rs guest_cfg); a
         // guest chat with no memory, about-me or how-tos.
@@ -2663,6 +2663,7 @@ impl Desk {
                     let (note, n, kept) = (got.full(), got.count(), got.looked_up());
                     live.outside_read |= !kept.is_empty();
                     live.kept_for.extend(kept);
+                    live.shelf_given.extend(got.packs().map(crate::lightwell_again::key));
                     let what = format!("Found {n} {} in the knowledge library", if n == 1 { "entry" } else { "entries" });
                     emit(json!({ "type": "tool", "name": "lookup", "summary": what }));
                     live.trace.push(json!({ "tool": "lookup", "what": what, "ok": true, "ms": began.elapsed().as_millis() as i64, "chars": js::len16(&note), "result": js::slice(&note, 1000) }));
@@ -3668,6 +3669,8 @@ struct Live<'a> {
     looked: crate::looked_up::Looked,
     /// The looked-up parts the model has been given this turn, by their ids.
     kept_for: std::collections::HashSet<String>,
+    /// The packs' entries this turn has been given (lightwell_again.rs `key`).
+    shelf_given: std::collections::HashSet<String>,
     /// What the knowledge library had on the message, and its map, as they are in the turn note.
     given: Option<crate::knowledge::Given>,
     map: String,
@@ -4764,6 +4767,19 @@ impl Live<'_> {
 }
 
 impl Driver for Live<'_> {
+    fn look_again(&mut self, turn: &[Value]) -> Option<(String, bool)> {
+        let env = self.env.clone()?;
+        // The library is this computer's, and so is its way to the web: not for another device's job.
+        if crate::mesh_jobs::guest_of(&env.cfg).is_some() {
+            return None;
+        }
+        let web = run_tools::web_on(&env.cfg) && !tools::off_tools(&env).ok()?.contains("web_search");
+        let lib = crate::library::dir(&env.home);
+        let again = crate::lightwell_again::after_unknown(&lib, &env.cfg, &self.turn_text, turn, web, &mut self.shelf_given)?;
+        self.emit(json!({ "type": "tool", "name": "lookup", "summary": "Looking again before saying it isn't known" }));
+        Some(again)
+    }
+
     fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
         let Some(env) = self.env.clone() else { return Ok(None) };
         let name = tools::switches_off(&env).into_iter().find(|s| s.key == need).map(|s| s.name);
@@ -6008,6 +6024,10 @@ impl Live<'_> {
                     // same thing goes under the results.
                     let none = ["No results", "The search pages are blocking"].iter().any(|n| t.starts_with(n));
                     more = if none { crate::looked_up::offline(&lib, &env.cfg, name, args, &self.turn_text, &today) } else { crate::looked_up::beside_web(&lib, &env.cfg, &q, &t, &since, &today, &mut self.kept_for) };
+                    // A web search is a lookup too: what the packs have on its words goes with it.
+                    if crate::mesh_jobs::guest_of(&env.cfg).is_none() {
+                        more.push_str(&crate::lightwell_again::beside_search(&lib, &env.cfg, &q, none, &mut self.shelf_given));
+                    }
                     self.looked.asks.push(q);
                     self.looked.results.push(t.clone());
                 } else if js::truthy(args.get("find")) {

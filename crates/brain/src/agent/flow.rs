@@ -296,6 +296,11 @@ pub trait Driver {
     fn offer_hand(&mut self, _need: &str) -> Built<Option<String>> {
         Ok(None)
     }
+    /// The answer says it doesn't know: what the app finds when it looks again, as a note to answer from, and whether the
+    /// note asks for a web search. None when all there is was looked through in this `turn`, or it isn't a question.
+    fn look_again(&mut self, _turn: &[Value]) -> Option<(String, bool)> {
+        None
+    }
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
@@ -667,6 +672,10 @@ struct Ctx {
     hands_did: bool,
     observe_checked: bool,
     cant_retried: bool,
+    /// An answer that said it didn't know was sent back with what the app found (`Driver::look_again`), and the next
+    /// answer takes its place whether or not he called a tool.
+    looked_again: bool,
+    take_new: bool,
     said_checked: bool,
     record_checked: bool,
     promise_checked: bool,
@@ -738,6 +747,8 @@ impl Ctx {
             hands_did: false,
             observe_checked: false,
             cant_retried: false,
+            looked_again: false,
+            take_new: false,
             said_checked: false,
             record_checked: false,
             promise_checked: false,
@@ -1692,7 +1703,7 @@ impl Turn<'_> {
             // After "I can't" and one more go, one answer stays (cant-retry.js settleCant).
             if let Some((at, tools_then)) = ctx.cant_at.filter(|c| Some(c.0) != *ri) {
                 ctx.cant_at = None;
-                let ran = self.msgs.iter().filter(|m| m["role"] == "tool").count() > tools_then;
+                let ran = std::mem::take(&mut ctx.take_new) || self.msgs.iter().filter(|m| m["role"] == "tool").count() > tools_then;
                 let first = self.msgs.remove(at);
                 if let Some(i) = ri.as_mut() {
                     if *i > at {
@@ -1705,6 +1716,24 @@ impl Turn<'_> {
             }
         }
         let text = content(self, ri);
+        // Lightsmith's own: "I don't know" with nowhere left to look is an answer, and with somewhere left it is too soon.
+        // The app looks once more itself, since models seldom do when told they may (docs/handoffs/lookup-unprompted.md).
+        let unknown = !empty && guards::says_unknown(&text);
+        if unknown && !ctx.looked_again && !ctx.no_tools && nudge_ok && phase != Phase::Plan {
+            ctx.looked_again = true;
+            if let Some((note, web)) = self.driver.look_again(&self.msgs[turn_start..]) {
+                if let Some(g) = web.then(|| ctx.groups.as_ref().and_then(|g| g.group_of("web_search"))).flatten() {
+                    ctx.groups.as_mut().unwrap().add(&g);
+                }
+                ctx.cant_retried = true;
+                ctx.take_new = true;
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+                self.msgs.push(hidden(&note));
+                ctx.retrying = true;
+                self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+                return Ok(Next::Again);
+            }
+        }
         let says_cant = guards::says_cant(&text);
         if !empty && !ctx.cant_retried && says_cant && !guards::cant_reason(&text, &self.msgs[turn_start..]).is_empty() {
             ctx.cant_retried = true;
