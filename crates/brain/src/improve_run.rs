@@ -12,6 +12,7 @@
 
 use crate::agent::request::{self, Think};
 use crate::agent::stream::{self, Wait};
+use crate::engine::server::{Engine, Opts};
 use crate::improve::{self, compare, key, net, sentence, skill_file, wins, Rules, Sets, TRIES};
 use crate::trial::{run as ask_one, Case, Door, How};
 use crate::{improve_lessons as lessons, js, skills, Brain, Home};
@@ -705,15 +706,46 @@ fn whole(b: &Brain) -> Res<()> {
         return Run::new(&b.home, cfg, sets, vec![], SLOT_CTX).go();
     }
     improve::write(&b.home, "run.json", &json!({ "state": "running", "says": "Loading the model.", "at": js::now_ms() as i64 }))?;
-    let h = crate::library_facts::here_of(b, None)?;
-    let log = |t: &str| eprintln!("{t}");
+    crate::library_facts::local_gguf(&cfg, None)?;
     let began = Instant::now();
-    let serve = crate::lab_run::Serve { ctx: Some(SLOT_CTX * slots as u64), args: vec!["-np".into(), slots.to_string()], card_only: true, ..Default::default() };
-    let mut srv = crate::lab_run::start_server(&h.exe, &h.gguf, serve, &h.env, &Default::default(), &log).map_err(|e| format!("The model didn't load: {e}"))?;
-    eprintln!("the model loaded in {:.0} s", began.elapsed().as_secs_f32());
-    let r = doors(&srv.url(), slots).and_then(|d| Run::new(&b.home, cfg, sets, d, SLOT_CTX).go());
-    srv.stop();
+    let engine = b.engine.trial(&cfg, b.home.agent_dir.join("improve/engine"));
+    let (slots, ctx) = load(&engine, &cfg, &improve::model(&cfg), slots)?;
+    eprintln!("the model loaded in {:.0} s, {slots} questions at once", began.elapsed().as_secs_f32());
+    let r = doors(&format!("http://127.0.0.1:{}", engine.report().port), slots).and_then(|d| Run::new(&b.home, cfg, sets, d, ctx).go());
+    engine.stop();
     r
+}
+
+/// Loads the model the way the chat does (its engine settings, guesses and memory types), with room for several
+/// questions. Fewer when they don't fit: the engine may pick a smaller context itself, or run out of memory. Returns how
+/// many at once, and the context each has.
+pub fn load(engine: &Engine, cfg: &Value, model: &str, mut slots: usize) -> Res<(usize, u64)> {
+    loop {
+        let mut c = cfg.clone();
+        // preArgs, since the memory types of the chat are left out once `args` is set.
+        let mut pre: Vec<Value> = c["llamacpp"]["preArgs"].as_array().cloned().unwrap_or_default();
+        pre.extend([json!("-np"), json!(slots.to_string())]);
+        c["llamacpp"]["preArgs"] = json!(pre);
+        let want = SLOT_CTX * slots as u64;
+        let fit = match engine.start(&c, model, &Opts { ctx: Some(want), cpu: false, embed: false }) {
+            Ok(_) => {
+                let got = engine.current().and_then(|m| m.1).unwrap_or(want);
+                if got >= want || slots == 1 {
+                    engine.sync_refusal(&c, model);
+                    eprintln!("llama-server {}", engine.report().args.join(" "));
+                    return Ok((slots, SLOT_CTX.min(got / slots as u64)));
+                }
+                (got / SLOT_CTX) as usize
+            }
+            Err(e) if slots == 1 => return Err(format!("The model didn't load: {e}")),
+            Err(e) => {
+                eprintln!("{e}");
+                slots / 2
+            }
+        };
+        slots = fit.max(1);
+        eprintln!("{} at once don't fit, so {slots}", want / SLOT_CTX);
+    }
 }
 
 pub fn doors(url: &str, slots: usize) -> Res<Vec<Door>> {

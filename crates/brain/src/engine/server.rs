@@ -230,6 +230,8 @@ pub struct Engine {
     /// "-beside" for the second server beside the main one (llamacpp.js role BESIDE), "" for the main one. It names
     /// the engine's own files and picks its port.
     tag: &'static str,
+    /// A trial run's own folder: what this engine writes goes there, not beside the chat's files.
+    keep: Option<PathBuf>,
 }
 
 fn now_ms() -> u128 {
@@ -410,7 +412,7 @@ fn stop_leftover(pid_file: &Path) {
 
 impl Engine {
     pub fn new(setup: Setup) -> Self {
-        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)), spread: Arc::default(), tag: "" }
+        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)), spread: Arc::default(), tag: "", keep: None }
     }
 
     /// The second server beside the main one (llamacpp.js besideServer, 1.5.51): its own port (besidePort, else the
@@ -428,6 +430,30 @@ impl Engine {
         let mut e = Engine::new(setup);
         e.tag = "-embed";
         e
+    }
+
+    /// An engine for a test run (the self-improvement run): it starts the model the way the main one does, on a port of
+    /// its own, and writes only in `keep`. It never uses other devices' cards.
+    pub fn trial(setup: Setup, keep: PathBuf) -> Self {
+        let mut e = Engine::new(setup);
+        e.tag = "-trial";
+        e.keep = Some(keep);
+        e
+    }
+
+    /// The settings as this engine's own files see them: a trial's folder in place of the app's.
+    fn own(&self, cfg: &Value) -> Value {
+        let mut c = cfg.clone();
+        if let Some(d) = &self.keep {
+            c["dataDir"] = json!(d);
+        }
+        c
+    }
+    fn log(&self, cfg: &Value, text: &str) {
+        match &self.keep {
+            Some(_) => eprintln!("{text}"),
+            None => crate::logbook::log(cfg, "engine", text),
+        }
     }
 
     /// Lets this engine load a model that is too big over other Mesh devices' cards.
@@ -463,7 +489,7 @@ impl Engine {
             Err(e) if e == "Stopped." => return,
             Err(e) => format!("{model}: couldn't load again after a card was taken back ({}); the next reply tries again", e.chars().take(160).collect::<String>()),
         };
-        crate::logbook::log(&cfg, "engine", &said);
+        self.log(&cfg, &said);
     }
 
     /// Asks the other devices for their cards, watching for Stop. Ok(none): the model loads here.
@@ -505,7 +531,7 @@ impl Engine {
     }
 
     pub fn is_beside(&self) -> bool {
-        !self.tag.is_empty()
+        matches!(self.tag, "-beside" | "-embed")
     }
 
     pub fn setup(&self) -> Setup {
@@ -620,7 +646,7 @@ impl Engine {
             let size = s.opts.ctx.or_else(|| s.args.iter().position(|a| a == "-c").and_then(|i| s.args.get(i + 1)).and_then(|c| c.parse().ok()));
             let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || size == o.ctx || s.own_ctx.is_some()) && s.opts.cpu == o.cpu && alive;
             // Answer without refusing was switched since this load: the model loads again.
-            if !same || (self.tag.is_empty() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
+            if !same || (!self.is_beside() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;
             }
             s.port
@@ -647,7 +673,7 @@ impl Engine {
             (s.port, body["off"] == true)
         };
         let took = crate::refusal::post_dial(port, &body);
-        crate::logbook::log(cfg, "engine", &format!("{model}: refusals {}{}", if off { "as the model was made" } else { "held back live" }, if took { "" } else { " asked for, but this engine has no live dial" }));
+        self.log(cfg, &format!("{model}: refusals {}{}", if off { "as the model was made" } else { "held back live" }, if took { "" } else { " asked for, but this engine has no live dial" }));
         took
     }
 
@@ -664,7 +690,7 @@ impl Engine {
     }
 
     fn times_file(&self, cfg: &Value) -> PathBuf {
-        super::extras::data_dir(cfg).join(format!("load-times-llamacpp{}.json", self.tag))
+        super::extras::data_dir(&self.own(cfg)).join(format!("load-times-llamacpp{}.json", self.tag))
     }
     fn read_times(&self, cfg: &Value) {
         let mut s = self.st.lock().unwrap();
@@ -721,7 +747,7 @@ impl Engine {
         };
         let mut mem = self.memory();
         if mem.step_fit.is_empty() {
-            mem.step_fit = step_fit::load(cfg, self.tag);
+            mem.step_fit = step_fit::load(&self.own(cfg), self.tag);
             self.set_memory(mem.clone());
         }
         let mut o2 = o.clone();
@@ -744,7 +770,7 @@ impl Engine {
                 let Some(plan) = step_fit::step_fit_plan(&out, step_fit::ub_of(&last), o2.ctx.unwrap_or(asked)) else { return Err(e) };
                 let was = self.step_fit_save(cfg, model, asked, be, &plan);
                 let smaller = if plan.ctx < o2.ctx.unwrap_or(asked) { format!(" with a {} chat memory", plan.ctx) } else { String::new() };
-                crate::logbook::log(cfg, "engine", &format!("{model}: ran out of card memory while loading; {}, so it loads again at step {}{smaller} (GUPPI fits his working memory to the card)", plan.why, plan.ub));
+                self.log(cfg, &format!("{model}: ran out of card memory while loading; {}, so it loads again at step {}{smaller} (GUPPI fits his working memory to the card)", plan.why, plan.ub));
                 let o3 = Opts { ctx: Some(plan.ctx), ..o2.clone() };
                 match self.start_once(cfg, model, &o3) {
                     Ok(secs) => {
@@ -803,7 +829,7 @@ impl Engine {
         };
         m.apu_fit.insert(model.to_string(), next);
         let at: String = crate::js::iso_time(now_ms() as f64).chars().take(16).collect::<String>().replace('T', " ");
-        apu::save(&super::extras::data_dir(cfg), model, next, &at, why);
+        apu::save(&super::extras::data_dir(&self.own(cfg)), model, next, &at, why);
         self.set_memory(m);
         let line = format!("{model} ran out of memory on built-in graphics, so it loads {} from now on.", apu::step_words(step));
         let mut s = self.st.lock().unwrap();
@@ -829,7 +855,7 @@ impl Engine {
         let key = format!("{model}|{asked}");
         let at: String = crate::js::iso_time(now_ms() as f64).chars().take(16).collect::<String>().replace('T', " ");
         let was = mem.step_fit.insert(key, step_fit::record(plan, be, &at));
-        step_fit::save(cfg, self.tag, &mem.step_fit);
+        step_fit::save(&self.own(cfg), self.tag, &mem.step_fit);
         self.set_memory(mem);
         was
     }
@@ -845,9 +871,9 @@ impl Engine {
                 mem.step_fit.remove(&key);
             }
         }
-        step_fit::save(cfg, self.tag, &mem.step_fit);
+        step_fit::save(&self.own(cfg), self.tag, &mem.step_fit);
         self.set_memory(mem);
-        crate::logbook::log(cfg, "engine", &format!("{model}: it didn't load at the smaller step either, so that step isn't kept"));
+        self.log(cfg, &format!("{model}: it didn't load at the smaller step either, so that step isn't kept"));
     }
 
     /// stepFitAfter: a brain that loaded short anyway switches to the smaller step in place (Lamplight 43 and newer:
@@ -880,7 +906,7 @@ impl Engine {
         } else {
             format!("the next load opens at step {} (this engine can't change the step in place)", plan.ub)
         };
-        crate::logbook::log(cfg, "engine", &format!("{model}: {}, so {how} (GUPPI fits his working memory to the card)", plan.why));
+        self.log(cfg, &format!("{model}: {}, so {how} (GUPPI fits his working memory to the card)", plan.why));
         if was.is_none() {
             self.note(step_fit::step_fit_line(model, plan.ub, plan.ctx, asked));
         }
@@ -942,14 +968,14 @@ impl Engine {
             ));
         }
         for n in &built.notes {
-            crate::logbook::log(cfg, "engine", n);
+            self.log(cfg, n);
         }
-        if self.tag.is_empty() && !crate::refusal::by_hand(&built.args) {
+        if !self.is_beside() && !crate::refusal::by_hand(&built.args) {
             if let Ok(f) = args::resolve(cfg, model) {
                 built.args.extend(crate::refusal::load_args(cfg, model, &f.gguf));
             }
         }
-        let data = super::extras::data_dir(cfg);
+        let data = super::extras::data_dir(&self.own(cfg));
         let pid_file = data.join(format!("llama-server{}.pid", self.tag));
         stop_leftover(&pid_file);
         let port_of = |k: &str, d: u16| match num(lc.get(k)) {
@@ -960,6 +986,7 @@ impl Engine {
         let base = match self.tag {
             "-embed" => port_of("embedPort", base.saturating_add(2)),
             "" => base,
+            "-trial" => base.saturating_add(4),
             _ => port_of("besidePort", base.saturating_add(1)),
         };
         let avoid: Vec<u16> = if self.is_beside() { vec![] } else { vec![port_of("besidePort", base.saturating_add(1)), port_of("embedPort", base.saturating_add(2)), port_of("hearPort", base.saturating_add(3))] };
@@ -973,7 +1000,7 @@ impl Engine {
         if let Some(sp) = &spread {
             env.extend(sp.env());
         }
-        if self.tag.is_empty() {
+        if !self.is_beside() {
             env.insert(crate::refusal::DIAL_ENV.0.into(), crate::refusal::DIAL_ENV.1.into());
         }
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
@@ -1050,7 +1077,7 @@ impl Engine {
                 drop(s);
                 if super::extras::has(&built.args, "--moe-cache-mib") {
                     if let Some(l) = super::hot::cache_log_line(model, &self.tail.lock().unwrap().1) {
-                        crate::logbook::log(cfg, "engine", &l);
+                        self.log(cfg, &l);
                     }
                 }
                 // Lightsmith (Dec 17): the engine says when the card spilled into shared memory as it loaded (slow
@@ -1084,7 +1111,7 @@ impl Engine {
                     }
                 }
                 self.watch(gen, data.clone());
-                if spread.is_none() && super::extras::memory_ladder_on(cfg) {
+                if spread.is_none() && self.keep.is_none() && super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
                     self.memory_ladder(gen, port, &built.args, own, mask, data.join("conductor"));
                 }
