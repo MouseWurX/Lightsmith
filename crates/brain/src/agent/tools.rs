@@ -1158,7 +1158,7 @@ mod tests {
 
 /// One walk, start to end, for models that take the first page for all there is. Every name is made up, so none of it can
 /// be taken for a fact.
-const EXAMPLE: &str = " Example: \"Where was the builder of Velmar Bridge born?\" 1. action search, query \"Velmar Bridge builder\". 2. action open on the path it gives: the builder is Ansa Torrel. 3. action open, path \"Ansa Torrel\", for the birthplace. Answer once a page says it.";
+const EXAMPLE: &str = " Example: \"Where was the builder of Velmar Bridge born?\" 1. query \"Velmar Bridge builder\": the builder is Ansa Torrel. 2. query \"Ansa Torrel born\". Answer once a reply says it.";
 
 /// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
 /// only with "knowledgeLookup" on and something to search: an installed plugin's facts or a knowledge library pack

@@ -41,7 +41,7 @@ const PARTS: usize = 40;
 /// Lookups in a turn between two reminders of the question, and how many are many.
 const REMIND: usize = 5;
 const MANY: usize = 40;
-/// The most of the question said again.
+/// The most of the question said again: its end, since what is asked often comes after what it is about.
 const ASKED: usize = 200;
 /// Links at the end of an item's first page.
 const LEADS: usize = 5;
@@ -99,7 +99,7 @@ impl Trail {
         let q = self.question.split_whitespace().collect::<Vec<_>>().join(" ");
         match q.chars().count() {
             0 => String::new(),
-            n if n > ASKED => format!("\n(The question: {}...)", q.chars().take(ASKED).collect::<String>().trim_end()),
+            n if n > ASKED => format!("\n(The question: ...{})", q.chars().skip(n - ASKED).collect::<String>().trim_start()),
             _ => format!("\n(The question: {q})"),
         }
     }
@@ -409,7 +409,9 @@ fn fact_lines(rows: &[Row]) -> Vec<Line> {
     }
     let mut out = Vec::new();
     for g in groups {
-        let disputed = differ.contains(&crate::library_facts::key(&entries[g[0]])) || g.iter().any(|&i| rows[i].disputed);
+        // One source with two values is a list, or two of its passages: it doesn't disagree with another source.
+        let one_source = !rows[g[0]].source.trim().is_empty() && g.iter().all(|&i| rows[i].source.trim() == rows[g[0]].source.trim());
+        let disputed = !one_source && (differ.contains(&crate::library_facts::key(&entries[g[0]])) || g.iter().any(|&i| rows[i].disputed));
         let mut seen = HashSet::new();
         let values: Vec<(String, &str)> = g
             .iter()
@@ -620,28 +622,15 @@ impl View<'_> {
         if all || part.ends_with(CUT) { part } else { format!("{part} {CUT}") }
     }
 
-    /// The lines of items found, and under them that they are excerpts, if any is: a line that looks whole is taken for
-    /// all the item says ("no elevation is given"). Items of several subjects are under the names of these, the subject of
-    /// the best find first.
-    fn lines(&self, some: &[(Item, Option<Hit>)], q: &HashSet<String>, shelves: &[Shelf]) -> String {
+    /// The lines of items found, the best first, and under them that they are excerpts, if any is: a line that looks whole
+    /// is taken for all the item says ("no elevation is given").
+    fn lines(&self, some: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
         let mut excerpt = false;
-        let mut groups: Vec<(usize, String)> = Vec::new();
+        let mut out = String::new();
         for (i, h) in some {
             let said = self.says(i, h.as_ref(), q);
             excerpt |= if i.facts { fact_lines(&self.rows(i)).len() > 1 || said.ends_with(CUT) } else { said.ends_with(CUT) };
-            let line = self.item_line(&Item { summary: said, ..i.clone() }, &self.tree.item_path(i));
-            let of = shelves.iter().position(|s| self.on_shelf(i, s)).unwrap_or(shelves.len());
-            match groups.iter_mut().find(|g| g.0 == of) {
-                Some(g) => g.1.push_str(&line),
-                None => groups.push((of, line)),
-            }
-        }
-        let mut out = String::new();
-        for (of, lines) in &groups {
-            if groups.len() > 1 {
-                out.push_str(&format!("\n{}:", shelves.get(*of).map_or(REST, heading)));
-            }
-            out.push_str(lines);
+            out.push_str(&self.item_line(&Item { summary: said, ..i.clone() }, &self.tree.item_path(i)));
         }
         if excerpt {
             out.push_str(EXCERPTS);
@@ -787,7 +776,7 @@ impl View<'_> {
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
             let near = self.near(named, &loose, &asked, &is_in);
             if !near.is_empty() {
-                return format!("{}{}", near_head(query, &place, &near, &q), self.lines(&near, &q, &[]));
+                return format!("{}{}", near_head(query, &place, &near, &q), self.lines(&near, &q));
             }
         }
         if out.is_empty() {
@@ -801,9 +790,8 @@ impl View<'_> {
         let mut found: Vec<Item> = out.iter().map(|(i, _)| i.clone()).collect();
         let mut had: HashSet<i64> = found.iter().map(|i| i.i).collect();
         found.extend(hits.iter().filter_map(|h| self.item_of(h)).filter(|i| is_in(i) && had.insert(i.i)));
-        let shelves = if inside.is_none() && shelf.is_none() { self.tree.shelves() } else { Vec::new() };
         let many = if offset == 0 { self.many_in(&found, here.len(), inside.as_ref().map(|b| b.b)) } else { String::new() };
-        format!("Found for \"{query}\"{place}, {}-{}:{}{many}{}", offset + 1, offset + here.len(), self.lines(&here, &q, &shelves), page_end(offset, FOUND, out.len()))
+        format!("Found for \"{query}\"{place}, {}-{}:{}{many}{}", offset + 1, offset + here.len(), self.lines(&here, &q), page_end(offset, FOUND, out.len()))
     }
 
     /// The items nearest to words that no one item has all of: the ones the words name, then what a loose search finds,
@@ -970,15 +958,34 @@ impl View<'_> {
         out
     }
 
-    /// The kinds of links to an item with too many to go through, "" for any other.
-    fn kinds_said(&self, i: &Item) -> String {
+    /// The kinds of links to an item with too many to go through, a line each, "" for any other.
+    fn kind_lines(&self, i: &Item) -> String {
         let kinds = self.kinds(i);
         if kinds.iter().map(|k| k.1).sum::<usize>() <= KINDS {
             return String::new();
         }
         let left = kinds.len().saturating_sub(KINDS_SHOWN);
         let lines: Vec<String> = kinds.iter().take(KINDS_SHOWN).map(|(p, n)| format!("\n- {p} ({n})")).collect();
-        format!("\nLinked to {}, by kind (related, with a kind as query, lists them):{}{}", i.name, lines.concat(), if left > 0 { format!("\n- +{left} more kinds") } else { String::new() })
+        lines.concat() + &if left > 0 { format!("\n- +{left} more kinds") } else { String::new() }
+    }
+
+    fn kinds_said(&self, i: &Item) -> String {
+        let lines = self.kind_lines(i);
+        if lines.is_empty() { lines } else { format!("\nLinked to {}, by kind (related, with a kind as query, lists them):{lines}", i.name) }
+    }
+
+    /// A kind that nothing is linked to the item by: the item's own fact of that name, else that there is none, with the
+    /// kinds there are. Answered with other links, a model takes those for what it asked. None where kinds aren't listed.
+    fn no_such_kind(&self, i: &Item, kind: &str) -> Option<String> {
+        if kind.is_empty() || key_of(kind) == key_of(&i.name) {
+            return None;
+        }
+        let lines = Some(self.kind_lines(i)).filter(|l| !l.is_empty())?;
+        let own: Vec<Row> = self.rows(i).into_iter().filter(|r| key_of(&r.property) == key_of(kind)).collect();
+        if !own.is_empty() {
+            return Some(self.tree.item_path(i) + &fact_lines(&own).iter().map(|l| format!("\n- {}", l.text)).collect::<String>());
+        }
+        Some(format!("No links of the kind \"{kind}\" to {}. Its kinds:{lines}", i.name))
     }
 
     /// The things whose fact of one kind is this item, `FOUND` a page. None when no kind is called that.
@@ -995,12 +1002,12 @@ impl View<'_> {
         let mut ends = read(self.db.as_ref()?).ok()?;
         ends.retain(|e| (self.tree.on)(&e.0));
         let here: Vec<String> = ends.iter().skip(offset).take(FOUND).filter_map(|(p, k)| self.tree.by_id(p, k)).map(|t| format!("\n- {}", self.tree.short(&t))).collect();
-        Some(format!("Things with {name}: {}, {}-{} of {}:{}{}", i.name, offset + 1, offset + here.len(), ends.len(), here.concat(), page_end(offset, FOUND, ends.len())))
+        Some(format!("Linked to {} by \"{name}\", {}-{} of {}:{}{}", i.name, offset + 1, offset + here.len(), ends.len(), here.concat(), page_end(offset, FOUND, ends.len())))
     }
 
     fn related(&self, i: &Item, b: &Branch, kind: &str, offset: usize, trail: &Trail) -> String {
         const NEXT: usize = 8;
-        if let Some(said) = self.of_kind(i, kind, offset) {
+        if let Some(said) = self.of_kind(i, kind, offset).or_else(|| self.no_such_kind(i, kind)) {
             return said;
         }
         let mut out = String::new();
@@ -1260,7 +1267,7 @@ fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
     let shares = |h: &Hit| short || word_set(&format!("{} {}", h.fact.title, h.fact.text)).intersection(&q).nth(1).is_some();
     let loose: Vec<Hit> = crate::library::search_loose(lib, cfg, query, CLOSE * 4).into_iter().filter(shares).collect();
     let near = v.near(named, &loose, &asked, &|_| true);
-    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", &near, &q), v.lines(&near, &q, &[])) }
+    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", &near, &q), v.lines(&near, &q)) }
 }
 
 #[cfg(test)]
@@ -1559,7 +1566,7 @@ mod tests {
     }
 
     #[test]
-    fn packs_are_mapped_and_finds_grouped_by_subject() {
+    fn packs_are_mapped_by_subject_and_a_subject_is_a_path() {
         let lib = lib_of("subjects");
         let at = |t: &str, p: &str, v: &str, path: &str| (entry(t, p, v, ""), path.to_string());
         let some = |of: &str, n: usize, path: &str| (0..n).map(|i| at(&format!("{of} {i:02}"), "tervane level", &format!("{i} mg"), path)).collect::<Vec<_>>();
@@ -1600,10 +1607,9 @@ mod tests {
         }
         assert!(call(&lib, json!({"action": "browse", "path": "proteins > Medicine"}), t).starts_with("proteins > Medicine (1 thing)"));
 
-        // Finds by subject, that of the best first, and where the rest are.
+        // Finds are in order, the best first, with no headings between them, and then where the rest are.
         let s = call(&lib, json!({"action": "search", "query": "tervane level"}), t);
-        let subjects: Vec<&str> = s.lines().filter(|l| ["Medicine:", "Biology:", "Food:"].contains(l)).collect();
-        assert!(subjects.len() > 1, "{s}");
+        assert!(s.lines().skip(1).take(10).all(|l| l.starts_with("- ")), "{s}");
         assert!(s.contains(" found, many are in: headings > Ailments (14); proteins > Biology > Enzymes (5). To search one of these, give it as path.)"), "{s}");
         assert!(s.lines().filter(|l| l.starts_with("- ")).all(|l| l.contains(" > ")), "every line has its whole path: {s}");
         let s = call(&lib, json!({"action": "search", "query": "tervane level", "path": "Food"}), t);
@@ -1654,13 +1660,29 @@ mod tests {
         let r = call(&lib, json!({"action": "related", "path": "Cytoplasm"}), t);
         assert!(r.ends_with(kinds) && !r.contains("No links"), "{r}");
         let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "part of"}), t);
-        assert_eq!(r, "Things with part of: Cytoplasm, 1-3 of 3:\n- Fluid 0\n- Fluid 1\n- Fluid 2");
+        assert_eq!(r, "Linked to Cytoplasm by \"part of\", 1-3 of 3:\n- Fluid 0\n- Fluid 1\n- Fluid 2");
         let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "works in", "offset": 310}), t);
-        assert!(r.starts_with("Things with works in: Cytoplasm, 311-320 of 320:\n- Enzyme 310") && !r.contains("More:"), "{r}");
-        // Words that are no kind change nothing, and a thing with few links has no list.
-        assert!(call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "colour"}), t).starts_with("Next to Cytoplasm"));
+        assert!(r.starts_with("Linked to Cytoplasm by \"works in\", 311-320 of 320:\n- Enzyme 310") && !r.contains("More:"), "{r}");
+        // A kind it doesn't have is said, never answered with other links. One of its own facts is given.
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "used as medicine for"}), t);
+        assert_eq!(r, "No links of the kind \"used as medicine for\" to Cytoplasm. Its kinds:\n- works in (320)\n- part of (3)");
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "Definition"}), &mut Trail::default());
+        assert_eq!(r, "cells > Cytoplasm\n- definition: the inside of a cell");
+        // Its own name is no kind, and a thing with few links has no list.
+        assert!(call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "cytoplasm"}), &mut Trail::default()).starts_with("Next to Cytoplasm"));
+        assert!(call(&lib, json!({"action": "related", "path": "Fluid 1", "query": "smell"}), &mut Trail::default()).starts_with("Next to Fluid 1"));
         assert!(!call(&lib, json!({"path": "Fluid 1"}), t).contains("by kind"));
         let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn the_end_of_a_long_question_is_said_and_one_source_does_not_disagree_with_itself() {
+        let said = Trail::new(&format!("{} In what year was it built?", "Some background. ".repeat(20))).opened();
+        assert!(said.starts_with("\n(The question: ...") && said.ends_with(" In what year was it built?)"), "{said}");
+        let row = |value: &str, source: &str| Row { property: "mass".into(), prop_key: "mass".into(), thing: "Osk".into(), thing_key: "osk".into(), value: value.into(), source: source.into(), piece: value.into(), disputed: true, quality: 1.0, ..Row::default() };
+        assert!(fact_lines(&[row("1", "A"), row("2", "B")])[0].disputed);
+        let one = &fact_lines(&[row("1", "A"), row("2", "A")])[0];
+        assert!(!one.disputed && one.text == "mass: 1; 2 (A)", "{}", one.text);
     }
 
     #[test]

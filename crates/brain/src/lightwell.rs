@@ -599,7 +599,7 @@ pub fn links_of(c: &Connection, on: &dyn Fn(&str) -> bool, thing: &str) -> Vec<L
 // ---------------------------------------------------------------- lookup
 
 /// One row as lookup uses it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Row {
     pub id: i64,
     pub pack: String,

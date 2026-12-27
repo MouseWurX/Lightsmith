@@ -38,7 +38,7 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
   not "nation" for "Nation (novel)"), and "names it" keeps to capitals, so RADIUS doesn't list Bohr radius.
 - Links that fit the user's question come first, five of them, then `(+N more: related)`. No count ends a walk and nothing
   opened is held back ([no-hobbles.md](../no-hobbles.md); Models and Bob asked for the same). What keeps a long walk on the
-  subject: every opened page, and every 5th lookup of a turn, ends `(The question: ...)`, and from the 40th on each ends `(You have looked at 40
+  subject: every opened page, and every 5th lookup of a turn, ends `(The question: ...)`, the last 200 characters of it, and from the 40th on each ends `(You have looked at 40
   places. Answer with what you have, or say what is missing.)`. The app's own lookup beside a message is still held to one
   link and to what matches (the owner, 8 Dec 2026).
 
@@ -56,12 +56,15 @@ facts lost all its links.
   list of branches twice and took the thing for missing.
 - **The map beside a message** is grouped the same way. When the packs don't fit in 1,200 characters it has one line a
   subject with the packs' names, then only `- Subjects, each a path to browse: ...`.
-- **`search`** puts its ten under subject headings, best subject first. When more were found than shown, a last line names up to 3 places that
-  hold at least 5 of them.
+- **`search`** keeps its order, the best first, with no headings: sorted under subjects, the best find moved down the list (Models). When
+  more were found than shown, a last line names up to 3 places that hold at least 5 of them.
 - **Links to a busy name.** Only a value that is the name and nothing more ("part of: Cytoplasm") is sure to mean it. Those
   are always kept; past 300 they are kind `busy`, which the app's own lookup doesn't follow. A name inside a longer text is still
   dropped past 300 uses. A thing with more than 50 such links shows their kinds with counts, and
-  `related` with a kind as `query` lists them.
+  `related` with a kind as `query` lists them. A kind the thing doesn't have is said, with the kinds it has; one of its own
+  facts of that name is given instead.
+- **One source doesn't disagree with itself.** "sources disagree" is said in open, browse and search only when the values come from
+  different sources.
 - **One worked example** in the tool's description (`agent/tools.rs` `EXAMPLE`). `"lookupExample": false` leaves it out, for testing only.
 
 `lightwell.db` links and `lightwell-tree.db` are built again once after the update, by themselves.
@@ -70,7 +73,7 @@ On 56 real packs (29 subjects; 4 cores, optimisation level 1): that rebuild took
 message 60 ms, opening a thing 32 to 62 ms, a search 16 to 275 ms. Cytoplasm, which had no links, lists its kinds.
 
 Where the ideas come from: showing kinds of links first, Search-on-Graph ([arXiv 2510.08825](https://arxiv.org/abs/2510.08825));
-grouping results by place in the tree, RIT-RAG ([2610.11370](https://arxiv.org/abs/2610.11370)); a small map to walk from,
+naming the places in the tree that hold many finds, RIT-RAG ([2610.11370](https://arxiv.org/abs/2610.11370)); a small map to walk from,
 Corpus2Skill ([2604.14572](https://arxiv.org/abs/2604.14572)). No code was taken.
 
 That any of this gives more right answers is unproven in our lab, as we have yet to test it.
