@@ -5,6 +5,9 @@
 //! other name is a row in `names` here, made from the facts whenever a pack changes. A thing's own name always wins:
 //! an other name is only tried where nothing in the packs that are on is called that, and only where it says which
 //! thing is meant (`things_called`).
+//!
+//! The numbers sources go by are kept the same way: a model that saw "UniProt P06865" asks for P06865, which only the
+//! facts' sources hold (`things_numbered`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,9 +18,11 @@ use crate::lightwell::{key_of, texts};
 /// The properties that list a thing's other names, as keys.
 const LISTS: &[&str] = &["other names", "other name", "also called", "also known as", "common names", "common name", "synonyms", "alias", "aliases"];
 /// Counts up when the rows would come out different from the same facts, so that they are made again.
-const MADE_BY: &str = "1";
+const MADE_BY: &str = "2";
 /// Most things one other name opens, one in each pack.
 const MOST: usize = 3;
+/// Most things one number opens: a protein, its gene and the illnesses it is behind.
+const NUMBERED: usize = 6;
 /// A name written this short all in capitals ("CAT", "REST") is only meant when written that way.
 const SHORT: usize = 5;
 
@@ -32,7 +37,10 @@ pub(crate) fn ready(c: &mut Connection) -> Result<(), String> {
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS names (key TEXT NOT NULL, name TEXT NOT NULL, thing_key TEXT NOT NULL, pack TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS names_key ON names(key);
-         CREATE INDEX IF NOT EXISTS names_pack ON names(pack);",
+         CREATE INDEX IF NOT EXISTS names_pack ON names(pack);
+         CREATE TABLE IF NOT EXISTS numbers (key TEXT NOT NULL, thing_key TEXT NOT NULL, pack TEXT NOT NULL);
+         CREATE INDEX IF NOT EXISTS numbers_key ON numbers(key);
+         CREATE INDEX IF NOT EXISTS numbers_pack ON numbers(pack);",
     )
     .map_err(err)?;
     let made: String = c.query_row("SELECT v FROM meta WHERE k = 'names'", [], |r| r.get(0)).unwrap_or_default();
@@ -48,10 +56,18 @@ pub(crate) fn ready(c: &mut Connection) -> Result<(), String> {
     tx.commit().map_err(err)
 }
 
-/// Makes one pack's other names again from its facts as they stand in the database.
+/// Forgets one pack's.
+pub(crate) fn drop(c: &Connection, pack: &str) -> Result<(), String> {
+    for table in ["names", "numbers"] {
+        c.execute(&format!("DELETE FROM {table} WHERE pack = ?1"), params![pack]).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Makes one pack's other names and numbers again from its facts as they stand in the database.
 pub(crate) fn put(tx: &Transaction, pack: &str) -> Result<(), String> {
     let err = |e: rusqlite::Error| e.to_string();
-    tx.execute("DELETE FROM names WHERE pack = ?1", params![pack]).map_err(err)?;
+    drop(tx, pack)?;
     let lists: Vec<(String, String)> = tx
         .prepare(&format!("SELECT thing_key, value FROM facts WHERE pack = ?1 AND prop_key IN ('{}')", LISTS.join("','")))
         .and_then(|mut q| q.query_map(params![pack], |r| Ok((r.get(0)?, r.get(1)?))).map(|r| r.flatten().collect()))
@@ -68,7 +84,52 @@ pub(crate) fn put(tx: &Transaction, pack: &str) -> Result<(), String> {
             }
         }
     }
+    let mut ins = tx.prepare("INSERT INTO numbers (key, thing_key, pack) VALUES (?1, ?2, ?3)").map_err(err)?;
+    let mut q = tx.prepare("SELECT source, thing_key FROM facts WHERE pack = ?1 ORDER BY rowid").map_err(err)?;
+    let mut rows = q.query(params![pack]).map_err(err)?;
+    // A thing's facts stand together, so only the last few pairs need remembering.
+    let mut last: std::collections::VecDeque<(String, String)> = Default::default();
+    while let Some(r) = rows.next().map_err(err)? {
+        let (source, thing): (String, String) = (r.get(0).map_err(err)?, r.get(1).map_err(err)?);
+        for n in numbers_in(&source) {
+            let pair = (key_of(n), thing.clone());
+            if !last.contains(&pair) {
+                ins.execute(params![pair.0, pair.1, pack]).map_err(err)?;
+                last.push_back(pair);
+                while last.len() > 16 {
+                    last.pop_front();
+                }
+            }
+        }
+    }
     Ok(())
+}
+
+/// The numbers in a source that name one entry of it: P06865, CHEBI:59560, D000596. They have a capital and at least
+/// two digits, and are not part of a longer one with a dash or a dot in it ("PC-3" is a cell, "v2.10" a version).
+fn numbers_in(source: &str) -> impl Iterator<Item = &str> {
+    source.split(|c: char| c.is_whitespace() || ",;()".contains(c)).filter(|w| {
+        let digits = w.chars().filter(char::is_ascii_digit).count();
+        w.len() >= 6 && digits >= 2 && w.chars().any(|c| c.is_ascii_uppercase()) && w.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == ':')
+    })
+}
+
+/// The things whose facts have one of `names` (keys) as their source's number, in the pack's order, each with the number.
+pub(crate) fn things_numbered(c: &Connection, on: &dyn Fn(&str) -> bool, names: impl IntoIterator<Item = String>) -> Result<Vec<(String, String)>, String> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let names = names.into_iter().filter(|n| n.chars().filter(char::is_ascii_digit).count() >= 2);
+    for part in texts(names).chunks(400) {
+        let marks = vec!["?"; part.len()].join(",");
+        let mut q = c.prepare(&format!("SELECT thing_key, key, pack FROM numbers WHERE key IN ({marks}) ORDER BY rowid LIMIT 200")).map_err(|e| e.to_string())?;
+        let rows = q.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get::<_, String>(2)?))).map_err(|e| e.to_string())?;
+        for (thing, key, _) in rows.flatten().filter(|(_, _, p)| on(p)) {
+            if !out.iter().any(|(t, _)| *t == thing) {
+                out.push((thing, key));
+            }
+        }
+    }
+    out.truncate(NUMBERED);
+    Ok(out)
 }
 
 /// Whether a pack sets its lists of names apart with commas ("Ethine, Ethyne") and not semicolons. It is asked of the
@@ -130,6 +191,14 @@ pub(crate) fn things_called(c: &Connection, on: &dyn Fn(&str) -> bool, question:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sources_number_is_told_from_its_other_words() {
+        let of = |s| numbers_in(s).collect::<Vec<_>>();
+        assert_eq!(of("UniProt P06865, OMIM 272800"), ["P06865"]);
+        assert_eq!((of("CHEBI:59560"), of("MeSH 2026, D000596")), (vec!["CHEBI:59560"], vec!["D000596"]));
+        assert!(of("Army TM 9-8000, PDF page p33; MIT 6.042J, SQLite 3.45.0").is_empty());
+    }
 
     #[test]
     fn a_list_is_split_the_way_its_pack_writes_lists() {

@@ -631,9 +631,62 @@ pub fn meant(lib: &Path, cfg: &Value, query: &str, n: usize, e: &dyn Embedder) -
     hits
 }
 
-/// `meant` with the app's own model, or nothing when that takes longer than `wait`: the first question after a start
-/// goes by words alone while the model loads.
+/// Below this the best fact found by its words is about something else, for the models in `near_enough`: right facts
+/// so found came to 0.73 and more, and half the notes on 80 messages about nothing in the packs to less than 0.70.
+const UNLIKE: f32 = 0.70;
+
+/// Whether one of these facts could be about `query`, by its meaning; yes when that can't be told.
+pub fn likely(query: &str, facts: &[Hit], e: &dyn Embedder) -> bool {
+    let model = e.model();
+    if near_enough(&model).is_none() {
+        return true;
+    }
+    let texts: Vec<String> = std::iter::once(as_query(&model, query)).chain(facts.iter().map(|h| piece_text(&model, &h.fact.title, &h.fact.text))).collect();
+    let Ok(v) = e.embed(&texts) else { return true };
+    let v: Vec<Vec<i8>> = v.iter().map(|v| quantize(stored(&model, v))).collect();
+    v[1..].iter().any(|f| dot(f, &v[0]) as f32 / (127.0 * 127.0) >= UNLIKE)
+}
+
+/// What a message's lookup asks of the meaning model.
+pub trait Near {
+    /// See `meant`.
+    fn meant(&self, query: &str) -> Vec<Hit>;
+    /// See `likely`.
+    fn likely(&self, query: &str, facts: &[Hit]) -> bool;
+}
+
+/// The app's own model, waited on until `until`: the first question after a start goes by words alone while it loads.
+pub struct Within<'a> {
+    pub lib: &'a Path,
+    pub cfg: &'a Value,
+    pub n: usize,
+    pub until: std::time::Instant,
+}
+
+impl Within<'_> {
+    fn left(&self) -> Duration {
+        self.until.saturating_duration_since(std::time::Instant::now())
+    }
+}
+
+impl Near for Within<'_> {
+    fn meant(&self, query: &str) -> Vec<Hit> {
+        meant_within(self.lib, self.cfg, query, self.n, self.left())
+    }
+    fn likely(&self, query: &str, facts: &[Hit]) -> bool {
+        let (query, facts) = (query.to_string(), facts.to_vec());
+        within(self.lib, self.cfg, self.left(), move |e| likely(&query, &facts, e)).unwrap_or(true)
+    }
+}
+
+/// `meant` with the app's own model, or nothing when that takes longer than `wait`.
 pub fn meant_within(lib: &Path, cfg: &Value, query: &str, n: usize, wait: Duration) -> Vec<Hit> {
+    let (at, with, query) = (lib.to_path_buf(), cfg.clone(), query.to_string());
+    within(lib, cfg, wait, move |e| meant(&at, &with, &query, n, e)).unwrap_or_default()
+}
+
+/// What `ask` gets from the app's own model, if Search by meaning is set up and it answers in time.
+fn within<T: Send + 'static>(lib: &Path, cfg: &Value, wait: Duration, ask: impl FnOnce(&Live) -> T + Send + 'static) -> Option<T> {
     use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
     // One at a time: while the model loads, questions don't pile up behind it.
     static BUSY: AtomicBool = AtomicBool::new(false);
@@ -644,18 +697,18 @@ pub fn meant_within(lib: &Path, cfg: &Value, query: &str, n: usize, wait: Durati
         }
     }
     if wait.is_zero() || !model_of(cfg).is_some_and(|m| near_enough(&m).is_some()) || !wanted(lib, cfg) || BUSY.swap(true, SeqCst) {
-        return Vec::new();
+        return None;
     }
     let (tx, rx) = std::sync::mpsc::channel();
-    let (lib, cfg, query) = (lib.to_path_buf(), cfg.clone(), query.to_string());
+    let cfg = cfg.clone();
     std::thread::spawn(move || {
         let free = Free;
-        let hits = live(&cfg).map(|e| meant(&lib, &cfg, &query, n, &e)).unwrap_or_default();
+        let got = live(&cfg).map(|e| ask(&e));
         // Free before the answer is out, or the message's next question would find it busy.
         drop(free);
-        let _ = tx.send(hits);
+        let _ = tx.send(got);
     });
-    rx.recv_timeout(wait).unwrap_or_default()
+    rx.recv_timeout(wait).ok().flatten()
 }
 
 /// The lookup every caller uses: keywords only, unless Search by meaning names a model and some pack that is on has
@@ -799,6 +852,10 @@ mod tests {
         // cos 30 is 0.87, cos 38 is 0.79 and cos 50 is 0.64.
         assert_eq!(ids("google/embeddinggemma-2-Q8_0.gguf"), ["m-facts30", "pages30", "m-facts38"]);
         assert!(ids("fake-words").is_empty(), "no cut-off is known for this model");
+        let at = |n| Hit { fact: Fact { title: "Osk".into(), text: format!("Osk at {n}"), ..Fact::default() }, ..hit("m", "x") };
+        let e = Round("embeddinggemma-2");
+        assert!(likely("at 0", &[at(60), at(44)], &e) && !likely("at 0", &[at(60), at(47)], &e));
+        assert!(likely("at 0", &[at(60)], &Round("fake-words")), "it can't tell");
         let _ = std::fs::remove_dir_all(&lib);
     }
 

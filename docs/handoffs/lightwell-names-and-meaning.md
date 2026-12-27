@@ -1,15 +1,15 @@
-# Handoff: other names and search by meaning in Lightwell
+# Handoff: other names, source numbers and search by meaning in Lightwell
 
-Built 27 Dec 2026 on top of PR 213. Two changes to what a lookup finds. No reply, note or tool wording changed, so
+Built 27 Dec 2026 on top of PR 213. Three changes to what a lookup finds. No reply, note or tool wording changed, so
 lessons made from them stay right.
 
 ## Code map locations
 
 - `crates/brain/src/lightwell_names.rs`: the `names` table in `lightwell.db`, how a pack's list of names is split
-  (`split`, `by_commas`), and which things a name opens (`things_called`).
+  (`split`, `by_commas`), and which things a name opens (`things_called`); the `numbers` table for the sources' numbers (`things_numbered`).
 - `crates/brain/src/lightwell.rs`: `facts_that_fit` (other names, `near` for facts found by meaning), `rows_meant`,
   `about_message_with`.
-- `crates/brain/src/library_embed.rs`: `near_enough` (the cut-offs), `meant`, `meant_within`.
+- `crates/brain/src/library_embed.rs`: `near_enough` (the cut-offs), `meant`, `meant_within`, `likely`.
 - `crates/brain/src/library.rs`: `Asked::names_by_other`.
 - `crates/brain/src/lightwell_tree.rs`: `Tree::known_as`, used by `find` when nothing has the name itself.
 
@@ -26,6 +26,14 @@ name, so the question got that one line and not the definition. Each listed name
 - The line that lists the name comes with the answer, so the model can see why.
 - A database made before this fills the table the first time it is opened. No pack needs building again.
 
+## Source numbers
+
+A model that saw "UniProt P06865" in a source asked for P06865 and got nothing, since only the `source` column holds it.
+The `numbers` table, beside `names`, keeps each number of six characters or more with a capital and two digits
+(P06865, CHEBI:59560, D000596). `things_numbered` gives all it is the source of, in the pack's order, so the protein comes
+before its gene and the illness. In `lookup` with a bare number the protein's facts can fill the eight lines; `open` lists
+all three. Bare digits (OMIM 272800) don't count.
+
 ## Search by meaning
 
 Settings, Tools, Search by meaning was already there, but the note beside a message didn't use it, and `lookup` dropped
@@ -35,6 +43,9 @@ facts it found that shared no words with the question. Now both take facts and p
   until it is measured, and lookup goes on as before for it.
 - **Order**: facts on the thing named, then at most three near by meaning, then those that share words. Passages: on the
   thing named, then near by meaning, then others. Three facts no longer push out a passage that is near by meaning.
+- **Shared words, no shared meaning** (`likely`): a message's facts are all left out when the best of them is less than
+  0.70 like it. "How do I return a parcel" got the largest parcel by volume. A question with a digit in it isn't checked,
+  since codes and sums mean little to the model. This is only for the note, not for `lookup`.
 - **Waiting**: a message waits 1.5 s at most for it, all its questions together. While the model loads after a start,
   messages go by words alone.
 - It stays off until a model is named in Settings, because the model is a download.
@@ -51,11 +62,12 @@ had a meaning index (EmbeddingGemma 2 Q8_0).
 | 40 reworded questions the cut-off was set on: the right fact is in the note | 7 | 16 |
 | 40 new reworded questions: the right fact is in the note | 6 | 30 |
 | The same 40: it is in the first two | 4 | 21 |
-| 40 unrelated messages the cut-off was set on: got a note | 8 | 8 |
-| 40 new unrelated messages: got a note | 12 | 13 |
+| 80 unrelated messages the limits were set on: got a note | 20 | 10 |
+| 40 new unrelated messages: got a note | 5 | 5 |
+| 40 new questions about something in the packs: got a note | 38 | 39 |
 
 The reworded questions were written by the same Claude that built this, from facts picked at random, so real ones may do
-worse. Looking a message up took about 0.2 s before and 0.4 s now on four processor cores with the model loaded. The
+worse. Looking a message up took about 0.2 s before and 0.7 s now on four processor cores with the model loaded. The
 model's server held about 0.6 GB with these packs. A Wikipedia index is far larger and adds its own.
 
 ## Left
@@ -66,6 +78,8 @@ model's server held about 0.6 GB with these packs. A Wikipedia index is far larg
 - A pack's meaning index must be built (Settings, Knowledge library) before any of this is seen. Building all the
   smaller packs' 40,375 facts takes about an hour on four processor cores.
 - The tuning questions and scripts are in the project files, not here. The judging questions stay with Models.
+- On the 40 new unrelated messages the check for shared meaning gained nothing. Some of what stays is arguably on topic
+  (a stripped screw gets the repair of a stripped thread), and one note is plainly wrong ("Explain this error in my build log").
 
 ## What failed
 

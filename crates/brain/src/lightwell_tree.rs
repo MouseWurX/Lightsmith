@@ -559,9 +559,13 @@ impl Tree<'_> {
         exact(self.items_where("WHERE item.key = ?1 LIMIT 50", [key(name)]), name)
     }
 
-    /// The items that `name` is another name of (lightwell_names.rs). Only for when nothing has the name itself.
+    /// The items that `name` is another name of, or their source's number (lightwell_names.rs). Only for when nothing has the name itself.
     pub fn known_as(&self, name: &str) -> Vec<Item> {
         let things = crate::lightwell_names::things_called(self.c, self.on, name, [key(name)]).unwrap_or_default();
+        if things.is_empty() {
+            let numbered = crate::lightwell_names::things_numbered(self.c, self.on, [key(name)]).unwrap_or_default();
+            return numbered.iter().flat_map(|(k, _)| self.items_where("WHERE item.pack IN (SELECT id FROM pack) AND item.id = ?1 LIMIT 50", [k])).filter(|i| i.facts).collect();
+        }
         let mut out: Vec<Item> = things.keys().flat_map(|k| self.items_where("WHERE item.pack IN (SELECT id FROM pack) AND item.id = ?1 LIMIT 50", [k])).filter(|i| i.facts).collect();
         out.sort_by_key(|i| i.i);
         out

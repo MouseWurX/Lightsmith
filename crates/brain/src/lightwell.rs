@@ -201,7 +201,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     }
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
-        c.execute("DELETE FROM names WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
+        crate::lightwell_names::drop(&c, gone)?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
     // Links reach across packs, so any change to any pack (or its links.jsonl) rebuilds them all.
@@ -830,7 +830,10 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     // A name that is no thing's own may be another name of one: "mucoviscidosis" asks about Cystic Fibrosis. From here
     // on that thing is the one named, by the words the question used.
     let others: Vec<String> = names.into_iter().filter(|n| !name_words.contains_key(n)).collect();
-    let mut called = crate::lightwell_names::things_called(c, on, question, others)?;
+    let mut called = crate::lightwell_names::things_called(c, on, question, others.clone())?;
+    // Or a source's number: "P06865" asks about the protein, its gene and the illness, in the pack's order.
+    let numbered = crate::lightwell_names::things_numbered(c, on, others)?;
+    called.extend(numbered.iter().cloned());
     called.retain(|thing, _| !name_words.contains_key(thing));
     named.extend(rows_where(c, "thing_key", &texts(called.keys().cloned()))?.into_iter().filter(|r| on(&r.pack)));
     name_words.extend(called.iter().map(|(thing, name)| (thing.clone(), word_set(name))));
@@ -859,7 +862,8 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
             let m = 4.0 * overlap(&r.property, for_property) as f32 + overlap(&r.value, for_value) as f32 + if says_what { 4.0 } else { 0.0 };
             // The line that gives the name the question used, or the model can't tell that the others answer it.
             let m = if called.get(&r.thing_key).is_some_and(|n| crate::lightwell_names::lists(&r.prop_key) && format!(" {} ", r.value_key).contains(&format!(" {n} "))) { m.max(0.5) } else { m };
-            let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
+            let words = numbered.iter().position(|(t, _)| *t == r.thing_key).map_or(r.thing_key.split(' ').count(), |i| MAX_NAME_WORDS - i.min(MAX_NAME_WORDS));
+            let s = 10.0 + words as f32 + m;
             if m > 0.0 {
                 exact.push((r, s));
             } else {
@@ -1190,12 +1194,11 @@ pub fn small_talk(text: &str) -> bool {
 /// to say "look it up"). By words, and by meaning where that is set up and what it finds is near enough
 /// (`library_embed::meant`): something is always nearest, about the question or not.
 pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
-    let until = std::time::Instant::now() + MEANT_WAIT;
-    about_message_with(lib, cfg, text, &|q| crate::library_embed::meant_within(lib, cfg, q, NEAREST, until.saturating_duration_since(std::time::Instant::now())))
+    about_message_with(lib, cfg, text, &crate::library_embed::Within { lib, cfg, n: NEAREST, until: std::time::Instant::now() + MEANT_WAIT })
 }
 
-/// `about_message` with its search by meaning given.
-pub fn about_message_with(lib: &Path, cfg: &Value, text: &str, by_meaning: &dyn Fn(&str) -> Vec<Hit>) -> Vec<Hit> {
+/// `about_message` with what goes by meaning given.
+pub fn about_message_with(lib: &Path, cfg: &Value, text: &str, near: &dyn crate::library_embed::Near) -> Vec<Hit> {
     if !lib.is_dir() {
         return Vec::new();
     }
@@ -1206,8 +1209,13 @@ pub fn about_message_with(lib: &Path, cfg: &Value, text: &str, by_meaning: &dyn 
     for q in questions_in(text) {
         let db = sync(lib);
         let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_MOST + 4 * MAX_FACTS);
-        let meant = by_meaning(&q);
-        let (own, mut found): (Vec<Hit>, Vec<Hit>) = serve(lib, cfg, &q, db, words, &meant, GIVEN_MOST).into_iter().partition(is_fact);
+        let meant = near.meant(&q);
+        let (mut own, mut found): (Vec<Hit>, Vec<Hit>) = serve(lib, cfg, &q, db, words, &meant, GIVEN_MOST).into_iter().partition(is_fact);
+        // Facts that share the message's words and none of its meaning: "return a parcel" and the largest parcel by post.
+        // A question with a number in it goes by its words, since codes and sums mean little to the model.
+        if !own.is_empty() && !q.contains(|c: char| c.is_ascii_digit()) && !near.likely(&q, &own) {
+            own.clear();
+        }
         facts.extend(own.into_iter().filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
         // The best two, and any more on a thing the question names.
         let asked = crate::library::asked(lib, cfg, &q);
@@ -1434,6 +1442,16 @@ mod tests {
     }
 
     #[test]
+    fn a_sources_number_opens_all_it_is_the_source_of_in_the_packs_order() {
+        let v = vec![e("Osk subunit", "length", "529", "aa", "UniProt P06865"), e("A very long illness name", "gene", "OSK", "", "UniProt P06865, OMIM 272800"), e("Tervane", "formula", "C9", "", "CHEBI:59560")];
+        let c = db(&[("m-facts", v)]);
+        let ask = |q: &str| lookup(&c, &all, q, 0, MAX_FACTS).unwrap().iter().map(|(r, _)| r.thing.clone()).collect::<Vec<_>>();
+        assert_eq!(ask("P06865"), ["Osk subunit", "A very long illness name"]);
+        assert_eq!(ask("which gene is P06865 for")[0], "A very long illness name");
+        assert_eq!((ask("CHEBI:59560"), ask("59560")), (vec!["Tervane".to_string()], vec![]));
+    }
+
+    #[test]
     fn a_fact_near_by_meaning_comes_after_the_named_thing_and_before_shared_words() {
         let v = vec![e("Turbocharger", "working", "exhaust drives a second impeller", "", "s"), e("Air pump", "note", "an engine can push more air", "", "s"), e("Osk engine", "power", "9", "kW", "s")];
         let c = db(&[("m-facts", v.clone())]);
@@ -1459,7 +1477,19 @@ mod tests {
         build("pages", vec![serde_json::json!({ "id": "p", "title": "River freight", "text": "Goods went by water." })]);
         let page = crate::library::search(&lib, &serde_json::json!({}), "river freight goods water", 1);
         assert_eq!(page.len(), 1);
-        let ask = |near: &[Hit]| about_message_with(&lib, &serde_json::json!({}), "What did the Osk barge carry?", &|_| near.to_vec()).into_iter().map(|h| h.fact.title).collect::<Vec<_>>();
+        struct Given(Vec<Hit>, bool);
+        impl crate::library_embed::Near for Given {
+            fn meant(&self, _: &str) -> Vec<Hit> {
+                self.0.clone()
+            }
+            fn likely(&self, _: &str, _: &[Hit]) -> bool {
+                self.1
+            }
+        }
+        let about = |q: &str, near: &[Hit], likely| about_message_with(&lib, &serde_json::json!({}), q, &Given(near.to_vec(), likely)).into_iter().map(|h| h.fact.title).collect::<Vec<_>>();
+        let ask = |near: &[Hit]| about("What did the Osk barge carry?", near, true);
+        assert!(about("What did the Osk barge carry?", &[], false).is_empty(), "the words are there and the meaning isn't");
+        assert!(!about("What did the Osk barge carry in 2026?", &[], false).is_empty(), "a number goes by its words");
         assert!(!ask(&[]).is_empty() && !ask(&[]).contains(&"River freight".to_string()));
         assert_eq!(ask(&page).last().map(String::as_str), Some("River freight"));
         let _ = std::fs::remove_dir_all(&lib);
