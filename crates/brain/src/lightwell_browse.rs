@@ -597,7 +597,7 @@ impl View<'_> {
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
             let near = self.near(named, &loose, &asked, &is_in);
             if !near.is_empty() {
-                return format!("Nothing has all of \"{query}\"{place}. Nearest:{}", self.lines(&near, &q));
+                return format!("{}{}", near_head(query, &place, &near, &q), self.lines(&near, &q));
             }
         }
         if out.is_empty() {
@@ -989,7 +989,14 @@ pub fn nothing(lib: &Path, cfg: &Value, query: &str, web: bool) -> String {
     if near.is_empty() {
         return format!("{} \"{query}\". Try once with fewer words, then {last}", crate::knowledge::NOTHING);
     }
-    format!("Nothing has all of \"{query}\". Nearest:{near}\n(If one fits, open it. If not, try once with fewer words, then {last})")
+    format!("{near}\n(If one fits, open it. If not, try once with fewer words, then {last})")
+}
+
+/// The line above the nearest items. One of them may have every word and still not be about them ("thermostat" in a long
+/// text on engines), and then "Nothing has all of" would be untrue.
+fn near_head(query: &str, place: &str, near: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
+    let has_all = |(i, h): &(Item, Option<Hit>)| q.is_subset(&word_set(&format!("{} {}", i.name, h.as_ref().map_or(String::new(), |h| format!("{} {}", h.fact.title, h.fact.text)))));
+    if near.iter().any(has_all) { format!("Nearest to \"{query}\"{place}:") } else { format!("Nothing has all of \"{query}\"{place}. Nearest:") }
 }
 
 fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
@@ -1004,12 +1011,13 @@ fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
     let shares = |h: &Hit| short || word_set(&format!("{} {}", h.fact.title, h.fact.text)).intersection(&q).nth(1).is_some();
     let loose: Vec<Hit> = crate::library::search_loose(lib, cfg, query, CLOSE * 4).into_iter().filter(shares).collect();
     let near = v.near(named, &loose, &asked, &|_| true);
-    if near.is_empty() { String::new() } else { v.lines(&near, &q) }
+    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", &near, &q), v.lines(&near, &q)) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::knowledge::Fact;
     use crate::library_facts::Entry;
     use serde_json::json;
 
@@ -1052,6 +1060,10 @@ mod tests {
         assert!(s.contains("\n(These are excerpts. Open an item to see all of it.)"), "{s}");
         let s = call(&lib, json!({"action": "search", "query": "Lorgul"}), &mut t);
         assert!(s.contains("Lorgul: Lorgul is a county.") && !s.contains("excerpts") && !s.contains("..."), "all of it is there: {s}");
+        let hit = |text: &str| (Item { name: "Cooling".into(), ..Item::default() }, Some(Hit { fact: Fact { title: "Cooling".into(), text: text.into(), ..Fact::default() }, pack: String::new(), pack_name: String::new(), kind: String::new(), score: 0.0 }));
+        let words = |t: &str| word_set(t);
+        assert_eq!(near_head("thermostats", "", &[hit("The thermostat opens.")], &words("thermostats")), "Nearest to \"thermostats\":");
+        assert_eq!(near_head("thermostat year", " in Cars", &[hit("The thermostat opens.")], &words("thermostat year")), "Nothing has all of \"thermostat year\" in Cars. Nearest:");
         let _ = std::fs::remove_dir_all(&lib);
     }
 

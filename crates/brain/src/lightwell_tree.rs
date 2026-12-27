@@ -461,7 +461,7 @@ pub struct Branch {
     pub items: i64,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Item {
     pub i: i64,
     pub pack: String,
