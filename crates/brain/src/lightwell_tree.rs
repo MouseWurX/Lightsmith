@@ -442,6 +442,8 @@ pub fn ready(lib: &Path, wait: Duration) -> Option<Connection> {
             std::thread::sleep(Duration::from_millis(10));
         }
     }
+    // The table of other names is in the facts' database.
+    c.execute("ATTACH DATABASE ?1 AS lightwell", params![lib.join(crate::lightwell::FILE).to_string_lossy()]).ok()?;
     let any = c.query_row("SELECT 1 FROM pack LIMIT 1", [], |_| Ok(())).optional().ok()?.is_some();
     any.then_some(c)
 }
@@ -557,6 +559,14 @@ impl Tree<'_> {
         exact(self.items_where("WHERE item.key = ?1 LIMIT 50", [key(name)]), name)
     }
 
+    /// The items that `name` is another name of (lightwell_names.rs). Only for when nothing has the name itself.
+    pub fn known_as(&self, name: &str) -> Vec<Item> {
+        let things = crate::lightwell_names::things_called(self.c, self.on, name, [key(name)]).unwrap_or_default();
+        let mut out: Vec<Item> = things.keys().flat_map(|k| self.items_where("WHERE item.pack IN (SELECT id FROM pack) AND item.id = ?1 LIMIT 50", [k])).filter(|i| i.facts).collect();
+        out.sort_by_key(|i| i.i);
+        out
+    }
+
     /// The links.jsonl of packs of articles, for one item: the other end, why, and whether the link comes in.
     pub fn links(&self, i: &Item) -> Vec<(Item, String, bool)> {
         let mut out = Vec::new();
@@ -658,6 +668,13 @@ impl Tree<'_> {
         let mut b = exact(self.branches_where("key = ?1 AND n > 0 LIMIT 50", [key(last)]), last);
         if items.is_empty() && b.len() == 1 {
             return At::Branch(b.remove(0));
+        }
+        // "Mucoviscidosis" is Cystic Fibrosis, where nothing is called that itself.
+        if items.is_empty() {
+            items = self.known_as(last);
+            if items.len() == 1 {
+                return self.at_home(items.remove(0));
+            }
         }
         if items.is_empty() { At::Nothing(near) } else { At::Several(items) }
     }
