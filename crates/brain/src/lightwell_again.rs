@@ -107,6 +107,10 @@ pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: b
         return None;
     }
     let hits = if library { nearest(lib, cfg, &asks, given) } else { Vec::new() };
+    // "What did I have for breakfast?": with nothing near it in the library, only the user knows, and asking again just takes time.
+    if own && hits.is_empty() {
+        return None;
+    }
     let near = if hits.is_empty() { String::new() } else { format!(" These entries in the user's knowledge library come nearest to the question. They may be about something else:\n{}\n", shown(&hits)) };
     let next = match (library, web) {
         (true, true) => "call lookup with other words for it, or web_search",
@@ -167,8 +171,9 @@ mod tests {
         assert!(after(ask, &[done("lookup"), done("web_search")], true).is_none());
         assert!(after(ask, &[done("lookup")], false).is_none(), "web search off");
         // What only the user knows is not for the web, and a message that asks nothing is left alone.
-        let (note, web) = after("What is the name of my sister's cat?", &[], true).unwrap();
-        assert!(!web && !note.contains("web_search"), "{note}");
+        let (note, web) = after("When did my local public house open?", &[], true).unwrap();
+        assert!(!web && note.contains("1684") && !note.contains("web_search"), "{note}");
+        assert!(after("What did I have for breakfast today?", &[], true).is_none(), "nothing near it");
         assert!(after("Thanks, that worked!", &[], true).is_none());
         assert!(after("Write a poem about rain.", &[], true).is_none());
         let _ = std::fs::remove_dir_all(&l);

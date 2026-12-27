@@ -21,7 +21,8 @@ The rule behind both: don't ask the model to remember the library, look for it.
 2. **"I don't know" is checked before it is given** (`after_unknown`). When an answer to a question says it doesn't know, the
    app sends it back once with the 3 nearest entries, and says to call `lookup` or `web_search`, whichever wasn't used
    this turn. The next answer takes the first one's place. Nothing is sent back when both were used, or when the message asks
-   nothing. A question with "my", "I" or "our" in it is not sent to the web.
+   nothing. A question with "my", "I" or "our" in it is not sent to the web. With
+   nothing near it in the library either, it is not sent back at all ("What did I have for breakfast?").
    It comes before "You now have every tool ...", which loaded every tool and read the whole prompt again.
 
 Each entry is given once a turn. No new setting: both follow Look up knowledge, and the second still points to the web when
