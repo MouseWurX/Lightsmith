@@ -150,7 +150,7 @@ fn own(b: &Brain, cfg: &Value) -> Result<(u16, String), String> {
 pub fn agents(b: &Brain, cfg: &Value) -> Vec<Value> {
     let mut out = vec![];
     let o = own(b, cfg);
-    let name = o.as_ref().map_or("The loaded model".to_string(), |(_, m)| format!("{} (loaded now)", crate::agent::live::brain_label(m)));
+    let name = o.as_ref().map_or("The loaded model".to_string(), |(_, m)| format!("{} (loaded now)", crate::agent::live::brain_label(cfg, m)));
     out.push(json!({ "id": "own", "name": name, "kind": "own", "pay": "free", "ready": o.is_ok(), "why": o.err().unwrap_or_default(), "teachOk": true, "teachWhy": "" }));
     let minimax = crate::brains::key_found(cfg, &b.machine, MINIMAX_KEY);
     out.push(json!({ "id": "minimax", "name": "MiniMax M4", "kind": "service", "pay": "by the answer", "ready": minimax, "why": if minimax { "" } else { "Save a MiniMax key first, in Settings, Keys." }, "teachOk": true, "teachWhy": "", "model": MINIMAX_MODEL }));
@@ -1096,7 +1096,7 @@ fn start(b: &Brain, bd: &Value) -> Result<Value, String> {
     let sets: PathBuf = lab_dir(&cfg).join("protocol").join("pairs");
     let day = crate::lab_play::day(js::now_ms());
     let name = match (l.plan.child.as_str(), own(b, &cfg)) {
-        ("own", Ok((_, m))) => crate::agent::live::brain_label(&m),
+        ("own", Ok((_, m))) => crate::agent::live::brain_label(&cfg, &m),
         ("address", _) => "the model at your address".into(),
         (who, _) => rentals(&cfg).iter().find(|r| who.strip_prefix("rental:").is_some_and(|i| r["id"] == i)).map(|r| js::string(r.get("name"))).unwrap_or_default(),
     };
