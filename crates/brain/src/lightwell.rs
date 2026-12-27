@@ -40,6 +40,8 @@ const MAX_NAME_WORDS: usize = 6;
 pub const LINKS_FILE: &str = "links.jsonl";
 /// Lines kept for the named things' other facts.
 const NAMED_LINES: usize = 3;
+/// The same when the question is a thing's name and nothing more.
+const NAMED_ALONE: usize = 5;
 /// A name more facts than this use is a hub: links are not made to it.
 const HUB: usize = 300;
 /// Levels of the topic tree.
@@ -839,7 +841,9 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
                 exact.push((r, s));
             } else {
                 // Of a thing's facts that match nothing, what it is and does say the most.
-                rest.push((r, if what { s + 0.5 } else { s }));
+                // What it is a kind of comes next: it is the way on to more.
+                let kind = r.prop_key.starts_with("kind of");
+                rest.push((r, if what { s + 0.5 } else if kind { s + 0.25 } else { s }));
             }
         }
     }
@@ -848,6 +852,15 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &whole, &doing_words(question))?.into_iter().enumerate() {
         if on(&r.pack) && !inside(&word_set(&r.thing)) && seen.insert(r.id) {
             r.via = "found".into();
+            // A thing the question names in full, though not as one run of words ("Arabidopsis zinc finger protein WIP4
+            // length amino acids"), is what it asks about, not the shorter name in it (Amino Acids).
+            let own = word_set(&r.thing);
+            if own.len() >= 3 && own.is_subset(&q) && !name_words.values().any(|w| w.len() >= own.len()) {
+                let beyond: HashSet<String> = q.difference(&own).cloned().collect();
+                let m = 4.0 * overlap(&r.property, &beyond) as f32 + overlap(&r.value, &beyond) as f32;
+                exact.push((r, 10.0 + own.len() as f32 + m));
+                continue;
+            }
             searched.push((r, 9.0 - i as f32 * 0.01));
         }
     }
@@ -857,7 +870,9 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     let mut own: Vec<(Row, f32)> = Vec::new();
     rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
     rest.retain(|(r, s)| {
-        let first = own.len() < NAMED_LINES && name_words[&r.thing_key].len() >= 2 && !said.contains(&r.thing_key);
+        // A question that is the name and nothing more ("sapropterin") wants the thing itself, not what is named after it.
+        let all_it_asks = beyond[&r.thing_key].0.is_empty();
+        let first = own.len() < if all_it_asks { NAMED_ALONE } else { NAMED_LINES } && (all_it_asks || (name_words[&r.thing_key].len() >= 2 && !said.contains(&r.thing_key)));
         if first {
             own.push((r.clone(), *s));
         }
@@ -1325,7 +1340,7 @@ mod tests {
         let found: Vec<Hit> = (0..12).map(|i| hit("m-facts", &format!("Study {i}"), &format!("Study {i}: about = infarct size and outcome"))).collect();
         let c = db(&[("m-facts", v)]);
         let r = facts_for(&c, &all, "what is an infarct", &found, HOPS, MAX_FACTS).unwrap();
-        assert_eq!((r.len(), r[7].0.property.as_str()), (MAX_FACTS, "medical definition"));
+        assert_eq!((r.len(), r[0].0.property.as_str()), (MAX_FACTS, "medical definition"));
         let r = facts_for(&c, &all, "best ship by size", &found, HOPS, MAX_FACTS).unwrap();
         assert!(r.is_empty(), "one word of three: {:?}", lines(&r));
         // More shared words first, and two facts of one thing before a third.
@@ -1336,6 +1351,19 @@ mod tests {
         let c = db(&[("m-facts", vec![e("Study 0", "about", "infarct size and outcome", "", "s")])]);
         let found = [hit("m-facts", "Study 0", "Study 0: about = infarct size and outcome")];
         assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_thing_named_in_full_in_another_order_comes_before_a_shorter_name() {
+        let mut v = vec![e("Zinc finger protein WIP4 (Arabidopsis)", "gene", "WIP4", "", "s"), e("Zinc finger protein WIP4 (Arabidopsis)", "length", "412 amino acids", "", "s")];
+        v.extend((0..9).map(|i| e("Amino Acids", &format!("note {i}"), "found in protein", "", "s")));
+        let found: Vec<Hit> = v.iter().map(|x| hit("p-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("p-facts", v)]);
+        let r = facts_for(&c, &all, "Arabidopsis zinc finger protein WIP4 length amino acids", &found, HOPS, MAX_FACTS).unwrap();
+        assert_eq!((r[0].0.property.as_str(), r[1].0.property.as_str()), ("length", "gene"), "{:?}", lines(&r));
+        // Another protein's name isn't all in the question, so it gains nothing.
+        let r = facts_for(&c, &all, "Arabidopsis zinc finger protein WIP5 length amino acids", &found, HOPS, MAX_FACTS).unwrap();
+        assert_eq!(r[0].0.thing, "Amino Acids", "{:?}", lines(&r));
     }
 
     #[test]

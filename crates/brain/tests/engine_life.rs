@@ -159,12 +159,15 @@ fn main() {
 /// A free port below the range a computer hands out for outgoing connections (49152 and up on Windows and Mac,
 /// 32768 and up on Linux). A port taken from that range can be handed again to one of the many /health checks as its
 /// own end, and Windows then refuses the fake engine that port until the check's connection has fully closed.
+/// Each test gets 32 ports of its own: a trial run starts 4 above its engine's port, and a busy port means a spare up to
+/// 25 above. One apart, a trial run answered for the engine of the test that waits for one that never answers.
 fn free_port() -> u16 {
     use std::sync::atomic::{AtomicU16, Ordering};
     static NEXT: AtomicU16 = AtomicU16::new(0);
-    let start = 20000 + (std::process::id() % 400) as u16 * 25;
+    const EACH: u16 = 32;
+    let start = 20000 + (std::process::id() % 240) as u16 * EACH;
     loop {
-        let p = start + NEXT.fetch_add(1, Ordering::Relaxed) % 10000;
+        let p = start + NEXT.fetch_add(EACH, Ordering::Relaxed) % 4096;
         if std::net::TcpListener::bind(("127.0.0.1", p)).is_ok() {
             return p;
         }
