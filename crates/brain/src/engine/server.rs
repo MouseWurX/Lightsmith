@@ -775,7 +775,7 @@ impl Engine {
                 match self.start_once(cfg, model, &o3) {
                     Ok(secs) => {
                         if was.is_none() {
-                            self.note(step_fit::step_fit_line(model, plan.ub, plan.ctx, asked));
+                            self.note(step_fit::step_fit_line(&args::shown_name(cfg, model), plan.ub, plan.ctx, asked));
                         }
                         Ok(self.step_fit_after(cfg, model, &o3, asked, be, secs))
                     }
@@ -908,7 +908,7 @@ impl Engine {
         };
         self.log(cfg, &format!("{model}: {}, so {how} (GUPPI fits his working memory to the card)", plan.why));
         if was.is_none() {
-            self.note(step_fit::step_fit_line(model, plan.ub, plan.ctx, asked));
+            self.note(step_fit::step_fit_line(&args::shown_name(cfg, model), plan.ub, plan.ctx, asked));
         }
         secs
     }

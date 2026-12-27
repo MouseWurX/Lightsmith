@@ -118,7 +118,7 @@ pub fn hello_for(b: &Brain) -> Value {
     if !why.is_empty() && why != "off" {
         o.insert("busy".into(), json!(why));
     }
-    o.insert("brain".into(), json!(quick.as_ref().map(|(m, _)| crate::agent::live::brain_label(m)).unwrap_or_default()));
+    o.insert("brain".into(), json!(quick.as_ref().map(|(m, _)| crate::agent::live::brain_label(&cfg, m)).unwrap_or_default()));
     o.insert("ctx".into(), json!(quick.as_ref().map_or(0, |q| q.1)));
     o.insert("speed".into(), json!(0));
     o.insert("device".into(), json!("computer"));
@@ -307,7 +307,7 @@ pub fn lend_chat(b: &Brain, c: &Call, think: Arc<dyn Think>) -> Reply {
                     let _ = tx.send(json!({ "type": "error", "error": js::slice(&e, 200) }));
                     return;
                 }
-                let _ = tx.send(json!({ "type": "brain", "label": crate::agent::live::brain_label(&model) }));
+                let _ = tx.send(json!({ "type": "brain", "label": crate::agent::live::brain_label(&cfg, &model) }));
                 let mut on = |t: &str| {
                     first.store(true, Ordering::SeqCst);
                     let _ = tx.send(json!({ "type": "token", "text": t }));

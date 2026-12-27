@@ -294,11 +294,8 @@ struct Who {
 fn who(b: &Brain, cfg: &Value, c: &Call) -> Who {
     let asked = c.query.iter().find(|q| q.0 == "model").map(|q| q.1.clone()).filter(|m| !m.is_empty());
     let model = js::slice(&asked.unwrap_or_else(|| cfg["models"]["bob"].as_str().unwrap_or("").to_string()), 300);
-    let own = cfg["ownModels"].as_array().into_iter().flatten().find(|m| m["id"] == json!(model)).and_then(|m| m["name"].as_str()).map(str::to_string);
-    let label = own.unwrap_or_else(|| {
-        let l = crate::agent::live::brain_label(&model);
-        l.strip_prefix("Brain (").and_then(|l| l.strip_suffix(')')).unwrap_or(&l).to_string()
-    });
+    let label = crate::agent::live::brain_label(cfg, &model);
+    let label = label.strip_prefix("Brain (").and_then(|l| l.strip_suffix(')')).unwrap_or(&label).to_string();
     let gguf = crate::engine::args::resolve(cfg, &model).map(|f| f.gguf).unwrap_or_default();
     let why = if b.machine.platform == "android" {
         "The phone app's engine can't hold refusals back. Turn this on for the model on your computer."

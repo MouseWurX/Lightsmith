@@ -174,7 +174,20 @@ fn lc(cfg: &Value) -> &Value {
     &cfg["llamacpp"]
 }
 
-/// Ollama name or a brain set in llamacpp.models -> its files.
+/// A model file you added (own_models.rs), from its own entry in the list.
+fn own_files(cfg: &Value, model: &str) -> Option<Files> {
+    let own = crate::config::clean_own_models(cfg.get("ownModels")).into_iter().find(|o| o["id"] == *model)?;
+    let file = |k: &str| own[k].as_str().filter(|s| !s.is_empty()).map(PathBuf::from);
+    Some(Files { gguf: file("gguf")?, mmproj: file("mmproj"), args: None })
+}
+
+/// The name a person knows the model by: the one in your list of added models, else the id itself.
+pub fn shown_name(cfg: &Value, model: &str) -> String {
+    crate::config::clean_own_models(cfg.get("ownModels")).into_iter().find(|o| o["id"] == *model).and_then(|o| o["name"].as_str().map(str::to_string)).filter(|n| !n.is_empty()).unwrap_or_else(|| model.to_string())
+}
+
+/// Ollama name, a brain set in llamacpp.models, or a model file you added -> its files. Lightsmith's own: Node reads
+/// llamacpp.models only, which has no entry for an added model picked any other way than Make default.
 pub fn resolve(cfg: &Value, model: &str) -> Result<Files, String> {
     let o = at(lc(cfg), &["models", model]);
     match o {
@@ -187,6 +200,12 @@ pub fn resolve(cfg: &Value, model: &str) -> Result<Files, String> {
         }
         v if truthy(v) => return Ok(Files { gguf: PathBuf::from(js_str(v)), mmproj: None, args: None }),
         _ => {}
+    }
+    if let Some(own) = own_files(cfg, model) {
+        return Ok(own);
+    }
+    if model.starts_with("own-") {
+        return Err(format!("I can't find the model files for {model}: it's no longer on your list of added models. Choose another model under Models, or add its file again."));
     }
     // Bob's catalogue (catalog.json, Get models) is looked at first in Node; not ported, so only Ollama's folder here.
     let dir = lc(cfg)["ollamaModelsDir"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(cfg["agentDir"].as_str().unwrap_or("")).join("models"));
@@ -619,6 +638,9 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     let lc = lc(cfg);
     let files = resolve(cfg, model)?;
     let gguf_file = files.gguf.clone();
+    if own_files(cfg, model).is_some() && !gguf_file.is_file() {
+        return Err(format!("I can't find the model files for {}: {} isn't there. Put the file back, or choose another model under Models.", shown_name(cfg, model), gguf_file.display()));
+    }
     let gs = gguf_file.to_string_lossy().into_owned();
     // Bob reads the build from a marker file beside the engine; an engine with none (a copied Lamplight) is asked.
     let build = match build_no(cfg, exe) { 0 => version_build(f.version.as_deref()), n => n };
@@ -1205,6 +1227,30 @@ mod tests {
         assert_eq!(line(&qwen, 16.0, Some("an engine without it")), "-ngl 0 -c 8192 -b 2048 -ub 2048 -np 4 --embedding");
         // A model made for 512 tokens is never given more: it refuses a longer piece instead of reading past its end.
         assert_eq!(line(&model("bert.gguf", "bert", 512, None), 16.0, None), "-ngl 0 -c 2048 -b 512 -ub 512 -np 16 --kv-unified --embedding --pooling mean");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_added_model_is_found_from_the_list_and_called_by_its_name() {
+        let d = std::env::temp_dir().join(format!("ls-own-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("small.gguf");
+        let cfg = serde_json::json!({ "llamacpp": { "models": {}, "ollamaModelsDir": d }, "ownModels": [{ "id": "own-hf-256x23b", "name": "Small WICK-3", "gguf": file }] });
+        // Listed, with no entry in llamacpp.models: never looked for in Ollama's folder.
+        assert_eq!(resolve(&cfg, "own-hf-256x23b").unwrap(), Files { gguf: file.clone(), mmproj: None, args: None });
+        assert_eq!((shown_name(&cfg, "own-hf-256x23b"), shown_name(&cfg, "qwen3.6:27b")), ("Small WICK-3".into(), "qwen3.6:27b".into()));
+        // An entry made by Make default still wins, with its own flags.
+        let mut picked = cfg.clone();
+        picked["llamacpp"]["models"]["own-hf-256x23b"] = serde_json::json!({ "gguf": file, "args": ["-fa", "on"] });
+        assert_eq!(resolve(&picked, "own-hf-256x23b").unwrap().args, Some(sv(&["-fa", "on"])));
+        // Taken off the list: said plainly, with no folder that never held it.
+        let gone = resolve(&cfg, "own-other").unwrap_err();
+        assert!(gone.contains("list of added models") && !gone.contains("manifests"), "{gone}");
+        // Its file has gone: named by the name on the list, with the place it was.
+        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 4, cpu_model: String::new(), arm: false, platform: "linux".into(), caps: Caps::default(), help: None, version: None, container_limit: None, on_battery: false, template_dir: PathBuf::new() };
+        let why = build_args(&cfg, "own-hf-256x23b", None, true, None, 8091, &d.join("llama-server"), &facts, &Memory::default()).unwrap_err();
+        assert!(why.starts_with("I can't find the model files for Small WICK-3: ") && why.contains("small.gguf"), "{why}");
         let _ = std::fs::remove_dir_all(&d);
     }
 

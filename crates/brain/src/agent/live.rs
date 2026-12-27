@@ -2696,7 +2696,7 @@ impl Desk {
         // run()'s finally: corrected answers tried again are marked replaced, each correction is a step in "How I got
         // here" (honesty-score.js), then which message the chat shows as the answer, and the rest marked as steps.
         mark_replaced(&mut msgs[base..]);
-        let label = if live.model.is_empty() { String::new() } else { brain_label(&live.model) };
+        let label = if live.model.is_empty() { String::new() } else { brain_label(live.cfg_now(), &live.model) };
         for (text, kind) in live.corrections.iter().take(6) {
             live.trace.push(correction_step(text, kind, &label));
         }
@@ -3390,41 +3390,46 @@ fn hand_can(id: &str) -> Option<&'static str> {
     })
 }
 
-/// brain-loading.js brainLabel for the main slot: "Brain (name)", the catalogue's name when it has one.
-pub fn brain_label(model: &str) -> String {
+/// brain-loading.js brainLabel for the main slot: "Brain (name)", the catalogue's name when it has one. A model file
+/// you added shows the name on your list, never its id (Lightsmith's own).
+pub fn brain_label(cfg: &Value, model: &str) -> String {
     if let Some(h) = crate::chat_heads::of_model(model) {
         return h.name.into();
     }
-    brain_label_as("Brain", model)
+    brain_label_as(cfg, "Brain", model)
 }
 
 /// brain-loading.js brainLabel with the slot's phrase ("Brain", "Seeing pictures brain").
-pub fn brain_label_as(phrase: &str, model: &str) -> String {
+pub fn brain_label_as(cfg: &Value, phrase: &str, model: &str) -> String {
     let same = |a: &str, b: &str| {
         let n = |x: &str| if x.contains(':') { x.to_string() } else { format!("{x}:latest") };
         !a.is_empty() && !b.is_empty() && n(a) == n(b)
     };
     let nice = crate::config::catalog()["models"].as_array().into_iter().flatten().find(|m| m["ollama"].as_str().is_some_and(|o| same(o, model)) && m["name"].as_str().is_some()).and_then(|m| m["name"].as_str()).map(str::to_string);
-    format!("{phrase} ({})", nice.unwrap_or_else(|| model.strip_suffix(":latest").unwrap_or(model).to_string()))
+    let nice = nice.unwrap_or_else(|| {
+        let own = crate::engine::args::shown_name(cfg, model);
+        own.strip_suffix(":latest").map(str::to_string).unwrap_or(own)
+    });
+    format!("{phrase} ({nice})")
 }
 
 /// brain-words.js loadLine for a specialist hat's brain (who = the hat): its slot's name before the brain's
 /// ("coding brain (Qwen3 Coder 30B)").
-fn load_line_as(model: &str, hat: &str, from: Option<&str>, secs: u64) -> String {
+fn load_line_as(cfg: &Value, model: &str, hat: &str, from: Option<&str>, secs: u64) -> String {
     let unit = if secs == 1 { "second" } else { "seconds" };
     let slot = match hat {
         "tinker" => "Coding",
         "ledger" => "Spreadsheets",
         "scout" => "Research",
         "painter" => "Prompt writer",
-        _ => return load_line(model, from, secs, false),
+        _ => return load_line(cfg, model, from, secs, false),
     };
-    let b = brain_label(model);
+    let b = brain_label(cfg, model);
     let now = lower_first(&format!("{slot} brain {}", b.strip_prefix("Brain ").unwrap_or(&b)));
     match from {
         None => format!("Loading the {now}. Back in about {secs} {unit}."),
         Some(f) => {
-            let old = lower_first(&brain_label(f));
+            let old = lower_first(&brain_label(cfg, f));
             let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
             format!("Swapping brains: my {old} goes out and the {now} comes in. Back in about {secs} {unit}.")
         }
@@ -3434,13 +3439,13 @@ fn load_line_as(model: &str, hat: &str, from: Option<&str>, secs: u64) -> String
 /// brain-words.js loadLine for the reviewer (who 'reviewer'), with one brain on the engine at a time: a load, or a
 /// swap. Lightsmith's wording: no moot, no pun name, and no tip about "Reviewer beside main brain" (review_beside_line covers that load)
 /// (house.rs line patterns map Bob's line to this).
-fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
+fn review_load_line(cfg: &Value, model: &str, from: Option<&str>, secs: u64) -> String {
     let unit = if secs == 1 { "second" } else { "seconds" };
-    let now = review_label(model);
+    let now = review_label(cfg, model);
     match from {
         None => format!("Second look: loading the {now}, about {secs} {unit}."),
         Some(f) => {
-            let old = lower_first(&brain_label(f));
+            let old = lower_first(&brain_label(cfg, f));
             let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
             format!("Second look: the {old} steps out and the {now} comes in, about {secs} {unit}.")
         }
@@ -3448,16 +3453,16 @@ fn review_load_line(model: &str, from: Option<&str>, secs: u64) -> String {
 }
 
 /// brain-loading.js brainLabel for the Review slot, lower-cased as the load line says it: "review brain (name)".
-fn review_label(model: &str) -> String {
-    let b = brain_label(model);
+fn review_label(cfg: &Value, model: &str) -> String {
+    let b = brain_label(cfg, model);
     format!("review brain {}", b.strip_prefix("Brain ").unwrap_or(&b))
 }
 
 /// brain-words.js loadLine for the reviewer joining beside the main brain on the processor. Lightsmith's wording: no
 /// moot and no pun name (house.rs line patterns map Bob's line to this).
-fn review_beside_line(model: &str, secs: u64) -> String {
+fn review_beside_line(cfg: &Value, model: &str, secs: u64) -> String {
     let unit = if secs == 1 { "second" } else { "seconds" };
-    format!("Second look: the {} loads beside the main brain, on the processor, about {secs} {unit}. Reviews there are slower than on the graphics card.", review_label(model))
+    format!("Second look: the {} loads beside the main brain, on the processor, about {secs} {unit}. Reviews there are slower than on the graphics card.", review_label(cfg, model))
 }
 
 /// brain-loading.js brainLabel(model) with who 'bob': the Quick or Deep thinking brain when the model is one of those,
@@ -3467,11 +3472,11 @@ fn bob_label(cfg: &Value, model: &str) -> String {
     let small = cfg.pointer("/models/small").and_then(Value::as_str).is_some_and(|m| crate::status::same_model(m, model));
     let bob = cfg.pointer("/models/bob").and_then(Value::as_str).is_some_and(|m| crate::status::same_model(m, model));
     if small {
-        brain_label_as("Quick brain", model)
+        brain_label_as(cfg, "Quick brain", model)
     } else if same("deep") && !bob {
-        brain_label_as("Deep thinking brain", model)
+        brain_label_as(cfg, "Deep thinking brain", model)
     } else {
-        brain_label(model)
+        brain_label(cfg, model)
     }
 }
 
@@ -3481,17 +3486,17 @@ fn lower_first(t: &str) -> String {
 }
 
 /// brain-words.js loadLine for the main brain: a load into an empty engine, or a swap.
-fn load_line(model: &str, from: Option<&str>, secs: u64, eyes: bool) -> String {
+fn load_line(cfg: &Value, model: &str, from: Option<&str>, secs: u64, eyes: bool) -> String {
     let lc = |t: String| {
         let mut c = t.chars();
         c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
     };
     let unit = if secs == 1 { "second" } else { "seconds" };
-    let now = lc(brain_label_as(if eyes { "Seeing pictures brain" } else { "Brain" }, model));
+    let now = lc(brain_label_as(cfg, if eyes { "Seeing pictures brain" } else { "Brain" }, model));
     match from {
         None => format!("Loading the {now}. Back in about {secs} {unit}."),
         Some(f) => {
-            let old = lc(brain_label(f));
+            let old = lc(brain_label(cfg, f));
             let old = old.strip_prefix("brain (").map(|r| format!("main brain ({r}")).unwrap_or(old);
             format!("Swapping brains: my {old} goes out and the {now} comes in. Back in about {secs} {unit}.")
         }
@@ -4651,6 +4656,11 @@ impl Live<'_> {
         Ok(None)
     }
 
+    /// The settings this job started with (null in a test that has none), for the names shown.
+    fn cfg_now(&self) -> &Value {
+        self.env.as_ref().map_or(&Value::Null, |e| &e.cfg)
+    }
+
     /// brain-asking.js fallbackBrain: the main chat brain, when the brain that didn't load is another one (a session's,
     /// a hat's, the Quick brain). None for the main brain itself and for cloud brains.
     fn fallback_for(&self, model: &str) -> Option<String> {
@@ -5133,7 +5143,7 @@ impl Driver for Live<'_> {
         let mut step = json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": started.elapsed().as_millis() as u64, "chars": js::len16(text) });
         let shown = self.desk.inner.status.lock().unwrap()["model"].as_str().unwrap_or("").to_string();
         if !shown.is_empty() {
-            step["brain"] = json!(js::slice(&brain_label(&shown), 80));
+            step["brain"] = json!(js::slice(&brain_label(self.cfg_now(), &shown), 80));
         }
         self.trace.push(step);
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
@@ -5194,9 +5204,9 @@ impl Driver for Live<'_> {
         // brain-hats.js: a review brain that still has to load has its own load line (the hat line went out quiet).
         let mut said = |secs: u64, from: Option<String>| {
             let line = match hat_id.as_deref() {
-                Some("reviewer") => review_load_line(&model, from.as_deref(), secs),
-                Some(h) if review => load_line_as(&model, h, from.as_deref(), secs),
-                _ => load_line(&model, from.as_deref(), secs, looking),
+                Some("reviewer") => review_load_line(self.cfg_now(), &model, from.as_deref(), secs),
+                Some(h) if review => load_line_as(self.cfg_now(), &model, h, from.as_deref(), secs),
+                _ => load_line(self.cfg_now(), &model, from.as_deref(), secs, looking),
             };
             (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
@@ -5215,16 +5225,16 @@ impl Driver for Live<'_> {
             let link = self.link;
             let mut said_beside = |secs: u64, from: Option<String>| {
                 loaded_now = true;
-                let line = review_beside_line(&model, secs);
+                let line = review_beside_line(self.cfg_now(), &model, secs);
                 (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
                 desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": "add", "from": from.clone().unwrap_or_default(), "beside": true })));
             };
             if let Err(e) = link.ensure_beside(&model, ctx, &mut said_beside) {
-                return super::stop_plainly(format!("The brain {model} didn't load beside the main brain: {}", js::trim(&e)));
+                return super::stop_plainly(format!("The brain {} didn't load beside the main brain: {}", crate::engine::args::shown_name(self.cfg_now(), &model), js::trim(&e)));
             }
             if loaded_now {
                 // brain.js onBeside: the chat page hears a second brain join.
-                let label = self.env.as_ref().map(|e| bob_label(&e.cfg, &model)).unwrap_or_else(|| brain_label(&model));
+                let label = self.env.as_ref().map(|e| bob_label(&e.cfg, &model)).unwrap_or_else(|| brain_label(&Value::Null, &model));
                 self.desk.inner.bus.send(json!({ "type": "second-brain", "action": "join", "model": model, "where": "processor", "label": label }));
                 self.desk.inner.bus.send(json!({ "type": "brain" }));
             }
@@ -5259,7 +5269,7 @@ impl Driver for Live<'_> {
                     self.desk.log("handoff", &format!("{model} wouldn't load ({}); using {main} instead", js::slice(js::trim(&e), 200)));
                     let (from, to) = match self.env.as_ref() {
                         Some(env) => (bob_label(&env.cfg, &model), bob_label(&env.cfg, &main)),
-                        None => (brain_label(&model), brain_label(&main)),
+                        None => (brain_label(&Value::Null, &model), brain_label(&Value::Null, &main)),
                     };
                     (self.emit)(json!({ "type": "announce", "text": format!("The {from} didn't load, so the {to} answers instead.") }));
                     let mut again = body.clone();
@@ -5267,7 +5277,7 @@ impl Driver for Live<'_> {
                     return self.reply(&again, review);
                 }
                 // The launcher's own reason goes to the chat, so a failed load says why.
-                return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+                return super::stop_plainly(format!("The brain {} didn't load: {}", crate::engine::args::shown_name(self.cfg_now(), &model), js::trim(&e)));
             }
             for note in self.link.engine_notes() {
                 (self.emit)(json!({ "type": "announce", "text": note }));
@@ -5433,7 +5443,7 @@ impl Driver for Live<'_> {
                     self.link.unload_all();
                 }
                 if let Err(e) = self.link.ensure_on(&model, ctx, cpu, &mut said) {
-                    return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+                    return super::stop_plainly(format!("The brain {} didn't load: {}", crate::engine::args::shown_name(self.cfg_now(), &model), js::trim(&e)));
                 }
                 got = resend(&mut on, &mut on_think);
                 if let Ok(g) = &got {
@@ -6710,7 +6720,7 @@ impl Live<'_> {
         let mut step = json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": ms, "chars": js::len16(&text) });
         let shown = self.desk.inner.status.lock().unwrap()["model"].as_str().unwrap_or("").to_string();
         if !shown.is_empty() {
-            step["brain"] = json!(js::slice(&brain_label(&shown), 80));
+            step["brain"] = json!(js::slice(&brain_label(self.cfg_now(), &shown), 80));
         }
         // A kept look-up is no step in "How I got here" (Node's traceStep is in runToolNow, which it skips).
         if look_hit.is_none() {
@@ -7246,8 +7256,10 @@ mod tests {
 
     #[test]
     fn lines_and_labels() {
-        assert_eq!(brain_label("qwen3.6:27b"), "Brain (qwen3.6:27b)");
-        assert_eq!(load_line("qwen3.6:27b", None, 5, false), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
+        assert_eq!(brain_label(&Value::Null, "qwen3.6:27b"), "Brain (qwen3.6:27b)");
+        let own = json!({ "ownModels": [{ "id": "own-hf-256x23b", "name": "Small WICK-3", "gguf": if cfg!(windows) { "C:\\m\\s.gguf" } else { "/m/s.gguf" } }] });
+        assert_eq!(load_line(&own, "own-hf-256x23b", None, 5, false), "Loading the brain (Small WICK-3). Back in about 5 seconds.");
+        assert_eq!(load_line(&Value::Null, "qwen3.6:27b", None, 5, false), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
         assert_eq!(run_tools::ymd(0), "1970-01-01");
         assert_eq!(run_tools::ymd(1_773_480_360_000), "2026-03-14");
     }
