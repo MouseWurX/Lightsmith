@@ -248,6 +248,7 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
         if left.is_empty() {
             match ask.action.as_str() {
                 "search" => return v.search_shelf(&ask.query, &shelf, ask.offset),
+                "browse" if shelf.places.iter().any(|b| v.seeks(&ask.query, b)) => return v.search_shelf(&ask.query, &shelf, ask.offset),
                 "browse" => return v.shelf(&shelf, ask.offset),
                 _ if matches!(v.tree.find(&ask.path, true), At::Nothing(_) | At::Branch(_)) => return v.shelf(&shelf, ask.offset),
                 _ => {}
@@ -276,6 +277,7 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
             }
         }
         act => match v.tree.find(&ask.path, act != "browse") {
+            At::Branch(b) if act == "browse" && v.seeks(&ask.query, &b) => v.search(&ask.query, Some(b), ask.offset),
             At::Branch(b) => v.browse(&b, ask.offset),
             At::Item(i, b) if act == "related" => moved(&i, &b) + &v.related(&i, &b, &ask.query, ask.offset, trail),
             At::Item(i, b) => moved(&i, &b) + &v.open(&i, &b, &ask.query, ask.offset, trail),
@@ -540,6 +542,13 @@ impl View<'_> {
             String::new()
         };
         format!("\n- {name}{summary}{marks}")
+    }
+
+    /// Whether a browse was given the name of a thing in the branch as well: seen with a small model, which got the list
+    /// of branches again and took the thing for missing.
+    fn seeks(&self, query: &str, b: &Branch) -> bool {
+        let q = key_of(query);
+        !q.is_empty() && q != key_of(&b.name) && self.tree.named(query).iter().any(|i| i.pack == b.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b)))
     }
 
     fn browse(&self, b: &Branch, offset: usize) -> String {
@@ -1571,6 +1580,14 @@ mod tests {
         assert_eq!(m, format!("{MAP_HEAD}\nMedicine:\n- headings (15 things): Ailments; Body\n- drugs (2 things): Pills; Salves\n- proteins > Medicine (1 things): Fevers\nBiology:\n- proteins > Biology (5 things): Enzymes\nFood:\n- foods (4 things): Dairy; Fruit\nOther packs:\n- Wiki (1 things): Things"));
         assert_eq!(note(&lib, &json!({})), m);
         // One subject left says nothing, so there are no headings.
+        // A browse that names a thing in the branch finds it; any other query leaves the list as it is.
+        for path in ["foods", "Food"] {
+            let s = call(&lib, json!({"action": "browse", "path": path, "query": "Plum"}), t);
+            assert!(s.starts_with("Found for \"Plum\"") && s.contains("foods > Fruit > Plum"), "{s}");
+        }
+        for query in ["foods", "all fruit", "Enzyme 01"] {
+            assert!(call(&lib, json!({"action": "browse", "path": "foods", "query": query}), t).starts_with("foods (4 things)"));
+        }
         let off = json!({"knowledgePacks": {"foods": false, "proteins": false}});
         assert!(note(&lib, &off).starts_with(&format!("{MAP_HEAD}\n- headings (15 things)")), "{}", note(&lib, &off));
 

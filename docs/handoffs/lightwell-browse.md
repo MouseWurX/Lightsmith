@@ -52,6 +52,8 @@ facts lost all its links.
   no `tree.jsonl`) is listed once under each, as `Pack > Medicine`. Packs that carry no subject come last, under
   `Other packs:`. With fewer than two subjects there are no headings and the map looks as it did.
 - **A subject works as a path** in `browse` and `search`: `Medicine`, or `Medicine > Pack > Branch`. A pack of the same name wins.
+- **A browse that also names a thing in that branch as `query`** answers as a search there. A small model did this, got the bare
+  list of branches twice and took the thing for missing.
 - **The map beside a message** is grouped the same way. When the packs don't fit in 1,200 characters it has one line a
   subject with the packs' names, then only `- Subjects, each a path to browse: ...`.
 - **`search`** puts its ten under subject headings, best subject first. When more were found than shown, a last line names up to 3 places that
