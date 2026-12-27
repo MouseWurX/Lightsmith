@@ -852,6 +852,15 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &whole, &doing_words(question))?.into_iter().enumerate() {
         if on(&r.pack) && !inside(&word_set(&r.thing)) && seen.insert(r.id) {
             r.via = "found".into();
+            // A thing the question names in full, though not as one run of words ("Arabidopsis zinc finger protein WIP4
+            // length amino acids"), is what it asks about, not the shorter name in it (Amino Acids).
+            let own = word_set(&r.thing);
+            if own.len() >= 3 && own.is_subset(&q) && !name_words.values().any(|w| w.len() >= own.len()) {
+                let beyond: HashSet<String> = q.difference(&own).cloned().collect();
+                let m = 4.0 * overlap(&r.property, &beyond) as f32 + overlap(&r.value, &beyond) as f32;
+                exact.push((r, 10.0 + own.len() as f32 + m));
+                continue;
+            }
             searched.push((r, 9.0 - i as f32 * 0.01));
         }
     }
@@ -1342,6 +1351,19 @@ mod tests {
         let c = db(&[("m-facts", vec![e("Study 0", "about", "infarct size and outcome", "", "s")])]);
         let found = [hit("m-facts", "Study 0", "Study 0: about = infarct size and outcome")];
         assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_thing_named_in_full_in_another_order_comes_before_a_shorter_name() {
+        let mut v = vec![e("Zinc finger protein WIP4 (Arabidopsis)", "gene", "WIP4", "", "s"), e("Zinc finger protein WIP4 (Arabidopsis)", "length", "412 amino acids", "", "s")];
+        v.extend((0..9).map(|i| e("Amino Acids", &format!("note {i}"), "found in protein", "", "s")));
+        let found: Vec<Hit> = v.iter().map(|x| hit("p-facts", &x.thing, &x.line())).collect();
+        let c = db(&[("p-facts", v)]);
+        let r = facts_for(&c, &all, "Arabidopsis zinc finger protein WIP4 length amino acids", &found, HOPS, MAX_FACTS).unwrap();
+        assert_eq!((r[0].0.property.as_str(), r[1].0.property.as_str()), ("length", "gene"), "{:?}", lines(&r));
+        // Another protein's name isn't all in the question, so it gains nothing.
+        let r = facts_for(&c, &all, "Arabidopsis zinc finger protein WIP5 length amino acids", &found, HOPS, MAX_FACTS).unwrap();
+        assert_eq!(r[0].0.thing, "Amino Acids", "{:?}", lines(&r));
     }
 
     #[test]
