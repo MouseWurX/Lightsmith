@@ -1108,6 +1108,27 @@ pub fn search_loose(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> 
     hits
 }
 
+/// `search_loose`, with the pieces that hold a word next to nothing in the library has (`FEW`) first, those with the most
+/// such words leading: of "Vexley kettle error" the one page on a Vexley tells more than many on kettles and errors.
+pub fn search_near(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    let packs = open_on(lib, cfg);
+    let counts = AllPacks(&packs);
+    let asked = Asked::new(&plain_query(query), &counts);
+    let rare: Vec<&(String, f32)> = asked.words.iter().filter(|(w, r)| *r >= asked.unheard && w.len() >= 3 && !is_number(w)).collect();
+    let mut hits: Vec<Hit> = rare.iter().flat_map(|(w, _)| words_in(&packs, &counts, &both_numbers(w), &Whole::default(), n)).collect();
+    let holds = |h: &Hit| {
+        let has: std::collections::HashSet<String> = index_words(&format!("{} {}", h.fact.title, h.fact.text)).collect();
+        rare.iter().filter(|(w, _)| has.contains(w)).map(|(_, r)| *r).sum::<f32>()
+    };
+    let by = |a: &Hit, b: &Hit| holds(b).total_cmp(&holds(a)).then(b.score.total_cmp(&a.score)).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id));
+    hits.sort_by(by);
+    hits.extend(search_loose(lib, cfg, query, n));
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|h| !asked.twin(&h.fact.title, &h.fact.text) && seen.insert((h.pack.clone(), h.fact.id.clone())));
+    hits.truncate(n);
+    hits
+}
+
 /// The best `n` pieces for `query` across the packs that are on, best first. For a question of three words or more, a
 /// piece that shares only one of them is left out while another shares two. Nothing about the question gives nothing
 /// (`Asked::enough`).
@@ -1349,6 +1370,17 @@ mod tests {
         let body = |i: u32| line(&format!("b{i}"), &format!("Organ {i}"), &format!("Organ {i} is part of the body and does its work with blood from the heart."));
         let gene = line("g", "Cell guardian protein", "The gene TP53 makes this protein, found in the nucleus of the cell.");
         build(lib, &meta("bodies", "reference"), (0..9).map(body).chain([gene]), "2026-12-23").unwrap();
+    }
+
+    #[test]
+    fn a_word_only_one_passage_has_leads_what_is_near() {
+        let lib = tmp("near");
+        two_packs(&lib);
+        let near = search_near(&lib, &json!({}), "which organ and blood and heart has the nucleus", 2);
+        assert_eq!(near[0].fact.id, "g", "one passage has a nucleus, nine have blood");
+        assert_eq!(near.len(), 2, "and what is loosely near follows");
+        assert!(search_near(&lib, &json!({}), "zebra crossing", 2).is_empty());
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

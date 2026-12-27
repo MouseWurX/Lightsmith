@@ -7,6 +7,7 @@ every message up itself ([lightwell-lookup.md](lightwell-lookup.md)), but only b
 ## Code map locations
 
 - `crates/brain/src/lightwell_again.rs`: both new looks and their words.
+- `crates/brain/src/library.rs` `search_near`; `library_pack -- again` shows what a web search would bring, with no model.
 - `crates/brain/src/agent/live.rs`: `look_up` (web searches), `look_again`, `shelf_given` (what the turn was given already).
 - `crates/brain/src/agent/flow.rs` `check_reply`, `crates/brain/src/agent/guards.rs` `says_unknown`.
 
@@ -16,7 +17,7 @@ The rule behind both: don't ask the model to remember the library, look for it.
 
 1. **A web search is a lookup too** (`beside_search`). Models go to the web unasked far more often than to `lookup`, and their
    search has other words than the question. The packs are searched with those words, by the same fit check as for a message,
-   and up to 3 entries go under the results. When the web had nothing, the 3 nearest are shown, and called only near.
+   and up to 3 entries go under the results. When the web had nothing, the nearest fill up the 3, and are called only near.
 2. **"I don't know" is checked before it is given** (`after_unknown`). When an answer to a question says it doesn't know, the
    app sends it back once with the 3 nearest entries, and says to call `lookup` or `web_search`, whichever wasn't used
    this turn. The next answer takes the first one's place. Nothing is sent back when both were used, or when the message asks
@@ -49,7 +50,20 @@ tools not used yet are named.
 
 ## Measured
 
-Being measured on 22 made-up questions with LFM2.5 8B (4-bit) through `lookup_trial`; the counts go here.
+**With a model**, LFM2.5 8B (4-bit) on 22 made-up questions through `lookup_trial`, once each. The library was tiny (13 entries) and the web had
+nothing on the library questions, so this shows that the model uses what it is handed, not how often the right entry is found.
+
+| Questions | Before | After |
+|---|---|---|
+| The library has it, the app's first look found nothing | 0 of 5 | 5 of 5 |
+| The library has it, the first look found it | 3 of 3 | 3 of 3 |
+
+Before, all five went to the web, up to six times, and two of them to `lookup`. Lightwell's map was beside every one of these messages.
+
+**With a big library and no model**: the same entries beside 241,787 Simple English Wikipedia articles, 25 searches and questions
+(8 questions, 17 searches the model had really made). The right entry was among the 3 nearest for 20. The first version, by plain word score, had 12; now
+passages with a word that next to nothing else has come first (`library::search_near`). Four of the five misses ask for a pub as
+"boozer", which shares no word with the entry: only Search by meaning finds that, and it is asked too when it is on.
 
 ## What is left
 

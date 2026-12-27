@@ -8,7 +8,7 @@
 
 use crate::agent::facts;
 use crate::library::Hit;
-use crate::{knowledge, library, lightwell, looked_up};
+use crate::{knowledge, library, library_embed, lightwell, looked_up};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
@@ -34,8 +34,10 @@ fn shown(hits: &[Hit]) -> String {
 
 /// The entries nearest to these words, about them or not, that the turn hasn't been given yet; each cut short.
 fn nearest(lib: &Path, cfg: &Value, asks: &[String], given: &mut HashSet<String>) -> Vec<Hit> {
-    let mut hits: Vec<Hit> = asks.iter().flat_map(|q| library::search_loose(lib, cfg, q, 2 * MOST)).filter(|h| h.kind != looked_up::KIND && !given.contains(&key(h))).collect();
-    hits.sort_by(|a, b| b.score.total_cmp(&a.score));
+    // The best of each question before the second best of any; by meaning too where Search by meaning is on, since "boozer"
+    // and "public house" share no word.
+    let found: Vec<Vec<Hit>> = asks.iter().flat_map(|q| [library::search_near(lib, cfg, q, 2 * MOST), library_embed::search(lib, cfg, q, MOST)]).collect();
+    let mut hits: Vec<Hit> = (0..2 * MOST).flat_map(|i| found.iter().filter_map(move |f| f.get(i).cloned())).filter(|h| h.kind != looked_up::KIND && !given.contains(&key(h))).collect();
     let mut seen = HashSet::new();
     hits.retain(|h| seen.insert(key(h)));
     hits.truncate(MOST);
@@ -57,8 +59,11 @@ pub fn beside_search(lib: &Path, cfg: &Value, query: &str, none: bool, given: &m
     let mut hits = lightwell::about_message(lib, cfg, query);
     hits.retain(|h| !given.contains(&key(h)));
     hits.truncate(MOST);
-    if hits.is_empty() && none {
-        hits = nearest(lib, cfg, &[query.to_string()], given);
+    if none {
+        // What fits may still be the wrong thing (a village of the river's name): the nearest come along.
+        given.extend(hits.iter().map(key));
+        hits.extend(nearest(lib, cfg, &[query.to_string()], given));
+        hits.truncate(MOST);
         return if hits.is_empty() { String::new() } else { format!("\n{NEAREST}\n{}", shown(&hits)) };
     }
     if hits.is_empty() {
