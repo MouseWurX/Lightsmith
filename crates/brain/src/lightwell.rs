@@ -930,10 +930,22 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     // `put` marks what one pack disagrees on; two packs that disagree show up only here.
     let about: Vec<Entry> = rows_where(c, "thing_key", &texts(out.iter().map(|(r, _)| r.thing_key.clone())))?.iter().filter(|r| on(&r.pack)).map(entry).collect();
     let disputed: HashSet<(String, String)> = crate::library_facts::conflicts(&about).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
+    let one = one_source(&about);
     for (r, _) in &mut out {
-        r.disputed |= disputed.contains(&crate::library_facts::key(&entry(r)));
+        let key = crate::library_facts::key(&entry(r));
+        r.disputed = (r.disputed || disputed.contains(&key)) && !one.contains(&key);
     }
     Ok(out)
+}
+
+/// The properties of things whose every value comes from one named source. Two values there are a list, or two of its
+/// passages: it doesn't disagree with another source.
+pub(crate) fn one_source(of: &[Entry]) -> HashSet<(String, String)> {
+    let mut by: HashMap<(String, String), HashSet<&str>> = HashMap::new();
+    for e in of {
+        by.entry(crate::library_facts::key(e)).or_default().insert(e.source.trim());
+    }
+    by.into_iter().filter(|(_, s)| s.len() == 1 && !s.contains("")).map(|(k, _)| k).collect()
 }
 
 pub(crate) fn entry(r: &Row) -> Entry {
@@ -1801,6 +1813,11 @@ mod tests {
         let r = lookup(&c, &all, "RCC cure time", HOPS, MAX_FACTS).unwrap();
         assert_eq!(r.len(), 2);
         assert!(r.iter().all(|(x, _)| x.line().ends_with("(sources disagree on this; check the others)")));
+        // Two passages of one source are not two sources.
+        let two = Entry { piece: "p-2".into(), ..e("RCC", "cure time", "25", "days", "a") };
+        let c = db(&[("x-facts", vec![e("RCC", "cure time", "28", "days", "a"), two])]);
+        let r = lookup(&c, &all, "RCC cure time", HOPS, MAX_FACTS).unwrap();
+        assert!(r.len() == 2 && !r.iter().any(|(x, _)| x.line().contains("disagree")));
     }
 
     #[test]

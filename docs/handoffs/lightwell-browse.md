@@ -63,8 +63,8 @@ facts lost all its links.
   dropped past 300 uses. A thing with more than 50 such links shows their kinds with counts, and
   `related` with a kind as `query` lists them. A kind the thing doesn't have is said, with the kinds it has; one of its own
   facts of that name is given instead.
-- **One source doesn't disagree with itself.** "sources disagree" is said in open, browse and search only when the values come from
-  different sources.
+- **One source doesn't disagree with itself.** "sources disagree" is said only when the values come from different sources. A
+  plain lookup and the note beside a message follow this too since the commit after the judged one (0975c39b).
 - **One worked example** in the tool's description (`agent/tools.rs` `EXAMPLE`). `"lookupExample": false` leaves it out, for testing only.
 
 `lightwell.db` links and `lightwell-tree.db` are built again once after the update, by themselves.

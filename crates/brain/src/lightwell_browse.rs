@@ -400,6 +400,7 @@ fn fact_lines(rows: &[Row]) -> Vec<Line> {
     const VALUES: usize = 6;
     let entries: Vec<_> = rows.iter().map(crate::lightwell::entry).collect();
     let differ: HashSet<(String, String)> = crate::library_facts::conflicts(&entries).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
+    let one = crate::lightwell::one_source(&entries);
     let mut at: HashMap<(String, String), usize> = HashMap::new();
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, e) in entries.iter().enumerate() {
@@ -411,9 +412,8 @@ fn fact_lines(rows: &[Row]) -> Vec<Line> {
     }
     let mut out = Vec::new();
     for g in groups {
-        // One source with two values is a list, or two of its passages: it doesn't disagree with another source.
-        let one_source = !rows[g[0]].source.trim().is_empty() && g.iter().all(|&i| rows[i].source.trim() == rows[g[0]].source.trim());
-        let disputed = !one_source && (differ.contains(&crate::library_facts::key(&entries[g[0]])) || g.iter().any(|&i| rows[i].disputed));
+        let key = crate::library_facts::key(&entries[g[0]]);
+        let disputed = !one.contains(&key) && (differ.contains(&key) || g.iter().any(|&i| rows[i].disputed));
         let mut seen = HashSet::new();
         let values: Vec<(String, &str)> = g
             .iter()
