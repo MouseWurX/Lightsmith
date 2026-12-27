@@ -102,3 +102,7 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 - The 3 misses were one question: "Arabidopsis zinc finger protein WIP4 length amino acids" gave facts about amino acids.
   A thing whose whole name is in the question, in any order, now comes before a shorter name in it (`facts_that_fit`).
   Fixed on the real packs; not yet run with a model.
+- In those ten questions Qwen 4 twice took what a search line left out as not in the library ("no elevation is given").
+  Now a line that holds only part of a text ends `...`, and a list with any such line, or with an item of more facts than
+  the one shown, ends `(These are excerpts. Open an item to see all of it.)`. In a search, items the words name in full
+  come first. Asked for by Models; not yet run with a model.
