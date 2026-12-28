@@ -1,6 +1,6 @@
 # Handoff: other names, source numbers and search by meaning in Lightwell
 
-Built 27 Dec 2026 on top of PR 213. Three changes to what a lookup finds. No reply, note or tool wording changed, so
+Built 27 Dec 2026 on top of PR 213, now merged; main is merged in as of 28 Dec. PR 216 merges first, then main comes in again. Three changes to what a lookup finds. No reply, note or tool wording changed, so
 lessons made from them stay right.
 
 ## Code map locations

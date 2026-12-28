@@ -73,7 +73,7 @@ pub fn learn_fields(b: &Brain, cfg: &Value) -> Value {
     let l = learn_brain(b, cfg);
     json!({
         "ready": l.ready, "why": l.why, "wake": l.wake, "busy": l.busy,
-        "brain": if l.ready { crate::agent::live::brain_label(&l.model) } else { String::new() },
+        "brain": if l.ready { crate::agent::live::brain_label(cfg, &l.model) } else { String::new() },
         "ctx": if l.ready { l.ctx } else { 0 },
     })
 }
