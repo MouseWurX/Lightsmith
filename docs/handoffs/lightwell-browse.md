@@ -76,7 +76,7 @@ Where the ideas come from: showing kinds of links first, Search-on-Graph ([arXiv
 naming the places in the tree that hold many finds, RIT-RAG ([2610.11370](https://arxiv.org/abs/2610.11370)); a small map to walk from,
 Corpus2Skill ([2604.14572](https://arxiv.org/abs/2604.14572)). No code was taken.
 
-That any of this gives more right answers is unproven in our lab, as we have yet to test it.
+That any of this gives more right answers is unproven in our lab: the first test, below, shows no gain.
 
 ## A pack's tree
 
@@ -108,9 +108,14 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 ## What is left
 
 - Not yet checked in the app.
-- The Subjects part: run its 33 questions on Qwen 4, today's version against the new one, then the new one with and without the
-  example. After that the words are frozen with a version number, in Lightsmith and Bob together, and Models makes its
-  lessons from them. Don't merge before Models and Bob have the wording.
+- The Subjects part on Qwen 4 (WICK-3-R, a real computer, 28 Dec 2026, commit 0975c39b), 33 made-up questions three times each:
+  old wording 88 of 99 right, new 89, new without the worked example 85. **No gain is shown**, and no harm; these gaps can be chance (on
+  the two- to four-step questions the example's gap is 27 against 23 of 30, p = 0.3).
+- What the run did show: of 207 answers about the library, 19 were wrong, and in 18 of those the model had looked nothing
+  up and made the answer up, though 13 of them had the app's note with the first fact beside the question. Once it made a
+  lookup it was right 188 times of 189. So the next gain is in getting the first lookup made, not in the replies' words.
+- Models runs 360 questions on each of the same three versions. After that the words are frozen with a version number, in Lightsmith and
+  Bob together, and Models makes its lessons from them. Don't merge before that. Drop the example unless it clearly wins.
 - Tried with LFM2.5 8B (4-bit) on this set's two hardest kinds of question, once each, before the last fix: both wrong. In one it stopped a
   step short because of the browse fault that is now fixed. In the other the answer was one of 61 things with the same link,
   and a search showed ten of the common kind and none of the rare one. If Qwen 4 misses it too, let the last line of a search name
