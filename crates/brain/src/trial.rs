@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 
 /// The tools that run: they reach the file's web and the case's own profile, no more. Any other is offered as the app offers it, and answers that it isn't available.
 pub const TOOLS: &[&str] = &["lookup", "web_search", "fetch_page", "use_tools", "calculate", "notice_board", "remember", "bob_help", "use_skill"];
+/// The Browser Hand's tools, for lesson runs: they run only when TRIAL_BROWSER names the browser (with TRIAL_BROWSER_ARGS
+/// pointing it at this computer's own pages), so a case never reaches the internet through the computer's own browser.
+pub const BROWSER_TOOLS: &[&str] = &["browser_open", "browser_read", "browser_act"];
 const DAY: i64 = 86_400_000;
 
 type Res<T> = Result<T, String>;
@@ -551,7 +554,13 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     let config_file = root.0.join("config.json");
     std::fs::write(&config_file, cfg.to_string()).map_err(err)?;
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
-    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let mut machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    // A lesson run's browser (browser_hand.rs Real): the only keys taken from this program's own surroundings.
+    for k in ["TRIAL_BROWSER", "TRIAL_BROWSER_ARGS"] {
+        if let Ok(v) = std::env::var(k) {
+            machine.env.insert(k.into(), v);
+        }
+    }
 
     let lib = library::dir(&home);
     std::fs::create_dir_all(&lib).map_err(err)?;
@@ -640,7 +649,9 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     });
     desk.set_web(web_.clone(), Arc::new(Mutex::new(web::State::no_gap())));
     desk.set_outside(Arc::new(Nothing));
-    desk.set_only_tools(TOOLS);
+    let browser = machine.env.get("TRIAL_BROWSER").is_some_and(|b| !b.is_empty());
+    let only: Vec<&str> = TOOLS.iter().chain(if browser { BROWSER_TOOLS } else { &[] }).copied().collect();
+    desk.set_only_tools(&only);
     let events = desk.subscribe();
 
     let mut turns = Vec::new();
@@ -695,6 +706,8 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         let called: Vec<&str> = t["tools"].as_array().into_iter().flatten().filter_map(|x| x["name"].as_str()).collect();
         t["error"].is_null() && right(c, t["answer"].as_str().unwrap_or(""), &called)
     });
+    // The case's browser goes with the case (browser_hand.rs keeps one open between calls).
+    crate::agent::browser_hand::close_browser();
     Ok(json!({ "id": case.id, "saving": saving, "right": right, "tokens": door.wrote.load(Ordering::SeqCst), "turns": turns, "lightwell": kept }))
 }
 
@@ -786,7 +799,7 @@ fn check_ok(c: &Value) -> Res<()> {
     let words = |k: &str| list(c, k).and_then(|l| if l.iter().all(|x| x.as_str().is_some_and(|s| !s.trim().is_empty())) { Ok(l.len()) } else { Err(format!("{k:?} must be a list of words")) });
     let (accept, _, must, never) = (words("accept")?, words("reject")?, words("must")?, words("never")?);
     for k in ["must", "never"] {
-        if let Some(t) = list(c, k)?.iter().filter_map(Value::as_str).find(|t| !TOOLS.contains(t)) {
+        if let Some(t) = list(c, k)?.iter().filter_map(Value::as_str).find(|t| !TOOLS.contains(t) && !BROWSER_TOOLS.contains(t)) {
             return Err(format!("{k:?} names {t}, a tool that doesn't run here"));
         }
     }

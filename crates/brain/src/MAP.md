@@ -112,7 +112,7 @@ it off) adds the library through Lightwell, Topics and older chat.
 | `backup.rs` | Backups: what goes in (`PARTS`, `NOT_BACKED_UP`), `make`, `read`, `stage` (a restore waits), `apply_waiting` (it goes in at the next start), the automatic one (`tick`, `start_timer`) and the /api/backup routes. |
 | `checkins.rs` | Check-ins: the built-in checks, your own lines through the small model, what was told before, `run` and the minute look. |
 | `schedules.rs` `Schedules` | The Schedules Hand's list (schedules.json): add, change, remove, what is due, marking a run; the clock is everyday.rs's |
-| `data/office-uno.py` | Bob's LibreOffice helper (the same file, credited in the commit), built into the chat's Office Hand (agent/office_hand.rs) and written beside the office profile when a job runs |
+| `data/office-uno.py` | Bob's LibreOffice helper (credited in the commit; Excel-style formulas, sheets made first and readable dates are Lightsmith's), built into the chat's Office Hand (agent/office_hand.rs) and written beside the office profile when a job runs |
 | `data/blender/smooth_blend.py`, `data/blender/lightsmith_blender_link.py` | Lightsmith's own Blender kit (smooth blend, save a GLB) and add-on (127.0.0.1:9878, secret in the address, this computer only), written out by agent/blender.rs |
 | `data/pdf-glyphs.json` | PDF glyph names to letters (agent/pdf_glyphs.rs) |
 | `data/bob-apps.ps1`, `data/bob-apps-mac.js`, `data/bob-apps-linux.py` | Bob's Apps Hand helpers (Windows UI Automation, macOS Accessibility, Linux AT-SPI; the same files with Lightsmith's words on the red bar and Lightsmith's window blocked too), built into the chat's Open and use apps Hand (agent/apps_hand.rs) and written to the data folder's `helpers` when the Hand first starts one |

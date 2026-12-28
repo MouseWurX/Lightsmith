@@ -715,12 +715,26 @@ pub struct Real {
     pub still_on: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
+impl Real {
+    fn env(&self, key: &str) -> Option<&String> {
+        self.machine.as_ref().and_then(|m| m.env.get(key))
+    }
+    /// The browser: TRIAL_BROWSER names one in full for a lesson run (trial.rs), else the usual places.
+    fn exe(&self) -> Option<PathBuf> {
+        self.env("TRIAL_BROWSER").filter(|p| !p.is_empty()).map(PathBuf::from).or_else(|| self.machine.as_ref().and_then(find_browser))
+    }
+    /// TRIAL_BROWSER_ARGS: a lesson run's extra browser switches, split on |. Set, the browser runs with no window.
+    fn trial_args(&self) -> Option<Vec<String>> {
+        self.env("TRIAL_BROWSER_ARGS").map(|a| a.split('|').filter(|x| !x.is_empty()).map(str::to_string).collect())
+    }
+}
+
 impl Way for Real {
     fn found(&self) -> Result<(), String> {
-        self.machine.as_ref().and_then(find_browser).map(|_| ()).ok_or_else(|| NO_BROWSER.to_string())
+        self.exe().map(|_| ()).ok_or_else(|| NO_BROWSER.to_string())
     }
     fn start(&self, route: &str, private: bool) -> Result<Arc<dyn Driver>, String> {
-        let exe = self.machine.as_ref().and_then(find_browser).ok_or_else(|| NO_BROWSER.to_string())?;
+        let exe = self.exe().ok_or_else(|| NO_BROWSER.to_string())?;
         let key = format!("{route}|{private}");
         {
             let mut r = running().lock().unwrap();
@@ -737,10 +751,10 @@ impl Way for Real {
         let launch = super::browser_cdp::Launch {
             exe,
             profile: self.data_dir.join("browser-profile"),
-            headless: false,
+            headless: self.trial_args().is_some(),
             proxy: route.to_string(),
             private: private || !route.is_empty(),
-            extra: Vec::new(),
+            extra: self.trial_args().unwrap_or_default(),
             nav_ok: Arc::new(move |u: &str| nav_ok(&cfg, u)),
         };
         let d = Arc::new(super::browser_cdp::Chrome::start(&launch)?);
