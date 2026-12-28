@@ -5,14 +5,21 @@ Asked by the owner on Dec 26, 2026. Pull request 209, which also carries PR 143 
 ## What it does
 
 You schedule a run (Lab, Self-improvement: day and hours). Nothing runs unless you do. The method is Models' (their
-LOOP.md and RULES.md):
+LOOP.md and RULES.md, version 2 of Dec 28; Bob commit 41f4b906):
 
-1. **First checks**, once for each model and question set: the app against itself with other seeds, which must not win
-   (twice means the test can't be trusted, and everything holds), then skills off against on.
+1. **First checks**, once for each model and question set: the app against itself with other seeds, which must not come
+   out clearly ahead (twice means the test can't be trusted, and everything holds), then skills off against on.
 2. **Weak points, the worst first.** A weak point is one kind of practice question. The model reads what it got wrong and
    changes at most 3 lines of the skill. An edit goes through a quick try (what it got wrong and as many it got right; at
-   least 2 answers gained), the whole practice set, then the hidden test. A win waits for your yes, and the next weak
-   point builds on it, so you get one version with all the finds. After 3 failed edits a weak point needs lessons.
+   least 2 answers gained), the practice questions of its kind, then the hidden test, which goes step by step: the weak
+   point's own questions first, stopping early either way, and the other kinds only after a win, to look for harm.
+   After 3 failed edits a weak point needs lessons.
+   - **Active**: kept. The next weak point builds on it, and one version with all the finds waits for your yes.
+   - **Promising**: tested again, first, when a hidden set arrives that it hasn't met, at most `more_tests` times, with
+     its earlier answers counted. If the version in use has moved on, the same edit is made on the new one.
+   - **Uncertain**: saved and left alone. **Clearly worse**: in the record, never tried again.
+   - **Look back**: after every 3 kept changes the present version meets the last one proven good. When it is behind, all
+     of them are taken back and their weak points open again.
 3. **Queue of lessons**, for the weak points no edit fixed. Each lesson question is asked 4 times. Right 1 to 3 times: the
    shortest right reply becomes a lesson, tool calls included. Right 0 times: it goes on a list for a stronger teacher.
    Right 4 times: nothing to teach. No question is asked twice for the same model. You can see each lesson and remove it.
@@ -22,12 +29,13 @@ Rules it keeps:
 
 - **Nothing goes into use without your yes** in the app. Each installed version is kept, and any earlier one can be put
   back. Each win is a version of its own, so one can be undone and the later ones kept; that mix is untested, and says so.
-  The finding also shows the final version against the one in use, on the practice questions.
+  The finding shows each edit's fixed and broken answers and its 95% range.
 - **It never starts over.** A finished weak point is measured again only when the app, the model or the questions
   change, and opens again only if it then gets at least 3 of its 20 answers fewer right. No edit is tested twice.
 - **The run can't mark its own work.** The questions, hidden test and win rules (docs/improve-sets.md) and your choices
-  are files the run only reads. Of the hidden test only win or
-  no win is kept or shown; it wears out after `hidden_uses` looks. The app's own file tools can't open `<home>/improve/`.
+  are files the run only reads. Of the hidden test the
+  model that writes the edits gets only the tier; the numbers go in `hidden-results.json`, which the page shows you. The
+  set wears out after `hidden_uses` changes. The app's own file tools can't open `<home>/improve/`.
 - **It can't act on the computer.** The model is offered only the sealed tools of docs/lookup-trial.md, with no internet.
 - **It gives way.** It is an `away_only` job of the job queue (ops/job-queue/README.md, Windows only): 15 quiet minutes to
   start, stopped within about a second of use, every other job first. Each answer is written as it ends, so a stopped run
@@ -40,13 +48,15 @@ Rules it keeps:
 ## Code map
 
 - `crates/brain/src/improve.rs`: the stack, rules, record, scheduling, routes. `improve_run.rs`: the run.
+  `improve_rules.rs`: the rules for a win, the step-by-step test and its numbers.
   `improve_lessons.rs`: the lessons, the rules a reply must keep, and the copy to the Lab.
 - `crates/brain/src/skill_versions.rs`: install and go back. `trial.rs`: one question and its marking.
 - `crates/core/src/main.rs`: `bob-core --improve <home> <config.json>`, what the queue starts.
 - `crates/pages/lab/src/tools/improve.rs`: the page.
 - `ops/job-queue/runner.ps1`: `away_only`, `not_before`, `until`.
 - Files, in `<home>/improve/`: `tests/` (given), `choices.json` (the app's), and the run's:
-  `record.json`, `run.json`, `work/`, `engine/` (the engine's own notes),
+  `record.json`, `run.json`, `work/`, `engine/` (the engine's own notes), `speed.json` (measured answers an hour),
+  `hidden-results.json` (the hidden test in numbers, for you),
   `lessons.jsonl`, `needs-teacher.jsonl`. The app
   copies the lessons to the Lab's lesson set `self-improvement`, where Dataset filter and hand review read them.
 
@@ -72,11 +82,19 @@ A stage is built by giving it a state of `next` in `improve::stack` and a step i
   and 4 at once gave 6.8, 5.3 and 8.3 answers a minute. On the same 41 questions 1 at once got 37 right and 4 at once 32;
   too few to tell from luck. The graphics card was free 1.5 to 1.7 seconds after a stop.
 - Not yet measured with the chat's settings: whether 4 at once is still faster, and as often right.
+- `improve_rules.rs` gives the same numbers and verdicts, draw for draw, as Models' own program (answers.py) on 12 made-up
+  tests (`crates/brain/tests/lab/improve-answers.json`). How often the method keeps a good or a bad change was only
+  simulated, by Models: unproven in our lab, as we have yet to test.
+- By count, first checks with 160 practice questions and 200 hidden ones are about 2,800 answers: near 6 hours at 8 a minute.
+- Waits for the owner's answer: loading a trained add-on that a run made active at each new chat, without a yes. Only
+  Models said it may, so it isn't built.
 - Not built: collecting real failures from chats; looking up a missing fact as a proposed Lightwell entry (every weak
   point gets skill edits first).
-- Confirmed by Models: `min_net` counts for one round, and "got worse" means at least 3 of 20 answers.
+- Confirmed by Models: "got worse" means at least 3 of 20 answers.
+- Read by us, not yet confirmed: the app against itself passes practice when all kinds together are clearly ahead; the look
+  back uses 3 rounds of the hidden set and isn't counted as a use.
 
 ## Next step
 
-Models' `practice.jsonl`, `rules.json`, hidden questions and lesson questions go in `<home>/improve/tests/`. On the desktop: the new runner.ps1 (its restart needs
-the owner's own go), this build, then one short scheduled run.
+On the desktop, this build first, then Models' version 2 `rules.json` and 200 hidden questions with groups in
+`<home>/improve/tests/` (this build refuses the older rules, the older build the new ones), then one short scheduled run.

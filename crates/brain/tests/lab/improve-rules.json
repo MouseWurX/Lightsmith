@@ -1,0 +1,1 @@
+{"version":2,"practice":{"rounds":2,"part_net":2},"hidden":{"aim_rounds":[2,2,2,2],"win_p":0.03,"stop_p":[1,0.55,0.25],"other_rounds":[1,2],"lean_p":0.2,"rest_p":0.1},"max_slower":1.25,"hidden_uses":5,"more_tests":2,"look_back":3}

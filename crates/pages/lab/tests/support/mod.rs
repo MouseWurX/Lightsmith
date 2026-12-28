@@ -218,7 +218,7 @@ pub fn improve_view(running: bool) -> Value {
         "model": "qwen-4b", "skillsOn": true, "queue": true, "problem": "", "folder": "/home/improve", "day": 1,
         "days": ["Sat, Dec 26", "Sun, Dec 27", "Mon, Dec 28", "Tue, Dec 29", "Wed, Dec 30", "Thu, Dec 31", "Fri, Jan 1"],
         "stack": [
-            { "kind": "check", "title": "First checks", "state": "done", "says": "Skills off against on, practice: 251 of 400 answers right (200 questions, 2 times each) before, 270 after. 24 questions better, 11 worse; by luck alone this good a result comes 2 in 100 times. Hidden test: no win." },
+            { "kind": "check", "title": "First checks", "state": "done", "says": "Skills off against on, practice: 251 of 400 answers right before, 270 after. Fixed 24, broke 11 of 200 questions. Change +5 points (95% range 0 to +10). Luck alone gives one this big 4 in 100 times. Hidden test: uncertain." },
             { "kind": "point", "point": "order", "skill": "chat", "title": "Order", "state": "lessons", "says": "17 of 40 answers right. No edit helped in 3 tries, so it needs lessons." },
             { "kind": "point", "point": "sums", "skill": "chat", "title": "Sums", "state": "waiting", "says": "A better version waits for your answer." },
             { "kind": "point", "point": "search", "skill": "chat", "title": "Search", "state": "next", "says": "25 of 40 answers right. 1 of 3 edits tried." },
@@ -230,8 +230,13 @@ pub fn improve_view(running: bool) -> Value {
         "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
         "run": if running { json!({ "state": "running", "says": "Search, edit 2 of 3. 18 of 60.", "perHour": 212 }) } else { Value::Null },
         "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": "---\nname: chat\n---\nAnswer.", "text": "---\nname: chat\n---\nCheck the units, then answer.",
-            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }],
-            "totalSays": "262 of 400 answers right (200 questions, 2 times each) before, 281 after. 21 questions better, 6 worse; by luck alone this good a result comes less than 1 in 100 times." }],
+            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "11 of 40 answers right before, 24 after. Fixed 8, broke 1 of 20 questions. Change +33 points (95% range +14 to +52). Luck alone gives one this big less than 1 in 100 times.", "hidden": ["Sums: Fixed 14, broke 2 of 50 questions. Change +21 points (95% range +9 to +33). Luck alone gives one this big less than 1 in 100 times.", "All the others: Fixed 3, broke 4 of 150 questions. Change 0 points (95% range -2 to +2). Luck alone gives one this big 81 in 100 times."] }] }],
+        "estimate": "At 212 answers an hour, measured on this PC: an edit that goes nowhere takes up to 47 minutes, one that helps about 3.6 hours.",
+        "tries": [
+            { "point": "Sums", "edit": "Added: - Check the units, then answer.", "tier": "active", "word": "Active", "says": "Passed practice. Hidden test: active.", "hidden": ["Sums: Fixed 14, broke 2 of 50 questions. Change +21 points (95% range +9 to +33). Luck alone gives one this big less than 1 in 100 times."] },
+            { "point": "Order", "edit": "Added: - List the names first.", "tier": "promising", "word": "Promising", "says": "Passed practice. Hidden test: promising.", "hidden": [] },
+            { "point": "Order", "edit": "Removed: - Answer.", "tier": "dropped", "word": "Dropped", "says": "The quick try gained too little.", "hidden": [] }
+        ],
         "lessons": [
             { "id": "l-order-01", "point": "Order", "question": "Ana finished ahead of Finn. Edie finished ahead of Ana. Who came first?", "answer": "Edie is ahead of Ana, and Ana of Finn.\nAnswer: Edie", "tools": [], "right": "2 of 4" },
             { "id": "l-order-07", "point": "Order", "question": "Leo was not last. Jon finished ahead of Leo. Who came last?", "answer": "Answer: Mia", "tools": ["calculate"], "right": "1 of 4" }

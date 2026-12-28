@@ -39,6 +39,8 @@ pub struct Case {
     pub id: String,
     /// The skill it practises ("" when it doesn't say), for the self-improvement sets.
     pub skill: String,
+    /// The story it shares with others ("" when it stands alone): together they are one piece of evidence.
+    pub group: String,
     /// How its answer is marked (`right`), when it says.
     pub check: Option<Value>,
     /// The case as it was written.
@@ -109,7 +111,7 @@ impl Case {
         &self.turns[0].text
     }
     pub fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check", "group"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -154,7 +156,7 @@ impl Case {
             b if b == "nothing" => Beside::Nothing,
             b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
         };
-        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
+        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), group: v["group"].as_str().unwrap_or("").to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
     }
 }
 
