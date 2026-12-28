@@ -552,7 +552,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
                 continue;
             }
             match ev["type"].as_str() {
-                Some("tool") if ev["summary"] == crate::lightwell_again::LOOKING => back_at = Some(began.elapsed()),
+                Some("tool") if ev["summary"] == crate::lightwell_again::LOOKING || ev["summary"] == crate::lightwell_again::CHECKING => back_at = Some(began.elapsed()),
                 Some("final") => answer = ev["text"].as_str().unwrap_or("").to_string(),
                 Some("error") if error.is_null() => error = ev.get("text").or(ev.get("message")).or(ev.get("error")).cloned().unwrap_or(ev.clone()),
                 Some("done") => break,
@@ -620,11 +620,11 @@ fn the_note_beside_a_message_ends_before_the_message() {
     assert_eq!(given(&[json!({ "messages": messages })]), "");
 }
 
-/// The "I don't know" that `lightwell_again::after_unknown` sent back, or "".
+/// The answer that `lightwell_again` sent back, or "".
 fn first_answer(sent: &[Value]) -> String {
     let find = |r: &Value| {
         let list = r["messages"].as_array()?;
-        let at = list.iter().rposition(|m| m["content"].as_str().is_some_and(|t| t.contains(crate::lightwell_again::SENT_BACK)))?;
+        let at = list.iter().rposition(|m| m["content"].as_str().is_some_and(|t| [crate::lightwell_again::SENT_BACK, crate::lightwell_again::NAMES_FROM].iter().any(|w| t.contains(w))))?;
         list[..at].iter().rev().find(|m| m["role"] == "assistant").and_then(|m| m["content"].as_str()).map(str::to_string)
     };
     sent.iter().find_map(find).unwrap_or_default()

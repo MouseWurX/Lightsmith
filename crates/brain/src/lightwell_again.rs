@@ -4,10 +4,12 @@
 //!
 //! - `beside_search`: a web search is a lookup too. What the packs have on its words goes under the results.
 //! - `after_unknown`: an answer that says "I don't know" is sent back once, with the nearest entries and where to look.
-//! Neither runs a model. Both follow Look up knowledge; `lookAgain: false` in settings.json, on no page, turns only these
-//! two off, so a test can compare the app with and without them. Handoff: docs/handoffs/lookup-unprompted.md.
+//! - `after_made_up`: an answer written with no tool call, beside a note from the library, that names things neither the
+//!   note nor the chat has, is sent back once and pointed to lookup (Qwen 4, 27 Dec 2026: 9 of its 13 wrong answers beside a note).
+//! None runs a model. All follow Look up knowledge; `lookAgain: false` in settings.json, on no page, turns only these
+//! three off, so a test can compare the app with and without them. Handoff: docs/handoffs/lookup-unprompted.md.
 
-use crate::agent::facts;
+use crate::agent::{facts, guards};
 use crate::library::Hit;
 use crate::{knowledge, library, library_embed, lightwell, looked_up};
 use serde_json::Value;
@@ -27,6 +29,10 @@ pub const SENT_BACK: &str = "You said you don't know, but not every place was lo
 
 /// What the chat shows while an answer is sent back.
 pub const LOOKING: &str = "Looking again before saying it isn't known";
+
+/// The same for `after_made_up`.
+pub const NAMES_FROM: &str = "nothing you were given says so, and you looked nothing up.";
+pub const CHECKING: &str = "Checking names the library's note doesn't have";
 
 fn on(cfg: &Value) -> bool {
     cfg[SWITCH] != false
@@ -123,6 +129,24 @@ pub fn after_unknown(lib: &Path, cfg: &Value, text: &str, turn: &[Value], web: b
     Some((format!("{SENT_BACK}{near}{next} Then write your whole answer again: it replaces your last one. If nothing has it, say so in a line."), web))
 }
 
+/// The answer `said` was written with no tool call in this `turn`, with the library's note beside the message. What to send
+/// back when it names things that `known` (the note and the whole chat) doesn't have, or None.
+pub fn after_made_up(cfg: &Value, text: &str, said: &str, known: &str, turn: &[Value]) -> Option<String> {
+    // Only English writes a capital for names and hardly anything else (German has one on every noun).
+    let english = text.split(|c: char| !c.is_alphanumeric()).any(|w| ["what", "who", "which", "when", "where", "how", "is", "are", "the", "did", "does", "do", "of"].contains(&w.to_lowercase().as_str()));
+    if !on(cfg) || !knowledge::tool_on(cfg) || !text.contains('?') || !english || turn.iter().any(|m| m["role"] == "tool") {
+        return None;
+    }
+    let mut names = guards::names_from_nowhere(said, known);
+    if names.is_empty() {
+        return None;
+    }
+    names.truncate(4);
+    let last = names.pop()?;
+    let named = if names.is_empty() { last } else { format!("{} and {last}", names.join(", ")) };
+    Some(format!("Your answer names {named}, but {NAMES_FROM} The note beside the question may be only the first step to the answer: call lookup for the next one, and go on until you have it. Then write your whole answer again: it replaces your last one. If the library doesn't have it, say which part is from your own knowledge."))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,5 +204,29 @@ mod tests {
         assert!(after("Thanks, that worked!", &[], true).is_none());
         assert!(after("Write a poem about rain.", &[], true).is_none());
         let _ = std::fs::remove_dir_all(&l);
+    }
+
+    /// Qwen 4's own answers in the browsing test on npc, 27 Dec 2026.
+    #[test]
+    fn an_answer_that_names_what_nothing_given_has_is_sent_back() {
+        let ask = "Fuvin fever is treated with a salve. Who is the mayor of the town near which the plant in that salve grows? End with a line: Answer: <answer>";
+        let known = format!("{ask}\nThe app looked this message up in the user's knowledge library.\nFuvin fever: treated with = Brelol salve. Source: Fevers and salves, Medicine > Fevers. Read on 20 December 2026.");
+        let after = |said: &str, turn: &[Value]| after_made_up(&json!({}), ask, said, &known, turn);
+        let got = after("Answer: Pevrel Lunt is the mayor of Harrowm, the town near where brineth grows.", &[]).unwrap();
+        assert!(got.starts_with("Your answer names ") && got.contains("Lunt and Harrowm") && got.contains("call lookup"), "{got}");
+        assert!(after("Answer: Mayor Elara Thornebrook", &[]).unwrap().contains("Elara Thornebrook"));
+        assert!(after("Answer: Weaver", &[]).is_some(), "one word is the answer, not the start of a sentence");
+        for fine in [
+            "The fever is treated with Brelol salve. Nothing here says who the mayor is.",
+            "## Where It Grows\n\n**Key Facts**\nFuvin fever is treated with Brelol salve (read in December, says the FDA).\n```\nlet Town = Mayor::new();\n```",
+            "The fever is treated with Brelol salve.\n\nNote: **this** is not confirmed.",
+            "According to the note, Fuvin fever's treatment is Brelol salve. Source: https://Fevers.example/Salves",
+        ] {
+            assert_eq!(after(fine, &[]), None, "{fine}");
+        }
+        let looked = json!({ "role": "tool", "tool_name": "lookup", "content": "x" });
+        assert_eq!(after("Answer: Pevrel Lunt", &[looked]), None, "looked up");
+        assert_eq!(after_made_up(&json!({ "lookAgain": false }), ask, "Answer: Pevrel Lunt", &known, &[]), None);
+        assert_eq!(after_made_up(&json!({}), "Wer hat das geschrieben?", "Ein Mann aus Berlin mit Hut", "", &[]), None, "German nouns");
     }
 }

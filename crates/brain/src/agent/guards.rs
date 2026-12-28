@@ -188,6 +188,58 @@ pub fn says_unknown(text: &str) -> bool {
     test(KNOW, "i", text) || test(NONE, "i", text)
 }
 
+/// The names in an answer that `known` (everything the model was given) doesn't hold, as they were written, neighbours
+/// together: "Pevrel Lunt". A capital that only starts a sentence isn't a name, unless the sentence is hardly more than
+/// that word ("Answer: Dorath"). Headings, code, links, months and words all in capitals don't count.
+pub fn names_from_nowhere(said: &str, known: &str) -> Vec<String> {
+    const TIME: &[&str] = &["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    let pieces = |t: &str| t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+    let known: std::collections::HashSet<String> = pieces(known).into_iter().collect();
+    let has = |w: &str| pieces(w).iter().all(|p| known.contains(p) || known.contains(p.trim_end_matches('s')) || TIME.contains(&p.as_str()));
+    let (mut out, mut code): (Vec<String>, bool) = (Vec::new(), false);
+    for line in said.lines() {
+        let line = line.trim();
+        if line.starts_with("```") {
+            code = !code;
+            continue;
+        }
+        if code || line.starts_with('#') || line.starts_with('|') || (line.starts_with("**") && line.ends_with("**")) || line.ends_with(':') {
+            continue;
+        }
+        // Sentences, and what follows a colon, start with a capital of their own.
+        let mut sentences: Vec<Vec<&str>> = vec![Vec::new()];
+        for w in line.split_whitespace().filter(|w| !w.contains("://") && !w.contains('`')) {
+            sentences.last_mut().unwrap().push(w);
+            if w.trim_end_matches(['*', '_', '"', '\u{201d}', ')']).ends_with(['.', '!', '?', ':', ';']) {
+                sentences.push(Vec::new());
+            }
+        }
+        for s in sentences {
+            let mut name: Vec<String> = Vec::new();
+            for (i, w) in s.iter().enumerate() {
+                let bare = w.trim_matches(|c: char| !c.is_alphanumeric());
+                let bare = bare.strip_suffix("'s").or(bare.strip_suffix("\u{2019}s")).unwrap_or(bare);
+                let capital = bare.chars().next().is_some_and(char::is_uppercase) && bare.chars().any(char::is_lowercase) && bare.chars().count() > 1;
+                if capital && !has(bare) && (i > 0 || (s.len() <= 2 && !w.contains(':'))) {
+                    name.push(bare.to_string());
+                    if w.ends_with(|c: char| c.is_alphanumeric()) {
+                        continue;
+                    }
+                }
+                if !name.is_empty() {
+                    out.push(std::mem::take(&mut name).join(" "));
+                }
+            }
+            if !name.is_empty() {
+                out.push(name.join(" "));
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|n| seen.insert(n.clone()));
+    out
+}
+
 /// Bob's Hands: id and label (hands-settings.js HANDS).
 pub const HANDS: &[(&str, &str)] = &[("files", "Files"), ("sort", "Sort and rename"), ("run", "Run programs and scripts"), ("schedules", "Schedules"), ("apps", "Open and use apps"), ("office", "Office documents and converting"), ("security", "Security and privacy"), ("maker", "Make his own tools"), ("browser", "Use a browser"), ("mcp", "Connected apps (MCP)"), ("routines", "Routines"), ("packs", "Tool packs from other people")];
 

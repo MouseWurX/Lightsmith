@@ -4780,6 +4780,20 @@ impl Driver for Live<'_> {
         Some(again)
     }
 
+    fn made_up(&mut self, said: &str, msgs: &[Value], turn_start: usize) -> Option<String> {
+        let env = self.env.as_ref()?;
+        let packs = self.given.as_ref().is_some_and(|g| g.packs().next().is_some());
+        if !packs || crate::mesh_jobs::guest_of(&env.cfg).is_some() {
+            return None;
+        }
+        // Everything the model was given: the chat, the note with memories in it, the map and the user's own name.
+        let mut known: Vec<String> = msgs.iter().map(|m| m["content"].as_str().map_or_else(|| m["content"].to_string(), str::to_string)).collect();
+        known.extend([self.turn_text.clone(), self.given.as_ref()?.full(), env.recalled.clone(), self.map.clone(), js::string(env.cfg.get("userName"))]);
+        let note = crate::lightwell_again::after_made_up(&env.cfg, &self.turn_text, said, &known.join("\n"), msgs.get(turn_start..).unwrap_or_default())?;
+        self.emit(json!({ "type": "tool", "name": "lookup", "summary": crate::lightwell_again::CHECKING }));
+        Some(note)
+    }
+
     fn offer_hand(&mut self, need: &str) -> Built<Option<String>> {
         let Some(env) = self.env.clone() else { return Ok(None) };
         let name = tools::switches_off(&env).into_iter().find(|s| s.key == need).map(|s| s.name);

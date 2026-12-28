@@ -2155,7 +2155,7 @@ fn an_answer_that_doesnt_know_is_looked_up_once_more() {
     std::fs::write(pack.join("facts.jsonl"), facts.join("\n")).unwrap();
     let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
     let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
-    let m = mock(vec![json!({ "content": "I don't know who that is." }), json!({ "content": "Neither the library nor I know the mayor of Ostmor." }), json!({ "content": "Paris." })], clock.clone(), 0);
+    let m = mock(vec![json!({ "content": "I don't know who that is." }), json!({ "content": "Neither the library nor I know the mayor of Ostmor." }), json!({ "content": "Paris." }), json!({ "content": "It boils at 131.4 C, as Pevrel Lunt is known to have measured." }), json!({ "content": "It boils at 131.4 C. The library only has its boiling point, not who measured it." })], clock.clone(), 0);
     let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
@@ -2193,6 +2193,15 @@ fn an_answer_that_doesnt_know_is_looked_up_once_more() {
     assert!(saved.contains("Neither the library nor I") && !saved.contains("I don't know who that is"), "{saved}");
     assert_eq!(ask("What is the capital of France?"), Vec::<String>::new());
     assert_eq!(log().len(), 3);
+    // Beside a note, an answer with names from nowhere goes back once too, and the next one stays.
+    let tools = ask("What is the boiling point of tervane?");
+    assert!(tools.iter().any(|t| t == "Checking names the library's note doesn't have"), "{tools:?}");
+    let sent = log();
+    assert_eq!(sent.len(), 5);
+    let note = sent[4]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+    assert!(note.contains("Pevrel Lunt") && note.contains("call lookup"), "{note}");
+    let saved = std::fs::read_to_string(home.data_dir.join("sessions/main.json")).unwrap();
+    assert!(saved.contains("only has its boiling point") && !saved.contains("Pevrel Lunt is known"), "{saved}");
     while desk.busy() {
         std::thread::sleep(Duration::from_millis(10));
     }

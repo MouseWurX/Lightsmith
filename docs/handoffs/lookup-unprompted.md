@@ -6,14 +6,14 @@ every message up itself ([lightwell-lookup.md](lightwell-lookup.md)), but only b
 
 ## Code map locations
 
-- `crates/brain/src/lightwell_again.rs`: both new looks and their words.
+- `crates/brain/src/lightwell_again.rs`: the three new looks and their words.
 - `crates/brain/src/library.rs` `search_near`; `library_pack -- again` shows what a web search would bring, with no model.
 - `crates/brain/src/agent/live.rs`: `look_up` (web searches), `look_again`, `shelf_given` (what the turn was given already).
-- `crates/brain/src/agent/flow.rs` `check_reply`, `crates/brain/src/agent/guards.rs` `says_unknown`.
+- `crates/brain/src/agent/flow.rs` `check_reply`, `crates/brain/src/agent/guards.rs` `says_unknown`, `names_from_nowhere`.
 
 ## How it works
 
-The rule behind both: don't ask the model to remember the library, look for it.
+The rule behind all three: don't ask the model to remember the library, look for it.
 
 1. **A web search is a lookup too** (`beside_search`). Models go to the web unasked far more often than to `lookup`, and their
    search has other words than the question. The packs are searched with those words, by the same fit check as for a message,
@@ -25,12 +25,20 @@ The rule behind both: don't ask the model to remember the library, look for it.
    about the user's own day ("What did I have for breakfast?", "am I", "have I") is not sent back at all: only they know.
    It comes before "You now have every tool ...", which loaded every tool and read the whole prompt again.
 
-Each entry is given once a turn. No new setting: both follow Look up knowledge, and the second still points to the web when
+3. **A made-up answer is caught by its names** (`after_made_up`). With the library's note beside the question and no tool
+   called, an answer that names things found in neither the note nor the chat goes back once and is pointed to `lookup`. In
+   the browsing test on Qwen 4 (27 Dec 2026), 13 of the 19 wrong answers were like that: the note had the first step, and
+   the model made up the rest. Only with a note: without one, a right answer from general knowledge names new things too.
+   Names, not numbers, and only for questions in English.
+
+An answer goes back once a turn, for 2 or 3, never both.
+
+Each entry is given once a turn. No new setting: all follow Look up knowledge, and the second still points to the web when
 that is off. Not for another device's jobs. A cloud chat head isn't sent back, since each ask costs money.
 
 The tool's description, its replies and the note beside a message are word for word as before.
 
-To compare with and without: `"lookAgain": false` in settings.json turns off both looks and nothing else. It is for tests, so it
+To compare with and without: `"lookAgain": false` in settings.json turns off all three looks and nothing else. It is for tests, so it
 is on no page. `lookup_trial` takes it through `--settings` and writes down each answer that was sent back
 ([lookup-trial.md](../lookup-trial.md)).
 
@@ -53,7 +61,15 @@ After "I don't know", with entries:
 With none: `... looked in. Before you say so, call lookup with other words for it, or web_search. Then write ...`. Only the
 tools not used yet are named.
 
+When an answer names things from nowhere (new on 28 Dec 2026):
+
+    Your answer names Pevrel Lunt and Harrowm, but nothing you were given says so, and you looked nothing up. The note beside the question may be only the first step to the answer: call lookup for the next one, and go on until you have it. Then write your whole answer again: it replaces your last one. If the library doesn't have it, say which part is from your own knowledge.
+
 ## Measured
+
+**The check for made-up names, on saved answers** (no model run): of Qwen 4's answers on npc that had a note and no tool
+call, it flags 12 of 13 wrong ones, and none of 24 right ones or 23 unmarked ones. The names were tuned on these same answers. Whether
+the answer sent back comes out right is not measured yet.
 
 **With Qwen 4 35B** (IQ3_XXS, Lamplight 58) on the owner's computer, 32 made-up questions, two passes of each side, old and new
 alternating, on commit 24078381. A third pass didn't run: free memory ran low and the guard stopped the job.
@@ -107,7 +123,8 @@ passages with a word that next to nothing else has come first (`library::search_
 - Agreed with Models, 27 Dec 2026: this is off on both sides while the wording is tested, then gets its own run, on and off,
   on the wording that wins. Counted there: answers sent back, right "it isn't there" answers turned wrong, extra time.
 - `says_unknown` knows English only.
-- A wrong answer given with confidence isn't caught: nothing in it says to look. Reading the engine's own word odds is the
+- A confident wrong answer with no note beside the question isn't caught, nor one that is only a wrong number:
+  nothing in it says to look. Reading the engine's own word odds is the
   way others do it ([FLARE](https://arxiv.org/abs/2305.06983)); it needs a cut-off measured for each model.
 - Left out: naming the nearest entries beside every message that has no note. It would reach a confident wrong answer too, but it puts
   unrelated entries beside everyday questions, so it needs a test of its own first.

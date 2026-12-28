@@ -301,6 +301,11 @@ pub trait Driver {
     fn look_again(&mut self, _turn: &[Value]) -> Option<(String, bool)> {
         None
     }
+    /// The answer `said` names things that neither the library's note nor the chat (`msgs`, the turn from `turn_start`) has,
+    /// and nothing was looked up: what to send back.
+    fn made_up(&mut self, _said: &str, _msgs: &[Value], _turn_start: usize) -> Option<String> {
+        None
+    }
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
@@ -1726,6 +1731,19 @@ impl Turn<'_> {
                     ctx.groups.as_mut().unwrap().add(&g);
                 }
                 ctx.cant_retried = true;
+                ctx.take_new = true;
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+                self.msgs.push(hidden(&note));
+                ctx.retrying = true;
+                self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+                return Ok(Next::Again);
+            }
+        }
+        // A made-up answer beside a note from the library says nothing of not knowing: its names give it away.
+        if !unknown && !empty && !ctx.looked_again && !ctx.no_tools && nudge_ok && phase != Phase::Plan {
+            let before: Vec<Value> = self.msgs.iter().enumerate().filter(|(i, _)| Some(*i) != *ri).map(|(_, m)| m.clone()).collect();
+            if let Some(note) = self.driver.made_up(&text, &before, turn_start) {
+                ctx.looked_again = true;
                 ctx.take_new = true;
                 ctx.cant_at = ri.map(|i| (i, self.tool_count()));
                 self.msgs.push(hidden(&note));
