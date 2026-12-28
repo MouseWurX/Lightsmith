@@ -76,6 +76,9 @@ model's server held about 0.6 GB with these packs. A Wikipedia index is far larg
 
 ## Left
 
+- The first lookup after the update fills the tables of names and numbers from the facts, and waits for it: 7 s, once, with
+  1,232,402 facts on four processor cores. The facts table itself is not rebuilt. PR 222 makes links again in the
+  background; once it is merged, fill these the same way, with lookups going by own names until they are ready.
 - Not checked in the app, nor on Lamplight: the scores used upstream llama.cpp on the processor.
 - The passage cut-off is the Models project's, from Wikipedia. It was not measured again here, and how passages near by
   meaning sit beside facts was only tried with made-up packs.
