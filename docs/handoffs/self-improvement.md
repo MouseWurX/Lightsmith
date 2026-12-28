@@ -94,9 +94,10 @@ A stage is built by giving it a state of `next` in `improve::stack` and a step i
 - By count, first checks with 200 practice questions (20 of each of 10 kinds, all read) and 200 hidden ones are about 2,800 answers: near 6 hours at 8 a minute.
 - Not built, and off until the owner approves the finished rule: loading the trained add-on `checkpoints/active.json` names at
   each new chat.
-- Left out of Models' rules: the plain model's scores (nothing says which file it is, and the run loads one model), fresh
-  answers from the parent after 5 duds in a row (a hidden set is worn out by then), and every trial but the skill edit.
-  The first version is the first skill text, answered by the present model.
+- Left out of Models' rules, agreed with them: the plain model's scores (the same file without a trained add-on, so nothing
+  to show until one is in use; then in an engine start of its own, never two models at once) and every trial but the skill
+  edit, so the other labels rest on signs or a guess and say so. The first version is the first skill text, saved with the
+  model that read it; another model starts the line of kept versions afresh.
 - Not built: collecting real failures from chats; looking up a missing fact as a proposed Lightwell entry (every weak
   point gets skill edits first).
 - Confirmed by Models: "got worse" means at least 3 of 20 answers.

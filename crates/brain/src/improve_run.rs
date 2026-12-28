@@ -282,13 +282,22 @@ impl<'a> Run<'a> {
         improve::write(self.home, "hidden-results.json", &all)
     }
 
-    /// The skill's text as it was when it entered the loop. It never moves.
+    /// The skill's text as it was when it entered the loop, kept with the model that read it. It never moves; another model
+    /// starts the line of kept versions afresh.
     fn first(&self, skill: &str) -> Res<String> {
-        if let Some(t) = self.at("/kept")[skill][0]["text"].as_str() {
+        let v = self.at("/kept")[skill][0].clone();
+        if let Some(t) = v["text"].as_str().filter(|_| v["model"] == json!(self.id())) {
             return Ok(t.to_string());
         }
         let t = skill_file(self.home, skill).ok_or(format!("no skill named {skill}"))?;
-        self.change(|r| r["kept"][skill] = json!([{ "text": t }]))?;
+        self.change(|r| {
+            r["kept"][skill] = json!([{ "text": t, "model": self.id() }]);
+            for k in ["front", "line"] {
+                if let Some(o) = r[k].as_object_mut().filter(|_| !v.is_null()) {
+                    o.remove(skill);
+                }
+            }
+        })?;
         Ok(t)
     }
 
@@ -344,6 +353,15 @@ impl<'a> Run<'a> {
         let said = predict(table, &rules.needs, &seen);
         Ok(json!({ "hurt": j.hurt, "broken": seen.broken, "signs": seen.signs, "again": seen.again, "trials": seen.trials, "failed": [], "label": said.fix, "said": [said.fix], "how": said.how, "problem": said.problem, "why": said.why }))
     }
+    /// What a label rests on: a trial, the signs on the broken replies, or a guess.
+    fn why(how: &str, why: &str) -> String {
+        match how {
+            "shown" => format!("shown by a trial: {why}"),
+            "signs" => format!("read from the signs: {why}"),
+            "guess" => format!("a guess: {why}"),
+            _ => why.into(),
+        }
+    }
     /// How a test ended, for the record: the kinds hurt by name, and the fix.
     fn outcome(tier: Tier, needs: &Value) -> String {
         if tier != Tier::Held {
@@ -351,7 +369,7 @@ impl<'a> Run<'a> {
         }
         let hurt: Vec<String> = strings(&needs["hurt"]).iter().map(|h| improve::title(h)).collect();
         let fix = needs["label"].as_str().map_or("a fix".into(), improve::with_article);
-        format!("it won, but it hurt: {}. It needs {fix} ({})", hurt.join(", "), needs["why"].as_str().unwrap_or(""))
+        format!("it won, but it hurt: {}. It needs {fix} ({})", hurt.join(", "), Self::why(needs["how"].as_str().unwrap_or(""), needs["why"].as_str().unwrap_or("")))
     }
     /// The fix made on a held edit didn't get it through, so its label moves on. When nothing is left to try, it is left alone.
     fn failed(&self, k: &str, i: usize, rules: &Rules) -> Res<()> {
@@ -377,7 +395,7 @@ impl<'a> Run<'a> {
                 l.push(json!(f));
             }
             t["result"] = json!(match &said.fix {
-                Some(f) => format!("It won, but hurt another kind, and {} didn't mend it. It needs {} ({}).", improve::with_article(tried.last().map_or("", |t| t)), improve::with_article(f), said.why),
+                Some(f) => format!("It won, but hurt another kind, and {} didn't mend it. It needs {} ({}).", improve::with_article(tried.last().map_or("", |t| t)), improve::with_article(f), Self::why(said.how, &said.why)),
                 None => {
                     t["tier"] = json!(Tier::Uncertain.name());
                     "It won, but hurt another kind, and no fix known for it helped.".to_string()

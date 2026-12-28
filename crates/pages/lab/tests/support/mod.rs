@@ -234,7 +234,7 @@ pub fn improve_view(running: bool) -> Value {
         "estimate": "At 212 answers an hour, measured on this PC: an edit that goes nowhere takes up to 47 minutes, one that helps about 3.6 hours.",
         "beside": "Asked again with nothing changed, 21 of 200 questions broke and 24 came right.",
         "tries": [
-            { "point": "Rates", "edit": "Added: - Write the units first.", "tier": "needs a fix", "word": "Needs weight programming", "says": "Passed practice. Hidden test: it won, but it hurt: Order. It needs weight programming (stuck replies: 5 of 9 broken answers).", "hidden": [] },
+            { "point": "Rates", "edit": "Added: - Write the units first.", "tier": "needs a fix", "word": "Needs weight programming", "says": "Passed practice. Hidden test: it won, but it hurt: Order. It needs weight programming (read from the signs: stuck replies: 5 of 9 broken answers).", "hidden": [] },
             { "point": "Sums", "edit": "Added: - Check the units, then answer.", "tier": "active", "word": "Active", "says": "Passed practice. Hidden test: active.", "hidden": ["Sums: Fixed 14, broke 2 of 50 questions. Change +21 points (95% range +9 to +33). Luck alone gives one this big less than 1 in 100 times."] },
             { "point": "Order", "edit": "Added: - List the names first.", "tier": "promising", "word": "Promising", "says": "Passed practice. Hidden test: promising.", "hidden": [] },
             { "point": "Order", "edit": "Removed: - Answer.", "tier": "dropped", "word": "Dropped", "says": "The quick try gained too little.", "hidden": [] }

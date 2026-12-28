@@ -300,10 +300,19 @@ fn an_edit_that_wins_but_hurts_another_kind_gets_its_fix_named_and_is_mended_onc
             assert_eq!(point["state"], "needs lessons");
         } else {
             assert_eq!((&held["tier"], &n["how"], &n["worked"], &point["state"]), (&json!("mended"), &json!("shown"), &json!("skill edit"), &json!("waiting for tap")), "{r:#}");
-            assert_eq!(held["result"], "Passed practice. Hidden test: it won, but it hurt: Names. It needs a skill edit (it brought back 100% of 6 broken answers, against 0% by asking again).");
+            assert_eq!(held["result"], "Passed practice. Hidden test: it won, but it hurt: Names. It needs a skill edit (shown by a trial: it brought back 100% of 6 broken answers, against 0% by asking again).");
             let text = r["proposals"][0]["text"].as_str().unwrap();
             assert!(text.contains("Numbers only") && text.contains("Names as well"), "{text}");
             assert_eq!(r["kept"]["chat"].as_array().unwrap().len(), 2, "the first version and the one kept");
+            // Another model starts afresh, from the text in use.
+            assert_eq!(r["kept"]["chat"][0]["model"], improve::model_id(&cfg));
+            let mut old = r.clone();
+            old["kept"]["chat"][0] = json!({ "text": "old", "model": "another" });
+            old["points"]["sums"]["state"] = json!("open");
+            improve::write(&home, "record.json", &old).unwrap();
+            Run::new(&home, cfg.clone(), improve::sets(&home).unwrap(), doors(&url, 3).unwrap(), 16384).go().unwrap();
+            let l = improve::read(&home, "record.json")["kept"]["chat"].clone();
+            assert!(l.as_array().unwrap().len() == 1 && l[0]["text"] == json!(improve::skill_file(&home, "chat").unwrap()), "{l:#}");
             let b = Brain::with_machine(home.clone(), Machine::test());
             std::fs::write(&home.config_file, cfg.to_string()).unwrap();
             assert!(improve::get_improve(&b, &Call::default()).body["beside"].as_str().unwrap().ends_with("The first fix named for a held change was right in 1 of 1."));
