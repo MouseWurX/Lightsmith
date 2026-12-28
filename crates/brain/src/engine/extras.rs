@@ -54,6 +54,27 @@ pub fn spec_types(args: &[String]) -> Vec<String> {
     }
     out
 }
+/// Guessing ahead on an engine that plans it: only what a person chose. With the setting off the engine is told so. The
+/// copy guesser is added to the model's own head, which naming one guesser alone would switch off. The engine finds an
+/// MTP head in a file beside the model itself, by the same "mtp" in its name as mtp_sidecar.
+pub fn planned_guess_args(cfg: &Value, info: Option<&gguf::Info>, gguf_file: &Path, args: &[String]) -> Vec<String> {
+    if has(args, "--spec-type") || has_any(args, DRAFT_BRAIN) {
+        return vec![];
+    }
+    let copy = is_true(&cfg["copyGuess"]);
+    if cfg["turboEveryday"] == Value::Bool(false) {
+        return sv(&["--spec-type", if copy { "ngram-mod" } else { "none" }]);
+    }
+    if !copy {
+        return vec![];
+    }
+    let mut own = if mtp_slower(info) { vec![] } else { mtp_args(gguf_file) };
+    match own.get_mut(1) {
+        Some(t) => t.push_str(",ngram-mod"),
+        None => own = sv(&["--spec-type", "ngram-mod"]),
+    }
+    own
+}
 pub fn copy_guess_args(cfg: &Value, build: u64, args: &[String]) -> Vec<String> {
     if !is_true(&cfg["copyGuess"]) || !new_spec_flags(build) {
         return vec![];
@@ -73,6 +94,10 @@ const READING_PICKS: &[&str] = &["normal", "faster", "fastest", "auto"];
 pub fn reading_pick(cfg: &Value, model: &str) -> String {
     let p = at(cfg, &["readingFor", model]).as_str().filter(|p| READING_PICKS.contains(p));
     p.or_else(|| cfg["readingSpeed"].as_str().filter(|p| READING_PICKS.contains(p))).unwrap_or("normal").to_string()
+}
+/// Reading speed on "Automatic": the step comes from the card's size and the last prompts, not from a person.
+pub fn reading_is_auto(cfg: &Value, model: &str) -> bool {
+    reading_pick(cfg, model) == "auto"
 }
 /// The reading step Auto or the pick chooses (0 = the engine's own).
 pub fn reading_steps(cfg: &Value, recent: &[f64], model: &str) -> u64 {
@@ -676,6 +701,13 @@ pub fn conductor_on(cfg: &Value) -> bool {
 /// The last release whose own memory plan reads part 1 of a split model only (Lamplight's PR 254 reads them all): a
 /// model with its weights in the later parts is placed by the launcher up to here.
 pub const GUPPI_PART1_TO_BE: u64 = 56;
+/// From this release Lamplight picks every setting that isn't passed (chat size, memory type, step, placement, MTP, the
+/// guess limit, prompt reuse), and a passed one switches its own pick off. So from here the launcher passes only what a
+/// person chose. The number is Lamplight's plan (handoffs 178), not a release yet; the running server confirms it with
+/// "guppi": true in GET /props (server.rs).
+pub const PLANS_ALL_FROM_BE: u64 = 60;
+/// Set to 1, a flag given to such an engine is kept and it picks only the rest.
+pub const HAND_KEY: &str = "LLAMA_GUPPI_HAND";
 /// Lamplight plans its own memory and reading steps from this release on (GUPPI in the engine, on by default).
 pub const GUPPI_FROM_BE: u64 = 51;
 /// The launcher's own Conductor is the default from Lamplight 43 until the engine does the job itself: its expert

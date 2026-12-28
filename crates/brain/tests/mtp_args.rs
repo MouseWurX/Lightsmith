@@ -1,7 +1,7 @@
 // Qwen 4's MTP head and Lamplight (engine/args.rs, extras::mtp_engine_ready). Every model file is a small GGUF
 // header in a temp folder removed when the test ends; nothing on the computer is read and no program is started.
 
-use lightsmith_brain::engine::args::{build_args, exe_path, Built, Facts, Memory};
+use lightsmith_brain::engine::args::{build_args, exe_path, start_env, Built, Facts, Memory};
 use lightsmith_brain::engine::extras::Caps;
 use lightsmith_brain::engine::gguf::write_fixture;
 use serde_json::{json, Value};
@@ -44,6 +44,24 @@ fn with_mtp(root: &Path, a: &str, head: bool) -> PathBuf {
     p
 }
 
+fn facts(root: &Path) -> Facts {
+    Facts {
+        free_ram: 24e9,
+        container_free: f64::INFINITY,
+        total_ram: 34359738368.0,
+        cpus: 8,
+        cpu_model: "Test CPU".into(),
+        arm: false,
+        platform: "linux".into(),
+        caps: Caps::default(),
+        help: None,
+        version: None,
+        container_limit: None,
+        on_battery: false,
+        template_dir: root.join("templates"),
+    }
+}
+
 fn start(root: &Path, gguf: &Path, extra: Value, cpu: bool) -> Built {
     let r = root.to_string_lossy();
     let mut cfg = json!({
@@ -60,21 +78,7 @@ fn start(root: &Path, gguf: &Path, extra: Value, cpu: bool) -> Built {
             cfg[k] = v.clone();
         }
     }
-    let facts = Facts {
-        free_ram: 24e9,
-        container_free: f64::INFINITY,
-        total_ram: 34359738368.0,
-        cpus: 8,
-        cpu_model: "Test CPU".into(),
-        arm: false,
-        platform: "linux".into(),
-        caps: Caps::default(),
-        help: None,
-        version: None,
-        container_limit: None,
-        on_battery: false,
-        template_dir: root.join("templates"),
-    };
+    let facts = facts(root);
     let exe = exe_path(&cfg, "linux");
     build_args(&cfg, "q", None, cpu, None, 18080, &exe, &facts, &Memory::default()).unwrap()
 }
@@ -146,4 +150,69 @@ fn qwen4_has_no_guess_gate_from_lamplight_59() {
     let b = start(&t.0, &g, plain.clone(), false);
     assert!(mtp_on(&b) && gate(&b).is_none(), "{:?} {:?}", b.args, b.tune_env);
     assert_eq!(gate(&start(&t.0, &qwen35(&t.0), plain, false)).as_deref(), Some("0.3"));
+}
+
+/// Dec 28 2026: from Lamplight 60 a passed setting switches the engine's own pick off, so nothing the launcher chose
+/// itself is on the command line or in the keys. 59 still gets all of it.
+#[test]
+fn from_lamplight_60_only_picked_settings_are_passed() {
+    let t = temp("plans");
+    let g = qwen4(&t.0, true);
+    const TUNING: &[&str] = &[
+        "-c", "-fa", "-ctk", "-ctv", "--fit", "--fit-target", "-ngl", "-b", "-ub", "--n-cpu-moe", "--moe-cache-mib", "--cache-reuse", "--cache-ram", "--spec-type", "--spec-draft-n-max", "-lv", "--load-mode", "--no-mmap",
+    ];
+    let on = |b: &Built| TUNING.iter().copied().filter(|f| b.args.iter().any(|a| a == f)).collect::<Vec<_>>();
+    let starting = json!({ "llamacpp": { "ctx": 32768, "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"] } });
+    lamplight(&t.0, "lamplight-59b12359");
+    let old = on(&start(&t.0, &g, starting.clone(), false));
+    for f in ["-c", "-ctk", "--fit", "--cache-reuse", "--cache-ram", "--spec-type", "--spec-draft-n-max"] {
+        assert!(old.contains(&f), "59 lost {f}: {old:?}");
+    }
+    lamplight(&t.0, "lamplight-60b12359");
+    for extra in [starting.clone(), json!({}), json!({ "smallStepFit": true, "readingSpeed": "auto", "hotExperts": true }), json!({ "engineTuning": { "mode": "conductor" } })] {
+        let b = start(&t.0, &g, extra.clone(), false);
+        assert!(on(&b).is_empty(), "{extra}: {:?}", b.args);
+        assert!(b.tune_env.is_empty() && b.engine_plans, "{extra}: {:?}", b.tune_env);
+        // The keys the engine starts with: only the one that says passed flags are a person's.
+        let mut keys = start_env(&extra, "q", None, &b, None, &Default::default(), &t.0.join("home/brain-engine/llama-server"), &facts(&t.0));
+        keys.remove("LD_LIBRARY_PATH");
+        assert_eq!(keys, [("LLAMA_GUPPI_HAND".to_string(), "1".to_string())].into(), "{extra}");
+        for f in ["-m", "--jinja", "-np", "--slot-save-path"] {
+            assert!(b.args.iter().any(|a| a == f), "{f}: {:?}", b.args);
+        }
+    }
+    // On the processor the launcher still plans.
+    assert!(on(&start(&t.0, &g, starting, true)).contains(&"-c"));
+    // On built-in graphics too, and the key keeps its flags whole. 59 doesn't get the key.
+    let shared = json!({ "sharedGraphics": true });
+    let hand = |b: &Built| start_env(&shared, "q", None, b, None, &Default::default(), &t.0.join("home/brain-engine/llama-server"), &facts(&t.0)).contains_key("LLAMA_GUPPI_HAND");
+    let b = start(&t.0, &g, shared.clone(), false);
+    assert!(on(&b).contains(&"-c") && on(&b).contains(&"-ngl") && !b.engine_plans && hand(&b), "{:?}", b.args);
+    lamplight(&t.0, "lamplight-59b12359");
+    assert!(!hand(&start(&t.0, &g, shared.clone(), false)));
+}
+
+/// What a person picked is still passed to Lamplight 60, alone.
+#[test]
+fn picked_settings_reach_lamplight_60() {
+    let t = temp("picked");
+    let g = qwen4(&t.0, true);
+    lamplight(&t.0, "lamplight-60b12359");
+    let has = |extra: Value, want: &[&str]| {
+        let b = start(&t.0, &g, extra, false);
+        assert!(b.args.windows(want.len()).any(|w| w == want), "{want:?}: {:?}", b.args);
+        b
+    };
+    let b = has(json!({ "sessionCtx": { "normal": 131072 }, "llamacpp": { "ctx": 131072 } }), &["-c", "131072"]);
+    assert!(!b.args.contains(&"-ctk".to_string()));
+    has(json!({ "brainMemType": { "q": "small" } }), &["-ctk", "q4_0"]);
+    has(json!({ "readingSpeed": "faster" }), &["-ub", "2048"]);
+    has(json!({ "llamacpp": { "args": ["--cache-ram", "1024"] } }), &["--cache-ram", "1024"]);
+    has(json!({ "llamacpp": { "nCpuMoe": { "q": 6 } } }), &["--n-cpu-moe", "6"]);
+    has(json!({ "llamacpp": { "gpuLayers": 9 } }), &["-ngl", "9"]);
+    has(json!({ "turboEveryday": false }), &["--spec-type", "none"]);
+    // The copy guesser is added to the model's own head, not put in its place.
+    has(json!({ "copyGuess": true }), &["--spec-type", "draft-mtp,ngram-mod"]);
+    let b = has(json!({ "engineTuning": { "mode": "hand", "brains": { "q": { "cacheMB": 2048, "registerRam": 1 } } } }), &["--moe-cache-mib", "2048"]);
+    assert_eq!(b.tune_env.get("LLAMA_MOE_REGISTER_RAM").map(String::as_str), Some("1"));
 }

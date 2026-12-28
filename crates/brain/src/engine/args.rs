@@ -63,6 +63,9 @@ pub struct Profile {
 /// What the engine remembers between loads (Node keeps these on its LlamaCpp object).
 #[derive(Debug, Clone, Default)]
 pub struct Memory {
+    /// The engine plans nothing, so the launcher does: LLAMA_GUPPI=0 is set on the computer, or the running server
+    /// said it has no plan of its own.
+    pub guppi_off: bool,
     /// The last prompts' sizes in tokens (Reading speed Auto, the Conductor's load step).
     pub recent_prompts: Vec<f64>,
     /// Brains loaded without --cache-reuse after an "Invalid input batch".
@@ -160,6 +163,10 @@ pub struct Built {
     /// Whether GUPPI may fit the reading step after this load (step_fit.rs; Node's stepFitCan without the step set
     /// by hand).
     pub step_fit_can: bool,
+    /// The engine plans every setting nobody picked by hand (`engine_plans_all`).
+    pub engine_plans: bool,
+    /// The chat size passed for this load. None: the engine picks it, or a flag typed by hand sets it.
+    pub size: Option<u64>,
 }
 
 /// A brain's files (resolve).
@@ -397,6 +404,30 @@ fn bigger_than_memory(cfg: &Value, f: &Facts, gguf_file: &Path) -> bool {
     let card = x::card_gb(cfg) * 1e9 * 0.8;
     ram > 0.0 && size > ram + card
 }
+/// Whether the engine is left to pick every setting that nobody set by hand (extras::PLANS_ALL_FROM_BE). Not on the
+/// processor, over lent cards, for the second server or on built-in graphics: the launcher still plans those.
+fn engine_plans_all(cfg: &Value, be: u64, cpu: bool, mem: &Memory) -> bool {
+    be >= x::PLANS_ALL_FROM_BE && !mem.guppi_off && !cpu && mem.lent.is_none() && mem.beside_threads.is_none() && !is_true(&cfg["sharedGraphics"])
+}
+
+/// Whether the chat size for this load was picked by a person: a Size for the session, one for the model, a `ctx` in the
+/// config file other than the one a new file starts with, or room for several questions at once (self-improvement).
+pub fn size_picked(cfg: &Value, model: &str) -> bool {
+    let session = &crate::status::current_session(cfg)["id"];
+    let chosen = |v: &Value| v.as_i64().is_some_and(|n| crate::status::CTX_CHOICES.contains(&n));
+    let pre = strings(&lc(cfg)["preArgs"]).unwrap_or_default();
+    session.as_str().is_some_and(|id| chosen(&cfg["sessionCtx"][id]))
+        || crate::agent::flow::picked_ctx(cfg, model).is_some()
+        || pos_int(&lc(cfg)["ctx"]).is_some_and(|c| c as u64 != DEFAULT_CTX)
+        || has_any(&pre, &["-np", "--parallel"])
+}
+
+/// `llamacpp.args` without the flags a new config file starts with (home_find.rs), which nobody picked.
+fn without_starting(hand: &[String]) -> Vec<String> {
+    const STARTING: [&str; 6] = ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"];
+    hand.strip_prefix(&STARTING.map(String::from)).unwrap_or(hand).to_vec()
+}
+
 fn ctx_value(ctx: Option<u64>, cfg: &Value) -> Value {
     match ctx.filter(|c| *c > 0) {
         Some(c) => Value::from(c),
@@ -647,7 +678,11 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     let be = be_no(exe);
     let n = |v: &Value, flag: &str| pos_int(v).map(|n| vec![flag.to_string(), n.to_string()]).unwrap_or_default();
     let model_args: Vec<String> = files.args.clone().or_else(|| strings(&lc["modelArgs"][model]).filter(|a| !a.is_empty())).unwrap_or_default();
-    let lc_args: Option<Vec<String>> = strings(&lc["args"]);
+    let plans_all = engine_plans_all(cfg, be, cpu, mem);
+    let lc_args: Option<Vec<String>> = match strings(&lc["args"]) {
+        a if plans_all => Some(without_starting(&a.unwrap_or_default())),
+        a => a,
+    };
     let mut hand = lc_args.clone().unwrap_or_default();
     hand.extend(model_args.iter().cloned());
     let tune = x::tuning_args(cfg, model, &hand, cpu);
@@ -682,7 +717,11 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     }
 
     let mut args: Vec<String> = strings(&lc["preArgs"]).unwrap_or_default();
-    args.extend(["-m".into(), gs.clone(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string(), "-c".into(), js_str(&c)]);
+    args.extend(["-m".into(), gs.clone(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string()]);
+    let sized = !plans_all || size_picked(cfg, model);
+    if sized {
+        args.extend(["-c".into(), js_str(&c)]);
+    }
     if let parts::Table::File(t) = &table {
         // The engine reads the value as a comma-separated list.
         let t = t.to_string_lossy();
@@ -732,7 +771,10 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     args.extend(n(&lc["batch"], "-b"));
     args.extend(n(&lc["ubatch"], "-ub"));
     let hand_batch = tune.taken.iter().any(|t| t == "-ub") || pos_int(&lc["batch"]).is_some() || pos_int(&lc["ubatch"]).is_some();
-    args.extend(x::reading_args(cfg, cpu, hand_batch, &mem.recent_prompts, model));
+    // "Automatic" is the launcher's own pick by card size; a named speed is the person's.
+    if !(plans_all && x::reading_is_auto(cfg, model)) {
+        args.extend(x::reading_args(cfg, cpu, hand_batch, &mem.recent_prompts, model));
+    }
     if cpu && is_true(&cfg["readyWhileTyping"]) {
         args.extend(["--slot-save-path".into(), x::start_dir(cfg).to_string_lossy().into_owned()]);
     } else if x::chat_places_on(cfg) {
@@ -758,6 +800,8 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         env.entry("LLAMA_GUPPI".into()).or_insert_with(|| "0".into());
         let by_hand = hand_batch || has_any(&hand, &["-b", "-ub", "--batch-size", "--ubatch-size"]);
         place_split(cfg, &mut args, &mut env, &gguf_file, info.as_ref(), c_u, cpu, by_hand, f, exe);
+    } else if plans_all && !pinned && fit_on {
+        // The engine places the model itself; `--fit on` would count as a placement by hand.
     } else if !pinned && !cpu && fit_on {
         args.extend(sv(&["--fit", "on"]));
     } else if !has(&args, "-ngl") {
@@ -794,7 +838,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     let step_fit_can;
     {
         let by_hand = prof.as_ref().is_some_and(|p| p.ub_cap > 0.0) || tuned_step || hand_step;
-        let can = x::step_fit_on(cfg) && !cpu && mem.beside_threads.is_none() && !by_hand && !is_true(&cfg["sharedGraphics"]);
+        let can = x::step_fit_on(cfg) && !plans_all && !cpu && mem.beside_threads.is_none() && !by_hand && !is_true(&cfg["sharedGraphics"]);
         step_fit_can = can;
         let asked = num(Some(&ctx_value(ctx, cfg)));
         let sf = if can && asked > 0.0 { super::step_fit::step_for(&mem.step_fit, model, asked as u64, be, false) } else { None };
@@ -812,7 +856,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     // The Conductor
     let mut cond = Cond::default();
     let card_bytes = x::card_gb(cfg) * 1024f64.powi(3);
-    if x::conductor_on(cfg) && (x::conductor_picked(cfg) || x::conductor_default_fits(be)) && !cpu && !tuned_step && !hand_step {
+    if !plans_all && x::conductor_on(cfg) && (x::conductor_picked(cfg) || x::conductor_default_fits(be)) && !cpu && !tuned_step && !hand_step {
         if !has(&args, "--slot-save-path") {
             args.extend(["--slot-save-path".into(), x::data_dir(cfg).join("conductor").to_string_lossy().into_owned()]);
         }
@@ -896,8 +940,12 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         // Number(cfg.gpuVramGB || cfg.cardGB) || 0
         let card = super::js::num0(Some(if truthy(&cfg["gpuVramGB"]) { &cfg["gpuVramGB"] } else { &cfg["cardGB"] })) * 1024f64.powi(3) * 0.9;
         let room = x::lock_room(f.total_ram, f.free_ram, (size - card).max(0.0), &f.platform, f.arm);
-        let add = x::lock_memory_args(cfg, &args, cpu, room);
-        args.extend(add);
+        if plans_all && room && !has(&args, "--mlock") {
+            args.push("--mlock".into());
+        } else {
+            let add = x::lock_memory_args(cfg, &args, cpu, room);
+            args.extend(add);
+        }
     }
     if build >= 4100 && !has(&args, "--no-webui") && !has(&args, "--webui") {
         args.push("--no-webui".into());
@@ -921,23 +969,25 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         notes.extend(said);
     }
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
-    let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
+    let split = plans_all || has_any(&args, &partly);
+    // From 60 the engine decides how the file is read; `--no-repack` is still the launcher's.
+    let reads_whole = !plans_all && !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {
         match load_flag(build, f.help.as_deref()) {
             Some("load-mode") => args.extend(sv(&["--load-mode", "none"])),
             Some(_) => args.push("--no-mmap".into()),
             None => {}
         }
-    } else if !cpu && build >= 12032 && !has_any(&args, &["-nr", "--no-repack", "--repack"]) && has_any(&args, &partly) && bigger_than_memory(cfg, f, &gguf_file) {
+    } else if !cpu && build >= 12032 && !has_any(&args, &["-nr", "--no-repack", "--repack"]) && split && bigger_than_memory(cfg, f, &gguf_file) {
         args.push("--no-repack".into());
     }
     if !has_any(&args, &["-np", "--parallel"]) {
         args.extend(sv(&["-np", "1"]));
     }
-    if build >= 4500 && !has(&args, "--cache-reuse") && !mem.no_reuse.contains(model) {
+    if !plans_all && build >= 4500 && !has(&args, "--cache-reuse") && !mem.no_reuse.contains(model) {
         args.extend(["--cache-reuse".into(), CACHE_REUSE.to_string()]);
     }
-    if build >= 7000 && !has_any(&args, &["--cache-ram", "-cram"]) {
+    if !plans_all && build >= 7000 && !has_any(&args, &["--cache-ram", "-cram"]) {
         let file = file_size(&gguf_file);
         let floor = env.get("LLAMA_MOE_RAM_FLOOR_MIB").map(|v| x_num(v)).unwrap_or(f64::NAN);
         let shared = is_true(&cfg["sharedGraphics"]);
@@ -950,7 +1000,7 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
             args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
         }
     }
-    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), hot_env: hot_env.clone(), notes: notes.clone(), step_fit_can });
+    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), hot_env: hot_env.clone(), notes: notes.clone(), step_fit_can, engine_plans: plans_all, size: Some(c_u).filter(|c| sized && *c > 0) });
     // Speculative decoding: MTP or a draft brain picked for this brain (the Lab), then the one draft for every brain.
     let tb = &lc["turbo"][model];
     // tb.max || 8, then whole numbers only (draftNumArgs)
@@ -981,7 +1031,9 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
         args.extend(x::draft_num_args(build, or(&d["max"], 16), or(&d["min"], 1)));
         args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
     }
-    {
+    if plans_all {
+        args.extend(x::planned_guess_args(cfg, info.as_ref(), &gguf_file, &args));
+    } else {
         // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
         let guesser = if cpu || (cond.chat > 0 && !cond.apu) || !x::mtp_engine_ready(info.as_ref(), be) || x::mtp_slower(info.as_ref()) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
@@ -1013,8 +1065,12 @@ fn build_inner(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Opti
     }
     let cg = x::copy_guess_args(cfg, build, &args);
     args.extend(cg);
-    let kg = x::keep_guesses_args(cfg, &args, be);
-    args.extend(kg);
+    // An engine that plans for itself uses the model's MTP head without being told on the command line.
+    let mut guessing = args.clone();
+    if plans_all && !has(&args, "--spec-type") {
+        guessing.extend(x::mtp_args(&gguf_file));
+    }
+    args.extend(x::keep_guesses_args(cfg, &guessing, be));
     done(args, env, cond)
 }
 
@@ -1049,7 +1105,7 @@ pub fn start_env(cfg: &Value, model: &str, ctx: Option<u64>, built: &Built, card
         env.insert("LLAMA_MOE_STANDIN".into(), "drive".into());
     }
     env.extend(x::keep_guesses_env(cfg, args, be));
-    if card != Some("none") {
+    if card != Some("none") && !built.engine_plans {
         env.extend(x::copy_per_pass_env(cfg, be));
     }
     env.extend(built.tune_env.clone());
@@ -1059,8 +1115,15 @@ pub fn start_env(cfg: &Value, model: &str, ctx: Option<u64>, built: &Built, card
     let c = num(Some(&ctx_value(ctx, cfg)));
     env.extend(x::tiers_env(cfg, model, c, f.caps, args));
     env.extend(x::sink_env(cfg, model, c, f.caps, args));
-    let rr = x::register_ram_env(&env, &f.platform, args, card == Some("none"));
-    env.extend(rr);
+    // Without it the engine picks over the flags of an app that sets the refusal dial, as it did before 60. Also where
+    // the launcher plans (built-in graphics, the processor), so its size, step and memory type stay whole.
+    if be >= x::PLANS_ALL_FROM_BE {
+        env.entry(x::HAND_KEY.into()).or_insert_with(|| "1".into());
+    }
+    if !built.engine_plans {
+        let rr = x::register_ram_env(&env, &f.platform, args, card == Some("none"));
+        env.extend(rr);
+    }
     let db = x::doorbell_env(&env);
     env.extend(db);
     // libDirEnv: Linux finds the engine's own libraries beside it
