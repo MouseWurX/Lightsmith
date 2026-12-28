@@ -1,6 +1,6 @@
-//! Self-improvement: the stack of things to work on, a run scheduled each time by hand, what a run found and waits for a
-//! yes, and the saved versions of each changed skill.
-//! GET /api/improve; POST /api/improve/schedule, /decide, /skill (crates/brain/src/improve.rs).
+//! Self-improvement: the stack of things to work on, a run scheduled each time by hand, what went live or was taken back, what was tried, the trained
+//! add-on in use, and the saved versions of each changed skill. A clear win goes into use by itself.
+//! GET /api/improve; POST /api/improve/schedule, /skill (crates/brain/src/improve.rs), /lora (improve_lora.rs).
 use crate::kit::{self, Group, Net, Tool};
 use egui::Ui;
 use lightsmith_ui::tokens::*;
@@ -8,7 +8,7 @@ use lightsmith_ui::widgets::{badge, heading, strong, Kind, Status};
 use serde_json::{json, Value};
 
 pub struct Improve {
-    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, estimate, tries, beside, changed, days, day, folder }`.
+    /// `{ model, skillsOn, queue, stack, problem, job, run, lora, history, estimate, tries, beside, changed, days, day, folder }`.
     pub info: Value,
     pub day: String,
     pub from: String,
@@ -30,7 +30,7 @@ fn hours() -> Vec<(String, String)> {
 fn state(s: &str) -> (Status, &'static str) {
     match s {
         "next" => (Status::Busy, "To do"),
-        "waiting" => (Status::Warn, "Your answer"),
+        "waiting" => (Status::Ok, "Found"),
         "done" => (Status::Ok, "Done"),
         "lessons" => (Status::Warn, "Needs lessons"),
         "out" => (Status::Off, "Left out"),
@@ -52,29 +52,39 @@ impl Improve {
         net.post("schedule", "/api/improve/schedule", json!({ "days": n(&self.day), "from": n(&self.from), "to": n(&self.to) }));
     }
 
-    fn proposals(&mut self, ui: &mut Ui, net: &mut Net) {
-        let list = kit::arr(&self.info, "proposals").to_vec();
+    /// The trained add-on in use, and one step back.
+    fn addon(&mut self, ui: &mut Ui, net: &mut Net) {
+        let l = self.info["lora"].clone();
+        if l.is_null() { return; }
+        heading(ui, "Trained add-on");
+        kit::card(ui, |ui| {
+            ui.label(kit::s(&l, "says"));
+            for (on, back, word) in [(kit::b(&l, "back"), true, "Go back one"), (kit::b(&l, "again"), false, "Use the best one again")] {
+                if on && kit::act(ui, Kind::Ghost, word, net.busy("lora")) { net.post("lora", "/api/improve/lora", json!({ "back": back })); }
+            }
+        });
+    }
+
+    /// How the model has evolved: each change that went into use or was taken back, the newest first, with its undo.
+    fn history(&mut self, ui: &mut Ui, net: &mut Net) {
+        let list = kit::arr(&self.info, "history").to_vec();
         if list.is_empty() { return; }
-        heading(ui, "Waiting for your answer");
-        for p in &list {
-            let id = kit::s(p, "id").to_string();
-            kit::card(ui, |ui| {
-                ui.label(strong(kit::s(p, "title"), BODY));
-                for (n, s) in kit::arr(p, "steps").iter().enumerate() {
-                    let says = kit::s(s, "says");
-                    kit::muted(ui, &if says.is_empty() { kit::s(s, "point").to_string() } else { format!("{}. Passed both tests. Practice: {says}", kit::s(s, "point")) });
-                    kit::mono(ui, kit::s(s, "edit"));
-                    hidden(ui, &format!("hidden-{id}-{n}"), s);
-                }
-                kit::fold(ui, &format!("new-{id}"), "The new version", |ui| kit::mono(ui, kit::s(p, "text").trim()));
-                kit::fold(ui, &format!("was-{id}"), "The version it replaces", |ui| kit::mono(ui, kit::s(p, "was").trim()));
-                ui.horizontal(|ui| {
-                    if kit::act(ui, Kind::Primary, "Use the new version", net.busy("answer")) { net.post("answer", "/api/improve/decide", json!({ "id": id, "install": true })); }
-                    if kit::act(ui, Kind::Ghost, "Turn it down", net.busy("answer")) { net.post("answer", "/api/improve/decide", json!({ "id": id, "install": false })); }
+        heading(ui, "How your model has evolved");
+        kit::card(ui, |ui| {
+            for (n, h) in list.iter().enumerate().rev() {
+                let live = kit::s(h, "kind") == "live";
+                ui.horizontal_wrapped(|ui| {
+                    badge(ui, if !live { Status::Warn } else if kit::b(h, "undone") { Status::Off } else { Status::Ok }, if live { "Went live" } else { "Taken back" });
+                    ui.label(strong(kit::s(h, "title"), BODY));
+                    kit::muted(ui, kit::s(h, "when"));
+                    if !h["undo"].is_null() && kit::act(ui, Kind::Ghost, "Undo", net.busy("undo")) { net.post("undo", &format!("/api/improve/{}", kit::s(&h["undo"], "to")), h["undo"]["body"].clone()); }
                 });
-            });
-        }
-        if !kit::b(&self.info, "skillsOn") { kit::muted(ui, "Skills are off in Settings, Tools, so a new version is used only once you switch them on."); }
+                kit::muted(ui, kit::s(h, "why"));
+                kit::mono(ui, kit::s(h, "change"));
+                let more: Vec<String> = [kit::s(h, "better").to_string(), kit::s(h, "leaned").to_string(), if kit::s(h, "replaced").is_empty() { String::new() } else { format!("It replaced: {}.", kit::s(h, "replaced")) }].into_iter().filter(|t| !t.is_empty()).collect();
+                if !more.is_empty() { kit::fold(ui, &format!("history-{n}"), "What got better, and what it replaced", |ui| for t in &more { kit::muted(ui, t); }); }
+            }
+        });
     }
 
     /// Every edit the runs tried, with how it ended.
@@ -83,7 +93,7 @@ impl Improve {
         if list.is_empty() { return; }
         heading(ui, "What was tried");
         kit::card(ui, |ui| {
-            kit::muted(ui, "Active: kept, and it waits for your answer or is in use. Needs a fix: it helped, but made another kind worse, so it is held back until it is mended. Promising: gets more questions first. Uncertain: saved and left alone. Clearly worse: never tried again.");
+            kit::muted(ui, "Active: a clear win, so it goes into use with the next new chat. Needs a fix: it helped, but made another kind worse, so it is held back until it is mended. Promising: gets more questions first. Uncertain: saved and left alone. Clearly worse: never tried again.");
             if !kit::s(&self.info, "beside").is_empty() { kit::muted(ui, kit::s(&self.info, "beside")); }
             for (n, t) in list.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
@@ -185,6 +195,7 @@ impl Improve {
         let changed = kit::arr(&self.info, "changed").to_vec();
         if changed.is_empty() { return; }
         heading(ui, "Saved versions");
+        if !kit::b(&self.info, "skillsOn") { kit::muted(ui, "Skills are off in Settings, Tools, so these are used only once you switch them on."); }
         for c in &changed {
             let (skill, now) = (kit::s(c, "skill"), kit::n(c, "now") as usize);
             kit::card(ui, |ui| {
@@ -195,7 +206,8 @@ impl Improve {
                         else if kit::act(ui, Kind::Ghost, "Use this version", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "skill": skill, "version": n })); }
                         // The last edit is undone by going back; an earlier one can be taken out alone.
                         if n < now && !kit::s(v, "from").is_empty() && kit::act(ui, Kind::Ghost, "Undo only this edit", net.busy("skill")) { net.post("skill", "/api/improve/skill", json!({ "skill": skill, "version": n, "only": true })); }
-                        kit::muted(ui, &format!("Version {}. {}", n + 1, kit::s(v, "why")));
+                        let when = kit::s(v, "when");
+                        kit::muted(ui, &format!("Version {}. {}{}{when}", n + 1, kit::s(v, "why"), if when.is_empty() { "" } else { ". " }));
                     });
                 }
             });
@@ -220,7 +232,7 @@ impl Tool for Improve {
         }
     }
     fn show(&mut self, ui: &mut Ui, net: &mut Net, _lab: &Value) {
-        kit::muted(ui, "Your model works on its own weak points while you are away: it reads what it got wrong, makes a small edit to its skill, and tests the new version against the old one. Nothing goes into use without your yes, and any change can be undone. It all stays on this computer.");
+        kit::muted(ui, "Your model works on its own weak points while you are away: it reads what it got wrong, makes a small edit to its skill, and tests the new version against the old one. A clear win goes into use by itself with your next new chat. You are told of each one, and can undo any of them here. It all stays on this computer.");
         let now = ui.ctx().input(|i| i.time);
         if !self.info["job"].is_null() {
             if now - self.last > 5.0 && !net.busy("view") { self.last = now; self.refresh(net); }
@@ -228,13 +240,14 @@ impl Tool for Improve {
         }
         if self.info.is_null() { kit::muted(ui, "Loading."); kit::error(ui, &self.msg); return; }
         kit::error(ui, &self.msg);
-        self.proposals(ui, net);
         self.schedule(ui, net);
+        self.history(ui, net);
         self.stack(ui, net);
         let problem = kit::s(&self.info, "problem");
         if !problem.is_empty() { kit::muted(ui, problem); kit::mono(ui, kit::s(&self.info, "folder")); }
         self.tries(ui);
-        self.lessons(ui, net);
+        self.addon(ui, net);
         self.versions(ui, net);
+        self.lessons(ui, net);
     }
 }

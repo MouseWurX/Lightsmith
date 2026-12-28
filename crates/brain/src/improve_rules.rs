@@ -49,8 +49,11 @@ pub struct Needs {
     pub over_luck: f64,
 }
 
+/// The version of Models' rules this app follows (rules.json). What was kept by another takes today's test first.
+pub const VERSION: u64 = 4;
+
 pub fn rules_of(v: &Value) -> Result<Rules, String> {
-    if v["version"] != 4 {
+    if v["version"] != VERSION {
         return Err("rules.json isn't version 4, the one this app follows. The new one comes from the Models project, with a new hidden set.".into());
     }
     let read = || {
