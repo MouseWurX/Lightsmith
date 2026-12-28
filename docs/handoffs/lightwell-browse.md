@@ -21,7 +21,7 @@ tokens. Both are actions of the one `lookup` tool. The words and look of the rep
 | left out | `query` | What it was before, then up to 5 links from what it found |
 | `map` | `offset` | Every pack with its top branches, under the subjects, 20 packs a page |
 | `browse` | `path`, `offset` | A subject's packs; or a branch's branches, then its items, 20 rows a page |
-| `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. When no item has all the words: `Nothing has all of "..." in <path>. Nearest:` and up to 5 items, those the words name first |
+| `search` | `query`, `path` if inside a branch, `offset` | Items with their whole paths and the fact or sentence that matches, 10 a page. `Found for "..."` only when an item listed has every word, counting its path, facts and text; if none has, `Nothing has all of "..." in <path>. Nearest:`, and `Nearest to "..."` on later pages. When only near ones are found, up to 5 items, those the words name first |
 | `open` | `path`, `offset`, `query` to put matching facts first | A thing's facts, 8 a page; an article's opening passage and list of parts (`7-11: History` when they share a heading), then one passage a call. The first page ends with up to 5 links |
 | `related` | `path`, `offset`, `query` with a kind of link | What is next to it in its branch, and its links both ways, 10 a page; with a kind, the things linked that way |
 
@@ -125,8 +125,6 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   the subjects that aren't shown.
   Asked again after the fix, the first question was wrong too: it wandered to the web and never used the fixed path, so that
   model says little about this set. PR 217 (other names) overlaps in `lightwell.rs` and `MAP.md`: whoever is second merges.
-- "Found for" only when a listed item has every word asked comes from a patch that also goes in by itself right after PR 213. Merge that
-  one here when it lands.
 - Not built: other names of a thing leading to it (a separate change, "names" in `lightwell.db`), and the app following
   more than one link itself.
 - Whether the note beside a message should end with the same `Links:` list (names only) is being tested on 26 made-up
@@ -158,8 +156,13 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
   "Nearest" list. On Models' ten made-up questions that need three or four facts in a row, without the changes: 37 of 40.
 - 7 of the 10 misses were one question: "Arabidopsis zinc finger protein WIP4 length amino acids" gave facts about amino
   acids. A thing whose whole name is in the question, in any order, now comes before a shorter name in it
-  (`facts_that_fit`). Fixed on the real packs; not yet run with a model.
+  (`facts_that_fit`). Run again with Qwen 4 after it (c5f86bde): that question 8 of 8, all eight 59 of 64, Models' ten
+  39 of 40.
 - In those ten questions Qwen 4 twice took what a search line left out as not in the library ("no elevation is given").
   Now a line that holds only part of a text ends `...`, and a list with any such line, or with an item of more facts than
   the one shown, ends `(These are excerpts. Open an item to see all of it.)`. In a search, items the words name in full
-  come first. Asked for by Models; not yet run with a model.
+  come first. Asked for by Models; in the same run.
+- A search for something a known item lacks ("sapropterin service interval") used to say `Found for`, though nothing had
+  the interval. Now the heading looks at everything the listed items hold (`View::any_has_all`; of a long article, its
+  first 60 passages). Models' check of 150 such searches: 146 now say nothing has all of it, from 0; all 450 searches
+  whose answer is there still say `Found for`. Not yet run with a model.
