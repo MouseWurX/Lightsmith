@@ -1156,10 +1156,6 @@ mod tests {
     }
 }
 
-/// One walk, start to end, for models that take the first page for all there is. Every name is made up, so none of it can
-/// be taken for a fact.
-const EXAMPLE: &str = " Example: \"Where was the builder of Velmar Bridge born?\" 1. query \"Velmar Bridge builder\": the builder is Ansa Torrel. 2. query \"Ansa Torrel born\". Answer once a reply says it.";
-
 /// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
 /// only with "knowledgeLookup" on and something to search: an installed plugin's facts or a knowledge library pack
 /// (library.rs), and, once one of those is there or the switch is set on by hand, Topics and older chat too. On by
@@ -1191,23 +1187,19 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     }
     let mut args = json!({ "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } });
     let mut required = json!(["query"]);
-    let (mut walk, mut example) = ("", "");
+    let mut walk = "";
     if !packs.is_empty() || (all && !shelf.facts.is_empty() && crate::library::dir(&env.home).is_dir()) {
         args["action"] = json!({ "type": "string", "enum": crate::lightwell_browse::ACTIONS, "description": "Leave out to look up query. map: all packs. browse: the branches and items at path. search: items matching query, inside path if given. open: everything on the item at path. related: its neighbours and links, or with query the links of that kind" });
         args["path"] = json!({ "type": "string", "description": "A subject, a branch or an item as a reply writes it (Pack > Branch > Item), or an item's name" });
         args["offset"] = json!({ "type": "integer", "description": "For the next page, the number the last page gave" });
         required = json!([]);
         walk = " The library can also be gone through like folders, with action.";
-        // Left out only to measure what it does (docs/lookup-trial.md, `--settings`).
-        if env.cfg.get("lookupExample") != Some(&Value::Bool(false)) {
-            example = EXAMPLE;
-        }
     }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {
             "name": "lookup",
-            "description": format!("Look up {}. Use it before answering about those subjects{}.{walk}{example} Say which game patch a fact is for. If it finds nothing, {}.", parts.join(", and "), if all { " or about past decisions" } else { "" }, if super::run_tools::web_on(&env.cfg) { "look it up with web_search" } else { "say you don't know" }),
+            "description": format!("Look up {}. Use it before answering about those subjects{}.{walk} Say which game patch a fact is for. If it finds nothing, {}.", parts.join(", and "), if all { " or about past decisions" } else { "" }, if super::run_tools::web_on(&env.cfg) { "look it up with web_search" } else { "say you don't know" }),
             "parameters": { "type": "object", "properties": args, "required": required }
         }
     })))

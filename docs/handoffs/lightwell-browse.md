@@ -65,7 +65,8 @@ facts lost all its links.
   facts of that name is given instead.
 - **One source doesn't disagree with itself.** "sources disagree" is said only when the values come from different sources. A
   plain lookup and the note beside a message follow this too since the commit after the judged one (0975c39b).
-- **One worked example** in the tool's description (`agent/tools.rs` `EXAMPLE`). `"lookupExample": false` leaves it out, for testing only.
+- **No worked example** in the tool's description. One was tried (two calls for a two-step question) and left out: it gave no more right
+  answers in either test below.
 
 `lightwell.db` links and `lightwell-tree.db` are built again once after the update, by themselves.
 
@@ -76,7 +77,7 @@ Where the ideas come from: showing kinds of links first, Search-on-Graph ([arXiv
 naming the places in the tree that hold many finds, RIT-RAG ([2610.11370](https://arxiv.org/abs/2610.11370)); a small map to walk from,
 Corpus2Skill ([2604.14572](https://arxiv.org/abs/2604.14572)). No code was taken.
 
-That any of this gives more right answers is unproven in our lab: the first test, below, shows no gain.
+That any of this gives more right answers is not shown: two tests below found no more right answers, but fewer lookups and quicker answers.
 
 ## A pack's tree
 
@@ -114,8 +115,10 @@ An open took 13 ms in the middle and 39 ms at most (4 cores, optimisation level 
 - What the run did show: of 207 answers about the library, 19 were wrong, and in 18 of those the model had looked nothing
   up and made the answer up, though 13 of them had the app's note with the first fact beside the question. Once it made a
   lookup it was right 188 times of 189. So the next gain is in getting the first lookup made, not in the replies' words.
-- Models runs 360 questions on each of the same three versions. After that the words are frozen with a version number, in Lightsmith and
-  Bob together, and Models makes its lessons from them. Don't merge before that. Drop the example unless it clearly wins.
+- Models then ran 360 questions on each of the three versions (Qwen 4, Lamplight 58, 28 Dec 2026): all equally right. The new wording got
+  there with fewer lookups: 2.75 a question against 4.03 with the old (2.93 without the example), 177 tokens written against 292,
+  5.9 s against 7.5 s. Answers with no lookup were rare there (0 to 2 of 300).
+- **The words are fixed as version 2** from here. Lessons copy them, so a change goes to Models and Bob first and gets a new number.
 - Tried with LFM2.5 8B (4-bit) on this set's two hardest kinds of question, once each, before the last fix: both wrong. In one it stopped a
   step short because of the browse fault that is now fixed. In the other the answer was one of 61 things with the same link,
   and a search showed ten of the common kind and none of the rare one. If Qwen 4 misses it too, let the last line of a search name

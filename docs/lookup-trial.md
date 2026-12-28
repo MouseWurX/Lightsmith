@@ -14,7 +14,7 @@ Start llama-server first, with `--jinja`. The program only talks to it and never
 | `--model NAME` | The name the app words its requests for, such as `qwen3.6:27b`. Give it: the default is the server's file name, which the app may not know as that model family |
 | `--effort` | `low` (default), `medium`, `high` or `extreme` |
 | `--minutes N` | Stops a question after N minutes (30) |
-| `--settings FILE` | A JSON object of settings to add to the fresh profile. `{"lookupExample": false}` leaves the worked example out of the `lookup` tool's description, to measure what it does |
+| `--settings FILE` | A JSON object of settings to add to the fresh profile. |
 | `--only ID` | Runs one case |
 | `--skill FILE` or `--skill built-in` | Switches skills on. A file stands in for the skill of the same `name`, so a changed version can be tried without installing it |
 | `--at-once N` | Cases answered at the same time (1). Start llama-server with `-np N` or more |
