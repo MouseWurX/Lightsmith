@@ -606,7 +606,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         zone: "UTC".into(),
         sessions: home.data_dir.join("sessions"),
     });
-    desk.set_web(web_.clone(), Arc::new(Mutex::new(web::State::default())));
+    desk.set_web(web_.clone(), Arc::new(Mutex::new(web::State::no_gap())));
     desk.set_outside(Arc::new(Nothing));
     desk.set_only_tools(TOOLS);
     let events = desk.subscribe();

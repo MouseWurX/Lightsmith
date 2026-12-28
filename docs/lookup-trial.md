@@ -28,6 +28,8 @@ a fresh profile offers, but only `lookup`, `web_search`, `fetch_page`, `use_tool
 `remember`, `bob_help` and (with skills on) `use_skill` run; any other answers "isn't available here". No outside program is started. Each run has its
 own profile in the temp folder, deleted afterwards.
 
+The app's pause of 5 to 10 seconds between searches is left out, since no real search site is asked.
+
 ## The case file
 
 One JSON object a line. A key it doesn't know is an error.
