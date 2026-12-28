@@ -506,8 +506,35 @@ def put_cell(doc, cell, v):
             put_formula(doc, cell, s)
         elif re.match(r'^-?\d+(\.\d+)?$', s) and not (len(s) > 1 and s.startswith('0') and not s.startswith('0.')):
             cell.setValue(float(s))
-        else:
+        elif not put_date(doc, cell, s):
             cell.setString(s)
+
+
+# A date typed as 2026-12-28 (or with a time: 2026-12-28 14:30, 2026-12-28T14:30:05) goes in as a real date, so it sorts
+# and adds up, shown the same ISO way and read back as written (read_calc day_text). Anything else stays text.
+# After Bob PR 552's typed dates (Models issue 188).
+DATE_RE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$')
+
+
+def put_date(doc, cell, s):
+    m = DATE_RE.match(s)
+    if not m:
+        return False
+    try:
+        t = datetime.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0))
+    except ValueError:
+        return False
+    d = t - datetime.datetime(1899, 12, 30)
+    try:
+        import uno
+        fmts, loc = doc.getNumberFormats(), uno.createUnoStruct('com.sun.star.lang.Locale')
+        code = 'YYYY-MM-DD HH:MM' if m.group(4) else 'YYYY-MM-DD'
+        key = fmts.queryKey(code, loc, False)
+        cell.setValue(d.days + d.seconds / 86400.0)
+        cell.NumberFormat = key if key >= 0 else fmts.addNew(code, loc)
+    except Exception:
+        return False
+    return True
 
 
 def fill_sheet(doc, sh, rows, header=True, start_row=0):

@@ -33,7 +33,8 @@ pub const FFMPEG_MISSING: &str = "Audio, video and WebP conversions need FFmpeg,
 
 /// office-uno.py, Bob's LibreOffice helper, written beside the office profile when a job runs. Changed from Bob's:
 /// Excel-style formulas go through LibreOffice's formula parser, every sheet is made before any is filled, and
-/// office_read shows formulas Excel-style and dates as 2026-04-25 (Models issue 188).
+/// office_read shows formulas Excel-style and dates as 2026-04-25, and a date typed as 2026-12-28 goes in as a real
+/// date (Models issue 188; typed dates after Bob PR 552).
 const UNO_SCRIPT: &str = include_str!("../../data/office-uno.py");
 
 // ---------------------------------------------------------------- kinds of file (office.js)
