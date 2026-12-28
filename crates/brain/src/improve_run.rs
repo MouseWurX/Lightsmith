@@ -165,7 +165,7 @@ impl<'a> Run<'a> {
             if !old.is_empty() && !old.ends_with('\n') {
                 writeln!(out).map_err(|e| e.to_string())?; // a line cut short by the last stop
             }
-            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: self.model(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: None, whole: false };
+            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: self.model(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: None, whole: false, web: None };
             let doing = self.doing.lock().unwrap().clone();
             let (next, failed, out, fresh) = (AtomicUsize::new(0), Mutex::new(Vec::<String>::new()), Mutex::new(out), Mutex::new(Vec::new()));
             let one = || {
@@ -532,7 +532,7 @@ impl<'a> Run<'a> {
         let arm = self.with(&c.skill, &self.base(&c.skill)?);
         let mut right = Vec::new();
         for seed in 1..=lessons::ASKS {
-            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: model.clone(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: Some(seed), whole: true };
+            let how = How { settings: json!({ "llamacpp": { "ctx": self.ctx } }), model: model.clone(), effort: "low".into(), ctx: self.ctx, most: Duration::from_secs(MINUTES * 60), skills: arm.skills.clone(), seed: Some(seed), whole: true, web: None };
             let r = self.slot(|door| ask_one(c, false, &how, door))?;
             let e = &r["turns"][0]["error"];
             if !e.is_null() && !e.as_str().is_some_and(|e| e.starts_with("stopped: over the time limit")) {

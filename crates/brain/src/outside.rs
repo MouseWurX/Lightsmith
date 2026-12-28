@@ -211,7 +211,7 @@ pub trait Fetch: Send + Sync {
 }
 
 /// Status line and headers, up to the blank line. HTTP/2 ("HTTP/2 200") and HTTP/1.x alike; a 1xx block is skipped.
-fn read_head(r: &mut dyn BufRead) -> Result<(u16, Vec<(String, String)>), String> {
+pub(crate) fn read_head(r: &mut dyn BufRead) -> Result<(u16, Vec<(String, String)>), String> {
     loop {
         let mut line = String::new();
         if r.read_line(&mut line).map_err(|e| e.to_string())? == 0 {

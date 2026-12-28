@@ -12,11 +12,13 @@
 //!     --only ID           one case
 //!     --skill FILE        a skill file for the profile, with Skills on (again for more; "built-in" for none of your own)
 //!     --at-once N         questions at once (default 1); start the server with as many slots (-np N)
+//!     --web ADDRESS       every web request goes to this program on this computer (http://127.0.0.1:PORT), not to the
+//!                         cases' own pages; docs/lookup-trial.md, "Saved pages"
 //!     --carry-on          keep the results already in the file and run only what is missing
 //!
 //! The case file and the results are described in docs/lookup-trial.md.
 
-use lightsmith_brain::trial::{cases, read, run, Door, How};
+use lightsmith_brain::trial::{cases, read, run, Door, How, Saved};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::io::Write;
@@ -37,7 +39,7 @@ fn main() -> Result<(), String> {
                     list.push(read(&f)?);
                 }
             }
-            Some(k) if ["saving", "model", "effort", "minutes", "settings", "only", "at-once"].contains(&k) => {
+            Some(k) if ["saving", "model", "effort", "minutes", "settings", "only", "at-once", "web"].contains(&k) => {
                 opts.insert(k.into(), json!(args.next().ok_or(format!("--{k} needs a value"))?));
             }
             Some(k) => return Err(format!("no option --{k}")),
@@ -65,6 +67,14 @@ fn main() -> Result<(), String> {
     let mut list = cases(&read(file)?, file)?;
     list.retain(|c| opt("only").is_none_or(|id| id == c.id));
 
+    let web = opt("web").map(Saved::at).transpose()?;
+    if let Some(w) = &web {
+        w.there()?;
+        if let Some(c) = list.iter().find(|c| c.has_pages()) {
+            return Err(format!("{} has \"pages\" of its own, which --web would leave unread", c.id));
+        }
+    }
+
     let doors = (0..at_once).map(|i| Door::open(server, i)).collect::<Result<Vec<_>, _>>()?;
     if !doors[0].healthy() {
         return Err(format!("{server} isn't ready: /health doesn't say ok"));
@@ -84,7 +94,7 @@ fn main() -> Result<(), String> {
         writeln!(out, "{r}").map_err(|e| format!("{results}: {e}"))?;
     }
     let out = Mutex::new(out);
-    let how = How { settings, model, effort: effort.into(), ctx, most: Duration::from_secs(minutes * 60), skills, seed: None, whole: false };
+    let how = How { settings, model, effort: effort.into(), ctx, most: Duration::from_secs(minutes * 60), skills, seed: None, whole: false, web };
     let work: Vec<_> = list.iter().flat_map(|c| saving.iter().map(move |on| (c, *on))).filter(|(c, on)| !done.contains(&(c.id.clone(), *on))).collect();
     let next = AtomicUsize::new(0);
     let one = |door: &Door| -> Result<(), String> {
