@@ -37,7 +37,9 @@ const INSIDE: &str = " \u{203a} ";
 const DEPTH: usize = 5;
 const OTHER: &str = "Other";
 /// Changed when the tables or how packs are read change: every pack is then read again.
-const VERSION: &str = "2";
+const VERSION: &str = "3";
+/// A pack with more subjects than this at its top has no one place among them.
+const SUBJECTS: usize = 3;
 
 pub fn clean(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").replace(SEP, INSIDE)
@@ -73,6 +75,7 @@ fn open(lib: &Path) -> Result<Connection, String> {
          CREATE INDEX IF NOT EXISTS place_item ON place(i);
          CREATE TABLE IF NOT EXISTS part (pack TEXT NOT NULL, pid TEXT NOT NULL, i INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (pack, pid)) WITHOUT ROWID;
          CREATE INDEX IF NOT EXISTS part_item ON part(i, n);
+         CREATE TABLE IF NOT EXISTS subject (pack TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, b INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS link (pack TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, a_name TEXT NOT NULL,
              b_name TEXT NOT NULL, why TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS link_a ON link(a);
@@ -92,6 +95,8 @@ struct Found {
     places: Vec<Vec<String>>,
     /// Its passages, where their ids don't follow from its own.
     parts: Vec<String>,
+    /// What it is filed under before anything else ("Medicine"), "" when nothing says.
+    subject: String,
 }
 
 struct Source {
@@ -137,7 +142,7 @@ fn given(lib: &Path, id: &str) -> Option<Given> {
         } else {
             let mut places = vec![path];
             places.extend(v["also"].as_array().into_iter().flatten().filter_map(Value::as_str).map(split));
-            items.push(Found { id: s("id"), name: s("thing"), summary: s("summary"), places, parts: v["passages"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() });
+            items.push(Found { id: s("id"), name: s("thing"), summary: s("summary"), places, subject: String::new(), parts: v["passages"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() });
         }
     }
     Some((branches, items))
@@ -150,7 +155,7 @@ fn things(c: &Connection, pack: &str) -> Result<Vec<Found>, String> {
     let mut q = c.prepare("SELECT thing, thing_key, path FROM facts WHERE pack = ?1 ORDER BY rowid").map_err(err)?;
     for (thing, k, path) in q.query_map(params![pack], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))).map_err(err)?.flatten() {
         let i = *at.entry(k.clone()).or_insert_with(|| {
-            out.push(Found { id: k, name: thing, ..Found::default() });
+            out.push(Found { id: k, name: thing, subject: split(&path).into_iter().next().unwrap_or_default(), ..Found::default() });
             out.len() - 1
         });
         let place = split(&path);
@@ -178,9 +183,10 @@ fn articles(lib: &Path, id: &str) -> Vec<Found> {
         let name = if entry_id(pid) == pid { last } else { last.split(": ").next().unwrap_or(last) }.trim();
         let i = *at.entry((entry_id(pid).to_string(), title.strip_suffix(last).unwrap_or("").to_string() + name)).or_insert_with(|| {
             let mut place = split(topic);
+            let subject = place.first().cloned().unwrap_or_default();
             place.extend(within.iter().flat_map(|w| split(w)));
             place.truncate(DEPTH);
-            out.push(Found { id: entry_id(pid).to_string(), name: name.to_string(), places: vec![place], ..Found::default() });
+            out.push(Found { id: entry_id(pid).to_string(), name: name.to_string(), places: vec![place], subject, ..Found::default() });
             nums.push(Vec::new());
             out.len() - 1
         });
@@ -204,15 +210,39 @@ fn drop_shared_top(items: &mut [Found]) {
     }
 }
 
-fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Given, String> {
+/// The subjects a pack is about, with how many of its things each has, the fullest first. None when it has too many, or
+/// when the only one is the pack's own name. Several count only where they are its top branches, which `split` says.
+fn subjects(items: &[Found], pack: &str, split: bool) -> Vec<(String, i64)> {
+    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut out: Vec<(String, i64)> = Vec::new();
+    for f in items.iter().filter(|f| !f.subject.is_empty()) {
+        let i = *at.entry(key(&f.subject)).or_insert_with(|| {
+            out.push((clean(&f.subject), 0));
+            out.len() - 1
+        });
+        out[i].1 += 1;
+    }
+    out.sort_by_key(|s| std::cmp::Reverse(s.1));
+    if out.len() > SUBJECTS || (out.len() == 1 && key(&out[0].0) == key(pack)) {
+        return Vec::new();
+    }
+    if !split {
+        out.truncate(1);
+    }
+    out
+}
+
+type Read = (Given, Vec<(String, i64)>);
+fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Read, String> {
     let own = given(lib, &s.id);
     let whole = own.as_ref().is_some_and(|(_, items)| !s.facts && !items.is_empty() && items.iter().all(|f| !f.id.is_empty() || !f.parts.is_empty()));
     // A tree that names every article by its id needs no look at a pack of millions of passages.
     let mut all = if whole { Vec::new() } else if s.facts { things(facts, &s.id)? } else { articles(lib, &s.id) };
+    let about = subjects(&all, &s.name, own.is_none());
     let Some((branches, placed)) = own else {
         drop_shared_top(&mut all);
         all.sort_by_cached_key(|f| f.name.to_lowercase());
-        return Ok((Vec::new(), all));
+        return Ok(((Vec::new(), all), about));
     };
     let mut by_id: HashMap<String, usize> = HashMap::new();
     let mut by_name: HashMap<String, usize> = HashMap::new();
@@ -252,7 +282,7 @@ fn read_pack(lib: &Path, facts: &Connection, s: &Source) -> Result<Given, String
         f.places = vec![vec![OTHER.to_string()]];
         items.push(f);
     }
-    Ok((branches, items))
+    Ok(((branches, items), about))
 }
 
 /// A pack's own links.jsonl: from, to and why.
@@ -262,7 +292,7 @@ fn links(lib: &Path, id: &str) -> Vec<(String, String, String)> {
     text.lines().filter_map(|l| of(serde_json::from_str(l.trim_start_matches('\u{feff}')).ok()?)).collect()
 }
 
-fn write_pack(c: &mut Connection, s: &Source, (given, items): Given, links: Vec<(String, String, String)>) -> Result<(), String> {
+fn write_pack(c: &mut Connection, s: &Source, ((given, items), about): Read, links: Vec<(String, String, String)>) -> Result<(), String> {
     struct Branch {
         parent: usize,
         name: String,
@@ -355,6 +385,11 @@ fn write_pack(c: &mut Connection, s: &Source, (given, items): Given, links: Vec<
             }
         }
     }
+    for (name, n) in &about {
+        // Several subjects are the pack's own top branches; a single one is the whole pack.
+        let b = if about.len() == 1 { 0 } else { at.get(&(0, key(name))).copied().unwrap_or(0) };
+        tx.execute("INSERT INTO subject VALUES (?1, ?2, ?3, ?4)", params![s.id, name, n, from + b as i64]).map_err(err)?;
+    }
     if !s.facts {
         // A facts pack's links are in lightwell.db.
         let mut ins = tx.prepare("INSERT INTO link VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(err)?;
@@ -368,7 +403,7 @@ fn write_pack(c: &mut Connection, s: &Source, (given, items): Given, links: Vec<
 
 fn remove(c: &Connection, pack: &str) -> Result<(), String> {
     c.execute("DELETE FROM place WHERE b IN (SELECT b FROM branch WHERE pack = ?1)", params![pack]).map_err(err)?;
-    for t in ["branch", "item", "part", "link"] {
+    for t in ["branch", "item", "part", "link", "subject"] {
         c.execute(&format!("DELETE FROM {t} WHERE pack = ?1"), params![pack]).map_err(err)?;
     }
     c.execute("DELETE FROM pack WHERE id = ?1", params![pack]).map_err(err)?;
@@ -473,6 +508,14 @@ pub struct Item {
     pub facts: bool,
 }
 
+/// The packs, or branches of packs, that one subject has.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Shelf {
+    /// "" for the packs that no one subject has.
+    pub name: String,
+    pub places: Vec<Branch>,
+}
+
 const BRANCH: &str = "b, pack, parent, name, about, n, branches, items";
 const ITEM: &str = "item.i, item.pack, item.id, item.name, item.summary, item.home, (SELECT facts FROM pack WHERE pack.id = item.pack)";
 
@@ -514,6 +557,59 @@ impl Tree<'_> {
             }
         }
         v
+    }
+
+    /// The packs by subject, the fullest subject first, and last, with no name, the packs no one subject has. A pack of
+    /// two or three subjects is in each by its branch of that name. Empty when there are fewer than two subjects, which
+    /// would say nothing.
+    pub fn shelves(&self) -> Vec<Shelf> {
+        let packs = self.packs();
+        let rows: Vec<(String, String, i64)> = self
+            .c
+            .prepare_cached("SELECT pack, name, b FROM subject ORDER BY rowid")
+            .and_then(|mut q| q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map(|r| r.flatten().collect()))
+            .unwrap_or_default();
+        let mut out: Vec<Shelf> = Vec::new();
+        let mut rest = Shelf::default();
+        for p in packs {
+            let mine: Vec<_> = rows.iter().filter(|r| r.0 == p.pack).collect();
+            if mine.is_empty() {
+                rest.places.push(p);
+                continue;
+            }
+            for (_, name, b) in mine {
+                let Some(place) = (if *b == p.b { Some(p.clone()) } else { self.branch(*b) }) else { continue };
+                match out.iter_mut().find(|s| key(&s.name) == key(name)) {
+                    Some(s) => s.places.push(place),
+                    None => {
+                        let mut c = name.chars();
+                        let name = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+                        out.push(Shelf { name, places: vec![place] });
+                    }
+                }
+            }
+        }
+        if out.len() < 2 {
+            return Vec::new();
+        }
+        for s in &mut out {
+            s.places.sort_by_key(|p| std::cmp::Reverse(p.n));
+        }
+        out.sort_by_key(|s| std::cmp::Reverse(s.places.iter().map(|p| p.n).sum::<i64>()));
+        if !rest.places.is_empty() {
+            out.push(rest);
+        }
+        out
+    }
+
+    /// The subject a path is or starts with, and what is left of the path. A pack of that name comes first.
+    pub fn shelf(&self, path: &str) -> Option<(Shelf, String)> {
+        let (first, left) = path.split_once(SEP).unwrap_or((path, ""));
+        let k = key(first);
+        if k.is_empty() || self.packs().iter().any(|p| key(&p.name) == k || p.pack == first.trim()) {
+            return None;
+        }
+        self.shelves().into_iter().find(|s| key(&s.name) == k).map(|s| (s, left.trim().to_string()))
     }
 
     pub fn branch(&self, b: i64) -> Option<Branch> {

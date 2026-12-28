@@ -1,11 +1,13 @@
 //! Going through Lightwell by hand, for the model (owner, 26 Dec 2026): `lookup` with an `action`, on the tree of
 //! lightwell_tree.rs. The words and look are shared with Bob (handoffs 156), since one set of lessons teaches both:
 //!
-//! - `map`: every pack with its top branches. A short one goes beside each message by itself (`note`).
-//! - `browse`: one branch's branches, then its items, `ROWS` a page.
-//! - `search`: items by words, in the whole library or inside a branch, `FOUND` a page.
+//! - `map`: every pack with its top branches, by subject. A short one goes beside each message by itself (`note`).
+//! - `browse`: one branch's branches, then its items, `ROWS` a page. A subject's packs, for a subject.
+//! - `search`: items by words, in the whole library or inside a subject or a branch, `FOUND` a page, by subject.
 //! - `open`: an item's facts, `FACTS` a page, or an article's opening passage and parts, then one passage a call.
-//! - `related`: what is next to an item in its branch, and its links both ways.
+//! - `related`: what is next to an item in its branch, and its links both ways, or its links of one kind.
+//!
+//! Subjects are headings only: a path is `Pack > Branch > Item` with or without them.
 //!
 //! Every page that isn't the last ends `(More: call again with offset N.)`. A call with only `query` is the lookup by words
 //! it always was, and says where what it found leads (`on_from`).
@@ -15,7 +17,7 @@
 //! question, so it never sees the middle of such a chain. The model does, and may go where it likes: no count ends a walk
 //! and nothing it opens is held back (docs/no-hobbles.md). What keeps it on the subject ("by 6 hops you can be on ANY
 //! topic", the owner, 8 Dec 2026): links whose own entries have words of the user's question come first, the question is
-//! said again every `REMIND` lookups, and from `MANY` on it is told to answer with what it has.
+//! said again after every item opened and every `REMIND` lookups, and from `MANY` on it is told to answer with what it has.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -26,7 +28,7 @@ use serde_json::Value;
 
 use crate::library::{Hit, Pack};
 use crate::lightwell::{key_of, word_set, Row};
-use crate::lightwell_tree::{self, At, Branch, Item, Tree, SEP};
+use crate::lightwell_tree::{self, At, Branch, Item, Shelf, Tree, SEP};
 
 /// Rows a page of a branch: 20 reaches an article of Wikipedia's 274,114 in 4 pages where 10 takes 7 (Models, handoffs 156).
 const ROWS: usize = 20;
@@ -39,12 +41,18 @@ const PARTS: usize = 40;
 /// Lookups in a turn between two reminders of the question, and how many are many.
 const REMIND: usize = 5;
 const MANY: usize = 40;
-/// The most of the question said again.
+/// The most of the question said again: its end, since what is asked often comes after what it is about.
 const ASKED: usize = 200;
 /// Links at the end of an item's first page.
 const LEADS: usize = 5;
 /// Links looked at before the best are picked.
 const LOOKED_AT: usize = 200;
+/// Facts whose whole value is an item, past which their kinds are listed with how many there are, and kinds listed.
+const KINDS: usize = 50;
+const KINDS_SHOWN: usize = 8;
+/// Places named under a page of a search as where many of the finds are, and the finds that make a place one.
+const PLACES: usize = 3;
+const MANY_IN: usize = 5;
 /// Longest text shown for how a link comes in, and for a source.
 const LINE: usize = 140;
 /// The end of a line that doesn't hold all the item says.
@@ -73,6 +81,8 @@ pub struct Trail {
     question: String,
     been: HashSet<String>,
     lookups: usize,
+    /// Pages of items read.
+    pages: usize,
 }
 
 impl Trail {
@@ -80,13 +90,28 @@ impl Trail {
         Trail { question: question.to_string(), ..Trail::default() }
     }
 
+    /// Counts an item opened, whose page can be long: what its reply ends with is the question, each time.
+    fn opened(&mut self) -> String {
+        let end = self.count();
+        if end.is_empty() { self.asked() } else { end }
+    }
+
+    /// The question as it is said again, "" when there is none.
+    fn asked(&self) -> String {
+        let q = self.question.split_whitespace().collect::<Vec<_>>().join(" ");
+        match q.chars().count() {
+            0 => String::new(),
+            n if n > ASKED => format!("\n(The question: ...{})", q.chars().skip(n - ASKED).collect::<String>().trim_start()),
+            _ => format!("\n(The question: {q})"),
+        }
+    }
+
     /// Counts a lookup. What its reply ends with: the question again after some, and after many that it is time to answer.
     pub fn count(&mut self) -> String {
         self.lookups += 1;
-        let q = self.question.split_whitespace().collect::<Vec<_>>().join(" ");
         match self.lookups {
             n if n >= MANY => format!("\n(You have looked at {n} places. Answer with what you have, or say what is missing.)"),
-            n if n % REMIND == 0 && !q.is_empty() => format!("\n(The question: {})", if q.chars().count() > ASKED { format!("{}...", q.chars().take(ASKED).collect::<String>().trim_end()) } else { q }),
+            n if n % REMIND == 0 => self.asked(),
             _ => String::new(),
         }
     }
@@ -192,7 +217,8 @@ impl Ask {
             "map" => format!("the knowledge map{at}"),
             "search" if self.path.is_empty() => format!("\"{}\"{at}", self.query),
             "search" => format!("\"{}\" in {}{at}", self.query, self.path),
-            "related" => format!("what is related to {}{at}", self.path),
+            "related" if self.query.is_empty() => format!("what is related to {}{at}", self.path),
+            "related" => format!("what is related to {} by \"{}\"{at}", self.path, self.query),
             _ => format!("{}{at}", self.path),
         }
     }
@@ -200,8 +226,9 @@ impl Ask {
 
 /// One call with an action.
 pub fn run(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
+    let before = trail.pages;
     let said = answer(lib, cfg, ask, trail);
-    said + &trail.count()
+    said + &if trail.pages > before { trail.opened() } else { trail.count() }
 }
 
 fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
@@ -216,6 +243,20 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
         let path = ask.path.split(['/', '>']).map(str::trim).collect::<Vec<_>>().join(SEP);
         if path != ask.path && !matches!(v.tree.find(&path, true), At::Nothing(None)) {
             ask.path = path;
+        }
+    }
+    // A subject is a heading in the map, and a model takes it for a folder: "Medicine", "Medicine > MeSH > Diseases".
+    if let Some((shelf, left)) = v.tree.shelf(&ask.path) {
+        if left.is_empty() {
+            match ask.action.as_str() {
+                "search" => return v.search_shelf(&ask.query, &shelf, ask.offset),
+                "browse" if shelf.places.iter().any(|b| v.seeks(&ask.query, b)) => return v.search_shelf(&ask.query, &shelf, ask.offset),
+                "browse" => return v.shelf(&shelf, ask.offset),
+                _ if matches!(v.tree.find(&ask.path, true), At::Nothing(_) | At::Branch(_)) => return v.shelf(&shelf, ask.offset),
+                _ => {}
+            }
+        } else if !matches!(v.tree.find(&left, true), At::Nothing(None)) {
+            ask.path = left;
         }
     }
     // Said when a path that isn't there still names one thing, which is then shown from where it is.
@@ -238,8 +279,9 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
             }
         }
         act => match v.tree.find(&ask.path, act != "browse") {
+            At::Branch(b) if act == "browse" && v.seeks(&ask.query, &b) => v.search(&ask.query, Some(b), ask.offset),
             At::Branch(b) => v.browse(&b, ask.offset),
-            At::Item(i, b) if act == "related" => moved(&i, &b) + &v.related(&i, &b, ask.offset, trail),
+            At::Item(i, b) if act == "related" => moved(&i, &b) + &v.related(&i, &b, &ask.query, ask.offset, trail),
             At::Item(i, b) => moved(&i, &b) + &v.open(&i, &b, &ask.query, ask.offset, trail),
             At::Several(items) => {
                 let lines: Vec<String> = items.iter().take(FOUND).map(|i| format!("\n- {}", v.tree.item_path(i))).collect();
@@ -266,22 +308,36 @@ pub fn note(lib: &Path, cfg: &Value) -> String {
     let Some(c) = lightwell_tree::ready(lib, NOTE_WAIT) else { return String::new() };
     let on = |p: &str| crate::library::pack_on(cfg, p);
     let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: None };
-    let packs = v.tree.packs();
-    if packs.is_empty() {
+    let shelves = v.shelves();
+    if shelves.is_empty() {
         return String::new();
     }
+    let long = |lines: &[String]| MAP_HEAD.len() + lines.iter().map(|l| l.chars().count() + 1).sum::<usize>() > MAP_CHARS;
     let mut lines = Vec::new();
-    // Fewer branches of each pack before any pack is left out.
+    // Fewer branches of each pack before any pack is left out, then the packs' names alone, a line a subject.
     for most in [TOPS, 4, 2, 0] {
-        lines = packs.iter().map(|p| v.map_line(p, if most == TOPS && p.n > BIG { TOPS_BIG } else { most })).collect::<Vec<_>>();
-        if MAP_HEAD.len() + lines.iter().map(|l| l.chars().count() + 1).sum::<usize>() <= MAP_CHARS {
+        lines = v.map_lines(&shelves, &|p| if most == TOPS && p.n > BIG { TOPS_BIG } else { most });
+        if !long(&lines) {
             break;
+        }
+    }
+    if long(&lines) && shelves.len() > 1 {
+        let packs = v.tree.packs();
+        for most in [12, 6, 3] {
+            lines = shelves.iter().map(|s| shelf_line(s, most, &packs)).collect();
+            if !long(&lines) {
+                break;
+            }
+        }
+        // Many subjects: every one by name says more than a few with their packs.
+        if long(&lines) {
+            lines = vec![format!("- Subjects, each a path to browse: {}", shelves.iter().filter(|s| !s.name.is_empty()).map(heading).collect::<Vec<_>>().join("; "))];
         }
     }
     let mut out = MAP_HEAD.to_string();
     for (n, l) in lines.iter().enumerate() {
         if out.chars().count() + l.chars().count() > MAP_CHARS {
-            out.push_str(&format!("\n- +{} more packs (lookup with action map)", lines.len() - n));
+            out.push_str(&if shelves.len() > 1 { "\n- more subjects than fit here (lookup with action map)".into() } else { format!("\n- +{} more packs (lookup with action map)", lines.len() - n) });
             break;
         }
         out.push_str(&format!("\n{l}"));
@@ -290,6 +346,9 @@ pub fn note(lib: &Path, cfg: &Value) -> String {
 }
 
 pub const MAP_HEAD: &str = "Knowledge map (lookup: browse a path, search, open an item):";
+
+/// The heading over packs that no one subject has, beside those of the subjects.
+const REST: &str = "Other packs";
 
 /// How a passage that speaks of an item is linked to it.
 const NAMES: &str = "names it";
@@ -313,6 +372,22 @@ struct View<'a> {
     db: Option<Connection>,
 }
 
+fn heading(s: &Shelf) -> &str {
+    if s.name.is_empty() { REST } else { &s.name }
+}
+
+/// A subject on one line, with the names of its fullest packs.
+fn shelf_line(s: &Shelf, most: usize, packs: &[Branch]) -> String {
+    let names: Vec<&str> = s.places.iter().take(most).map(|p| packs.iter().find(|x| x.pack == p.pack).map_or(p.name.as_str(), |x| x.name.as_str())).collect();
+    let left = s.places.len() - names.len();
+    format!("- {}: {}{}", heading(s), names.join("; "), if left > 0 { format!("; +{left} more") } else { String::new() })
+}
+
+/// Branches named beside a pack where there is room.
+fn tops(p: &Branch) -> usize {
+    if p.n > BIG { TOPS_BIG } else { TOPS }
+}
+
 /// One line of an item's facts: a property with every value it has.
 struct Line {
     text: String,
@@ -325,6 +400,7 @@ fn fact_lines(rows: &[Row]) -> Vec<Line> {
     const VALUES: usize = 6;
     let entries: Vec<_> = rows.iter().map(crate::lightwell::entry).collect();
     let differ: HashSet<(String, String)> = crate::library_facts::conflicts(&entries).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
+    let one = crate::lightwell::one_source(&entries);
     let mut at: HashMap<(String, String), usize> = HashMap::new();
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, e) in entries.iter().enumerate() {
@@ -336,7 +412,8 @@ fn fact_lines(rows: &[Row]) -> Vec<Line> {
     }
     let mut out = Vec::new();
     for g in groups {
-        let disputed = differ.contains(&crate::library_facts::key(&entries[g[0]])) || g.iter().any(|&i| rows[i].disputed);
+        let key = crate::library_facts::key(&entries[g[0]]);
+        let disputed = !one.contains(&key) && (differ.contains(&key) || g.iter().any(|&i| rows[i].disputed));
         let mut seen = HashSet::new();
         let values: Vec<(String, &str)> = g
             .iter()
@@ -371,6 +448,16 @@ impl View<'_> {
 
     // ------------------------------------------------------------ map and branches
 
+    /// The packs by subject; one shelf with no name when subjects would say nothing.
+    fn shelves(&self) -> Vec<Shelf> {
+        let v = self.tree.shelves();
+        if !v.is_empty() {
+            return v;
+        }
+        let places = self.tree.packs();
+        if places.is_empty() { Vec::new() } else { vec![Shelf { name: String::new(), places }] }
+    }
+
     fn map_line(&self, p: &Branch, most: usize) -> String {
         let tops: Vec<String> = self.tree.branches_in(p.b, 0, most).into_iter().map(|b| b.name).collect();
         let left = p.branches as usize - tops.len();
@@ -379,20 +466,74 @@ impl View<'_> {
             (_, 0) => format!(": {}", tops.join("; ")),
             _ => format!(": {}; +{left} more", tops.join("; ")),
         };
-        format!("- {} ({} things){list}", p.name, p.n)
+        // A branch that is a subject of its own is shown by its path.
+        format!("- {} ({} things){list}", if p.parent == 0 { p.name.clone() } else { self.tree.path(p.b) }, p.n)
+    }
+
+    /// The map's lines: each subject's name, then its packs.
+    fn map_lines(&self, shelves: &[Shelf], most: &dyn Fn(&Branch) -> usize) -> Vec<String> {
+        let mut out = Vec::new();
+        for s in shelves {
+            if shelves.len() > 1 {
+                out.push(format!("{}:", heading(s)));
+            }
+            out.extend(s.places.iter().map(|p| self.map_line(p, most(p))));
+        }
+        out
     }
 
     fn map(&self, offset: usize) -> String {
-        let packs = self.tree.packs();
-        if packs.is_empty() {
+        let shelves = self.shelves();
+        let all: usize = shelves.iter().map(|s| s.places.len()).sum();
+        if all == 0 {
             return "There is no knowledge pack to browse.".into();
         }
-        if offset >= packs.len() {
-            return no_more(packs.len());
+        if offset >= all {
+            return no_more(all);
         }
-        let lines: Vec<String> = packs.iter().skip(offset).take(ROWS).map(|p| format!("\n{}", self.map_line(p, if p.n > BIG { TOPS_BIG } else { TOPS }))).collect();
+        // This page's part of each subject.
+        let mut at = 0;
+        let mut here = Vec::new();
+        for s in &shelves {
+            let places: Vec<Branch> = s.places.iter().enumerate().filter(|(n, _)| (offset..offset + ROWS).contains(&(at + n))).map(|(_, p)| p.clone()).collect();
+            at += s.places.len();
+            if !places.is_empty() {
+                here.push(Shelf { name: s.name.clone(), places });
+            }
+        }
+        let mut lines = self.map_lines(&here, &tops);
+        if shelves.len() > 1 && here.len() == 1 {
+            lines.insert(0, format!("{}:", heading(&here[0])));
+        }
         let still = if lightwell_tree::building(self.lib) { "\n(Other packs are still being read.)" } else { "" };
-        format!("{MAP_HEAD}{}{}{still}", lines.concat(), page_end(offset, ROWS, packs.len()))
+        format!("{MAP_HEAD}\n{}{}{still}", lines.join("\n"), page_end(offset, ROWS, all))
+    }
+
+    /// One subject's packs.
+    fn shelf(&self, s: &Shelf, offset: usize) -> String {
+        let all = s.places.len();
+        if offset > 0 && offset >= all {
+            return no_more(all);
+        }
+        let lines: Vec<String> = s.places.iter().skip(offset).take(ROWS).map(|p| format!("\n{}", self.map_line(p, tops(p)))).collect();
+        format!("{} ({all} pack{}){}{}", s.name, if all == 1 { "" } else { "s" }, lines.concat(), page_end(offset, ROWS, all))
+    }
+
+    /// A search in one subject: the library with every other pack left out.
+    fn search_shelf(&self, query: &str, s: &Shelf, offset: usize) -> String {
+        let on = |p: &str| (self.tree.on)(p) && s.places.iter().any(|b| b.pack == p);
+        let mut cfg = self.cfg.clone();
+        if !cfg.is_object() {
+            cfg = serde_json::json!({});
+        }
+        if !cfg["knowledgePacks"].is_object() {
+            cfg["knowledgePacks"] = serde_json::json!({});
+        }
+        for p in self.tree.packs().iter().filter(|p| !on(&p.pack)) {
+            cfg["knowledgePacks"][&p.pack] = Value::Bool(false);
+        }
+        let db = crate::lightwell::sync(self.lib).ok();
+        View { lib: self.lib, cfg: &cfg, tree: Tree { c: self.tree.c, on: &on }, db }.search_in(query, None, Some(s), offset)
     }
 
     fn item_line(&self, i: &Item, name: &str) -> String {
@@ -405,6 +546,13 @@ impl View<'_> {
             String::new()
         };
         format!("\n- {name}{summary}{marks}")
+    }
+
+    /// Whether a browse was given the name of a thing in the branch as well: seen with a small model, which got the list
+    /// of branches again and took the thing for missing.
+    fn seeks(&self, query: &str, b: &Branch) -> bool {
+        let q = key_of(query);
+        !q.is_empty() && q != key_of(&b.name) && self.tree.named(query).iter().any(|i| i.pack == b.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b)))
     }
 
     fn browse(&self, b: &Branch, offset: usize) -> String {
@@ -476,11 +624,11 @@ impl View<'_> {
         if all || part.ends_with(CUT) { part } else { format!("{part} {CUT}") }
     }
 
-    /// The lines of items found, and under them that they are excerpts, if any is: a line that looks whole is taken for
-    /// all the item says ("no elevation is given").
+    /// The lines of items found, the best first, and under them that they are excerpts, if any is: a line that looks whole
+    /// is taken for all the item says ("no elevation is given").
     fn lines(&self, some: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
-        let mut out = String::new();
         let mut excerpt = false;
+        let mut out = String::new();
         for (i, h) in some {
             let said = self.says(i, h.as_ref(), q);
             excerpt |= if i.facts { fact_lines(&self.rows(i)).len() > 1 || said.ends_with(CUT) } else { said.ends_with(CUT) };
@@ -490,6 +638,28 @@ impl View<'_> {
             out.push_str(EXCERPTS);
         }
         out
+    }
+
+    fn on_shelf(&self, i: &Item, s: &Shelf) -> bool {
+        s.places.iter().any(|b| b.pack == i.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b)))
+    }
+
+    /// Where many of the finds are, said when there are more than the page shows. `here` is the branch searched.
+    fn many_in(&self, found: &[Item], shown: usize, here: Option<i64>) -> String {
+        if found.len() <= shown {
+            return String::new();
+        }
+        let mut homes: Vec<(i64, usize)> = Vec::new();
+        for i in found.iter().filter(|i| Some(i.home) != here) {
+            match homes.iter_mut().find(|h| h.0 == i.home) {
+                Some(h) => h.1 += 1,
+                None => homes.push((i.home, 1)),
+            }
+        }
+        homes.retain(|h| h.1 >= MANY_IN);
+        homes.sort_by_key(|h| std::cmp::Reverse(h.1));
+        let said: Vec<String> = homes.iter().take(PLACES).map(|(b, n)| format!("{} ({n})", self.tree.path(*b))).collect();
+        if said.is_empty() { String::new() } else { format!("\n(Of the first {} found, many are in: {}. To search one of these, give it as path.)", found.len(), said.join("; ")) }
     }
 
     /// The items a text names whole, in its order: runs of up to `most` words that `ok` lets by, as written and as a name.
@@ -516,9 +686,14 @@ impl View<'_> {
     }
 
     fn search(&self, query: &str, inside: Option<Branch>, offset: usize) -> String {
+        self.search_in(query, inside, None, offset)
+    }
+
+    /// A search in the whole library, inside a branch, or on one subject (`search_shelf`).
+    fn search_in(&self, query: &str, inside: Option<Branch>, shelf: Option<&Shelf>, offset: usize) -> String {
         // One more than the page needs, to know whether there is another.
         let want = offset + FOUND + 1;
-        let is_in = |i: &Item| inside.as_ref().is_none_or(|b| i.pack == b.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b)));
+        let is_in = |i: &Item| inside.as_ref().is_none_or(|b| i.pack == b.pack && (b.parent == 0 || self.tree.is_in(i.i, b.b))) && shelf.is_none_or(|s| self.on_shelf(i, s));
         let mut seen = HashSet::new();
         let mut out: Vec<(Item, Option<Hit>)> = Vec::new();
         let mut add = |i: Item, h: Option<&Hit>| {
@@ -593,7 +768,11 @@ impl View<'_> {
             out.splice(0..0, first);
             out.extend(named.iter().filter(|i| !out.iter().any(|(o, _)| o.i == i.i)).map(|i| (i.clone(), None)).collect::<Vec<_>>());
         }
-        let place = if place.is_empty() { place } else { format!(" in {place}") };
+        let place = match shelf {
+            Some(s) => format!(" in {}", s.name),
+            None if place.is_empty() => place,
+            None => format!(" in {place}"),
+        };
         if out.is_empty() && offset == 0 {
             // "Ostmor county capital mayor" is in no one item, and what Ostmor says is the way on. Said to be only near.
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
@@ -609,14 +788,20 @@ impl View<'_> {
             return no_more(out.len());
         }
         let here: Vec<_> = out.iter().skip(offset).take(FOUND).cloned().collect();
+        // Every find looked at, not only as many as the page needs.
+        let mut found: Vec<Item> = out.iter().map(|(i, _)| i.clone()).collect();
+        let mut had: HashSet<i64> = found.iter().map(|i| i.i).collect();
+        found.extend(hits.iter().filter_map(|h| self.item_of(h)).filter(|i| is_in(i) && had.insert(i.i)));
+        let has_all = self.any_has_all(&out[..out.len().min(offset + FOUND)], &q);
+        let many = if offset == 0 && has_all { self.many_in(&found, here.len(), inside.as_ref().map(|b| b.b)) } else { String::new() };
         // "Gawan Telescope service interval" finds the telescope, which says nothing of a service interval.
         let pages = format!("{}-{}", offset + 1, offset + here.len());
-        let head = match (self.any_has_all(&out[..out.len().min(offset + FOUND)], &q), offset) {
+        let head = match (has_all, offset) {
             (true, _) => format!("Found for \"{query}\"{place}, {pages}:"),
             (false, 0) => near_head(query, &place, false),
             (false, _) => format!("Nearest to \"{query}\"{place}, {pages}:"),
         };
-        format!("{head}{}{}", self.lines(&here, &q), page_end(offset, FOUND, out.len()))
+        format!("{head}{}{many}{}", self.lines(&here, &q), page_end(offset, FOUND, out.len()))
     }
 
     /// Whether one of these items has every word asked for, in its place, its facts and their sources, or its text.
@@ -697,6 +882,7 @@ impl View<'_> {
 
     fn open(&self, i: &Item, b: &Branch, query: &str, offset: usize, trail: &mut Trail) -> String {
         trail.been.insert(key_of(&i.name));
+        trail.pages += 1;
         let q = words_for(trail, query);
         let head = format!("{}{SEP}{}", self.tree.path(b.b), i.name);
         let (mut out, rows, passages) = if i.facts {
@@ -783,11 +969,77 @@ impl View<'_> {
         if all > leads.len() {
             out.push_str(&format!("\n(+{} more: related)", all - leads.len()));
         }
+        out + &self.kinds_said(i)
+    }
+
+    /// How facts whose whole value is an item come to it, by property, with how many things each has, the most first.
+    fn kinds(&self, i: &Item) -> Vec<(String, usize)> {
+        let Some(c) = &self.db else { return Vec::new() };
+        let sql = format!("SELECT facts.property, facts.pack, COUNT(DISTINCT links.from_key) FROM links JOIN facts ON facts.rowid = links.from_id WHERE links.to_key = ?1 AND links.kind IN ('names', '{}') GROUP BY 1, 2", crate::lightwell::BUSY);
+        let read = |c: &Connection| -> rusqlite::Result<Vec<(String, String, i64)>> { c.prepare(&sql)?.query_map([key_of(&i.name)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect() };
+        let mut out: Vec<(String, usize)> = Vec::new();
+        for (p, _, n) in read(c).unwrap_or_default().into_iter().filter(|r| (self.tree.on)(&r.1)) {
+            match out.iter_mut().find(|k| key_of(&k.0) == key_of(&p)) {
+                Some(k) => k.1 += n as usize,
+                None => out.push((p, n as usize)),
+            }
+        }
+        out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         out
     }
 
-    fn related(&self, i: &Item, b: &Branch, offset: usize, trail: &Trail) -> String {
+    /// The kinds of links to an item with too many to go through, a line each, "" for any other.
+    fn kind_lines(&self, i: &Item) -> String {
+        let kinds = self.kinds(i);
+        if kinds.iter().map(|k| k.1).sum::<usize>() <= KINDS {
+            return String::new();
+        }
+        let left = kinds.len().saturating_sub(KINDS_SHOWN);
+        let lines: Vec<String> = kinds.iter().take(KINDS_SHOWN).map(|(p, n)| format!("\n- {p} ({n})")).collect();
+        lines.concat() + &if left > 0 { format!("\n- +{left} more kinds") } else { String::new() }
+    }
+
+    fn kinds_said(&self, i: &Item) -> String {
+        let lines = self.kind_lines(i);
+        if lines.is_empty() { lines } else { format!("\nLinked to {}, by kind (related, with a kind as query, lists them):{lines}", i.name) }
+    }
+
+    /// A kind that nothing is linked to the item by: the item's own fact of that name, else that there is none, with the
+    /// kinds there are. Answered with other links, a model takes those for what it asked. None where kinds aren't listed.
+    fn no_such_kind(&self, i: &Item, kind: &str) -> Option<String> {
+        if kind.is_empty() || key_of(kind) == key_of(&i.name) {
+            return None;
+        }
+        let lines = Some(self.kind_lines(i)).filter(|l| !l.is_empty())?;
+        let own: Vec<Row> = self.rows(i).into_iter().filter(|r| key_of(&r.property) == key_of(kind)).collect();
+        if !own.is_empty() {
+            return Some(self.tree.item_path(i) + &fact_lines(&own).iter().map(|l| format!("\n- {}", l.text)).collect::<String>());
+        }
+        Some(format!("No links of the kind \"{kind}\" to {}. Its kinds:{lines}", i.name))
+    }
+
+    /// The things whose fact of one kind is this item, `FOUND` a page. None when no kind is called that.
+    fn of_kind(&self, i: &Item, kind: &str, offset: usize) -> Option<String> {
+        let asked = word_set(kind);
+        let kinds = self.kinds(i);
+        let whole = kinds.iter().find(|k| key_of(&k.0) == key_of(kind));
+        let (name, all) = whole.or_else(|| kinds.iter().find(|k| !asked.is_empty() && asked.is_subset(&word_set(&k.0))))?.clone();
+        if offset >= all {
+            return Some(no_more(all));
+        }
+        let sql = format!("SELECT DISTINCT facts.pack, facts.thing_key FROM links JOIN facts ON facts.rowid = links.from_id WHERE links.to_key = ?1 AND links.kind IN ('names', '{}') AND facts.prop_key = ?2 ORDER BY facts.pack, facts.thing", crate::lightwell::BUSY);
+        let read = |c: &Connection| -> rusqlite::Result<Vec<(String, String)>> { c.prepare(&sql)?.query_map([key_of(&i.name), key_of(&name)], |r| Ok((r.get(0)?, r.get(1)?)))?.collect() };
+        let mut ends = read(self.db.as_ref()?).ok()?;
+        ends.retain(|e| (self.tree.on)(&e.0));
+        let here: Vec<String> = ends.iter().skip(offset).take(FOUND).filter_map(|(p, k)| self.tree.by_id(p, k)).map(|t| format!("\n- {}", self.tree.short(&t))).collect();
+        Some(format!("Linked to {} by \"{name}\", {}-{} of {}:{}{}", i.name, offset + 1, offset + here.len(), ends.len(), here.concat(), page_end(offset, FOUND, ends.len())))
+    }
+
+    fn related(&self, i: &Item, b: &Branch, kind: &str, offset: usize, trail: &Trail) -> String {
         const NEXT: usize = 8;
+        if let Some(said) = self.of_kind(i, kind, offset).or_else(|| self.no_such_kind(i, kind)) {
+            return said;
+        }
         let mut out = String::new();
         if offset == 0 {
             let at = self.tree.place(b.b, i.i).unwrap_or(0);
@@ -812,14 +1064,19 @@ impl View<'_> {
             return no_more(leads.len());
         }
         if leads.is_empty() {
-            return out + "\nNo links.";
+            let kinds = self.kinds_said(i);
+            return out + if kinds.is_empty() { "\nNo links." } else { &kinds };
         }
         out.push_str(&format!("\n{LINKS}"));
         for l in leads.iter().skip(offset).take(FOUND) {
             let other = self.tree.short(&l.to);
             out.push_str(&if l.comes_in { format!("\n- {other} -> {} ({})", i.name, l.how) } else { format!("\n- {} -> {other} ({})", i.name, l.how) });
         }
-        (out + &page_end(offset, FOUND, leads.len())).trim_start().to_string()
+        out.push_str(&page_end(offset, FOUND, leads.len()));
+        if offset == 0 {
+            out.push_str(&self.kinds_said(i));
+        }
+        out.trim_start().to_string()
     }
 
     // ------------------------------------------------------------ links
@@ -878,7 +1135,7 @@ impl View<'_> {
         let on = self.tree.on;
         // The other end's key, how it is linked, and whether the link comes in.
         let mut how: Vec<(String, String, bool)> = Vec::new();
-        let mut by_id = c.prepare("SELECT to_key FROM links WHERE from_id = ?1 LIMIT 50").map_err(err)?;
+        let mut by_id = c.prepare(&format!("SELECT to_key FROM links WHERE from_id = ?1 AND kind != '{}' LIMIT 50", crate::lightwell::BUSY)).map_err(err)?;
         for r in rows {
             how.extend(by_id.query_map(params![r.id], |x| x.get::<_, String>(0)).map_err(err)?.flatten().map(|k| (k, r.property.clone(), false)));
         }
@@ -890,7 +1147,7 @@ impl View<'_> {
         if let Some(to) = to {
             let mut given = c.prepare("SELECT from_key, why, pack FROM links WHERE from_id IS NULL AND to_key = ?1 LIMIT 50").map_err(err)?;
             how.extend(given.query_map(params![to], three).map_err(err)?.flatten().filter(|x| on(&x.2)).map(|(k, why, _)| (k, why, true)));
-            let mut coming = c.prepare("SELECT from_id FROM links WHERE from_id IS NOT NULL AND to_key = ?1 LIMIT 300").map_err(err)?;
+            let mut coming = c.prepare(&format!("SELECT from_id FROM links WHERE from_id IS NOT NULL AND to_key = ?1 AND kind != '{}' LIMIT 300", crate::lightwell::BUSY)).map_err(err)?;
             let ids: Vec<i64> = coming.query_map(params![to], |x| x.get(0)).map_err(err)?.flatten().collect();
             how.extend(crate::lightwell::rows_where(c, "rowid", &crate::lightwell::ints(ids))?.into_iter().filter(|r| on(&r.pack)).map(|r| (r.thing_key, r.property, true)));
         }
@@ -1326,6 +1583,138 @@ mod tests {
         let _ = std::fs::remove_dir_all(&lib);
     }
 
+    /// A facts pack whose facts say where they belong, as imported ones do.
+    fn filed(lib: &Path, id: &str, of: Vec<(Entry, String)>) {
+        let (e, paths): (Vec<Entry>, Vec<String>) = of.into_iter().unzip();
+        put(lib, id, e.clone(), &[]);
+        let line = |(e, p): (&Entry, &String)| {
+            let mut v = e.to_json();
+            v["path"] = json!(p);
+            v.to_string() + "\n"
+        };
+        std::fs::write(lib.join(id).join("facts.jsonl"), e.iter().zip(&paths).map(line).collect::<String>()).unwrap();
+    }
+
+    #[test]
+    fn packs_are_mapped_by_subject_and_a_subject_is_a_path() {
+        let lib = lib_of("subjects");
+        let at = |t: &str, p: &str, v: &str, path: &str| (entry(t, p, v, ""), path.to_string());
+        let some = |of: &str, n: usize, path: &str| (0..n).map(|i| at(&format!("{of} {i:02}"), "tervane level", &format!("{i} mg"), path)).collect::<Vec<_>>();
+        let mut ails = some("Ailment", 14, "Medicine > Ailments");
+        ails.push(at("Bone", "count", "206", "Medicine > Body"));
+        filed(&lib, "headings", ails);
+        filed(&lib, "drugs", vec![at("Osk salve", "use", "burns", "medicine > Salves"), at("Osk pill", "use", "aches", "medicine > Pills")]);
+        let mut foods = some("Cheese", 3, "Food > Dairy");
+        foods.push(at("Plum", "colour", "blue", "Food > Fruit"));
+        filed(&lib, "foods", foods);
+        let mut two = some("Enzyme", 5, "Biology > Enzymes");
+        two.push(at("Lorgul fever", "caused by", "Enzyme 01", "Medicine > Fevers"));
+        filed(&lib, "proteins", two);
+        pack(&lib, "wiki", "Wiki", vec![piece("a", "Dravite", "A glue.")]);
+        std::fs::write(lib.join("wiki").join(lightwell_tree::TREE_FILE), "{\"thing\": \"Dravite\", \"id\": \"a\", \"path\": \"Things\"}\n").unwrap();
+        let t = &mut Trail::default();
+        let m = call(&lib, json!({"action": "map"}), t);
+        assert_eq!(m, format!("{MAP_HEAD}\nMedicine:\n- headings (15 things): Ailments; Body\n- drugs (2 things): Pills; Salves\n- proteins > Medicine (1 things): Fevers\nBiology:\n- proteins > Biology (5 things): Enzymes\nFood:\n- foods (4 things): Dairy; Fruit\nOther packs:\n- Wiki (1 things): Things"));
+        assert_eq!(note(&lib, &json!({})), m);
+        // One subject left says nothing, so there are no headings.
+        // A browse that names a thing in the branch finds it; any other query leaves the list as it is.
+        for path in ["foods", "Food"] {
+            let s = call(&lib, json!({"action": "browse", "path": path, "query": "Plum"}), t);
+            assert!(s.starts_with("Found for \"Plum\"") && s.contains("foods > Fruit > Plum"), "{s}");
+        }
+        for query in ["foods", "all fruit", "Enzyme 01"] {
+            assert!(call(&lib, json!({"action": "browse", "path": "foods", "query": query}), t).starts_with("foods (4 things)"));
+        }
+        let off = json!({"knowledgePacks": {"foods": false, "proteins": false}});
+        assert!(note(&lib, &off).starts_with(&format!("{MAP_HEAD}\n- headings (15 things)")), "{}", note(&lib, &off));
+
+        // A subject as a path.
+        let s = call(&lib, json!({"action": "browse", "path": "Medicine"}), t);
+        assert_eq!(s, "Medicine (3 packs)\n- headings (15 things): Ailments; Body\n- drugs (2 things): Pills; Salves\n- proteins > Medicine (1 things): Fevers");
+        assert_eq!(call(&lib, json!({"path": "medicine"}), t), s);
+        for path in ["headings > Ailments", "Medicine > headings > Ailments"] {
+            assert!(call(&lib, json!({"action": "browse", "path": path}), t).starts_with("headings > Ailments (14 things)"));
+        }
+        assert!(call(&lib, json!({"action": "browse", "path": "proteins > Medicine"}), t).starts_with("proteins > Medicine (1 thing)"));
+
+        // Finds are in order, the best first, with no headings between them, and then where the rest are.
+        let s = call(&lib, json!({"action": "search", "query": "tervane level"}), t);
+        assert!(s.lines().skip(1).take(10).all(|l| l.starts_with("- ")), "{s}");
+        assert!(s.contains(" found, many are in: headings > Ailments (14); proteins > Biology > Enzymes (5). To search one of these, give it as path.)"), "{s}");
+        assert!(s.lines().filter(|l| l.starts_with("- ")).all(|l| l.contains(" > ")), "every line has its whole path: {s}");
+        let s = call(&lib, json!({"action": "search", "query": "tervane level", "path": "Food"}), t);
+        assert!(s.starts_with("Found for \"tervane level\" in Food, 1-3:\n- foods > Dairy > Cheese"), "{s}");
+        let s = call(&lib, json!({"action": "search", "query": "caused enzyme", "path": "Medicine"}), t);
+        assert!(s.contains("proteins > Medicine > Fevers > Lorgul fever") && !s.contains("Biology"), "{s}");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_map_too_long_for_a_message_names_the_packs_of_each_subject() {
+        let lib = lib_of("manypacks");
+        for n in 0..45 {
+            let subject = ["Medicine", "Food", "Physics"][n % 3];
+            filed(&lib, &format!("a-pack-with-a-long-name-{n:02}"), vec![(entry(&format!("Thing {n}"), "colour", "red", ""), format!("{subject} > Part"))]);
+        }
+        call(&lib, json!({"action": "map"}), &mut Trail::default());
+        let m = note(&lib, &json!({}));
+        assert!(m.chars().count() <= MAP_CHARS && m.lines().count() == 4, "{m}");
+        assert!(m.contains("\n- Medicine: a-pack-with-a-long-name-00; ") && m.contains("; +3 more"), "{m}");
+        for n in 0..30 {
+            filed(&lib, &format!("one-more-pack-with-a-long-name-{n:02}"), vec![(entry(&format!("Other {n}"), "colour", "red", ""), format!("Subject {n:02} > Part"))]);
+        }
+        call(&lib, json!({"action": "map"}), &mut Trail::default());
+        let m = note(&lib, &json!({}));
+        assert!(m.starts_with(&format!("{MAP_HEAD}\n- Subjects, each a path to browse: Medicine; Food; Physics; Subject 00; ")) && m.ends_with("; Subject 29"), "{m}");
+        let all = json!({"knowledgePacks": (0..30).map(|n| (format!("one-more-pack-with-a-long-name-{n:02}"), json!(false))).collect::<serde_json::Map<_, _>>()});
+        // The whole map keeps today's lines, 20 packs a page, with the subject said again on the next.
+        let page = |offset: usize| run(&lib, &all, &Ask::of(&json!({"action": "map", "offset": offset})), &mut Trail::default());
+        let (a, b) = (page(0), page(20));
+        assert!(a.ends_with("(More: call again with offset 20.)") && b.lines().nth(1).unwrap().ends_with(':'), "{b}");
+        assert_eq!([a, b].concat().matches("a-pack-with-a-long-name").count(), 40);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_thing_with_many_links_lists_their_kinds_and_then_one_kind() {
+        let lib = lib_of("kinds");
+        let mut v: Vec<Entry> = (0..320).map(|n| entry(&format!("Enzyme {n:03}"), "works in", "Cytoplasm", "")).collect();
+        v.extend((0..3).map(|n| entry(&format!("Fluid {n}"), "part of", "cytoplasm", "")));
+        v.push(entry("Cytoplasm", "definition", "the inside of a cell", ""));
+        v.push(entry("Fluid 1", "colour", "clear", ""));
+        put(&lib, "cells", v, &[]);
+        let t = &mut Trail::default();
+        let kinds = "\nLinked to Cytoplasm, by kind (related, with a kind as query, lists them):\n- works in (320)\n- part of (3)";
+        let o = call(&lib, json!({"path": "Cytoplasm"}), t);
+        assert!(o.ends_with(kinds), "{o}");
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm"}), t);
+        assert!(r.ends_with(kinds) && !r.contains("No links"), "{r}");
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "part of"}), t);
+        assert_eq!(r, "Linked to Cytoplasm by \"part of\", 1-3 of 3:\n- Fluid 0\n- Fluid 1\n- Fluid 2");
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "works in", "offset": 310}), t);
+        assert!(r.starts_with("Linked to Cytoplasm by \"works in\", 311-320 of 320:\n- Enzyme 310") && !r.contains("More:"), "{r}");
+        // A kind it doesn't have is said, never answered with other links. One of its own facts is given.
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "used as medicine for"}), t);
+        assert_eq!(r, "No links of the kind \"used as medicine for\" to Cytoplasm. Its kinds:\n- works in (320)\n- part of (3)");
+        let r = call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "Definition"}), &mut Trail::default());
+        assert_eq!(r, "cells > Cytoplasm\n- definition: the inside of a cell");
+        // Its own name is no kind, and a thing with few links has no list.
+        assert!(call(&lib, json!({"action": "related", "path": "Cytoplasm", "query": "cytoplasm"}), &mut Trail::default()).starts_with("Next to Cytoplasm"));
+        assert!(call(&lib, json!({"action": "related", "path": "Fluid 1", "query": "smell"}), &mut Trail::default()).starts_with("Next to Fluid 1"));
+        assert!(!call(&lib, json!({"path": "Fluid 1"}), t).contains("by kind"));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn the_end_of_a_long_question_is_said_and_one_source_does_not_disagree_with_itself() {
+        let said = Trail::new(&format!("{} In what year was it built?", "Some background. ".repeat(20))).opened();
+        assert!(said.starts_with("\n(The question: ...") && said.ends_with(" In what year was it built?)"), "{said}");
+        let row = |value: &str, source: &str| Row { property: "mass".into(), prop_key: "mass".into(), thing: "Osk".into(), thing_key: "osk".into(), value: value.into(), source: source.into(), piece: value.into(), disputed: true, quality: 1.0, ..Row::default() };
+        assert!(fact_lines(&[row("1", "A"), row("2", "B")])[0].disputed);
+        let one = &fact_lines(&[row("1", "A"), row("2", "A")])[0];
+        assert!(!one.disputed && one.text == "mass: 1; 2 (A)", "{}", one.text);
+    }
+
     #[test]
     fn a_long_walk_is_never_cut_and_the_question_is_said_again() {
         let lib = lib_of("long");
@@ -1336,7 +1725,7 @@ mod tests {
             let o = call(&lib, json!({"path": format!("Stop {n}x")}), &mut t);
             assert!(o.contains(&format!("- next: Stop {}x", n + 1)), "{o}");
             assert_eq!(o.contains(&format!("\n- Stop {}x (next)", n + 1)), n < 44, "{o}");
-            assert_eq!(o.ends_with("\n(The question: What comes after?)"), n < 39 && n % 5 == 4, "{o}");
+            assert_eq!(o.ends_with("\n(The question: What comes after?)"), n < 39, "{o}");
             assert_eq!(o.ends_with(" places. Answer with what you have, or say what is missing.)"), n >= 39, "{o}");
         }
         assert!(call(&lib, json!({"path": "Stop 3"}), &mut t).starts_with(crate::knowledge::NOTHING), "never the nearest name");
