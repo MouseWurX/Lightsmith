@@ -107,7 +107,7 @@ pub fn undo_only(home: &Home, name: &str, which: usize, now_text: &str, at: i64)
 }
 
 /// `text` without the change that made `after` of `before`, line by line.
-fn without(text: &str, before: &str, after: &str) -> Option<String> {
+pub(crate) fn without(text: &str, before: &str, after: &str) -> Option<String> {
     let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
     let mut gone = old.iter().filter(|l| !new.contains(l));
     let mut out: Vec<&str> = text.lines().collect();

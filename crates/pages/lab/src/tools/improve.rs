@@ -8,7 +8,7 @@ use lightsmith_ui::widgets::{badge, heading, strong, Kind, Status};
 use serde_json::{json, Value};
 
 pub struct Improve {
-    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, changed, days, day, folder }`.
+    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, estimate, tries, beside, changed, days, day, folder }`.
     pub info: Value,
     pub day: String,
     pub from: String,
@@ -38,6 +38,12 @@ fn state(s: &str) -> (Status, &'static str) {
     }
 }
 
+/// The hidden test's numbers of one change, folded.
+fn hidden(ui: &mut Ui, id: &str, of: &Value) {
+    let l = kit::strs(of, "hidden");
+    if !l.is_empty() { kit::fold(ui, id, "Hidden test, in numbers (the model never sees these)", |ui| for t in &l { kit::muted(ui, t); }); }
+}
+
 impl Improve {
     fn refresh(&mut self, net: &mut Net) { net.get("view", "/api/improve"); }
 
@@ -54,11 +60,12 @@ impl Improve {
             let id = kit::s(p, "id").to_string();
             kit::card(ui, |ui| {
                 ui.label(strong(kit::s(p, "title"), BODY));
-                for s in kit::arr(p, "steps") {
-                    kit::muted(ui, &format!("{}. Hidden test: win. Practice: {}", kit::s(s, "point"), kit::s(s, "says")));
+                for (n, s) in kit::arr(p, "steps").iter().enumerate() {
+                    let says = kit::s(s, "says");
+                    kit::muted(ui, &if says.is_empty() { kit::s(s, "point").to_string() } else { format!("{}. Passed both tests. Practice: {says}", kit::s(s, "point")) });
                     kit::mono(ui, kit::s(s, "edit"));
+                    hidden(ui, &format!("hidden-{id}-{n}"), s);
                 }
-                ui.label(format!("The new version against the one in use. {}", kit::s(p, "totalSays")));
                 kit::fold(ui, &format!("new-{id}"), "The new version", |ui| kit::mono(ui, kit::s(p, "text").trim()));
                 kit::fold(ui, &format!("was-{id}"), "The version it replaces", |ui| kit::mono(ui, kit::s(p, "was").trim()));
                 ui.horizontal(|ui| {
@@ -68,6 +75,27 @@ impl Improve {
             });
         }
         if !kit::b(&self.info, "skillsOn") { kit::muted(ui, "Skills are off in Settings, Tools, so a new version is used only once you switch them on."); }
+    }
+
+    /// Every edit the runs tried, with how it ended.
+    fn tries(&mut self, ui: &mut Ui) {
+        let list = kit::arr(&self.info, "tries").to_vec();
+        if list.is_empty() { return; }
+        heading(ui, "What was tried");
+        kit::card(ui, |ui| {
+            kit::muted(ui, "Active: kept, and it waits for your answer or is in use. Needs a fix: it helped, but made another kind worse, so it is held back until it is mended. Promising: gets more questions first. Uncertain: saved and left alone. Clearly worse: never tried again.");
+            if !kit::s(&self.info, "beside").is_empty() { kit::muted(ui, kit::s(&self.info, "beside")); }
+            for (n, t) in list.iter().enumerate() {
+                ui.horizontal_wrapped(|ui| {
+                    let tier = kit::s(t, "tier");
+                    badge(ui, match tier { "active" | "mended" => Status::Ok, "promising" | "needs a fix" => Status::Warn, "clearly worse" | "taken back" => Status::Bad, _ => Status::Off }, kit::s(t, "word"));
+                    ui.label(strong(kit::s(t, "point"), BODY));
+                });
+                if !kit::s(t, "says").is_empty() { kit::muted(ui, kit::s(t, "says")); }
+                if !kit::s(t, "edit").is_empty() { kit::mono(ui, kit::s(t, "edit")); }
+                hidden(ui, &format!("try-{n}"), t);
+            }
+        });
     }
 
     fn schedule(&mut self, ui: &mut Ui, net: &mut Net) {
@@ -99,6 +127,7 @@ impl Improve {
                     self.schedule_run(net);
                 }
             }
+            if !kit::s(&self.info, "estimate").is_empty() { kit::muted(ui, kit::s(&self.info, "estimate")); }
             kit::muted(ui, "Nothing runs unless you schedule it. A run starts after 15 minutes without mouse or keyboard, stops when you use the PC or open a game, and carries on after 15 quiet minutes until its hours are over. Other jobs go first.");
         });
         let run = &self.info["run"];
@@ -204,6 +233,7 @@ impl Tool for Improve {
         self.stack(ui, net);
         let problem = kit::s(&self.info, "problem");
         if !problem.is_empty() { kit::muted(ui, problem); kit::mono(ui, kit::s(&self.info, "folder")); }
+        self.tries(ui);
         self.lessons(ui, net);
         self.versions(ui, net);
     }
