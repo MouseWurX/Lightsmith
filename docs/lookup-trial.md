@@ -14,7 +14,7 @@ Start llama-server first, with `--jinja`. The program only talks to it and never
 | `--model NAME` | The name the app words its requests for, such as `qwen3.6:27b`. Give it: the default is the server's file name, which the app may not know as that model family |
 | `--effort` | `low` (default), `medium`, `high` or `extreme` |
 | `--minutes N` | Stops a question after N minutes (30) |
-| `--settings FILE` | A JSON object of settings to add to the fresh profile |
+| `--settings FILE` | A JSON object of settings to add to the fresh profile. |
 | `--only ID` | Runs one case |
 | `--skill FILE` or `--skill built-in` | Switches skills on. A file stands in for the skill of the same `name`, so a changed version can be tried without installing it |
 | `--at-once N` | Cases answered at the same time (1). Start llama-server with `-np N` or more |
@@ -52,6 +52,9 @@ One JSON object a line. A key it doesn't know is an error.
   be given as a check.
 - `facts`: a reference pack, which lookup puts first. A row with `thing`, `property` and `value` (`unit`, `scope` and
   `source` may be left out) goes into a second pack, Case facts, as one of Lightwell's own facts.
+  With `pack` (a name) either kind goes into a pack of that name instead, and with `path` (`Medicine > Salves`) it is filed
+  there, as imported packs are. That is how a case has several packs and subjects: the first part of `path` is the
+  subject. Leave `tree` out then, since a pack's own tree is one pack's branches and gives no subject headings.
 - `links` (`{"from", "to", "why"}`) and `tree` (the lines of a `tree.jsonl`, see `lightwell_tree.rs`) go beside the facts of
   both kinds. A tree's line finds its fact by `id` or `passages`, for facts that have an `id`, else by `title` or `thing`.
 - `beside`: what the model doesn't get to see of the note the app puts beside a message. `"no links"` takes the links out of

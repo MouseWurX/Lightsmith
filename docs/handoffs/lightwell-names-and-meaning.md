@@ -1,6 +1,6 @@
 # Handoff: other names, source numbers and search by meaning in Lightwell
 
-Built 27 Dec 2026 on top of PR 213, now merged; main is merged in as of 28 Dec. PR 216 merges first, then main comes in again. Three changes to what a lookup finds. No reply, note or tool wording changed, so
+Built 27 Dec 2026 on top of PR 213, now merged; main is merged in as of 28 Dec. That includes PR 216 (subjects and kinds of links). Three changes to what a lookup finds. No reply, note or tool wording changed, so
 lessons made from them stay right.
 
 ## Code map locations
@@ -67,6 +67,9 @@ had a meaning index (EmbeddingGemma 2 Q8_0).
 | 40 new unrelated messages: got a note | 5 | 5 |
 | 40 new questions about something in the packs: got a note | 38 | 39 |
 
+Run again with PR 216 merged in: the counts are the same. In 11 of the 480 questions by name, lines after the first few
+differ, since more links are made now.
+
 The reworded questions were written by the same Claude that built this, from facts picked at random, so real ones may do
 worse. Looking a message up took about 0.2 s before and 0.7 s now on four processor cores with the model loaded. The
 model's server held about 0.6 GB with these packs. A Wikipedia index is far larger and adds its own.
@@ -84,5 +87,9 @@ model's server held about 0.6 GB with these packs. A Wikipedia index is far larg
 
 ## What failed
 
+- A faster test build (link-time optimisation off, 16 codegen units, `opt-level` 2, rustc 1.100.1) of this code makes
+  `mesh::tests::home_networks_read_from_each_systems_tool` fail: `parse_ipv4s`, which this doesn't touch, reads
+  "192.168.1.10/24" five characters too early. Built with the release profile it passes, as does main built the fast way.
+  It looks like a fault in the compiler's output, so check a surprising failure with the release profile.
 - 0.80 for one-line facts: it kept 11 of the 25 right facts search by meaning had in its first two.
 - Counting every listed name: "Letter" is a brand of levothyroxine, and a question about DNA letters opened it.
