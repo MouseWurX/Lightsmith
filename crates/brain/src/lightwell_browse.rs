@@ -47,6 +47,9 @@ const LEADS: usize = 5;
 const LOOKED_AT: usize = 200;
 /// Longest text shown for how a link comes in, and for a source.
 const LINE: usize = 140;
+/// The end of a line that doesn't hold all the item says.
+const CUT: &str = "...";
+const EXCERPTS: &str = "\n(These are excerpts. Open an item to see all of it.)";
 /// Branches of a pack in the map: more for one so big that a hidden subject is a real loss.
 const TOPS: usize = 8;
 const TOPS_BIG: usize = 20;
@@ -466,7 +469,25 @@ impl View<'_> {
         while a > 0 && !long(a - 1, b) {
             a -= 1;
         }
-        cut(&sentences[a..b].join(" "))
+        let part = cut(&sentences[a..b].join(" "));
+        let all = a == 0 && b == sentences.len() && self.parts(i).len() < 2;
+        if all || part.ends_with(CUT) { part } else { format!("{part} {CUT}") }
+    }
+
+    /// The lines of items found, and under them that they are excerpts, if any is: a line that looks whole is taken for
+    /// all the item says ("no elevation is given").
+    fn lines(&self, some: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
+        let mut out = String::new();
+        let mut excerpt = false;
+        for (i, h) in some {
+            let said = self.says(i, h.as_ref(), q);
+            excerpt |= if i.facts { fact_lines(&self.rows(i)).len() > 1 || said.ends_with(CUT) } else { said.ends_with(CUT) };
+            out.push_str(&self.item_line(&Item { summary: said, ..i.clone() }, &self.tree.item_path(i)));
+        }
+        if excerpt {
+            out.push_str(EXCERPTS);
+        }
+        out
     }
 
     /// The items a text names whole, in its order: runs of up to `most` words that `ok` lets by, as written and as a name.
@@ -559,23 +580,24 @@ impl View<'_> {
         // "Dravite glue polnar resin solvent" is also asking what polnar is.
         let named: Vec<Item> = self.said_in(query, 5, &|_, _| true).into_iter().filter(|i| is_in(i)).take(CLOSE).collect();
         if !out.is_empty() {
+            // What the words name in full goes first ("Britraeck Cross elevation" isn't asking about Chestunn Cross), after
+            // an item that all of them name.
+            let whole = |i: &Item| key_of(&i.name) == key_of(query);
+            let mut first: Vec<(Item, Option<Hit>)> = out.iter().filter(|(i, _)| whole(i)).cloned().collect();
+            for i in named.iter().filter(|i| !whole(i) && asked.is_on(&i.name)) {
+                first.push((i.clone(), hits.iter().find(|h| self.item_of(h).is_some_and(|o| o.i == i.i)).cloned()));
+            }
+            out.retain(|(o, _)| !first.iter().any(|(i, _)| i.i == o.i));
+            out.splice(0..0, first);
             out.extend(named.iter().filter(|i| !out.iter().any(|(o, _)| o.i == i.i)).map(|i| (i.clone(), None)).collect::<Vec<_>>());
         }
         let place = if place.is_empty() { place } else { format!(" in {place}") };
-        let line = |(i, h): &(Item, Option<Hit>)| self.item_line(&Item { summary: self.says(i, h.as_ref(), &q), ..i.clone() }, &self.tree.item_path(i));
         if out.is_empty() && offset == 0 {
             // "Ostmor county capital mayor" is in no one item, and what Ostmor says is the way on. Said to be only near.
             let loose = if inside.is_some() { loose } else { crate::library::search_loose(self.lib, self.cfg, query, CLOSE * 4) };
-            let mut near: Vec<(Item, Option<Hit>)> = named.into_iter().map(|i| (i, None)).collect();
-            for on_name in [true, false] {
-                for h in loose.iter().filter(|h| asked.names(crate::library::own_name(&h.fact.title)) == on_name) {
-                    if let Some(i) = self.item_of(h).filter(|i| near.len() < CLOSE && is_in(i) && !near.iter().any(|(n, _)| n.i == i.i)) {
-                        near.push((i, Some(h.clone())));
-                    }
-                }
-            }
+            let near = self.near(named, &loose, &asked, &is_in);
             if !near.is_empty() {
-                return format!("Nothing has all of \"{query}\"{place}. Nearest:{}", near.iter().map(line).collect::<String>());
+                return format!("{}{}", near_head(query, &place, &near, &q), self.lines(&near, &q));
             }
         }
         if out.is_empty() {
@@ -584,8 +606,33 @@ impl View<'_> {
         if offset >= out.len() {
             return no_more(out.len());
         }
-        let here: Vec<_> = out.iter().skip(offset).take(FOUND).collect();
-        format!("Found for \"{query}\"{place}, {}-{}:{}{}", offset + 1, offset + here.len(), here.iter().map(|x| line(x)).collect::<String>(), page_end(offset, FOUND, out.len()))
+        let here: Vec<_> = out.iter().skip(offset).take(FOUND).cloned().collect();
+        format!("Found for \"{query}\"{place}, {}-{}:{}{}", offset + 1, offset + here.len(), self.lines(&here, &q), page_end(offset, FOUND, out.len()))
+    }
+
+    /// The items nearest to words that no one item has all of: the ones the words name, then what a loose search finds,
+    /// on a thing they name first.
+    fn near(&self, named: Vec<Item>, loose: &[Hit], asked: &crate::library::Asked, is_in: &dyn Fn(&Item) -> bool) -> Vec<(Item, Option<Hit>)> {
+        let mut near: Vec<(Item, Option<Hit>)> = named.into_iter().map(|i| { let h = loose.iter().find(|h| self.item_of(h).is_some_and(|o| o.i == i.i)).cloned(); (i, h) }).collect();
+        for on_name in [true, false] {
+            for h in loose.iter().filter(|h| asked.names(crate::library::own_name(&h.fact.title)) == on_name) {
+                if let Some(i) = self.item_of(h).filter(|i| near.len() < CLOSE && is_in(i) && !near.iter().any(|(n, _)| n.i == i.i)) {
+                    near.push((i, Some(h.clone())));
+                }
+            }
+        }
+        near
+    }
+
+    /// For a lookup that is a thing's name and nothing more: how many of its facts the reply (`shown`) had no room for.
+    fn more_of(&self, query: &str, shown: &[Row]) -> Option<String> {
+        let key = key_of(query);
+        let one = |r: &Row| (r.prop_key.clone(), key_of(&r.scope), key_of(&r.value));
+        let had: HashSet<_> = shown.iter().filter(|r| r.thing_key == key).map(one).collect();
+        let name = shown.iter().find(|r| r.thing_key == key)?.thing.clone();
+        let all = crate::lightwell::rows_where(self.db.as_ref()?, "thing_key", &crate::lightwell::texts([key])).ok()?;
+        let more = all.iter().filter(|r| (self.tree.on)(&r.pack)).map(one).filter(|r| !had.contains(r)).collect::<HashSet<_>>().len();
+        (more > 0).then(|| format!("(+{more} more: open {name})"))
     }
 
     // ------------------------------------------------------------ one item
@@ -926,16 +973,51 @@ pub fn on_from(lib: &Path, cfg: &Value, hits: &[Hit], query: &str, trail: &Trail
     let mut leads = v.best(leads, &here);
     leads.retain(|l| !trail.been.contains(&key_of(&l.to.name)));
     leads.truncate(LEADS);
-    if leads.is_empty() {
-        return String::new();
+    let mut out: Vec<String> = v.more_of(query, &rows).into_iter().collect();
+    if !leads.is_empty() {
+        out.push(format!("{LINKS}{}", leads.iter().map(|l| format!("\n- {} ({})", v.tree.short(&l.to), l.how)).collect::<String>()));
     }
-    let lines: Vec<String> = leads.iter().map(|l| format!("\n- {} ({})", v.tree.short(&l.to), l.how)).collect();
-    format!("{LINKS}{}", lines.concat())
+    out.join("\n")
+}
+
+/// What a lookup by words alone says when nothing fits: the nearest items, as a search says them, and what to do next.
+/// "Nothing found" by itself ends the search, though one word less would often have found it.
+pub fn nothing(lib: &Path, cfg: &Value, query: &str, web: bool) -> String {
+    let query = query.trim();
+    let near = nearest(lib, cfg, query);
+    let last = if web { "look it up with web_search. If the web has nothing either, say you don't know rather than guess." } else { "say you don't know rather than guess." };
+    if near.is_empty() {
+        return format!("{} \"{query}\". Try once with fewer words, then {last}", crate::knowledge::NOTHING);
+    }
+    format!("{near}\n(If one fits, open it. If not, try once with fewer words, then {last})")
+}
+
+/// The line above the nearest items. One of them may have every word and still not be about them ("thermostat" in a long
+/// text on engines), and then "Nothing has all of" would be untrue.
+fn near_head(query: &str, place: &str, near: &[(Item, Option<Hit>)], q: &HashSet<String>) -> String {
+    let has_all = |(i, h): &(Item, Option<Hit>)| q.is_subset(&word_set(&format!("{} {}", i.name, h.as_ref().map_or(String::new(), |h| format!("{} {}", h.fact.title, h.fact.text)))));
+    if near.iter().any(has_all) { format!("Nearest to \"{query}\"{place}:") } else { format!("Nothing has all of \"{query}\"{place}. Nearest:") }
+}
+
+fn nearest(lib: &Path, cfg: &Value, query: &str) -> String {
+    let Some(c) = lightwell_tree::ready(lib, Duration::ZERO) else { return String::new() };
+    let on = |p: &str| crate::library::pack_on(cfg, p);
+    let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: crate::lightwell::sync(lib).ok() };
+    let named: Vec<Item> = v.said_in(query, 5, &|_, _| true).into_iter().take(CLOSE).collect();
+    let asked = crate::library::asked(lib, cfg, query);
+    let q: HashSet<String> = word_set(query).into_iter().filter(|w| !crate::library::is_asking(w)).collect();
+    // One word shared of three or more ("GT" of a car that doesn't exist) is near nothing.
+    let short = q.len() < 3;
+    let shares = |h: &Hit| short || word_set(&format!("{} {}", h.fact.title, h.fact.text)).intersection(&q).nth(1).is_some();
+    let loose: Vec<Hit> = crate::library::search_loose(lib, cfg, query, CLOSE * 4).into_iter().filter(shares).collect();
+    let near = v.near(named, &loose, &asked, &|_| true);
+    if near.is_empty() { String::new() } else { format!("{}{}", near_head(query, "", &near, &q), v.lines(&near, &q)) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::knowledge::Fact;
     use crate::library_facts::Entry;
     use serde_json::json;
 
@@ -960,6 +1042,69 @@ mod tests {
         if !tree.is_empty() {
             std::fs::write(lib.join(id).join(lightwell_tree::TREE_FILE), tree.iter().map(|t| format!("{t}\n")).collect::<String>()).unwrap();
         }
+    }
+
+    #[test]
+    fn a_line_that_is_only_part_says_so_and_what_the_words_name_goes_first() {
+        let lib = lib_of("excerpts");
+        let long = "Britraeck Cross is a town on the Osk road. A covered market is held in the old square every week. Two mills and a chapel stand beside the river. The town hall has been repaired twice after floods. Britraeck Cross stands 1,150 m above sea level.";
+        let mut v = vec![piece("a", "Britraeck Cross", long), piece("b", "Chestunn Cross", "Chestunn Cross is a town. The elevation of the town of Chestunn Cross is 236 m."), piece("c", "Lorgul", "Lorgul is a county.")];
+        v.extend((0..30).map(|n| piece(&format!("f{n}"), &format!("Quay {n}"), "A quay on the river.")));
+        pack(&lib, "places", "Places", v);
+        let mut t = Trail::default();
+        let s = call(&lib, json!({"action": "search", "query": "Britraeck Cross elevation town"}), &mut t);
+        let (own, other) = (s.find("Places > Britraeck Cross").unwrap(), s.find("Places > Chestunn Cross").unwrap_or(usize::MAX));
+        assert!(own < other, "{s}");
+        let line = s.lines().find(|l| l.contains("> Britraeck Cross")).unwrap();
+        assert!(line.ends_with("..."), "{s}");
+        assert!(s.contains("\n(These are excerpts. Open an item to see all of it.)"), "{s}");
+        let s = call(&lib, json!({"action": "search", "query": "Lorgul"}), &mut t);
+        assert!(s.contains("Lorgul: Lorgul is a county.") && !s.contains("excerpts") && !s.contains("..."), "all of it is there: {s}");
+        let hit = |text: &str| (Item { name: "Cooling".into(), ..Item::default() }, Some(Hit { fact: Fact { title: "Cooling".into(), text: text.into(), ..Fact::default() }, pack: String::new(), pack_name: String::new(), kind: String::new(), score: 0.0 }));
+        let words = |t: &str| word_set(t);
+        assert_eq!(near_head("thermostats", "", &[hit("The thermostat opens.")], &words("thermostats")), "Nearest to \"thermostats\":");
+        assert_eq!(near_head("thermostat year", " in Cars", &[hit("The thermostat opens.")], &words("thermostat year")), "Nothing has all of \"thermostat year\" in Cars. Nearest:");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn words_that_only_name_the_source_dont_hide_a_fact_and_nothing_found_names_the_nearest() {
+        let lib = lib_of("source");
+        let e = |thing: &str, p: &str, v: &str, source: &str| Entry { thing: thing.into(), property: p.into(), value: v.into(), source: source.into(), quality: 1.0, ..Entry::default() };
+        let army = "Army TM 9-8000, Principles of Automotive Vehicles";
+        let mut all = vec![
+            e("Engine thermostat ratings", "range", "160 to 210 F", army),
+            e("Dravite glue", "colour", "amber", army),
+            e("Tervane", "formula", "C4H6", "Atlas"),
+            e("Tervane", "average mass", "54 Da", "Atlas"),
+            e("Tervane", "kind of", "polnar", "Atlas"),
+            e("Tervane hydrochloride", "contains", "Tervane", "Atlas"),
+        ];
+        all.extend((0..9).map(|n| e("Osk", &format!("count {n}"), &format!("{n}"), "Atlas")));
+        // Enough else in the library for a word to be rare in it.
+        all.extend((0..60).map(|n| e(&format!("Osk {n} inn"), "army manual", &format!("room {n}, automotive temperature {n}"), "Atlas")));
+        let lines = all.iter().enumerate().map(|(i, e)| json!({"id": format!("f{i}"), "title": e.thing, "text": e.line(), "source": e.source}).to_string()).collect();
+        pack(&lib, "shop", "Shop", lines);
+        std::fs::write(lib.join("shop/facts.jsonl"), all.iter().map(|e| e.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let cfg = json!({});
+        let lines = |q: &str| crate::lightwell::search(&lib, &cfg, q, 5).into_iter().map(|h| h.fact.text).collect::<Vec<_>>();
+        let found = lines("thermostat rating Army automotive manual vehicles principles");
+        assert!(found.first().is_some_and(|t| t.contains("160 to 210")), "{found:?}");
+        assert!(!found.iter().any(|t| t.contains("amber")), "the same source alone isn't enough: {found:?}");
+        let t = lines("Tervane");
+        assert!(t[0].starts_with("Tervane: kind of"), "{t:?}");
+        assert!(t.iter().take(3).all(|l| l.starts_with("Tervane:")), "{t:?}");
+        // The tree is made on first use.
+        call(&lib, json!({"action": "map"}), &mut Trail::default());
+        let near = nothing(&lib, &cfg, "Dravite glue harbour melting quayside zebra", false);
+        assert!(near.starts_with("Nothing has all of \"Dravite glue harbour melting quayside zebra\". Nearest:\n- "), "{near}");
+        let more = |q: &str| on_from(&lib, &cfg, &crate::lightwell::search(&lib, &cfg, q, 5), q, &Trail::default());
+        assert!(more("Osk").starts_with("(+1 more: open Osk)"), "{}", more("Osk"));
+        assert!(!more("Tervane").contains("more: open"), "all of it is there");
+        assert!(near.contains("Dravite glue") && near.ends_with("then say you don't know rather than guess.)"), "{near}");
+        assert_eq!(nothing(&lib, &cfg, "zorblatt quasar speed", false), "Nothing found for \"zorblatt quasar speed\". Try once with fewer words, then say you don't know rather than guess.");
+        assert!(nothing(&lib, &cfg, "zorblatt quasar speed", true).contains("web_search"));
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     fn entry(t: &str, p: &str, v: &str, source: &str) -> Entry {
@@ -1024,7 +1169,7 @@ mod tests {
         assert!(call(&lib, json!({"action": "related", "path": "Steel"}), t).contains("- Iron -> Steel (used in)"));
 
         let s = call(&lib, json!({"action": "search", "query": "melting point", "path": "chem > Elements > Metals"}), t);
-        assert_eq!(s, "Found for \"melting point\" in chem > Elements > Metals, 1-1:\n- chem > Elements > Metals > Iron: melting point: 1538 C (Book A) / 1535 C (Book B) (sources disagree) (11 facts, sources disagree on 1)");
+        assert_eq!(s, "Found for \"melting point\" in chem > Elements > Metals, 1-1:\n- chem > Elements > Metals > Iron: melting point: 1538 C (Book A) / 1535 C (Book B) (sources disagree) (11 facts, sources disagree on 1)\n(These are excerpts. Open an item to see all of it.)");
         assert!(call(&lib, json!({"action": "search", "query": "melting point", "path": "chem > Elements > Gases"}), t).starts_with("Nothing found for \"melting point\" in chem > Elements > Gases."));
         assert!(call(&lib, json!({"action": "search", "query": "neon"}), t).contains("1-1:\n- chem > Elements > Gases > Neon: colour: red (Book C)"));
         // Words no one item has all of still find the one it names.

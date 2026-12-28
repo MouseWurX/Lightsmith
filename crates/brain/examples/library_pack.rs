@@ -49,7 +49,11 @@ fn main() -> Result<(), String> {
                     let q = args["query"].as_str().unwrap_or("");
                     let found = lightwell::search(Path::new(lib), &json!({}), q, 5);
                     let none = knowledge::Shelf::default();
-                    format!("{}\n{}", knowledge::tool_answer(&none, &none, &found, q), lightwell_browse::on_from(Path::new(lib), &json!({}), &found, q, &trail))
+                    if found.is_empty() {
+                        lightwell_browse::nothing(Path::new(lib), &json!({}), q, false)
+                    } else {
+                        format!("{}\n{}", knowledge::tool_answer(&none, &none, &found, q), lightwell_browse::on_from(Path::new(lib), &json!({}), &found, q, &trail))
+                    }
                 } else {
                     lightwell_browse::run(Path::new(lib), &json!({}), &ask, &mut trail)
                 };

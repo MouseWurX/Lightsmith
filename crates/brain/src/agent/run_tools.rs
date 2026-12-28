@@ -327,7 +327,7 @@ fn run_one(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             // Pages looked up before (looked_up.rs) go last. With nothing anywhere, the web is next.
             let read = crate::looked_up::section(&home, &c.env.cfg, &q, &c.today);
             let said = match (none, read.is_empty()) {
-                (true, true) if web_on(&c.env.cfg) => format!("{} \"{}\". Look it up with web_search, then answer from what you read. If the web has nothing either, say you don't know rather than guess.", crate::knowledge::NOTHING, q.trim()),
+                (true, true) => crate::lightwell_browse::nothing(if all { &home } else { Path::new("") }, &c.env.cfg, &q, web_on(&c.env.cfg)),
                 (_, true) => said,
                 (true, false) => read,
                 (false, false) => format!("{said}\n\n{read}"),

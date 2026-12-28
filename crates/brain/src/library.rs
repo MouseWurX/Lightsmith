@@ -513,6 +513,7 @@ const NAMED: f32 = 0.36;
 const TITLED: f32 = 0.42;
 
 /// The question's words, each with how rare it is over every pack.
+#[derive(Clone)]
 pub struct Asked {
     words: Vec<(String, f32)>,
     /// The ones written like a code or a gene (TP53, CFTR), which name one thing even in a long message.
@@ -536,7 +537,7 @@ const FEW: f32 = 8.0;
 /// What a question names that means something only as a whole: SQLITE_MAX_COLUMN, 3.45.0, 15 April 2024, error 517. The
 /// index has their parts, so that "max column" finds them too, and by parts alone 3.45.1 is as near as 3.45.0 and MIN/MAX
 /// nearer than the name. Asked for by the Models project.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Whole(Vec<Exact>);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -548,6 +549,7 @@ enum Kind {
     Number,
 }
 
+#[derive(Clone)]
 struct Exact {
     kind: Kind,
     /// The ways it may be written, lower case, the first as phrases to search for.
@@ -900,7 +902,21 @@ impl Asked {
         }
         let pack = crate::knowledge::singular(&h.pack);
         let named = self.words.iter().any(|(w, _)| *w == pack);
-        named || self.titled(&h.fact.title) || self.on_rare_name(&h.fact.title, &h.fact.text) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
+        named || self.titled(&h.fact.title) || self.on_rare_name(&h.fact.title, &h.fact.text) || self.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text) || self.fits_past_its_source(h)
+    }
+
+    /// Whether a passage is about the question once the words that only say where to look are set aside: "thermostat
+    /// rating temperature Army automotive manual" is about the thermostat fact from "Army TM 9-8000, Principles of
+    /// Automotive Vehicles". Two words of the question must still be the passage's own.
+    fn fits_past_its_source(&self, h: &Hit) -> bool {
+        let words = |t: &str| index_words(t).map(|w| root(&w)).collect::<std::collections::HashSet<_>>();
+        let from = words(&format!("{} {}", h.fact.source, h.pack_name));
+        let own = words(&format!("{} {} {}", h.fact.title, h.fact.topic, h.fact.text));
+        let left: Vec<(String, f32)> = self.words.iter().filter(|(w, _)| own.contains(&root(w)) || !from.contains(&root(w))).cloned().collect();
+        if left.len() == self.words.len() || left.iter().filter(|(w, _)| own.contains(&root(w))).nth(1).is_none() {
+            return false;
+        }
+        Asked { words: left, ..self.clone() }.fits(&format!("{} {}", h.fact.title, h.fact.topic), &h.fact.text)
     }
 
     /// Whether the question has a passage's name word for word, four words or more: "Who wrote I Do Not Come to You By
