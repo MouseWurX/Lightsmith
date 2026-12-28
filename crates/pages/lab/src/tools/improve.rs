@@ -8,7 +8,7 @@ use lightsmith_ui::widgets::{badge, heading, strong, Kind, Status};
 use serde_json::{json, Value};
 
 pub struct Improve {
-    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, estimate, tries, changed, days, day, folder }`.
+    /// `{ model, skillsOn, queue, stack, problem, job, run, proposals, estimate, tries, beside, changed, days, day, folder }`.
     pub info: Value,
     pub day: String,
     pub from: String,
@@ -83,11 +83,12 @@ impl Improve {
         if list.is_empty() { return; }
         heading(ui, "What was tried");
         kit::card(ui, |ui| {
-            kit::muted(ui, "Active: kept, and it waits for your answer or is in use. Promising: gets more questions first. Uncertain: saved and left alone. Clearly worse: never tried again.");
+            kit::muted(ui, "Active: kept, and it waits for your answer or is in use. Needs a fix: it helped, but made another kind worse, so it is held back until it is mended. Promising: gets more questions first. Uncertain: saved and left alone. Clearly worse: never tried again.");
+            if !kit::s(&self.info, "beside").is_empty() { kit::muted(ui, kit::s(&self.info, "beside")); }
             for (n, t) in list.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
                     let tier = kit::s(t, "tier");
-                    badge(ui, match tier { "active" => Status::Ok, "promising" => Status::Warn, "clearly worse" | "taken back" => Status::Bad, _ => Status::Off }, kit::s(t, "word"));
+                    badge(ui, match tier { "active" | "mended" => Status::Ok, "promising" | "needs a fix" => Status::Warn, "clearly worse" | "taken back" => Status::Bad, _ => Status::Off }, kit::s(t, "word"));
                     ui.label(strong(kit::s(t, "point"), BODY));
                 });
                 if !kit::s(t, "says").is_empty() { kit::muted(ui, kit::s(t, "says")); }

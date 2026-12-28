@@ -15,6 +15,10 @@ struct Server {
     rewrites: Mutex<Vec<String>>,
     /// Hangs up on every chat, as an engine that died does.
     dead: AtomicBool,
+    /// The edit for sums spoils names, until it is mended.
+    harm: AtomicBool,
+    /// No mend helps.
+    lost: AtomicBool,
 }
 
 fn serve(s: Arc<Server>) -> String {
@@ -50,7 +54,13 @@ fn serve(s: Arc<Server>) -> String {
                 let needs = [("sums", "write out every sum"), ("names", "read twice"), ("dates", "nothing at all")].into_iter().find(|(k, _)| text.contains(&format!("{k} number")));
                 // Lesson question i is right for the seeds up to i.
                 let lesson = text.split("lesson dates number ").nth(1).and_then(|t| t[..1].parse::<u64>().ok());
-                let answer = if let Some(i) = lesson {
+                let (harm, lost) = (s.harm.load(Ordering::SeqCst), s.lost.load(Ordering::SeqCst));
+                let answer = if harm && text.contains("weak point to fix: ") {
+                    s.rewrites.lock().unwrap().push(text.clone());
+                    if text.contains("weak point to fix: Names") { "ADD: - Names as well as numbers." } else { "ADD: - Numbers only: write out every sum." }
+                } else if harm && text.contains("names number") {
+                    if text.contains("Numbers only") && (lost || !text.contains("Names as well")) { "Answer: 5" } else { "Answer: 4" }
+                } else if let Some(i) = lesson {
                     if v["seed"].as_u64().unwrap_or(9) <= i { "Worked out. Answer: 4" } else { "Answer: 5" }
                 } else if text.contains("You are improving a short guide") {
                     let said = if text.contains("weak point to fix: Sums") { "ADD: - For numbers, write out every sum." } else if text.contains("weak point to fix: Names") { "ADD: - Names: read twice what was asked." } else { "ADD: - Look at the calendar." };
@@ -70,7 +80,7 @@ fn setup(tag: &str, rules: &str, practice: String, hidden: String) -> Home {
     let d = std::env::temp_dir().join(format!("ls-improve-run-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("improve/tests")).unwrap();
-    for (f, t) in [("practice.jsonl", practice), ("hidden.jsonl", hidden), ("rules.json", rules.to_string())] {
+    for (f, t) in [("practice.jsonl", practice), ("hidden.jsonl", hidden), ("rules.json", rules.to_string()), ("fixes.json", include_str!("lab/improve-fixes.json").into())] {
         std::fs::write(d.join("improve/tests").join(f), t).unwrap();
     }
     Home { config_file: d.join("config.json"), agent_dir: d.clone(), inn_dir: d.join("inn"), data_dir: d.join("inn/bob") }
@@ -266,4 +276,39 @@ fn a_look_back_takes_kept_changes_back_when_together_they_did_harm() {
     assert_eq!((r["proposals"].as_array().unwrap().len(), &p["tried"][0]["tier"], &p["state"]), (0, &json!("taken back"), &json!("nothing wrong")), "{r:#}");
     assert!(r["line"]["chat"].is_null() && improve::skill_file(&home, "chat").unwrap() == good);
     let _ = std::fs::remove_dir_all(&home.agent_dir);
+}
+
+#[test]
+fn an_edit_that_wins_but_hurts_another_kind_gets_its_fix_named_and_is_mended_once() {
+    for lost in [false, true] {
+        let (practice, hidden) = (["sums", "names"].map(|k| questions("p", k, 6, "")).concat(), ["sums", "names"].map(|k| questions("h", k, 8, "secret ")).concat());
+        let home = setup(&format!("held{lost}"), RULES, practice, hidden);
+        let cfg = json!({ "models": { "bob": "qwen3.6:27b" } });
+        let server = Arc::new(Server::default());
+        server.harm.store(true, Ordering::SeqCst);
+        server.lost.store(lost, Ordering::SeqCst);
+        let url = serve(server.clone());
+        Run::new(&home, cfg.clone(), improve::sets(&home).unwrap(), doors(&url, 3).unwrap(), 16384).go().unwrap();
+        let r = improve::read(&home, "record.json");
+        let (point, held) = (&r["points"]["sums"], &r["points"]["sums"]["tried"][0]);
+        let n = &held["needs"];
+        // All six practice names broke, and come back with the older text.
+        assert_eq!((&n["hurt"][0], &n["broken"], &n["again"], &n["trials"]["skill edit"], &n["said"][0]), (&json!("names"), &json!(6), &json!(0), &json!(1), &json!("skill edit")), "{r:#}");
+        assert_eq!(n["signs"], json!({ "clean but wrong": 6 }));
+        if lost {
+            assert_eq!((&held["tier"], &n["label"], &n["failed"], r["proposals"].as_array().map_or(0, Vec::len)), (&json!("uncertain"), &Value::Null, &json!(["skill edit"]), 0), "{r:#}");
+            assert_eq!(point["state"], "needs lessons");
+        } else {
+            assert_eq!((&held["tier"], &n["how"], &n["worked"], &point["state"]), (&json!("mended"), &json!("shown"), &json!("skill edit"), &json!("waiting for tap")), "{r:#}");
+            assert_eq!(held["result"], "Passed practice. Hidden test: it won, but it hurt: Names. It needs a skill edit (it brought back 100% of 6 broken answers, against 0% by asking again).");
+            let text = r["proposals"][0]["text"].as_str().unwrap();
+            assert!(text.contains("Numbers only") && text.contains("Names as well"), "{text}");
+            assert_eq!(r["kept"]["chat"].as_array().unwrap().len(), 2, "the first version and the one kept");
+            let b = Brain::with_machine(home.clone(), Machine::test());
+            std::fs::write(&home.config_file, cfg.to_string()).unwrap();
+            assert!(improve::get_improve(&b, &Call::default()).body["beside"].as_str().unwrap().ends_with("The first fix named for a held change was right in 1 of 1."));
+        }
+        assert!(server.rewrites.lock().unwrap().iter().all(|t| !t.contains("secret")) && !r.to_string().contains("secret"));
+        let _ = std::fs::remove_dir_all(&home.agent_dir);
+    }
 }

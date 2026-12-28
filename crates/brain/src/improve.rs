@@ -5,7 +5,7 @@
 // its own (bob-core --improve) that the desktop's job queue (ops/job-queue) starts and stops.
 //
 // Who writes what, all in <home>/improve/ (closed to the assistant's file tools, run_tools.rs is_sensitive_in):
-// - tests/ practice.jsonl, hidden.jsonl, rules.json: the question sets (docs/improve-sets.md). Only read here.
+// - tests/ practice.jsonl, hidden.jsonl, rules.json, fixes.json: the question sets and rules (docs/improve-sets.md). Only read here.
 // - choices.json: the person's: weak points left out, answers to proposals, the scheduled run.
 // - record.json, work/, run.json, speed.json, hidden-results.json: the run's own. The last holds the numbers of the hidden tests
 //   for the person; the model that writes the edits is told only how each came out. It writes nowhere else. A skill goes live only through `post_decide`,
@@ -48,6 +48,8 @@ pub struct Sets {
     /// lesson-questions.jsonl: what lessons are made from.
     pub lessons: Vec<Case>,
     pub rules: Option<Rules>,
+    /// fixes.json: what can go wrong with a change, and what helps (improve_needs.rs).
+    pub fixes: Option<Value>,
     /// The files' fingerprints: another set makes a skill eligible again and a hidden set fresh again.
     pub practice_id: String,
     pub hidden_id: String,
@@ -69,7 +71,10 @@ pub fn sets(home: &Home) -> Result<Sets, String> {
         }
     }
     let rules = if r.trim().is_empty() { None } else { Some(rules_of(&serde_json::from_str::<Value>(&r).unwrap_or(Value::Null))?) };
-    Ok(Sets { practice, hidden, lessons, rules, practice_id: key(&[&p]), hidden_id: key(&[&h]) })
+    let f = text("fixes.json");
+    let fixes = if f.trim().is_empty() { None } else { Some(serde_json::from_str::<Value>(&f).unwrap_or(Value::Null)) };
+    fixes.as_ref().map_or(Ok(()), crate::improve_needs::table_ok)?;
+    Ok(Sets { practice, hidden, lessons, rules, fixes, practice_id: key(&[&p]), hidden_id: key(&[&h]) })
 }
 
 // ---- the stack -------------------------------------------------------------------------------------------------------
@@ -186,7 +191,9 @@ pub fn stack(cfg: &Value, home: &Home, sets: &Sets) -> Vec<Value> {
                 },
             }
         };
-        (if asked == 0 { 2.0 } else { right as f64 / asked as f64 }, json!({ "kind": "point", "point": k, "skill": skill, "title": title(k), "state": state, "says": says }))
+        // One that fell since the first version, or along the kept ones, goes before the others.
+        let fell = record["front"][skill].as_array().is_some_and(|l| l.contains(&json!(k)));
+        (if fell { -1.0 } else { 0.0 } + if asked == 0 { 2.0 } else { right as f64 / asked as f64 }, json!({ "kind": "point", "point": k, "skill": skill, "title": title(k), "state": state, "says": says }))
     }).collect();
     points.sort_by(|a, b| a.0.total_cmp(&b.0));
     out.extend(points.into_iter().map(|p| p.1));
@@ -248,11 +255,23 @@ pub const CHECK_ROUNDS: u64 = 4;
 fn tries(record: &Value, results: &Value) -> Vec<Value> {
     let mut l: Vec<Value> = record["points"].as_object().into_iter().flatten().flat_map(|(k, p)| p["tried"].as_array().into_iter().flatten().filter(|t| t["edit"] != "").map(|t| {
         let is = t["tier"].as_str().unwrap_or("dropped");
-        json!({ "point": title(k), "edit": t["edit"], "tier": is, "word": title(is), "at": t["at"], "says": t["result"], "hidden": told(&results[t["change"].as_str().unwrap_or("")]) })
+        // The fix it needs is its label.
+        let word = match (is, t["needs"]["label"].as_str()) { ("needs a fix", Some(l)) => format!("Needs {}", with_article(l)), _ => title(is) };
+        json!({ "point": title(k), "edit": t["edit"], "tier": is, "word": word, "at": t["at"], "says": t["result"], "hidden": told(&results[t["change"].as_str().unwrap_or("")]) })
     })).collect();
-    l.extend(results.as_object().into_iter().flat_map(|o| o.values()).filter(|r| r["point"].is_null()).map(|r| json!({ "point": r["title"], "edit": "", "tier": r["tier"], "word": title(r["tier"].as_str().unwrap_or("")), "at": r["at"], "says": "", "hidden": told(r) })));
+    l.extend(results.as_object().into_iter().flat_map(|o| o.values()).filter(|r| r["point"].is_null()).map(|r| json!({ "point": r["title"], "edit": "", "tier": r["tier"], "word": if r["title"] == "Falling along the kept versions" { "Hint".into() } else { title(r["tier"].as_str().unwrap_or("")) }, "at": r["at"], "says": "", "hidden": told(r) })));
     l.sort_by_key(|t| -t["at"].as_i64().unwrap_or(0));
     l
+}
+/// "skill edit" as "a skill edit"; "training" stays.
+pub fn with_article(fix: &str) -> String {
+    if ["skill edit", "fact"].contains(&fix) { format!("a {fix}") } else { fix.to_string() }
+}
+/// How often the first label given to a held change named the fix that worked, once some are finished.
+fn right_labels(record: &Value) -> String {
+    let done: Vec<&Value> = record["points"].as_object().into_iter().flatten().flat_map(|p| p.1["tried"].as_array().into_iter().flatten()).map(|t| &t["needs"]).filter(|n| !n["worked"].is_null()).collect();
+    let right = done.iter().filter(|n| n["worked"] == n["said"][0]).count();
+    if done.is_empty() { String::new() } else { format!("The first fix named for a held change was right in {right} of {}.", done.len()) }
 }
 /// A hidden test's numbers in words: each check by its name.
 fn told(r: &Value) -> Vec<String> {
@@ -409,7 +428,7 @@ pub fn get_improve(b: &Brain, _c: &Call) -> Reply {
     let now = js::now_ms() as i64;
     let days: Vec<String> = (0..7).map(|d| day_text(&b.machine, now + d * 86_400_000)).collect();
     let small_hours = crate::zone::civil(now + (b.machine.local_offset)(now) * 60_000).3 < 2;
-    Reply::ok(json!({ "days": days, "day": if small_hours { 0 } else { 1 }, "model": model(&cfg), "skillsOn": skills::on(&cfg), "queue": queue_dir(&b.machine).is_some(), "stack": items, "problem": problem, "job": job, "run": run, "proposals": proposals, "estimate": estimate, "tries": tries(&record, &results), "lessons": improve_lessons::list(home, &choices), "changed": changed, "folder": dir(home).join("tests").to_string_lossy() }))
+    Reply::ok(json!({ "days": days, "day": if small_hours { 0 } else { 1 }, "model": model(&cfg), "skillsOn": skills::on(&cfg), "queue": queue_dir(&b.machine).is_some(), "stack": items, "problem": problem, "job": job, "run": run, "proposals": proposals, "estimate": estimate, "tries": tries(&record, &results), "beside": format!("{} {}", record["check"]["rerun"].as_str().unwrap_or(""), right_labels(&record)).trim(), "lessons": improve_lessons::list(home, &choices), "changed": changed, "folder": dir(home).join("tests").to_string_lossy() }))
 }
 
 fn no(why: &str) -> Reply {

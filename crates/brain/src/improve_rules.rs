@@ -1,12 +1,12 @@
 // Whether a change is kept: the numbers behind the self-improvement run (improve_run.rs). The rules and the sums are the
-// Models project's (RULES.md and answers.py, version 2, after compare.py in "Different is not worse",
+// Models project's (RULES.md and answers.py, version 4, after compare.py in "Different is not worse",
 // huggingface.co/spaces/MouseWurX/Different-is-not-worse, section 3.5) and give the same numbers, draw for draw: the test
 // below checks them against answers.py's own.
 
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 
-/// rules.json, version 2 (docs/improve-sets.md).
+/// rules.json, version 4 (docs/improve-sets.md).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rules {
     /// Practice: how often each question is asked, and the answers an edit must gain in one round.
@@ -28,16 +28,35 @@ pub struct Rules {
     pub more_tests: usize,
     /// Kept changes after which the present version is compared with the last one proven good.
     pub look_back: usize,
+    /// Against the very first version: the luck at which a kind looks behind it, the rounds it then gets, and how far below
+    /// it may be.
+    pub first_p: f64,
+    pub first_rounds: u64,
+    pub fell: f64,
+    /// The luck at which a kind counts as falling along the kept versions.
+    pub trend_p: f64,
+    pub needs: Needs,
+}
+
+/// How a held change's fix is worked out (improve_needs.rs): the broken questions looked at, how often each trial asks
+/// them, the fewest that tell anything, the share a fix must bring back, and by how much it must beat asking again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Needs {
+    pub questions: usize,
+    pub rounds: u64,
+    pub min_broken: usize,
+    pub brings_back: f64,
+    pub over_luck: f64,
 }
 
 pub fn rules_of(v: &Value) -> Result<Rules, String> {
-    if v["version"] != 2 {
-        return Err("rules.json isn't version 2, the one this app follows. The new one comes from the Models project, with a new hidden set.".into());
+    if v["version"] != 4 {
+        return Err("rules.json isn't version 4, the one this app follows. The new one comes from the Models project, with a new hidden set.".into());
     }
     let read = || {
         let p = |v: &Value| v.as_f64().filter(|p| (0.0..=1.0).contains(p));
         let rounds = |v: &Value| v.as_u64().filter(|n| (1..=16).contains(n));
-        let (a, h) = (&v["practice"], &v["hidden"]);
+        let (a, h, f, n) = (&v["practice"], &v["hidden"], &v["first"], &v["needs"]);
         let many = |v: &Value| v.as_array()?.iter().map(rounds).collect::<Option<Vec<u64>>>().filter(|l| !l.is_empty());
         Some(Rules {
             practice_rounds: rounds(&a["rounds"])?, part_net: a["part_net"].as_f64().filter(|n| *n > 0.0)?,
@@ -45,6 +64,8 @@ pub fn rules_of(v: &Value) -> Result<Rules, String> {
             other_rounds: many(&h["other_rounds"])?, lean_p: p(&h["lean_p"])?, rest_p: p(&h["rest_p"])?,
             max_slower: v["max_slower"].as_f64().filter(|x| *x > 0.0)?, hidden_uses: v["hidden_uses"].as_u64()?,
             more_tests: v["more_tests"].as_u64()? as usize, look_back: v["look_back"].as_u64().filter(|n| *n > 0)? as usize,
+            first_p: p(&f["luck_p"])?, first_rounds: rounds(&f["more_rounds"])?, fell: p(&f["fell"])?, trend_p: p(&v["trend_p"])?,
+            needs: Needs { questions: n["questions"].as_u64().filter(|n| *n > 0)? as usize, rounds: rounds(&n["rounds"])?, min_broken: n["min_broken"].as_u64()? as usize, brings_back: p(&n["brings_back"])?, over_luck: p(&n["over_luck"])? },
         })
     };
     read().ok_or("rules.json isn't as docs/improve-sets.md describes it.".into())
@@ -106,14 +127,17 @@ pub struct Check {
 const TIMES: usize = 10_000;
 
 pub fn compare<'m>(marks: impl IntoIterator<Item = &'m Mark>) -> Check {
+    compare_gains(marks.into_iter().map(|m| (if m.group.is_empty() { m.q.as_str() } else { m.group.as_str() }, m.gain())))
+}
+/// The same from each question's group and gain.
+fn compare_gains<'m>(gains: impl Iterator<Item = (&'m str, f64)>) -> Check {
     let (mut sums, mut at): (Vec<(f64, usize)>, HashMap<&str, usize>) = Default::default();
     let mut c = Check { questions: 0, groups: 0, fixed: 0, broke: 0, net: 0.0, change: 0.0, low: -1.0, high: 1.0, luck: 1.0 };
-    for m in marks {
-        let i = *at.entry(if m.group.is_empty() { &m.q } else { &m.group }).or_insert(sums.len());
+    for (group, d) in gains {
+        let i = *at.entry(group).or_insert(sums.len());
         if i == sums.len() {
             sums.push((0.0, 0));
         }
-        let d = m.gain();
         sums[i].0 += d;
         sums[i].1 += 1;
         c.questions += 1;
@@ -158,11 +182,14 @@ pub fn behind(c: &Check, max_p: f64) -> bool {
 /// The bar for "clearly" where the rules give no other.
 pub const CLEAR: f64 = 0.05;
 
-/// What happens to a change: in line to go live, more questions first, left alone, or only a record.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What happens to a change: in line to go live, saved until a fix is made on it (it won, but hurt another kind), more
+/// questions first, left alone, or only a record.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Tier {
     Active,
+    Held,
     Promising,
+    #[default]
     Uncertain,
     Worse,
 }
@@ -170,6 +197,7 @@ impl Tier {
     pub fn name(self) -> &'static str {
         match self {
             Tier::Active => "active",
+            Tier::Held => "needs a fix",
             Tier::Promising => "promising",
             Tier::Uncertain => "uncertain",
             Tier::Worse => "clearly worse",
@@ -178,8 +206,14 @@ impl Tier {
 }
 
 /// A test's outcome, with the checks behind it by name, and every answer it rests on.
+#[derive(Default)]
 pub struct Judged {
     pub tier: Tier,
+    /// The kinds a held change hurt, and whether that is against the very first version, not its parent.
+    pub hurt: Vec<String>,
+    pub slid: bool,
+    /// The kinds that look behind the very first version, by however little.
+    pub low: Vec<String>,
     pub checks: Vec<(String, Check)>,
     pub marks: Vec<Mark>,
 }
@@ -191,52 +225,108 @@ pub fn too_long(marks: &[Mark], rules: &Rules) -> bool {
 
 pub const REST: &str = "the others together";
 
+/// Questions to answer: of these kinds, `rounds` rounds from `from` on. `first`: the old side is the very first version.
+pub struct Ask<'k> {
+    pub kinds: &'k dyn Fn(&str) -> bool,
+    pub from: u64,
+    pub rounds: u64,
+    pub first: bool,
+}
+
 /// The rule in small steps, so that a change that goes nowhere costs little: only the weak point's own questions until it
-/// is clearly ahead or hopeless, then the others, only to look for harm. `ask(own, first round, rounds)` answers the
-/// weak point's questions or the others. `before`: a promising change's answers to earlier questions, judged with these.
-pub fn steps(rules: &Rules, aim: &str, before: Vec<Mark>, ask: &mut dyn FnMut(bool, u64, u64) -> Result<Vec<Mark>, String>) -> Result<Judged, String> {
+/// is clearly ahead or hopeless, then the others, only to look for harm, and last the very first version, for what slid in
+/// many small steps. `before`: a promising change's answers to earlier questions, judged with these.
+pub fn steps(rules: &Rules, aim: &str, before: Vec<Mark>, ask: &mut dyn FnMut(&Ask) -> Result<Vec<Mark>, String>) -> Result<Judged, String> {
     let (mut mine, mut others): (Vec<Mark>, Vec<Mark>) = before.into_iter().partition(|m| m.kind == aim);
     let (mut n, mut c) = (0, compare(&mine));
     for (i, k) in rules.aim_rounds.iter().enumerate() {
-        add(&mut mine, ask(true, n, *k)?);
+        add(&mut mine, ask(&Ask { kinds: &|x| x == aim, from: n, rounds: *k, first: false })?);
         n += k;
         c = compare(&mine);
         if ahead(&c, rules.win_p) || c.net <= 0.0 || rules.stop_p.get(i).is_some_and(|p| c.luck > *p) {
             break;
         }
     }
-    let mut checks = vec![(aim.to_string(), c)];
-    let mut tier = if ahead(&c, rules.win_p) { Tier::Active } else if behind(&c, rules.win_p) { Tier::Worse } else if c.net > 0.0 && c.luck <= rules.lean_p { Tier::Promising } else { Tier::Uncertain };
-    if tier == Tier::Active {
+    let mut out = Judged { checks: vec![(aim.to_string(), c)], ..Default::default() };
+    out.tier = if ahead(&c, rules.win_p) { Tier::Active } else if behind(&c, rules.win_p) { Tier::Worse } else if c.net > 0.0 && c.luck <= rules.lean_p { Tier::Promising } else { Tier::Uncertain };
+    if out.tier == Tier::Active {
         n = 0;
         for k in &rules.other_rounds {
-            add(&mut others, ask(false, n, *k)?);
+            add(&mut others, ask(&Ask { kinds: &|x| x != aim, from: n, rounds: *k, first: false })?);
             n += k;
-            checks.truncate(1);
-            let kinds: BTreeSet<&str> = others.iter().map(|m| m.kind.as_str()).collect();
-            checks.extend(kinds.into_iter().map(|x| (x.to_string(), compare(others.iter().filter(|m| m.kind == x)))));
-            checks.push((REST.into(), compare(&others)));
-            if checks[1..].iter().any(|(x, c)| c.net < 0.0 && c.luck <= if x == REST { rules.rest_p } else { rules.win_p }) {
-                tier = Tier::Uncertain;
+            out.checks.truncate(1);
+            out.checks.extend(by_kind(&others));
+            out.checks.push((REST.into(), compare(&others)));
+            out.hurt = out.checks[1..].iter().filter(|(x, c)| c.net < 0.0 && c.luck <= if x == REST { rules.rest_p } else { rules.win_p }).map(|x| x.0.clone()).collect();
+            if out.hurt.len() > 1 {
+                out.hurt.retain(|x| x != REST); // the kinds say more
+            }
+            if !out.hurt.is_empty() {
+                out.tier = Tier::Held;
                 break;
             }
         }
     }
-    mine.extend(others);
-    if tier != Tier::Worse && too_long(&mine, rules) {
-        tier = Tier::Uncertain;
+    if out.tier == Tier::Active && !others.is_empty() {
+        let mut since = ask(&Ask { kinds: &|x| x != aim, from: 0, rounds: n, first: true })?;
+        out.low = by_kind(&since).into_iter().filter(|(_, c)| behind(c, rules.first_p)).map(|x| x.0).collect();
+        if !out.low.is_empty() {
+            let low = out.low.clone();
+            since.retain(|m| low.contains(&m.kind));
+            add(&mut since, ask(&Ask { kinds: &|x| low.iter().any(|l| l == x), from: n, rounds: rules.first_rounds, first: true })?);
+            for (x, c) in by_kind(&since) {
+                if c.change <= -rules.fell {
+                    (out.tier, out.slid) = (Tier::Held, true);
+                    out.hurt.push(x.clone());
+                }
+                out.checks.push((format!("{x}, against the first version"), c));
+            }
+        }
     }
-    Ok(Judged { tier, checks, marks: mine })
+    mine.extend(others);
+    if out.tier != Tier::Worse && too_long(&mine, rules) {
+        out.tier = Tier::Uncertain;
+    }
+    out.marks = mine;
+    Ok(out)
+}
+
+/// Each kind's own check, in the order of their names.
+pub fn by_kind(marks: &[Mark]) -> Vec<(String, Check)> {
+    let kinds: BTreeSet<&str> = marks.iter().map(|m| m.kind.as_str()).collect();
+    kinds.into_iter().map(|k| (k.to_string(), compare(marks.iter().filter(|m| m.kind == k)))).collect()
+}
+
+/// Whether a kind fell somewhere along the kept versions, oldest first, each with its answers to the same questions (as
+/// `new`). Every place to split them is tried, all before it against all after. A hint: it decides nothing. Gives each
+/// falling kind with the place where the fall began.
+pub fn trend(versions: &[Vec<Mark>], max_p: f64) -> Vec<(String, usize, Check)> {
+    let Some(all) = versions.first() else { return vec![] };
+    let kinds: BTreeSet<&str> = all.iter().map(|m| m.kind.as_str()).collect();
+    let mean = |l: &[Vec<Mark>], i: usize| l.iter().map(|v| v[i].new[0] as f64 / v[i].new[1].max(1) as f64).sum::<f64>() / l.len() as f64;
+    kinds.into_iter().filter_map(|k| {
+        let of: Vec<usize> = (0..all.len()).filter(|i| all[*i].kind == k).collect();
+        let mut best: Option<(usize, Check)> = None;
+        for at in 1..versions.len() {
+            let c = compare_gains(of.iter().map(|i| (if all[*i].group.is_empty() { &all[*i].q } else { &all[*i].group }, mean(&versions[at..], *i) - mean(&versions[..at], *i))).map(|(g, d)| (g.as_str(), d)));
+            if behind(&c, max_p) && best.is_none_or(|b| c.change < b.1.change) {
+                best = Some((at, c));
+            }
+        }
+        best.map(|(at, c)| (k.to_string(), at, c))
+    }).collect()
 }
 
 /// The same rule at once, for a test with no weak point in view: all questions together, and each kind for harm.
 pub fn judge(rules: &Rules, marks: Vec<Mark>) -> Judged {
-    let kinds: BTreeSet<&str> = marks.iter().map(|m| m.kind.as_str()).collect();
-    let mut checks: Vec<(String, Check)> = kinds.into_iter().map(|k| (k.to_string(), compare(marks.iter().filter(|m| m.kind == k)))).collect();
+    let mut checks = by_kind(&marks);
     let all = compare(&marks);
+    let hurt: Vec<String> = checks.iter().filter(|(_, c)| behind(c, CLEAR)).map(|x| x.0.clone()).collect();
     let tier = if behind(&all, CLEAR) {
         Tier::Worse
-    } else if checks.iter().any(|(_, c)| behind(c, CLEAR)) || all.net < 0.0 && all.luck <= rules.rest_p || too_long(&marks, rules) {
+    } else if !hurt.is_empty() && ahead(&all, CLEAR) {
+        Tier::Held
+    } else if !hurt.is_empty() || all.net < 0.0 && all.luck <= rules.rest_p || too_long(&marks, rules) {
         Tier::Uncertain
     } else if ahead(&all, CLEAR) {
         Tier::Active
@@ -246,7 +336,7 @@ pub fn judge(rules: &Rules, marks: Vec<Mark>) -> Judged {
         Tier::Uncertain
     };
     checks.push(("all together".into(), all));
-    Judged { tier, checks, marks }
+    Judged { tier, checks, marks, hurt, ..Default::default() }
 }
 
 /// A comparison as the record and the page keep it. The counts `before` and `after` are answers, of `of` each.
@@ -340,49 +430,64 @@ mod tests {
     fn it_gives_the_same_numbers_and_verdicts_as_answers_py() {
         let rules = rules_of(&serde_json::from_str(RULES).unwrap()).unwrap();
         let cases: Vec<Value> = serde_json::from_str(include_str!("../tests/lab/improve-answers.json")).unwrap();
-        let mut seen = BTreeSet::new();
+        let (mut seen, mut slid, mut fell) = (BTreeSet::new(), 0, 0);
         for (i, t) in cases.iter().enumerate() {
-            let ask = |own: Option<bool>, first: u64, rounds: u64| -> Vec<Mark> {
-                t["questions"].as_array().unwrap().iter().filter(|q| own.is_none_or(|o| (q["kind"] == t["aim"]) == o)).map(|q| {
+            // Each round of a question: [old, new, the first version].
+            let ask = |kinds: &dyn Fn(&str) -> bool, first: u64, rounds: u64, old: usize| -> Vec<Mark> {
+                t["questions"].as_array().unwrap().iter().filter(|q| kinds(q["kind"].as_str().unwrap())).map(|q| {
                     let of = |v: usize| [(first..first + rounds).filter(|r| q["right"][*r as usize][v] == 1).count() as u64, rounds, 0];
-                    Mark { q: q["id"].as_str().unwrap().into(), kind: q["kind"].as_str().unwrap().into(), group: q["group"].as_str().unwrap_or("").into(), old: of(0), new: of(1) }
+                    Mark { q: q["id"].as_str().unwrap().into(), kind: q["kind"].as_str().unwrap().into(), group: q["group"].as_str().unwrap_or("").into(), old: of(old), new: of(1) }
                 }).collect()
             };
             let mut used = 0;
-            let s = steps(&rules, t["aim"].as_str().unwrap(), vec![], &mut |own, first, rounds| {
-                let l = ask(Some(own), first, rounds);
-                used += l.len() as u64 * rounds;
+            let s = steps(&rules, t["aim"].as_str().unwrap(), vec![], &mut |a| {
+                let l = ask(a.kinds, a.from, a.rounds, if a.first { 2 } else { 0 });
+                // Its answers of the rounds before are there already.
+                used += if a.first && a.from == 0 { 0 } else { l.len() as u64 * a.rounds };
                 Ok(l)
             }).unwrap();
-            let name = |t: Tier| match t { Tier::Active => "better", Tier::Worse => "worse", t => t.name() };
+            let name = |t: Tier| match t { Tier::Active => "better", Tier::Worse => "worse", Tier::Held => "held", t => t.name() };
             assert_eq!((name(s.tier), used), (t["steps"][0].as_str().unwrap(), t["steps"][1].as_u64().unwrap()), "steps {i}");
+            slid += usize::from(s.slid);
             let same = |a: &Check, b: &Value| {
                 assert_eq!((a.questions, a.groups, a.fixed, a.broke), (b[0].as_u64().unwrap() as usize, b[1].as_u64().unwrap() as usize, b[2].as_u64().unwrap() as usize, b[3].as_u64().unwrap() as usize), "{i}");
                 for (x, k) in [(a.change, 4), (a.low, 5), (a.high, 6), (a.luck, 7)] {
                     assert!((x - b[k].as_f64().unwrap()).abs() < 1e-9, "{i}: {a:?} {b}");
                 }
             };
-            for (k, c) in &s.checks {
+            let own: Vec<_> = s.checks.iter().filter(|c| !c.0.ends_with("the first version")).collect();
+            for (k, c) in &own {
                 same(c, &t["checks"][k]);
             }
-            assert_eq!(s.checks.len(), t["checks"].as_object().unwrap().len());
-            let j = judge(&rules, ask(None, 0, 4));
+            assert_eq!(own.len(), t["checks"].as_object().unwrap().len());
+            let j = judge(&rules, ask(&|_| true, 0, 4, 0));
             assert_eq!(name(j.tier), t["judge"], "judge {i}");
             same(&j.checks.last().unwrap().1, &t["all"]);
             seen.extend([name(s.tier), name(j.tier)]);
+            // The first version, the old one and the new one as three kept versions.
+            let row = |v: usize| ask(&|_| true, 0, 4, v).into_iter().map(|m| Mark { new: m.old, ..m }).collect::<Vec<_>>();
+            let got = trend(&[row(2), row(0), row(1)], 0.05);
+            let want = t["trend"].as_object().unwrap();
+            assert_eq!(got.len(), want.len(), "trend {i}");
+            for (k, at, c) in &got {
+                assert_eq!(json!(at), want[k][0], "trend {i}");
+                same(c, &want[k][1]);
+                fell += 1;
+            }
         }
-        assert_eq!(seen.len(), 4, "every outcome is there: {seen:?}");
+        assert!(slid > 0 && fell > 0, "{slid} {fell}");
+        assert_eq!(seen.len(), 5, "every outcome is there: {seen:?}");
     }
 
     #[test]
     fn a_longer_version_is_not_kept_and_earlier_answers_count() {
         let rules = rules_of(&serde_json::from_str(RULES).unwrap()).unwrap();
         let list = |p: &str, kind: &str, n: u64, gain: bool, tokens: u64| (0..n).map(|i| Mark { q: format!("{p}{kind}{i}"), kind: kind.into(), group: String::new(), old: [0, 2, 100], new: [if gain { 2 } else { 0 }, 2, tokens] }).collect::<Vec<_>>();
-        let run = |before: Vec<Mark>, gains: u64, tokens: u64| steps(&rules, "sums", before, &mut |own, _, _| Ok(if own { [list("a", "sums", gains, true, tokens), list("b", "sums", 6, false, tokens)].concat() } else { list("c", "names", 6, false, tokens) })).unwrap().tier;
+        let run = |before: Vec<Mark>, gains: u64, tokens: u64| steps(&rules, "sums", before, &mut |a| Ok(if (a.kinds)("sums") { [list("a", "sums", gains, true, tokens), list("b", "sums", 6, false, tokens)].concat() } else { list("c", "names", 6, false, tokens) })).unwrap().tier;
         assert_eq!((run(vec![], 9, 120), run(vec![], 9, 130)), (Tier::Active, Tier::Uncertain));
         // Three right by themselves only lean; with those of an earlier test they are enough.
         assert_eq!(run(vec![], 3, 100), Tier::Uncertain);
         assert_eq!(run(list("old", "sums", 6, true, 100), 3, 100), Tier::Active);
-        assert!(rules_of(&json!({ "practice": { "min_net": 4 } })).unwrap_err().contains("version 2"));
+        assert!(rules_of(&json!({ "practice": { "min_net": 4 } })).unwrap_err().contains("version 4"));
     }
 }

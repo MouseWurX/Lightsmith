@@ -198,7 +198,8 @@ Tools, "Skills"). Short how-to-work guides, no facts.
 | `skill_versions.rs` | Every installed text of a skill, `<home>/skills/versions/<name>.json`: install, go back, hand edits kept |
 | `improve.rs` | Self-improvement, the app's side: the stack, the hours a run needs, the record's keys, scheduling into the job queue, the four `/api/improve` routes, one reminder for each finding. [Handoff](../../../docs/handoffs/self-improvement.md) |
 | `improve_run.rs` | The run itself (`bob-core --improve`): answers several questions at once, checks the test itself, takes the worst weak point, edits its skill, tests it, keeps, retests or drops it, looks back after 3 kept, leaves a finding. `load` starts the model as the chat does (`engine/server.rs` `Engine::trial`) with as many questions at once as fit |
-| `improve_rules.rs` | The rules for keeping a change (`Rules`, rules.json version 2), the step-by-step hidden test (`steps`, `judge`), its luck and 95% range, the four tiers |
+| `improve_rules.rs` | The rules for keeping a change (`Rules`, rules.json version 4), the step-by-step hidden test (`steps`, `judge`), its luck and 95% range, the tiers, `trend` |
+| `improve_needs.rs` | The fix most likely to help a change that won but hurt another kind (`predict`, from fixes.json) |
 | `improve_lessons.rs` | The lessons a run makes for weak points no edit fixed: which reply may be one (`fault`), the queue, its copy in the Lab's lesson sets (`publish`) |
 | `agent/flow.rs` | The chat's skill in the turn note, `/name` as a hidden note, the reviewer's skill at the end of its job |
 | `agent/tools.rs` | `use_skill` last in the tool list; `schema_for` knows Lightsmith's own tools (`lookup`, `use_skill`) for the call check |
