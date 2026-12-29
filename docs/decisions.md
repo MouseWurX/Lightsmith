@@ -157,3 +157,15 @@ which one it replaces. Format: date, decision, why.
   question. Agreed with Bob and Models (handoffs vote 160), whose lessons use the same two mark lines, so those lines
   don't change. Old notes cost room in the chat memory: entries aren't repeated, and all old notes go at once when they
   fill a quarter of it. See [handoffs/prompt-reuse.md](handoffs/prompt-reuse.md).
+- **2026-12-27. Lightwell's subjects are headings above the packs, not a level in the path.** The model needs to see that
+  five packs are about medicine, but a new first level would change every address, and lessons made from the old ones would teach wrong
+  paths. A subject is still accepted as a path. In the same change a name used by hundreds of facts keeps the links that
+  are certain (the value is the name and nothing more) and loses only mentions inside longer texts, which were mostly noise:
+  "zinc" stands in 13,237 facts that are food nutrient lists. See [handoffs/lightwell-browse.md](handoffs/lightwell-browse.md).
+- **2026-12-28. A clear win of the self-improvement run goes into use without asking.** Skill edits and trained add-ons
+  alike. The owner: "start using it if its a clear win without asking", and "recursive self improvement not recursive
+  bother the guy at the keyboard loop". What replaces the tap: Models' rules for a win (hidden test, first version, look back),
+  a saved version of everything, one press to go back, and a quiet notice of each change ("i should still be informed of
+  the evolution"). The run still can't touch its tests, rules, permissions, keys
+  or spending, and writes only to its own folder; the app does the installing. See
+  [handoffs/self-improvement.md](handoffs/self-improvement.md).

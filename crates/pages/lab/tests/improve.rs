@@ -1,5 +1,4 @@
-//! Self-improvement against the fake brain: a run is scheduled by hand, a finding is answered, a skill is left out, an
-//! older version comes back, and a refusal is shown in words.
+//! Self-improvement against the fake brain: a run is scheduled by hand, and a refusal is shown in words.
 mod support;
 use lightsmith_page_lab::tools::improve::Improve;
 use lightsmith_page_lab::kit::Tool;
@@ -7,7 +6,7 @@ use serde_json::json;
 use support::*;
 
 #[test]
-fn a_run_is_scheduled_and_a_finding_answered() {
+fn a_run_is_scheduled_and_a_refusal_shown() {
     let mut h = ToolHarness::new(Improve::default());
     h.brain.on("GET", "/api/improve", improve_view(false));
     h.load();

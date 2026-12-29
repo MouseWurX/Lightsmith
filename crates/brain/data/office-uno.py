@@ -12,6 +12,7 @@
 #   {"op": "info"}  (which office this is)
 # Written to work on Python 2.7 (OpenOffice 4) and Python 3 (LibreOffice).
 from __future__ import print_function
+import datetime
 import json
 import os
 import re
@@ -229,6 +230,42 @@ def used_area(sheet):
     return a.EndColumn, a.EndRow
 
 
+def excel_formula(parser, cell, s):
+    if not str(s).startswith('='):
+        return s
+    try:
+        return '=' + parser.printFormula(cell.getTokens(), cell.getCellAddress()).lstrip('=')
+    except Exception:
+        return s
+
+
+def date_cells(rng, rows):
+    # {row: set of columns} of the cells that hold a date or a time. Their value is a day count (46112), which nobody can read.
+    out = {}
+    for a in rng.queryContentCells(2).getRangeAddresses():  # 2 = CellFlags.DATETIME
+        for r in range(a.StartRow, min(a.EndRow, rows - 1) + 1):
+            out.setdefault(r, set()).update(range(a.StartColumn, a.EndColumn + 1))
+    return out
+
+
+def as_day(c):
+    # A date cell's day count: a number from getDataArray, its text from getFormulaArray (None for a formula).
+    if isinstance(c, float):
+        return c
+    try:
+        return float(c) if not str(c).startswith('=') else None
+    except ValueError:
+        return None
+
+
+def day_text(v):
+    # 46112.0 -> 2026-03-31, 0.375 -> 09:00, 46112.375 -> 2026-03-31 09:00
+    t = datetime.datetime(1899, 12, 30) + datetime.timedelta(seconds=round(v * 86400))
+    if 0 <= v < 1:
+        return t.strftime('%H:%M')
+    return t.strftime('%Y-%m-%d') if v == int(v) else t.strftime('%Y-%m-%d %H:%M')
+
+
 def read_calc(doc, limit, only, formulas):
     sheets = doc.getSheets()
     out, info = [], []
@@ -241,7 +278,13 @@ def read_calc(doc, limit, only, formulas):
         out.append('## Sheet: %s (A1:%s%d)' % (name, col_name(ec), er + 1))
         rng = sh.getCellRangeByPosition(0, 0, ec, min(er, 5000))
         data = rng.getFormulaArray() if formulas else rng.getDataArray()
+        parser = formula_parser(doc, 3) if formulas else None
+        days = date_cells(rng, len(data))
         for i, row in enumerate(data):
+            if i in days:
+                row = [day_text(as_day(c)) if j in days[i] and as_day(c) is not None else c for j, c in enumerate(row)]
+            if formulas:
+                row = [excel_formula(parser, sh.getCellByPosition(j, i), c) for j, c in enumerate(row)]
             out.append('%d: ' % (i + 1) + ' | '.join(cell_text(c) for c in row))
             if sum(len(x) for x in out) > limit:
                 break
@@ -424,7 +467,33 @@ def cell_ref(ref):
     return col - 1, int(m.group(2)) - 1
 
 
-def put_cell(cell, v):
+def formula_parser(doc, convention):
+    # Formulas are written and read the way Excel writes them: commas between the parts, Sheet!A1 for another sheet.
+    # LibreOffice's own setFormula wants semicolons and $Sheet.A1, and turns an Excel one into #NAME? or #VALUE!.
+    # convention: com.sun.star.sheet.AddressConvention, 3 = Excel (XL_OOX), 0 = LibreOffice's own.
+    p = doc.createInstance('com.sun.star.sheet.FormulaParser')
+    p.CompileEnglish = True
+    p.FormulaConvention = convention
+    return p
+
+
+def outside_quotes(s):
+    # The formula with everything inside "text", 'sheet names' and {lists} left out (Excel too parts a list's rows with ;).
+    return re.sub(r'\{[^{}]*\}', '', re.sub(r'"[^"]*"|\'[^\']*\'', '', s))
+
+
+def put_formula(doc, cell, s):
+    bare = outside_quotes(s)
+    if ';' in bare or re.search(r'\$?[A-Za-z_]\w*\.\$?[A-Za-z]{1,3}\$?\d', bare):
+        cell.setFormula(s)  # already LibreOffice's way
+        return
+    try:
+        cell.setTokens(formula_parser(doc, 3).parseFormula(s[1:], cell.getCellAddress()))
+    except Exception:
+        cell.setFormula(s)
+
+
+def put_cell(doc, cell, v):
     if v is None:
         cell.setString('')
     elif isinstance(v, bool):
@@ -434,20 +503,47 @@ def put_cell(cell, v):
     else:
         s = cell_text(v) if not isinstance(v, str) else v
         if s.startswith('='):
-            cell.setFormula(s)
+            put_formula(doc, cell, s)
         elif re.match(r'^-?\d+(\.\d+)?$', s) and not (len(s) > 1 and s.startswith('0') and not s.startswith('0.')):
             cell.setValue(float(s))
-        else:
+        elif not put_date(doc, cell, s):
             cell.setString(s)
 
 
-def fill_sheet(sh, rows, header=True, start_row=0):
+# A date typed as 2026-12-28 (or with a time: 2026-12-28 14:30, 2026-12-28T14:30:05) goes in as a real date, so it sorts
+# and adds up, shown the same ISO way and read back as written (read_calc day_text). Anything else stays text.
+# After Bob PR 552's typed dates (Models issue 188).
+DATE_RE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$')
+
+
+def put_date(doc, cell, s):
+    m = DATE_RE.match(s)
+    if not m:
+        return False
+    try:
+        t = datetime.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0))
+    except ValueError:
+        return False
+    d = t - datetime.datetime(1899, 12, 30)
+    try:
+        import uno
+        fmts, loc = doc.getNumberFormats(), uno.createUnoStruct('com.sun.star.lang.Locale')
+        code = 'YYYY-MM-DD HH:MM' if m.group(4) else 'YYYY-MM-DD'
+        key = fmts.queryKey(code, loc, False)
+        cell.setValue(d.days + d.seconds / 86400.0)
+        cell.NumberFormat = key if key >= 0 else fmts.addNew(code, loc)
+    except Exception:
+        return False
+    return True
+
+
+def fill_sheet(doc, sh, rows, header=True, start_row=0):
     width = 0
     for r, row in enumerate(rows or []):
         row = row if isinstance(row, (list, tuple)) else [row]
         width = max(width, len(row))
         for c, v in enumerate(row):
-            put_cell(sh.getCellByPosition(c, start_row + r), v)
+            put_cell(doc, sh.getCellByPosition(c, start_row + r), v)
     if header and rows and start_row == 0 and width:
         rng = sh.getCellRangeByPosition(0, 0, width - 1, 0)
         rng.CharWeight = 150.0
@@ -465,6 +561,8 @@ def make_calc(doc, sheets):
     allsh = doc.getSheets()
     first = allsh.getElementNames()[0]
     total = 0
+    made = []
+    # Every sheet is there before any cell is filled, so a formula may name a later sheet.
     for i, s in enumerate(sheets or [{'name': 'Sheet1', 'rows': []}]):
         name = (s.get('name') or 'Sheet%d' % (i + 1))[:31]
         if i == 0:
@@ -473,7 +571,9 @@ def make_calc(doc, sheets):
         else:
             allsh.insertNewByName(name, i)
             sh = allsh.getByName(name)
-        total += fill_sheet(sh, s.get('rows') or [], s.get('header', True) is not False)
+        made.append((sh, s))
+    for sh, s in made:
+        total += fill_sheet(doc, sh, s.get('rows') or [], s.get('header', True) is not False)
     doc.calculateAll()
     return {'sheets': len(sheets or []), 'rows': total}
 
@@ -613,13 +713,13 @@ def do_edit(office, job):
                 cells = ch.get('cells') or {}
                 for ref in cells:
                     c, r = cell_ref(ref)
-                    put_cell(sh.getCellByPosition(c, r), cells[ref])
+                    put_cell(doc, sh.getCellByPosition(c, r), cells[ref])
                 done.append('set %d cell%s on %s' % (len(cells), '' if len(cells) == 1 else 's', sh.getName()))
             elif op == 'add_rows' and kind == 'calc':
                 sh = sheet_of(doc, ch.get('sheet'))
                 ec, er = used_area(sh)
                 empty = er == 0 and not sh.getCellByPosition(0, 0).getString() and sh.getCellByPosition(0, 0).getValue() == 0
-                n = fill_sheet(sh, ch.get('rows') or [], False, 0 if empty else er + 1)
+                n = fill_sheet(doc, sh, ch.get('rows') or [], False, 0 if empty else er + 1)
                 done.append('added %d row%s to %s' % (n, '' if n == 1 else 's', sh.getName()))
             elif op == 'add_sheet' and kind == 'calc':
                 sheets = doc.getSheets()
@@ -627,7 +727,7 @@ def do_edit(office, job):
                 if sheets.hasByName(name):
                     raise RuntimeError('There is already a sheet called %s.' % name)
                 sheets.insertNewByName(name, sheets.getCount())
-                fill_sheet(sheets.getByName(name), ch.get('rows') or [], True)
+                fill_sheet(doc, sheets.getByName(name), ch.get('rows') or [], True)
                 done.append('added sheet %s' % name)
             elif op == 'add_slide' and kind == 'impress':
                 pages = doc.getDrawPages()

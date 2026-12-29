@@ -1189,8 +1189,8 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     let mut required = json!(["query"]);
     let mut walk = "";
     if !packs.is_empty() || (all && !shelf.facts.is_empty() && crate::library::dir(&env.home).is_dir()) {
-        args["action"] = json!({ "type": "string", "enum": crate::lightwell_browse::ACTIONS, "description": "Leave out to look up query. map: all packs. browse: the branches and items at path. search: items matching query, inside path if given. open: everything on the item at path. related: its neighbours and links" });
-        args["path"] = json!({ "type": "string", "description": "A branch or an item as a reply writes it (Pack > Branch > Item), or an item's name" });
+        args["action"] = json!({ "type": "string", "enum": crate::lightwell_browse::ACTIONS, "description": "Leave out to look up query. map: all packs. browse: the branches and items at path. search: items matching query, inside path if given. open: everything on the item at path. related: its neighbours and links, or with query the links of that kind" });
+        args["path"] = json!({ "type": "string", "description": "A subject, a branch or an item as a reply writes it (Pack > Branch > Item), or an item's name" });
         args["offset"] = json!({ "type": "integer", "description": "For the next page, the number the last page gave" });
         required = json!([]);
         walk = " The library can also be gone through like folders, with action.";

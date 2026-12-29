@@ -42,8 +42,12 @@ pub const LINKS_FILE: &str = "links.jsonl";
 const NAMED_LINES: usize = 3;
 /// The same when the question is a thing's name and nothing more.
 const NAMED_ALONE: usize = 5;
-/// A name more facts than this use is a hub: links are not made to it.
+/// A name more facts than this use is a hub: what only mentions it isn't linked to it.
 const HUB: usize = 300;
+/// The kind of a link to a name that more than `HUB` facts have as their whole value.
+pub(crate) const BUSY: &str = "busy";
+/// Changed when what is linked changes: the links are then made again.
+const LINKS_VERSION: &str = "2";
 /// Levels of the topic tree.
 const TREE_DEPTH: usize = 5;
 
@@ -69,6 +73,8 @@ fn open(lib: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(lib).map_err(|e| e.to_string())?;
     let c = Connection::open(lib.join(FILE)).map_err(|e| e.to_string())?;
     c.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+    // Lookups go on reading while the links are made again beside them.
+    let _ = c.pragma_update(None, "journal_mode", "WAL");
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, stamp TEXT NOT NULL, topic TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS facts (
@@ -132,7 +138,8 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
 }
 
 /// Brings the database in line with the library: each pack's facts.jsonl that changed is read again, packs
-/// that are gone are dropped. One at a time across the program.
+/// that are gone are dropped. One at a time across the program. When only the rules for links changed, with an update,
+/// the links are made again in the background and lookups use the old ones until then.
 pub fn sync(lib: &Path) -> Result<Connection, String> {
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
@@ -147,6 +154,8 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     }
     let (packs, _) = crate::library::packs(lib);
     let mut seen = HashSet::new();
+    // Taken before the first change, so a pack's rows don't move under links that are being made in the background.
+    let mut writing = None;
     for p in &packs {
         let file = lib.join(&p.id).join("facts.jsonl");
         let Some(st) = stamp(&file) else { continue };
@@ -158,6 +167,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         let rows: Vec<(Entry, String)> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter_map(|v| entry_of(&v).map(|e| (e, v["path"].as_str().unwrap_or("").to_string()))).collect();
         let (entries, paths): (Vec<Entry>, Vec<String>) = rows.into_iter().unzip();
         let topic = p.name.strip_suffix(": facts").unwrap_or(&p.name).to_string();
+        writing.get_or_insert_with(write_lock);
         put(&mut c, &p.id, &topic, &st, &entries, &paths)?;
     }
     // Installed plugins' own facts (TACCO's ships) as table rows too, so a lookup hits "Avenger Titan: cargo" exactly.
@@ -192,19 +202,73 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
                     entries.push(e);
                 }
             }
+            writing.get_or_insert_with(write_lock);
             put(&mut c, &id, &name, &st, &entries, &paths)?;
         }
     }
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
+        writing.get_or_insert_with(write_lock);
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
     // Links reach across packs, so any change to any pack (or its links.jsonl) rebuilds them all.
-    let built: String = c.query_row("SELECT v FROM meta WHERE k = 'links'", [], |r| r.get(0)).unwrap_or_default();
-    if built != link_stamp(&c, lib) {
-        relink(&mut c, lib)?;
+    let (built, now) = (links_built(&c), link_stamp(&c, lib));
+    if built != now {
+        if writing.is_none() && same_packs(&built, &now) {
+            relink_beside(lib);
+        } else {
+            writing.get_or_insert_with(write_lock);
+            relink(&mut c, lib)?;
+        }
     }
     Ok(c)
+}
+
+/// Held by whoever changes a database: `sync`, or the links being made in the background. `sync` takes its own lock
+/// first and this one second; nothing that holds this one may call `sync`.
+fn write_lock() -> std::sync::MutexGuard<'static, ()> {
+    static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    WRITE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The stamp the links in the database were made with, "" for none.
+fn links_built(c: &Connection) -> String {
+    c.query_row("SELECT v FROM meta WHERE k = 'links'", [], |r| r.get(0)).unwrap_or_default()
+}
+
+/// Whether two link stamps are of the same packs, made by different rules. The first stamps had no version in front.
+fn same_packs(built: &str, now: &str) -> bool {
+    let Some((_, packs)) = now.split_once(';') else { return false };
+    !packs.is_empty() && (built == packs || built.split_once(';').is_some_and(|(_, p)| p == packs))
+}
+
+/// Makes a library's links again in the background, once at a time for each library.
+fn relink_beside(lib: &Path) {
+    static NOW: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+    let now = || NOW.lock().unwrap_or_else(|e| e.into_inner());
+    {
+        let mut n = now();
+        if n.iter().any(|x| x == lib) {
+            return;
+        }
+        n.push(lib.to_path_buf());
+    }
+    let lib = lib.to_path_buf();
+    std::thread::spawn(move || {
+        struct Done(std::path::PathBuf);
+        impl Drop for Done {
+            fn drop(&mut self) {
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| *x != self.0);
+            }
+        }
+        let done = Done(lib);
+        let _writing = write_lock();
+        // A pack may have changed while this waited, and then its links were made with it.
+        let made = open(&done.0).and_then(|mut c| if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) });
+        if let Err(e) = made {
+            eprintln!("[lightwell] the links couldn't be made again: {e}");
+        }
+    });
 }
 
 /// A plugin fact as table rows. Its text is written as sentences, most of them "Property: value." ("Cargo: 8 SCU.");
@@ -465,14 +529,16 @@ fn link_stamp(c: &Connection, lib: &Path) -> String {
         .prepare("SELECT id, stamp FROM packs ORDER BY id")
         .and_then(|mut q| q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map(|rows| rows.flatten().collect()))
         .unwrap_or_default();
-    ids.iter().map(|(id, st)| format!("{id}={st}+{}", stamp(&lib.join(id).join(LINKS_FILE)).unwrap_or_default())).collect::<Vec<_>>().join(";")
+    let packs = ids.iter().map(|(id, st)| format!("{id}={st}+{}", stamp(&lib.join(id).join(LINKS_FILE)).unwrap_or_default())).collect::<Vec<_>>().join(";");
+    format!("{LINKS_VERSION};{packs}")
 }
 
-/// Rebuilds the links table from the facts as they stand, in three kinds:
+/// Rebuilds the links table from the facts as they stand, in four kinds:
 ///
 /// - **names**: a fact's whole value is another thing's name ("Gladius: manufacturer = Aegis Dynamics").
 /// - **mentions**: a fact's value names another thing inside longer words ("built by Aegis Dynamics in 2945").
-///   Neither is made to a name more than `HUB` facts use.
+///   Not made to a name more than `HUB` facts use.
+/// - **busy**: like names, to a name that is the whole value of more than `HUB` facts. The app never follows these.
 /// - **given**: a pack's own `links.jsonl`, one `{"from", "to", "why"}` a line, for links a person or the Sort step
 ///   chose. Kept even when the far end isn't installed; it only wakes once a pack holding that thing is.
 ///
@@ -501,9 +567,16 @@ fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
     {
         let mut ins = tx.prepare("INSERT INTO links (from_id, from_key, to_key, kind, pack, why) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(|e| e.to_string())?;
         // A name that hundreds of facts use ("protein", "metabolite") says nothing about any of them, and following it
-        // reads thousands of rows for one question: such hubs get no links of their own accord.
+        // reads thousands of rows for one question. So what only mentions such a name isn't linked to it. A fact whose
+        // whole value is the name is, since "derived from: cholesterol" is meant, however many foods list cholesterol
+        // among what is in them. When the meant ones are hundreds too ("where it works: cytoplasm"), they are `BUSY`:
+        // counted and listed for a model that asks, and never followed by the app itself.
+        let mut meant: HashMap<&str, usize> = HashMap::new();
         let mut used: HashMap<&str, usize> = HashMap::new();
         for (_, _, thing, value) in &facts {
+            if let Some(t) = things.get(value).filter(|_| value != thing) {
+                *meant.entry(t).or_default() += 1;
+            }
             for name in names_in(value) {
                 if &name != thing {
                     if let Some(t) = things.get(&name) {
@@ -512,18 +585,16 @@ fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
                 }
             }
         }
-        let hub = |name: &str| used.get(name).is_some_and(|n| *n > HUB);
+        let many = |of: &HashMap<&str, usize>, name: &str| of.get(name).is_some_and(|n| *n > HUB);
         for (id, pack, thing, value) in &facts {
             if value != thing && things.contains(value) {
-                if hub(value) {
-                    continue;
-                }
-                ins.execute(params![id, thing, value, "names", pack, ""]).map_err(|e| e.to_string())?;
+                let kind = if many(&meant, value) { BUSY } else { "names" };
+                ins.execute(params![id, thing, value, kind, pack, ""]).map_err(|e| e.to_string())?;
                 made += 1;
                 continue;
             }
             for name in names_in(value) {
-                if &name != thing && &name != value && things.contains(&name) && !hub(&name) {
+                if &name != thing && &name != value && things.contains(&name) && !many(&used, &name) {
                     ins.execute(params![id, thing, name, "mentions", pack, ""]).map_err(|e| e.to_string())?;
                     made += 1;
                 }
@@ -564,7 +635,7 @@ pub fn links_of(c: &Connection, on: &dyn Fn(&str) -> bool, thing: &str) -> Vec<L
                       (SELECT thing FROM facts WHERE thing_key = l.from_key LIMIT 1),
                       (SELECT thing FROM facts WHERE thing_key = l.to_key LIMIT 1),
                       (SELECT group_concat(DISTINCT pack) FROM facts WHERE thing_key = l.to_key)
-               FROM links l WHERE l.from_key = ?1 OR l.to_key = ?1 LIMIT 500";
+               FROM links l WHERE (l.from_key = ?1 OR l.to_key = ?1) AND l.kind != 'busy' LIMIT 500";
     let mut out: Vec<Link> = Vec::new();
     let Ok(mut q) = c.prepare(sql) else { return out };
     let rows = q.query_map(params![k], |r| {
@@ -588,7 +659,7 @@ pub fn links_of(c: &Connection, on: &dyn Fn(&str) -> bool, thing: &str) -> Vec<L
 // ---------------------------------------------------------------- lookup
 
 /// One row as lookup uses it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Row {
     pub id: i64,
     pub pack: String,
@@ -743,14 +814,14 @@ fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds:
         let mut from_things: Vec<(String, String)> = Vec::new();
         for part in ids.chunks(400) {
             let marks = vec!["?"; part.len()].join(",");
-            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IN ({marks})")).map_err(|e| e.to_string())?;
+            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IN ({marks}) AND kind != '{BUSY}'")).map_err(|e| e.to_string())?;
             to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
         }
         for part in keys.chunks(400) {
             let marks = vec!["?"; part.len()].join(",");
             let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IS NULL AND from_key IN ({marks})")).map_err(|e| e.to_string())?;
             to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
-            let mut s = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE to_key IN ({marks})")).map_err(|e| e.to_string())?;
+            let mut s = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE to_key IN ({marks}) AND kind != '{BUSY}'")).map_err(|e| e.to_string())?;
             for (id, fk, tk) in s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))).map_err(|e| e.to_string())?.flatten() {
                 match id {
                     Some(id) => from_ids.push((id, tk)),
@@ -919,10 +990,22 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     // `put` marks what one pack disagrees on; two packs that disagree show up only here.
     let about: Vec<Entry> = rows_where(c, "thing_key", &texts(out.iter().map(|(r, _)| r.thing_key.clone())))?.iter().filter(|r| on(&r.pack)).map(entry).collect();
     let disputed: HashSet<(String, String)> = crate::library_facts::conflicts(&about).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
+    let one = one_source(&about);
     for (r, _) in &mut out {
-        r.disputed |= disputed.contains(&crate::library_facts::key(&entry(r)));
+        let key = crate::library_facts::key(&entry(r));
+        r.disputed = (r.disputed || disputed.contains(&key)) && !one.contains(&key);
     }
     Ok(out)
+}
+
+/// The properties of things whose every value comes from one named source. Two values there are a list, or two of its
+/// passages: it doesn't disagree with another source.
+pub(crate) fn one_source(of: &[Entry]) -> HashSet<(String, String)> {
+    let mut by: HashMap<(String, String), HashSet<&str>> = HashMap::new();
+    for e in of {
+        by.entry(crate::library_facts::key(e)).or_default().insert(e.source.trim());
+    }
+    by.into_iter().filter(|(_, s)| s.len() == 1 && !s.contains("")).map(|(k, _)| k).collect()
 }
 
 pub(crate) fn entry(r: &Row) -> Entry {
@@ -1243,7 +1326,7 @@ pub fn link_counts(c: &Connection, on: &dyn Fn(&str) -> bool) -> (i64, i64, Vec<
         }
         let (mut links, mut across) = (0i64, 0i64);
         let mut nodes: HashMap<(u32, u32), i64> = HashMap::new();
-        let mut q = c.prepare("SELECT from_id, from_key, to_key FROM links")?;
+        let mut q = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE kind != '{BUSY}'"))?;
         let mut rows = q.query([])?;
         while let Some(r) = rows.next()? {
             let from = match r.get::<_, Option<i64>>(0)? {
@@ -1277,7 +1360,7 @@ fn overview(lib: &Path, cfg: &Value, c: &Connection) -> Value {
     static KEPT: std::sync::Mutex<Option<(String, Value)>> = std::sync::Mutex::new(None);
     let ids: Vec<String> = c.prepare("SELECT id FROM packs ORDER BY id").and_then(|mut q| q.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect())).unwrap_or_default();
     let off: Vec<&str> = ids.iter().map(String::as_str).filter(|p| !crate::library::pack_on(cfg, p)).collect();
-    let key = format!("{}|{}|{}", lib.display(), link_stamp(c, lib), off.join(","));
+    let key = format!("{}|{}|{}", lib.display(), links_built(c), off.join(","));
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, v)) = kept.as_ref().filter(|(k, _)| *k == key) {
         return v.clone();
@@ -1549,13 +1632,21 @@ mod tests {
     }
 
     #[test]
-    fn a_name_hundreds_of_facts_use_gets_no_links() {
+    fn a_name_hundreds_of_facts_use_is_linked_only_where_it_is_meant() {
         let mut v: Vec<Entry> = (0..=HUB).map(|i| e(&format!("Enzyme {i}"), "kind of", "protein", "", "s")).collect();
+        v.extend((0..=HUB).map(|i| e(&format!("Cheese {i}"), "nutrition", &format!("fat {i} g, cholesterol {i} mg"), "", "s")));
         v.push(e("protein", "definition", "a chain of amino acids", "", "s"));
+        v.push(e("cholesterol", "definition", "a sterol", "", "s"));
+        v.push(e("Ergane", "derived from", "cholesterol", "", "s"));
         v.push(e("Enzyme 1", "found in", "liver", "", "s"));
         v.push(e("liver", "definition", "an organ", "", "s"));
         let c = db(&[("x-facts", v)]);
-        assert_eq!(c.query_row("SELECT group_concat(to_key) FROM links", [], |r| r.get::<_, String>(0)).unwrap(), "liver");
+        let to = |kind: &str| c.query_row("SELECT group_concat(DISTINCT to_key) FROM links WHERE kind = ?1", [kind], |r| r.get::<_, Option<String>>(0)).unwrap().unwrap_or_default();
+        assert_eq!((to("names").as_str(), to("mentions").as_str(), to(BUSY).as_str()), ("cholesterol,liver", "", "protein"));
+        // The app's own lookup never goes along the busy ones.
+        assert!(links_of(&c, &all, "protein").is_empty());
+        let got = facts_for(&c, &all, "What is protein, a chain of what?", &[], 1, 50).unwrap();
+        assert!(!got.iter().any(|(r, _)| r.thing.starts_with("Enzyme")), "{:?}", got.iter().map(|r| r.0.line()).collect::<Vec<_>>());
     }
 
     #[test]
@@ -1628,6 +1719,40 @@ mod tests {
 
     fn lines(r: &[(Row, f32)]) -> Vec<String> {
         r.iter().map(|(x, _)| x.line()).collect()
+    }
+
+    #[test]
+    fn new_rules_for_links_dont_hold_up_a_lookup() {
+        let lib = dir();
+        let pack = lib.join("p");
+        std::fs::create_dir_all(&pack).unwrap();
+        std::fs::write(pack.join("pack.json"), r#"{"id":"p","name":"P","kind":"reference","built":"2026-12-28"}"#).unwrap();
+        let facts = [e("Ostmor Museum", "run by", "Kelgul Town", "", "s"), e("Kelgul Town", "county", "Lorgul", "", "s")];
+        std::fs::write(pack.join("facts.jsonl"), facts.iter().map(|f| f.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let c = sync(&lib).unwrap();
+        let now = link_stamp(&c, &lib);
+        assert_eq!(links_built(&c), now, "a new pack's links are there at once");
+        let packs = now.split_once(';').unwrap().1;
+        for old in [packs.to_string(), format!("1;{packs}")] {
+            // As an earlier version left it, with a link this one wouldn't make.
+            c.execute("UPDATE meta SET v = ?1 WHERE k = 'links'", params![old]).unwrap();
+            c.execute("UPDATE links SET kind = 'old'", []).unwrap();
+            let kind = || c.query_row("SELECT kind FROM links", [], |r| r.get::<_, String>(0)).unwrap();
+            // Another writer has the database, so the links can't be made yet.
+            c.execute_batch("BEGIN IMMEDIATE").unwrap();
+            assert!(sync(&lib).is_ok() && sync(&lib).is_ok(), "answers while the links wait to be made");
+            assert_eq!((links_built(&c), kind()), (old, "old".to_string()));
+            c.execute_batch("COMMIT").unwrap();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while links_built(&c) != now && std::time::Instant::now() < until {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                sync(&lib).unwrap();
+            }
+            assert_eq!((links_built(&c), kind()), (now.clone(), "names".to_string()));
+        }
+        assert!(!same_packs("", &now) && !same_packs("1;q=1:1+", &now) && !same_packs("", "2;"));
+        drop(c);
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]
@@ -1782,6 +1907,11 @@ mod tests {
         let r = lookup(&c, &all, "RCC cure time", HOPS, MAX_FACTS).unwrap();
         assert_eq!(r.len(), 2);
         assert!(r.iter().all(|(x, _)| x.line().ends_with("(sources disagree on this; check the others)")));
+        // Two passages of one source are not two sources.
+        let two = Entry { piece: "p-2".into(), ..e("RCC", "cure time", "25", "days", "a") };
+        let c = db(&[("x-facts", vec![e("RCC", "cure time", "28", "days", "a"), two])]);
+        let r = lookup(&c, &all, "RCC cure time", HOPS, MAX_FACTS).unwrap();
+        assert!(r.len() == 2 && !r.iter().any(|(x, _)| x.line().contains("disagree")));
     }
 
     #[test]

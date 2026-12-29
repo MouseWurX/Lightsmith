@@ -23,6 +23,11 @@ pub const PLAN_AGAIN_CAP: (&str, &str) = ("Write only a numbered list of 1 to 6 
 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
+    // hands_run.rs limits_line (Models issue 190): what a switched-off limit allows, not the limit's name.
+    (" Limits Sam switched off: Recycle Bin only.", " Sam switched off limits, so these are allowed: deleting files for good, not only to the Recycle Bin."),
+    // calc.rs date sums (Models issue 189): the calculator does dates, one sum at a time.
+    ("Work out a sum exactly, or convert units. Use it for any arithmetic, money, percent or unit question instead of working it out yourself.", "Work out a sum exactly, count days with dates, or convert units. Use it for any arithmetic, money, percent, date or unit question instead of working it out yourself. One sum at a time."),
+    ("\"round(22/7, 3)\". Leave out for a unit conversion.", "\"round(22/7, 3)\". Dates are written 2026-12-08: \"2026-12-08 + 21 days\", \"2027-01-27 - 2026-01-27\". Leave out for a unit conversion."),
     // run_tools.rs discord_mod: plain words for where Keep order is.
     ("Keep order is off. It's in Settings, Agents, Discord, Keep order.", "Keep order is off. It can be turned on in Settings, Connectors, Discord, Keep order."),
     // receipts.rs: the Receipt tracker's place in Lightsmith's Settings, and plain words.
