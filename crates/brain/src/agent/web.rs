@@ -1923,6 +1923,9 @@ struct Page<'a> {
     find: Option<&'a Value>,
 }
 
+/// fetch_page's home-network refusal while the Browser Hand is on.
+pub const HOME_BROWSER: &str = "I don't open addresses on the home network. The Browser Hand is on: browser_open can open this address.";
+
 impl Page<'_> {
     fn piece(&self, text: &str) -> String {
         piece_of(text, self.part, self.find, MAX_PAGE, AGAIN)
@@ -1937,6 +1940,11 @@ impl Page<'_> {
                 return thrown("Only http and https links.");
             }
             if is_private_host(u.hostname()) {
+                // Lightsmith (Models issue 190): with the Browser Hand on, say which tool can open it. The refusal stays.
+                let h = crate::hands::settings(self.cfg);
+                if h["enabled"] == true && h["held"] != true && h["browser"]["on"] == true {
+                    return thrown(HOME_BROWSER);
+                }
                 return thrown("I don't open addresses on the home network.");
             }
             let res = self.w.get(self.pw, &u, &[("user-agent", UA)], true)?;
@@ -2319,6 +2327,16 @@ mod tests {
             assert!(!is_private_host(public), "{public}");
         }
         assert!(is_private_host("[::]") && is_private_host("[::1]"));
+    }
+
+    /// Models issue 190: with the Browser Hand on, the refusal says browser_open can open the address; it still refuses.
+    #[test]
+    fn a_home_address_points_to_the_browser_when_it_is_on() {
+        let w = quiet_web(json!({}));
+        let on = json!({ "webSearch": true, "hands": { "enabled": true, "browser": { "on": true } } });
+        assert_eq!(run(&w, &on, "fetch_page", &json!({ "url": "http://stock.lan/" })).unwrap(), Err(HOME_BROWSER.to_string()));
+        let held = json!({ "webSearch": true, "hands": { "enabled": true, "held": true, "browser": { "on": true } } });
+        assert_eq!(run(&w, &held, "fetch_page", &json!({ "url": "http://192.168.1.20/" })).unwrap(), Err("I don't open addresses on the home network.".to_string()));
     }
 
     /// The check runs on the first address and on every redirect hop, whatever the IPv6 spelling.

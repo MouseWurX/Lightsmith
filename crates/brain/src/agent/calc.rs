@@ -934,10 +934,175 @@ pub fn run(args: &Value, on: bool) -> R<String> {
         return Ok(format!("{shown} {f} = {} {t} (worked out by the calculator; give this number as it is).", plain(out)));
     }
     let expr = sum.or(value);
+    if let Some(e) = expr.as_ref().and_then(Value::as_str) {
+        if js::trim(e).starts_with('[') {
+            return Err("Give one sum at a time.".into());
+        }
+        if let Some(r) = date_sum(e) {
+            return r;
+        }
+    }
     let (text, exact, fraction) = show(&evaluate(expr.as_ref())?)?;
     let said = js::trim(&expr.as_ref().map(js_value).unwrap_or_else(|| "undefined".into())).to_string();
     let exactly = fraction.filter(|f| js::len16(f) < 40).map(|f| format!(" (exactly {f})")).unwrap_or_default();
     Ok(format!("{said} = {}{text}{exactly} (worked out by the calculator; give this number as it is).", if exact { "" } else { "about " }))
+}
+
+// ---------------------------------------------------------------- dates (Lightsmith's own, Models issue 189)
+
+/// Days since 1970-01-01 for a day of the Gregorian calendar (Howard Hinnant's days_from_civil).
+fn day_number(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+/// The day for a day number (civil_from_days), as 2026-12-08.
+fn day_text(z: i64) -> String {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn weekday(z: i64) -> &'static str {
+    ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"][z.rem_euclid(7) as usize]
+}
+
+/// A real day, or why not.
+fn day_of(y: i64, m: i64, d: i64, said: &str) -> R<i64> {
+    let n = day_number(y, m, d);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || day_text(n) != format!("{y:04}-{m:02}-{d:02}") {
+        return Err(format!("{said} isn't a real date."));
+    }
+    Ok(n)
+}
+
+const DATE_HOW: &str = "With dates I can add or take away days (2026-12-08 + 21 days, 2026-12-08 - 2 weeks) or count the days between two dates (2027-01-27 - 2026-01-27).";
+
+/// A sum with a date in it, written as 2026-12-08 (also date("2026-12-08"), date(2026, 12, 8), "days", "weeks", and
+/// Python's .days): a day plus or minus days, or the days between two days. None when the sum has no date, so a date is
+/// never read as a subtraction (2026-11-07 is not 2026 - 11 - 7).
+fn date_sum(src: &str) -> Option<R<String>> {
+    let iso = re(r"(?i)\bdate\s*\(\s*[\x22']?(\d{4})-(\d{1,2})-(\d{1,2})[\x22']?\s*\)|[\x22']?\b(\d{4})-(\d{1,2})-(\d{1,2})\b(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?[\x22']?");
+    let parts = re(r"(?i)\bdate\s*\(\s*(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)");
+    if !iso.is_match(src) && !parts.is_match(src) {
+        return None;
+    }
+    Some(date_work(src, &iso, &parts))
+}
+
+fn date_work(src: &str, iso: &regex::Regex, parts: &regex::Regex) -> R<String> {
+    let said = js::trim(src).to_string();
+    // Each date becomes a marker, D0, D1...: its day number is kept aside.
+    let mut days: Vec<i64> = Vec::new();
+    let mut bad: Option<String> = None;
+    let mut mark = |c: &regex::Captures| {
+        let at = if c.get(1).is_some() { 1 } else { 4 };
+        let n = |i: usize| c.get(at + i).map_or(0, |m| m.as_str().parse::<i64>().unwrap_or(0));
+        match day_of(n(0), n(1), n(2), js::trim(&c[0])) {
+            Ok(d) => days.push(d),
+            Err(e) => bad = bad.clone().or(Some(e)),
+        }
+        format!(" D{} ", days.len().max(1) - 1)
+    };
+    let t = parts.replace_all(&said, |c: &regex::Captures| mark(c)).into_owned();
+    let t = iso.replace_all(&t, |c: &regex::Captures| mark(c)).into_owned();
+    if let Some(e) = bad {
+        return Err(e);
+    }
+    // Python's (a - b).days, and "N days" or "N weeks" after a number.
+    let t = re(r"\)\s*\.\s*days\b").replace_all(&t, ")").into_owned();
+    let t = re(r"(?i)\b(weeks?|wks?)\b").replace_all(&t, "*7").into_owned();
+    let t = re(r"(?i)\b(days?|d)\b").replace_all(&t, "").into_owned();
+    // Split at + and - outside brackets; brackets round the whole sum go.
+    let mut t = js::trim(&t).to_string();
+    while t.starts_with('(') && t.ends_with(')') && balanced(&t[1..t.len() - 1]) {
+        t = js::trim(&t[1..t.len() - 1]).to_string();
+    }
+    let mut terms: Vec<(i64, String)> = Vec::new();
+    let (mut depth, mut cur, mut sign) = (0i32, String::new(), 1i64);
+    for ch in t.chars() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && (ch == '+' || ch == '-') && !js::trim(&cur).is_empty() {
+            terms.push((sign, js::trim(&cur).to_string()));
+            cur.clear();
+            sign = if ch == '-' { -1 } else { 1 };
+        } else if depth == 0 && (ch == '+' || ch == '-') {
+            sign *= if ch == '-' { -1 } else { 1 };
+        } else {
+            cur.push(ch);
+        }
+    }
+    if !js::trim(&cur).is_empty() {
+        terms.push((sign, js::trim(&cur).to_string()));
+    }
+    let (mut date_sign, mut base, mut count, mut add) = (0i64, 0i64, 0usize, Big::zero());
+    for (sg, term) in &terms {
+        let mut term = term.clone();
+        while term.starts_with('(') && term.ends_with(')') && balanced(&term[1..term.len() - 1]) {
+            term = js::trim(&term[1..term.len() - 1]).to_string();
+        }
+        let term = &term;
+        if let Some(i) = term.strip_prefix('D').and_then(|n| n.parse::<usize>().ok()) {
+            count += 1;
+            date_sign += sg;
+            base += sg * days[i];
+        } else {
+            if term.contains('D') {
+                return Err(format!("I read the dates in that sum, but not how they go together. {DATE_HOW}"));
+            }
+            let v = evaluate(Some(&Value::String(term.clone()))).map_err(|e| format!("{e} {DATE_HOW}"))?;
+            let n = match &v {
+                E(n, d) if *d == one() => n.clone(),
+                _ => return Err(format!("Days must be whole numbers. {DATE_HOW}")),
+            };
+            add = if *sg < 0 { add.sub(&n) } else { add.add(&n) };
+        }
+    }
+    let Some(add) = add.to_i64().filter(|a| a.abs() < 3_650_000) else { return Err(format!("That is too many days. {DATE_HOW}")) };
+    let tail = "(worked out by the calculator; give this as it is).";
+    match (count, date_sign) {
+        (1, 1) => {
+            let d = base + add;
+            Ok(format!("{said} = {} ({}) {tail}", day_text(d), weekday(d)))
+        }
+        (2, 0) if add == 0 => {
+            let n = base;
+            Ok(format!("{said} = {} day{} {tail}", js_number(n as f64), if n.abs() == 1 { "" } else { "s" }))
+        }
+        _ => Err(format!("I read the dates in that sum, but not how they go together. {DATE_HOW}")),
+    }
+}
+
+fn balanced(s: &str) -> bool {
+    let mut d = 0i32;
+    for c in s.chars() {
+        match c {
+            '(' => d += 1,
+            ')' => {
+                d -= 1;
+                if d < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    d == 0
 }
 
 /// String(v) with JavaScript's own number text.
@@ -1070,5 +1235,41 @@ mod tests {
         assert_eq!(round_sig(100000000000000.5, 15), 100000000000001.0);
         assert_eq!(round_sig(-2.675, 3), -2.67);
         assert_eq!(round_sig(1e15 - 0.125, 15), 1e15);
+    }
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn calc(s: &str) -> String {
+        match run(&json!({ "sum": s }), true) {
+            Ok(t) => t.trim_end_matches(" (worked out by the calculator; give this as it is).").to_string(),
+            Err(e) => format!("Error: {e}"),
+        }
+    }
+
+    /// Models issue 189: the ways a model writes a date sum, and a date never read as a subtraction.
+    #[test]
+    fn dates_add_days_and_count_the_days_between() {
+        assert_eq!(calc("2026-11-07 - 5"), "2026-11-07 - 5 = 2026-11-02 (Monday)");
+        assert_eq!(calc("2027-01-27 - 2026-01-27"), "2027-01-27 - 2026-01-27 = 365 days");
+        assert_eq!(calc("date(\"2027-04-03\") - 104 days"), "date(\"2027-04-03\") - 104 days = 2026-12-20 (Sunday)");
+        assert_eq!(calc("2026-12-08 + 21 days"), "2026-12-08 + 21 days = 2026-12-29 (Tuesday)");
+        assert_eq!(calc("(date(2026,9,7) - date(2026,7,31))"), "(date(2026,9,7) - date(2026,7,31)) = 38 days");
+        assert_eq!(calc("(date(2027,1,27) - date(2026,1,27)).days"), "(date(2027,1,27) - date(2026,1,27)).days = 365 days");
+        assert_eq!(calc("date(2026-11-02) + 45 days"), "date(2026-11-02) + 45 days = 2026-12-17 (Thursday)");
+        assert_eq!(calc("2026-12-08 - 2 weeks"), "2026-12-08 - 2 weeks = 2026-11-24 (Tuesday)");
+        assert_eq!(calc("(2026-12-08) + (3 + 4) days"), "(2026-12-08) + (3 + 4) days = 2026-12-15 (Tuesday)");
+        assert_eq!(calc("2024-02-28 + 1"), "2024-02-28 + 1 = 2024-02-29 (Thursday)");
+        assert_eq!(calc("2026-12-08 - 2026-12-09"), "2026-12-08 - 2026-12-09 = -1 day");
+        assert!(calc("2026-02-30 + 1").starts_with("Error: 2026-02-30 isn't a real date."));
+        assert!(calc("2026-12-08 + 2026-12-09").starts_with("Error: I read the dates in that sum, but not how they go together."));
+        assert!(calc("2026-12-08 * 2").starts_with("Error: I read the dates"));
+        assert!(calc("2026-12-08 + 1.5").starts_with("Error: Days must be whole numbers."));
+        assert_eq!(calc("[21+273-60-10, 159-14-10]"), "Error: Give one sum at a time.");
+        // Not dates: plain sums are as before.
+        assert_eq!(run(&json!({ "sum": "2026 - 11 - 7" }), true).unwrap(), "2026 - 11 - 7 = 2008 (worked out by the calculator; give this number as it is).");
     }
 }
