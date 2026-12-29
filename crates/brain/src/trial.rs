@@ -42,6 +42,8 @@ pub struct Case {
     pub id: String,
     /// The skill it practises ("" when it doesn't say), for the self-improvement sets.
     pub skill: String,
+    /// The story it shares with others ("" when it stands alone): together they are one piece of evidence.
+    pub group: String,
     /// How its answer is marked (`right`), when it says.
     pub check: Option<Value>,
     /// The case as it was written.
@@ -116,7 +118,7 @@ impl Case {
         &self.turns[0].text
     }
     pub fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check", "group"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -161,7 +163,7 @@ impl Case {
             b if b == "nothing" => Beside::Nothing,
             b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
         };
-        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
+        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), group: v["group"].as_str().unwrap_or("").to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
     }
 }
 
@@ -351,6 +353,8 @@ pub struct Door {
     sent: Arc<Mutex<Vec<Value>>>,
     /// The tokens the server wrote, as its replies count them.
     wrote: Arc<AtomicU64>,
+    /// The replies as they came.
+    replies: Arc<Mutex<Vec<u8>>>,
     /// The sampling seed for what goes through, plus one; 0: as the app sends it.
     seed: Arc<AtomicU64>,
     beside: Arc<Mutex<Beside>>,
@@ -363,12 +367,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), seed: Arc::default(), beside: Arc::default() };
-        let (host, base, sent, wrote, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.seed.clone(), door.beside.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), replies: Arc::default(), seed: Arc::default(), beside: Arc::default() };
+        let (host, base, sent, wrote, replies, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.replies.clone(), door.seed.clone(), door.beside.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent, wrote, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
-                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote));
+                let (host, base, sent, wrote, replies, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), replies.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
+                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote, &replies));
             }
         });
         Ok(door)
@@ -392,7 +396,7 @@ impl Door {
 }
 
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64, replies: &Mutex<Vec<u8>>) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
     let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
@@ -434,12 +438,15 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (
         while near.read(&mut b).is_ok_and(|n| n > 0) {}
         let _ = far2.shutdown(Shutdown::Both);
     });
-    let mut tail: Vec<u8> = Vec::new();
+    let (mut tail, chat): (Vec<u8>, _) = (Vec::new(), path.starts_with("/v1/chat/completions"));
     while let Some(n) = far.read(&mut buf).ok().filter(|n| *n > 0) {
         // The end of the reply says how many tokens it took.
         tail.extend_from_slice(&buf[..n]);
         let cut = tail.len().saturating_sub(8192);
         tail.drain(..cut);
+        if chat {
+            replies.lock().unwrap().extend_from_slice(&buf[..n]);
+        }
         if from.write_all(&buf[..n]).is_err() {
             break;
         }
@@ -654,12 +661,16 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     desk.set_only_tools(&only);
     let events = desk.subscribe();
 
+    // The skill files that came into play.
+    let own: Vec<crate::skills::Skill> = skills.iter().flatten().filter_map(|t| crate::skills::parse(t)).collect();
+    let mut loaded = std::collections::BTreeSet::new();
     let mut turns = Vec::new();
     for (i, t) in case.turns.iter().enumerate() {
         base.store(t.at - from.elapsed().as_millis() as i64, Ordering::SeqCst);
         web_.offline.store(t.offline, Ordering::SeqCst);
         web_.asked.lock().unwrap().clear();
         door.sent.lock().unwrap().clear();
+        door.replies.lock().unwrap().clear();
         *door.beside.lock().unwrap() = case.beside;
         let began = Instant::now();
         // Each in a chat of its own, so nothing is remembered but what Lightwell holds, unless the case says otherwise.
@@ -691,9 +702,14 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
             return Err(format!("{}: the saved pages: {why}", case.id));
         }
         let sent = std::mem::take(&mut *door.sent.lock().unwrap());
+        let (thought, cut) = thoughts(&String::from_utf8_lossy(&std::mem::take(&mut *door.replies.lock().unwrap())));
+        let tools = calls(&sent);
+        let names = |r: &Value| r["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
+        let marks = signs(case.check.as_ref().unwrap_or(&Value::Null), &answer, &thought, &tools.iter().filter_map(|t| t["name"].as_str()).collect::<Vec<_>>(), &sent.iter().flat_map(names).collect::<Vec<_>>(), cut || stopped);
+        loaded.extend(own.iter().filter(|s| sent.iter().flat_map(|r| r["messages"].as_array().into_iter().flatten()).any(|m| m["content"].as_str().is_some_and(|c| c.contains(&s.body)))).map(|s| s.name.clone()));
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": tools, "signs": marks, "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
         if let Some(t) = turns.last_mut().filter(|_| *whole) {
             t["schemas"] = sent.first().map_or(Value::Null, |r| r["tools"].clone());
             t["messages"] = json!(talk(&sent, t["answer"].as_str().unwrap_or("")));
@@ -708,7 +724,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     });
     // The case's browser goes with the case (browser_hand.rs keeps one open between calls).
     crate::agent::browser_hand::close_browser();
-    Ok(json!({ "id": case.id, "saving": saving, "right": right, "tokens": door.wrote.load(Ordering::SeqCst), "turns": turns, "lightwell": kept }))
+    Ok(json!({ "id": case.id, "saving": saving, "right": right, "tokens": door.wrote.load(Ordering::SeqCst), "turns": turns, "skills": loaded, "lightwell": kept }))
 }
 
 /// What the app looked up itself and put beside the message before the model answered, or "".
@@ -745,6 +761,55 @@ fn the_note_beside_a_message_ends_before_the_message() {
     messages.truncate(3);
     messages.push(say("user", "no note"));
     assert_eq!(given(&[json!({ "messages": messages })]), "");
+}
+
+/// What the model thought in its replies (server-sent events), and whether one was cut off at the token limit.
+fn thoughts(replies: &str) -> (String, bool) {
+    let mut out = (String::new(), false);
+    for v in replies.lines().filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data: ")?).ok()) {
+        let c = &v["choices"][0];
+        out.0 += c["delta"]["reasoning_content"].as_str().unwrap_or("");
+        out.1 |= c["finish_reason"] == "length";
+    }
+    out
+}
+
+/// The signs on a wrong reply that say what kind of trouble it is in, by their names in the Models project's fixes.json.
+fn signs(check: &Value, answer: &str, thought: &str, called: &[&str], offered: &[String], cut: bool) -> Vec<&'static str> {
+    if right(check, answer, called) {
+        return vec![];
+    }
+    let mut out = Vec::new();
+    let plain: String = answer.chars().filter(|c| !matches!(c, '*' | '`' | '$')).collect();
+    let words = |k: &str| check[k].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+    // The right answer stands in `t`, by a lenient reading.
+    let there = |t: &str| match check["kind"].as_str() {
+        Some("number") => {
+            let want = check["answer"].as_f64().unwrap_or(f64::NAN);
+            t.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',' | '-')).filter_map(|w| w.trim_matches(['.', ',']).replace(',', "").parse::<f64>().ok()).any(|n| (n - want).abs() <= check["tolerance"].as_f64().unwrap_or(0.0) + want.abs() * 1e-9)
+        }
+        Some("text") => words("accept").iter().any(|w| whole(&one_line(t), &one_line(w))) && !words("reject").iter().any(|w| whole(&one_line(t), &one_line(w))),
+        _ => false,
+    };
+    // A letter or a small number stands in most thoughts by chance.
+    let telling = check["kind"] == "text" || check["answer"].as_f64().is_some_and(|n| n.abs() >= 20.0 || n.fract() != 0.0);
+    let last = plain.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("");
+    if there(last) || check["kind"] == "choice" && letter(&plain, false).is_some_and(|l| check["answer"] == json!(l)) {
+        out.push("broken form");
+    } else if telling && there(thought) {
+        out.push("found then lost");
+    }
+    if called.iter().any(|t| !offered.iter().any(|o| o == t)) || words("never").iter().any(|t| called.contains(t)) {
+        out.push("wrong tool use");
+    }
+    if answer.trim().is_empty() && !cut || crate::lab_fit::looping(answer) || crate::lab_fit::looping(thought) {
+        out.push("stuck");
+    } else if cut {
+        out.push("out of room");
+    } else if out.is_empty() {
+        out.push("clean but wrong");
+    }
+    out
 }
 
 /// The whole exchange: the last request's messages, each tool result as it first came, and the answer.
@@ -894,6 +959,22 @@ mod tests {
         }
         let t = json!({ "kind": "tools", "must": ["calculate"], "never": ["remember"] });
         assert!(right(&t, "", &["calculate"]) && !right(&t, "", &[]) && !right(&t, "", &["calculate", "remember"]));
+    }
+
+    #[test]
+    fn a_wrong_reply_shows_what_is_wrong_with_it() {
+        let n = json!({ "kind": "number", "answer": 42 });
+        let tools = vec!["calculate".to_string()];
+        let is = |c: &Value, a: &str, t: &str, called: &[&str], cut: bool| signs(c, a, t, called, &tools, cut);
+        assert_eq!(is(&n, "Answer: 42", "", &["made_up"], false), Vec::<&str>::new());
+        assert_eq!(is(&n, "Answer: 41", "It is 41.", &[], false), ["clean but wrong"]);
+        assert_eq!(is(&n, "Answer: 41", "So 42. Or 41?", &["calculate"], false), ["found then lost"]);
+        assert_eq!(is(&n, "Answer: 42 boxes in 6 days", "", &["made_up"], false), ["broken form", "wrong tool use"]);
+        assert_eq!((is(&n, "", "", &[], false), is(&n, "", "Then I", &[], true)), (vec!["stuck"], vec!["out of room"]));
+        assert_eq!(is(&n, &"The same line is said over and over again. ".repeat(20), "", &[], true), ["stuck"]);
+        assert_eq!(is(&json!({ "kind": "tools", "never": ["calculate"] }), "Done.", "", &["calculate"], false), ["wrong tool use"]);
+        let sse = "HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"reasoning_content\":\"So 42\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n";
+        assert_eq!(thoughts(sse), ("So 42".to_string(), true));
     }
 
     #[test]

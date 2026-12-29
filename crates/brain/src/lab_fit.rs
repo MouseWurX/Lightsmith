@@ -249,7 +249,7 @@ fn passes(check: &str, text: &str) -> bool {
 }
 
 /// The last 600 characters are one piece of 30 to 200 characters said 4 times over.
-fn looping(text: &str) -> bool {
+pub(crate) fn looping(text: &str) -> bool {
     let mut t: Vec<char> = text.chars().rev().take(600).collect();
     t.reverse();
     t.len() >= 240 && (30..=200).any(|n| {
