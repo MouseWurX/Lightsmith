@@ -70,7 +70,7 @@ facts lost all its links.
 
 `lightwell.db` links and `lightwell-tree.db` are built again once after the update, by themselves.
 
-The links are made again in the background (`relink_beside`), and lookups use the old ones until then. Before, the first
+The links are made again in the background (`remake_beside`), and lookups use the old ones until then. Before, the first
 message after the update waited for it all: on 25 real packs (4 cores, no link-time optimisation) 68 seconds, with no facts
 found; now 0.1 seconds, facts included, and no lookup during the rebuild took over 0.13 seconds. A new or changed pack still
 makes its links before a lookup answers, since old links would point at the wrong rows, but a message waits at most 3 seconds

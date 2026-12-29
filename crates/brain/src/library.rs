@@ -508,6 +508,8 @@ const SHARE: f32 = 0.6;
 const PLENTY: f32 = 28.0;
 /// The least share of a question a one-word name must be for its facts to be shown (`Asked::names`).
 const NAMED: f32 = 0.36;
+/// The same for one of a thing's other names.
+const OTHER: f32 = 0.5;
 
 /// The same for a passage's one-word title (`Asked::titled`): higher, since headings are often everyday words ("Install").
 const TITLED: f32 = 0.42;
@@ -1027,6 +1029,12 @@ impl Asked {
         }
         let own: Vec<String> = index_words(name).collect();
         self.words.iter().filter(|(w, _)| own.contains(w)).count() >= 2 || self.covered(name, "").0 >= NAMED || self.coded(name)
+    }
+
+    /// `names`, for one of a thing's other names. Among hundreds of thousands of them are brands called Letter and
+    /// Speed, so one word must be most of what is asked.
+    pub fn names_by_other(&self, name: &str) -> bool {
+        !self.twin(name, "") && (index_words(name).filter(|w| self.words.iter().any(|(q, _)| q == w)).nth(1).is_some() || self.covered(name, "").0 >= OTHER || self.coded(name))
     }
 
     /// How much of the question a passage is about: the share of its words' rarity the passage covers (0 to 1), and the

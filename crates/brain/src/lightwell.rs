@@ -42,6 +42,8 @@ pub const LINKS_FILE: &str = "links.jsonl";
 const NAMED_LINES: usize = 3;
 /// The same when the question is a thing's name and nothing more.
 const NAMED_ALONE: usize = 5;
+/// Most facts taken because they are near the question by meaning.
+const MEANT_LINES: usize = 3;
 /// A name more facts than this use is a hub: what only mentions it isn't linked to it.
 const HUB: usize = 300;
 /// The kind of a link to a name that more than `HUB` facts have as their whole value.
@@ -102,6 +104,7 @@ fn open(lib: &Path) -> Result<Connection, String> {
             c.execute_batch(&format!("ALTER TABLE facts ADD COLUMN {col}")).map_err(|e| e.to_string())?;
         }
     }
+    crate::lightwell_names::tables(&c)?;
     Ok(c)
 }
 
@@ -133,13 +136,14 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
                 .map_err(|e| e.to_string())?;
         }
     }
+    crate::lightwell_names::put(&tx, pack)?;
     tx.execute("INSERT OR REPLACE INTO packs (id, stamp, topic) VALUES (?1, ?2, ?3)", params![pack, stamp, topic]).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
 
 /// Brings the database in line with the library: each pack's facts.jsonl that changed is read again, packs
-/// that are gone are dropped. One at a time across the program. When only the rules for links changed, with an update,
-/// the links are made again in the background and lookups use the old ones until then.
+/// that are gone are dropped. One at a time across the program. When only the rules for links or other names changed,
+/// with an update, they are made again in the background and lookups use the old ones until then.
 pub fn sync(lib: &Path) -> Result<Connection, String> {
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
@@ -209,16 +213,25 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
         writing.get_or_insert_with(write_lock);
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
+        crate::lightwell_names::drop(&c, gone)?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
     // Links reach across packs, so any change to any pack (or its links.jsonl) rebuilds them all.
     let (built, now) = (links_built(&c), link_stamp(&c, lib));
     if built != now {
         if writing.is_none() && same_packs(&built, &now) {
-            relink_beside(lib);
+            remake_beside(lib);
         } else {
             writing.get_or_insert_with(write_lock);
             relink(&mut c, lib)?;
+        }
+    }
+    if !crate::lightwell_names::made(&c) {
+        if have.is_empty() {
+            // Every pack was read just now, and its names with it.
+            crate::lightwell_names::mark(&c)?;
+        } else {
+            remake_beside(lib);
         }
     }
     Ok(c)
@@ -242,8 +255,9 @@ fn same_packs(built: &str, now: &str) -> bool {
     !packs.is_empty() && (built == packs || built.split_once(';').is_some_and(|(_, p)| p == packs))
 }
 
-/// Makes a library's links again in the background, once at a time for each library.
-fn relink_beside(lib: &Path) {
+/// Makes a library's other names and links again in the background where they are out of date, once at a time for each
+/// library.
+fn remake_beside(lib: &Path) {
     static NOW: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
     let now = || NOW.lock().unwrap_or_else(|e| e.into_inner());
     {
@@ -264,9 +278,14 @@ fn relink_beside(lib: &Path) {
         let done = Done(lib);
         let _writing = write_lock();
         // A pack may have changed while this waited, and then its links were made with it.
-        let made = open(&done.0).and_then(|mut c| if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) });
+        let made = open(&done.0).and_then(|mut c| {
+            if !crate::lightwell_names::made(&c) {
+                crate::lightwell_names::fill(&mut c)?;
+            }
+            if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) }
+        });
         if let Err(e) = made {
-            eprintln!("[lightwell] the links couldn't be made again: {e}");
+            eprintln!("[lightwell] the other names and links couldn't be made again: {e}");
         }
     });
 }
@@ -795,6 +814,14 @@ fn rows_of_hits(c: &Connection, hits: &[Hit], q: &HashSet<String>, whole: &crate
     Ok(out)
 }
 
+/// The facts behind hits from facts packs, in the hits' order. A piece's text is its fact's line as the pack has it,
+/// without what the database adds where sources disagree.
+fn rows_meant(c: &Connection, hits: &[Hit]) -> Result<Vec<Row>, String> {
+    let rows = rows_where(c, "thing_key", &texts(hits.iter().map(|h| key_of(&h.fact.title))))?;
+    let is = |r: &Row, h: &Hit| r.pack == h.pack && h.fact.text.starts_with(&Row { disputed: false, ..r.clone() }.line());
+    Ok(hits.iter().filter_map(|h| rows.iter().find(|r| is(r, h)).cloned()).collect())
+}
+
 /// Follows links from `seeds`, `hops` hops at most (never more than `MAX_HOPS`), both ways: what a fact names, and
 /// facts that name the thing. A reached fact is kept only if it still matches the question beyond the name that
 /// linked it, and only if its pack is on; the next hop starts from the kept ones.
@@ -861,13 +888,14 @@ fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds:
 /// 3. linked facts, `hops` hops from those (1 by default, `MAX_HOPS` at most), each still matching the question;
 /// 4. the named things' other facts, last, so they never push out a fact that answers the question.
 pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
-    facts_that_fit(c, on, question, found, hops, n, None)
+    facts_that_fit(c, on, question, found, &[], hops, n, None)
 }
 
 /// `facts_for`, leaving out what isn't about the question (`fit`): everyday words are names too, and "how do I train my
-/// dog to sit" would get what links to Dogs. Found facts were checked by the search.
+/// dog to sit" would get what links to Dogs. Found facts were checked by the search. `meant` are hits near enough the
+/// question by meaning (`library_embed::meant`): the best few come right after the exact ones, whatever their words.
 #[allow(clippy::too_many_arguments)]
-fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize, fit: Option<&crate::library::Asked>) -> Result<Vec<(Row, f32)>, String> {
+fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], meant: &[Hit], hops: usize, n: usize, fit: Option<&crate::library::Asked>) -> Result<Vec<(Row, f32)>, String> {
     let q = word_set(question);
     // The names in the question, and each with its last word in its other number ("neutrons" names the neutron).
     let mut names = names_in(question);
@@ -882,8 +910,18 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     let mut seen: HashSet<i64> = HashSet::new();
     let mut exact: Vec<(Row, f32)> = Vec::new();
     let mut rest: Vec<(Row, f32)> = Vec::new();
-    let mut named: Vec<Row> = rows_where(c, "thing_key", &texts(names))?.into_iter().filter(|r| on(&r.pack)).collect();
+    let mut named: Vec<Row> = rows_where(c, "thing_key", &texts(names.clone()))?.into_iter().filter(|r| on(&r.pack)).collect();
     let mut name_words: HashMap<String, HashSet<String>> = named.iter().map(|r| (r.thing_key.clone(), word_set(&r.thing))).collect();
+    // A name that is no thing's own may be another name of one: "mucoviscidosis" asks about Cystic Fibrosis. From here
+    // on that thing is the one named, by the words the question used.
+    let others: Vec<String> = names.into_iter().filter(|n| !name_words.contains_key(n)).collect();
+    let mut called = crate::lightwell_names::things_called(c, on, question, others.clone())?;
+    // Or a source's number: "P06865" asks about the protein, its gene and the illness, in the pack's order.
+    let numbered = crate::lightwell_names::things_numbered(c, on, others)?;
+    called.extend(numbered.iter().cloned());
+    called.retain(|thing, _| !name_words.contains_key(thing));
+    named.extend(rows_where(c, "thing_key", &texts(called.keys().cloned()))?.into_iter().filter(|r| on(&r.pack)));
+    name_words.extend(called.iter().map(|(thing, name)| (thing.clone(), word_set(name))));
     // The longest name is what the question means: "cystic fibrosis" isn't asking about Fibrosis.
     let searched_names = found.iter().map(|h| word_set(&h.fact.title)).filter(|w| w.is_subset(&q));
     let longer: Vec<HashSet<String>> = name_words.values().cloned().chain(searched_names).filter(|w| w.len() >= 2).collect();
@@ -907,7 +945,10 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
             let what = ["definition", "description", "function"].iter().any(|p| r.prop_key.starts_with(p));
             let says_what = what && for_value.is_empty();
             let m = 4.0 * overlap(&r.property, for_property) as f32 + overlap(&r.value, for_value) as f32 + if says_what { 4.0 } else { 0.0 };
-            let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
+            // The line that gives the name the question used, or the model can't tell that the others answer it.
+            let m = if called.get(&r.thing_key).is_some_and(|n| crate::lightwell_names::lists(&r.prop_key) && format!(" {} ", r.value_key).contains(&format!(" {n} "))) { m.max(0.5) } else { m };
+            let words = numbered.iter().position(|(t, _)| *t == r.thing_key).map_or(r.thing_key.split(' ').count(), |i| MAX_NAME_WORDS - i.min(MAX_NAME_WORDS));
+            let s = 10.0 + words as f32 + m;
             if m > 0.0 {
                 exact.push((r, s));
             } else {
@@ -918,6 +959,8 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
             }
         }
     }
+    let near = rows_meant(c, meant)?.into_iter().filter(|r| on(&r.pack) && seen.insert(r.id)).take(MEANT_LINES);
+    let near: Vec<(Row, f32)> = near.map(|r| (Row { via: "found".into(), ..r }, 9.5)).collect();
     let whole = crate::library::Whole::new(question);
     let mut searched: Vec<(Row, f32)> = Vec::new();
     for (i, mut r) in rows_of_hits(c, found, &word_set(&format!("{question} {}", symbol_words(question))), &whole, &doing_words(question))?.into_iter().enumerate() {
@@ -951,13 +994,14 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     });
     exact.append(&mut own);
     // Links start from everything the question reached directly.
-    let seeds: Vec<Row> = exact.iter().chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
+    let seeds: Vec<Row> = exact.iter().chain(&near).chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
     let mut linked = follow(c, on, &without_small_numbers(&q), &seeds, &mut seen, hops)?;
     let by_score = |a: &(Row, f32), b: &(Row, f32)| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id));
     if let Some(fit) = fit {
         let about = |r: &Row| fit.fits(&r.thing, &r.line());
-        exact.retain(|(r, _)| fit.names(&r.thing) || about(r));
-        rest.retain(|(r, _)| fit.names(&r.thing) || about(r));
+        let names = |r: &Row| called.get(&r.thing_key).map_or_else(|| fit.names(&r.thing), |n| fit.names_by_other(n));
+        exact.retain(|(r, _)| names(r) || about(r));
+        rest.retain(|(r, _)| names(r) || about(r));
         linked.retain(|(r, _)| about(r));
     }
     exact.sort_by(by_score);
@@ -968,7 +1012,7 @@ fn facts_that_fit(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, fou
     let first = n.saturating_sub(rest.len().min(NAMED_LINES));
     // A fact in two packs (one sorted from the other, a trial and the whole run) takes one line, with both sources.
     let mut at: HashMap<((String, String), String), usize> = HashMap::new();
-    let answers = exact.into_iter().chain(searched).chain(linked).map(|x| (x, first));
+    let answers = exact.into_iter().chain(near).chain(searched).chain(linked).map(|x| (x, first));
     for ((r, s), most) in answers.chain(rest.into_iter().map(|x| (x, n))) {
         let e = entry(&r);
         match at.entry((crate::library_facts::key(&e), crate::library_facts::norm(&e))) {
@@ -1045,7 +1089,9 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     let db = sync(lib);
     // Enough search hits that facts packs and passages both get their share.
     let words = crate::library_embed::search(lib, cfg, &with_symbols(query), n + 4 * MAX_FACTS);
-    serve(lib, cfg, query, db, words, n)
+    // The model is up by now if it can be, since the search above waited for it.
+    let meant = crate::library_embed::meant_within(lib, cfg, query, NEAREST, std::time::Duration::from_secs(5));
+    serve(lib, cfg, query, db, words, &meant, n)
 }
 
 /// A question with its symbols also in words.
@@ -1053,7 +1099,7 @@ fn with_symbols(query: &str) -> String {
     format!("{query} {}", symbol_words(query)).trim_end().to_string()
 }
 
-fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, words: Vec<Hit>, n: usize) -> Vec<Hit> {
+fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, words: Vec<Hit>, meant: &[Hit], n: usize) -> Vec<Hit> {
     let packs = db.as_ref().map(fact_packs).unwrap_or_default();
     // Facts are also searched for without the small numbers and by what is done: "11/12 minus 3/8" otherwise finds only
     // worked examples that hold an 11, a 12, a 3 or an 8.
@@ -1069,7 +1115,7 @@ fn serve(lib: &Path, cfg: &Value, query: &str, db: Result<Connection, String>, w
         }
     }
     let facts = match db {
-        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &found, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
+        Ok(c) => facts_that_fit(&c, &|p| crate::library::pack_on(cfg, p), query, &found, meant, HOPS, MAX_FACTS, Some(&crate::library::asked(lib, cfg, query))),
         Err(e) => Err(e),
     };
     // A fact read from a benchmark pack says so, like that pack's own passages.
@@ -1105,6 +1151,9 @@ const GIVEN_MOST: usize = 4;
 /// Names in a passage that are looked at for the next one.
 const NEXT_NAMES: usize = 24;
 const GIVEN_CHARS: usize = 1500;
+/// How long a message waits for its search by meaning, all its questions together, and how many pieces that looks at.
+const MEANT_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+const NEAREST: usize = 24;
 /// Words that point back to what an earlier sentence named.
 const BACK: &[&str] = &["it", "its", "they", "them", "their", "he", "him", "his", "she", "her", "this", "these", "those"];
 /// Words before a "that" which points back too.
@@ -1239,17 +1288,31 @@ pub fn small_talk(text: &str) -> bool {
 }
 
 /// What the library knows about a message, found without the model asking for it (owner, 23 Dec 2026: he shouldn't have
-/// to say "look it up"). Words only: a search by meaning always finds something nearest, about the question or not.
+/// to say "look it up"). By words, and by meaning where that is set up and what it finds is near enough
+/// (`library_embed::meant`): something is always nearest, about the question or not.
 pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
+    about_message_with(lib, cfg, text, &crate::library_embed::Within { lib, cfg, n: NEAREST, until: std::time::Instant::now() + MEANT_WAIT })
+}
+
+/// `about_message` with what goes by meaning given.
+pub fn about_message_with(lib: &Path, cfg: &Value, text: &str, near: &dyn crate::library_embed::Near) -> Vec<Hit> {
     if !lib.is_dir() {
         return Vec::new();
     }
     let mut seen = HashSet::new();
     let (mut facts, mut passages) = (Vec::new(), Vec::new());
+    // Passages near the message by meaning, which facts that only share its words don't push out.
+    let mut about: HashSet<(String, String)> = HashSet::new();
     for q in questions_in(text) {
         let db = sync(lib);
         let words = crate::library::search(lib, cfg, &with_symbols(&q), GIVEN_MOST + 4 * MAX_FACTS);
-        let (own, mut found): (Vec<Hit>, Vec<Hit>) = serve(lib, cfg, &q, db, words, GIVEN_MOST).into_iter().partition(is_fact);
+        let meant = near.meant(&q);
+        let (mut own, mut found): (Vec<Hit>, Vec<Hit>) = serve(lib, cfg, &q, db, words, &meant, GIVEN_MOST).into_iter().partition(is_fact);
+        // Facts that share the message's words and none of its meaning: "return a parcel" and the largest parcel by post.
+        // A question with a number in it goes by its words, since codes and sums mean little to the model.
+        if !own.is_empty() && !q.contains(|c: char| c.is_ascii_digit()) && !near.likely(&q, &own) {
+            own.clear();
+        }
         facts.extend(own.into_iter().filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
         // The best two, and any more on a thing the question names.
         let asked = crate::library::asked(lib, cfg, &q);
@@ -1261,6 +1324,17 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
         // A passage that shares only "evening" or "twice" with the message is about something else. The next page is not
         // held to it: it shares nothing with the message, and the passage that leads to it does.
         found.retain(|h| crate::library::holds_facts(lib, &h.pack) || asked.quoted(&h.fact.title) || crate::looked_up::shares_a_thing(text, &h.fact.title, &h.fact.text));
+        // Near by meaning: after a passage on the very thing named, before those that only share words.
+        let near: Vec<Hit> = meant.iter().filter(|h| !crate::library::holds_facts(lib, &h.pack)).take(GIVEN_PASSAGES).cloned().collect();
+        if !near.is_empty() {
+            let same = |a: &Hit, b: &Hit| a.pack == b.pack && a.fact.id == b.fact.id;
+            let (on_it, others): (Vec<Hit>, Vec<Hit>) = found.into_iter().partition(|h| asked.is_on(&h.fact.title));
+            let more = near.iter().filter(|h| !on_it.iter().any(|o| same(o, h))).cloned().collect::<Vec<_>>();
+            let room = GIVEN_PASSAGES.saturating_sub(more.len());
+            let others = others.into_iter().filter(|h| !near.iter().any(|o| same(o, h))).take(room).collect::<Vec<_>>();
+            found = on_it.into_iter().chain(more).chain(others).collect();
+            about.extend(near.into_iter().map(|h| (h.pack, h.fact.id)));
+        }
         let next = next_passages(lib, cfg, &q, &asked, &found);
         passages.extend(found.into_iter().chain(next).filter(|h| seen.insert((h.pack.clone(), h.fact.id.clone()))));
     }
@@ -1270,7 +1344,7 @@ pub fn about_message(lib: &Path, cfg: &Value, text: &str) -> Vec<Hit> {
     let whole = crate::library::Whole::new(text);
     if facts.len() >= NAMED_LINES {
         let said = word_set(text);
-        passages.retain(|h| whole.held(&h.fact.title, &h.fact.text) > 0 || !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
+        passages.retain(|h| about.contains(&(h.pack.clone(), h.fact.id.clone())) || whole.held(&h.fact.title, &h.fact.text) > 0 || !word_set(&format!("{} {}", h.pack, h.pack_name)).is_disjoint(&said));
     }
     passages.truncate(GIVEN_MOST);
     for h in &mut passages {
@@ -1434,6 +1508,115 @@ mod tests {
         let c = db(&[("m-facts", vec![e("Study 0", "about", "infarct size and outcome", "", "s")])]);
         let found = [hit("m-facts", "Study 0", "Study 0: about = infarct size and outcome")];
         assert!(!facts_for(&c, &all, "best outcome by size", &found, HOPS, MAX_FACTS).unwrap().is_empty());
+    }
+
+    #[test]
+    fn another_name_opens_the_entry_unless_it_is_a_things_own_or_could_be_two() {
+        let v = vec![
+            e("Cystic Fibrosis", "other names", "Mucoviscidosis; CF; Lung Trouble", "", "m"),
+            e("Cystic Fibrosis", "definition", "an inherited disease", "", "m"),
+            e("Cystic Fibrosis", "found in", "children", "", "m"),
+            e("Asthma", "other names", "Lung Trouble", "", "m"),
+            e("Asthma", "definition", "narrow airways", "", "m"),
+            e("Osk", "other names", "Asthma", "", "m"),
+        ];
+        let lib = dir();
+        let c = db_in(&lib, &[("m-facts", v)]);
+        let ask = |c: &Connection, q: &str| lines(&lookup(c, &all, q, 0, MAX_FACTS).unwrap());
+        let got = ask(&c, "what is mucoviscidosis");
+        assert_eq!(got[0], "Cystic Fibrosis: definition = an inherited disease");
+        assert!(got[1].contains("other names = Mucoviscidosis"), "the line that says why comes with it: {got:?}");
+        assert_eq!(ask(&c, "who is mucoviscidosis found in")[0], "Cystic Fibrosis: found in = children");
+        assert_eq!(ask(&c, "asthma"), ["Asthma: definition = narrow airways", "Asthma: other names = Lung Trouble"], "not Osk");
+        assert!(ask(&c, "what is lung trouble").is_empty(), "it could be either");
+        assert!(ask(&c, "what is cf").is_empty() && !ask(&c, "what is CF").is_empty(), "short capitals only as written");
+        assert!(lookup(&c, &|_| false, "mucoviscidosis", 0, MAX_FACTS).unwrap().is_empty(), "the pack is off");
+    }
+
+    #[test]
+    fn a_database_from_before_other_names_gets_them_without_holding_up_a_lookup() {
+        let lib = dir();
+        let pack = lib.join("p");
+        std::fs::create_dir_all(&pack).unwrap();
+        std::fs::write(pack.join("pack.json"), r#"{"id":"p","name":"P","kind":"reference","built":"2026-12-28"}"#).unwrap();
+        let facts = [e("Cystic Fibrosis", "other names", "Mucoviscidosis; CF", "", "s"), e("Cystic Fibrosis", "definition", "an inherited disease", "", "s")];
+        std::fs::write(pack.join("facts.jsonl"), facts.iter().map(|f| f.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let first = |c: &Connection, q: &str| lines(&lookup(c, &all, q, 0, MAX_FACTS).unwrap()).first().cloned();
+        let opened = Some("Cystic Fibrosis: definition = an inherited disease".to_string());
+        let c = sync(&lib).unwrap();
+        assert!(crate::lightwell_names::made(&c), "a new library's are there at once");
+        assert_eq!(first(&c, "mucoviscidosis"), opened);
+        // As an earlier version left it, while another writer has the database.
+        c.execute_batch("DROP TABLE names; DROP TABLE numbers; DELETE FROM meta WHERE k = 'names'").unwrap();
+        crate::lightwell_names::tables(&c).unwrap();
+        c.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let now = sync(&lib).unwrap();
+        assert_ne!(first(&now, "mucoviscidosis"), opened);
+        assert_eq!(first(&now, "cystic fibrosis"), opened, "its own name goes on working");
+        assert!(!crate::lightwell_names::made(&now));
+        c.execute_batch("COMMIT").unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !crate::lightwell_names::made(&c) && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            sync(&lib).unwrap();
+        }
+        assert_eq!(first(&c, "mucoviscidosis"), opened);
+        drop((c, now));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_sources_number_opens_all_it_is_the_source_of_in_the_packs_order() {
+        let v = vec![e("Osk subunit", "length", "529", "aa", "UniProt P06865"), e("A very long illness name", "gene", "OSK", "", "UniProt P06865, OMIM 272800"), e("Tervane", "formula", "C9", "", "CHEBI:59560")];
+        let c = db(&[("m-facts", v)]);
+        let ask = |q: &str| lookup(&c, &all, q, 0, MAX_FACTS).unwrap().iter().map(|(r, _)| r.thing.clone()).collect::<Vec<_>>();
+        assert_eq!(ask("P06865"), ["Osk subunit", "A very long illness name"]);
+        assert_eq!(ask("which gene is P06865 for")[0], "A very long illness name");
+        assert_eq!((ask("CHEBI:59560"), ask("59560")), (vec!["Tervane".to_string()], vec![]));
+    }
+
+    #[test]
+    fn a_fact_near_by_meaning_comes_after_the_named_thing_and_before_shared_words() {
+        let v = vec![e("Turbocharger", "working", "exhaust drives a second impeller", "", "s"), e("Air pump", "note", "an engine can push more air", "", "s"), e("Osk engine", "power", "9", "kW", "s")];
+        let c = db(&[("m-facts", v.clone())]);
+        let of = |x: &Entry| hit("m-facts", &x.thing, &x.line());
+        let r = facts_that_fit(&c, &all, "how does an engine push more air", &[of(&v[1])], &[of(&v[0])], 0, MAX_FACTS, None).unwrap();
+        assert_eq!(r.iter().map(|(r, _)| r.thing.as_str()).collect::<Vec<_>>(), ["Turbocharger", "Air pump"]);
+        let r = facts_that_fit(&c, &all, "power of the Osk engine", &[], &[of(&v[0])], 0, MAX_FACTS, None).unwrap();
+        assert_eq!(r[0].0.thing, "Osk engine");
+        assert!(facts_that_fit(&c, &|_| false, "engine", &[], &[of(&v[0])], 0, MAX_FACTS, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_passage_near_by_meaning_comes_with_the_facts_that_share_words() {
+        let lib = dir();
+        let build = |id: &str, lines: Vec<Value>| {
+            let meta = crate::library::Pack::from_json(&serde_json::json!({ "id": id, "name": id, "kind": "yours" })).unwrap();
+            crate::library::build(&lib, &meta, lines.iter().map(Value::to_string), "2026-12-27").unwrap();
+        };
+        std::fs::create_dir_all(&lib).unwrap();
+        let facts: Vec<Entry> = ["length", "crew", "mass", "maker"].iter().map(|p| e("Osk barge", p, "9 of them", "", "s")).collect();
+        build("ship-facts", facts.iter().enumerate().map(|(i, f)| serde_json::json!({ "id": format!("f{i}"), "title": f.thing, "text": f.line() })).collect());
+        std::fs::write(lib.join("ship-facts").join("facts.jsonl"), facts.iter().map(|f| serde_json::json!({ "thing": f.thing, "property": f.property, "value": f.value, "source": "s" }).to_string() + "\n").collect::<String>()).unwrap();
+        build("pages", vec![serde_json::json!({ "id": "p", "title": "River freight", "text": "Goods went by water." })]);
+        let page = crate::library::search(&lib, &serde_json::json!({}), "river freight goods water", 1);
+        assert_eq!(page.len(), 1);
+        struct Given(Vec<Hit>, bool);
+        impl crate::library_embed::Near for Given {
+            fn meant(&self, _: &str) -> Vec<Hit> {
+                self.0.clone()
+            }
+            fn likely(&self, _: &str, _: &[Hit]) -> bool {
+                self.1
+            }
+        }
+        let about = |q: &str, near: &[Hit], likely| about_message_with(&lib, &serde_json::json!({}), q, &Given(near.to_vec(), likely)).into_iter().map(|h| h.fact.title).collect::<Vec<_>>();
+        let ask = |near: &[Hit]| about("What did the Osk barge carry?", near, true);
+        assert!(about("What did the Osk barge carry?", &[], false).is_empty(), "the words are there and the meaning isn't");
+        assert!(!about("What did the Osk barge carry in 2026?", &[], false).is_empty(), "a number goes by its words");
+        assert!(!ask(&[]).is_empty() && !ask(&[]).contains(&"River freight".to_string()));
+        assert_eq!(ask(&page).last().map(String::as_str), Some("River freight"));
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

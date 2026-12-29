@@ -608,11 +608,113 @@ pub fn search_with(lib: &Path, cfg: &Value, query: &str, n: usize, e: Option<&dy
     all
 }
 
+/// Whether Search by meaning names a model, and some pack that is on has vectors from it.
+fn wanted(lib: &Path, cfg: &Value) -> bool {
+    model_of(cfg).is_some_and(|m| crate::library::packs(lib).0.iter().any(|p| crate::library::pack_on(cfg, &p.id) && p.kind != crate::looked_up::KIND && about(&lib.join(&p.id))["model"].as_str().is_some_and(|x| same_model(x, &m))))
+}
+
+/// How near a question a fact and a passage must be to be about it, for a model this was measured on. Something is
+/// always nearest, and scores from two models can't be compared, so a model with no entry here gets no such say.
+///
+/// - Facts, one line each: of 40 messages about nothing in the packs the nearest was 0.739, and right facts for 40
+///   reworded questions ran from 0.702 to 0.870 (27 Dec 2026, docs/handoffs/lightwell-names-and-meaning.md).
+/// - Passages of some 1,100 characters: 0.80 was measured by the Models project on Wikipedia (Dec 2026).
+fn near_enough(model: &str) -> Option<(f32, f32)> {
+    model.to_lowercase().contains("embeddinggemma-2").then_some((0.75, 0.80))
+}
+
+/// The facts and passages that are about `query` by their meaning, best first: `by_meaning` with the far ones left out.
+pub fn meant(lib: &Path, cfg: &Value, query: &str, n: usize, e: &dyn Embedder) -> Vec<Hit> {
+    let Some((fact, passage)) = near_enough(&e.model()) else { return Vec::new() };
+    let mut hits = by_meaning(lib, cfg, query, n, e);
+    hits.retain(|h| h.score >= if crate::library::holds_facts(lib, &h.pack) { fact } else { passage });
+    hits
+}
+
+/// Below this the best fact found by its words is about something else, for the models in `near_enough`: right facts
+/// so found came to 0.73 and more, and half the notes on 80 messages about nothing in the packs to less than 0.70.
+const UNLIKE: f32 = 0.70;
+
+/// Whether one of these facts could be about `query`, by its meaning; yes when that can't be told.
+pub fn likely(query: &str, facts: &[Hit], e: &dyn Embedder) -> bool {
+    let model = e.model();
+    if near_enough(&model).is_none() {
+        return true;
+    }
+    let texts: Vec<String> = std::iter::once(as_query(&model, query)).chain(facts.iter().map(|h| piece_text(&model, &h.fact.title, &h.fact.text))).collect();
+    let Ok(v) = e.embed(&texts) else { return true };
+    let v: Vec<Vec<i8>> = v.iter().map(|v| quantize(stored(&model, v))).collect();
+    v[1..].iter().any(|f| dot(f, &v[0]) as f32 / (127.0 * 127.0) >= UNLIKE)
+}
+
+/// What a message's lookup asks of the meaning model.
+pub trait Near {
+    /// See `meant`.
+    fn meant(&self, query: &str) -> Vec<Hit>;
+    /// See `likely`.
+    fn likely(&self, query: &str, facts: &[Hit]) -> bool;
+}
+
+/// The app's own model, waited on until `until`: the first question after a start goes by words alone while it loads.
+pub struct Within<'a> {
+    pub lib: &'a Path,
+    pub cfg: &'a Value,
+    pub n: usize,
+    pub until: std::time::Instant,
+}
+
+impl Within<'_> {
+    fn left(&self) -> Duration {
+        self.until.saturating_duration_since(std::time::Instant::now())
+    }
+}
+
+impl Near for Within<'_> {
+    fn meant(&self, query: &str) -> Vec<Hit> {
+        meant_within(self.lib, self.cfg, query, self.n, self.left())
+    }
+    fn likely(&self, query: &str, facts: &[Hit]) -> bool {
+        let (query, facts) = (query.to_string(), facts.to_vec());
+        within(self.lib, self.cfg, self.left(), move |e| likely(&query, &facts, e)).unwrap_or(true)
+    }
+}
+
+/// `meant` with the app's own model, or nothing when that takes longer than `wait`.
+pub fn meant_within(lib: &Path, cfg: &Value, query: &str, n: usize, wait: Duration) -> Vec<Hit> {
+    let (at, with, query) = (lib.to_path_buf(), cfg.clone(), query.to_string());
+    within(lib, cfg, wait, move |e| meant(&at, &with, &query, n, e)).unwrap_or_default()
+}
+
+/// What `ask` gets from the app's own model, if Search by meaning is set up and it answers in time.
+fn within<T: Send + 'static>(lib: &Path, cfg: &Value, wait: Duration, ask: impl FnOnce(&Live) -> T + Send + 'static) -> Option<T> {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    // One at a time: while the model loads, questions don't pile up behind it.
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            BUSY.store(false, SeqCst);
+        }
+    }
+    if wait.is_zero() || !model_of(cfg).is_some_and(|m| near_enough(&m).is_some()) || !wanted(lib, cfg) || BUSY.swap(true, SeqCst) {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let cfg = cfg.clone();
+    std::thread::spawn(move || {
+        let free = Free;
+        let got = live(&cfg).map(|e| ask(&e));
+        // Free before the answer is out, or the message's next question would find it busy.
+        drop(free);
+        let _ = tx.send(got);
+    });
+    rx.recv_timeout(wait).ok().flatten()
+}
+
 /// The lookup every caller uses: keywords only, unless Search by meaning names a model and some pack that is on has
 /// vectors from it.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
-    let wanted = model_of(cfg).is_some_and(|m| crate::library::packs(lib).0.iter().any(|p| crate::library::pack_on(cfg, &p.id) && p.kind != crate::looked_up::KIND && about(&lib.join(&p.id))["model"].as_str().is_some_and(|x| same_model(x, &m))));
-    match wanted.then(|| live(cfg)).flatten() {
+    match wanted(lib, cfg).then(|| live(cfg)).flatten() {
         Some(e) => search_with(lib, cfg, query, n, Some(&e)),
         None => crate::library::search(lib, cfg, query, n),
     }
@@ -718,6 +820,43 @@ mod tests {
         assert_eq!(nearest(&v, &q, 1)[0].0, "p3");
         assert!(nearest(&v, &[1, 2], 3).is_empty(), "a vector of another size is never compared");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A model that turns "at 40" into the direction 40 degrees round.
+    struct Round(&'static str);
+    impl Embedder for Round {
+        fn model(&self) -> String {
+            self.0.into()
+        }
+        fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
+            let turn = |t: &String| t.rsplit("at ").next().and_then(|n| n.trim_end_matches('.').parse::<f32>().ok()).unwrap_or(180.0).to_radians();
+            Ok(texts.iter().map(|t| vec![turn(t).cos(), turn(t).sin()]).collect())
+        }
+    }
+
+    #[test]
+    fn only_what_is_near_enough_is_meant_and_a_fact_needs_less_than_a_passage() {
+        let lib = tmp("meant");
+        let ids = |model| {
+            let e = Round(model);
+            for id in ["m-facts", "pages"] {
+                let meta = crate::library::Pack::from_json(&json!({ "id": id, "name": id, "kind": "yours" })).unwrap();
+                let lines = [30, 38, 50].map(|n| json!({ "id": format!("{id}{n}"), "title": "Osk", "text": format!("Osk at {n}") }).to_string());
+                crate::library::build(&lib, &meta, lines.into_iter(), "2026-12-27").unwrap();
+                let pieces = crate::library::pieces(&lib.join(id)).unwrap();
+                build(&lib.join(id), &pieces, &e, "2026-12-27", &mut |_, _| {}, &|| false).unwrap();
+            }
+            std::fs::write(lib.join("m-facts").join("facts.jsonl"), "").unwrap();
+            meant(&lib, &json!({}), "at 0", 9, &e).into_iter().map(|h| h.fact.id).collect::<Vec<_>>()
+        };
+        // cos 30 is 0.87, cos 38 is 0.79 and cos 50 is 0.64.
+        assert_eq!(ids("google/embeddinggemma-2-Q8_0.gguf"), ["m-facts30", "pages30", "m-facts38"]);
+        assert!(ids("fake-words").is_empty(), "no cut-off is known for this model");
+        let at = |n| Hit { fact: Fact { title: "Osk".into(), text: format!("Osk at {n}"), ..Fact::default() }, ..hit("m", "x") };
+        let e = Round("embeddinggemma-2");
+        assert!(likely("at 0", &[at(60), at(44)], &e) && !likely("at 0", &[at(60), at(47)], &e));
+        assert!(likely("at 0", &[at(60)], &Round("fake-words")), "it can't tell");
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

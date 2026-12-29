@@ -101,6 +101,7 @@ pub mod library_facts;
 pub mod fact_keys;
 pub mod lightwell;
 pub mod lightwell_browse;
+pub mod lightwell_names;
 pub mod lightwell_tree;
 pub mod lightwell_sort;
 pub mod passage_quality;
