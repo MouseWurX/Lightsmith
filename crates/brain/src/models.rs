@@ -331,11 +331,10 @@ pub fn locate(cfg: &Value, scan: &Value, entry: &Value) -> Map<String, Value> {
         }
         let mut alt = vec![name.to_lowercase()];
         alt.extend(js::concat_list(get(&f, "aka")).iter().map(|n| js::string(Some(n)).to_lowercase()));
-        let hit = scan["files"].as_array().and_then(|a| a.iter().find(|x| alt.contains(&st(x, "name").to_lowercase())));
-        if let Some(h) = hit {
-            if js::exists(Path::new(st(h, "path"))) {
-                out.insert(role, h["path"].clone());
-            }
+        // The scan may still list a file deleted since: another copy with the same name counts then.
+        let here = |x: &&Value| alt.contains(&st(x, "name").to_lowercase()) && js::exists(Path::new(st(x, "path")));
+        if let Some(h) = scan["files"].as_array().and_then(|a| a.iter().find(here)) {
+            out.insert(role, h["path"].clone());
         }
     }
     let part1_dir = out.get("gguf").and_then(Value::as_str).map(|g| Path::new(g).parent().map(Path::to_path_buf).unwrap_or_default());
@@ -1607,6 +1606,20 @@ mod tests {
         assert_eq!(params_of("", "/m/tiny-1.5b.gguf"), Some(1.5));
         assert_eq!(params_of("", "/m/abc7bx.gguf"), None);
         assert_eq!(params_of("", "/m/model.gguf"), None);
+    }
+
+    #[test]
+    fn a_deleted_file_does_not_hide_another_copy() {
+        let d = std::env::temp_dir().join(format!("lightsmith-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let copy = js::ps(&d.join("M.gguf"));
+        std::fs::write(&copy, "x").unwrap();
+        let cfg = json!({ "bobModelsDir": js::ps(&d.join("models")) });
+        let scan = json!({ "files": [{ "name": "M.gguf", "path": js::ps(&d.join("gone/M.gguf")) }, { "name": "m.gguf", "path": copy }] });
+        let entry = json!({ "id": "m", "category": "chat", "files": [{ "role": "gguf", "saveAs": "M.gguf" }] });
+        assert_eq!(locate(&cfg, &scan, &entry).get("gguf"), Some(&json!(copy)));
+        std::fs::remove_dir_all(&d).unwrap();
+        assert!(locate(&cfg, &scan, &entry).is_empty(), "neither is there");
     }
 
     #[test]

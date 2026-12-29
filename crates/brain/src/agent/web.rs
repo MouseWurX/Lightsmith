@@ -1021,9 +1021,15 @@ pub struct State {
     running: u32,
     /// web-search.js busy: the services answering a search right now (searches side by side each take another one).
     busy: Vec<&'static str>,
+    /// Searches follow each other without the gap (`no_gap`).
+    no_gap: bool,
 }
 
 impl State {
+    /// For a trial, whose web is a file or a program on this computer: there is no real site to be polite to.
+    pub fn no_gap() -> State {
+        State { no_gap: true, ..State::default() }
+    }
     fn note_blocked(&mut self, job: &str, url: &str, why: &str) {
         let k = if job.is_empty() { "no-job" } else { job };
         if !self.blocked.iter().any(|(j, _)| j == k) {
@@ -1368,7 +1374,9 @@ impl Search<'_> {
         let slot = {
             let mut s = self.w.state.lock().unwrap();
             let slot = t.max(s.next.get(&host).copied().unwrap_or(0.0));
-            s.next.insert(host.clone(), slot + GAP_MS[0] + js::round((self.w.rand)() * (GAP_MS[1] - GAP_MS[0])));
+            if !s.no_gap {
+                s.next.insert(host.clone(), slot + GAP_MS[0] + js::round((self.w.rand)() * (GAP_MS[1] - GAP_MS[0])));
+            }
             slot
         };
         if slot > t {
@@ -2240,6 +2248,23 @@ mod tests {
     fn quiet_web(routes: Value) -> Web {
         let fake = Arc::new(Fake { routes: Mutex::new(routes), used: Mutex::new(HashMap::new()), asked: Mutex::new(Vec::new()) });
         Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())), key: no_keys(), seen: None }
+    }
+
+    #[test]
+    fn only_a_trial_searches_without_the_gap() {
+        let page = json!({ "status": 200, "headers": { "content-type": "text/html" }, "body": "<a class=\"result__a\" href=\"https://lamps.example/\">Lamps</a><a class=\"result__snippet\" href=\"#\">Lamps.</a>" });
+        for (state, gaps) in [(State::default(), 1), (State::no_gap(), 0)] {
+            let mut w = quiet_web(json!({ "https://html.duckduckgo.com/html/?q=lamps": page, "https://html.duckduckgo.com/html/?q=oil": page }));
+            let waits = Arc::new(Mutex::new(Vec::new()));
+            let seen = waits.clone();
+            w.state = Arc::new(Mutex::new(state));
+            w.wait = Arc::new(move |ms, _| Ok(seen.lock().unwrap().push(ms)));
+            for q in ["lamps", "oil"] {
+                let said = run(&w, &json!({ "webSearch": true }), "web_search", &json!({ "query": q })).unwrap().unwrap();
+                assert!(said.contains("lamps.example"), "{said}");
+            }
+            assert_eq!(waits.lock().unwrap().len(), gaps);
+        }
     }
 
     /// private-web.js webGet without the desktop app: a route set means every request stops (fails closed), with the

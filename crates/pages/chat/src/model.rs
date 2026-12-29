@@ -1248,6 +1248,11 @@ impl Conversation {
                 self.push(Kind::Note, &line, "");
                 return true;
             }
+            // Self-improvement put a change in use, or took one back: told once, over nothing (improve_history.rs).
+            "evolved" => {
+                self.push(Kind::Note, s(ev, "text"), "");
+                return true;
+            }
             // A check-in that found something: what needs you, in the open chat.
             "checkin" => {
                 let items: Vec<String> = ev.get("items").and_then(|i| i.as_array()).into_iter().flatten()

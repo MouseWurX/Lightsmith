@@ -1,0 +1,162 @@
+{
+ "about": "What can go wrong with a change, the signs a program can count, and the fixes, best first. Every at_least is a starting guess. How well this predicts the best fix is unproven in our lab, as we have yet to test.",
+ "signs": {
+  "stuck": "the end of the reply repeats itself, or the reply is empty. Tables, boards and code repeat on purpose, so read some by hand",
+  "out of room": "it reached the token limit without repeating itself",
+  "found then lost": "the right answer stands in the thinking, but the final answer is wrong or missing. Leave out questions with few possible answers",
+  "broken form": "the strict reader fails, and a lenient one finds the right answer or call in the same reply",
+  "wrong tool use": "it calls a tool that isn't on its list, or any tool on a question marked as needing none",
+  "clean but wrong": "it ended by itself, in good form, and is wrong"
+ },
+ "fixes": [
+  {
+   "name": "skill edit",
+   "trial": "the older version's skill text, and no skill text at all, with the present weights"
+  },
+  {
+   "name": "fact",
+   "trial": "the missing fact put in front of the question"
+  },
+  {
+   "name": "tool grammar",
+   "trial": "the engine lets only valid tool calls through, with 'no tool' left open"
+  },
+  {
+   "name": "weight programming",
+   "trial": "the change since the parent at 70%, 50% and 30%, all layers together; for a kind that slid over many steps, the change since the first version"
+  },
+  {
+   "name": "more bits",
+   "trial": "the same LoRA on the 8-bit file"
+  },
+  {
+   "name": "training",
+   "trial": null
+  }
+ ],
+ "problems": [
+  {
+   "name": "stuck replies",
+   "sign": "stuck",
+   "at_least": 0.5,
+   "fixes": [
+    "weight programming",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2606.13705",
+    "https://arxiv.org/abs/2611.20419",
+    "our Granite tests with planted faults, README.md"
+   ],
+   "why": "Editing a few parts cut loops from 46 to 12 of 384 on four Gemma models, but on the one with experts only from 9 to 6 of 96. So the fix must beat the same change to other experts. Training took flagged loops from 181 to 0 of 400, but 113 of those still ran out of room.",
+   "meanwhile": "stop the stuck reply and ask again with a new seed, at most 3 tries. It hides the fault and doesn't mend it, so tests never use it"
+  },
+  {
+   "name": "out of room without repeating",
+   "sign": "out of room",
+   "at_least": 0.5,
+   "fixes": [
+    "fact",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2606.13705"
+   ],
+   "why": "The missing fact is that paper's suspicion, not proven."
+  },
+  {
+   "name": "found the answer, then lost it",
+   "sign": "found then lost",
+   "at_least": 0.3,
+   "fixes": [
+    "more bits",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2606.00206",
+    "https://arxiv.org/abs/2606.02011"
+   ],
+   "why": "Seen more often in models squeezed to 3 bits."
+  },
+  {
+   "name": "broken form",
+   "sign": "broken form",
+   "at_least": 0.3,
+   "fixes": [
+    "tool grammar",
+    "weight programming",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2310.07075",
+    "https://arxiv.org/abs/2611.12240"
+   ],
+   "why": "A grammar takes away form errors in tool calls. Small models may then say 'no tool' less often (arXiv 2608.13959)."
+  },
+  {
+   "name": "made-up or needless tool calls",
+   "sign": "wrong tool use",
+   "at_least": 0.3,
+   "fixes": [
+    "weight programming",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2510.22977",
+    "https://arxiv.org/abs/2604.19749"
+   ],
+   "why": "Telling the model not to hardly helped in that paper; lessons that say no helped more. Turning down is our guess."
+  },
+  {
+   "name": "missing fact",
+   "sign": "clean but wrong",
+   "at_least": 0.5,
+   "needs_trial": "fact",
+   "fixes": [
+    "fact"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2503.05683",
+    "https://arxiv.org/abs/2405.05904"
+   ],
+   "why": "It looks the same as forgetting. Only the trial tells them apart."
+  },
+  {
+   "name": "worse after a skill edit",
+   "changed": "skill",
+   "fixes": [
+    "skill edit"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2608.11888",
+    "https://arxiv.org/abs/2602.12670"
+   ],
+   "why": "Mostly an example copied over the job, or a needed part left out. Mend the text; nothing shows that training helps."
+  },
+  {
+   "name": "worse after a new fact",
+   "changed": "fact",
+   "fixes": [
+    "fact"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2404.10198"
+   ],
+   "why": "Models may repeat a wrong fact put in front of them. Mend or remove the entry."
+  },
+  {
+   "name": "forgetting after a change to the weights",
+   "changed": "weights",
+   "fixes": [
+    "weight programming",
+    "training"
+   ],
+   "source": [
+    "https://arxiv.org/abs/2605.28819",
+    "https://arxiv.org/abs/2605.20296",
+    "https://arxiv.org/abs/2512.22337"
+   ],
+   "why": "Qwen2.5-7B with a small LoRA: general score 47.0, then 39.2 after training, 43.1 when turned down layer by layer, and the new skill kept. If that fails, train again with ordinary text mixed in."
+  }
+ ]
+}

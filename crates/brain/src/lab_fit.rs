@@ -225,15 +225,25 @@ fn set_adapter(cfg: &Value, brain: &Value, file: &str, scale: Option<&Value>) ->
     write_json(&picks_file(cfg), &Value::Object(p)).map_err(|e| e.to_string())
 }
 
+/// The adapter picked for a model in the Lab, when its file is there.
+pub fn adapter(cfg: &Value, model: &str) -> Option<String> {
+    picks(cfg).get(model).map(|a| js::string_or_empty(a.get("file"))).filter(|f| !f.is_empty() && !f.contains(',') && js::exists(Path::new(f)))
+}
+
 /// What the engine is started with for a chat model: its adapter's flags and a line for the log, and the keys that
 /// read cold experts from the drive (`cache`: the engine has an expert cache, which the drive tier needs).
 pub fn launch(cfg: &Value, model: &str, args: &[String], cache: bool) -> (Vec<String>, Vec<(&'static str, &'static str)>, Vec<String>) {
     let p = picks(cfg);
     let (mut add, mut env, mut notes) = (vec![], vec![], vec![]);
-    let file = p.get(model).map(|a| js::string_or_empty(a.get("file"))).unwrap_or_default();
-    if !file.is_empty() && !file.contains(',') && js::exists(Path::new(&file)) && !args.iter().any(|a| a.starts_with("--lora")) {
-        notes.push(format!("{model}: loads with its heal adapter ({}); the words change a little", crate::lab_plans::basename(&file)));
-        add = vec!["--lora".into(), file];
+    if !args.iter().any(|a| a.starts_with("--lora")) {
+        // One adapter, never two: the one picked here, else the self-improvement checkpoint in use.
+        if let Some(file) = adapter(cfg, model) {
+            notes.push(format!("{model}: loads with its heal adapter ({}); the words change a little", crate::lab_plans::basename(&file)));
+            add = vec!["--lora".into(), file];
+        } else if let Some(file) = crate::improve_lora::file(cfg, model) {
+            notes.push(format!("{model}: loads with its trained add-on from self-improvement"));
+            add = vec!["--lora".into(), file];
+        }
     }
     if cache && streams(&p, model) {
         env = STREAM_ENV.to_vec();
@@ -249,7 +259,7 @@ fn passes(check: &str, text: &str) -> bool {
 }
 
 /// The last 600 characters are one piece of 30 to 200 characters said 4 times over.
-fn looping(text: &str) -> bool {
+pub(crate) fn looping(text: &str) -> bool {
     let mut t: Vec<char> = text.chars().rev().take(600).collect();
     t.reverse();
     t.len() >= 240 && (30..=200).any(|n| {

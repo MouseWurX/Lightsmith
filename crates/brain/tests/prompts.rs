@@ -1100,3 +1100,64 @@ fn a_reply_that_would_be_borrowed_is_answered_here() {
     assert_eq!(msgs.last().unwrap()["content"], "Hello.");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// One scripted browser turn: each round's calls, each with its result, then "Done.". Returns every request sent.
+fn browser_rounds(rounds: &[Vec<(&str, Value, String)>], tag: &str) -> Vec<Value> {
+    let root = std::env::temp_dir().join(format!("ls-prompts-browser-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "hands": { "enabled": true, "free": true, "browser": { "on": true } } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let mut replies = Vec::new();
+    let mut tool_results = Vec::new();
+    for (r, calls) in rounds.iter().enumerate() {
+        let tc: Vec<Value> = calls.iter().enumerate().map(|(i, (name, args, _))| serde_json::json!({ "id": format!("call_{r}_{i}"), "name": name, "arguments": args })).collect();
+        for (i, (_, _, text)) in calls.iter().enumerate() {
+            tool_results.push(serde_json::json!({ "role": "tool", "tool_call_id": format!("call_{r}_{i}"), "content": text }));
+        }
+        replies.push(serde_json::json!({ "tool_calls": tc }));
+    }
+    replies.push(serde_json::json!({ "content": "Done." }));
+    let mut script = Script { replies: &replies, next: 0, results: tool_results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
+    let (sent, _) = flow::replay(&env, Vec::new(), "Close all my tickets on the help desk.", "low", &mut script, &mut clock).expect("the turn runs");
+    let _ = std::fs::remove_dir_all(&root);
+    sent
+}
+
+/// Models issue 186: a browser job pages through a list (Next, read, Next) and goes back to the same list for each
+/// ticket. Neither is a repeat: the same click after a read runs again, a page still loading is read twice, and the
+/// tools stay. A form filled in again with only results already seen counts as progress for a few rounds, then the
+/// "nothing new" guard still ends it.
+#[test]
+fn browser_jobs_go_back_to_the_same_page_without_the_repeat_guard_stopping_them() {
+    let read = |page: &str| ("browser_read", serde_json::json!({}), format!("Page: \"Tickets\" (desk.example)\n{page}\n3. button \"Next\""));
+    let act = |args: Value, did: &str| ("browser_act", args, format!("Done: {did}. Now at \"Tickets\" (desk.example): https://desk.example/list."));
+    let next = || act(serde_json::json!({ "action": "click", "n": 3 }), "clicked \"Next\"");
+    let open = |n: u32| act(serde_json::json!({ "action": "click", "n": n }), "clicked \"Ticket\"");
+    let rounds = vec![
+        vec![read("Loading...")],
+        vec![read("Loading...")],
+        vec![read("1. link \"Ticket 1\" (open)")],
+        vec![open(1)],
+        vec![read("Ticket 1 is closed.")],
+        vec![read("1. link \"Ticket 1\" (open)")],
+        vec![next()],
+        vec![read("2. link \"Ticket 2\" (open)")],
+        vec![next()],
+        vec![read("4. link \"Ticket 4\" (open)")],
+    ];
+    let sent = browser_rounds(&rounds, "pages");
+    let all = sent.iter().map(Value::to_string).collect::<String>();
+    assert!(!all.contains("Not done again"), "a step after a read runs again");
+    assert!(!all.contains("I already had") && !all.contains("Not run"), "going back to a page isn't a repeat");
+    assert!(sent.last().unwrap()["tools"].as_array().is_some_and(|t| !t.is_empty()), "the tools stay");
+    assert_eq!(sent.len(), rounds.len() + 1);
+
+    // The same five-step form, round after round, with the results already seen: a few rounds, then it ends.
+    let form = || vec![read("Something went wrong, please try again."), act(serde_json::json!({ "action": "type", "n": 2, "text": "Closed" }), "typed"), read("Something went wrong, please try again."), act(serde_json::json!({ "action": "type", "n": 4, "text": "Done" }), "typed"), act(serde_json::json!({ "action": "click", "n": 5 }), "clicked \"Save\"")];
+    let rounds: Vec<_> = (0..20).map(|_| form()).collect();
+    let sent = browser_rounds(&rounds, "form");
+    let at = sent.iter().position(|b| b.to_string().contains("found nothing new")).expect("the guard still ends a loop");
+    assert_eq!(at, 1 + 5 + 5, "first round new, 5 rounds allowed, then 5 with nothing new");
+}

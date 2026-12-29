@@ -11,7 +11,8 @@ Asked for by the owner through Models (handoffs issue 120, 23 Dec 2026): look a 
 - `crates/brain/src/knowledge.rs` `given`: the note beside every message ([lightwell-lookup.md](lightwell-lookup.md)).
 - `crates/brain/src/agent/live.rs` `look_up`, `keep_looked_up`; `agent/web.rs` `Seen`, `read_once`.
 - `crates/brain/examples/lookup_trial.rs`: the chat loop on a real llama-server with the web, date and entries from a file
-  ([lookup-trial.md](../lookup-trial.md)); not in the app. `Desk::set_only_tools` and `looked_up::put` are there for it.
+  ([lookup-trial.md](../lookup-trial.md)); not in the app. `--web` (`trial.rs` `Saved`) reads real saved pages from a
+  program on this computer, for Models' lessons. `Desk::set_only_tools` and `looked_up::put` are there for it.
 - `crates/ui/src/looked_up.rs`: Settings, Tools, Looked-up pages. Switch: `rememberLookups` ("Remember what it looks up").
 
 ## How it works

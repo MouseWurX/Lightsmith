@@ -75,6 +75,8 @@ fn open(lib: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(lib).map_err(|e| e.to_string())?;
     let mut c = Connection::open(lib.join(FILE)).map_err(|e| e.to_string())?;
     c.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+    // Lookups go on reading while the links are made again beside them.
+    let _ = c.pragma_update(None, "journal_mode", "WAL");
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, stamp TEXT NOT NULL, topic TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS facts (
@@ -140,7 +142,8 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
 }
 
 /// Brings the database in line with the library: each pack's facts.jsonl that changed is read again, packs
-/// that are gone are dropped. One at a time across the program.
+/// that are gone are dropped. One at a time across the program. When only the rules for links changed, with an update,
+/// the links are made again in the background and lookups use the old ones until then.
 pub fn sync(lib: &Path) -> Result<Connection, String> {
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
@@ -155,6 +158,8 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     }
     let (packs, _) = crate::library::packs(lib);
     let mut seen = HashSet::new();
+    // Taken before the first change, so a pack's rows don't move under links that are being made in the background.
+    let mut writing = None;
     for p in &packs {
         let file = lib.join(&p.id).join("facts.jsonl");
         let Some(st) = stamp(&file) else { continue };
@@ -166,6 +171,7 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         let rows: Vec<(Entry, String)> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter_map(|v| entry_of(&v).map(|e| (e, v["path"].as_str().unwrap_or("").to_string()))).collect();
         let (entries, paths): (Vec<Entry>, Vec<String>) = rows.into_iter().unzip();
         let topic = p.name.strip_suffix(": facts").unwrap_or(&p.name).to_string();
+        writing.get_or_insert_with(write_lock);
         put(&mut c, &p.id, &topic, &st, &entries, &paths)?;
     }
     // Installed plugins' own facts (TACCO's ships) as table rows too, so a lookup hits "Avenger Titan: cargo" exactly.
@@ -200,20 +206,74 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
                     entries.push(e);
                 }
             }
+            writing.get_or_insert_with(write_lock);
             put(&mut c, &id, &name, &st, &entries, &paths)?;
         }
     }
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
+        writing.get_or_insert_with(write_lock);
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
         crate::lightwell_names::drop(&c, gone)?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
     // Links reach across packs, so any change to any pack (or its links.jsonl) rebuilds them all.
-    let built: String = c.query_row("SELECT v FROM meta WHERE k = 'links'", [], |r| r.get(0)).unwrap_or_default();
-    if built != link_stamp(&c, lib) {
-        relink(&mut c, lib)?;
+    let (built, now) = (links_built(&c), link_stamp(&c, lib));
+    if built != now {
+        if writing.is_none() && same_packs(&built, &now) {
+            relink_beside(lib);
+        } else {
+            writing.get_or_insert_with(write_lock);
+            relink(&mut c, lib)?;
+        }
     }
     Ok(c)
+}
+
+/// Held by whoever changes a database: `sync`, or the links being made in the background. `sync` takes its own lock
+/// first and this one second; nothing that holds this one may call `sync`.
+fn write_lock() -> std::sync::MutexGuard<'static, ()> {
+    static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    WRITE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The stamp the links in the database were made with, "" for none.
+fn links_built(c: &Connection) -> String {
+    c.query_row("SELECT v FROM meta WHERE k = 'links'", [], |r| r.get(0)).unwrap_or_default()
+}
+
+/// Whether two link stamps are of the same packs, made by different rules. The first stamps had no version in front.
+fn same_packs(built: &str, now: &str) -> bool {
+    let Some((_, packs)) = now.split_once(';') else { return false };
+    !packs.is_empty() && (built == packs || built.split_once(';').is_some_and(|(_, p)| p == packs))
+}
+
+/// Makes a library's links again in the background, once at a time for each library.
+fn relink_beside(lib: &Path) {
+    static NOW: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+    let now = || NOW.lock().unwrap_or_else(|e| e.into_inner());
+    {
+        let mut n = now();
+        if n.iter().any(|x| x == lib) {
+            return;
+        }
+        n.push(lib.to_path_buf());
+    }
+    let lib = lib.to_path_buf();
+    std::thread::spawn(move || {
+        struct Done(std::path::PathBuf);
+        impl Drop for Done {
+            fn drop(&mut self) {
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| *x != self.0);
+            }
+        }
+        let done = Done(lib);
+        let _writing = write_lock();
+        // A pack may have changed while this waited, and then its links were made with it.
+        let made = open(&done.0).and_then(|mut c| if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) });
+        if let Err(e) = made {
+            eprintln!("[lightwell] the links couldn't be made again: {e}");
+        }
+    });
 }
 
 /// A plugin fact as table rows. Its text is written as sentences, most of them "Property: value." ("Cargo: 8 SCU.");
@@ -1360,7 +1420,7 @@ fn overview(lib: &Path, cfg: &Value, c: &Connection) -> Value {
     static KEPT: std::sync::Mutex<Option<(String, Value)>> = std::sync::Mutex::new(None);
     let ids: Vec<String> = c.prepare("SELECT id FROM packs ORDER BY id").and_then(|mut q| q.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect())).unwrap_or_default();
     let off: Vec<&str> = ids.iter().map(String::as_str).filter(|p| !crate::library::pack_on(cfg, p)).collect();
-    let key = format!("{}|{}|{}", lib.display(), link_stamp(c, lib), off.join(","));
+    let key = format!("{}|{}|{}", lib.display(), links_built(c), off.join(","));
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, v)) = kept.as_ref().filter(|(k, _)| *k == key) {
         return v.clone();
@@ -1801,6 +1861,40 @@ mod tests {
 
     fn lines(r: &[(Row, f32)]) -> Vec<String> {
         r.iter().map(|(x, _)| x.line()).collect()
+    }
+
+    #[test]
+    fn new_rules_for_links_dont_hold_up_a_lookup() {
+        let lib = dir();
+        let pack = lib.join("p");
+        std::fs::create_dir_all(&pack).unwrap();
+        std::fs::write(pack.join("pack.json"), r#"{"id":"p","name":"P","kind":"reference","built":"2026-12-28"}"#).unwrap();
+        let facts = [e("Ostmor Museum", "run by", "Kelgul Town", "", "s"), e("Kelgul Town", "county", "Lorgul", "", "s")];
+        std::fs::write(pack.join("facts.jsonl"), facts.iter().map(|f| f.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let c = sync(&lib).unwrap();
+        let now = link_stamp(&c, &lib);
+        assert_eq!(links_built(&c), now, "a new pack's links are there at once");
+        let packs = now.split_once(';').unwrap().1;
+        for old in [packs.to_string(), format!("1;{packs}")] {
+            // As an earlier version left it, with a link this one wouldn't make.
+            c.execute("UPDATE meta SET v = ?1 WHERE k = 'links'", params![old]).unwrap();
+            c.execute("UPDATE links SET kind = 'old'", []).unwrap();
+            let kind = || c.query_row("SELECT kind FROM links", [], |r| r.get::<_, String>(0)).unwrap();
+            // Another writer has the database, so the links can't be made yet.
+            c.execute_batch("BEGIN IMMEDIATE").unwrap();
+            assert!(sync(&lib).is_ok() && sync(&lib).is_ok(), "answers while the links wait to be made");
+            assert_eq!((links_built(&c), kind()), (old, "old".to_string()));
+            c.execute_batch("COMMIT").unwrap();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while links_built(&c) != now && std::time::Instant::now() < until {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                sync(&lib).unwrap();
+            }
+            assert_eq!((links_built(&c), kind()), (now.clone(), "names".to_string()));
+        }
+        assert!(!same_packs("", &now) && !same_packs("1;q=1:1+", &now) && !same_packs("", "2;"));
+        drop(c);
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

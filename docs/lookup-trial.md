@@ -18,14 +18,17 @@ Start llama-server first, with `--jinja`. The program only talks to it and never
 | `--only ID` | Runs one case |
 | `--skill FILE` or `--skill built-in` | Switches skills on. A file stands in for the skill of the same `name`, so a changed version can be tried without installing it |
 | `--at-once N` | Cases answered at the same time (1). Start llama-server with `-np N` or more |
+| `--web ADDRESS` | Every web request goes to a program on this computer instead of to the cases' pages: see Saved pages |
 | `--carry-on` | Keeps the results already in the file and runs only the cases that are missing |
 
 ## What it can reach
 
-The model server's address, and nothing else. A page that is not in the file answers 404. The model is offered the tools
+The model server's address, and with `--web` that one on this computer, and nothing else. A page that is not in the file answers 404. The model is offered the tools
 a fresh profile offers, but only `lookup`, `web_search`, `fetch_page`, `use_tools`, `calculate`, `notice_board`,
 `remember`, `bob_help` and (with skills on) `use_skill` run; any other answers "isn't available here". No outside program is started. Each run has its
 own profile in the temp folder, deleted afterwards.
+
+The app's pause of 5 to 10 seconds between searches is left out, since no real search site is asked.
 
 ## The case file
 
@@ -62,6 +65,23 @@ One JSON object a line. A key it doesn't know is an error.
 - `skill` and `check`: how the answer is marked, as in [improve-sets.md](improve-sets.md). A case with a `check` gets
   `right` in its results.
 - `expect` and `note` are ignored.
+
+## Saved pages
+
+`--web http://127.0.0.1:8090` sends every web request the tools make, for a search page or any other, to a program of yours
+instead of the internet. It is off unless given. The address must be on this computer (`127.0.0.1` or `localhost`) and
+may have a path.
+
+- A request arrives as `GET /?url=https%3A%2F%2Fosk.example%2Finn HTTP/1.0`: the wanted address, percent-encoded, in `url`.
+  A request that has a body comes with its own method, `Content-Type` and body. No other header is passed on, and no key.
+- The status, headers and body you answer are used as if the site had sent them. A `Location` is followed, through your
+  program again. Without a `Content-Type` it is an HTML page in UTF-8. Don't answer in chunks.
+- The app reads the search page itself, as it does a real one. It asks `https://html.duckduckgo.com/html/?q=...`, and other
+  search sites when that has nothing, so answer those addresses with a page laid out as theirs are.
+- It also asks for a search site's `robots.txt`. For that, and any page you don't have, answer 404.
+- Closing the connection, half an answer or nobody listening ends the whole run with an error, since the model would
+  otherwise be taught that a site was down.
+- `offline: true` still works, and then nothing is asked. A case with `pages` of its own is an error.
 
 ## The results
 
