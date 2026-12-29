@@ -122,21 +122,24 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     Ok(format!("\n\nHands {who} switched on: {labels}.{files}{sort}{office}{security}{browser}{mcp}{packs}{maker}{ask_line}{real_line}{off_line}"))
 }
 
-/// hands.js limitsLine: the hard limits the user switched off, by their Settings names.
+/// hands.js limitsLine: the hard limits the user switched off. Lightsmith says what each one now allows, because the
+/// limit's own name ("Don't send anything out") read as a ban (Models issue 190: a model stopped before Send).
 fn limits_line(cfg: &Value, who: &str) -> String {
     const LIMITS: &[(&str, &str)] = &[
-        ("recycleOnly", "Recycle Bin only"),
-        ("secrets", "Keep secret files private"),
-        ("readOnly", "Read-only projects stay read-only"),
-        ("commands", "Block dangerous commands"),
-        ("sendOut", "Don't send anything out"),
-        ("passwords", "Never type into password fields"),
+        ("recycleOnly", "deleting files for good, not only to the Recycle Bin"),
+        ("secrets", "reading secret files such as keys and passwords files"),
+        ("readOnly", "changing read-only projects"),
+        ("commands", "running commands that are normally blocked as dangerous"),
+        ("sendOut", "sending things out: forms, messages and posts"),
+        ("passwords", "typing into password fields"),
     ];
     let off: Vec<&str> = LIMITS.iter().filter(|(k, _)| !crate::hands::limit_on(cfg, k)).map(|(_, l)| *l).collect();
     if off.is_empty() {
         String::new()
     } else {
-        format!(" Limits {who} switched off: {}.", off.join("; "))
+        let mut w = who.chars();
+        let who = w.next().map(|c| c.to_uppercase().chain(w).collect::<String>()).unwrap_or_default();
+        format!(" {who} switched off limits, so these are allowed: {}.", off.join("; "))
     }
 }
 
@@ -758,6 +761,15 @@ fn save_run(env: &Env, row: Value) {
 
 #[cfg(test)]
 mod tests {
+    /// Models issue 190: a switched-off limit is said as what it now allows, never by its "Don't ..." name.
+    #[test]
+    fn switched_off_limits_say_what_is_allowed() {
+        let cfg = serde_json::json!({ "hands": { "limits": { "sendOut": false, "passwords": false } } });
+        let line = super::limits_line(&cfg, "the user");
+        assert_eq!(line, " The user switched off limits, so these are allowed: sending things out: forms, messages and posts; typing into password fields.");
+        assert!(!line.contains("Don't") && !line.contains("Never"));
+    }
+
     use super::*;
 
     #[test]

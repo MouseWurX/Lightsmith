@@ -190,3 +190,9 @@ None of this has run on a real model in the app yet. The first real check is the
 - [crates/brain/src/MAP.md](../../crates/brain/src/MAP.md): zip.rs, recycle.rs, schedules.rs.
 - `crates/brain/data/`: bob-apps.ps1, bob-apps-mac.js, bob-apps-linux.py (the Apps Hand helpers, built in).
 - [crates/brain/tests/prompts/cases.json](../../crates/brain/tests/prompts/cases.json) and `crates/brain/tests/golden/prompts/`.
+
+## Models issues 189 and 190 (Dec 29)
+
+- 189, calculate does dates (calc.rs `date_sum`, Lightsmith's own): a date written 2026-12-08 (also date("..."), date(2026, 12, 8), "days", "weeks", Python's .days) plus or minus days gives the day and its weekday; two dates subtracted give the days between. A date is never read as a subtraction: anything else with a date in it says what works. A bracketed list of sums answers "Give one sum at a time." The tool's description says it does dates, one sum at a time (house.rs TOOLS pairs). Tests: calc.rs `date_tests`.
+- 190: the "work without asking" line names a switched-off limit by what it now allows (hands_run.rs `limits_line`; house.rs pair for the recorded free-run-files case). The browser group's words take home-network names (.lan, .internal, .local, .localdomain, .home.arpa, localhost) and private IPv4 addresses (toolbox.json). fetch_page still refuses home addresses, and with the Browser Hand on its refusal says browser_open can open the address (web.rs `HOME_BROWSER`). The browser's own permission rules are unchanged.
+

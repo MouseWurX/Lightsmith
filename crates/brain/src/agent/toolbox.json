@@ -2494,13 +2494,13 @@
    "type": "function",
    "function": {
     "name": "calculate",
-    "description": "Work out a sum exactly, or convert units. Use it for any arithmetic, money, percent or unit question instead of working it out yourself.",
+    "description": "Work out a sum exactly, count days with dates, or convert units. Use it for any arithmetic, money, percent, date or unit question instead of working it out yourself. One sum at a time.",
     "parameters": {
      "type": "object",
      "properties": {
       "sum": {
        "type": "string",
-       "description": "The sum, like \"(1299.99 * 0.13) + 15\", \"15% of 80\", \"sqrt(2)\", \"2^64\", \"round(22/7, 3)\". Leave out for a unit conversion."
+       "description": "The sum, like \"(1299.99 * 0.13) + 15\", \"15% of 80\", \"sqrt(2)\", \"2^64\", \"round(22/7, 3)\". Dates are written 2026-12-08: \"2026-12-08 + 21 days\", \"2027-01-27 - 2026-01-27\". Leave out for a unit conversion."
       },
       "value": {
        "type": "string",
@@ -3625,7 +3625,7 @@
     "browser_act"
    ],
    "words": {
-    "source": "\\b(browser|browse|web ?pages?|web ?sites?|site|log ?in (?:to|on)|sign ?in (?:to|on)|fill (?:in|out)|forms?|on the page|click (?:the|on|that) (?:link|button)|open (?:the |that |this )?(?:link|page|site|url)|url|https?:\\/\\/\\S+|[a-z0-9-]+\\.(?:com|org|net|ca|io|co\\.uk|gov|edu)\\b|search (?:on|at|in) \\w+|amazon|youtube|github|wikipedia|google|ebay|kijiji|craigslist|look (?:it |this |that )?up on)\\b",
+    "source": "\\b(browser|browse|web ?pages?|web ?sites?|site|log ?in (?:to|on)|sign ?in (?:to|on)|fill (?:in|out)|forms?|on the page|click (?:the|on|that) (?:link|button)|open (?:the |that |this )?(?:link|page|site|url)|url|https?:\\/\\/\\S+|[a-z0-9-]+\\.(?:com|org|net|ca|io|co\\.uk|gov|edu|lan|internal|local|localdomain|home\\.arpa)\\b|localhost|(?:10|127)(?:\\.\\d{1,3}){3}|192\\.168(?:\\.\\d{1,3}){2}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\.\\d{1,3}){2}|search (?:on|at|in) \\w+|amazon|youtube|github|wikipedia|google|ebay|kijiji|craigslist|look (?:it |this |that )?up on)\\b",
     "flags": "i"
    },
    "hand": "browser"
