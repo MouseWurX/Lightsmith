@@ -703,8 +703,7 @@ pub fn conductor_on(cfg: &Value) -> bool {
 pub const GUPPI_PART1_TO_BE: u64 = 56;
 /// From this release Lamplight picks every setting that isn't passed (chat size, memory type, step, placement, MTP, the
 /// guess limit, prompt reuse), and a passed one switches its own pick off. So from here the launcher passes only what a
-/// person chose. The number is Lamplight's plan (handoffs 178), not a release yet; the running server confirms it with
-/// "guppi": true in GET /props (server.rs).
+/// person chose. The running server confirms it with "guppi": true in GET /props (server.rs).
 pub const PLANS_ALL_FROM_BE: u64 = 60;
 /// Set to 1, a flag given to such an engine is kept and it picks only the rest.
 pub const HAND_KEY: &str = "LLAMA_GUPPI_HAND";

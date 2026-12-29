@@ -142,3 +142,12 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - CUDA needs are those of 58: 12 on Linux, 13 on Windows.
 - Before merging: time Qwen 4 on 58 and 59, and check that DeepSeek V4.1 Flash still loads, answers and keeps its
   prompt on 59 as it does on 58.
+
+## Lamplight 60 (Dec 29)
+
+- Pin moved to `lamplight-60b12359` (commit fdf0d9f7, a pre-release), also in `data/rentjob/chat-pod.sh`. Checksums: win-x64
+  `3ff77645...886c`, linux-x64 `5988ca33...571f`; GitHub's own file hashes agree, and the Linux file was downloaded and
+  matches. Test: `releases.rs` `lamplight_60_is_the_pinned_engine`.
+- Why: it picks every setting nobody chose. What Lightsmith passes to it: [engine-plans-all.md](engine-plans-all.md).
+- CUDA needs are those of 59: 12 on Linux, 13 on Windows.
+- Before merging: time Qwen 4 on 58 and 60, and check DeepSeek V4.1 Flash on 60, on a real card.

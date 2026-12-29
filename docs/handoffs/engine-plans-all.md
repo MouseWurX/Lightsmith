@@ -41,9 +41,10 @@ chose. Older releases get the same command line as before.
 
 ## Next steps
 
-1. Release 60 is not out; Lamplight's side is a draft tested in the cloud only (its PR 300). So this has not run on a real
-   engine, and is not yet checked in the app. Check the release number.
-   `--spec-type none` turns off MTP and the repeat guesser, by Lamplight's word, only with `LLAMA_GUPPI_HAND=1`.
+1. Tried on Dec 29 with the real Lamplight 60 for Linux, without a graphics card, and LFM2 350M: the app's command was only
+   `-m`, `--host`, `--port`, `--jinja`, `--slot-save-path`, `--no-webui` and `-np 1`; `/props` had `"guppi": true`; the size shown was the
+   server's 128,000. A `-c` given with `LLAMA_GUPPI_HAND=1` was kept, and changed without it. `--spec-type none` was taken as
+   set by hand. Not yet tried on a graphics card or by a person in the app.
 2. The engine's plan is read only for the chat size. It also has the memory type, step, `experts_in_ram`,
    `moe_cache_fill`, `mtp`, `guess_max` and `by_hand` (what was passed); `live` has `guess` and `prompt_reuse`. Showing them
    needs a place in the app. Card layers and the RAM for saved chats are not in it.
