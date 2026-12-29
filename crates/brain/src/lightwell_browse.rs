@@ -71,6 +71,8 @@ const READ_ALL: usize = 3000;
 /// How long a message waits for the tree, and a call for it.
 const NOTE_WAIT: Duration = Duration::from_millis(300);
 const WAIT: Duration = Duration::from_secs(20);
+/// The most a message waits for its map in all, the facts being read included.
+const NOTE_MOST: Duration = Duration::from_secs(3);
 
 pub const ACTIONS: &[&str] = &["map", "browse", "search", "open", "related"];
 
@@ -303,8 +305,18 @@ fn answer(lib: &Path, cfg: &Value, ask: &Ask, trail: &mut Trail) -> String {
     }
 }
 
-/// The map that goes beside a message, "" with no pack on or while the tree is being read.
+/// The map that goes beside a message, "" with no pack on or while the library is being read. A new pack's facts and
+/// links can take minutes, and a message doesn't wait for them.
 pub fn note(lib: &Path, cfg: &Value) -> String {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (lib, cfg) = (lib.to_path_buf(), cfg.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(map_beside(&lib, &cfg));
+    });
+    rx.recv_timeout(NOTE_MOST).unwrap_or_default()
+}
+
+fn map_beside(lib: &Path, cfg: &Value) -> String {
     let Some(c) = lightwell_tree::ready(lib, NOTE_WAIT) else { return String::new() };
     let on = |p: &str| crate::library::pack_on(cfg, p);
     let v = View { lib, cfg, tree: Tree { c: &c, on: &on }, db: None };
