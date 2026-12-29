@@ -75,7 +75,9 @@ pub mod js;
 pub mod knowledge;
 pub mod library;
 pub mod improve;
+pub mod improve_history;
 pub mod improve_lessons;
+pub mod improve_lora;
 pub mod improve_needs;
 pub mod improve_rules;
 pub mod improve_run;
@@ -731,7 +733,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },
     Route { group: "lab-writes", method: "GET", path: "/api/improve", handle: improve::get_improve },
     Route { group: "lab-writes", method: "POST", path: "/api/improve/schedule", handle: improve::post_schedule },
-    Route { group: "lab-writes", method: "POST", path: "/api/improve/decide", handle: improve::post_decide },
+    Route { group: "lab-writes", method: "POST", path: "/api/improve/lora", handle: improve_lora::post_lora },
     Route { group: "lab-writes", method: "POST", path: "/api/improve/skill", handle: improve::post_skill },
     Route { group: "knowledge", method: "GET", path: "/api/lab/sort", handle: lightwell_sort::get_sort },
     Route { group: "knowledge", method: "POST", path: "/api/lab/sort", handle: lightwell_sort::post_sort },

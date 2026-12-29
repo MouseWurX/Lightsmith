@@ -747,14 +747,15 @@ impl<'a> Run<'a> {
         Ok(true)
     }
 
-    /// A kept change waits for the person's yes. One for the same skill that still waits is taken up into it: the edit was
+    /// A kept change goes into use with the next new chat (improve.rs `go_live`; the run itself never touches a skill). One for
+    /// the same skill that still waits is taken up into it: the edit was
     /// made on top of that text and tested against it.
     fn found(&self, k: &str, skill: &str, was: &str, edit: &str, text: &str, practice: &Value) -> Res<()> {
-        eprintln!("{}: a better version waits for a yes. Practice: {}", improve::title(k), sentence(practice));
+        eprintln!("{}: a better version, for use from the next new chat. Practice: {}", improve::title(k), sentence(practice));
         let step = json!({ "k": k, "point": improve::title(k), "edit": edit, "practice": practice, "text": text, "change": change_id(was, text) });
         self.propose(skill, text, |steps| steps.push(step))?;
         self.change(|r| {
-            r["points"][k]["state"] = json!("waiting for tap");
+            r["points"][k]["state"] = json!("found");
             r["points"][k]["trying"] = Value::Null;
             // The line of kept versions, for the look back.
             let l = &mut r["line"][skill];
@@ -774,7 +775,7 @@ impl<'a> Run<'a> {
         })
     }
 
-    /// Puts `text` up for the person's yes, in place of what waits for the same skill; `f` changes that one's steps.
+    /// Leaves `text` for the app to put in use, in place of what waits for the same skill; `f` changes that one's steps.
     fn propose(&self, skill: &str, text: &str, f: impl FnOnce(&mut Vec<Value>)) -> Res<()> {
         let live = skill_file(self.home, skill).ok_or(format!("no skill named {skill}"))?;
         let choices = improve::read(self.home, "choices.json");
@@ -796,7 +797,7 @@ impl<'a> Run<'a> {
             }
             let title = skills::parse(&live).map_or(skill.to_string(), |s| s.title);
             if let Some(l) = r["proposals"].as_array_mut() {
-                l.push(json!({ "id": id, "skill": skill, "title": title, "was": live, "text": text, "steps": steps, "at": js::now_ms() as i64 }));
+                l.push(json!({ "id": id, "skill": skill, "title": title, "rules": improve_rules::VERSION, "was": live, "text": text, "steps": steps, "at": js::now_ms() as i64 }));
             }
         })
     }
@@ -835,8 +836,8 @@ impl<'a> Run<'a> {
             self.propose(&skill, &proven, |steps| {
                 match steps.iter().position(|s| s["text"].as_str().is_some_and(|t| t.trim() == proven.trim())) {
                     Some(i) => steps.truncate(i + 1),
-                    // Some of them are in use already: going back waits for a yes like any change.
-                    None => *steps = vec![json!({ "point": "Looking back", "edit": "Back to the version from before the last kept changes: together they made answers worse.", "practice": Value::Null, "text": proven })],
+                    // Some of them are in use already: going back is a change like any other.
+                    None => *steps = vec![json!({ "point": "Looking back", "edit": "Back to the version from before the last kept changes: together they made answers worse.", "practice": Value::Null, "text": proven, "back": true })],
                 }
             })?;
             self.change(|r| {
@@ -1120,7 +1121,10 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn whole(b: &Brain) -> Res<()> {
-    let cfg = b.cfg();
+    // The run tests the model that new chats use, and holds on to it when another goes into use meanwhile.
+    crate::improve_lora::renew(&b.home, &b.cfg());
+    let mut cfg = b.cfg();
+    cfg["improveModel"] = json!(improve::model_id(&cfg));
     let sets = improve::sets(&b.home)?;
     let nothing = !improve::stack(&cfg, &b.home, &sets).iter().any(|i| i["state"] == "next");
     let slots = improve::read(&b.home, "choices.json")["slots"].as_u64().unwrap_or(SLOTS as u64).clamp(1, 16) as usize;

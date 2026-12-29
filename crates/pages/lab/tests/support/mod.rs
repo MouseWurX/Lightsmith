@@ -212,7 +212,7 @@ impl<T: lightsmith_page_lab::kit::Tool> ToolHarness<T> {
     }
 }
 
-/// `/api/improve` as the brain answers it: a stack with every state, one finding waiting, one skill with saved versions.
+/// `/api/improve` as the brain answers it: a stack with every state, a trained add-on in use, one skill with saved versions.
 pub fn improve_view(running: bool) -> Value {
     json!({
         "model": "qwen-4b", "skillsOn": true, "queue": true, "problem": "", "folder": "/home/improve", "day": 1,
@@ -220,7 +220,7 @@ pub fn improve_view(running: bool) -> Value {
         "stack": [
             { "kind": "check", "title": "First checks", "state": "done", "says": "Skills off against on, practice: 251 of 400 answers right before, 270 after. Fixed 24, broke 11 of 200 questions. Change +5 points (95% range 0 to +10). Luck alone gives one this big 4 in 100 times. Hidden test: uncertain." },
             { "kind": "point", "point": "order", "skill": "chat", "title": "Order", "state": "lessons", "says": "17 of 40 answers right. No edit helped in 3 tries, so it needs lessons." },
-            { "kind": "point", "point": "sums", "skill": "chat", "title": "Sums", "state": "waiting", "says": "A better version waits for your answer." },
+            { "kind": "point", "point": "sums", "skill": "chat", "title": "Sums", "state": "waiting", "says": "A better version goes into use with the next new chat." },
             { "kind": "point", "point": "search", "skill": "chat", "title": "Search", "state": "next", "says": "25 of 40 answers right. 1 of 3 edits tried." },
             { "kind": "point", "point": "language", "skill": "chat", "title": "Language", "state": "out", "says": "Left out." },
             { "kind": "point", "point": "remember", "skill": "chat", "title": "Remember", "state": "done", "says": "39 of 40 answers right. Nothing to fix." },
@@ -229,8 +229,12 @@ pub fn improve_view(running: bool) -> Value {
         ],
         "job": if running { json!({ "id": "j", "when": "Sun, Dec 27, 2 AM to 8 AM", "state": "running", "says": "" }) } else { Value::Null },
         "run": if running { json!({ "state": "running", "says": "Search, edit 2 of 3. 18 of 60.", "perHour": 212 }) } else { Value::Null },
-        "proposals": [{ "id": "a", "skill": "chat", "title": "Chat", "was": "---\nname: chat\n---\nAnswer.", "text": "---\nname: chat\n---\nCheck the units, then answer.",
-            "steps": [{ "point": "Sums", "edit": "Added: - Check the units, then answer.", "says": "11 of 40 answers right before, 24 after. Fixed 8, broke 1 of 20 questions. Change +33 points (95% range +14 to +52). Luck alone gives one this big less than 1 in 100 times.", "hidden": ["Sums: Fixed 14, broke 2 of 50 questions. Change +21 points (95% range +9 to +33). Luck alone gives one this big less than 1 in 100 times.", "All the others: Fixed 3, broke 4 of 150 questions. Change 0 points (95% range -2 to +2). Luck alone gives one this big 81 in 100 times."] }] }],
+        "lora": { "says": "Checkpoint 2 is in use: the trained add-on that was found clearly better.", "back": true, "again": false },
+        "history": [
+            { "kind": "live", "title": "Chat: Sums", "when": "Sat, Dec 26", "change": "Added: - Check the units, then answer.", "why": "Sums was a weak point. Practice: 11 of 40 answers right before, 24 after.", "better": "Sums, hidden test: Fixed 14, broke 2 of 50 questions.", "leaned": "Nothing leaned the wrong way.", "replaced": "Version 1 of the skill", "undo": { "to": "skill", "body": { "skill": "chat", "version": 1, "only": true } } },
+            { "kind": "back", "title": "Trained add-on: checkpoint 1", "when": "Sun, Dec 27", "change": "Checkpoint 1 is in use again.", "why": "The repair loop went back to it.", "undo": null },
+            { "kind": "live", "title": "Trained add-on: checkpoint 2", "when": "Mon, Dec 28", "change": "A new trained add-on is loaded with the model.", "why": "It passed the rules for a clear win on questions it had never seen.", "replaced": "Checkpoint 1", "undo": { "to": "lora", "body": { "back": true } } }
+        ],
         "estimate": "At 212 answers an hour, measured on this PC: an edit that goes nowhere takes up to 47 minutes, one that helps about 3.6 hours.",
         "beside": "Asked again with nothing changed, 21 of 200 questions broke and 24 came right.",
         "tries": [
@@ -243,6 +247,6 @@ pub fn improve_view(running: bool) -> Value {
             { "id": "l-order-01", "point": "Order", "question": "Ana finished ahead of Finn. Edie finished ahead of Ana. Who came first?", "answer": "Edie is ahead of Ana, and Ana of Finn.\nAnswer: Edie", "tools": [], "right": "2 of 4" },
             { "id": "l-order-07", "point": "Order", "question": "Leo was not last. Jon finished ahead of Leo. Who came last?", "answer": "Answer: Mia", "tools": ["calculate"], "right": "1 of 4" }
         ],
-        "changed": [{ "skill": "chat", "now": 2, "versions": [{ "why": "Built in" }, { "why": "Self-improvement: Sums", "from": "x" }, { "why": "Self-improvement: Order", "from": "y" }] }]
+        "changed": [{ "skill": "chat", "now": 2, "versions": [{ "why": "Built in" }, { "why": "Self-improvement: Sums", "from": "x", "when": "Sat, Dec 26" }, { "why": "Self-improvement: Order", "from": "y", "when": "Sun, Dec 27" }] }]
     })
 }
