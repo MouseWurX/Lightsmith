@@ -1,6 +1,7 @@
 # Handoff: other names, source numbers and search by meaning in Lightwell
 
-Built 27 Dec 2026 on top of PR 213, now merged; main is merged in as of 28 Dec. That includes PR 216 (subjects and kinds of links). Three changes to what a lookup finds. No reply, note or tool wording changed, so
+Built 27 Dec 2026 on top of PR 213, now merged. Main is merged in as of 29 Dec, with PR 216 (subjects and kinds of links)
+and PR 222 (links made again in the background). Three changes to what a lookup finds. No reply, note or tool wording changed, so
 lessons made from them stay right.
 
 ## Code map locations
@@ -24,7 +25,8 @@ name, so the question got that one line and not the definition. Each listed name
 - Names of five letters or fewer, all in capitals (CAT, REST), count only when written that way.
 - One plain word must be at least half of what is asked, by rarity (`OTHER`): there is a brand called Letter.
 - The line that lists the name comes with the answer, so the model can see why.
-- A database made before this fills the table the first time it is opened. No pack needs building again.
+- A database made before this gets its names and numbers in the background (`remake_beside` in `lightwell.rs`), about 5 s for
+  1,232,402 facts. Until then lookups go by own names. No pack needs building again.
 
 ## Source numbers
 
@@ -76,9 +78,6 @@ model's server held about 0.6 GB with these packs. A Wikipedia index is far larg
 
 ## Left
 
-- The first lookup after the update fills the tables of names and numbers from the facts, and waits for it: 7 s, once, with
-  1,232,402 facts on four processor cores. The facts table itself is not rebuilt. PR 222 makes links again in the
-  background; once it is merged, fill these the same way, with lookups going by own names until they are ready.
 - Not checked in the app, nor on Lamplight: the scores used upstream llama.cpp on the processor.
 - The passage cut-off is the Models project's, from Wikipedia. It was not measured again here, and how passages near by
   meaning sit beside facts was only tried with made-up packs.

@@ -73,7 +73,7 @@ pub fn tree_path(topic: &str, source: &str) -> String {
 
 fn open(lib: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(lib).map_err(|e| e.to_string())?;
-    let mut c = Connection::open(lib.join(FILE)).map_err(|e| e.to_string())?;
+    let c = Connection::open(lib.join(FILE)).map_err(|e| e.to_string())?;
     c.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
     // Lookups go on reading while the links are made again beside them.
     let _ = c.pragma_update(None, "journal_mode", "WAL");
@@ -104,7 +104,7 @@ fn open(lib: &Path) -> Result<Connection, String> {
             c.execute_batch(&format!("ALTER TABLE facts ADD COLUMN {col}")).map_err(|e| e.to_string())?;
         }
     }
-    crate::lightwell_names::ready(&mut c)?;
+    crate::lightwell_names::tables(&c)?;
     Ok(c)
 }
 
@@ -142,8 +142,8 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
 }
 
 /// Brings the database in line with the library: each pack's facts.jsonl that changed is read again, packs
-/// that are gone are dropped. One at a time across the program. When only the rules for links changed, with an update,
-/// the links are made again in the background and lookups use the old ones until then.
+/// that are gone are dropped. One at a time across the program. When only the rules for links or other names changed,
+/// with an update, they are made again in the background and lookups use the old ones until then.
 pub fn sync(lib: &Path) -> Result<Connection, String> {
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
@@ -220,10 +220,18 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
     let (built, now) = (links_built(&c), link_stamp(&c, lib));
     if built != now {
         if writing.is_none() && same_packs(&built, &now) {
-            relink_beside(lib);
+            remake_beside(lib);
         } else {
             writing.get_or_insert_with(write_lock);
             relink(&mut c, lib)?;
+        }
+    }
+    if !crate::lightwell_names::made(&c) {
+        if have.is_empty() {
+            // Every pack was read just now, and its names with it.
+            crate::lightwell_names::mark(&c)?;
+        } else {
+            remake_beside(lib);
         }
     }
     Ok(c)
@@ -247,8 +255,9 @@ fn same_packs(built: &str, now: &str) -> bool {
     !packs.is_empty() && (built == packs || built.split_once(';').is_some_and(|(_, p)| p == packs))
 }
 
-/// Makes a library's links again in the background, once at a time for each library.
-fn relink_beside(lib: &Path) {
+/// Makes a library's other names and links again in the background where they are out of date, once at a time for each
+/// library.
+fn remake_beside(lib: &Path) {
     static NOW: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
     let now = || NOW.lock().unwrap_or_else(|e| e.into_inner());
     {
@@ -269,9 +278,14 @@ fn relink_beside(lib: &Path) {
         let done = Done(lib);
         let _writing = write_lock();
         // A pack may have changed while this waited, and then its links were made with it.
-        let made = open(&done.0).and_then(|mut c| if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) });
+        let made = open(&done.0).and_then(|mut c| {
+            if !crate::lightwell_names::made(&c) {
+                crate::lightwell_names::fill(&mut c)?;
+            }
+            if links_built(&c) == link_stamp(&c, &done.0) { Ok(0) } else { relink(&mut c, &done.0) }
+        });
         if let Err(e) = made {
-            eprintln!("[lightwell] the links couldn't be made again: {e}");
+            eprintln!("[lightwell] the other names and links couldn't be made again: {e}");
         }
     });
 }
@@ -1517,11 +1531,38 @@ mod tests {
         assert!(ask(&c, "what is lung trouble").is_empty(), "it could be either");
         assert!(ask(&c, "what is cf").is_empty() && !ask(&c, "what is CF").is_empty(), "short capitals only as written");
         assert!(lookup(&c, &|_| false, "mucoviscidosis", 0, MAX_FACTS).unwrap().is_empty(), "the pack is off");
-        // A database from before other names were kept gets them when it is next opened.
-        c.execute_batch("DELETE FROM names; DELETE FROM meta WHERE k = 'names'").unwrap();
-        assert!(ask(&c, "mucoviscidosis").is_empty());
-        drop(c);
-        assert!(!ask(&open(&lib).unwrap(), "mucoviscidosis").is_empty());
+    }
+
+    #[test]
+    fn a_database_from_before_other_names_gets_them_without_holding_up_a_lookup() {
+        let lib = dir();
+        let pack = lib.join("p");
+        std::fs::create_dir_all(&pack).unwrap();
+        std::fs::write(pack.join("pack.json"), r#"{"id":"p","name":"P","kind":"reference","built":"2026-12-28"}"#).unwrap();
+        let facts = [e("Cystic Fibrosis", "other names", "Mucoviscidosis; CF", "", "s"), e("Cystic Fibrosis", "definition", "an inherited disease", "", "s")];
+        std::fs::write(pack.join("facts.jsonl"), facts.iter().map(|f| f.to_json().to_string() + "\n").collect::<String>()).unwrap();
+        let first = |c: &Connection, q: &str| lines(&lookup(c, &all, q, 0, MAX_FACTS).unwrap()).first().cloned();
+        let opened = Some("Cystic Fibrosis: definition = an inherited disease".to_string());
+        let c = sync(&lib).unwrap();
+        assert!(crate::lightwell_names::made(&c), "a new library's are there at once");
+        assert_eq!(first(&c, "mucoviscidosis"), opened);
+        // As an earlier version left it, while another writer has the database.
+        c.execute_batch("DROP TABLE names; DROP TABLE numbers; DELETE FROM meta WHERE k = 'names'").unwrap();
+        crate::lightwell_names::tables(&c).unwrap();
+        c.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let now = sync(&lib).unwrap();
+        assert_ne!(first(&now, "mucoviscidosis"), opened);
+        assert_eq!(first(&now, "cystic fibrosis"), opened, "its own name goes on working");
+        assert!(!crate::lightwell_names::made(&now));
+        c.execute_batch("COMMIT").unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !crate::lightwell_names::made(&c) && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            sync(&lib).unwrap();
+        }
+        assert_eq!(first(&c, "mucoviscidosis"), opened);
+        drop((c, now));
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     #[test]

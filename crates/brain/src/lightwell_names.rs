@@ -31,9 +31,8 @@ pub(crate) fn lists(prop_key: &str) -> bool {
     LISTS.contains(&prop_key)
 }
 
-/// Makes the table, and fills it for a database made before it was there.
-pub(crate) fn ready(c: &mut Connection) -> Result<(), String> {
-    let err = |e: rusqlite::Error| e.to_string();
+/// Makes the tables where they aren't there yet.
+pub(crate) fn tables(c: &Connection) -> Result<(), String> {
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS names (key TEXT NOT NULL, name TEXT NOT NULL, thing_key TEXT NOT NULL, pack TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS names_key ON names(key);
@@ -42,18 +41,29 @@ pub(crate) fn ready(c: &mut Connection) -> Result<(), String> {
          CREATE INDEX IF NOT EXISTS numbers_key ON numbers(key);
          CREATE INDEX IF NOT EXISTS numbers_pack ON numbers(pack);",
     )
-    .map_err(err)?;
-    let made: String = c.query_row("SELECT v FROM meta WHERE k = 'names'", [], |r| r.get(0)).unwrap_or_default();
-    if made == MADE_BY {
-        return Ok(());
-    }
+    .map_err(|e| e.to_string())
+}
+
+/// Whether every pack's names were made, by these rules. A database from before them has none until `fill`.
+pub(crate) fn made(c: &Connection) -> bool {
+    c.query_row("SELECT v FROM meta WHERE k = 'names'", [], |r| r.get::<_, String>(0)).is_ok_and(|v| v == MADE_BY)
+}
+
+/// Makes every pack's again. It takes seconds with a million facts, so not while a lookup waits.
+pub(crate) fn fill(c: &mut Connection) -> Result<(), String> {
+    let err = |e: rusqlite::Error| e.to_string();
     let packs: Vec<String> = c.prepare("SELECT id FROM packs").and_then(|mut q| q.query_map([], |r| r.get(0)).map(|r| r.flatten().collect())).map_err(err)?;
     let tx = c.transaction().map_err(err)?;
     for p in &packs {
         put(&tx, p)?;
     }
-    tx.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('names', ?1)", params![MADE_BY]).map_err(err)?;
+    mark(&tx)?;
     tx.commit().map_err(err)
+}
+
+/// Notes that every pack's are made.
+pub(crate) fn mark(c: &Connection) -> Result<(), String> {
+    c.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('names', ?1)", params![MADE_BY]).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Forgets one pack's.
