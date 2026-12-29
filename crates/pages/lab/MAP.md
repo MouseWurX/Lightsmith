@@ -101,7 +101,7 @@ Tests: tests/filter.rs. Brain side: crates/brain/src/lab_filter.rs (see crates/b
 
 | What | Where | Brain routes |
 |---|---|---|
-| Findings waiting for a yes, scheduling and cancelling a run, the stack (leave out, take back in), the lessons it made (remove), the saved versions of each changed skill (use, undo one edit) | src/tools/improve.rs `Improve` | GET /api/improve, POST /api/improve/{schedule, decide, skill} (crates/brain/src/improve.rs) |
+| The model's history (what went live or was taken back, undo), what was tried with its tier and numbers, scheduling and cancelling a run, the stack (leave out, take back in), the lessons it made (remove), the trained add-on in use (one step back), the saved versions of each changed skill (use, undo one edit) | src/tools/improve.rs `Improve` | GET /api/improve, POST /api/improve/{schedule, skill} (crates/brain/src/improve.rs), lora (improve_lora.rs) |
 
 Tests: tests/improve.rs, pictures: tests/shots.rs `self_improvement`. Handoff: docs/handoffs/self-improvement.md.
 

@@ -31,7 +31,10 @@ const MAX_FILES: usize = 50;
 pub const OFFICE_MISSING: &str = "There's no LibreOffice (or OpenOffice) on this PC that I can use. The user can install LibreOffice from libreoffice.org, or get it in Settings, Engines, Engine downloads, \"LibreOffice\" (about 350 MB, opt-in). I find either by myself.";
 pub const FFMPEG_MISSING: &str = "Audio, video and WebP conversions need FFmpeg, which isn't set up. The user can get it in Settings, Engines, Engine downloads, \"FFmpeg\" (about 100 MB, opt-in).";
 
-/// office-uno.py, Bob's LibreOffice helper (the same file), written beside the office profile when a job runs.
+/// office-uno.py, Bob's LibreOffice helper, written beside the office profile when a job runs. Changed from Bob's:
+/// Excel-style formulas go through LibreOffice's formula parser, every sheet is made before any is filled, and
+/// office_read shows formulas Excel-style and dates as 2026-04-25, and a date typed as 2026-12-28 goes in as a real
+/// date (Models issue 188; typed dates after Bob PR 552).
 const UNO_SCRIPT: &str = include_str!("../../data/office-uno.py");
 
 // ---------------------------------------------------------------- kinds of file (office.js)

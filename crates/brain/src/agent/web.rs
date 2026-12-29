@@ -1021,9 +1021,15 @@ pub struct State {
     running: u32,
     /// web-search.js busy: the services answering a search right now (searches side by side each take another one).
     busy: Vec<&'static str>,
+    /// Searches follow each other without the gap (`no_gap`).
+    no_gap: bool,
 }
 
 impl State {
+    /// For a trial, whose web is a file or a program on this computer: there is no real site to be polite to.
+    pub fn no_gap() -> State {
+        State { no_gap: true, ..State::default() }
+    }
     fn note_blocked(&mut self, job: &str, url: &str, why: &str) {
         let k = if job.is_empty() { "no-job" } else { job };
         if !self.blocked.iter().any(|(j, _)| j == k) {
@@ -1368,7 +1374,9 @@ impl Search<'_> {
         let slot = {
             let mut s = self.w.state.lock().unwrap();
             let slot = t.max(s.next.get(&host).copied().unwrap_or(0.0));
-            s.next.insert(host.clone(), slot + GAP_MS[0] + js::round((self.w.rand)() * (GAP_MS[1] - GAP_MS[0])));
+            if !s.no_gap {
+                s.next.insert(host.clone(), slot + GAP_MS[0] + js::round((self.w.rand)() * (GAP_MS[1] - GAP_MS[0])));
+            }
             slot
         };
         if slot > t {
@@ -1915,6 +1923,9 @@ struct Page<'a> {
     find: Option<&'a Value>,
 }
 
+/// fetch_page's home-network refusal while the Browser Hand is on.
+pub const HOME_BROWSER: &str = "I don't open addresses on the home network. The Browser Hand is on: browser_open can open this address.";
+
 impl Page<'_> {
     fn piece(&self, text: &str) -> String {
         piece_of(text, self.part, self.find, MAX_PAGE, AGAIN)
@@ -1929,6 +1940,11 @@ impl Page<'_> {
                 return thrown("Only http and https links.");
             }
             if is_private_host(u.hostname()) {
+                // Lightsmith (Models issue 190): with the Browser Hand on, say which tool can open it. The refusal stays.
+                let h = crate::hands::settings(self.cfg);
+                if h["enabled"] == true && h["held"] != true && h["browser"]["on"] == true {
+                    return thrown(HOME_BROWSER);
+                }
                 return thrown("I don't open addresses on the home network.");
             }
             let res = self.w.get(self.pw, &u, &[("user-agent", UA)], true)?;
@@ -2242,6 +2258,23 @@ mod tests {
         Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())), key: no_keys(), seen: None }
     }
 
+    #[test]
+    fn only_a_trial_searches_without_the_gap() {
+        let page = json!({ "status": 200, "headers": { "content-type": "text/html" }, "body": "<a class=\"result__a\" href=\"https://lamps.example/\">Lamps</a><a class=\"result__snippet\" href=\"#\">Lamps.</a>" });
+        for (state, gaps) in [(State::default(), 1), (State::no_gap(), 0)] {
+            let mut w = quiet_web(json!({ "https://html.duckduckgo.com/html/?q=lamps": page, "https://html.duckduckgo.com/html/?q=oil": page }));
+            let waits = Arc::new(Mutex::new(Vec::new()));
+            let seen = waits.clone();
+            w.state = Arc::new(Mutex::new(state));
+            w.wait = Arc::new(move |ms, _| Ok(seen.lock().unwrap().push(ms)));
+            for q in ["lamps", "oil"] {
+                let said = run(&w, &json!({ "webSearch": true }), "web_search", &json!({ "query": q })).unwrap().unwrap();
+                assert!(said.contains("lamps.example"), "{said}");
+            }
+            assert_eq!(waits.lock().unwrap().len(), gaps);
+        }
+    }
+
     /// private-web.js webGet without the desktop app: a route set means every request stops (fails closed), with the
     /// route's kind named, and nothing goes direct; the error is never caught along the way (e.route).
     #[test]
@@ -2294,6 +2327,16 @@ mod tests {
             assert!(!is_private_host(public), "{public}");
         }
         assert!(is_private_host("[::]") && is_private_host("[::1]"));
+    }
+
+    /// Models issue 190: with the Browser Hand on, the refusal says browser_open can open the address; it still refuses.
+    #[test]
+    fn a_home_address_points_to_the_browser_when_it_is_on() {
+        let w = quiet_web(json!({}));
+        let on = json!({ "webSearch": true, "hands": { "enabled": true, "browser": { "on": true } } });
+        assert_eq!(run(&w, &on, "fetch_page", &json!({ "url": "http://stock.lan/" })).unwrap(), Err(HOME_BROWSER.to_string()));
+        let held = json!({ "webSearch": true, "hands": { "enabled": true, "held": true, "browser": { "on": true } } });
+        assert_eq!(run(&w, &held, "fetch_page", &json!({ "url": "http://192.168.1.20/" })).unwrap(), Err("I don't open addresses on the home network.".to_string()));
     }
 
     /// The check runs on the first address and on every redirect hop, whatever the IPv6 spelling.

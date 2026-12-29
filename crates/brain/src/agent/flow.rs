@@ -692,6 +692,9 @@ struct Ctx {
     /// callsSeen: each call's key, how often it came and its result.
     calls_seen: HashMap<String, (usize, String)>,
     repeat_skips: usize,
+    /// Rounds in a row whose browser steps ran but found nothing new, still counted as progress (a form filled in again
+    /// after the site failed). At most BROWSER_AGAIN, so a model clicking in circles is still stopped by "nothing new".
+    browser_again: usize,
     repeat_stop: bool,
     progress: guards::Progress,
     last_doing: Option<(String, String)>,
@@ -763,6 +766,7 @@ impl Ctx {
             cant_at: None,
             calls_seen: HashMap::new(),
             repeat_skips: 0,
+            browser_again: 0,
             repeat_stop: false,
             progress: guards::Progress::default(),
             last_doing: None,
@@ -798,6 +802,13 @@ impl Ctx {
 
 /// tool-kinds.js volatile looks: their answer changes between calls, so they are never repeats (brain-words.js isLook).
 const VOLATILE: &[&str] = &["app_look", "list_schedules", "make_password", "read_email", "tool_record", "read_calendar"];
+/// Looks that always run again (a page still loading reads differently a moment later), yet still count as a Hand's
+/// step, so a failed one asks for another way as Bob's does (Models issue 186; Bob keeps browser_read out of the
+/// volatile looks, so two reads in a row were refused).
+const LOOK_AGAIN: &[&str] = &["browser_read"];
+/// Rounds whose browser steps ran but found nothing new, counted as progress at most this many times in a row (see
+/// Ctx::browser_again; Models issue 186).
+const BROWSER_AGAIN: usize = 5;
 /// brain-words.js DOING_TOOLS. A Hand's tools count as doing too (brain-run-on.js: HAND_TOOLS or DOING_TOOLS).
 const DOING_TOOLS: &[&str] = &["write_file", "edit_file", "save_spreadsheet"];
 /// loop-help.js LOOK_TOGETHER: read-only looks that don't wait on anyone and aren't volatile.
@@ -2155,6 +2166,7 @@ impl Turn<'_> {
             }
         }
         let (mut ran, mut fresh, mut failed) = (0, 0, 0);
+        let mut browser_ran = false;
         let mut ended = false;
         let mut switching: Option<(String, String)> = None;
         for (i, call) in calls.iter().enumerate() {
@@ -2185,7 +2197,8 @@ impl Turn<'_> {
             let key = if loop_help::off(&self.env.cfg, "near") { guards::call_key(&name, &args) } else { key_of(call) };
             let volatile = VOLATILE.contains(&name.as_str());
             let doing = (DOING_TOOLS.contains(&name.as_str()) || super::tools::hand_tool(&name)) && !volatile;
-            let again = if volatile { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
+            let look_again = LOOK_AGAIN.contains(&name.as_str());
+            let again = if volatile || look_again { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
             let mut ran_it = false;
             let mut ok: Option<bool> = None;
             let text: String;
@@ -2200,7 +2213,7 @@ impl Turn<'_> {
             } else if again == "stop" {
                 ctx.repeat_stop = true;
                 text = "(Not run: this exact call came three times this turn, so the turn has stopped.)".into();
-            } else if doing && ctx.last_doing.as_ref().is_some_and(|d| d.0 == key) {
+            } else if doing && !look_again && ctx.last_doing.as_ref().is_some_and(|d| d.0 == key) {
                 text = format!("(Not done again: that exact call just ran. Its result: {}) Report that result; don't repeat the call.", js::slice(&ctx.last_doing.as_ref().unwrap().1, 300));
                 ctx.repeat_skips += 1;
             } else if name == "fetch_page" && ctx.pages_read.contains(&key) {
@@ -2252,10 +2265,15 @@ impl Turn<'_> {
                 if was == "new" {
                     fresh += 1;
                 }
+                if name == "browser_act" && run_tools::unmark(&t).starts_with("Done:") {
+                    browser_ran = true;
+                }
                 if t.starts_with("Error:") {
                     failed += 1;
                 }
-                if was == "same" && !volatile {
+                // Going back to the same page (the same list for each ticket) isn't a loop; the cycle and "nothing new"
+                // guards still catch a real one.
+                if was == "same" && !volatile && !name.starts_with("browser_") {
                     ctx.repeat_skips += 1;
                 }
                 // trailOf: a short record of the turn's calls for an ending.
@@ -2276,10 +2294,15 @@ impl Turn<'_> {
                 if name == "fetch_page" && !ctx.pages_read.contains(&key) {
                     ctx.pages_read.push(key.clone());
                 }
+                // The window or page was looked at again: the same step may be right a second time (Next page, read,
+                // Next page), so the last step's "just ran" note no longer applies (Models issue 186).
+                if name == "browser_read" || name == "app_look" {
+                    ctx.last_doing = None;
+                }
                 if doing || super::tools::hand_tool(&name) {
                     ctx.calls_seen.clear();
                 }
-                if !volatile {
+                if !volatile && !look_again {
                     ctx.calls_seen.insert(key.clone(), (1, t.clone()));
                 }
                 if doing {
@@ -2361,6 +2384,15 @@ impl Turn<'_> {
             ctx.no_tools = true;
             self.msgs.push(hidden(guards::ANSWER_NOW_NUDGE));
             self.driver.event(json!({ "type": "announce", "text": "(I stopped using tools: I kept asking for things I already had. Here's what I have.)" }));
+        }
+        // Lightsmith (Models issue 186): a round in which a browser step really ran is progress even when every result
+        // was seen before, as when a form is filled in again after the site said "try again"; a few rounds in a row
+        // at most, so clicking in circles still ends.
+        if fresh > 0 {
+            ctx.browser_again = 0;
+        } else if browser_ran && ctx.browser_again < BROWSER_AGAIN {
+            fresh = 1;
+            ctx.browser_again += 1;
         }
         if !ctx.no_tools {
             let why = ctx.progress.round(ran, fresh, failed);

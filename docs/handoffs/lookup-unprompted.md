@@ -68,8 +68,18 @@ When an answer names things from nowhere (new on 28 Dec 2026):
 ## Measured
 
 **The check for made-up names, on saved answers** (no model run): of Qwen 4's answers on npc that had a note and no tool
-call, it flags 12 of 13 wrong ones, and none of 24 right ones or 23 unmarked ones. The names were tuned on these same answers. Whether
-the answer sent back comes out right is not measured yet.
+call, it flags 12 of 13 wrong ones, and none of 24 right ones or 23 unmarked ones. The names were tuned on these same answers.
+
+**The same check with Qwen 4 35B on npc** (28 Dec 2026, three rounds a side, new questions of kind gen; old is 95851364, new 84163e7a):
+
+| Questions with a library note | Before | After | Sent back | Seconds each, before and after |
+|---|---|---|---|---|
+| The note is only the first step | 21 of 30 | 27 of 30 | 9 | 4.8, 7.0 |
+| The note is enough | 45 of 45 | 45 of 45 | 6 | 3.6, 3.3 |
+
+Of the 9, 7 turned from wrong to right and none from right to wrong. The 6 were sent back for nothing (a true name from
+general knowledge, mostly the Moon and the Earth for "tidal lock"), at 1 to 3 s each. In one of the 2 that stayed wrong the model said it had looked the answer
+up and had not; an answer goes back only once, so that stood.
 
 **With Qwen 4 35B** (IQ3_XXS, Lamplight 58) on the owner's computer, 32 made-up questions, two passes of each side, old and new
 alternating, on commit 24078381. A third pass didn't run: free memory ran low and the guard stopped the job.

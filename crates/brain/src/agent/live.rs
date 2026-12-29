@@ -2611,6 +2611,11 @@ impl Desk {
             } else if guest {
                 crate::mesh_jobs::hush(&mut env.cfg);
             }
+            // Only here does what self-improvement found go into use, never in the middle of a chat.
+            if base == 0 && !guest {
+                crate::improve::go_live(&env.home);
+                crate::improve_lora::renew(&env.home, &env.cfg);
+            }
             live.env = Some(env.clone());
             // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
             if env.machine.is_some() {

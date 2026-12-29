@@ -187,6 +187,14 @@ fn big_enough(p: &Path) -> bool {
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && (m.len() >= MIN_BYTES || parts::large(p, MIN_BYTES)))
 }
 
+/// Whether a link's name is free. A link whose file was deleted would hold its name for good, so it is taken away: only
+/// the link, and only when its file is certainly not there.
+fn name_free(link: &Path) -> bool {
+    let Ok(l) = link.symlink_metadata() else { return true };
+    let gone = l.is_symlink() && std::fs::metadata(link).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    gone && std::fs::remove_file(link).is_ok()
+}
+
 /// Links the files into `into`, one line each: { from, link, how } with how "hard", "symlink", "already", "place" (read
 /// where it is) or "name-taken" (another file has that name; it is left alone).
 pub fn link_files(files: &[PathBuf], into: &Path, mine: &Path, with: &Links) -> Vec<Value> {
@@ -210,8 +218,7 @@ pub fn link_files(files: &[PathBuf], into: &Path, mine: &Path, with: &Links) -> 
         // Hugging Face's cache lists its files as links with a relative target: the file itself is linked, or the new
         // link would point nowhere.
         let real = if from.is_symlink() { std::fs::canonicalize(&from).unwrap_or_else(|_| from.clone()) } else { from.clone() };
-        // symlink_metadata too: a link whose file is gone still holds the name.
-        let how = if link.symlink_metadata().is_ok() {
+        let how = if !name_free(&link) {
             if file_id(&link) == Some(id) { "already" } else { "name-taken" }
         } else if (with.hard)(&real, &link).is_ok() {
             "hard"
@@ -290,7 +297,7 @@ fn link_missing_parts(cfg: &Value, models: &[Value], stop: &dyn Fn() -> bool) ->
         for f in files.iter().filter(|f| !have.contains_key(text(f, "role"))) {
             let (Some(bytes), sum) = (f["bytes"].as_u64().filter(|b| *b >= MIN_BYTES), text(f, "sha256")) else { continue };
             let link = found_dir(cfg).join(crate::models::save_name_of(f));
-            if sum.is_empty() || link.symlink_metadata().is_ok() {
+            if sum.is_empty() || !name_free(&link) {
                 continue;
             }
             let twin = scan["files"].as_array().into_iter().flatten().map(|x| PathBuf::from(text(x, "path"))).find(|p| {
@@ -527,6 +534,14 @@ mod tests {
             assert_eq!(r[0]["how"], "symlink");
             // The model scan counts a file link like the file.
             assert!(crate::models::scan(&c).iter().any(|f| text(f, "name") == "far.gguf"));
+            // Its file deleted, the dead link gives its name to another file; a link that works keeps it.
+            let other = t.0.join("another").join("far.gguf");
+            big(&other, 22);
+            assert_eq!(link_files(&[other.clone()], &into, &mine, &LINKS)[0]["how"], "name-taken");
+            std::fs::remove_file(&far).unwrap();
+            assert_eq!(link_files(&[other.clone()], &into, &mine, &LINKS)[0]["how"], "hard");
+            assert_eq!(std::fs::metadata(into.join("far.gguf")).unwrap().len(), 22_000_000);
+            big(&far, 21);
             std::fs::remove_file(into.join("far.gguf")).unwrap();
             // A relative link, as Hugging Face's cache keeps them: its file is linked, not the link.
             big(&t.0.join("hub/blobs/abc"), 21);

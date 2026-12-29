@@ -645,7 +645,11 @@ impl Engine {
             // A load that named no size runs at the default on its command line: asking for that size is the same load.
             let size = s.opts.ctx.or_else(|| s.args.iter().position(|a| a == "-c").and_then(|i| s.args.get(i + 1)).and_then(|c| c.parse().ok()));
             let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || size == o.ctx || s.own_ctx.is_some()) && s.opts.cpu == o.cpu && alive;
-            // Answer without refusing was switched since this load: the model loads again.
+            // Another self-improvement checkpoint went into use, or Answer without refusing was switched, since this load:
+            // the model loads again.
+            if same && !self.is_beside() && !crate::improve_lora::load_fits(&s.cfg, model, &s.args) {
+                return false;
+            }
             if !same || (!self.is_beside() && !args::resolve(&s.cfg, model).map_or(true, |f| crate::refusal::load_fits(&s.cfg, model, &f.gguf, &s.args))) {
                 return false;
             }

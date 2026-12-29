@@ -1,17 +1,17 @@
 // Questions run through the app's own chat loop on a real llama-server, with the web, the clock and Lightwell taken from
-// a file, and the answers marked. Nothing reaches the internet: pages come from the file, and only the tools in `TOOLS`
-// run. Used by examples/lookup_trial.rs (docs/lookup-trial.md) and by the self-improvement run (improve_run.rs).
+// a file, and the answers marked. Nothing reaches the internet: pages come from the file, or from a program on this
+// computer (`Saved`), and only the tools in `TOOLS` run. Used by examples/lookup_trial.rs (docs/lookup-trial.md) and by the self-improvement run (improve_run.rs).
 
 use crate::agent::live::{Desk, Link, Setup};
 use crate::agent::stream::{split_url, Wait};
 use crate::agent::{web, Can, Env, Os};
-use crate::outside::{Cut, Fetch, Opened, Outside, WebReply};
+use crate::outside::{read_head, Cut, Fetch, Opened, Outside, WebReply};
 use crate::lightwell_browse::LINKS;
 use crate::{config, knowledge, library, lightwell, lightwell_tree, looked_up, Home, Machine};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::io::{Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::io::{BufReader, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 
 /// The tools that run: they reach the file's web and the case's own profile, no more. Any other is offered as the app offers it, and answers that it isn't available.
 pub const TOOLS: &[&str] = &["lookup", "web_search", "fetch_page", "use_tools", "calculate", "notice_board", "remember", "bob_help", "use_skill"];
+/// The Browser Hand's tools, for lesson runs: they run only when TRIAL_BROWSER names the browser (with TRIAL_BROWSER_ARGS
+/// pointing it at this computer's own pages), so a case never reaches the internet through the computer's own browser.
+pub const BROWSER_TOOLS: &[&str] = &["browser_open", "browser_read", "browser_act"];
 const DAY: i64 = 86_400_000;
 
 type Res<T> = Result<T, String>;
@@ -39,6 +42,8 @@ pub struct Case {
     pub id: String,
     /// The skill it practises ("" when it doesn't say), for the self-improvement sets.
     pub skill: String,
+    /// The story it shares with others ("" when it stands alone): together they are one piece of evidence.
+    pub group: String,
     /// How its answer is marked (`right`), when it says.
     pub check: Option<Value>,
     /// The case as it was written.
@@ -105,11 +110,15 @@ pub fn cases(text: &str, name: &str) -> Res<Vec<Case>> {
 }
 
 impl Case {
+    /// It brings its own web pages.
+    pub fn has_pages(&self) -> bool {
+        !self.pages.is_empty()
+    }
     pub fn question(&self) -> &str {
         &self.turns[0].text
     }
     pub fn from_json(v: &Value) -> Res<Case> {
-        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check"])?;
+        known(v, "a case", &["id", "date", "question", "turns", "same_chat", "offline", "pages", "entries", "facts", "links", "tree", "expect", "note", "beside", "skill", "check", "group"])?;
         let id = need(v, "a case", "id")?.to_string();
         let (date, offline) = (moment(need(v, "a case", "date")?)?, v["offline"] == true);
         let mut turns = Vec::new();
@@ -135,12 +144,12 @@ impl Case {
         }
         for f in &facts {
             if !f["thing"].is_null() {
-                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source"])?;
+                known(f, "a fact row", &["thing", "property", "value", "unit", "scope", "source", "pack", "path"])?;
                 need(f, "a fact row", "property")?;
                 need(f, "a fact row", "value")?;
                 continue;
             }
-            known(f, "a fact", &["id", "title", "text", "source", "date"])?;
+            known(f, "a fact", &["id", "title", "text", "source", "date", "pack", "path"])?;
             need(f, "a fact", "title")?;
             need(f, "a fact", "text")?;
         }
@@ -154,7 +163,7 @@ impl Case {
             b if b == "nothing" => Beside::Nothing,
             b => return Err(format!("\"beside\" is \"no links\" or \"nothing\", not {b}")),
         };
-        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
+        Ok(Case { same_chat: v["same_chat"] == true, beside, links: list(v, "links")?, tree: list(v, "tree")?, id, line: v.to_string(), group: v["group"].as_str().unwrap_or("").to_string(), skill: v["skill"].as_str().unwrap_or("").to_string(), check, turns, pages, entries: record(&entries)?, facts })
     }
 }
 
@@ -199,6 +208,10 @@ fn record(entries: &[Value]) -> Res<Vec<Value>> {
 
 struct CaseWeb {
     pages: Vec<Value>,
+    /// Every request goes here instead of to `pages`.
+    saved: Option<Saved>,
+    /// Why `saved` gave no answer, once it hasn't: to the app that looks like a site that is down, so the run must stop.
+    broken: Mutex<Option<String>>,
     offline: AtomicBool,
     asked: Mutex<Vec<String>>,
 }
@@ -219,11 +232,88 @@ impl CaseWeb {
     }
 }
 
+/// A program on this computer that answers for every site, from pages it saved (docs/lookup-trial.md, "Saved pages").
+#[derive(Clone, Debug)]
+pub struct Saved {
+    at: Vec<SocketAddr>,
+    host: String,
+    path: String,
+}
+
+impl Saved {
+    /// `http://127.0.0.1:PORT` or `http://localhost:PORT`, with a path if it has one. Nothing is looked up by name, so no
+    /// other computer hears of it.
+    pub fn at(address: &str) -> Res<Saved> {
+        let bad = || format!("the saved pages come from an address on this computer, such as http://127.0.0.1:8090, not {address}");
+        let (name, port, path) = split_url(address).filter(|_| !address.contains(['?', '#', '\r', '\n', ' '])).ok_or_else(bad)?;
+        let ips = match name.as_str() {
+            "localhost" => vec![IpAddr::from(Ipv4Addr::LOCALHOST), IpAddr::from(Ipv6Addr::LOCALHOST)],
+            n => vec![n.parse::<IpAddr>().ok().filter(IpAddr::is_loopback).ok_or_else(bad)?],
+        };
+        Ok(Saved { at: ips.into_iter().map(|ip| SocketAddr::new(ip, port)).collect(), host: format!("{name}:{port}"), path })
+    }
+    fn connect(&self) -> Res<TcpStream> {
+        self.at.iter().find_map(|a| TcpStream::connect_timeout(a, Duration::from_secs(5)).ok()).ok_or(format!("nothing answers at {}", self.host))
+    }
+    /// Whether something listens there.
+    pub fn there(&self) -> Res<()> {
+        self.connect().map(|_| ())
+    }
+    fn ask(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Res<Opened> {
+        let s = self.connect()?;
+        let stop = s.try_clone().map_err(|e| e.to_string())?;
+        cut.on_cut(move || {
+            let _ = stop.shutdown(Shutdown::Both);
+        });
+        let wanted: String = url.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+        let kind: String = headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("content-type")).map(|(k, v)| format!("{k}: {v}\r\n")).collect();
+        // HTTP/1.0: the answer comes in one piece and the connection ends with it.
+        let head = format!("{method} {}/?url={wanted} HTTP/1.0\r\nHost: {}\r\nConnection: close\r\n{kind}Content-Length: {}\r\n\r\n", self.path, self.host, body.len());
+        (&s).write_all(&[head.as_bytes(), body].concat()).map_err(|e| e.to_string())?;
+        let mut r = BufReader::new(s);
+        let (status, mut headers) = read_head(&mut r).map_err(|_| format!("{} gave no answer for {url}", self.host))?;
+        let header = |k: &str| headers.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+        if header("transfer-encoding").is_some_and(|v| !v.eq_ignore_ascii_case("identity")) {
+            return Err(format!("{} sent its answer in pieces (Transfer-Encoding) to an HTTP/1.0 request", self.host));
+        }
+        let mut body = Vec::new();
+        // Neither a HEAD nor these have a body, whatever length they name.
+        if method != "HEAD" && status != 204 && status != 304 {
+            match header("content-length").and_then(|n| n.parse::<u64>().ok()) {
+                Some(n) => {
+                    r.take(n).read_to_end(&mut body).map_err(|e| e.to_string())?;
+                    if (body.len() as u64) < n {
+                        return Err(format!("{} sent {} of {n} bytes for {url}", self.host, body.len()));
+                    }
+                }
+                None => drop(r.read_to_end(&mut body).map_err(|e| e.to_string())?),
+            }
+        }
+        headers.retain(|(k, _)| !["content-length", "connection", "transfer-encoding"].contains(&k.as_str()));
+        if !headers.iter().any(|(k, _)| k == "content-type") {
+            headers.push(("content-type".into(), "text/html; charset=utf-8".into()));
+        }
+        Ok(Opened { status, headers, body: Box::new(std::io::Cursor::new(body)) })
+    }
+}
+
 impl Fetch for CaseWeb {
-    fn open(&self, _method: &str, url: &str, _headers: &[(String, String)], _cut: &Arc<Cut>) -> Res<Opened> {
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Res<Opened> {
+        self.send_web(method, url, headers, &[], cut)
+    }
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Res<Opened> {
         self.asked.lock().unwrap().push(url.to_string());
         if self.offline.load(Ordering::SeqCst) {
             return Err("fetch failed".into());
+        }
+        if let Some(s) = &self.saved {
+            return s.ask(method, url, headers, body, cut).map_err(|why| {
+                // The app gave up waiting: that is as it would be with the site itself.
+                if !cut.is_cut() {
+                    self.broken.lock().unwrap().get_or_insert(why);
+                }
+                "fetch failed".into()
+            });
         }
         let same = |a: &str| a.trim_end_matches('/') == url.trim_end_matches('/');
         let (status, body) = match self.pages.iter().find(|p| p["url"].as_str().is_some_and(same)) {
@@ -236,9 +326,6 @@ impl Fetch for CaseWeb {
             None => (404, "No such page.".into()),
         };
         Ok(Opened { status, headers: vec![("content-type".into(), "text/html; charset=utf-8".into())], body: Box::new(std::io::Cursor::new(body.into_bytes())) })
-    }
-    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], _body: &[u8], cut: &Arc<Cut>) -> Res<Opened> {
-        self.open(method, url, headers, cut)
     }
 }
 
@@ -266,6 +353,8 @@ pub struct Door {
     sent: Arc<Mutex<Vec<Value>>>,
     /// The tokens the server wrote, as its replies count them.
     wrote: Arc<AtomicU64>,
+    /// The replies as they came.
+    replies: Arc<Mutex<Vec<u8>>>,
     /// The sampling seed for what goes through, plus one; 0: as the app sends it.
     seed: Arc<AtomicU64>,
     beside: Arc<Mutex<Beside>>,
@@ -278,12 +367,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), seed: Arc::default(), beside: Arc::default() };
-        let (host, base, sent, wrote, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.seed.clone(), door.beside.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), replies: Arc::default(), seed: Arc::default(), beside: Arc::default() };
+        let (host, base, sent, wrote, replies, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.replies.clone(), door.seed.clone(), door.beside.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent, wrote, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
-                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote));
+                let (host, base, sent, wrote, replies, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), replies.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
+                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote, &replies));
             }
         });
         Ok(door)
@@ -307,7 +396,7 @@ impl Door {
 }
 
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64) -> Option<()> {
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64, replies: &Mutex<Vec<u8>>) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
     let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
@@ -349,12 +438,15 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (
         while near.read(&mut b).is_ok_and(|n| n > 0) {}
         let _ = far2.shutdown(Shutdown::Both);
     });
-    let mut tail: Vec<u8> = Vec::new();
+    let (mut tail, chat): (Vec<u8>, _) = (Vec::new(), path.starts_with("/v1/chat/completions"));
     while let Some(n) = far.read(&mut buf).ok().filter(|n| *n > 0) {
         // The end of the reply says how many tokens it took.
         tail.extend_from_slice(&buf[..n]);
         let cut = tail.len().saturating_sub(8192);
         tail.drain(..cut);
+        if chat {
+            replies.lock().unwrap().extend_from_slice(&buf[..n]);
+        }
         if from.write_all(&buf[..n]).is_err() {
             break;
         }
@@ -435,13 +527,15 @@ pub struct How {
     pub seed: Option<u64>,
     /// Also gives each turn's `messages`, as the model saw and wrote them, and the tools' `schemas`.
     pub whole: bool,
+    /// Where every web request goes instead of to the cases' own pages.
+    pub web: Option<Saved>,
 }
 
 /// One case, from a fresh profile: what was asked, called and answered, `right` when the case says how to check, and
 /// `tokens`, what the model wrote.
 pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     static COUNT: AtomicU64 = AtomicU64::new(0);
-    let How { settings, model, effort, ctx, most, skills, seed, whole } = how;
+    let How { settings, model, effort, ctx, most, skills, seed, whole, web: saved } = how;
     let (ctx, most) = (*ctx, *most);
     door.wrote.store(0, Ordering::SeqCst);
     door.seed.store(seed.map_or(0, |s| s + 1), Ordering::SeqCst);
@@ -467,7 +561,13 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     let config_file = root.0.join("config.json");
     std::fs::write(&config_file, cfg.to_string()).map_err(err)?;
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
-    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let mut machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    // A lesson run's browser (browser_hand.rs Real): the only keys taken from this program's own surroundings.
+    for k in ["TRIAL_BROWSER", "TRIAL_BROWSER_ARGS"] {
+        if let Ok(v) = std::env::var(k) {
+            machine.env.insert(k.into(), v);
+        }
+    }
 
     let lib = library::dir(&home);
     std::fs::create_dir_all(&lib).map_err(err)?;
@@ -492,16 +592,48 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         }
         f
     };
-    if !passages.is_empty() {
-        pack("case-reference", "Reference facts", passages.into_iter().cloned().enumerate().map(numbered).collect())?;
+    // Each pack the facts name, or the one for those that name none.
+    fn by_pack<'a>(of: Vec<&'a Value>, or: &str) -> Vec<(String, Vec<&'a Value>)> {
+        let mut packs: Vec<(String, Vec<&Value>)> = Vec::new();
+        for f in of {
+            let name = f["pack"].as_str().unwrap_or(or);
+            match packs.iter_mut().find(|p| p.0 == name) {
+                Some(p) => p.1.push(f),
+                None => packs.push((name.to_string(), vec![f])),
+            }
+        }
+        packs
     }
-    if !rows.is_empty() {
-        let entries: Vec<_> = rows.iter().filter_map(|r| lightwell::entry_of(r)).collect();
-        pack("case-facts", "Case facts", entries.iter().map(|e| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
-        std::fs::write(lib.join("case-facts/facts.jsonl"), lines(&mut entries.iter().map(|e| e.to_json()))).map_err(err)?;
+    let mut dirs: Vec<String> = Vec::new();
+    for (name, passages) in by_pack(passages, "Reference facts") {
+        // Not the id of a pack of fact rows with the same name.
+        let id = if name == "Reference facts" { "case-reference".to_string() } else { format!("text-{}", lightwell::key_of(&name).replace(' ', "-")) };
+        let filed = |f: &Value| {
+            let mut f = f.clone();
+            if let Some(path) = f.as_object_mut().and_then(|o| o.remove("path")) {
+                f["topic"] = path;
+            }
+            f
+        };
+        pack(&id, &name, passages.into_iter().map(filed).enumerate().map(numbered).collect())?;
+        dirs.push(id);
     }
-    // The case's tree and links go beside both packs: each takes the lines about what it has.
-    for dir in ["case-reference", "case-facts"].map(|p| lib.join(p)).iter().filter(|d| d.is_dir()) {
+    for (name, rows) in &by_pack(rows, "Case facts") {
+        let id = lightwell::key_of(name).replace(' ', "-");
+        let entries: Vec<_> = rows.iter().filter_map(|r| Some((lightwell::entry_of(r)?, &r["path"]))).collect();
+        pack(&id, name, entries.iter().map(|(e, _)| json!({ "title": e.thing, "text": e.line(), "source": e.source })).enumerate().map(numbered).collect())?;
+        let line = |(e, path): &(crate::library_facts::Entry, &Value)| {
+            let mut v = e.to_json();
+            if path.is_string() {
+                v["path"] = (*path).clone();
+            }
+            v
+        };
+        std::fs::write(lib.join(&id).join("facts.jsonl"), lines(&mut entries.iter().map(line))).map_err(err)?;
+        dirs.push(id);
+    }
+    // The case's tree and links go beside every pack: each takes the lines about what it has.
+    for dir in dirs.iter().map(|p| lib.join(p)).collect::<Vec<_>>() {
         for (file, of) in [(lightwell::LINKS_FILE, &case.links), (lightwell_tree::TREE_FILE, &case.tree)] {
             if !of.is_empty() {
                 std::fs::write(dir.join(file), lines(&mut of.iter().cloned())).map_err(err)?;
@@ -511,7 +643,7 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
     // Read before the first message, as it is in an app that has been open a while.
     lightwell_tree::ready(&lib, Duration::from_secs(60));
 
-    let web_ = Arc::new(CaseWeb { pages: case.pages.clone(), offline: AtomicBool::new(false), asked: Mutex::default() });
+    let web_ = Arc::new(CaseWeb { pages: case.pages.clone(), saved: saved.clone(), broken: Mutex::default(), offline: AtomicBool::new(false), asked: Mutex::default() });
     // The case's clock runs on from its moment as the real one does.
     let (from, base) = (Instant::now(), Arc::new(AtomicI64::new(0)));
     let (h, m, dir, clock) = (home.clone(), machine.clone(), home_dir.display().to_string(), base.clone());
@@ -522,17 +654,23 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         zone: "UTC".into(),
         sessions: home.data_dir.join("sessions"),
     });
-    desk.set_web(web_.clone(), Arc::new(Mutex::new(web::State::default())));
+    desk.set_web(web_.clone(), Arc::new(Mutex::new(web::State::no_gap())));
     desk.set_outside(Arc::new(Nothing));
-    desk.set_only_tools(TOOLS);
+    let browser = machine.env.get("TRIAL_BROWSER").is_some_and(|b| !b.is_empty());
+    let only: Vec<&str> = TOOLS.iter().chain(if browser { BROWSER_TOOLS } else { &[] }).copied().collect();
+    desk.set_only_tools(&only);
     let events = desk.subscribe();
 
+    // The skill files that came into play.
+    let own: Vec<crate::skills::Skill> = skills.iter().flatten().filter_map(|t| crate::skills::parse(t)).collect();
+    let mut loaded = std::collections::BTreeSet::new();
     let mut turns = Vec::new();
     for (i, t) in case.turns.iter().enumerate() {
         base.store(t.at - from.elapsed().as_millis() as i64, Ordering::SeqCst);
         web_.offline.store(t.offline, Ordering::SeqCst);
         web_.asked.lock().unwrap().clear();
         door.sent.lock().unwrap().clear();
+        door.replies.lock().unwrap().clear();
         *door.beside.lock().unwrap() = case.beside;
         let began = Instant::now();
         // Each in a chat of its own, so nothing is remembered but what Lightwell holds, unless the case says otherwise.
@@ -561,10 +699,18 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         }
         desk.wait_for_turns(Duration::from_secs(60));
         looked_up::settle();
+        if let Some(why) = web_.broken.lock().unwrap().take() {
+            return Err(format!("{}: the saved pages: {why}", case.id));
+        }
         let sent = std::mem::take(&mut *door.sent.lock().unwrap());
+        let (thought, cut) = thoughts(&String::from_utf8_lossy(&std::mem::take(&mut *door.replies.lock().unwrap())));
+        let tools = calls(&sent);
+        let names = |r: &Value| r["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
+        let marks = signs(case.check.as_ref().unwrap_or(&Value::Null), &answer, &thought, &tools.iter().filter_map(|t| t["name"].as_str()).collect::<Vec<_>>(), &sent.iter().flat_map(names).collect::<Vec<_>>(), cut || stopped);
+        loaded.extend(own.iter().filter(|s| sent.iter().flat_map(|r| r["messages"].as_array().into_iter().flatten()).any(|m| m["content"].as_str().is_some_and(|c| c.contains(&s.body)))).map(|s| s.name.clone()));
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": calls(&sent), "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": tools, "signs": marks, "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
         if let (Some(at), Some(t)) = (back_at, turns.last_mut()) {
             let first = first_answer(&sent);
             t["sentBack"] = json!({ "first": first, "right": case.check.as_ref().map(|c| right(c, &first, &[])), "seconds": ((began.elapsed() - at).as_secs_f64() * 10.0).round() / 10.0 });
@@ -581,7 +727,9 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
         let called: Vec<&str> = t["tools"].as_array().into_iter().flatten().filter_map(|x| x["name"].as_str()).collect();
         t["error"].is_null() && right(c, t["answer"].as_str().unwrap_or(""), &called)
     });
-    Ok(json!({ "id": case.id, "saving": saving, "right": right, "tokens": door.wrote.load(Ordering::SeqCst), "turns": turns, "lightwell": kept }))
+    // The case's browser goes with the case (browser_hand.rs keeps one open between calls).
+    crate::agent::browser_hand::close_browser();
+    Ok(json!({ "id": case.id, "saving": saving, "right": right, "tokens": door.wrote.load(Ordering::SeqCst), "turns": turns, "skills": loaded, "lightwell": kept }))
 }
 
 /// What the app looked up itself and put beside the message before the model answered, or "".
@@ -640,6 +788,55 @@ fn an_answer_that_was_sent_back_is_found_in_the_next_request() {
     assert_eq!(first_answer(&[json!({ "messages": asked }), json!({ "messages": back })]), "I don't know.");
 }
 
+/// What the model thought in its replies (server-sent events), and whether one was cut off at the token limit.
+fn thoughts(replies: &str) -> (String, bool) {
+    let mut out = (String::new(), false);
+    for v in replies.lines().filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data: ")?).ok()) {
+        let c = &v["choices"][0];
+        out.0 += c["delta"]["reasoning_content"].as_str().unwrap_or("");
+        out.1 |= c["finish_reason"] == "length";
+    }
+    out
+}
+
+/// The signs on a wrong reply that say what kind of trouble it is in, by their names in the Models project's fixes.json.
+fn signs(check: &Value, answer: &str, thought: &str, called: &[&str], offered: &[String], cut: bool) -> Vec<&'static str> {
+    if right(check, answer, called) {
+        return vec![];
+    }
+    let mut out = Vec::new();
+    let plain: String = answer.chars().filter(|c| !matches!(c, '*' | '`' | '$')).collect();
+    let words = |k: &str| check[k].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+    // The right answer stands in `t`, by a lenient reading.
+    let there = |t: &str| match check["kind"].as_str() {
+        Some("number") => {
+            let want = check["answer"].as_f64().unwrap_or(f64::NAN);
+            t.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',' | '-')).filter_map(|w| w.trim_matches(['.', ',']).replace(',', "").parse::<f64>().ok()).any(|n| (n - want).abs() <= check["tolerance"].as_f64().unwrap_or(0.0) + want.abs() * 1e-9)
+        }
+        Some("text") => words("accept").iter().any(|w| whole(&one_line(t), &one_line(w))) && !words("reject").iter().any(|w| whole(&one_line(t), &one_line(w))),
+        _ => false,
+    };
+    // A letter or a small number stands in most thoughts by chance.
+    let telling = check["kind"] == "text" || check["answer"].as_f64().is_some_and(|n| n.abs() >= 20.0 || n.fract() != 0.0);
+    let last = plain.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("");
+    if there(last) || check["kind"] == "choice" && letter(&plain, false).is_some_and(|l| check["answer"] == json!(l)) {
+        out.push("broken form");
+    } else if telling && there(thought) {
+        out.push("found then lost");
+    }
+    if called.iter().any(|t| !offered.iter().any(|o| o == t)) || words("never").iter().any(|t| called.contains(t)) {
+        out.push("wrong tool use");
+    }
+    if answer.trim().is_empty() && !cut || crate::lab_fit::looping(answer) || crate::lab_fit::looping(thought) {
+        out.push("stuck");
+    } else if cut {
+        out.push("out of room");
+    } else if out.is_empty() {
+        out.push("clean but wrong");
+    }
+    out
+}
+
 /// The whole exchange: the last request's messages, each tool result as it first came, and the answer.
 fn talk(sent: &[Value], answer: &str) -> Vec<Value> {
     let list = |r: &Value| r["messages"].as_array().cloned().unwrap_or_default();
@@ -692,7 +889,7 @@ fn check_ok(c: &Value) -> Res<()> {
     let words = |k: &str| list(c, k).and_then(|l| if l.iter().all(|x| x.as_str().is_some_and(|s| !s.trim().is_empty())) { Ok(l.len()) } else { Err(format!("{k:?} must be a list of words")) });
     let (accept, _, must, never) = (words("accept")?, words("reject")?, words("must")?, words("never")?);
     for k in ["must", "never"] {
-        if let Some(t) = list(c, k)?.iter().filter_map(Value::as_str).find(|t| !TOOLS.contains(t)) {
+        if let Some(t) = list(c, k)?.iter().filter_map(Value::as_str).find(|t| !TOOLS.contains(t) && !BROWSER_TOOLS.contains(t)) {
             return Err(format!("{k:?} names {t}, a tool that doesn't run here"));
         }
     }
@@ -790,6 +987,22 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_reply_shows_what_is_wrong_with_it() {
+        let n = json!({ "kind": "number", "answer": 42 });
+        let tools = vec!["calculate".to_string()];
+        let is = |c: &Value, a: &str, t: &str, called: &[&str], cut: bool| signs(c, a, t, called, &tools, cut);
+        assert_eq!(is(&n, "Answer: 42", "", &["made_up"], false), Vec::<&str>::new());
+        assert_eq!(is(&n, "Answer: 41", "It is 41.", &[], false), ["clean but wrong"]);
+        assert_eq!(is(&n, "Answer: 41", "So 42. Or 41?", &["calculate"], false), ["found then lost"]);
+        assert_eq!(is(&n, "Answer: 42 boxes in 6 days", "", &["made_up"], false), ["broken form", "wrong tool use"]);
+        assert_eq!((is(&n, "", "", &[], false), is(&n, "", "Then I", &[], true)), (vec!["stuck"], vec!["out of room"]));
+        assert_eq!(is(&n, &"The same line is said over and over again. ".repeat(20), "", &[], true), ["stuck"]);
+        assert_eq!(is(&json!({ "kind": "tools", "never": ["calculate"] }), "Done.", "", &["calculate"], false), ["wrong tool use"]);
+        let sse = "HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"reasoning_content\":\"So 42\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n";
+        assert_eq!(thoughts(sse), ("So 42".to_string(), true));
+    }
+
+    #[test]
     fn a_check_that_cant_be_used_is_an_error() {
         let c = |check: Value| cases(&json!({ "id": "a", "date": "2026-12-26", "question": "q", "check": check }).to_string(), "p").map(|c| c.len());
         assert_eq!(c(json!({ "kind": "choice", "answer": "C" })), Ok(1));
@@ -806,6 +1019,58 @@ mod tests {
         assert_eq!(left(Beside::NoLinks), body(&note.replace(&format!("\n{LINKS}\n- Steel (used in)"), "")));
         assert_eq!(left(Beside::Nothing), body(""));
         assert!(Case::from_json(&json!({ "id": "a", "date": "2026-12-26", "question": "b", "beside": "none" })).is_err());
+    }
+
+    #[test]
+    fn with_a_saved_web_every_request_goes_to_this_computer() {
+        for bad in ["https://127.0.0.1:1", "http://example.com:80", "http://10.0.0.5:80", "http://127.0.0.1@example.com:80", "http://127.0.0.1:1/?a", "http://127.0.0.1.example.com:80"] {
+            assert!(Saved::at(bad).is_err(), "{bad}");
+        }
+        for good in ["http://127.0.0.1:9", "http://localhost:9/pages"] {
+            assert!(Saved::at(good).is_ok(), "{good}");
+        }
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let saved = Saved::at(&format!("http://127.0.0.1:{}/pages", l.local_addr().unwrap().port())).unwrap();
+        let served = std::thread::spawn(move || {
+            let answers = ["HTTP/1.0 403 Forbidden\r\n\r\n<p>No entry</p>", "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 0\r\n\r\n", "HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\nshort"];
+            answers.map(|a| {
+                let (mut s, _) = l.accept().unwrap();
+                let (mut raw, mut b) = (Vec::new(), [0u8; 4096]);
+                let got = loop {
+                    let n = s.read(&mut b).unwrap();
+                    raw.extend_from_slice(&b[..n]);
+                    let t = String::from_utf8_lossy(&raw).to_string();
+                    let done = t.split_once("\r\n\r\n").is_some_and(|(h, body)| h.contains(&format!("Content-Length: {}", body.len())));
+                    if done || n == 0 {
+                        break t;
+                    }
+                };
+                s.write_all(a.as_bytes()).unwrap();
+                got
+            })
+        });
+        // The case's own page of the same address isn't used.
+        let web = CaseWeb { pages: vec![json!({ "url": "https://a.example/x", "text": "own" })], saved: Some(saved), broken: Mutex::default(), offline: AtomicBool::new(false), asked: Mutex::default() };
+        let cut = Cut::new();
+        let mut o = web.open_web("GET", "https://a.example/x?q=two words&n=1", &[("cookie".into(), "secret".into())], &cut).unwrap();
+        let mut body = String::new();
+        o.body.read_to_string(&mut body).unwrap();
+        assert_eq!((o.status, body.as_str(), o.header("content-type")), (403, "<p>No entry</p>", Some("text/html; charset=utf-8")));
+        let o = web.send_web("POST", "https://b.example/", &[("Content-Type".into(), "text/plain".into())], b"q=1", &cut).unwrap();
+        assert_eq!((o.status, o.header("location")), (302, Some("/b")));
+        assert!(web.broken.lock().unwrap().is_none());
+        // Half an answer is the program's fault, not a site's, and ends the run; so is no answer.
+        assert!(web.open("GET", "https://c.example/", &[], &cut).is_err());
+        assert!(web.broken.lock().unwrap().take().unwrap().contains("5 of 9 bytes"));
+        let got = served.join().unwrap();
+        assert!(got[0].starts_with("GET /pages/?url=https%3A%2F%2Fa.example%2Fx%3Fq%3Dtwo%20words%26n%3D1 HTTP/1.0\r\n") && !got[0].contains("secret"), "{}", got[0]);
+        assert!(got[1].starts_with("POST /pages/?url=https%3A%2F%2Fb.example%2F HTTP/1.0\r\n") && got[1].ends_with("\r\n\r\nq=1") && got[1].contains("Content-Type: text/plain"), "{}", got[1]);
+        assert!(web.open("GET", "https://c.example/", &[], &cut).is_err());
+        assert!(web.broken.lock().unwrap().is_some());
+        // Offline stays offline.
+        web.broken.lock().unwrap().take();
+        web.offline.store(true, Ordering::SeqCst);
+        assert!(web.open("GET", "https://c.example/", &[], &cut).is_err() && web.broken.lock().unwrap().is_none());
     }
 
     #[test]

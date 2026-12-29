@@ -127,6 +127,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [prompt-reuse.md](docs/handoffs/prompt-reuse.md): the turn note stays inside its message, so an engine keeps the prompt it has read.
+- [deleted-model-files.md](docs/handoffs/deleted-model-files.md): a deleted model file or dead link no longer hides another copy with the same name.
 - [added-model-names.md](docs/handoffs/added-model-names.md): a model file you added is found from its own list entry and shown by its name.
 - [split-models.md](docs/handoffs/split-models.md): split models as one model, the lookup table in its own file (`--ple`, DeepSeek V4.1), placed by real size up to Lamplight 56.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
@@ -250,7 +251,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [crate
 | `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/no-hobbles.md` | Bob's limits that are never ported (call caps, step limits, cards under Skip approvals, ...). |
 | `crates/brain/src/people.rs`, `lock_reset.rs`, `backup.rs`, `checkins.rs`, `crates/core/src/routes.rs` (`lock_door`, `unlock`), `crates/talk/src/lock.rs`, `crates/ui/src/people.rs`, `crates/ui/src/lock_reset.rs`, `crates/app/src/door.rs`, `crates/quick/src/main.rs`, `crates/term/src/main.rs`, `crates/term/src/hush.rs` | People on one computer, the passcode door, a forgotten passcode, backups and check-ins. Handoff: [docs/handoffs/people-backups-checkins.md](docs/handoffs/people-backups-checkins.md). |
-| `crates/brain/src/improve.rs`, `improve_run.rs`, `improve_lessons.rs`, `skill_versions.rs`, `trial.rs`, `crates/pages/lab/src/tools/improve.rs`, `ops/job-queue/runner.ps1` (`away_only`), `docs/improve-sets.md` | Self-improvement: a scheduled run that finds weak points, edits skills and tests them while nobody uses the computer. Handoff: [docs/handoffs/self-improvement.md](docs/handoffs/self-improvement.md) |
+| `crates/brain/src/improve.rs`, `improve_run.rs`, `improve_rules.rs`, `improve_needs.rs`, `improve_lessons.rs`, `improve_lora.rs`, `improve_history.rs`, `skill_versions.rs`, `trial.rs`, `crates/pages/lab/src/tools/improve.rs`, `ops/job-queue/runner.ps1` (`away_only`), `docs/improve-sets.md` | Self-improvement: a scheduled run that finds weak points, edits skills and tests them while nobody uses the computer. Handoff: [docs/handoffs/self-improvement.md](docs/handoffs/self-improvement.md) |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `docs/RELEASES.md`, `docs/releases/` | The release runbook and release notes. |
