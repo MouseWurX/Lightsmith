@@ -3,11 +3,12 @@
 //!     cargo run --release -p lightsmith-brain --example library_pack -- build <library> <pack.json> <pieces.jsonl>
 //!     cargo run --release -p lightsmith-brain --example library_pack -- ask <library> "<question>" ...
 //!     cargo run --release -p lightsmith-brain --example library_pack -- call <library> '<arguments of the lookup tool>' ...
+//!     cargo run --release -p lightsmith-brain --example library_pack -- again <library> "<a model's web search>" ...
 //!
-//! `call` answers each lookup with an action as one turn would. `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
+//! `again` shows what goes under a web search, with results and without. `call` answers each lookup with an action as one turn would. `<library>` is a folder of packs, such as Lightsmith's <home>/knowledge. pack.json gives the id, name, kind, licence,
 //! source and the day it was built.
 
-use lightsmith_brain::{knowledge, library, lightwell, lightwell_browse};
+use lightsmith_brain::{knowledge, library, lightwell, lightwell_again, lightwell_browse};
 use serde_json::{json, Value};
 use std::io::BufRead;
 use std::path::Path;
@@ -29,6 +30,13 @@ fn main() -> Result<(), String> {
                 let began = std::time::Instant::now();
                 let found = lightwell::search(Path::new(lib), &json!({}), q, 5);
                 println!("=== {q} ({} ms)\n{}\n", began.elapsed().as_millis(), knowledge::tool_answer(&none, &none, &found, q));
+            }
+        }
+        ["again", lib, searches @ ..] => {
+            for q in searches {
+                let began = std::time::Instant::now();
+                let found = [false, true].map(|none| lightwell_again::beside_search(Path::new(lib), &json!({}), q, none, &mut Default::default()));
+                println!("=== {q} ({} ms)\nfits:{}\nnear:{}\n", began.elapsed().as_millis(), found[0], found[1]);
             }
         }
         ["call", lib, calls @ ..] => {

@@ -2017,11 +2017,16 @@ fn every_call_in_a_reply_runs() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The app looks up one message at a time and leaves out what would wait (`knowledge::given`), so tests with a library
+/// run one after another.
+static ONE_LIBRARY: Mutex<()> = Mutex::new(());
+
 /// Facts from the knowledge library reach the model without anyone asking for a lookup: in the note beside the message,
 /// never in the system prompt (the server's cache keeps that), and only when they are about it. The pack is one whose id
 /// doesn't end in "-facts" and that came without an index.
 #[test]
 fn a_question_gets_the_librarys_facts_without_a_lookup() {
+    let _one = ONE_LIBRARY.lock().unwrap_or_else(|e| e.into_inner());
     let root = short_temp().join(format!("ls-given-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
@@ -2117,6 +2122,86 @@ fn a_question_gets_the_librarys_facts_without_a_lookup() {
     let d = sent(3);
     assert_eq!(d.join(" ").matches("[Note from the system]").count(), 1);
     assert!(d.last().unwrap().contains(fact) && d.last().unwrap().contains("Knowledge map (") && !d.join(" ").contains("Already shown above"), "{d:?}");
+    while desk.busy() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// "I don't know" with the library not looked in is sent back once with where to look, the next answer takes its place,
+/// and an answer that knows is left alone (lightwell_again.rs).
+#[test]
+fn an_answer_that_doesnt_know_is_looked_up_once_more() {
+    let _one = ONE_LIBRARY.lock().unwrap_or_else(|e| e.into_inner());
+    let root = short_temp().join(format!("ls-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    cfg["userName"] = json!("Sam");
+    cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let pack = lightsmith_brain::library::dir(&home).join("checked-answers");
+    std::fs::create_dir_all(&pack).unwrap();
+    std::fs::write(pack.join("pack.json"), r#"{"id":"checked-answers","name":"Checked answers","licence":"MIT","source":"test"}"#).unwrap();
+    let facts: Vec<String> = [("Tervane", "boiling point", "131.4 C"), ("Quillmoor bridge", "length", "812 m"), ("Dog", "kind of", "mammal")]
+        .iter()
+        .map(|(t, p, v)| json!({ "thing": t, "property": p, "value": v, "path": "Things", "source": "the test" }).to_string())
+        .collect();
+    std::fs::write(pack.join("facts.jsonl"), facts.join("\n")).unwrap();
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let m = mock(vec![json!({ "content": "I don't know who that is." }), json!({ "content": "Neither the library nor I know the mayor of Ostmor." }), json!({ "content": "Paris." }), json!({ "content": "It boils at 131.4 C, as Pevrel Lunt is known to have measured." }), json!({ "content": "It boils at 131.4 C. The library only has its boiling point, not who measured it." })], clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0), seen: Mutex::new(Vec::new()), beside: Mutex::new(None), unloaded: Default::default() });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let ask = |text: &str| -> Vec<String> {
+        let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": "low" }));
+        let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+        let (mut tools, until) = (Vec::new(), Instant::now() + Duration::from_secs(60));
+        while Instant::now() < until {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+            if ev["type"] == "tool" {
+                tools.push(ev["summary"].as_str().unwrap_or("").to_string());
+            }
+            if ev["type"] == "done" && ev["turnId"] == json!(id) {
+                return tools;
+            }
+        }
+        panic!("the turn ends: {tools:?}");
+    };
+    assert_eq!(ask("Who is the mayor of Ostmor?"), ["Looking again before saying it isn't known"]);
+    let log = || m.log.lock().unwrap().iter().map(|b| serde_json::from_str(b).unwrap()).collect::<Vec<Value>>();
+    let sent = log();
+    assert_eq!(sent.len(), 2, "once, though the second answer doesn't know either");
+    let note = sent[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+    assert!(note.contains("not every place was looked in") && note.contains("call lookup"), "{note}");
+    assert_eq!(sent[0]["tools"], sent[1]["tools"], "the tools stay, so the server's cache holds");
+    let saved = std::fs::read_to_string(home.data_dir.join("sessions/main.json")).unwrap();
+    assert!(saved.contains("Neither the library nor I") && !saved.contains("I don't know who that is"), "{saved}");
+    assert_eq!(ask("What is the capital of France?"), Vec::<String>::new());
+    assert_eq!(log().len(), 3);
+    // Beside a note, an answer with names from nowhere goes back once too, and the next one stays.
+    let tools = ask("What is the boiling point of tervane?");
+    assert!(tools.iter().any(|t| t == "Checking names the library's note doesn't have"), "{tools:?}");
+    let sent = log();
+    assert_eq!(sent.len(), 5);
+    let note = sent[4]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+    assert!(note.contains("Pevrel Lunt") && note.contains("call lookup"), "{note}");
+    let saved = std::fs::read_to_string(home.data_dir.join("sessions/main.json")).unwrap();
+    assert!(saved.contains("only has its boiling point") && !saved.contains("Pevrel Lunt is known"), "{saved}");
     while desk.busy() {
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -2639,6 +2724,7 @@ fn a_job_put_aside_for_a_game_waits_and_then_carries_on() {
 /// time with no request to the web. A guest chat, and the setting off, save nothing.
 #[test]
 fn what_a_turn_looked_up_is_found_in_lightwell_next_time() {
+    let _one = ONE_LIBRARY.lock().unwrap_or_else(|e| e.into_inner());
     use lightsmith_brain::looked_up;
     const URL: &str = "https://www.example.org/eiffel";
     let page = "<html><head><title>Eiffel Tower</title></head><body><h1>Eiffel Tower</h1><p>The Eiffel Tower is a lattice tower in Paris. It is 330 metres tall, about as high as an 81-storey building. It was completed in 1889 by the firm of Gustave Eiffel.</p><p>Visitors come from many countries and the queue can be long in summer.</p></body></html>";

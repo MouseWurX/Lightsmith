@@ -15,6 +15,7 @@ Start llama-server first, with `--jinja`. The program only talks to it and never
 | `--effort` | `low` (default), `medium`, `high` or `extreme` |
 | `--minutes N` | Stops a question after N minutes (30) |
 | `--settings FILE` | A JSON object of settings to add to the fresh profile. |
+| | `{"lookAgain": false}` turns off only the library look beside a web search and the second looks after "I don't know" or made-up names ([lookup-unprompted.md](handoffs/lookup-unprompted.md)). It is on no Settings page |
 | `--only ID` | Runs one case |
 | `--skill FILE` or `--skill built-in` | Switches skills on. A file stands in for the skill of the same `name`, so a changed version can be tried without installing it |
 | `--at-once N` | Cases answered at the same time (1). Start llama-server with `-np N` or more |
@@ -95,3 +96,7 @@ One JSON object a line for each case and saving setting, written as each ends:
 knowledge map that follows it: a saved page can
 reach the model there with no tool call. `tools` is what the model asked for and exactly what it got back. `error` is null, or why there is no answer. `web` counts
 the app's own reads too: with saving on, when the model answers from search results alone, the app reads the best page once.
+
+A turn whose answer the app sent back ("I don't know", or names from nowhere) also has `sentBack`: `first` (the answer that was sent back), `right` (whether
+that one passed the case's `check`, null without one) and `seconds` (the time from there to the end). `sentBack.right` true
+with the case's `right` false is a good "it isn't there" that the second look spoiled.

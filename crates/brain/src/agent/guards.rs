@@ -180,6 +180,66 @@ pub fn says_cant(text: &str) -> bool {
     test(r"\b(?:I\s*(?:can(?:'|’)?t|cannot|am not able to|'m not able to|am unable to|'m unable to)|I\s+don(?:'|’)?t\s+have\s+(?:a|the|any)\s+(?:tool|way|ability|access))\b", "i", text)
 }
 
+/// Whether an answer says that he doesn't know: the name means nothing to him, he has nothing on it, or he asks which one
+/// is meant. "I can't open it" is another matter (`says_cant`).
+pub fn says_unknown(text: &str) -> bool {
+    const KNOW: &str = r"\bI(?:'|’)?(?:m| am) (?:not (?:aware|familiar|sure|certain)|unaware|unfamiliar)\b|\bI (?:do not|don(?:'|’)?t|did not|didn(?:'|’)?t|could not|couldn(?:'|’)?t|cannot|can(?:'|’)?t|can not) (?:actually |currently |reliably |really )?(?:know\b|recogni[sz]e|(?:find|locate|confirm|verify|determine|identify|tell|say)\b|see (?:any|a) (?:record|mention)|have (?:any |a |enough |specific |reliable |verified |detailed |more |the )*(?:information|info|details?|data|records?|knowledge|context|answer)\b)";
+    const NONE: &str = r"\b(?:there(?:'|’)?s|there is|found|have|has|with) no (?:\w+ ){0,3}(?:information|record|records|mention|details|data|knowledge|results|evidence)\b|\b(?:need|provide|give me|share) (?:me )?(?:a (?:bit|little) )?(?:some )?(?:more|additional|further) (?:\w+ )?(?:information|info|details?|context)\b|\b(?:not|n(?:'|’)t) (?:appear to be|seem to be|be) (?:a |an )?(?:\w+ )?(?:well-known|widely known|known|real|recogni[sz]ed)\b|\b(?:could|can) you (?:please )?(?:clarify|specify|tell me (?:which|more|where))\b|\b(?:is|are|may be|might be|seems to be|appears to be) (?:a |an )?(?:fictional|made[- ]up|invented|not (?:publicly|widely) (?:known|available|documented))\b";
+    test(KNOW, "i", text) || test(NONE, "i", text)
+}
+
+/// The names in an answer that `known` (everything the model was given) doesn't hold, as they were written, neighbours
+/// together: "Pevrel Lunt". A capital that only starts a sentence isn't a name, unless the sentence is hardly more than
+/// that word ("Answer: Dorath"). Headings, code, links, months and words all in capitals don't count.
+pub fn names_from_nowhere(said: &str, known: &str) -> Vec<String> {
+    const TIME: &[&str] = &["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    let pieces = |t: &str| t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+    let known: std::collections::HashSet<String> = pieces(known).into_iter().collect();
+    let has = |w: &str| pieces(w).iter().all(|p| known.contains(p) || known.contains(p.trim_end_matches('s')) || TIME.contains(&p.as_str()));
+    let (mut out, mut code): (Vec<String>, bool) = (Vec::new(), false);
+    for line in said.lines() {
+        let line = line.trim();
+        if line.starts_with("```") {
+            code = !code;
+            continue;
+        }
+        if code || line.starts_with('#') || line.starts_with('|') || (line.starts_with("**") && line.ends_with("**")) || line.ends_with(':') {
+            continue;
+        }
+        // Sentences, and what follows a colon, start with a capital of their own.
+        let mut sentences: Vec<Vec<&str>> = vec![Vec::new()];
+        for w in line.split_whitespace().filter(|w| !w.contains("://") && !w.contains('`')) {
+            sentences.last_mut().unwrap().push(w);
+            if w.trim_end_matches(['*', '_', '"', '\u{201d}', ')']).ends_with(['.', '!', '?', ':', ';']) {
+                sentences.push(Vec::new());
+            }
+        }
+        for s in sentences {
+            let mut name: Vec<String> = Vec::new();
+            for (i, w) in s.iter().enumerate() {
+                let bare = w.trim_matches(|c: char| !c.is_alphanumeric());
+                let bare = bare.strip_suffix("'s").or(bare.strip_suffix("\u{2019}s")).unwrap_or(bare);
+                let capital = bare.chars().next().is_some_and(char::is_uppercase) && bare.chars().any(char::is_lowercase) && bare.chars().count() > 1;
+                if capital && !has(bare) && (i > 0 || (s.len() <= 2 && !w.contains(':'))) {
+                    name.push(bare.to_string());
+                    if w.ends_with(|c: char| c.is_alphanumeric()) {
+                        continue;
+                    }
+                }
+                if !name.is_empty() {
+                    out.push(std::mem::take(&mut name).join(" "));
+                }
+            }
+            if !name.is_empty() {
+                out.push(name.join(" "));
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|n| seen.insert(n.clone()));
+    out
+}
+
 /// Bob's Hands: id and label (hands-settings.js HANDS).
 pub const HANDS: &[(&str, &str)] = &[("files", "Files"), ("sort", "Sort and rename"), ("run", "Run programs and scripts"), ("schedules", "Schedules"), ("apps", "Open and use apps"), ("office", "Office documents and converting"), ("security", "Security and privacy"), ("maker", "Make his own tools"), ("browser", "Use a browser"), ("mcp", "Connected apps (MCP)"), ("routines", "Routines"), ("packs", "Tool packs from other people")];
 
@@ -2116,6 +2176,19 @@ pub fn alias_call(name: &str, raw: &Value) -> Option<(&'static str, Value)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_that_says_it_doesnt_know_is_told_from_one_that_answers() {
+        for t in [
+            "I don't know who that is.", "I’m not familiar with the Osk inn.", "I am not aware of a prize by that name.", "I couldn't find anything on it.", "I don't have any information about the Zintel 400.",
+            "There is no widely available information about Mount Orrendal.", "The Pellworth Prize does not appear to be a known award.", "I need more specific information to answer this.", "Could you clarify which town you mean?", "It may be fictional.",
+        ] {
+            assert!(says_unknown(t), "{t}");
+        }
+        for t in ["The Osk inn has 58 rooms.", "Paris is the capital of France.", "Rain knows no hurry.", "I can't open that file.", "Nobody knows who built it, but it dates from 1200.", "I know a good one: boil it for six minutes.", "Let me know if you want more detail."] {
+            assert!(!says_unknown(t), "{t}");
+        }
+    }
 
     #[test]
     fn broken_call_json_is_mended_where_that_is_sure() {
