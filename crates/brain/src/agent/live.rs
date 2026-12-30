@@ -2976,6 +2976,7 @@ impl Desk {
     fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, fit: &chats::Fit, cut: usize, session: &str) {
         if crate::chats::is_guest_id(session) {
             chats::stamp(msgs, (self.inner.setup.now)(), new_msg_id);
+            chats::drop_thinking(msgs);
             if crate::mesh_jobs::is_room_chat(session) {
                 return self.keep_guest_chat(session, msgs);
             }
@@ -4635,6 +4636,9 @@ impl Live<'_> {
         let why = match got {
             Ok(g) if !js::trim(&g.content).is_empty() || !g.calls.is_empty() => {
                 let mut msg = json!({ "role": "assistant", "content": g.content });
+                if !g.reasoning.trim().is_empty() {
+                    msg["reasoning_content"] = json!(g.reasoning);
+                }
                 if !g.calls.is_empty() {
                     let calls: Vec<Value> = g
                         .calls
@@ -5552,6 +5556,11 @@ impl Driver for Live<'_> {
             self.stats = Some(((sent + wrote) as u64, crate::chat_heads::CTX));
         }
         let mut msg = json!({ "role": "assistant", "content": got.content });
+        // Models handoff 202: the reasoning stays on the reply, so request.rs can send it back within the job (only
+        // for Qwen 4; the saved chat drops it).
+        if !got.reasoning.trim().is_empty() {
+            msg["reasoning_content"] = json!(got.reasoning);
+        }
         if !got.calls.is_empty() {
             let mut calls = Vec::new();
             for (id, name, raw) in &got.calls {
