@@ -67,3 +67,21 @@ and off on the rest.
 - The Lab's own requests (`lab_*.rs`) send `enable_thinking: false` and were not changed (Lab changes need the
   owner's review).
 - Bob keeps the bug; the Models project was told through its own channel.
+
+## Earlier reasoning goes back within the job (Models handoff 202, Dec 30)
+
+Models found by reading the code that a reply's reasoning was shown in the panel but never kept on the message, and
+`to_openai` sent back only content and tool calls, so Qwen 4's template wrote an empty think block for every earlier
+reply. Checked on main bb356f1: true. Now live.rs keeps `reasoning_content` on each reply (chat and the review on
+another computer), request.rs `thinking_kept` sends it back for Qwen 4 on this computer's engine for the replies since
+the person's last message (newest first, up to one character per token of chat memory), chats.rs `drop_thinking`
+takes it off before a chat is trimmed and saved, and `tokens_of` counts it while the job runs.
+`llamacpp.thinkBack: false` turns it off for the comparison in [think-back-trial.md](../think-back-trial.md); the
+lookup trial now counts replies with no reasoning (`thoughtless`).
+
+- Code map: `crates/brain/src/agent/MAP.md` "Body" row; request.rs `thinking_kept`, `think_back`; live.rs (two reply
+  builders); agent/chats.rs `drop_thinking`, `tokens_of`; trial.rs `thoughtless`; `crates/brain/examples/think-back/`.
+- Next step: the comparison on a real Qwen 4 at High (needs the owner's go for npc). Then a person checks a multi-step
+  job in the app and sees it think on each step.
+- Unproven in our lab, as we have yet to test: that Qwen 4 thinks on more steps with it, and that the engine reuses more
+  of the prompt. A cloud Qwen 4 gets none until tried.

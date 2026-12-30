@@ -207,12 +207,13 @@ pub fn js_number(x: f64) -> Value {
 
 /// LlamaCpp.toOpenAI: Bob's messages (Ollama's shape, arguments as objects) in the OpenAI shape. Each call keeps its
 /// id; a result goes with the call whose id it names (or, for older chats, the first open call of its tool's name).
-pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
+pub fn to_openai(messages: &[Value], think_back: Option<usize>) -> Built<Vec<Value>> {
     let mut out = Vec::with_capacity(messages.len());
+    let kept = thinking_kept(messages, think_back);
     let mut pending: Vec<(String, Value)> = Vec::new();
     let mut n = 0;
     let s = |v: Option<&Value>| v.and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
-    for m in messages {
+    for (at, m) in messages.iter().enumerate() {
         let role = m.get("role").cloned().unwrap_or(Value::Null);
         let calls = m.get("tool_calls").and_then(Value::as_array).filter(|a| !a.is_empty());
         if let Some(calls) = calls.filter(|_| role == "assistant") {
@@ -247,7 +248,11 @@ pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
                 call.insert("function".into(), Value::Object(f));
                 list.push(Value::Object(call));
             }
-            out.push(json!({ "role": "assistant", "content": content_or_empty(m), "tool_calls": list }));
+            let mut a = json!({ "role": "assistant", "content": content_or_empty(m), "tool_calls": list });
+            if let Some(r) = kept.get(&at) {
+                a["reasoning_content"] = json!(r);
+            }
+            out.push(a);
         } else if role == "tool" {
             let id_named = s(m.get("tool_call_id"));
             let mut i = id_named.as_ref().and_then(|id| pending.iter().position(|p| &p.0 == id));
@@ -281,11 +286,56 @@ pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
                     }
                     out.push(json!({ "role": role, "content": parts }));
                 }
-                None => out.push(json!({ "role": role, "content": content_or_empty(m) })),
+                None => {
+                    let mut o = json!({ "role": role, "content": content_or_empty(m) });
+                    if let Some(r) = kept.get(&at) {
+                        o["reasoning_content"] = json!(r);
+                    }
+                    out.push(o)
+                }
             }
         }
     }
     Ok(out)
+}
+
+/// Models handoff 202 (Dec 30 2026): Qwen 4's template writes an empty think block for an earlier reply that comes
+/// back without its reasoning, and the model copies that and stops thinking (Unsloth: thinking skipped on 42% of turns
+/// with it removed, 16% with it kept). So within the current job (the replies after the person's last message) each
+/// reply goes back with the reasoning it was written with, which also keeps the prompt the engine already read the same.
+/// Earlier jobs go without, as the template leaves them. `budget` is how many characters of reasoning may go back in
+/// all: the newest replies keep theirs first.
+///
+/// The reasoning one reply carries, by its place in `messages`.
+fn thinking_kept(messages: &[Value], budget: Option<usize>) -> std::collections::HashMap<usize, String> {
+    let mut kept = std::collections::HashMap::new();
+    let Some(mut left) = budget else { return kept };
+    let job = messages.iter().rposition(|m| m.get("role").and_then(Value::as_str) == Some("user")).map_or(0, |i| i + 1);
+    for at in (job..messages.len()).rev() {
+        let m = &messages[at];
+        let Some(r) = m.get("reasoning_content").and_then(Value::as_str).filter(|r| !r.trim().is_empty()) else { continue };
+        if m.get("role").and_then(Value::as_str) != Some("assistant") {
+            continue;
+        }
+        let n = r.chars().count();
+        if n > left {
+            break;
+        }
+        left -= n;
+        kept.insert(at, r.to_string());
+    }
+    kept
+}
+
+/// How much reasoning goes back with a request (`thinking_kept`): Qwen 4 on this computer's engine only, up to about a
+/// quarter of the chat memory (four characters a token, so one character for each token loaded), or 32,000
+/// characters when the memory isn't known. A cloud Qwen 4 gets none: unproven in our lab, as we have yet to test.
+/// `llamacpp.thinkBack: false` in the config sends none, for the comparison Models asked for (docs/think-back-trial.md).
+pub fn think_back(model: &str, loaded_ctx: Option<u64>, lc: Option<&Value>) -> Option<usize> {
+    if family_of(model) != Some("qwen4") || model.starts_with("cloud:") || lc.and_then(|l| l.get("thinkBack")) == Some(&Value::Bool(false)) {
+        return None;
+    }
+    Some(loaded_ctx.filter(|c| *c > 0).map_or(32_000, |c| c as usize))
 }
 
 /// `m.content || ''`.
@@ -421,7 +471,7 @@ pub fn note_in_message(messages: &mut Vec<Value>) {
 pub fn body(ask: &Ask) -> Built<Value> {
     let mut b = Map::new();
     b.insert("model".into(), json!(ask.model));
-    b.insert("messages".into(), Value::Array(to_openai(ask.messages)?));
+    b.insert("messages".into(), Value::Array(to_openai(ask.messages, think_back(ask.model, ask.loaded_ctx, ask.lc))?));
     if !ask.tools.is_empty() {
         b.insert("tools".into(), Value::Array(ask.tools.iter().map(super::tools::tidy_schema).collect()));
     }
@@ -495,5 +545,46 @@ mod qwen4_tests {
         assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "medium" })).is_some());
         assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "max" })).is_some());
         assert!(qwen4_effort_problem(&json!({ "model": "qwen3.6:27b" })).is_none());
+    }
+
+    fn job(think: &str) -> Vec<Value> {
+        vec![
+            json!({ "role": "user", "content": "first" }),
+            json!({ "role": "assistant", "content": "old answer", "reasoning_content": "old thought" }),
+            json!({ "role": "user", "content": "second" }),
+            json!({ "role": "assistant", "content": "", "reasoning_content": think, "tool_calls": [{ "id": "a", "function": { "name": "calculate", "arguments": {} } }] }),
+            json!({ "role": "tool", "tool_call_id": "a", "content": "4" }),
+            json!({ "role": "assistant", "content": "Done.", "reasoning_content": "then answer" }),
+        ]
+    }
+
+    #[test]
+    fn qwen4_gets_its_reasoning_back_within_the_job_only() {
+        let out = to_openai(&job("add them"), think_back("qwen4-35b-a3b", Some(32768), None)).unwrap();
+        assert!(out[1].get("reasoning_content").is_none(), "an earlier job goes without");
+        assert_eq!(out[3]["reasoning_content"], "add them");
+        assert_eq!(out[5]["reasoning_content"], "then answer");
+        // Other models, and a cloud Qwen 4, get none.
+        for model in ["qwen3.6-35b-a3b", "gemma-4-27b", "cloud:qwen/qwen4-max"] {
+            let out = to_openai(&job("add them"), think_back(model, Some(32768), None)).unwrap();
+            assert!(out.iter().all(|m| m.get("reasoning_content").is_none()), "{model}");
+        }
+    }
+
+    #[test]
+    fn the_newest_reasoning_goes_back_first_when_it_is_long() {
+        let long = "x".repeat(40);
+        let out = to_openai(&job(&long), Some(30)).unwrap();
+        assert_eq!(out[5]["reasoning_content"], "then answer");
+        assert!(out[3].get("reasoning_content").is_none());
+        assert_eq!(think_back("qwen4-35b-a3b", None, None), Some(32_000));
+        assert_eq!(think_back("qwen4-35b-a3b", None, Some(&json!({ "thinkBack": false }))), None);
+    }
+
+    #[test]
+    fn the_body_carries_it_for_qwen4() {
+        let msgs = job("add them");
+        let ask = Ask { model: "qwen4-35b-a3b", messages: &msgs, tools: &[], loaded_ctx: Some(32768), think: Think::High, coding: false, one_slot: true, lc: None, presets: None };
+        assert_eq!(body(&ask).unwrap()["messages"][3]["reasoning_content"], "add them");
     }
 }

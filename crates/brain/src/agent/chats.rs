@@ -68,6 +68,8 @@ pub fn tokens_of(m: &Value) -> usize {
     }
     // The turn note a message keeps (flow.rs NOTE).
     chars += m.get(super::flow::NOTE).and_then(Value::as_str).map_or(0, |n| n.chars().count());
+    // Reasoning a reply keeps for the rest of its job (Models handoff 202), which may go back with it.
+    chars += m.get("reasoning_content").and_then(Value::as_str).map_or(0, |r| r.chars().count());
     // A picture sent to the brain counts about 800 tokens (brain-words.js fitContext).
     let pics = m.get("images").and_then(Value::as_array).map_or(0, Vec::len);
     chars / 3 + 4 + pics * 800
@@ -201,6 +203,7 @@ pub fn older_of(dropped: &[Value]) -> Vec<Value> {
 /// file is written in one go, compact. `file` is the chat's own file (sessionFile, whose id is not cut at 80).
 pub fn save_session(file: &Path, sessions: &Path, session: &str, msgs: &mut Vec<Value>, keep: usize, now: i64, new_id: fn() -> String) {
     stamp(msgs, now, new_id);
+    drop_thinking(msgs);
     let dropped = trim(msgs, keep);
     write_saved(file, sessions, session, msgs, &dropped);
 }
@@ -208,8 +211,19 @@ pub fn save_session(file: &Path, sessions: &Path, session: &str, msgs: &mut Vec<
 /// The chat brain's save after a turn: as `save_session`, with Lightsmith's chunked trim (`trim_chunked`).
 pub fn save_turn(file: &Path, sessions: &Path, session: &str, msgs: &mut Vec<Value>, fit: &Fit, cut: usize, now: i64, new_id: fn() -> String) {
     stamp(msgs, now, new_id);
+    drop_thinking(msgs);
     let dropped = trim_chunked(msgs, fit, cut);
     write_saved(file, sessions, session, msgs, &dropped);
+}
+
+/// Models handoff 202: reasoning goes back only within the job that wrote it (request.rs thinking_kept), so a saved
+/// chat doesn't keep it, and it doesn't count against the chat's room once the job is over.
+pub fn drop_thinking(msgs: &mut [Value]) {
+    for m in msgs.iter_mut() {
+        if let Some(o) = m.as_object_mut() {
+            o.remove("reasoning_content");
+        }
+    }
 }
 
 fn write_saved(file: &Path, sessions: &Path, session: &str, msgs: &mut [Value], dropped: &[Value]) {
@@ -248,6 +262,14 @@ mod tests {
 
     fn chat(n: usize) -> Vec<Value> {
         (0..n).map(|i| json!({ "role": if i % 2 == 0 { "user" } else { "assistant" }, "content": format!("m{i}") })).collect()
+    }
+
+    #[test]
+    fn reasoning_counts_in_the_job_and_is_not_kept_after_it() {
+        let mut m = vec![json!({ "role": "assistant", "content": "ok", "reasoning_content": "x".repeat(300) })];
+        assert!(tokens(&m) >= 100);
+        drop_thinking(&mut m);
+        assert!(m[0].get("reasoning_content").is_none());
     }
 
     #[test]
