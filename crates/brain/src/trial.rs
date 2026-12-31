@@ -702,14 +702,15 @@ pub fn run(case: &Case, saving: bool, how: &How, door: &Door) -> Res<Value> {
             return Err(format!("{}: the saved pages: {why}", case.id));
         }
         let sent = std::mem::take(&mut *door.sent.lock().unwrap());
-        let (thought, cut) = thoughts(&String::from_utf8_lossy(&std::mem::take(&mut *door.replies.lock().unwrap())));
+        let replies = String::from_utf8_lossy(&std::mem::take(&mut *door.replies.lock().unwrap())).to_string();
+        let (thought, cut) = thoughts(&replies);
         let tools = calls(&sent);
         let names = |r: &Value| r["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
         let marks = signs(case.check.as_ref().unwrap_or(&Value::Null), &answer, &thought, &tools.iter().filter_map(|t| t["name"].as_str()).collect::<Vec<_>>(), &sent.iter().flat_map(names).collect::<Vec<_>>(), cut || stopped);
         loaded.extend(own.iter().filter(|s| sent.iter().flat_map(|r| r["messages"].as_array().into_iter().flatten()).any(|m| m["content"].as_str().is_some_and(|c| c.contains(&s.body)))).map(|s| s.name.clone()));
         let offered: Vec<Value> = sent.first().and_then(|r| r["tools"].as_array()).into_iter().flatten().map(|t| t["function"]["name"].clone()).collect();
         let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": tools, "signs": marks, "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "seconds": seconds }));
+        turns.push(json!({ "question": t.text, "date": today(t.at), "tools": tools, "signs": marks, "offered": offered, "given": given(&sent), "answer": answer, "error": error, "web": *web_.asked.lock().unwrap(), "requests": sent.len(), "thoughtless": thoughtless(&replies), "seconds": seconds }));
         if let Some(t) = turns.last_mut().filter(|_| *whole) {
             t["schemas"] = sent.first().map_or(Value::Null, |r| r["tools"].clone());
             t["messages"] = json!(talk(&sent, t["answer"].as_str().unwrap_or("")));
@@ -772,6 +773,19 @@ fn thoughts(replies: &str) -> (String, bool) {
         out.1 |= c["finish_reason"] == "length";
     }
     out
+}
+
+/// How many of the replies (server-sent events, one `[DONE]` each) wrote no reasoning at all (Models handoff 202).
+fn thoughtless(replies: &str) -> usize {
+    replies.split("data: [DONE]").filter(|r| r.contains("data: ")).filter(|r| thoughts(r).0.trim().is_empty()).count()
+}
+
+#[cfg(test)]
+#[test]
+fn replies_that_wrote_no_reasoning_are_counted() {
+    let think = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"So 42\"}}]}\n\ndata: [DONE]\n";
+    let bare = "data: {\"choices\":[{\"delta\":{\"content\":\"42\"}}]}\n\ndata: [DONE]\n";
+    assert_eq!(thoughtless(&format!("{think}{bare}{bare}")), 2);
 }
 
 /// The signs on a wrong reply that say what kind of trouble it is in, by their names in the Models project's fixes.json.
