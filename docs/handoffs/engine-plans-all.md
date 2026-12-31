@@ -44,10 +44,10 @@ chose. Older releases get the same command line as before.
 1. Tried on Dec 29 with the real Lamplight 60 for Linux, without a graphics card, and LFM2 350M: the app's command was only
    `-m`, `--host`, `--port`, `--jinja`, `--slot-save-path`, `--no-webui` and `-np 1`; `/props` had `"guppi": true`; the size shown was the
    server's 128,000. A `-c` given with `LLAMA_GUPPI_HAND=1` was kept, and changed without it. `--spec-type none` was taken as
-   set by hand. Not yet tried on a graphics card or by a person in the app.
+   set by hand. On Dec 31 it ran on a real card
+   ([lamplight-pin.md](lamplight-pin.md)): one start, `by_hand` only `--parallel`. Not yet checked in the app by a person.
 2. The engine's plan is read only for the chat size. It also has the memory type, step, `experts_in_ram`,
    `moe_cache_fill`, `mtp`, `guess_max` and `by_hand` (what was passed); `live` has `guess` and `prompt_reuse`. Showing them
    needs a place in the app. Card layers and the RAM for saved chats are not in it.
-3. After the pin moves to 60: compare Qwen 4 and DeepSeek V4.1 Flash with the release before.
-4. Cold experts read from the drive (picked in the Lab) need an expert cache on the command line, which the launcher has not
+3. Cold experts read from the drive (picked in the Lab) need an expert cache on the command line, which the launcher has not
    passed since 57. From 57 that pick does nothing. Older than this change; ask Lamplight how it should be passed.

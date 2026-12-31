@@ -127,7 +127,7 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   and `--fit on` is always sent. Lamplight's notes use 3. Not changed until 1, 2, 3 and off are timed on a real card.
 - Needs a person: update on the real PC, then load the usual model.
 
-## Lamplight 59 (Dec 27)
+## Lamplight 59 (Dec 27), never merged: 60 took its place
 
 - Pin moved to `lamplight-59b12359`, also in `data/rentjob/chat-pod.sh`. Checksums: win-x64 `01cedd9d...829c`, linux-x64
   `0eee181d...5e5c`; the release's `.sha256` files agree. The files were not downloaded here. Test: `releases.rs`
@@ -150,4 +150,10 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
   matches. Test: `releases.rs` `lamplight_60_is_the_pinned_engine`.
 - Why: it picks every setting nobody chose. What Lightsmith passes to it: [engine-plans-all.md](engine-plans-all.md).
 - CUDA needs are those of 59: 12 on Linux, 13 on Windows.
-- Before merging: time Qwen 4 on 58 and 60, and check DeepSeek V4.1 Flash on 60, on a real card.
+- Measured on a 16 GB card with 32 GB of RAM (Dec 31), 58 with the old command against 60 with the new one, two counted starts
+  each, words written a second in tokens. Qwen 4 35B WICK-3-R IQ3_XXS: prose 151 to 146, new code 186 to 215, a small edit to a
+  given file 183 to 293. 60 chose 65,536 tokens of chat (58 was told 32,768), q8_0 and MTP with up to 3 guesses.
+- DeepSeek V4.1 Flash IQ1_M on 60: ready in 102 s (149 s on 58), a second question read 120 tokens and reused 4,187, both
+  answers right, 1.9 to 2.9 tokens a second. Lowest free RAM 2.7 GB.
+- Not checked: whether the edited file came back complete (the replies of those starts weren't saved). Not yet checked in the
+  app by a person.
