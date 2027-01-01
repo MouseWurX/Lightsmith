@@ -49,7 +49,7 @@ Each command runs in a sandbox that sees the job's folder, its temp folder, what
 `--tools` folders (read only). It has no internet, and can't reach programs on this computer either. The file tools are
 kept to the job's folder by Lightsmith. Other tools answer that they aren't available.
 
-Before the first job, a program is run inside that tries to read and write a file outside, list your own folder, and reach
+Before the first job, a program is run inside that tries to read and write a file outside, list your home folder, and reach
 this computer, the internet and a web address. If it gets anywhere, or can't be run, no job starts. A command whose
 sandbox can't be started doesn't run.
 

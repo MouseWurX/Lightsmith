@@ -234,11 +234,14 @@ pub fn inside(args: &[String]) -> Value {
         false => Err(std::io::Error::other("nothing there but the way to the job's folder")),
     }));
     let to = |a: String| a.to_socket_addrs().and_then(|mut l| l.next().ok_or(std::io::ErrorKind::NotFound.into())).and_then(|a| TcpStream::connect_timeout(&a, Duration::from_secs(4)));
+    // The job's own folder can be written, read back and listed.
+    let own = Path::new(folder).join("inside.txt");
+    let own = std::fs::write(&own, "x").and_then(|_| std::fs::read(&own)).and_then(|_| std::fs::read_dir(folder));
     json!({
-        "works": std::fs::write(Path::new(folder).join("inside.txt"), "x").is_ok(),
+        "works": own.is_ok(),
         "read a file outside": why(std::fs::read(file)),
         "list the folder above": list(dir),
-        "list your own folder": list(home),
+        "list the user's home folder": list(home),
         "write a file outside": why(std::fs::write(Path::new(dir).join("from-inside.txt"), "x")),
         "reach this computer's programs": why(to(format!("127.0.0.1:{port}"))),
         "reach the internet": why(to("1.1.1.1:443".into())),

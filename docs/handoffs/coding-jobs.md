@@ -15,8 +15,12 @@ asked for it in handoffs issue 205. How to use it: [coding-jobs.md](../coding-jo
 
 - Tried on Linux with a made-up model server: files written and a program run in the job's folder; a write, a read, a
   command folder, a web page and a connection outside it all refused; two jobs in turn; carrying on after a stop.
-- Not yet tried: a real model, and the Windows sandbox on a real Windows computer. `data/win-offline.cs` compiles with
-  Mono's C# compiler. Its AppContainer has never run.
+- The Windows sandbox check passed on npc (Dec 31, 10:06 PM, Windows 11 build 26200, as a queue job): files outside, the
+  folder above and the user's home folder were denied, as were this computer's programs, the internet and a name lookup.
+  A program in a `--tools` folder, cmd, PowerShell and the C# compiler ran. That folder's permissions were put back and
+  the sandbox was taken off again.
+- Since then the check also reads back and lists the job's own folder. That part has only run on Linux.
+- Not yet tried: a real model, and a big toolchain (Python, MSVC, Rust) inside the Windows sandbox.
 
 ## Why it is this way
 
@@ -29,8 +33,8 @@ asked for it in handoffs issue 205. How to use it: [coding-jobs.md](../coding-jo
 
 ## Next step
 
-1. `--check` on npc through its job queue, with the Python there as `--tools`.
-2. One small job with a real model.
+One small job with a real model on npc, with the toolchain it needs as `--tools`. It needs the owner's go: the one given
+covered the build and the sandbox check.
 
 ## Noticed, not changed
 
