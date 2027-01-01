@@ -85,6 +85,9 @@ pub struct Machine {
     /// The computer's own clock: minutes ahead of UTC at a moment (milliseconds since 1970), as Node's Date reads local
     /// time (getDate, getHours, new Date(y, m, d)). Tests pass a fixed one.
     pub local_offset: fn(i64) -> i64,
+    /// A job that runs with nobody watching (coding_jobs.rs): the one folder its tools and commands may touch, and the
+    /// sandbox every command runs in. None everywhere else.
+    pub job_box: Option<std::sync::Arc<crate::job_box::JobBox>>,
 }
 
 impl Machine {
@@ -129,6 +132,7 @@ impl Machine {
             outside_read: |p| std::fs::read_to_string(p).ok(),
             free_mem: mem_available,
             local_offset,
+            job_box: None,
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -158,6 +162,7 @@ impl Machine {
             outside_read: |_| None,
             free_mem: || Some(20 << 30),
             local_offset: |_| 0,
+            job_box: None,
         }
     }
 

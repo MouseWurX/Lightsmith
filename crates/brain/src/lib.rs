@@ -27,6 +27,7 @@ pub mod brains;
 pub mod catalog;
 pub mod catalog_pages;
 pub mod code_copy;
+pub mod coding_jobs;
 pub mod chat_export;
 pub mod chat_heads;
 pub mod chat_memory;
@@ -71,6 +72,7 @@ pub mod home_find;
 pub mod host;
 #[cfg(windows)]
 mod job_object;
+pub mod job_box;
 pub mod js;
 pub mod knowledge;
 pub mod library;
