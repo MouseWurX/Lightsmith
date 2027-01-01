@@ -11,7 +11,7 @@ against fakes on this computer, never the internet or the real machine.
 | `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
 | `mesh_jobs.rs` | Whole jobs between two brains in one test, and with a scripted device: the reply, cards, files, Stop, a line that drops, a device that never starts or goes quiet, and what is refused. |
 | `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
-| `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). |
+| `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). Also what is passed to Lamplight 60, which plans the rest itself. |
 | `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |
 | `model_safety.rs` | Blocked uploaders and unsafe chat templates refused before the engine starts. |
 | `downloads.rs` | The model shop's downloads against a fake Hugging Face. |

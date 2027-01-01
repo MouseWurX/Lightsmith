@@ -126,3 +126,34 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - Open: Qwen 4 always gets `--spec-draft-n-max 1`, because `extras.rs` `table_guesses` takes `--fit` as "partly in RAM"
   and `--fit on` is always sent. Lamplight's notes use 3. Not changed until 1, 2, 3 and off are timed on a real card.
 - Needs a person: update on the real PC, then load the usual model.
+
+## Lamplight 59 (Dec 27), never merged: 60 took its place
+
+- Pin moved to `lamplight-59b12359`, also in `data/rentjob/chat-pod.sh`. Checksums: win-x64 `01cedd9d...829c`, linux-x64
+  `0eee181d...5e5c`; the release's `.sha256` files agree. The files were not downloaded here. Test: `releases.rs`
+  `lamplight_59_is_the_pinned_engine`.
+- Why: its memory plan (GUPPI) adds a repeat guesser beside Qwen 4's MTP head. Lamplight measured coding jobs 14 to 31%
+  faster; not measured here yet.
+- The launcher no longer sets `LLAMA_SPEC_GATE=0.3` for Qwen 4 with MTP from 59 on (`engine/extras.rs` `repeat_guesser`),
+  because the gate pauses that guesser. Other models keep it, and a gate set by hand in Engine tuning stays.
+- 59 drops the oldest saved chats from RAM to keep about 3 GB free. The launcher's `--cache-ram` is still an upper limit.
+- Not in 59, by Lamplight's notes: its newest DeepSeek fixes (283, 287) and the LoRA fixes (289). Lightsmith's chat
+  doesn't switch LoRAs per request.
+- CUDA needs are those of 58: 12 on Linux, 13 on Windows.
+- Before merging: time Qwen 4 on 58 and 59, and check that DeepSeek V4.1 Flash still loads, answers and keeps its
+  prompt on 59 as it does on 58.
+
+## Lamplight 60 (Dec 29)
+
+- Pin moved to `lamplight-60b12359` (commit fdf0d9f7, a pre-release), also in `data/rentjob/chat-pod.sh`. Checksums: win-x64
+  `3ff77645...886c`, linux-x64 `5988ca33...571f`; GitHub's own file hashes agree, and the Linux file was downloaded and
+  matches. Test: `releases.rs` `lamplight_60_is_the_pinned_engine`.
+- Why: it picks every setting nobody chose. What Lightsmith passes to it: [engine-plans-all.md](engine-plans-all.md).
+- CUDA needs are those of 59: 12 on Linux, 13 on Windows.
+- Measured on a 16 GB card with 32 GB of RAM (Dec 31), 58 with the old command against 60 with the new one, two counted starts
+  each, words written a second in tokens. Qwen 4 35B WICK-3-R IQ3_XXS: prose 151 to 146, new code 186 to 215, a small edit to a
+  given file 183 to 293. 60 chose 65,536 tokens of chat (58 was told 32,768), q8_0 and MTP with up to 3 guesses.
+- DeepSeek V4.1 Flash IQ1_M on 60: ready in 102 s (149 s on 58), a second question read 120 tokens and reused 4,187, both
+  answers right, 1.9 to 2.9 tokens a second. Lowest free RAM 2.7 GB.
+- Not checked: whether the edited file came back complete (the replies of those starts weren't saved). Not yet checked in the
+  app by a person.

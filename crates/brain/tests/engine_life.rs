@@ -36,6 +36,7 @@ fn fake() -> PathBuf {
 //   FAKE_NO_RPC     1: can't reach the cards named with --rpc, and stops
 //   FAKE_CRASH_MS   stops by itself (code 3) this long after /health first said it had loaded
 //   FAKE_GUPPI      1: picks its own context size (65536), as Lamplight 51 and newer do
+//   FAKE_PROPS      answers GET /props, with the size from -c or else its own (40960); "plans": it plans its settings
 //   FAKE_RECORD     a file it adds its arguments to, one start per line
 fn fake_server() {
     use std::io::{Read, Write};
@@ -115,6 +116,10 @@ fn fake_server() {
             "/health" => ("503 Service Unavailable", r#"{"error":{"code":503,"message":"Loading model"}}"#),
             // Lamplight's GUPPI saying what it planned, whatever -c said.
             "/context" if std::env::var_os("FAKE_GUPPI").is_some() => ("200 OK", r#"{"plan":{"n_ctx":65536},"live":{"on":true}}"#),
+            "/props" if std::env::var_os("FAKE_PROPS").is_some() => {
+                let c = if arg("-c").is_empty() { "40960".to_string() } else { arg("-c") };
+                ("200 OK", &*Box::leak(format!(r#"{{"guppi":{},"default_generation_settings":{{"n_ctx":{c}}}}}"#, std::env::var("FAKE_PROPS").as_deref() == Ok("plans")).into_boxed_str()))
+            }
             _ => ("404 Not Found", "{}"),
         };
         let _ = write!(s, "HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
@@ -131,6 +136,7 @@ fn main() {
         ("closing_the_app_stops_every_engine_quickly", closing_the_app_stops_every_engine_quickly),
         ("an_engine_that_picks_its_own_context_is_believed", an_engine_that_picks_its_own_context_is_believed),
         ("a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder", a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder),
+        ("from_60_the_size_comes_from_the_engine_unless_it_was_picked", from_60_the_size_comes_from_the_engine_unless_it_was_picked),
         ("the_default_size_by_name_is_the_same_load", the_default_size_by_name_is_the_same_load),
         ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
         ("an_engine_that_never_answers_fails_after_the_load_timeout", an_engine_that_never_answers_fails_after_the_load_timeout),
@@ -333,6 +339,51 @@ fn a_test_run_loads_as_the_chat_does_and_keeps_to_its_folder() {
     let e = Engine::trial(bad.setup(), h.root.join("own"));
     assert!(lightsmith_brain::improve_run::load(&e, &h.cfg, "tiny", 4).unwrap_err().starts_with("The model didn't load"));
 }
+
+fn from_60_the_size_comes_from_the_engine_unless_it_was_picked() {
+    let mut h = home("plans", 300);
+    std::fs::write(h.root.join("home/brain-engine/bob-brainengine.json"), r#"{"version":"lamplight-60b12359","base":"b12359"}"#).unwrap();
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50"), ("FAKE_PROPS", "plans")]);
+    let size = |c| Opts { ctx: Some(c), cpu: false, embed: false };
+    // An automatic size is not sent, and the size shown is the server's.
+    e.start(&h.cfg, "tiny", &size(32768)).unwrap();
+    assert!(!e.report().args.contains(&"-c".to_string()), "{:?}", e.report().args);
+    assert_eq!((e.report().ctx, e.loaded()[0].ctx), (Some(40960), 40960));
+    assert!(e.is_loaded("tiny", &size(32768)) && !e.sized_otherwise(&h.cfg, "tiny", Some(32768)));
+    // A size picked later is another load, and so is going back to Automatic.
+    let auto = h.cfg.clone();
+    h.cfg["sessionCtx"] = json!({ "normal": 131072 });
+    assert!(e.sized_otherwise(&h.cfg, "tiny", Some(131072)));
+    e.start(&h.cfg, "tiny", &size(131072)).unwrap();
+    assert!(e.report().args.windows(2).any(|w| w[0] == "-c" && w[1] == "131072"));
+    assert!(!e.sized_otherwise(&h.cfg, "tiny", Some(131072)));
+    assert!(e.sized_otherwise(&auto, "tiny", Some(32768)));
+    // A size typed as a flag by hand is the engine's to keep: no reason to load again and again.
+    let mut typed = auto.clone();
+    typed["llamacpp"]["args"] = json!(["-c", "16384"]);
+    e.start(&typed, "tiny", &size(32768)).unwrap();
+    assert_eq!(e.report().ctx, Some(16384));
+    assert!(!e.sized_otherwise(&typed, "tiny", Some(32768)));
+    e.stop();
+    // An engine with that number that doesn't plan its settings is loaded again with the launcher's, once.
+    let before = starts(&h);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50"), ("FAKE_PROPS", "old")]);
+    e.start(&auto, "tiny", &size(32768)).unwrap();
+    assert!(e.report().args.windows(2).any(|w| w[0] == "-c" && w[1] == "32768") && e.report().args.contains(&"--fit".to_string()), "{:?}", e.report().args);
+    e.start(&auto, "tiny", &size(32768)).unwrap();
+    assert_eq!(starts(&h) - before, 3);
+    e.stop();
+    // On built-in graphics the launcher plans, and its size is kept too: another one is another load.
+    let mut shared = auto.clone();
+    shared["sharedGraphics"] = json!(true);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "50"), ("FAKE_GUPPI", "1")]);
+    e.start(&shared, "tiny", &size(8192)).unwrap();
+    assert!(e.report().args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
+    assert!(!e.sized_otherwise(&shared, "tiny", Some(8192)) && e.sized_otherwise(&shared, "tiny", Some(16384)));
+    e.stop();
+    e.stop();
+}
+
 
 fn the_default_size_by_name_is_the_same_load() {
     let h = home("default", 300);

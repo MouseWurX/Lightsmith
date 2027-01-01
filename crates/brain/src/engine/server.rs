@@ -213,6 +213,12 @@ struct State {
     /// The context size the engine picked itself (Lamplight 51 and newer: GUPPI plans it from the card and RAM and
     /// overrides -c). None on an engine that loads the size it is asked for.
     own_ctx: Option<u64>,
+    /// The engine plans every setting nobody picked (Built::engine_plans).
+    engine_plans: bool,
+    /// The engine keeps the size it is given (from extras::PLANS_ALL_FROM_BE, with HAND_KEY).
+    keeps_size: bool,
+    /// The chat size passed for the last load (Built::size).
+    size: Option<u64>,
     /// The model runs over other devices' cards too, and one of them was taken back while it loaded.
     spread_now: bool,
     card_back: bool,
@@ -658,6 +664,20 @@ impl Engine {
         health(port, self.setup.lock().unwrap().connect) == Some(200)
     }
 
+    /// Whether the loaded model has another chat size than the settings now call for, on an engine that keeps a size
+    /// given to it and picks one when it gets none. An engine that always plans its own size never has another.
+    pub fn sized_otherwise(&self, cfg: &Value, model: &str, ctx: Option<u64>) -> bool {
+        let Some(want) = ctx else { return false };
+        // Built-in graphics that ran out of memory load with less than was asked for (start).
+        let most = self.memory().apu_fit.get(model).map_or(0, |r| r.max_ctx);
+        let want = if most > 0 { want.min(most) } else { want };
+        let s = self.st.lock().unwrap();
+        if !s.keeps_size || s.current.as_deref() != Some(model) {
+            return false;
+        }
+        s.size != Some(want).filter(|_| !s.engine_plans || args::size_picked(cfg, model))
+    }
+
     /// Sets the engine's live refusal dial to what `model`'s switch says, when that changed since it was last told in
     /// this run (refusal.rs). True when nothing had to change or the engine took it. An engine without the dial is
     /// asked once a run and change.
@@ -745,6 +765,10 @@ impl Engine {
         }
         let setup = self.setup.lock().unwrap().clone();
         let be = args::be_no(&args::exe_path(cfg, &setup.facts.platform));
+        // An engine that plans every setting fits its own step.
+        if be >= super::extras::PLANS_ALL_FROM_BE && !guppi_off(&setup.parent_env) {
+            return self.start_once(cfg, model, o);
+        }
         let asked = match o.ctx.filter(|c| *c > 0) {
             Some(c) => c,
             None => Some(num(cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64).unwrap_or(args::DEFAULT_CTX),
@@ -941,6 +965,7 @@ impl Engine {
         if self.is_beside() {
             mem.beside_threads = Some(args::beside_threads(setup.facts.cpus, &setup.facts.cpu_model));
         }
+        mem.guppi_off |= guppi_off(&setup.parent_env);
         let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, setup.card, base, &exe, &setup.facts, &mem)?;
         if o.embed {
             args::for_vectors(&mut built.args, &built.gguf, &setup.facts);
@@ -1038,6 +1063,9 @@ impl Engine {
             s.args = built.args.clone();
             s.step_fit_can = built.step_fit_can;
             s.own_ctx = None;
+            s.engine_plans = built.engine_plans;
+            s.keeps_size = env.contains_key(super::extras::HAND_KEY) || setup.parent_env.contains_key(super::extras::HAND_KEY);
+            s.size = built.size;
             s.progress = None;
             s.spread_now = spread.is_some();
             s.card_back = false;
@@ -1062,6 +1090,16 @@ impl Engine {
         let got = self.wait_ready(gen, port, wait, &setup, most);
         // Asked once a load: an engine without GUPPI, or with it off, has no plan to tell.
         let own = got.is_ok().then(|| guppi_ctx(&super::memory_ladder::post_context(port, &json!({ "guppi": true })))).flatten();
+        // Loaded without a size: the engine's own answer is the only place that has it.
+        let props = if got.is_ok() && built.engine_plans { props(port) } else { Value::Null };
+        if props.is_object() && props["guppi"] != true && !self.memory().guppi_off {
+            self.log(cfg, &format!("{model}: this engine doesn't plan its own settings, so the model loads again with the launcher's"));
+            let mut m = self.memory();
+            m.guppi_off = true;
+            self.set_memory(m);
+            return self.start_with(cfg, model, o, lend).map(|more| t0.elapsed().as_secs_f64().max(more));
+        }
+        let own = own.or_else(|| props["default_generation_settings"]["n_ctx"].as_u64().filter(|c| built.size.is_none() && *c > 0));
         let mut s = self.st.lock().unwrap();
         if s.gen != gen {
             // Stopped, or another load owns the engine now: its run and its lent cards are left alone.
@@ -1115,7 +1153,7 @@ impl Engine {
                     }
                 }
                 self.watch(gen, data.clone());
-                if spread.is_none() && self.keep.is_none() && super::extras::memory_ladder_on(cfg) {
+                if spread.is_none() && self.keep.is_none() && !built.engine_plans && super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
                     self.memory_ladder(gen, port, &built.args, own, mask, data.join("conductor"));
                 }
@@ -1347,6 +1385,16 @@ impl Engine {
             stop_child(r.child, Duration::from_secs(5));
         }
     }
+}
+
+/// LLAMA_GUPPI=0 set on the computer.
+fn guppi_off(parent: &Env) -> bool {
+    parent.get("LLAMA_GUPPI").is_some_and(|v| v.trim() == "0")
+}
+
+/// What the running server says about itself (GET /props); null when it doesn't answer.
+fn props(port: u16) -> Value {
+    crate::painter_run::get_json(port, "/props", Duration::from_secs(5)).filter(|(status, _)| *status == 200).map_or(Value::Null, |(_, v)| v)
 }
 
 /// The context size in GUPPI's plan (POST /context {"guppi": true}).

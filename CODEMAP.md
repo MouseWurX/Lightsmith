@@ -107,6 +107,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
 - [gsq-rco-models.md](docs/handoffs/gsq-rco-models.md): GSQ-RCO models and their uncensored versions in the catalogue.
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
+- [engine-plans-all.md](docs/handoffs/engine-plans-all.md): from Lamplight 60 only settings a person picked are passed to the engine.
 - [making-tools.md](docs/handoffs/making-tools.md): making pictures, clips, sound effects and songs in the Rust brain.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [old-models-removed.md](docs/handoffs/old-models-removed.md): Bobert 35Bob, Riker 28Bob and Bill 20Bob out of the catalogue and the Forge plans.

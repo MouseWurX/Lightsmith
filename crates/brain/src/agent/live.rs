@@ -183,9 +183,16 @@ pub struct EngineLink {
     pub wait: Wait,
 }
 
+impl EngineLink {
+    /// Loaded as the settings now ask for it, its chat size included.
+    fn held(&self, model: &str, o: &crate::engine::Opts) -> bool {
+        self.engines.main.is_loaded(model, o) && !self.engines.main.sized_otherwise(&(self.cfg)(), model, o.ctx)
+    }
+}
+
 impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
-        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
+        self.held(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
     fn refusal_changed(&self, cfg: &Value, model: &str) -> &'static str {
         let main = &self.engines.main;
@@ -201,7 +208,7 @@ impl Link for EngineLink {
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false, embed: false };
-        if self.engines.main.is_loaded(model, &o) {
+        if self.held(model, &o) {
             self.engines.main.sync_refusal(&(self.cfg)(), model);
             return Ok(());
         }
@@ -214,7 +221,7 @@ impl Link for EngineLink {
     }
     fn ensure_on(&self, model: &str, ctx: Option<u64>, cpu: bool, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu, embed: false };
-        if self.engines.main.is_loaded(model, &o) {
+        if self.held(model, &o) {
             self.engines.main.sync_refusal(&(self.cfg)(), model);
             return Ok(());
         }
