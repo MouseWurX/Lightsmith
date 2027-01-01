@@ -581,6 +581,10 @@ pub fn check_command(cx: &Cx, cmd: &Value, args: &Value, cwd: &str) -> Result<Cm
     let own: Vec<String> = [s(cx.cfg, "dataDir"), s(cx.cfg, "settingsFile")].into_iter().filter(|x| !x.is_empty()).collect();
     for a in &all {
         for piece in paths_in(cx.m, a, cwd) {
+            // Looking at \\server\share to check it would already reach that computer, from outside the sandbox.
+            if cx.m.job_box.is_some() && piece.starts_with("\\\\") {
+                return Err("That command names another computer, and this job has no network.".into());
+            }
             if is_sensitive(cx, &piece) {
                 return Err("That command touches a file with keys or passwords, which stays off-limits to Bob.".into());
             }

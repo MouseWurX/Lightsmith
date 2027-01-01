@@ -198,7 +198,10 @@ pub fn run_check(env: &Env, args: &Value) -> Built<Result<(Ask, crate::hands::Cm
     if !crate::hands::hand_on(&env.cfg, "run", os) {
         return Ok(Err(crate::hands::hand_off_why(&env.cfg, "run", os)));
     }
-    let a = ask_of(args);
+    let mut a = ask_of(args);
+    if let Some(b) = env.machine.as_ref().and_then(|m| m.job_box.as_ref()).filter(|_| a.cwd.is_empty()) {
+        a.cwd = js::ps(&b.folder);
+    }
     if writes_file_only(&a.cmd, &a.args) {
         return Ok(Err("Not run: this command only writes a file. Use write_file (path, content) to write one, or edit_file to change one. run_command is for running programs.".into()));
     }
@@ -372,14 +375,22 @@ pub fn run_command(cmd: &str, args: &[String], cwd: &str, envs: &[(String, Strin
     run_command_in(cmd, args, cwd, envs, limit, stop, on_output, None)
 }
 
-/// run_command, inside the sandbox with no internet when `offline` names one (way, and the Windows sandbox program).
+/// Puts a command inside a sandbox: the program and its arguments in, what to start out. None: it can't be.
+pub type Wrap<'a> = &'a dyn Fn(&str, &[String]) -> Option<(String, Vec<String>)>;
+
+/// run_command, inside the sandbox `offline` puts it in, when there is one.
 #[allow(clippy::too_many_arguments)]
-pub fn run_command_in(cmd: &str, args: &[String], cwd: &str, envs: &[(String, String)], limit: Duration, stop: &AtomicBool, on_output: &dyn Fn(&str), offline: Option<(&str, &str)>) -> Done {
+pub fn run_command_in(cmd: &str, args: &[String], cwd: &str, envs: &[(String, String)], limit: Duration, stop: &AtomicBool, on_output: &dyn Fn(&str), offline: Option<Wrap>) -> Done {
     let windows = cfg!(windows);
     let full = if Path::new(cmd).is_absolute() || !cmd.contains(['/', '\\']) { cmd.to_string() } else { js::ps(&js::resolve(&Path::new(cwd).join(cmd))) };
-    let (file, argv) = launch_plan(&full, args, windows);
+    let (file, argv) = match full.to_lowercase() {
+        // The sandbox program quotes each argument itself, so the script goes to cmd as plain ones; "call" keeps cmd from
+        // taking the quotes round a path with a space for its own.
+        f if windows && offline.is_some() && (f.ends_with(".bat") || f.ends_with(".cmd")) => ("cmd.exe".into(), ["/d", "/c", "call", &full].iter().map(|s| s.to_string()).chain(args.iter().cloned()).collect()),
+        _ => launch_plan(&full, args, windows),
+    };
     let (file, argv) = match offline {
-        Some((way, exe)) => match offline_plan(&file, &argv, way, exe, cwd) {
+        Some(wrap) => match wrap(&file, &argv) {
             Some(p) => p,
             // Asked to run offline, but no sandbox wraps it: it doesn't run (never unprotected).
             None => return Done { code: None, out: String::new(), killed: "", why: "Not run: it was to run without internet, but the sandbox program isn't ready on this computer, so it would have had internet.".into() },
@@ -403,6 +414,9 @@ pub fn run_command_in(cmd: &str, args: &[String], cwd: &str, envs: &[(String, St
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Done { code: None, out: String::new(), killed: "", why: format!("Couldn't find the program {cmd}.") },
         Err(e) => return Done { code: None, out: String::new(), killed: "", why: e.to_string() },
     };
+    // A sandboxed command ends with this program too, however it ends.
+    #[cfg(windows)]
+    let _tied = offline.and_then(|_| crate::job_object::Job::kill_on_close(&child));
     let (tx, rx) = mpsc::channel::<String>();
     let mut readers = Vec::new();
     for pipe in [child.stdout.take().map(|o| Box::new(o) as Box<dyn Read + Send>), child.stderr.take().map(|e| Box::new(e) as Box<dyn Read + Send>)].into_iter().flatten() {
@@ -497,8 +511,11 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
     let mut envs = safe_env(&m.env, windows, &vs);
     // Commands without internet (hands-run.js commandNet): where this computer has no sandbox to run it offline, it
     // doesn't run at all.
-    let net_off = command_net_off(&env.cfg);
-    let way = if net_off { offline_way_here(m) } else { "" };
+    let boxed = m.job_box.as_deref();
+    let net_off = boxed.is_some() || command_net_off(&env.cfg);
+    let way = if boxed.is_some() {
+        "box"
+    } else if net_off { offline_way_here(m) } else { "" };
     if net_off && way.is_empty() {
         return Ok(Err(no_sandbox_line(&env.cfg).to_string()));
     }
@@ -523,6 +540,13 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
         envs.push(("TMP".into(), js::ps(&tmp)));
         exe = js::ps(&x);
     }
+    if let Some(b) = boxed {
+        b.set_env(&mut envs);
+    }
+    let wrap = |f: &str, argv: &[String]| match boxed {
+        Some(b) => b.wrap(f, argv, &a.cwd),
+        None => offline_plan(f, argv, way, &exe, &a.cwd),
+    };
     let emit_out = |t: &str| emit(json!({ "type": "run-output", "runId": id, "text": t }));
     let either = AtomicBool::new(false);
     let done = AtomicBool::new(false);
@@ -536,7 +560,7 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
                 std::thread::sleep(Duration::from_millis(20));
             }
         });
-        let r = run_command_in(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), &either, &emit_out, net_off.then_some((way, exe.as_str())));
+        let r = run_command_in(&a.cmd, &a.args, &a.cwd, &envs, Duration::from_secs(minutes * 60), &either, &emit_out, if net_off { Some(&wrap) } else { None });
         done.store(true, Ordering::SeqCst);
         r
     });
@@ -556,7 +580,9 @@ pub fn run(env: &Env, args: &Value, emit: &dyn Fn(Value), stop: &AtomicBool) -> 
             None => "Finished with exit code null.".to_string(),
         },
     };
-    let net_line = if offline {
+    let net_line = if offline && boxed.is_some() {
+        format!("\n{}", crate::job_box::RAN)
+    } else if offline {
         let app = way == "appcontainer";
         format!(
             "\nIt ran without internet ({}){}. If it failed for want of the internet{}, say so: {}.",
@@ -656,7 +682,7 @@ pub fn offline_plan(file: &str, argv: &[String], way: &str, exe: &str, cwd: &str
 /// win-offline.js ensureSandbox: the Windows sandbox program (an AppContainer with no network, data/win-offline.cs,
 /// Bob's own), built with the C# compiler that comes with Windows into the data folder the first time it's needed and
 /// again when its source changes. Nothing is downloaded. None when it can't be built here.
-fn ensure_sandbox(data_dir: &Path, m: &crate::Machine) -> Option<PathBuf> {
+pub(crate) fn ensure_sandbox(data_dir: &Path, m: &crate::Machine) -> Option<PathBuf> {
     const SRC: &str = include_str!("../../data/win-offline.cs");
     let bin = data_dir.join("bin");
     let exe = bin.join("bob-offline.exe");

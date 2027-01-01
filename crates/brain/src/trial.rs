@@ -330,7 +330,7 @@ impl Fetch for CaseWeb {
 }
 
 /// No programs and no other way out.
-struct Nothing;
+pub(crate) struct Nothing;
 
 impl Outside for Nothing {
     fn run(&self, _file: &str, _args: &[String], _timeout: Duration) -> Option<String> {
@@ -358,6 +358,92 @@ pub struct Door {
     /// The sampling seed for what goes through, plus one; 0: as the app sends it.
     seed: Arc<AtomicU64>,
     beside: Arc<Mutex<Beside>>,
+    /// Where the chat is written down as it goes, instead of `sent` and `replies`: a long job's would fill the memory.
+    pub(crate) log: Arc<Mutex<Option<ChatLog>>>,
+}
+
+/// A whole chat as the model saw and wrote it, one JSON line for each message as it comes: what each request adds
+/// (a tool result once, as it first came), and each reply with its reasoning and tool calls.
+pub(crate) struct ChatLog {
+    file: std::fs::File,
+    from: Instant,
+    seen: HashSet<String>,
+    pub requests: u64,
+    /// Why it couldn't be written, once it couldn't.
+    pub broken: Option<String>,
+}
+
+impl ChatLog {
+    pub fn new(file: std::fs::File) -> ChatLog {
+        ChatLog { file, from: Instant::now(), seen: HashSet::new(), requests: 0, broken: None }
+    }
+    fn line(&mut self, mut v: Value) {
+        v["request"] = json!(self.requests);
+        v["seconds"] = json!((self.from.elapsed().as_secs_f64() * 10.0).round() / 10.0);
+        if let Err(e) = writeln!(self.file, "{v}").and_then(|_| self.file.flush()) {
+            self.broken.get_or_insert(format!("the chat couldn't be written down: {e}"));
+        }
+    }
+    fn asked(&mut self, r: &Value) {
+        self.requests += 1;
+        let names: Vec<&Value> = r["tools"].as_array().into_iter().flatten().map(|t| &t["function"]["name"]).collect();
+        if self.seen.insert(format!("tools {names:?}")) {
+            self.line(json!({ "tools": names }));
+        }
+        for m in r["messages"].as_array().into_iter().flatten() {
+            let key = match (m["role"].as_str(), m["tool_call_id"].as_str()) {
+                // Written down when it came.
+                (Some("assistant"), _) => continue,
+                (Some("tool"), Some(id)) => format!("tool {id}"),
+                _ => m.to_string(),
+            };
+            if self.seen.insert(key) {
+                self.line(m.clone());
+            }
+        }
+    }
+    fn replied(&mut self, raw: &str) {
+        let v = reply_of(raw);
+        // A helper's calls may bear the ids of the main chat's: what this one is answered is new.
+        for id in v["tool_calls"].as_array().into_iter().flatten().filter_map(|c| c["id"].as_str()) {
+            self.seen.remove(&format!("tool {id}"));
+        }
+        self.line(v);
+    }
+}
+
+/// A reply (server-sent events, or one piece of JSON) as one message. `finish` null: it was stopped before its end.
+fn reply_of(raw: &str) -> Value {
+    let body = raw.split_once("\r\n\r\n").map_or(raw, |x| x.1);
+    let events: Vec<Value> = if body.contains("data: ") {
+        body.lines().filter_map(|l| serde_json::from_str(l.strip_prefix("data: ")?).ok()).collect()
+    } else {
+        body.find('{').zip(body.rfind('}')).and_then(|(a, z)| serde_json::from_str(body.get(a..=z)?).ok()).into_iter().collect()
+    };
+    let (mut thought, mut text, mut finish, mut calls) = (String::new(), String::new(), Value::Null, Vec::<(String, String, String)>::new());
+    for c in events.iter().map(|v| &v["choices"][0]) {
+        let d = if c["delta"].is_object() { &c["delta"] } else { &c["message"] };
+        thought += d["reasoning_content"].as_str().unwrap_or("");
+        text += d["content"].as_str().unwrap_or("");
+        for (i, t) in d["tool_calls"].as_array().into_iter().flatten().enumerate() {
+            let i = t["index"].as_u64().map_or(i, |n| n as usize).min(1000);
+            calls.resize(calls.len().max(i + 1), Default::default());
+            calls[i].0 += t["id"].as_str().unwrap_or("");
+            calls[i].1 += t["function"]["name"].as_str().unwrap_or("");
+            calls[i].2 += t["function"]["arguments"].as_str().unwrap_or("");
+        }
+        if !c["finish_reason"].is_null() {
+            finish = c["finish_reason"].clone();
+        }
+    }
+    let mut out = json!({ "role": "assistant", "reasoning": thought, "content": text, "finish": finish });
+    if !calls.is_empty() {
+        out["tool_calls"] = calls.into_iter().map(|(id, name, arguments)| json!({ "id": id, "name": name, "arguments": arguments })).collect();
+    }
+    if events.is_empty() {
+        out["error"] = json!(body.chars().take(2000).collect::<String>());
+    }
+    out
 }
 
 impl Door {
@@ -367,12 +453,12 @@ impl Door {
         let (name, port, path) = split_url(server.trim_end_matches('/')).ok_or("the server is a plain http address, such as http://127.0.0.1:8080")?;
         let to = (name.trim_matches(['[', ']']), port).to_socket_addrs().ok().and_then(|mut a| a.next()).ok_or(format!("can't find {name}"))?;
         let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), replies: Arc::default(), seed: Arc::default(), beside: Arc::default() };
-        let (host, base, sent, wrote, replies, seed, beside) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.replies.clone(), door.seed.clone(), door.beside.clone());
+        let door = Door { port: l.local_addr().map_err(|e| e.to_string())?.port(), to, host: format!("{name}:{port}"), base: path.trim_end_matches("/v1").to_string(), sent: Arc::default(), wrote: Arc::default(), replies: Arc::default(), seed: Arc::default(), beside: Arc::default(), log: Arc::default() };
+        let (host, base, sent, wrote, replies, seed, beside, log) = (door.host.clone(), door.base.clone(), door.sent.clone(), door.wrote.clone(), door.replies.clone(), door.seed.clone(), door.beside.clone(), door.log.clone());
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
-                let (host, base, sent, wrote, replies, seed, beside) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), replies.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap());
-                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote, &replies));
+                let (host, base, sent, wrote, replies, seed, beside, log) = (host.clone(), base.clone(), sent.clone(), wrote.clone(), replies.clone(), seed.load(Ordering::SeqCst), *beside.lock().unwrap(), log.clone());
+                std::thread::spawn(move || pass(s, to, &host, &base, (slot, seed, beside), &sent, &wrote, &replies, &log));
             }
         });
         Ok(door)
@@ -395,8 +481,16 @@ impl Door {
     }
 }
 
+/// The tokens the server wrote since this was last asked.
+impl Door {
+    pub(crate) fn tokens(&self) -> u64 {
+        self.wrote.swap(0, Ordering::SeqCst)
+    }
+}
+
 /// One request through the door. The loop sends one on each connection, and closes it to stop the reply.
-fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64, replies: &Mutex<Vec<u8>>) -> Option<()> {
+#[allow(clippy::too_many_arguments)]
+fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (slot, seed, beside): (usize, u64, Beside), sent: &Mutex<Vec<Value>>, wrote: &AtomicU64, replies: &Mutex<Vec<u8>>, log: &Mutex<Option<ChatLog>>) -> Option<()> {
     let (mut raw, mut buf) = (Vec::new(), [0u8; 65536]);
     let (head, mut body) = loop {
         let n = from.read(&mut buf).ok().filter(|n| *n > 0)?;
@@ -424,7 +518,10 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (
             }
             body = asked.to_string().into_bytes();
         }
-        sent.lock().unwrap().push(asked);
+        match log.lock().unwrap().as_mut() {
+            Some(l) => l.asked(&asked),
+            None => sent.lock().unwrap().push(asked),
+        }
     }
     let own = ["host:", "content-length:"];
     let rest: String = lines.filter(|l| !own.iter().any(|h| l.to_ascii_lowercase().starts_with(h))).map(|l| format!("{l}\r\n")).collect();
@@ -439,16 +536,25 @@ fn pass(mut from: TcpStream, to: std::net::SocketAddr, host: &str, base: &str, (
         let _ = far2.shutdown(Shutdown::Both);
     });
     let (mut tail, chat): (Vec<u8>, _) = (Vec::new(), path.starts_with("/v1/chat/completions"));
+    let logged = chat && log.lock().unwrap().is_some();
+    let mut whole = Vec::new();
     while let Some(n) = far.read(&mut buf).ok().filter(|n| *n > 0) {
         // The end of the reply says how many tokens it took.
         tail.extend_from_slice(&buf[..n]);
         let cut = tail.len().saturating_sub(8192);
         tail.drain(..cut);
-        if chat {
+        if logged {
+            whole.extend_from_slice(&buf[..n]);
+        } else if chat {
             replies.lock().unwrap().extend_from_slice(&buf[..n]);
         }
         if from.write_all(&buf[..n]).is_err() {
             break;
+        }
+    }
+    if logged {
+        if let Some(l) = log.lock().unwrap().as_mut() {
+            l.replied(&String::from_utf8_lossy(&whole));
         }
     }
     let tail = String::from_utf8_lossy(&tail);
@@ -477,9 +583,9 @@ fn leave_out(body: &[u8], beside: Beside) -> Option<Vec<u8>> {
 }
 
 /// The model server as the loop sees it: one model, always loaded.
-struct Fixed {
-    port: u16,
-    ctx: u64,
+pub(crate) struct Fixed {
+    pub port: u16,
+    pub ctx: u64,
 }
 
 impl Link for Fixed {
@@ -948,6 +1054,26 @@ fn letter(t: &str, marked: bool) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_chat_is_written_down_once_with_its_reasoning() {
+        let f = std::env::temp_dir().join(format!("chat-log-{}.jsonl", std::process::id()));
+        let mut l = ChatLog::new(std::fs::File::create(&f).unwrap());
+        let (sys, job) = (json!({ "role": "system", "content": "S" }), json!({ "role": "user", "content": "Do it" }));
+        l.asked(&json!({ "messages": [sys, job] }));
+        l.replied("HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Hm\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"run_command\",\"arguments\":\"{\\\"cmd\\\"\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\":1}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n");
+        let call = json!({ "role": "assistant", "tool_calls": [] });
+        l.asked(&json!({ "messages": [sys, job, call, { "role": "tool", "tool_call_id": "c1", "content": "the whole output" }] }));
+        // Later the old output is shortened: it is in the log whole already.
+        l.asked(&json!({ "messages": [sys, job, call, { "role": "tool", "tool_call_id": "c1", "content": "short" }] }));
+        l.replied("HTTP/1.1 500 Oops\r\n\r\nno memory");
+        let lines: Vec<Value> = std::fs::read_to_string(&f).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let _ = std::fs::remove_file(&f);
+        assert_eq!(lines.len(), 6, "{lines:?}");
+        assert_eq!((&lines[3]["reasoning"], &lines[3]["finish"], lines[3]["tool_calls"][0]["arguments"].as_str()), (&json!("Hm"), &json!("tool_calls"), Some("{\"cmd\":1}")));
+        assert_eq!(lines[4]["content"], "the whole output");
+        assert_eq!((lines[5]["error"].as_str(), &lines[5]["finish"], &lines[5]["request"]), (Some("no memory"), &Value::Null, &json!(3)));
+    }
+
     use super::*;
 
     #[test]

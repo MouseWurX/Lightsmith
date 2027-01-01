@@ -6180,6 +6180,10 @@ impl Live<'_> {
         if self.desk.inner.only_tools.lock().unwrap().as_ref().is_some_and(|o| !o.contains(&name)) {
             return Ok(Ran { text: format!("Error: the {name} tool isn't available here."), ok: Some(false), ..Default::default() });
         }
+        // A job on its own stays in its folder, whatever else is allowed.
+        if let Some(why) = env.machine.as_ref().and_then(|m| m.job_box.as_ref()?.refuses(m, &args)) {
+            return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() });
+        }
         // A guest chat keeps nothing.
         if GUEST_BLOCKED.contains(&name.as_str()) && crate::chats::is_guest_id(&self.session) {
             return Ok(Ran { text: GUEST_NO_MEMORY.into(), ok: None, hinted: true, ..Default::default() });

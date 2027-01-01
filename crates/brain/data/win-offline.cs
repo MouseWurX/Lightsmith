@@ -9,6 +9,11 @@
 //   bob-offline.exe ungrant <folder>                      take that back
 //   bob-offline.exe sid                                   print the sandbox's own id (for the card and the log)
 //
+//   bob-offline.exe --box <name> [--memory-gb <n>] <any of the above>   the same in a sandbox of that name, which has none
+//                                                         of the folders another was given; <n> is the most memory the
+//                                                         command and all it starts may hold together (Lightsmith's own)
+//   bob-offline.exe --box <name> forget                   take that sandbox off this computer
+//
 // An AppContainer sees none of your folders unless they're granted to it, which is why Bob asks before granting one.
 // The command and everything it starts are in a job that ends when this program ends, so Stop still stops it all.
 using System;
@@ -18,7 +23,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 static class BobOffline {
-  const string NAME = "Bob.OfflineCommands";
+  static string NAME = "Bob.OfflineCommands";
+  static bool boxed = false;
+  static ulong memory = 0;
   const int PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009;
   const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000, CREATE_UNICODE_ENVIRONMENT = 0x00000400, CREATE_SUSPENDED = 0x00000004, CREATE_NO_WINDOW = 0x08000000;
   const int STARTF_USESTDHANDLES = 0x00000100;
@@ -34,6 +41,9 @@ static class BobOffline {
 
   [DllImport("userenv.dll", CharSet = CharSet.Unicode)] static extern int CreateAppContainerProfile(string name, string display, string description, IntPtr caps, uint count, out IntPtr sid);
   [DllImport("userenv.dll", CharSet = CharSet.Unicode)] static extern int DeriveAppContainerSidFromAppContainerName(string name, out IntPtr sid);
+  [DllImport("userenv.dll", CharSet = CharSet.Unicode)] static extern int DeleteAppContainerProfile(string name);
+  [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr h, uint code);
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr str);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attr, IntPtr value, IntPtr size, IntPtr prev, IntPtr retSize);
@@ -96,6 +106,8 @@ static class BobOffline {
     si.lpAttributeList = list;
     var line = new StringBuilder(); foreach (var a in cmd) line.Append(Quote(a)).Append(' ');
     PROCESS_INFORMATION pi;
+    // Nobody is there to close Windows' own error boxes in a run on its own; what it starts takes this over.
+    if (boxed) SetErrorMode(0x0001 | 0x0002 | 0x8000);
     if (!CreateProcess(null, new StringBuilder(line.ToString().Trim()), IntPtr.Zero, IntPtr.Zero, true, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED | CREATE_NO_WINDOW, IntPtr.Zero, cwd, ref si, out pi)) {
       int e = Marshal.GetLastWin32Error();
       Console.Error.WriteLine(e == 5 ? "The sandbox can't open the program or its folder (access denied). Bob grants it the folders it needs first." : e == 2 ? "Couldn't find the program " + cmd[0] + "." : "Couldn't start it in the sandbox (" + e + ").");
@@ -103,8 +115,13 @@ static class BobOffline {
     }
     IntPtr job = CreateJobObject(IntPtr.Zero, null);
     var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION(); info.BasicLimitInformation.LimitFlags = 0x2000; // KILL_ON_JOB_CLOSE: when this program ends, so does everything the command started
-    SetInformationJobObject(job, 9, ref info, Marshal.SizeOf(info));
-    AssignProcessToJobObject(job, pi.hProcess);
+    if (memory > 0) { info.BasicLimitInformation.LimitFlags |= 0x200; info.JobMemoryLimit = (UIntPtr)memory; } // JOB_MEMORY
+    // Without the job, what it starts could outlive it or take all the memory: it never gets to run then.
+    if (!SetInformationJobObject(job, 9, ref info, Marshal.SizeOf(info)) || !AssignProcessToJobObject(job, pi.hProcess)) {
+      int e = Marshal.GetLastWin32Error();
+      TerminateProcess(pi.hProcess, 126);
+      throw new Exception("couldn't hold the command in its job (" + e + ")");
+    }
     ResumeThread(pi.hThread);
     WaitForSingleObject(pi.hProcess, 0xFFFFFFFF);
     uint code; GetExitCodeProcess(pi.hProcess, out code);
@@ -115,6 +132,11 @@ static class BobOffline {
 
   static int Main(string[] a) {
     try {
+      while (a.Length >= 2 && (a[0] == "--box" || a[0] == "--memory-gb")) {
+        if (a[0] == "--box") { NAME = a[1]; boxed = true; } else memory = ulong.Parse(a[1]) << 30;
+        var rest = new string[a.Length - 2]; Array.Copy(a, 2, rest, 0, rest.Length); a = rest;
+      }
+      if (boxed && a.Length == 1 && a[0] == "forget") return DeleteAppContainerProfile(NAME) == 0 ? 0 : 3;
       if (a.Length == 1 && a[0] == "sid") { Console.WriteLine(SidText()); return 0; }
       if (a.Length == 3 && a[0] == "grant") return Icacls(a[1], "/grant", "*" + SidText() + (a[2] == "change" ? ":(OI)(CI)M" : ":(OI)(CI)RX"), "/T", "/C", "/Q") == 0 ? 0 : 3;
       if (a.Length == 2 && a[0] == "ungrant") return Icacls(a[1], "/remove", "*" + SidText(), "/T", "/C", "/Q") == 0 ? 0 : 3;
